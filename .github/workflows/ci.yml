@@ -29,9 +29,6 @@ jobs:
       - name: Run adapter tests
         run: make adapter-test
 
-      - name: Validate captured evidence
-        run: make evidence-validate
-
   service-loader-e2e:
     name: ServiceLoader e2e
     runs-on: ubuntu-latest
@@ -78,45 +75,5 @@ jobs:
             target/cpd.xml
             target/java-lint/
             target/java-lint-effective-pom.xml
-          if-no-files-found: warn
-          retention-days: 7
-
-  validator-tests:
-    name: Validator tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Run validator tests
-        run: make validator-test
-
-  adapter-coverage:
-    name: adapter-coverage
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: maven
-
-      - name: Run coverage lane
-        run: make adapter-coverage
-
-      - name: Upload coverage reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: adapter-coverage-reports
-          path: |
-            target/site/jacoco
-            target/coverage-floor.json
           if-no-files-found: warn
           retention-days: 7

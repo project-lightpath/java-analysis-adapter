@@ -75,7 +75,12 @@ green in isolation do not prove their composition.
   tests (never mixed into GREEN or EVIDENCE); EVIDENCE commits contain
   the gates run, floor raise, and evidence receipts.
 - Gates after every item, mandatory: `make adapter-test` (execution count
-  must not decrease), `make java-lint` (zero findings), `make evidence-validate`.
+  must not decrease), `make java-lint` (zero findings). The former
+  `make evidence-validate` gate was removed (#56): the FLPATH-5000 spike
+  records are frozen documentation, and the one load-bearing record
+  (`spike/results/javac-symbol-resolver-observation.json`) is guarded by
+  `JavacResolverAccuracyTest`, which compares fresh runs against the
+  committed baseline every CI run.
   `make java-lint` runs Maven — and therefore the in-process PMD analysis —
   under a digest-verified Temurin 17.0.21.1
   (`spike/scripts/bootstrap-jdk17.sh`); the validator rejects measurements from
