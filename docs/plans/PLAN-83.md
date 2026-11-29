@@ -279,11 +279,16 @@ AttestationReverseChain {
     allEdgesDefinite: boolean
     definite: boolean            // allEdgesDefinite AND root certainty definite
     root { factId, caller, certainty, relationshipType,
-           descriptorStatus }    // round 4 finding 3: zero-hop chains carry
-                                 // the qualification here — unconfirmed when
-                                 // the attestation has a descriptor and the
-                                 // root fact has no signature evidence;
-                                 // vacuously confirmed when no descriptor
+           descriptorStatus }    // round 4 finding 3 + round 7 finding 1:
+                                 // keyed on the TERMINAL NODE's descriptor
+                                 // knowledge vs the root fact's signature
+                                 // evidence — unconfirmed whenever the root
+                                 // fact is signature-less AND any descriptor
+                                 // is in play (the attestation's or the
+                                 // terminal node's arrived descriptor);
+                                 // confirmed only when no descriptor is in
+                                 // play or the root fact's signature
+                                 // evidence matches
   } ]
   unterminated [ { edges..., reason } ]
 }
@@ -321,7 +326,9 @@ Start-edge resolution (S-cells):
   `chains` = exactly one root chain — edges definite(delegation,
   unconfirmed start) → possible(declared_invokes) → definite(invokes),
   root = route fact (possible, `external HTTP GET /accounts`);
-  `allEdgesDefinite` false, `definite` false;
+  `allEdgesDefinite` false, `definite` false, root
+  `descriptorStatus` unconfirmed (round 7 finding 1: descriptor in play,
+  signature-less route root);
   `unterminated` = exactly two branches — the `OtherService#touch`
   fan-in branch (declared_invokes possible edge, then no further facts:
   reason `no_entrypoint_reached`) and the
@@ -361,6 +368,9 @@ Start-edge resolution (S-cells):
 - S6 abstained-fact exclusion AND visibility: an UNRESOLVED fact with a
   matching callee is not a start edge and is listed in `detail` as
   abstained (round 1 finding 9).
+- S6b abstained × matched composition (round 7 finding 2): an admitted
+  start edge coexists with the abstained name-match → `matched`, the
+  abstained fact still listed in `detail`.
 - S7 unconfirmed framework start: delegation-fact start edge carries
   descriptorStatus unconfirmed; certainty passthrough unchanged.
 - S8 `targetDescriptor`-carrying ADMITTED framework fact (hand-built —
@@ -373,6 +383,14 @@ Start-edge resolution (S-cells):
 - S11 excluded-by-policy families: reflection / proxy_dispatch /
   dependency_injection name-matches produce no start edge and are listed
   in `detail` (round 1 finding 3).
+- S11b excluded × matched composition (round 7 finding 2): an admitted
+  start edge coexists with the excluded name-match → `matched`, the
+  exclusion still listed in `detail`.
+- S14 walked-chain root descriptorStatus, descriptor-absent variant
+  (round 7 finding 1): descriptor-absent attestation whose walk arrives
+  at the terminal node with a known descriptor (last edge's
+  `callerSignature`) and a signature-less route root → root
+  `descriptorStatus` unconfirmed (a descriptor is in play).
 
 Walk semantics (W-cells):
 - W1 hop descriptor filtering: node descriptor known → only the matching
@@ -505,3 +523,8 @@ assertions pinned here; the descriptor spellings below are the exact
 - Round 6 (termination check): 1 MINOR — contradiction × matched
   composition unpinned; closed with S2b. Loop continues to round 7 for
   the zero-finding termination check.
+- Round 7: 2 MINOR, both closed — (1) walked-chain root
+  `descriptorStatus` re-keyed on the terminal node's descriptor knowledge
+  (S1 pinned unconfirmed; S14 descriptor-absent variant added); (2) S6b /
+  S11b composition cells close the abstained × matched and excluded ×
+  matched sub-cells of the round-6 class.
