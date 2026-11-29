@@ -344,6 +344,12 @@ Start-edge resolution (S-cells):
   round 1 finding 8): attestation names `save` with a descriptor no
   non-abstained, non-excluded fact carries and no framework fact
   name-matches → no_match, contradicted signatures listed.
+- S2b contradiction × matched composition (round 6 finding 1): one
+  provider edge contradicts (different descriptor) while another
+  name-match admits a start edge (same attested descriptor, or a
+  framework unconfirmed start) → `matched` with the start edge per its
+  own status AND the contradicted signature listed in `detail` — nothing
+  short-circuited.
 - S3 no name-match → no_match (empty chains, detail names the symbol).
 - S4 descriptor-absent + unique identity → matched, unconfirmed start.
 - S5 descriptor-absent + two distinct identities among ADMITTED facts →
@@ -496,3 +502,6 @@ assertions pinned here; the descriptor spellings below are the exact
   now pinned by hand-built S13; (2) the vacuously-confirmed zero-hop root
   descriptorStatus branch pinned by S12c. No HIGH/MAJOR findings;
   no fabrication path found.
+- Round 6 (termination check): 1 MINOR — contradiction × matched
+  composition unpinned; closed with S2b. Loop continues to round 7 for
+  the zero-finding termination check.
