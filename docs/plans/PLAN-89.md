@@ -237,8 +237,8 @@ proxy method lives in the nested type; `target.file().typeName()` is
 | A12 | seam-level: `declaringType` empty flag-off, `Optional[demo.Outer$Inner]` flag-on (the D6b pattern) | empty | present |
 | A13 | error-shaped declaring type — CYCLIC inheritance (`public static class Inner extends Inner { }`; probe P3: `extends missing.B` does NOT set type-level errorType, only cyclic inheritance does) | decline | decline |
 | A14 | acceptance cell asserts `on.diagnostics().isEmpty()` (no evidence channel, no scan-global blast radius) | — | empty |
-| A15 | #90 divergence pin — TWO-LEVEL nesting: `Outer { static class First { } static class Inner { @Transactional tick() } }` with `tick` directly after `First`'s `}`; the raw anchor resolves `demo.Outer$Inner$First` (itself a usable index type, so the qualified arm declines under the mutation), the normalized anchor resolves `demo.Outer$Inner`; row `demo.Outer$Inner` | no fact | repair (red under the raw-anchor mutation) |
-| A16 | accepted divergence (finding 3, round 2): TOP-LEVEL target `demo.Inner`, simple row `Inner`, plus a CYCLIC duplicate `class Inner extends Inner {}` in a second file — arm 3 counts 2 files → FALSE; the index sees exactly 1 USABLE Inner → repair | no fact | repair (the cyclic duplicate is not a usable referent) |
+| A15 | #90 divergence pin — First nested INSIDE Inner, `tick` directly after First's `}`: `Outer { static class Inner { static class First { } @Transactional public void tick() { } } }` — the raw anchor resolves `demo.Outer$Inner$First` (a usable index type, so the qualified arm declines under the mutation), the normalized anchor resolves `demo.Outer$Inner`; row `demo.Outer$Inner` | no fact | repair (red under the raw-anchor mutation) |
+| A16 | accepted divergence (finding 3, round 2): TOP-LEVEL target `demo.Inner`, simple row `Inner`, plus a CYCLIC duplicate `other.Inner extends Inner` in a SECOND PACKAGE (same-package would trip `flagDuplicates` and mark both unusable — no repair, wrong mechanism) — arm 3 counts 2 files → FALSE; the index sees exactly 1 USABLE Inner → repair | no fact | repair (the cyclic duplicate is not a usable referent) |
 | A17 | interaction (finding 4): row with targetType shape-repaired AND candidateId = nested simple name `Inner` — the candidateId filter still compares TOP-LEVEL simple names (`simpleName` splits on `.` only, so the full binary `demo.Outer$Inner` spelling is also dropped) → row dropped (characterization: the candidateId filter is out of scope; the fixture's bindingCandidates, if any, must not pair the row's candidateId with a top-level candidateType) | no fact | no fact |
 | A18 | interaction (finding 4): two same-name overloads in nested `Inner` — a descriptor-bearing row repairs (D2: overloads share the declaring type); a descriptorless row keeps the `descriptorlessProxyRowAmbiguous` downgrade | no fact | descriptor row repairs; descriptorless stays downgraded |
 | Q1 | one Quarkus twin (CDI normal-scoped nested owner, binary row) | no fact | repair (same seam) |
@@ -294,9 +294,9 @@ seam class, one new test class, and (if the floor moves) the Makefile
 floor literal — disjoint from SemanticCallFacts/JavaAnalysisAdapter.
 If #83 merges mid-flight: rebase, re-read the floor, re-measure.
 
-Confidence score (post review round 2, 6 + 6 findings incorporated):
-**0.90** — two source-grounded adversarial passes; the round-2 MAJOR
-(a probe-disproven error-type premise under A13/A16) is corrected with
-the probe-verified cyclic mechanism, and every cell premise is now
-constructible and mechanism-accurate (A15's two-level nesting, A11b's
-arm-2 refusal, Q2's descriptor requirement, A17's candidateId note).
+Confidence score (post review round 3, 6 + 6 + 2 findings
+incorporated): **0.91** — three source-grounded adversarial passes;
+the round-3 fixture-precision fixes (A15's First-inside-Inner shape,
+A16's second-package cyclic duplicate) make every mutation receipt
+non-vacuous, and the probe-backed cyclic mechanism, diagnostics
+isolation, and seam discipline are verified sound.
