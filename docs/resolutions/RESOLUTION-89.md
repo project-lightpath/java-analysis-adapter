@@ -51,8 +51,9 @@ decline-fallback:
 
 ## Acceptance evidence (issue #89)
 
-- 19 cells in the new `JavacProxyTargetMigrationTest` (the
-  Javac*MigrationTest pattern; zero edits to existing tests): 9
+- 21 cells in the new `JavacProxyTargetMigrationTest` (the
+  Javac*MigrationTest pattern; zero edits to existing tests; 19 at
+  EVIDENCE_89 + A19 at REVIEW_89_1 + A20 at REVIEW_89_2): 9
   repair cells (nested binary/canonical/simple, the #90
   anchor-divergence pin, the accepted granularity divergence,
   overload descriptor composition, Quarkus normal + non-normal
@@ -76,9 +77,9 @@ decline-fallback:
   nested spellings, usable); P3 (plan-review round 2, run by the
   reviewer: `extends missing.B` does NOT set type-level errorType —
   only cyclic inheritance does; the A13/A16 fixtures use cyclic).
-- Gates: `make adapter-test` **868 executions** (default=754,
-  large=1, sootup=113; main's floor 849 + 19 cells, ZERO other
-  churn), zero failures; Makefile :24 floor raised 849 → 868.
+- Gates: `make adapter-test` **870 executions** (default=756,
+  large=1, sootup=113; main's floor 849 + 21 cells, ZERO other
+  churn), zero failures; Makefile :24 floor raised 849 → 870.
   `make java-lint` PASS, zero findings outside the baseline (the
   FAIL line in the log is the lint plugin's own self-test fixture,
   not production code). `make evidence-validate` pass.
@@ -118,6 +119,11 @@ decline-fallback:
    WITHOUT the confirmation ⇒ A19 ALSO red — a row naming the
    misattributed usable sibling FABRICATES a repair. The
    member-membership filter in `declaringType` is load-bearing.
+9. M9 (REVIEW_89_2): raw anchor WITH the METHOD-kind check ⇒ A15
+   ONLY; WITHOUT the kind check ⇒ A20 ALSO red — a sibling class
+   NAMED like the method satisfies a kind-less name test through its
+   implicit constructor and FABRICATES the repair. The kind check is
+   load-bearing.
 
 ## Review record
 
@@ -145,7 +151,13 @@ decline-fallback:
   default-package `$`-spelling vacuum documented; the stale
   candidateId line reference removed; the Supplier import cleanup).
   All addressed in REVIEW_89_1; A19 added (20 cells, floor 868 →
-  869).
+  869). Round 2 verified every incorporation semantically correct
+  and found 1 MINOR (constructors are indexed under the owner's
+  simple name, so a kind-less member test passes on a sibling class
+  NAMED like the method — fixed with a METHOD-kind requirement,
+  pinned by A20 + the M9 receipt pair) and 1 NIT (the acceptance
+  section's stale cell/floor counts, updated); addressed in
+  REVIEW_89_2 (21 cells, floor 869 → 870).
 
 ## Residuals
 

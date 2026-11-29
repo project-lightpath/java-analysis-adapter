@@ -72,9 +72,13 @@ final class JavacProxyTargetTypeShapes {
         // is already in the record, and the decline is the safe
         // direction (receipt M8: under the raw-anchor mutation, a row
         // naming the misattributed sibling does not repair).
+        // REVIEW_89_2: METHOD kind only — constructors are indexed
+        // with the owner's simple name, so a sibling class NAMED like
+        // the method would pass a kind-less name test through its
+        // implicit constructor (receipt M9).
         .filter(type -> type.members().stream()
-            .anyMatch(member -> member.name().equals(
-                target.method().name())))
+            .anyMatch(member -> "method".equals(member.kind())
+                && member.name().equals(target.method().name())))
         .toList();
     return usable.size() == 1
         ? Optional.of(usable.get(0))

@@ -584,6 +584,42 @@ class JavacProxyTargetMigrationTest {
             + "naming the sibling never repairs");
   }
 
+  // A20 (REVIEW_89_2): the constructor-coincidence pin — a sibling
+  // class NAMED like the method (`tick`) whose implicit constructor
+  // is indexed under that name; a row naming that sibling never
+  // repairs (the member-membership filter requires a METHOD-kind
+  // member — receipt M9: under the raw-anchor mutation with the kind
+  // check removed, the constructor would satisfy the filter and
+  // fabricate the repair).
+  @Test
+  void siblingNamedLikeTheMethodNeverRepairs() throws IOException {
+    Path sourceRoot = root("a20");
+    write(sourceRoot, "demo/Outer.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.transaction.annotation.Transactional;
+        @Component public class Outer {
+          public static class Inner {
+            public static class tick { }
+            @Transactional public void tick() { }
+          }
+        }
+        """);
+    AnalysisContext context = springContext(sourceRoot,
+        List.of(row("a20", "demo.Outer$Inner$tick", "tick")));
+    System.setProperty(FLAG, "false");
+    SemanticCallFacts off = analyze(context);
+    System.setProperty(FLAG, "true");
+    SemanticCallFacts on = analyze(context);
+    goldenOff(off, "demo.Outer#tick",
+        "flag-off golden: the sibling spelling is a textual vacuum");
+    assertTrue(proxies(on, "demo.Outer#tick").stream()
+            .allMatch(fact -> fact.certainty()
+                != SemanticCallFacts.Certainty.DEFINITE),
+        "flag-on: the declaring type is demo.Outer$Inner — a row "
+            + "naming the tick-named sibling never repairs");
+  }
+
   // ------------------------------------------------------------------
   // Q. Quarkus twins
   // ------------------------------------------------------------------
