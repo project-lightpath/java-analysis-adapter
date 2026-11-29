@@ -252,8 +252,10 @@ new production class over the public surface
   sibling chains — no silent drop). Abstained (UNRESOLVED) roots —
   entrypoint or lifecycle — are excluded by the non-abstained filter, so
   such roots surface as `unterminated` with the abstained root listed —
-  the safe direction, pinned by a cell. Branches that exhaust facts
-  without a root are reported `unterminated`. Cycles: visited-set per
+  the safe direction, pinned by a cell. Branches that end without a root
+  are reported `unterminated` with a reason: `no_entrypoint_reached`
+  (fact exhaustion), `ambiguous_hop` (hop abstention, signatures in the
+  entry), `cycle` (round 13 finding 1). Cycles: visited-set per
   chain walk; a repeated (displayName, descriptor) node stops the branch,
   reported as a cycle termination — no infinite expansion, no silent
   truncation.
@@ -294,7 +296,13 @@ AttestationReverseChain {
                                  // play or the root fact's signature
                                  // evidence matches
   } ]
-  unterminated [ { edges..., reason } ]
+  unterminated [ { edges..., reason } ]   // branches that end without a
+                                          // root, by reason:
+                                          // no_entrypoint_reached (fact
+                                          // exhaustion), ambiguous_hop
+                                          // (signatures listed in the
+                                          // entry), cycle (round 13
+                                          // finding 1)
 }
 ```
 
@@ -569,3 +577,5 @@ assertions pinned here; the descriptor spellings below are the exact
   propagation); fixed in D1 and pinned as S12d.
 - Round 12: 1 MINOR — S12d was referenced but missing from the S-list;
   added.
+- Round 13: 1 MINOR — `unterminated` widened to carry all rootless
+  branches by reason (`no_entrypoint_reached`, `ambiguous_hop`, `cycle`).
