@@ -97,7 +97,9 @@ the log:
 (`(Ljava/lang/Object;)Ljava/lang/Object;` dialect, identical to
 `MethodSymbol.descriptor()` / `calleeSignature`). `descriptor` is OPTIONAL
 (ADR-0057's conditional disambiguator); `className`/`methodName` required
-non-blank (validation mirroring `RouteSelectionCriteria`).
+non-blank AND `#`-free (round 3 finding 3 — load-bearing: displayName is
+`className#methodName`; validation mirrors `RouteSelectionCriteria`'s
+blank rejection plus this grammar guard).
 
 The join resolves the symbol to START EDGES over non-abstained facts
 (certainty != UNRESOLVED, the existing grammar's filter), with an explicit
@@ -134,8 +136,13 @@ policy exclusion is visible, never silent.
   starts are exercised via hand-built facts only (S8) — kept as a
   forward-compat rule restricted to admitted families.
 - **mappingStatus** (ADR-0057 vocabulary, consumer-derived by THIS join):
-  - `matched` — at least one start edge (confirmed or unconfirmed);
-    chains reported with per-edge certainty.
+  - `matched` — at least one start edge (confirmed or unconfirmed), OR a
+    zero-hop entrypoint attestation (round 3 finding 1, option b: an
+    attestation naming a non-abstained `framework_entrypoint` callee —
+    precisely ADR-0057's `public_entry_point` relationship — yields
+    `matched` with a root-only chain: `edges: []`, the entrypoint fact as
+    root, `allEdgesDefinite` vacuously true, `definite` = root certainty
+    definite); chains reported with per-edge certainty.
   - `no_match` — zero non-abstained facts name-match, OR every name-match
     is descriptor-contradicted or excluded-by-policy (the attested overload
     is not in the fact sets; the contradicted signatures and exclusions
@@ -221,9 +228,10 @@ new production class over the public surface
     only; a signature-less edge at an overloaded node cannot be
     descriptor-filtered and is marked unconfirmed rather than silently
     dropped or silently trusted.
-  - *`targetDescriptor`-only*: treated as signature evidence for grouping
-    where an ADMITTED family carries it (round 2 finding 1; none does
-    today — forward-compat rule, hand-built-fact cells only).
+  - *`targetDescriptor`-only*: used for START-edge confirmation only
+    (S8); as a hop in-edge it is treated as signature-less (round 3
+    finding 4 — no admitted family emits it today; forward-compat kept
+    minimal and stated).
 - **Termination** (round 1 finding 5): a node that is the callee of a
   non-abstained `framework_entrypoint` fact terminates THAT BRANCH at the
   root; the node's other in-edges still produce sibling branches (a route
@@ -294,10 +302,20 @@ with a chain containing possible edges.
 Start-edge resolution (S-cells):
 - S1 chain end-to-end (sootup lane): attestation
   `SimpleJpaRepository#save` + `(Ljava/lang/Object;)Ljava/lang/Object;`
-  → matched; chain edges definite(delegation, unconfirmed start) →
-  possible(declared_invokes) → definite(invokes) → root route (possible);
-  `allEdgesDefinite` false, `definite` false, root certainty possible; both
-  fan-in branches present.
+  → matched. Complete pinned inventory (round 3 finding 2):
+  `chains` = exactly one root chain — edges definite(delegation,
+  unconfirmed start) → possible(declared_invokes) → definite(invokes),
+  root = route fact (possible, `external HTTP GET /accounts`);
+  `allEdgesDefinite` false, `definite` false;
+  `unterminated` = exactly two branches — the `OtherService#touch`
+  fan-in branch (declared_invokes possible edge, then no further facts:
+  reason `no_entrypoint_reached`) and the
+  `spring-data-proxy:demo.AccountRepository` signature-less
+  generated_implementation branch (reason `no_entrypoint_reached`).
+- S12 zero-hop entrypoint attestation (round 3 finding 1): attestation
+  naming `demo.AccountController#create` → matched, one root-only chain
+  (`edges: []`, route root), `allEdgesDefinite` true, `definite` false
+  (possible root).
 - S2 descriptor-contradicted with NO other name-match (precondition pinned,
   round 1 finding 8): attestation names `save` with a descriptor no
   non-abstained, non-excluded fact carries and no framework fact
@@ -435,3 +453,11 @@ assertions pinned here; the descriptor spellings below are the exact
   recorded — floor only in Makefile:24, sootup lane keyed purely on
   @Tag via pom.xml:74/94 (no registration for a new tagged class),
   providerFacts()/frameworkFacts() public at SemanticCallFacts.java:609/613.
+- Round 3 (termination check): round-2 fixes verified correct and
+  consistent; 4 findings (2 MAJOR, 2 MINOR), all addressed — (F1) MAJOR
+  zero-hop entrypoint attestation unclassified: matched-with-root-only-
+  chain semantics chosen (option b, ADR-0057 public_entry_point), S12;
+  (F2) MAJOR S1 branch inventory pinned in full (1 root chain + 2
+  unterminated branches with reasons); (F3) MINOR `#`-free validation
+  added to D1's contract; (F4) MINOR targetDescriptor bucket restricted
+  to start-edge confirmation (hops treat it as signature-less).
