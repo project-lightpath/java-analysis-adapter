@@ -100,15 +100,32 @@ the log:
 non-blank (validation mirroring `RouteSelectionCriteria`).
 
 The join resolves the symbol to START EDGES over non-abstained facts
-(certainty != UNRESOLVED, the existing grammar's filter):
+(certainty != UNRESOLVED, the existing grammar's filter), with an explicit
+**family disposition table** (review round 1 finding 3 — the existing link
+grammar already excludes some families from identity joins and the
+attestation join must not silently diverge):
+
+| relationshipType | Start edge / hop? | Reason |
+|---|---|---|
+| `invokes`, `declared_invokes`, `interface_dispatch`, `service_loader` | yes | provider call edges, signature-carrying (`ProviderFactNormalizer.sootupEvidence` always emits `callerSignature`/`calleeSignature`) |
+| `delegated_implementation`, `generated_implementation` | yes | the #41 chain grammar (signature-less; unqualified, see hop rule) |
+| `framework_entrypoint` | termination only | the root treatment (`attachExactProviderIdentities` passes them through) |
+| `reflection` | no — excluded, listed in detail | mirrors the existing grammar's unconditional exclusion (JavaAnalysisAdapter.java:262) even though javac-proven reflection facts can be DEFINITE — consistency with the owner grammar over per-fact re-litigation |
+| `proxy_dispatch` | no — excluded, listed in detail | mirrors the existing grammar's exclusion for non-proxy joiners |
+| `dependency_injection` | no — excluded, listed in detail | synthetic non-method nodes (`spring:injection:Owner#member(type)` callers, `Type#<init>` bean callees) — bean-wiring claims, not method calls |
+
+Excluded-by-policy name-matches are listed in the result `detail` — a
+policy exclusion is visible, never silent.
 
 - **Provider facts** (callee == displayName): descriptor-present attestation
   requires `calleeSignature == descriptor` (confirmed start edge);
   signature-present facts with a different descriptor are
   descriptor-contradicted (not start edges; listed in the result for
-  visibility); signature-absent provider facts join as **unconfirmed**
-  start edges (the 5-arg `Evidence.sootup` overload emits no signatures —
-  the gap must be visible, never silent).
+  visibility). Production provider call facts always carry both signatures
+  (`ProviderFactNormalizer.sootupEvidence`); signature-absent evidence is
+  handled defensively as an **unconfirmed** start edge (round 1 finding 6:
+  the `Evidence.sootup` 5-arg factory is dead code — the defensive cell is
+  robustness, not a production gap).
 - **Framework facts** (callee == displayName): join as **unconfirmed** start
   edges (descriptor unverifiable from emitted evidence, finding 2/5), except
   facts carrying `targetDescriptor` evidence, which are confirmed or
@@ -118,13 +135,17 @@ The join resolves the symbol to START EDGES over non-abstained facts
   - `matched` — at least one start edge (confirmed or unconfirmed);
     chains reported with per-edge certainty.
   - `no_match` — zero non-abstained facts name-match, OR every name-match
-    is descriptor-contradicted (the attested overload is not in the fact
-    sets; the contradicted signatures are listed — never a silent empty).
+    is descriptor-contradicted or excluded-by-policy (the attested overload
+    is not in the fact sets; the contradicted signatures and exclusions
+    are listed — never a silent empty). Abstained-only name-matches are
+    listed in `detail` as `abstained` (round 1 finding 9: "adapter saw it
+    and abstained" is a different answer than "symbol absent").
   - `ambiguous` — descriptor-absent attestation whose displayName matches
-    ≥2 distinct `calleeSignature` values among non-abstained provider
-    facts (cannot disambiguate; abstain, list the signatures). This is the
-    reachable ambiguity cell; with a descriptor present, provider matching
-    is exact by construction and fan-in (finding 3) is NOT ambiguity —
+    ≥2 distinct target identities among non-abstained facts — counting
+    distinct provider `calleeSignature` values AND framework
+    `targetDescriptor` values (round 1 finding 4) — cannot disambiguate;
+    abstain, list them. With a descriptor present, provider matching is
+    exact by construction and fan-in (finding 3) is NOT ambiguity —
     multiple facts sharing one identity are multiple branches.
 
 ### D2 — Ownership: adapter-owned query API
@@ -172,23 +193,46 @@ new production class over the public surface
 - Node identity: (displayName, descriptor-or-unknown). The start node's
   descriptor is the attestation's (or unknown when absent). Each hop's node
   descriptor is the incoming edge's `callerSignature` when present.
-- **Hop matching rule** (closes the finding-6 fabrication hazard): at a
-  node, candidate in-edges are non-abstained facts with callee == node
-  displayName, grouped by `calleeSignature`:
-  - node descriptor known → take the matching group only;
-  - node descriptor unknown (arrived via a descriptor-less edge, e.g. a
-    delegation fact's caller) → proceed only when the groups collapse to
-    ONE distinct signature (the link-grammar uniqueness precedent,
-    `attachExactProviderIdentities` exactTargets.size() == 1,
-    JavaAnalysisAdapter.java:266-268); otherwise the branch abstains as an
-    `ambiguous_hop` with the signatures listed.
-- **Termination**: a node that is the callee of a `framework_entrypoint`
-  fact terminates the chain at that root (route selectionCriteria, main,
-  listener, scheduled — RESOLUTION-84's roots all use this
-  relationshipType). Branches that exhaust facts without a root are
+- **Hop matching rule** (round 1 finding 1 — three explicit buckets, no
+  silent drops): at a node, candidate in-edges are non-abstained,
+  non-excluded facts with callee == node displayName, partitioned:
+  - *signature-carrying* (`calleeSignature` present): node descriptor
+    known → take only the matching group; node descriptor unknown
+    (arrived via a signature-less edge) → proceed only when the
+    signatures collapse to ONE distinct value (the link-grammar
+    uniqueness precedent, `attachExactProviderIdentities`
+    exactTargets.size() == 1, JavaAnalysisAdapter.java:266-268);
+    otherwise the branch abstains as an `ambiguous_hop` with the
+    signatures listed.
+  - *signature-less* (framework families — delegation callers,
+    generated_implementation, entrypoint): followed as **unqualified
+    branches** carrying `descriptorStatus: unconfirmed`. This is a
+    documented over-approximation (round 1 finding 1): the finding-6
+    overload-collision hazard is closed for signature-carrying edges
+    only; a signature-less edge at an overloaded node cannot be
+    descriptor-filtered and is marked unconfirmed rather than silently
+    dropped or silently trusted.
+  - *`targetDescriptor`-only* (e.g. DI producer facts): treated as
+    signature evidence for grouping when present.
+- **Termination** (round 1 finding 5): a node that is the callee of a
+  non-abstained `framework_entrypoint` fact terminates THAT BRANCH at the
+  root; the node's other in-edges still produce sibling branches (a route
+  handler also invoked by application code yields both the root chain and
+  the sibling chains — no silent drop). Abstained (UNRESOLVED) entrypoint
+  facts are excluded by the non-abstained filter, so such roots surface as
+  `unterminated` with the abstained root listed — the safe direction,
+  pinned by a cell. Branches that exhaust facts without a root are
   reported `unterminated`. Cycles: visited-set per chain walk; a repeated
   (displayName, descriptor) node stops the branch, reported as a cycle
   termination — no infinite expansion, no silent truncation.
+- **displayName dialect note** (round 1 finding 7): provider spellings
+  come from Soot binary names (`demo.Outer$Inner#m`); framework spellings
+  come from the source index, where some families decline nested types
+  (routes: `JavaAnalysisAdapterTest` asserts nested routes do not emit)
+  and others emit `$`-nested declaring types (#84 N-cells). The join uses
+  each family's exact emitted spelling — no normalization layer — and the
+  boundary cells below pin the actual behavior empirically; divergence
+  between families on one symbol is listed in `detail`, not reconciled.
 - Chains are the root-terminated paths; `unterminated` branches ride
   along on the result. Output is deterministically ordered (sorted by fact
   id then edge order) — the byte-stability discipline of the JSON writer.
@@ -199,16 +243,26 @@ new production class over the public surface
 AttestationReverseChain {
   attestation { className, methodName, descriptor, displayName }
   mappingStatus: matched | no_match | ambiguous
-  detail                        // reasons, contradicted/ambiguous signatures
+  detail                        // reasons, contradicted/ambiguous signatures,
+                                // excluded-by-policy and abstained name-matches
   chains [ {
     edges [ { factId, factSet, relationshipType, caller, callee,
               certainty, calleeSignature?, descriptorStatus? } ]
     allEdgesDefinite: boolean
-    root { factId, caller }     // e.g. "external HTTP GET /accounts"
+    definite: boolean            // allEdgesDefinite AND root certainty definite
+    root { factId, caller, certainty, relationshipType }
   } ]
   unterminated [ { edges..., reason } ]
 }
 ```
+
+`root.certainty` is carried explicitly (round 1 finding 2): entrypoint
+roots are never DEFINITE (routes and #84 roots are POSSIBLE-or-UNRESOLVED),
+so a chain's terminal claim is bounded by the root fact's own certainty —
+`definite` on the chain is true only when every edge AND the root are
+definite; a definite-only chain to a possible root is a different answer
+than a definite-only chain to a definite root, and neither is conflated
+with a chain containing possible edges.
 
 ### Files
 
@@ -227,37 +281,64 @@ AttestationReverseChain {
 Start-edge resolution (S-cells):
 - S1 chain end-to-end (sootup lane): attestation
   `SimpleJpaRepository#save` + `(Ljava/lang/Object;)Ljava/lang/Object;`
-  → matched; chain edges definite(delegation) → possible(declared_invokes)
-  → definite(invokes) → root route; `allEdgesDefinite` false; both fan-in
-  branches present.
-- S2 descriptor-contradicted: attestation names `save` with a descriptor
-  no fact carries → no_match, contradicted signatures listed.
+  → matched; chain edges definite(delegation, unconfirmed start) →
+  possible(declared_invokes) → definite(invokes) → root route (possible);
+  `allEdgesDefinite` false, `definite` false, root certainty possible; both
+  fan-in branches present.
+- S2 descriptor-contradicted with NO other name-match (precondition pinned,
+  round 1 finding 8): attestation names `save` with a descriptor no
+  non-abstained, non-excluded fact carries and no framework fact
+  name-matches → no_match, contradicted signatures listed.
 - S3 no name-match → no_match (empty chains, detail names the symbol).
-- S4 descriptor-absent + unique signature → matched, unconfirmed start.
-- S5 descriptor-absent + two distinct signatures → ambiguous, abstain.
-- S6 abstained-fact exclusion: an UNRESOLVED fact with a matching callee
-  is not a start edge (source-only fixture with an abstained DI fact).
+- S4 descriptor-absent + unique identity → matched, unconfirmed start.
+- S5 descriptor-absent + two distinct identities (one via provider
+  `calleeSignature`, one via framework `targetDescriptor` — round 1
+  finding 4) → ambiguous, abstain.
+- S6 abstained-fact exclusion AND visibility: an UNRESOLVED fact with a
+  matching callee is not a start edge and is listed in `detail` as
+  abstained (round 1 finding 9).
 - S7 unconfirmed framework start: delegation-fact start edge carries
   descriptorStatus unconfirmed; certainty passthrough unchanged.
 - S8 `targetDescriptor`-carrying framework fact: confirmed vs contradicted.
-- S9 signature-absent provider fact (5-arg Evidence) → unconfirmed start,
-  visible.
+- S9 defensive signature-absent evidence (robustness cell, not a
+  production gap — round 1 finding 6) → unconfirmed start, visible.
 - S10 input validation: blank class/method rejected; blank descriptor
   allowed (conditional disambiguator).
+- S11 excluded-by-policy families: reflection / proxy_dispatch /
+  dependency_injection name-matches produce no start edge and are listed
+  in `detail` (round 1 finding 3).
 
 Walk semantics (W-cells):
 - W1 hop descriptor filtering: node descriptor known → only the matching
   signature group (the overload edge is NOT followed).
 - W2 hop uniqueness: node descriptor unknown + one distinct signature →
   proceed; two distinct → ambiguous_hop branch abstention, listed.
-- W3 entrypoint termination at route / main / listener roots (three cells).
+- W3 entrypoint termination at route / main / listener roots (three cells);
+  root certainty carried (round 1 finding 2).
 - W4 unterminated branch (spring-data-proxy caller) reported.
 - W5 cycle: A→B→A walk stops, reported as cycle.
-- W6 per-edge certainty passthrough + allEdgesDefinite true vs false
-  (definite-only chain is a distinct answer).
+- W6 per-edge certainty passthrough + `allEdgesDefinite` vs `definite`
+  (root-bounded) — definite-only chain, possible-root chain, and
+  possible-edge chain are three distinct answers (round 1 finding 2).
 - W7 signature-trust isolation: same triple, different construction path →
   identical result (structural: no signature input exists).
 - W8 determinism: two queries on equal facts → identical JSON bytes.
+- W9 termination ends ONE branch: an entrypoint callee with sibling
+  application in-edges yields root chain AND sibling chains (round 1
+  finding 5).
+- W10 abstained entrypoint root: chain surfaces `unterminated` with the
+  abstained root listed (round 1 finding 5).
+
+Boundary cells (round 1 finding 7, AGENTS.md boundary discipline — each
+probed empirically, expected behavior recorded from the actual emissions):
+- B1 nested `$` owner (`demo.Outer$Inner#m`): provider vs framework
+  spelling divergence listed in `detail`, not reconciled.
+- B2 empty descriptor `()V` round-trip.
+- B3 array/primitive descriptors (`([Ljava/lang/String;)V`, `(IJ)V`).
+- B4 `<init>` and `lambda$` caller spellings as intermediate nodes.
+- B5 exact-boundary displayName (single-char class and method names,
+  `#`-containing component overlap is impossible — assert the validation
+  rejects a className containing `#`).
 
 ## TDD sequencing and gates
 
@@ -290,6 +371,26 @@ Walk semantics (W-cells):
   `callerSignature` AND candidate groups collapse to one signature is an
   accepted over-approximation (documented; the unique-signature gate is
   the same bound the existing link grammar accepts).
+- Signature-less in-edges at overloaded nodes are followed unqualified
+  with `descriptorStatus: unconfirmed` (round 1 finding 1) — the honest
+  representation of the family asymmetry; a strict consumer filters on
+  `descriptorStatus`.
 - The result's `unconfirmed` start edges answer the symbol NAME at
   descriptor-less families; a strict-descriptor consumer filters on
   `descriptorStatus` (stated in the result contract, not silently).
+
+## Plan review record
+
+- Round 1 (adversarial, Engram-grounded subagent): 9 findings (2 HIGH,
+  5 MAJOR, 2 MINOR), all addressed above — (1) HIGH hop rule undefined for
+  signature-less in-edges: three-bucket rule added, finding-6 closure
+  claim retracted to signature-carrying edges; (2) HIGH root certainty
+  dropped: `root.certainty` + chain `definite` added, W6 re-scoped;
+  (3) MAJOR family disposition table added (reflection/proxy_dispatch/DI
+  excluded-by-policy with visibility, S11); (4) MAJOR ambiguous cell counts
+  framework `targetDescriptor` identities; (5) MAJOR termination
+  ends-one-branch + abstained-root cells (W9/W10); (6) MAJOR S9 premise
+  corrected (dead-code factory; robustness cell); (7) MAJOR displayName
+  dialect note + B1-B5 boundary cells; (8) MINOR S2 precondition pinned;
+  (9) MINOR abstained name-matches surfaced in detail. Survived: fan-in as
+  branches, D2 adapter ownership purity, gates/floor compliance.
