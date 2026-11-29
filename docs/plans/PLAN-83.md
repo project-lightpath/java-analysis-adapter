@@ -411,6 +411,11 @@ Start-edge resolution (S-cells):
   a hand-built root fact whose `targetDescriptor` evidence matches the
   in-play descriptor → root `descriptorStatus` confirmed (unreachable
   from real emissions today, same hand-built discipline as S8/S13).
+- S15b hand-built root signature-mismatch (round 15 finding 1): a
+  hand-built root fact whose `targetDescriptor` evidence differs from
+  the in-play descriptor → root `descriptorStatus` unconfirmed, and the
+  branch STILL terminates at that root (termination is not withdrawn on
+  mismatch — pinned, not inferred).
 
 Walk semantics (W-cells):
 - W1 hop descriptor filtering: node descriptor known → only the matching
@@ -586,3 +591,5 @@ assertions pinned here; the descriptor spellings below are the exact
 - Round 14: 1 MINOR — the root `descriptorStatus` confirmed-by-match
   branch pinned by hand-built S15 (the last unpinned output path).
   Reviewer assessment: converged after this cell.
+- Round 15: 1 MINOR — the root signature-mismatch branch pinned by S15b
+  (unconfirmed, termination not withdrawn).
