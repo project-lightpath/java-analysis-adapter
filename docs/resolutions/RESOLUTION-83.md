@@ -131,14 +131,21 @@ root answerable end-to-end with per-edge certainty:
   red-first (W9 sibling continuation, W11 targetDescriptor-only hop,
   S16 every-in-play root confirmation), each mutation-pinned (g)(h)(i).
   Floor 886 → 889.
+- Round 2 (incorporation verification + final pass): all seven round-1
+  fixes verified correct and complete; 2 findings — (F1) MINOR stale
+  886 in the Gates section corrected to 889; (F2) NIT
+  `ambiguous_hop`'s signature listing used `signatureEvidence`
+  (conflating targetDescriptor into hop visibility, the exact
+  conflation W11 removed from bucketing): now lists `calleeSignature`
+  only, pinned by the W2 targetDescriptor-exclusion assertion.
 
 ## Gates
 
-`make adapter-test` **886 executions** (default=771, large=1,
-sootup=114; floor raised 849 → 886), zero failures, zero churn in
-existing tests; `make java-lint` PASS with 0 new findings (the GodClass
-finding on the pre-split query was refactored away before GREEN
-landed); `make evidence-validate` pass.
+`make adapter-test` **889 executions** (default=774, large=1,
+sootup=114; floor raised 849 → 886 → 889 across GREEN and REVIEW_83_1),
+zero failures, zero churn in existing tests; `make java-lint` PASS with
+0 new findings (the GodClass finding on the pre-split query was
+refactored away before GREEN landed); `make evidence-validate` pass.
 
 ## Residuals
 

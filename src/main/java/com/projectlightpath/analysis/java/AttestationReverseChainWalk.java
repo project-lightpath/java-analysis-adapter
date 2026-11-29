@@ -170,7 +170,10 @@ final class AttestationReverseChainWalk {
     Set<String> signatures = new TreeSet<>();
     for (SemanticCallFacts.Fact fact
         : hopByCallee.getOrDefault(node.name(), List.of())) {
-      String signature = AttestationReverseChainFacts.signatureEvidence(fact);
+      // Hops list calleeSignature only (a targetDescriptor-only in-edge
+      // is signature-less at hops and never causes the abstention).
+      String signature =
+          AttestationReverseChainFacts.evidenceAttribute(fact, "calleeSignature");
       if (signature != null) {
         signatures.add(signature);
       }

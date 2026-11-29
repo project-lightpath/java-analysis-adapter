@@ -511,8 +511,12 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
                 SemanticCallFacts.Certainty.DEFINITE, "(I)V", null),
             provider("e2", "demo.R2#m", "demo.M#mid", "invokes",
                 SemanticCallFacts.Certainty.DEFINITE, "(J)V", null)),
-        List.of(framework("s1", "demo.M#mid", "demo.X#save", "delegated_implementation",
-            SemanticCallFacts.Certainty.DEFINITE, Map.of())));
+        List.of(
+            framework("s1", "demo.M#mid", "demo.X#save", "delegated_implementation",
+                SemanticCallFacts.Certainty.DEFINITE, Map.of()),
+            framework("e3", "demo.R3#m", "demo.M#mid", "generated_implementation",
+                SemanticCallFacts.Certainty.POSSIBLE,
+                Map.of("targetDescriptor", "(ZZ)V"))));
 
     AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
     assertTrue(result.chains().isEmpty(), result.toString());
@@ -520,6 +524,10 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
     assertEquals("ambiguous_hop", result.unterminated().get(0).reason());
     assertTrue(result.unterminated().get(0).detail().contains("(I)V")
         && result.unterminated().get(0).detail().contains("(J)V"),
+        result.unterminated().get(0).detail());
+    // A targetDescriptor-only in-edge is signature-less at hops: it must
+    // not appear in the hop's signature listing (the W11 doctrine).
+    assertFalse(result.unterminated().get(0).detail().contains("(ZZ)V"),
         result.unterminated().get(0).detail());
   }
 
