@@ -138,6 +138,11 @@ root answerable end-to-end with per-edge certainty:
   (conflating targetDescriptor into hop visibility, the exact
   conflation W11 removed from bucketing): now lists `calleeSignature`
   only, pinned by the W2 targetDescriptor-exclusion assertion.
+- Round 3 (termination check): round-2 fixes verified; 1 MINOR — the
+  edge record's `calleeSignature` output field still conflated
+  `targetDescriptor` (a targetDescriptor-only fact reported a
+  calleeSignature it does not carry): now reads `calleeSignature`
+  evidence only, pinned by W11's null assertion.
 
 ## Gates
 

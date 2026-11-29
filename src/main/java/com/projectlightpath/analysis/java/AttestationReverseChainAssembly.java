@@ -53,7 +53,9 @@ final class AttestationReverseChainAssembly {
         fact.caller(),
         fact.callee(),
         fact.certainty(),
-        AttestationReverseChainFacts.signatureEvidence(fact),
+        // The output field is the fact's calleeSignature evidence only —
+        // a targetDescriptor-only fact carries none (the W11 doctrine).
+        AttestationReverseChainFacts.evidenceAttribute(fact, "calleeSignature"),
         status);
   }
 

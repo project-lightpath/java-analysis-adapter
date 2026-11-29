@@ -852,6 +852,9 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
     assertEquals("demo.R#odd", edge.caller());
     assertEquals(AttestationReverseChain.DescriptorStatus.UNCONFIRMED,
         edge.descriptorStatus());
+    // A targetDescriptor-only fact carries no calleeSignature evidence;
+    // the edge's calleeSignature field must stay null (W11 doctrine).
+    assertEquals(null, edge.calleeSignature());
   }
 
   /** S16: root confirmation must match every in-play descriptor, not one. */
