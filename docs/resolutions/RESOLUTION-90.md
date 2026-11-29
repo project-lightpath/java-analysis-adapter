@@ -168,6 +168,26 @@ guards, attribute keys, certainty semantics, status, fact-ID schemes.
   "uses the same helper" (the filter resolves through
   `innermostType`, the mirror owner through `typeContaining`) —
   comment tightened.
+- **Implementation review round 3 (REVIEW_90_3, independent
+  verification)**: a fresh subagent re-verified the REVIEW_90_2
+  fixes against source. Production diff, tests, gates, and fixes 2-3
+  verified clean. Two new addressable findings in the rewritten
+  Residuals, both doc-only, both fixed in REVIEW_90_3: (1) MINOR —
+  the site-offset half of the round-2 rewrite carried stale
+  citations that predate the layer split (`ReflectionLayer00` :152 is
+  a javadoc line — the only `typeContaining` in that class is the
+  `ownerTypeFor` helper itself; `TextLayer02`/`TextLayer03` contain
+  no `typeContaining` calls; the real site-offset uses are
+  `ReflectionLayer02` :62, `ReflectionLayer03` :49, `TextLayer18`
+  :43, :61; the genuine site-offset `TextLayer18` :43 had been
+  dropped) — re-cited; (2) QUESTION — the
+  `hasVisibleMethodNamed` divergence-direction analysis was
+  inverted: the anchor is consumed negated (`!hasVisibleMethodNamed`
+  → add the reflection site), so the constructible divergence is an
+  over-report for an outer siteType (a `forName` in the top-level
+  type after a nested type emits although shadow-visible), while the
+  previously-cited nested-siteType edge is semantically correct —
+  Residuals reworded.
 
 ## Residuals
 
@@ -178,21 +198,33 @@ guards, attribute keys, certainty semantics, status, fact-ID schemes.
   resolves the same owner both ways. No known constructible
   divergence; noted for completeness.
 - Reflection-layer `typeContaining` uses split into two families
-  (implementation-review round 2 correction): the site-offset uses
-  (`SourceMetadataScannerReflectionLayer00` :152, `TextLayer03` :49)
-  are inside-method-body semantics, a different family, out of #90's
-  scope. But `TextLayer02` :62 (the `siteType` argument), and the
-  member-declaration anchors `ReflectionLayer02` :69
+  (implementation-review rounds 2-3 corrections): the site-offset
+  uses — `ReflectionLayer02` :62 (the `siteType` argument of
+  `hasVisibleMethodNamed`), `ReflectionLayer03` :49
+  (`visibleField`), `TextLayer18` :43 (`dynamicProxyFeature`), and
+  `TextLayer18` :61 (`computeMethodContaining`'s `siteType`) — are
+  inside-method-body semantics, a different family, out of #90's
+  scope. The member-declaration anchors — `ReflectionLayer02` :69
   (`typeContaining(candidate, method.start())` in
-  `hasVisibleMethodNamed`), `TextLayer18` :63, and `TextLayer19` :66
-  (`isAccessibleMethod`) ARE raw `method.start()` member anchors —
+  `hasVisibleMethodNamed`), `TextLayer18` :63
+  (`computeMethodContaining`), and `TextLayer19` :66
+  (`isAccessibleMethod`) — ARE raw `method.start()` member anchors in
   the exact divergence family #90 fixes (the METHOD regex can consume
-  the preceding nested type's `}`). Divergence direction is mostly
-  abstention-safe there (misattribution to the nested type makes the
-  method invisible → decline), with one over-approximation edge:
-  `hasVisibleMethodNamed` with a nested-type `siteType` could count an
-  outer member whose raw anchor lands in the nested span. Follow-up
-  candidate, not addressable on this PR without scope creep.
+  the preceding nested type's `}`). Divergence direction:
+  `TextLayer18` :63 and `TextLayer19` :66 are abstention-safe
+  (misattribution to the nested type makes the method invisible →
+  decline). `ReflectionLayer02` :69 is consumed negated
+  (`!hasVisibleMethodNamed`, `addStaticForNameSites` :237 and
+  `addStaticProxyOffsets`), so the constructible divergence is an
+  OVER-REPORT: a `forName`/`newProxyInstance` declared in the
+  top-level type after a nested type resolves the raw owner to the
+  nested type, fails `visibleOwners(topLevel)`, and emits the
+  reflection site although a same-named method is shadow-visible.
+  (The mirrored shape — a nested-type `siteType` counting an outer
+  member — is semantically correct: outer members are lexically
+  visible from a nested type, and `visibleFieldOwners` walks up the
+  `$` chain.) Follow-up candidate, not addressable on this PR without
+  scope creep.
 - The injection fact ID/input-name churn for divergent shapes
   (misattributed today) is a breaking observable for downstream
   consumers keyed on those strings — the corrected identity is the
