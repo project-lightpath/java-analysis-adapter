@@ -127,10 +127,12 @@ policy exclusion is visible, never silent.
   the `Evidence.sootup` 5-arg factory is dead code — the defensive cell is
   robustness, not a production gap).
 - **Framework facts** (callee == displayName): join as **unconfirmed** start
-  edges (descriptor unverifiable from emitted evidence, finding 2/5), except
-  facts carrying `targetDescriptor` evidence, which are confirmed or
-  contradicted by exact comparison (the existing
-  `targetDescriptorsMatch` grammar).
+  edges (descriptor unverifiable from emitted evidence, finding 2/5). No
+  ADMITTED framework family currently emits `targetDescriptor` (round 2
+  finding 1: it appears only on DI/proxy/reflection families, all
+  excluded by the disposition table), so confirmed/contradicted framework
+  starts are exercised via hand-built facts only (S8) — kept as a
+  forward-compat rule restricted to admitted families.
 - **mappingStatus** (ADR-0057 vocabulary, consumer-derived by THIS join):
   - `matched` — at least one start edge (confirmed or unconfirmed);
     chains reported with per-edge certainty.
@@ -141,12 +143,16 @@ policy exclusion is visible, never silent.
     listed in `detail` as `abstained` (round 1 finding 9: "adapter saw it
     and abstained" is a different answer than "symbol absent").
   - `ambiguous` — descriptor-absent attestation whose displayName matches
-    ≥2 distinct target identities among non-abstained facts — counting
-    distinct provider `calleeSignature` values AND framework
-    `targetDescriptor` values (round 1 finding 4) — cannot disambiguate;
-    abstain, list them. With a descriptor present, provider matching is
-    exact by construction and fan-in (finding 3) is NOT ambiguity —
-    multiple facts sharing one identity are multiple branches.
+    ≥2 distinct target identities among non-abstained ADMITTED facts
+    (provider `calleeSignature` values; framework `targetDescriptor`
+    values where an admitted family carries them — round 2 finding 1).
+    **Precedence: `ambiguous` dominates `matched`** (round 2 finding 3) —
+    a descriptor-absent attestation with both an unconfirmed start-edge
+    candidate and ≥2 distinct identities abstains; the abstention doctrine
+    picks the safe direction. Pinned by S5b. With a descriptor present,
+    provider matching is exact by construction and fan-in (finding 3) is
+    NOT ambiguity — multiple facts sharing one identity are multiple
+    branches.
 
 ### D2 — Ownership: adapter-owned query API
 
@@ -205,15 +211,19 @@ new production class over the public surface
     otherwise the branch abstains as an `ambiguous_hop` with the
     signatures listed.
   - *signature-less* (framework families — delegation callers,
-    generated_implementation, entrypoint): followed as **unqualified
-    branches** carrying `descriptorStatus: unconfirmed`. This is a
+    generated_implementation): followed as **unqualified
+    branches** carrying `descriptorStatus: unconfirmed`. Entrypoint
+    in-edges are NOT in this bucket — they are consumed exclusively by
+    the termination rule (round 2 finding 2; following one would walk to
+    the synthetic non-method caller `external HTTP GET /path`). This is a
     documented over-approximation (round 1 finding 1): the finding-6
     overload-collision hazard is closed for signature-carrying edges
     only; a signature-less edge at an overloaded node cannot be
     descriptor-filtered and is marked unconfirmed rather than silently
     dropped or silently trusted.
-  - *`targetDescriptor`-only* (e.g. DI producer facts): treated as
-    signature evidence for grouping when present.
+  - *`targetDescriptor`-only*: treated as signature evidence for grouping
+    where an ADMITTED family carries it (round 2 finding 1; none does
+    today — forward-compat rule, hand-built-fact cells only).
 - **Termination** (round 1 finding 5): a node that is the callee of a
   non-abstained `framework_entrypoint` fact terminates THAT BRANCH at the
   root; the node's other in-edges still produce sibling branches (a route
@@ -257,8 +267,11 @@ AttestationReverseChain {
 ```
 
 `root.certainty` is carried explicitly (round 1 finding 2): entrypoint
-roots are never DEFINITE (routes and #84 roots are POSSIBLE-or-UNRESOLVED),
-so a chain's terminal claim is bounded by the root fact's own certainty —
+roots are never DEFINITE from real emissions today (routes and #84 roots
+are POSSIBLE-or-UNRESOLVED; the route machinery reserves the DEFINITE
+slot for registration metadata it does not yet carry) — the definite-root
+answer is exercised via hand-built facts only (round 2 finding 5), so a
+chain's terminal claim is bounded by the root fact's own certainty —
 `definite` on the chain is true only when every edge AND the root are
 definite; a definite-only chain to a possible root is a different answer
 than a definite-only chain to a definite root, and neither is conflated
@@ -291,15 +304,20 @@ Start-edge resolution (S-cells):
   name-matches → no_match, contradicted signatures listed.
 - S3 no name-match → no_match (empty chains, detail names the symbol).
 - S4 descriptor-absent + unique identity → matched, unconfirmed start.
-- S5 descriptor-absent + two distinct identities (one via provider
-  `calleeSignature`, one via framework `targetDescriptor` — round 1
-  finding 4) → ambiguous, abstain.
+- S5 descriptor-absent + two distinct identities among ADMITTED facts →
+  ambiguous, abstain (hand-built-facts cell; no admitted framework family
+  carries `targetDescriptor` today — round 2 finding 1).
+- S5b ambiguous-dominates-matched (round 2 finding 3): descriptor-absent
+  attestation with both an unconfirmed start-edge candidate AND two
+  distinct identities → `ambiguous`, not `matched`.
 - S6 abstained-fact exclusion AND visibility: an UNRESOLVED fact with a
   matching callee is not a start edge and is listed in `detail` as
   abstained (round 1 finding 9).
 - S7 unconfirmed framework start: delegation-fact start edge carries
   descriptorStatus unconfirmed; certainty passthrough unchanged.
-- S8 `targetDescriptor`-carrying framework fact: confirmed vs contradicted.
+- S8 `targetDescriptor`-carrying ADMITTED framework fact (hand-built —
+  forward-compat, no production family emits it): confirmed vs
+  contradicted.
 - S9 defensive signature-absent evidence (robustness cell, not a
   production gap — round 1 finding 6) → unconfirmed start, visible.
 - S10 input validation: blank class/method rejected; blank descriptor
@@ -329,16 +347,26 @@ Walk semantics (W-cells):
 - W10 abstained entrypoint root: chain surfaces `unterminated` with the
   abstained root listed (round 1 finding 5).
 
-Boundary cells (round 1 finding 7, AGENTS.md boundary discipline — each
-probed empirically, expected behavior recorded from the actual emissions):
+Boundary cells (round 1 finding 7, AGENTS.md boundary discipline — red-first
+assertions pinned here; the descriptor spellings below are the exact
+`MethodSymbol.descriptor()` dialect the probe observed as
+`calleeSignature`):
 - B1 nested `$` owner (`demo.Outer$Inner#m`): provider vs framework
   spelling divergence listed in `detail`, not reconciled.
-- B2 empty descriptor `()V` round-trip.
-- B3 array/primitive descriptors (`([Ljava/lang/String;)V`, `(IJ)V`).
-- B4 `<init>` and `lambda$` caller spellings as intermediate nodes.
-- B5 exact-boundary displayName (single-char class and method names,
-  `#`-containing component overlap is impossible — assert the validation
-  rejects a className containing `#`).
+- B2 empty and primitive-only descriptors: a hand-built provider edge
+  with `MethodSymbol("demo.X", "tick", "()V")` joins an attestation with
+  descriptor `()V` (exact string identity; asserts no descriptor parsing
+  occurs in the join).
+- B3 array/primitive descriptors: `([Ljava/lang/String;IJ)V`-style
+  descriptor round-trips as exact string identity on a hand-built edge.
+- B4 `<init>` and `lambda$` callers as intermediate nodes: hand-built
+  edges with callers `MethodSymbol("demo.Bridge", "lambda$audit$0",
+  "()V")` and `("demo.X", "<init>", "()V")` — assert they are ordinary
+  walkable nodes (displayName `demo.Bridge#lambda$audit$0`), hop
+  descriptor taken from `callerSignature`, no special-casing.
+- B5 exact-boundary displayName (single-char class and method names;
+  assert the validation rejects a className containing `#` and a
+  methodName containing `#`).
 
 ## TDD sequencing and gates
 
@@ -394,3 +422,16 @@ probed empirically, expected behavior recorded from the actual emissions):
   dialect note + B1-B5 boundary cells; (8) MINOR S2 precondition pinned;
   (9) MINOR abstained name-matches surfaced in detail. Survived: fan-in as
   branches, D2 adapter ownership purity, gates/floor compliance.
+- Round 2 (delta): 5 findings (1 HIGH, 3 MAJOR, 1 MINOR), all addressed —
+  (1) HIGH `targetDescriptor` rules contradicted the disposition table
+  (only excluded families carry it): identity counting and confirmation
+  restricted to admitted families, S5/S8 re-scoped hand-built, DI hop
+  bucket deleted; (2) MAJOR entrypoint removed from the followable hop
+  bucket (termination-exclusive); (3) MAJOR ambiguous-dominates-matched
+  precedence stated, S5b added; (4) MAJOR B2-B4 pinned as red-first
+  assertions (exact-string descriptor identity, `<init>`/`lambda$`
+  ordinary nodes); (5) MINOR definite-root unreachability from real
+  emissions stated (hand-built only). NIT (6): touched-files evidence
+  recorded — floor only in Makefile:24, sootup lane keyed purely on
+  @Tag via pom.xml:74/94 (no registration for a new tagged class),
+  providerFacts()/frameworkFacts() public at SemanticCallFacts.java:609/613.
