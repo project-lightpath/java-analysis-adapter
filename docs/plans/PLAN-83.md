@@ -496,6 +496,38 @@ assertions pinned here; the descriptor spellings below are the exact
   finding 2/5 — adding descriptors to delegation facts is a follow-up if
   an owner needs confirmed delegation starts).
 
+## Scope amendment (2026-11-29, post-review — issue #83 scope extension)
+
+The issue scope was extended after the CodeRabbit loop closed: the
+adapter provides and **ingests an attestation manifest that triggers
+the analysis**. Delivered on top of the reviewed design, same TDD
+discipline (RED_83 scope-extension commit `a994a16`):
+
+- `AttestationManifest` — the adapter-owned dialect, RFE/ADR-0057
+  R1-shaped symbol records (kind, FQN, disambiguating descriptor,
+  language, relationship), loaded from a file. Validation: non-empty
+  symbol set (never "nothing affected"), method-kind only (class-level
+  symbols are not a join target), Java only, both R1 relationships
+  accepted. Kind and language are Java-profile-inferable and optional;
+  the descriptor is the conditional disambiguator. When the RFE's Java
+  profile is approved, the alignment surface is this loader alone —
+  the join and walk do not change.
+- `AttestationManifestAnalysis` — one join per manifest symbol over
+  the analyzed fact sets, deterministically ordered (displayName, then
+  descriptor); abstaining answers included.
+- `ManualAnalysisMain --attestation=<manifest>
+  --attestation-output=<path>` — the manifest triggers the attestation
+  analysis over the same scan; the facts output is unchanged.
+- Static fixtures: `src/test/resources/attestation/
+  example-attestation-manifest.json` (the example manifest, carrying
+  both R1 relationships) and `expected-attestation-analysis.json` (the
+  byte-pinned golden output — fact IDs are path-independent: they hash
+  relative source paths + descriptors + lines). S17 asserts byte
+  equality end-to-end; mutation receipt (k) pins the deterministic
+  ordering. Cells M1-M8 cover the loader and its validation.
+- Still producer-side and out of scope (ADR-0057 deferred): signing,
+  subject/artifact digest binding, publication, coverageStatus.
+
 ## Risks / residuals
 
 - Name-only intermediate matching when the incoming edge lacks

@@ -100,6 +100,10 @@ root answerable end-to-end with per-edge certainty:
   grouped, silent branch drop) ⇒ W11 red (round 1).
 - (i) arrived terminal descriptor dropped from the root in-play set ⇒
   S16 red (round 1).
+- (j) independent abstained-root recording dropped ⇒ W10 red
+  (CodeRabbit round 1).
+- (k) manifest-level deterministic ordering dropped ⇒ S17 golden red
+  (scope extension).
 
 ## Implementation review record
 
@@ -193,6 +197,30 @@ sootup=114; floor raised 849 → 886 → 889 across GREEN and REVIEW_83_1),
 zero failures, zero churn in existing tests; `make java-lint` PASS with
 0 new findings (the GodClass finding on the pre-split query was
 refactored away before GREEN landed); `make evidence-validate` pass.
+
+## Scope extension: manifest ingestion (2026-11-29, issue #83 extended)
+
+The issue scope was extended to cover the manifest gap: the adapter
+provides and **ingests an attestation manifest that triggers the
+analysis**. Same TDD discipline (RED `a994a16`, GREEN below):
+
+- `AttestationManifest` — adapter-owned dialect, RFE/ADR-0057
+  R1-shaped symbol records (kind, FQN, conditional descriptor,
+  language, relationship); validates non-empty sets, method kind, Java,
+  and both R1 relationships; maps each record onto the join triple.
+  The alignment surface when the RFE is approved is this loader alone.
+- `AttestationManifestAnalysis` — per-symbol joins, deterministically
+  ordered; `ManualAnalysisMain --attestation` /
+  `--attestation-output` wires the trigger.
+- Static fixtures under `src/test/resources/attestation/`: the example
+  manifest (both R1 relationships) and the byte-pinned golden output
+  (S17, sootup lane — fact IDs hash relative paths, so the golden is
+  machine-independent). Cells M1-M8 cover loader validation and
+  manifest-level determinism; mutation receipt (k) pins the ordering.
+- Gates after the extension: adapter-test **898** (floor raised
+  889 → 898), java-lint PASS (a PreserveStackTrace finding on the
+  first loader draft was refactored away by moving validation out of
+  the record constructor), evidence-validate pass.
 
 ## Residuals
 

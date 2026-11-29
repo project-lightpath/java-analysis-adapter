@@ -33,6 +33,13 @@ public final class AttestationReverseChainJsonWriter {
     writeFile(json, output);
   }
 
+  /** Writes the manifest-level document with every result to {@code output}. */
+  public static void write(
+      List<AttestationReverseChain> results,
+      Path output) throws IOException {
+    writeFile(toJson(results) + "\n", output);
+  }
+
   /** Renders the chain document as a string. */
   public static String toJson(AttestationReverseChain chain) {
     try {
@@ -44,7 +51,17 @@ public final class AttestationReverseChainJsonWriter {
 
   /** Renders one manifest-level document with every result, deterministically ordered. */
   public static String toJson(List<AttestationReverseChain> results) {
-    throw new UnsupportedOperationException("not implemented");
+    Map<String, Object> result = new LinkedHashMap<>();
+    result.put("schemaVersion", "0.1.0");
+    result.put("artifact", "AttestationAnalysis");
+    result.put("results", results.stream()
+        .map(AttestationReverseChainJsonWriter::document)
+        .toList());
+    try {
+      return MAPPER.writeValueAsString(result);
+    } catch (IOException error) {
+      throw new IllegalStateException("attestation analysis serialization failed", error);
+    }
   }
 
   /** Renders the chain document, creating parent directories as needed. */
