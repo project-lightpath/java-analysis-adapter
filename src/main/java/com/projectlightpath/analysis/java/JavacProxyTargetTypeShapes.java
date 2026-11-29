@@ -1,17 +1,35 @@
 package com.projectlightpath.analysis.java;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * RED_89 compile stub: the proxy-target type-shape seam. Every method
- * declines (empty / false), so the flag-on answers are byte-identical
- * to the textual matcher — GREEN_89 fills the real index lookup. The
- * stub exists only so the RED test class compiles against the seam
- * API; it is replaced wholesale in GREEN_89.
+ * javac index shapes for the proxy-target type matching (issue #89).
+ *
+ * <p>Every shape is javac's resolution of an ACTUAL indexed
+ * declaration — the proxy method's declaring type, resolved through
+ * the #77/#90-normalized {@code ownerTypeFor} anchor — and every
+ * method declines (empty / false) on every decline path (flag off,
+ * absent index, misanchored or anonymous owner, duplicate names,
+ * error-shaped or LOCAL/ANONYMOUS nesting kinds, ambiguous or
+ * unusable shapes). The opt-out gate lives INSIDE: with the flag off
+ * the seam is empty and the matching surface keeps its exact textual
+ * behavior.
+ *
+ * <p>Participation rule (PLAN-89 §3): the shape arm fills a textual
+ * FALSE vacuum only (repair-only) — a textual TRUE is never
+ * overridden. The seam carries NO evidence channel: a decline IS the
+ * textual answer.
  */
 final class JavacProxyTargetTypeShapes {
   private final SourceMetadataScanner scanner;
+
+  /** Lazily-built usable simple-name counts (one scan per instance). */
+  private Map<String, Long> usableSimpleNameCounts;
 
   private JavacProxyTargetTypeShapes(SourceMetadataScanner scanner) {
     this.scanner = scanner;
@@ -24,20 +42,107 @@ final class JavacProxyTargetTypeShapes {
 
   /**
    * The unique usable index type declaring the proxy target's method,
-   * or empty on every decline.
+   * or empty on every decline. The owner anchor is the shared
+   * {@code ownerTypeFor} helper (the #77/#90 {@code declarationStart}
+   * normalization — NEVER the raw {@code typeContaining(file,
+   * method.start())}); a misanchored or anonymous (`unknown`) owner
+   * names no index type and declines. A duplicate-name file is a
+   * compile error the index flags unusable.
    */
   Optional<JavacSourceSymbolIndex.TypeInfo> declaringType(
       SourceMetadataScannerState.ProxyTarget target) {
-    return Optional.empty();
+    if (!JavacSourceSymbolIndex.enabled() || target == null) {
+      return Optional.empty();
+    }
+    Optional<JavacSourceSymbolIndex> index =
+        JavacSourceSymbolIndex.of(scanner.context);
+    if (index.isEmpty()) {
+      return Optional.empty();
+    }
+    String owner = scanner.ownerTypeFor(target.file(), target.method());
+    List<JavacSourceSymbolIndex.TypeInfo> usable = index.orElseThrow()
+        .typesIn(target.file().path()).stream()
+        .filter(type -> type.canonicalName().equals(owner)
+            || type.binaryName().equals(owner))
+        .filter(JavacFrameworkAnnotations::shapeIsUsable)
+        .toList();
+    return usable.size() == 1
+        ? Optional.of(usable.get(0))
+        : Optional.empty();
   }
 
   /**
    * Whether the metadata spelling names the declaring type, through
-   * the shape arm only (a textual FALSE vacuum).
+   * the shape arm only (a textual FALSE vacuum). The qualified arm is
+   * EXACT and case-sensitive (the canonical and binary spellings of
+   * the SAME indexed declaration); the unqualified arm mirrors the
+   * textual arm-3 semantics (case-insensitive, uniqueness-required)
+   * at INDEX granularity. A spelling with generic arguments declines
+   * — the shape arm never erases generics (PLAN-89 D1).
    */
   boolean shapeMatches(
       String metadataType,
       Supplier<Optional<JavacSourceSymbolIndex.TypeInfo>> declaringType) {
-    return false;
+    if (!JavacSourceSymbolIndex.enabled()
+        || metadataType == null
+        || metadataType.contains("<")) {
+      return false;
+    }
+    Optional<JavacSourceSymbolIndex.TypeInfo> shape = declaringType.get();
+    if (shape.isEmpty()) {
+      return false;
+    }
+    String normalized = metadataType.trim();
+    if (normalized.contains(".")) {
+      return normalized.equals(shape.orElseThrow().canonicalName())
+          || normalized.equals(shape.orElseThrow().binaryName());
+    }
+    if (!normalized.equalsIgnoreCase(
+        simpleSegment(shape.orElseThrow().canonicalName()))) {
+      return false;
+    }
+    return usableSimpleNameCounts().getOrDefault(
+            normalized.toLowerCase(Locale.ROOT), 0L) == 1L;
+  }
+
+  /**
+   * The case-insensitive counts of every usable index type's simple
+   * name across the scanned files, computed once per seam instance
+   * (the unqualified arm's uniqueness filter — never a per-row
+   * rescan).
+   */
+  private Map<String, Long> usableSimpleNameCounts() {
+    if (usableSimpleNameCounts != null) {
+      return usableSimpleNameCounts;
+    }
+    Optional<JavacSourceSymbolIndex> index =
+        JavacSourceSymbolIndex.of(scanner.context);
+    if (index.isEmpty()) {
+      usableSimpleNameCounts = Map.of();
+      return usableSimpleNameCounts;
+    }
+    Map<String, Long> counts = new HashMap<>();
+    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
+      for (JavacSourceSymbolIndex.TypeInfo type
+          : index.orElseThrow().typesIn(file.path())) {
+        if (!JavacFrameworkAnnotations.shapeIsUsable(type)) {
+          continue;
+        }
+        String simple = simpleSegment(type.canonicalName());
+        if (!simple.isEmpty()) {
+          counts.merge(simple.toLowerCase(Locale.ROOT), 1L, Long::sum);
+        }
+      }
+    }
+    usableSimpleNameCounts = counts;
+    return usableSimpleNameCounts;
+  }
+
+  /** The raw last dot-segment of a spelling (no generic erasure). */
+  private static String simpleSegment(String spelling) {
+    if (spelling == null) {
+      return "";
+    }
+    return spelling.substring(spelling.lastIndexOf('.') + 1);
   }
 }
