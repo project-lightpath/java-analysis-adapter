@@ -93,9 +93,11 @@ Optional<JavacSourceSymbolIndex.TypeInfo> declaringType(ProxyTarget target)
   A misanchored owner simply names no index type → decline; a
   duplicate-name file is a compile error the index flags unusable.
 - Anonymous owners (`computeTypeContaining` → `"unknown"`) name no
-  index type → decline. Local classes anchor as `demo.Outer$1Local`
-  (ordinal form, the binary convention) — probe-verified at RED
-  (probe P2) before any cell relies on it.
+  index type → decline. Local-class owners decline STRUCTURALLY
+  (review round 1, finding 1): `shapeIsUsable` excludes the LOCAL and
+  ANONYMOUS nesting kinds categorically, so no local-class owner can
+  produce a usable index type in either flag state — the decline is
+  by construction, not probe-dependent.
 
 ### 3.2 The ladder: repair-only in `proxyTargetTypeMatches`
 
@@ -119,28 +121,49 @@ static boolean proxyTargetTypeMatches(
 }
 ```
 
-`shapeMatches` (the seam's second method, gate inside):
+`shapeMatches` (the seam's second method, gate inside; the
+qualified/unqualified split uses the SAME predicate as arm 2 —
+`metadataType.contains(".")`):
 
 - Declines (empty declaring type) → FALSE.
+- Any spelling containing `<` declines (review round 1, finding 2 —
+  the shape arm performs NO generic erasure; the textual arms'
+  existing erasure through `simpleName()` is untouched, and
+  repair-only means the shape arm only ever sees spellings the
+  textual arms already refused).
 - Qualified metadata spelling: TRUE iff it EQUALS the declaring type's
   `canonicalName` or `binaryName` (exact, case-sensitive — the two
   legitimate spellings of the SAME indexed declaration; repairs V1/V2).
-- Unqualified metadata spelling: derive the simple name from the
-  declaring type's canonical last segment; TRUE iff case-insensitive
-  equal AND exactly ONE usable index type (across `typesIn` of every
-  scanned file) has that simple name case-insensitively AND it IS the
-  declaring type (repairs V3; preserves arm-3-style abstention on
-  ambiguity at INDEX granularity — strictly ≥ the textual file-count
-  granularity, so it can only decline where the textual count already
-  declined or was blind).
+- Unqualified metadata spelling: the raw last segment after the final
+  `.` (no erasure); TRUE iff case-insensitive equal to the declaring
+  type's canonical last segment AND exactly ONE usable index type
+  (across `typesIn` of every scanned file) has that simple name
+  case-insensitively AND it IS the declaring type (repairs V3;
+  preserves arm-3-style abstention on ambiguity).
 
-No generic erasure anywhere in the seam (decision D1).
+Uniqueness-scan granularity (review round 1, finding 3, corrected
+claim): the index-wide count is over USABLE types only, so it can
+REPAIR a textual ambiguity abstention when the duplicate simple name
+is error-shaped (`shapeIsUsable` excludes it). This is an ACCEPTED,
+cell-pinned divergence (A16): the same evidence class as #61's
+MirrorLookup named-filter rule — an error-typed declaration is not a
+usable referent, and the unique usable declaration is the true
+referent. It is NOT equivalent-or-stricter to arm 3's file count in
+this direction; the claim is scoped to: the shape arm runs only after
+a textual FALSE, and declines whenever the index itself is ambiguous.
+
+The seam memoizes the usable-simple-name counts ONCE per instance
+(review round 1, finding 5): the unqualified arm's index-wide scan is
+a lazily-built count map inside the seam, not a per-row rescan.
 
 ### 3.3 Threading and laziness
 
-`matchingProxyMetadata` computes ONE lazily-memoized supplier per
-target (the #61 review-round-1 discipline: no eager seam work on the
-textual-answer path; per-target, not per-row):
+`matchingProxyMetadata` creates ONE seam instance per call
+(construction is cheap — no index work) and ONE lazily-memoized
+supplier for the declaring-type lookup (the #61 review-round-1
+discipline: no eager seam work on the textual-answer path;
+per-target, not per-row — `matchingProxyMetadata` is called exactly
+once per target, `BoundedFrameworkModel.java:624`):
 
 ```java
 Supplier<Optional<TypeInfo>> declaringType = memoized(
@@ -153,11 +176,14 @@ matcher is static, called from exactly one place).
 
 ### 3.4 Decisions to adjudicate at plan review
 
-- **D1 — no generic erasure on proxy rows**: a `Thing<User>` row
-  naming a raw declaring type stays FALSE (both flags). Rationale: the
-  #61 B5/B7 lesson (erased generic rows fabricating/downgrading) and
-  RESOLUTION-61's "generic rows stay textual" residual. Alternative
-  rejected: erasing would admit parameterization-narrow rows.
+- **D1 — no generic erasure in the SHAPE arm**: any shape-arm input
+  containing `<` declines. The textual arms' own erasure (arm 3's
+  `simpleName()` call erases generics) is untouched — repair-only
+  scopes the decision to the new code only. A QUALIFIED generic row
+  (`demo.Outer$Inner<java.lang.String>`) is textual FALSE (arm 2) and
+  stays FALSE; an UNQUALIFIED generic row the textual arms refused
+  stays FALSE too (A11b pins both). Alternative rejected: erasing
+  would admit parameterization-narrow rows (the #61 B5/B7 lesson).
 - **D2 — type-level proof, not member-level**: the declaring type is
   proven by unique-usable-type-name-in-file, NOT by the
   unique-member lookup. Rationale: type identity does not depend on
@@ -204,30 +230,37 @@ proxy method lives in the nested type; `target.file().typeName()` is
 | A7 | top-level target, row exact `demo.Service` | DEFINITE | DEFINITE (control, parity) |
 | A8 | nested-method target, row names TOP-LEVEL `demo.Outer` | matches (textual over-approximation) | matches (kept — repair-only characterization) |
 | A9 | anonymous-class owner method (if `methods(file)` surfaces it; else seam-level) | decline | decline |
-| A10 | local-class owner `demo.Outer$1Local` (probe P2 first) | decline | repair iff index binary agrees |
-| A11 | row `demo.Outer$Inner<java.lang.String>` (generic) | no fact | no fact (D1 pin) |
+| A10 | local-class owner `demo.Outer$1Local` — STRUCTURAL decline (`shapeIsUsable` excludes LOCAL) | decline | decline |
+| A11 | row `demo.Outer$Inner<java.lang.String>` (qualified generic) | no fact | no fact (D1 pin) |
+| A11b | row `Inner<String>` (unqualified generic, ambiguous so arm 3 refused) | no fact | no fact (D1 pin — red under an erasing-simpleName mutation) |
 | A12 | seam-level: `declaringType` empty flag-off, `Optional[demo.Outer$Inner]` flag-on (the D6b pattern) | empty | present |
 | A13 | error-shaped declaring type (nested `Inner extends missing.B`) — `shapeIsUsable` false | decline | decline |
 | A14 | acceptance cell asserts `on.diagnostics().isEmpty()` (no evidence channel, no scan-global blast radius) | — | empty |
 | A15 | #90 divergence pin: proxy method declared AFTER a sibling nested type (raw anchor would resolve the sibling; normalized anchor resolves the true owner) — row names the TRUE owner | no fact | repair (red under the raw-anchor mutation) |
+| A16 | accepted divergence (finding 3): unique usable `Inner` + error-typed top-level `Inner` in a second file; simple row `Inner` (textual arm 3 counts 2 files → FALSE) | no fact | repair (the error-typed duplicate is not a usable referent) |
+| A17 | interaction (finding 4): row with targetType shape-repaired AND candidateId = nested simple name `Inner` — the candidateId filter still compares TOP-LEVEL simple names → row dropped (characterization: the candidateId filter is out of scope) | no fact | no fact |
+| A18 | interaction (finding 4): two same-name overloads in nested `Inner` — a descriptor-bearing row repairs (D2: overloads share the declaring type); a descriptorless row keeps the `descriptorlessProxyRowAmbiguous` downgrade | no fact | descriptor row repairs; descriptorless stays downgraded |
 | Q1 | one Quarkus twin (CDI normal-scoped nested owner, binary row) | no fact | repair (same seam) |
+| Q2 | Quarkus NON-normal-scoped target × repaired exact row (`skipNonNormalQuarkusTarget` flips on `exactMetadataTarget`) | no fact (skipped) | fact EMITS (sanctioned vacuum-fill promotion: the row is external metadata naming the true target, the same evidence class that rescues non-normal targets with textual matches) |
+| A6b | case-divergent binary spelling `demo.outer$inner` (finding 6) | no fact | no fact (qualified arm is case-sensitive) |
 
 Mutation receipts (EVIDENCE_89, each red under exactly its own
 mutation): remove the shape arm ⇒ A1-A3; raw
 `typeContaining(file, method.start())` anchor ⇒ A15 (and A12);
 remove the `enabled()` gate ⇒ every flag-off twin; remove the
-uniqueness filter in the unqualified arm ⇒ A4/A5; remove the usable
-filter ⇒ A13; remove the canonical-or-binary exactness (simple-name
-the qualified arm) ⇒ A6.
+uniqueness filter in the unqualified arm ⇒ A4/A5; remove the usable filter ⇒
+A13/A16; remove the canonical-or-binary exactness (simple-name the
+qualified arm) ⇒ A6/A6b; erase generics in the shape arm ⇒ A11b.
 
 ## 5. TDD and gates
 
 - **RED_89**: the full cell table above as failing tests (+ scratch
-  probes P1: the vacuum inventory premise — `typeName()` is
-  top-level for a nested method's file, arms 2/3 fail on `Inner`
-  spellings; P2: local-class anchor vs index binary name; both run
-  from a scratch directory outside the tree, receipts in the commit
-  message).
+  probe P1: the vacuum inventory premise — `typeName()` is top-level
+  for a nested method's file, arms 2/3 fail on `Inner` spellings; run
+  from a scratch directory outside the tree, receipt in the commit
+  message. P2, the local-class anchor probe, was withdrawn at review
+  round 1: the LOCAL decline is structural — `shapeIsUsable` excludes
+  the nesting kind).
 - **GREEN_89**: the seam + matcher wiring, minimal.
 - **EVIDENCE_89**: mutation receipts; gates: `make adapter-test`
   (floor read off main at branch time: **849**; raised to the observed
@@ -239,7 +272,10 @@ the qualified arm) ⇒ A6.
 
 ## 6. Out of scope (residuals, carried from #61/#85)
 
-- Generic erasure on proxy rows (D1) and metadata-side C6 spellings.
+- Generic erasure in the shape arm (D1; the textual arms' own erasure
+  is untouched) and metadata-side C6 spellings.
+- The candidateId filter's top-level simple-name comparison (A17 —
+  the filter is out of scope; only the targetType matcher migrates).
 - The A8 top-level over-approximation (kept by repair-only).
 - Fact-identity spellings (`callee` keeps `file.typeName()`; the
   matcher change does not touch fact IDs — #83's surface stays
@@ -254,7 +290,9 @@ seam class, one new test class, and (if the floor moves) the Makefile
 floor literal — disjoint from SemanticCallFacts/JavaAnalysisAdapter.
 If #83 merges mid-flight: rebase, re-read the floor, re-measure.
 
-Confidence score (pre-review): **0.82** — the ladder shape is the
-proven #61/#62 pattern and the vacuum inventory is derived from
-source, but the nested-owner premise (P1) and the local-class anchor
-(P2) are unprobed, and D1-D3 await adversarial adjudication.
+Confidence score (post review round 1, 6 findings incorporated):
+**0.88** — the ladder design survived the source-grounded adversarial
+pass (D2/D3 adjudicated sound, control flow and scope verified clean);
+the two MAJOR findings (A10's impossible expectation, D1's defective
+specification) are corrected in this revision, and the interaction
+cells (A16-A18, Q2, A6b, A11b) close the composition gaps.
