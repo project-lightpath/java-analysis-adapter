@@ -115,6 +115,7 @@ attestation join must not silently diverge):
 | `invokes`, `declared_invokes`, `interface_dispatch`, `service_loader`, `callback` | yes | provider call edges, signature-carrying (`ProviderFactNormalizer.sootupEvidence` always emits `callerSignature`/`calleeSignature`; `callback` is the lambda-caller arm of `SootUpCallGraphExtractor.relationshipType`, first-class in the existing grammar — round 8 finding 1) |
 | `delegated_implementation`, `generated_implementation` | yes | the #41 chain grammar (signature-less; unqualified, see hop rule) |
 | `framework_entrypoint` | termination only | the root treatment (`attachExactProviderIdentities` passes them through) |
+| `lifecycle_callback` | termination only (round 9 finding 1) | the caller is the synthetic non-method `"Spring Boot application lifecycle"` / `"Spring ApplicationContext"` (BoundedFrameworkModelSpringFacts.java:340) — entrypoint-shaped root, same treatment as `framework_entrypoint`; POSSIBLE when bean metadata observed, UNRESOLVED otherwise |
 | `reflection` | no — excluded, listed in detail | mirrors the existing grammar's unconditional exclusion (JavaAnalysisAdapter.java:262) even though javac-proven reflection facts can be DEFINITE — consistency with the owner grammar over per-fact re-litigation |
 | `proxy_dispatch` | no — excluded, listed in detail | mirrors the existing grammar's exclusion for non-proxy joiners |
 | `dependency_injection` | no — excluded, listed in detail | synthetic non-method nodes (`spring:injection:Owner#member(type)` callers, `Type#<init>` bean callees) — bean-wiring claims, not method calls |
@@ -399,6 +400,12 @@ Walk semantics (W-cells):
   proceed; two distinct → ambiguous_hop branch abstention, listed.
 - W3 entrypoint termination at route / main / listener roots (three cells);
   root certainty carried (round 1 finding 2).
+- W3b lifecycle_callback termination (round 9 finding 1): a
+  `CommandLineRunner#run`-style node reached by the walk terminates at
+  the POSSIBLE lifecycle root (signature-less → root `descriptorStatus`
+  unconfirmed); the UNRESOLVED-metadata variant maps to the W10
+  abstained-root treatment; a zero-hop attestation on the lifecycle
+  callee composes per S12 (root-only chain, S12 semantics).
 - W4 unterminated branch (spring-data-proxy caller) reported.
 - W5 cycle: A→B→A walk stops, reported as cycle.
 - W6 per-edge certainty passthrough + `allEdgesDefinite` vs `definite`
@@ -535,3 +542,8 @@ assertions pinned here; the descriptor spellings below are the exact
   `SootUpCallGraphExtractor.relationshipType`) had no disposition; added
   to the admitted provider row and B4's lambda edge pinned to
   `relationshipType: "callback"`.
+- Round 9: 1 MAJOR — `lifecycle_callback` (synthetic non-method
+  lifecycle caller) had no disposition; added as termination-only
+  (mirroring `framework_entrypoint`) with W3b cells (possible root,
+  UNRESOLVED-metadata variant, zero-hop composition). All 13 emitted
+  relationshipTypes now have explicit dispositions.
