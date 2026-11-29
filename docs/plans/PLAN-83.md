@@ -112,7 +112,7 @@ attestation join must not silently diverge):
 
 | relationshipType | Start edge / hop? | Reason |
 |---|---|---|
-| `invokes`, `declared_invokes`, `interface_dispatch`, `service_loader` | yes | provider call edges, signature-carrying (`ProviderFactNormalizer.sootupEvidence` always emits `callerSignature`/`calleeSignature`) |
+| `invokes`, `declared_invokes`, `interface_dispatch`, `service_loader`, `callback` | yes | provider call edges, signature-carrying (`ProviderFactNormalizer.sootupEvidence` always emits `callerSignature`/`calleeSignature`; `callback` is the lambda-caller arm of `SootUpCallGraphExtractor.relationshipType`, first-class in the existing grammar — round 8 finding 1) |
 | `delegated_implementation`, `generated_implementation` | yes | the #41 chain grammar (signature-less; unqualified, see hop rule) |
 | `framework_entrypoint` | termination only | the root treatment (`attachExactProviderIdentities` passes them through) |
 | `reflection` | no — excluded, listed in detail | mirrors the existing grammar's unconditional exclusion (JavaAnalysisAdapter.java:262) even though javac-proven reflection facts can be DEFINITE — consistency with the owner grammar over per-fact re-litigation |
@@ -429,7 +429,10 @@ assertions pinned here; the descriptor spellings below are the exact
   edges with callers `MethodSymbol("demo.Bridge", "lambda$audit$0",
   "()V")` and `("demo.X", "<init>", "()V")` — assert they are ordinary
   walkable nodes (displayName `demo.Bridge#lambda$audit$0`), hop
-  descriptor taken from `callerSignature`, no special-casing.
+  descriptor taken from `callerSignature`, no special-casing; the
+  lambda-caller edge MUST be built with `relationshipType: "callback"`
+  (round 8 finding 1 — the real emission arm for lambda callers, not
+  `invokes`, so the family is exercised).
 - B5 exact-boundary displayName (single-char class and method names;
   assert the validation rejects a className containing `#` and a
   methodName containing `#`).
@@ -528,3 +531,7 @@ assertions pinned here; the descriptor spellings below are the exact
   (S1 pinned unconfirmed; S14 descriptor-absent variant added); (2) S6b /
   S11b composition cells close the abstained × matched and excluded ×
   matched sub-cells of the round-6 class.
+- Round 8: 1 MAJOR — the `callback` family (lambda-caller arm of
+  `SootUpCallGraphExtractor.relationshipType`) had no disposition; added
+  to the admitted provider row and B4's lambda edge pinned to
+  `relationshipType: "callback"`.
