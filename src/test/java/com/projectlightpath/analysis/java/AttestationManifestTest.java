@@ -78,7 +78,7 @@ class AttestationManifestTest {
     assertEquals(null, triple.descriptor());
   }
 
-  /** M3: both R1 relationships are accepted; anything else is rejected. */
+  /** M3: both R1 relationships are accepted; anything else — including absent — is rejected. */
   @Test
   void bothR1RelationshipsAreAcceptedOthersRejected() throws IOException {
     AttestationManifest.load(write("""
@@ -97,6 +97,23 @@ class AttestationManifestTest {
           "symbols": [
             { "kind": "method", "className": "demo.A", "methodName": "m",
               "relationship": "unaffected" }
+          ]
+        }
+        """)));
+    // A missing or explicit-null relationship must produce the validation
+    // error, never an NPE from the Set.of lookup (CodeRabbit round 2).
+    assertThrows(IllegalArgumentException.class, () -> AttestationManifest.load(write("""
+        {
+          "symbols": [
+            { "kind": "method", "className": "demo.A", "methodName": "m" }
+          ]
+        }
+        """)));
+    assertThrows(IllegalArgumentException.class, () -> AttestationManifest.load(write("""
+        {
+          "symbols": [
+            { "kind": "method", "className": "demo.A", "methodName": "m",
+              "relationship": null }
           ]
         }
         """)));

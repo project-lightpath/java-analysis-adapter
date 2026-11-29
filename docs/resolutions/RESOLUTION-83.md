@@ -222,6 +222,13 @@ analysis**. Same TDD discipline (RED `a994a16`, GREEN below):
   first loader draft was refactored away by moving validation out of
   the record constructor), evidence-validate pass.
 
+- CodeRabbit round 2 (scope-extension commits): 1 Minor — a missing or
+  explicit-null `relationship` hit `Set.of(...).contains(null)`, which
+  throws NPE and bypasses the validation message (and the CLI's
+  catch). **Addressed red-first in CODERABBIT_83_3**: null-checked
+  before the lookup; M3 extended with omitted and explicit-null cells
+  (both red under the pre-fix NPE). Gates re-run green at 898.
+
 ## Residuals
 
 - Signature-less in-edges at overloaded nodes are followed unqualified

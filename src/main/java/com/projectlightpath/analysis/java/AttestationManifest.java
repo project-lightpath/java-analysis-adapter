@@ -79,7 +79,10 @@ public record AttestationManifest(List<Symbol> symbols) {
         throw new IllegalArgumentException(
             "attestation symbol language must be 'java': " + symbol.language());
       }
-      if (!RELATIONSHIPS.contains(symbol.relationship())) {
+      // Null-checked before the Set.of lookup: an immutable Set.of
+      // throws NPE on contains(null), bypassing this validation.
+      if (symbol.relationship() == null
+          || !RELATIONSHIPS.contains(symbol.relationship())) {
         throw new IllegalArgumentException(
             "attestation symbol relationship must be one of "
                 + RELATIONSHIPS + ": " + symbol.relationship());
