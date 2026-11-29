@@ -206,6 +206,14 @@ SAME_THREAD, flag save/restore, TempDir source roots,
 `springContext`/`analyze` helpers, flag-off twin in every cell,
 byte-identical parity snapshots where identities are involved.
 
+**RED-discovered behavior fact (the flag-off golden form)**: an
+unmatched proxy row does NOT suppress the proxy fact — the model
+emits a POSSIBLE `potential_framework_proxy_target` fact for every
+(non-skipped) target regardless of row matches. The flag-off golden
+is therefore "the potential fact exists and stays non-DEFINITE"
+(mirroring #61's UNRESOLVED goldens), NOT "no fact". The only truly
+fact-less flag-off cell is the Quarkus non-normal-scoped skip (Q2).
+
 Spring fixture base (the nested-owner shape every vacuum shares):
 
 ```java
