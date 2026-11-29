@@ -348,6 +348,10 @@ Start-edge resolution (S-cells):
   walked sibling chains all present.
 - S12c zero-hop, descriptor absent (round 5 finding 2): root
   `descriptorStatus` confirmed (the vacuous branch).
+- S12d zero-hop on a non-abstained `lifecycle_callback` callee
+  (round 11 finding 1): `matched`, root-only chain, root certainty per
+  the lifecycle fact (POSSIBLE when bean metadata observed), root
+  `descriptorStatus` per the descriptor-in-play rule.
 - S13 hand-built definite chain (round 5 finding 1): definite edges +
   definite root (hand-built facts — no production family reaches a
   definite root today) → `allEdgesDefinite` true AND `definite` true.
@@ -563,3 +567,5 @@ assertions pinned here; the descriptor spellings below are the exact
 - Round 11: 1 MAJOR — D1's `matched` definition did not include the
   `lifecycle_callback` zero-hop case W3b requires (one-hand-doesn't-know
   propagation); fixed in D1 and pinned as S12d.
+- Round 12: 1 MINOR — S12d was referenced but missing from the S-list;
+  added.
