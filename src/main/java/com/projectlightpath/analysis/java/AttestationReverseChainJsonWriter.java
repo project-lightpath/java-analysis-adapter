@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -39,6 +40,11 @@ public final class AttestationReverseChainJsonWriter {
     } catch (IOException error) {
       throw new IllegalStateException("attestation chain serialization failed", error);
     }
+  }
+
+  /** Renders one manifest-level document with every result, deterministically ordered. */
+  public static String toJson(List<AttestationReverseChain> results) {
+    throw new UnsupportedOperationException("not implemented");
   }
 
   /** Renders the chain document, creating parent directories as needed. */

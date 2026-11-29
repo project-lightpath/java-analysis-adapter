@@ -26,6 +26,91 @@ class AttestationReverseChainSootupTest {
 
   @Test
   void attestedDependencySymbolJoinsTheFullReverseChain() throws IOException {
+    SemanticCallFacts facts = chainFacts();
+
+    AttestationReverseChain result = AttestationReverseChainQuery.query(
+        facts,
+        new AttestationSymbol(
+            "org.springframework.data.jpa.repository.support.SimpleJpaRepository",
+            "save",
+            "(Ljava/lang/Object;)Ljava/lang/Object;"));
+
+    assertEquals(AttestationReverseChain.MappingStatus.MATCHED, result.mappingStatus(),
+        result.toString());
+
+    // Exactly one root chain: delegation (definite, unconfirmed start) ->
+    // declared_invokes (possible) -> invokes (definite) -> route root (possible).
+    assertEquals(1, result.chains().size(), result.toString());
+    AttestationReverseChain.Chain chain = result.chains().get(0);
+    assertEquals(3, chain.edges().size(), chain.toString());
+    assertEquals("delegated_implementation", chain.edges().get(0).relationshipType());
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, chain.edges().get(0).certainty());
+    assertEquals(AttestationReverseChain.DescriptorStatus.UNCONFIRMED,
+        chain.edges().get(0).descriptorStatus());
+    assertEquals("demo.AccountRepository#save", chain.edges().get(0).caller());
+    assertEquals("declared_invokes", chain.edges().get(1).relationshipType());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, chain.edges().get(1).certainty());
+    assertEquals("demo.AccountService#create", chain.edges().get(1).caller());
+    assertEquals("invokes", chain.edges().get(2).relationshipType());
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, chain.edges().get(2).certainty());
+    assertEquals("demo.AccountController#create", chain.edges().get(2).caller());
+    assertEquals("external HTTP GET /accounts", chain.root().caller());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, chain.root().certainty());
+    assertEquals("framework_entrypoint", chain.root().relationshipType());
+    assertFalse(chain.allEdgesDefinite());
+    assertFalse(chain.definite());
+    assertEquals(AttestationReverseChain.DescriptorStatus.UNCONFIRMED,
+        chain.root().descriptorStatus());
+
+    // Exactly two unterminated branches: the OtherService fan-in and the
+    // spring-data-proxy generated_implementation branch.
+    assertEquals(2, result.unterminated().size(), result.toString());
+    assertTrue(result.unterminated().stream().anyMatch(branch ->
+            branch.reason().equals("no_entrypoint_reached")
+                && branch.edges().size() == 2
+                && branch.edges().get(1).caller().equals("demo.OtherService#touch")
+                && branch.edges().get(1).relationshipType().equals("declared_invokes")),
+        result.unterminated().toString());
+    assertTrue(result.unterminated().stream().anyMatch(branch ->
+            branch.reason().equals("no_entrypoint_reached")
+                && branch.edges().size() == 2
+                && branch.edges().get(1).caller().startsWith("spring-data-proxy:")
+                && branch.edges().get(1).relationshipType().equals("generated_implementation")),
+        result.unterminated().toString());
+  }
+
+  /** S17: the checked-in example manifest is ingested and triggers the analysis. */
+  @Test
+  void exampleManifestIsIngestedAndTriggersTheAnalysis() throws IOException {
+    AttestationManifest manifest = AttestationManifest.load(
+        resource("attestation/example-attestation-manifest.json"));
+    assertEquals(2, manifest.symbols().size());
+
+    String actual = AttestationReverseChainJsonWriter.toJson(
+        AttestationManifestAnalysis.analyze(chainFacts(), manifest));
+    String expected = resourceText("attestation/expected-attestation-analysis.json");
+    assertEquals(expected.strip(), actual.strip(),
+        "the golden attestation analysis output changed");
+  }
+
+  private static Path resource(String name) throws IOException {
+    Path target = Files.createTempFile("attestation-resource", ".json");
+    Files.writeString(target, resourceText(name));
+    return target;
+  }
+
+  private static String resourceText(String name) throws IOException {
+    try (var input = AttestationReverseChainSootupTest.class
+        .getClassLoader().getResourceAsStream(name)) {
+      if (input == null) {
+        throw new AssertionError("missing test resource: " + name);
+      }
+      return new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+    }
+  }
+
+  /** The #41 reverse chain fixture, shared by S1 and the manifest cell. */
+  private SemanticCallFacts chainFacts() throws IOException {
     Path root = temp.resolve("chain");
     Path sourceRoot = root.resolve("src/main/java");
     Path stubs = root.resolve("stubs");
@@ -81,8 +166,7 @@ class AttestationReverseChainSootupTest {
         }
         """);
     compile(sourceRoot, stubs, classes);
-
-    SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(AnalysisContext.builder()
+    return new JavaAnalysisAdapter().analyze(AnalysisContext.builder()
         .id("attestation-join-s1")
         .framework(AnalysisContext.Framework.SPRING_BOOT)
         .frameworkVersion("2.7.18")
@@ -105,56 +189,6 @@ class AttestationReverseChainSootupTest {
             AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
         .provenance(AnalysisContext.Provenance.forTesting())
         .build());
-
-    AttestationReverseChain result = AttestationReverseChainQuery.query(
-        facts,
-        new AttestationSymbol(
-            "org.springframework.data.jpa.repository.support.SimpleJpaRepository",
-            "save",
-            "(Ljava/lang/Object;)Ljava/lang/Object;"));
-
-    assertEquals(AttestationReverseChain.MappingStatus.MATCHED, result.mappingStatus(),
-        result.toString());
-
-    // Exactly one root chain: delegation (definite, unconfirmed start) ->
-    // declared_invokes (possible) -> invokes (definite) -> route root (possible).
-    assertEquals(1, result.chains().size(), result.toString());
-    AttestationReverseChain.Chain chain = result.chains().get(0);
-    assertEquals(3, chain.edges().size(), chain.toString());
-    assertEquals("delegated_implementation", chain.edges().get(0).relationshipType());
-    assertEquals(SemanticCallFacts.Certainty.DEFINITE, chain.edges().get(0).certainty());
-    assertEquals(AttestationReverseChain.DescriptorStatus.UNCONFIRMED,
-        chain.edges().get(0).descriptorStatus());
-    assertEquals("demo.AccountRepository#save", chain.edges().get(0).caller());
-    assertEquals("declared_invokes", chain.edges().get(1).relationshipType());
-    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, chain.edges().get(1).certainty());
-    assertEquals("demo.AccountService#create", chain.edges().get(1).caller());
-    assertEquals("invokes", chain.edges().get(2).relationshipType());
-    assertEquals(SemanticCallFacts.Certainty.DEFINITE, chain.edges().get(2).certainty());
-    assertEquals("demo.AccountController#create", chain.edges().get(2).caller());
-    assertEquals("external HTTP GET /accounts", chain.root().caller());
-    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, chain.root().certainty());
-    assertEquals("framework_entrypoint", chain.root().relationshipType());
-    assertFalse(chain.allEdgesDefinite());
-    assertFalse(chain.definite());
-    assertEquals(AttestationReverseChain.DescriptorStatus.UNCONFIRMED,
-        chain.root().descriptorStatus());
-
-    // Exactly two unterminated branches: the OtherService fan-in and the
-    // spring-data-proxy generated_implementation branch.
-    assertEquals(2, result.unterminated().size(), result.toString());
-    assertTrue(result.unterminated().stream().anyMatch(branch ->
-            branch.reason().equals("no_entrypoint_reached")
-                && branch.edges().size() == 2
-                && branch.edges().get(1).caller().equals("demo.OtherService#touch")
-                && branch.edges().get(1).relationshipType().equals("declared_invokes")),
-        result.unterminated().toString());
-    assertTrue(result.unterminated().stream().anyMatch(branch ->
-            branch.reason().equals("no_entrypoint_reached")
-                && branch.edges().size() == 2
-                && branch.edges().get(1).caller().startsWith("spring-data-proxy:")
-                && branch.edges().get(1).relationshipType().equals("generated_implementation")),
-        result.unterminated().toString());
   }
 
   private static void writeStubs(Path stubs) throws IOException {
