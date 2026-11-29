@@ -95,6 +95,42 @@ root answerable end-to-end with per-edge certainty:
 - (d) `allEdgesDefinite` collapsed to constant ⇒ W6 red.
 - (e) ambiguous-dominates-matched dropped ⇒ S5b red.
 - (f) root `descriptorStatus` collapsed to always-confirmed ⇒ S12 red.
+- (g) sibling continuation after a root dropped ⇒ W9 red (round 1).
+- (h) hop bucketing regressed to `signatureEvidence` (targetDescriptor
+  grouped, silent branch drop) ⇒ W11 red (round 1).
+- (i) arrived terminal descriptor dropped from the root in-play set ⇒
+  S16 red (round 1).
+
+## Implementation review record
+
+- Round 1 (adversarial, Engram-grounded subagent): 7 findings (4 MAJOR,
+  2 MINOR, 1 NIT), all addressed red-first in REVIEW_83_1 —
+  (1) MAJOR `targetDescriptor` was treated as signature-carrying at
+  hops, violating the round-3 plan rule (silent branch drop): hops now
+  bucket by `calleeSignature` only, pinned by W11; (2) MAJOR the walked
+  root's in-play descriptor dropped the arrived descriptor, allowing a
+  false CONFIRMED root when the root evidence matched the attestation's
+  descriptor but not the terminal node's: confirmation now requires
+  matching EVERY in-play descriptor, pinned by S16; (3) MAJOR the W9
+  sibling-continuation cell was missing (a mutation dropping sibling
+  branches survived the suite): W9 added and mutation-pinned (g);
+  (4) MAJOR GREEN had corrected the RED tests' S1 inventory
+  (edges-per-branch 1→2 — each unterminated branch path includes the
+  start edge, the plan-conformant inventory) and added `@Component` to
+  the W3/W3b scan fixtures (bean-gated families require bean
+  declarations): documented here and in the REVIEW_83_1 commit message
+  as RED-cell corrections, not implementation-fitting edits; (5) MINOR
+  the descriptor-absent ambiguity gate now counts root-family signature
+  evidence; (6) MINOR the contradicted-signature detail list is sorted
+  (TreeSet); (7) NIT unused `Map` import removed. The round-1 fixes
+  regrew `AttestationReverseChainWalk` past PMD's GodClass threshold
+  (WMC=55): refactored again by extracting
+  `AttestationReverseChainFacts` (indexing/evidence helpers) and
+  `AttestationReverseChainAssembly` (result records assembly) — behavior
+  identical, all 40 cells green, java-lint PASS. Three new cells added
+  red-first (W9 sibling continuation, W11 targetDescriptor-only hop,
+  S16 every-in-play root confirmation), each mutation-pinned (g)(h)(i).
+  Floor 886 → 889.
 
 ## Gates
 

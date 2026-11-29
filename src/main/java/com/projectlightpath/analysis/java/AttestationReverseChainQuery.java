@@ -2,7 +2,6 @@ package com.projectlightpath.analysis.java;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
@@ -99,6 +98,15 @@ public final class AttestationReverseChainQuery {
         .toList();
 
     Ladder ladder = resolveLadder(hopStarts, symbol);
+    Set<String> identities = ladder.identities();
+    // Root families are admitted (termination-only): their signature
+    // evidence counts toward the descriptor-absent ambiguity gate too.
+    for (SemanticCallFacts.Fact root : roots) {
+      String evidence = AttestationReverseChainFacts.signatureEvidence(root);
+      if (evidence != null) {
+        identities.add(evidence);
+      }
+    }
     AttestationReverseChain.MappingStatus status = mappingStatus(
         symbol, ladder, roots);
     String detail = startDetail(symbol, status, ladder, abstained, excluded);
@@ -109,16 +117,16 @@ public final class AttestationReverseChainQuery {
   private record Ladder(
       List<SemanticCallFacts.Fact> startEdges,
       Set<String> identities,
-      List<String> contradicted) {}
+      Set<String> contradicted) {}
 
   private static Ladder resolveLadder(
       List<SemanticCallFacts.Fact> hopStarts,
       AttestationSymbol symbol) {
     List<SemanticCallFacts.Fact> startEdges = new ArrayList<>();
-    List<String> contradicted = new ArrayList<>();
+    Set<String> contradicted = new TreeSet<>();
     Set<String> identities = new TreeSet<>();
     for (SemanticCallFacts.Fact fact : hopStarts) {
-      String signature = AttestationReverseChainWalk.signatureEvidence(fact);
+      String signature = AttestationReverseChainFacts.signatureEvidence(fact);
       if (signature != null) {
         identities.add(signature);
       }
@@ -168,10 +176,10 @@ public final class AttestationReverseChainQuery {
       parts.add("descriptor-contradicted: " + String.join(", ", ladder.contradicted()));
     }
     if (!abstained.isEmpty()) {
-      parts.add("abstained: " + AttestationReverseChainWalk.ids(abstained));
+      parts.add("abstained: " + AttestationReverseChainFacts.ids(abstained));
     }
     if (!excluded.isEmpty()) {
-      parts.add("excluded by policy: " + AttestationReverseChainWalk.ids(excluded));
+      parts.add("excluded by policy: " + AttestationReverseChainFacts.ids(excluded));
     }
     return String.join("; ", parts);
   }

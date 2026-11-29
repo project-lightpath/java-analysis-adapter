@@ -808,6 +808,60 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
     assertTrue(abstained.detail().contains("abstained"), abstained.detail());
   }
 
+  /** W9: termination ends ONE branch — the root chain AND sibling branches. */
+  @Test
+  void terminationEndsOneBranchAndSiblingsContinue() {
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("p1", "demo.M#mid", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(I)V"),
+            provider("e1", "demo.R#top", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", null)),
+        List.of(framework("root1", "external HTTP GET /accounts", "demo.M#mid",
+            "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of())));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    assertEquals(1, result.chains().size(), result.toString());
+    assertEquals(1, result.chains().get(0).edges().size());
+    assertEquals(1, result.unterminated().size(), result.toString());
+    assertEquals("e1", result.unterminated().get(0).edges().get(1).factId());
+    assertEquals("demo.R#top", result.unterminated().get(0).edges().get(1).caller());
+  }
+
+  /** W11: a targetDescriptor-only hop in-edge is signature-less at hops. */
+  @Test
+  void targetDescriptorOnlyHopEdgeIsFollowedUnqualified() {
+    SemanticCallFacts facts = facts(
+        List.of(provider("p1", "demo.M#mid", "demo.X#save", "invokes",
+            SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(I)V")),
+        List.of(framework("e1", "demo.R#odd", "demo.M#mid", "generated_implementation",
+            SemanticCallFacts.Certainty.POSSIBLE, Map.of("targetDescriptor", "(ZZ)V"))));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    assertEquals(1, result.unterminated().size(), result.toString());
+    AttestationReverseChain.Edge edge = result.unterminated().get(0).edges().get(1);
+    assertEquals("e1", edge.factId());
+    assertEquals("demo.R#odd", edge.caller());
+    assertEquals(AttestationReverseChain.DescriptorStatus.UNCONFIRMED,
+        edge.descriptorStatus());
+  }
+
+  /** S16: root confirmation must match every in-play descriptor, not one. */
+  @Test
+  void rootConfirmationRequiresEveryInPlayDescriptorToMatch() {
+    SemanticCallFacts facts = facts(
+        List.of(provider("p1", "demo.H#m", "demo.X#save", "invokes",
+            SemanticCallFacts.Certainty.DEFINITE, "(V)V", "(J)V")),
+        List.of(framework("root1", "external HTTP GET /accounts", "demo.H#m",
+            "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE,
+            Map.of("targetDescriptor", "(V)V"))));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", "(V)V");
+    AttestationReverseChain.Chain chain = singleChain(result);
+    assertEquals(AttestationReverseChain.DescriptorStatus.UNCONFIRMED,
+        chain.root().descriptorStatus());
+  }
+
   // ------------------------------------------------------------------
   // Scan helpers
   // ------------------------------------------------------------------
