@@ -1,9 +1,8 @@
 package com.projectlightpath.analysis.java;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -123,15 +122,19 @@ final class JavacProxyTargetTypeShapes {
         simpleSegment(shape.orElseThrow().canonicalName()))) {
       return false;
     }
-    return usableSimpleNameCounts().getOrDefault(
-            normalized.toLowerCase(Locale.ROOT), 0L) == 1L;
+    return usableSimpleNameCounts().getOrDefault(normalized, 0L) == 1L;
   }
 
   /**
    * The case-insensitive counts of every usable index type's simple
    * name across the scanned files, computed once per seam instance
    * (the unqualified arm's uniqueness filter — never a per-row
-   * rescan).
+   * rescan). The map's equivalence is {@code String
+   * .CASE_INSENSITIVE_ORDER} — the SAME relation as the
+   * {@code equalsIgnoreCase} comparisons the counts feed: a
+   * lowercased-key map would diverge for case-fold variants
+   * (`Inner` vs dotless-ı `ınner`, CodeRabbit CR-1) and under-declare
+   * the ambiguity.
    */
   private Map<String, Long> usableSimpleNameCounts() {
     if (usableSimpleNameCounts != null) {
@@ -143,7 +146,8 @@ final class JavacProxyTargetTypeShapes {
       usableSimpleNameCounts = Map.of();
       return usableSimpleNameCounts;
     }
-    Map<String, Long> counts = new HashMap<>();
+    Map<String, Long> counts =
+        new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (JavacSourceSymbolIndex.TypeInfo type
           : index.orElseThrow().typesIn(file.path())) {
@@ -152,7 +156,7 @@ final class JavacProxyTargetTypeShapes {
         }
         String simple = simpleSegment(type.canonicalName());
         if (!simple.isEmpty()) {
-          counts.merge(simple.toLowerCase(Locale.ROOT), 1L, Long::sum);
+          counts.merge(simple, 1L, Long::sum);
         }
       }
     }

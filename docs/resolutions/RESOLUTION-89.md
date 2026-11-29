@@ -51,9 +51,10 @@ decline-fallback:
 
 ## Acceptance evidence (issue #89)
 
-- 21 cells in the new `JavacProxyTargetMigrationTest` (the
+- 22 cells in the new `JavacProxyTargetMigrationTest` (the
   Javac*MigrationTest pattern; zero edits to existing tests; 19 at
-  EVIDENCE_89 + A19 at REVIEW_89_1 + A20 at REVIEW_89_2): 9
+  EVIDENCE_89 + A19 at REVIEW_89_1 + A20 at REVIEW_89_2 + A21 at
+  CR-1): 9
   repair cells (nested binary/canonical/simple, the #90
   anchor-divergence pin, the accepted granularity divergence,
   overload descriptor composition, Quarkus normal + non-normal
@@ -77,9 +78,12 @@ decline-fallback:
   nested spellings, usable); P3 (plan-review round 2, run by the
   reviewer: `extends missing.B` does NOT set type-level errorType —
   only cyclic inheritance does; the A13/A16 fixtures use cyclic).
-- Gates: `make adapter-test` **870 executions** (default=756,
-  large=1, sootup=113; main's floor 849 + 21 cells, ZERO other
-  churn), zero failures; Makefile :24 floor raised 849 → 870.
+- Gates: `make adapter-test` **920 executions** (default=808,
+  large=1, sootup=113; main's floor at rebase time **898** — #83's
+  PR #96 merged mid-flight, exactly as PLAN-89 §7 anticipated —
+  plus 22 cells, ZERO other churn), zero failures; the Makefile
+  floor is raised to 920. (Pre-rebase measurements: 849 + 22 = 871
+  on the un-rebased branch.)
   `make java-lint` PASS, zero findings outside the baseline (the
   FAIL line in the log is the lint plugin's own self-test fixture,
   not production code). `make evidence-validate` pass.
@@ -124,6 +128,11 @@ decline-fallback:
    NAMED like the method satisfies a kind-less name test through its
    implicit constructor and FABRICATES the repair. The kind check is
    load-bearing.
+10. M10 (CR-1): revert the counts map to lowercased
+    `Locale.ROOT` keys ⇒ A21 ONLY — `Inner` vs dotless-ı `ınner`
+    under-declares as unambiguous and repairs a row the arm-3
+    semantics refuse. The `String.CASE_INSENSITIVE_ORDER` equivalence
+    (the SAME relation as `equalsIgnoreCase`) is load-bearing.
 
 ## Review record
 
@@ -157,7 +166,17 @@ decline-fallback:
   NAMED like the method — fixed with a METHOD-kind requirement,
   pinned by A20 + the M9 receipt pair) and 1 NIT (the acceptance
   section's stale cell/floor counts, updated); addressed in
-  REVIEW_89_2 (21 cells, floor 869 → 870).
+  REVIEW_89_2 (21 cells, floor 869 → 870). Round 3 verified both
+  fixes and closed the loop CLEAN (one non-blocking trim()
+  divergence, recorded as a residual). CodeRabbit CR-1 (the PR-stage
+  backstop): 1 Minor — the uniqueness counts' `toLowerCase(
+  Locale.ROOT)` keys diverge from the `equalsIgnoreCase` relation
+  for case-fold variants (`Inner` vs dotless-ı `ınner`), under-
+  declaring ambiguity; fixed with a `String.CASE_INSENSITIVE_ORDER`
+  map (the same relation the counts feed), pinned by A21 + receipt
+  M10 (22 cells). Post-CR rebase onto the #96 merge: floor
+  re-measured 898 → 920, no code conflict (#83's surface was
+  disjoint, as planned).
 
 ## Residuals
 

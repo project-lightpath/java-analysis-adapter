@@ -620,6 +620,37 @@ class JavacProxyTargetMigrationTest {
             + "naming the tick-named sibling never repairs");
   }
 
+  // A21 (CodeRabbit CR-1): the case-fold relation of the uniqueness
+  // count must MATCH the equalsIgnoreCase relation used everywhere
+  // else — `Inner` vs a dotless-ı sibling (`ınner`, U+0131) is
+  // EQUAL under equalsIgnoreCase (toUpperCase('ı') == 'I') but
+  // DISTINCT under toLowerCase(Locale.ROOT) keys; a lowercased-key
+  // count map under-declares the ambiguity and would repair a row
+  // the arm-3 semantics refuse. Red under the lowercased-key
+  // mutation (receipt M10).
+  @Test
+  void caseFoldVariantSiblingStaysAmbiguous() throws IOException {
+    Path sourceRoot = root("a21");
+    nestedTarget(sourceRoot);
+    write(sourceRoot, "other/Holder.java", """
+        package other;
+        public class Holder { public static class ınner { } }
+        """);
+    AnalysisContext context = springContext(sourceRoot,
+        List.of(row("a21", "Inner", "tick")));
+    System.setProperty(FLAG, "false");
+    SemanticCallFacts off = analyze(context);
+    System.setProperty(FLAG, "true");
+    SemanticCallFacts on = analyze(context);
+    goldenOff(off, "demo.Outer#tick",
+        "flag-off golden: the nested simple name is a textual vacuum");
+    assertTrue(proxies(on, "demo.Outer#tick").stream()
+            .allMatch(fact -> fact.certainty()
+                != SemanticCallFacts.Certainty.DEFINITE),
+        "flag-on: Inner and ınner are equal under the case-fold "
+            + "relation — the count sees two referents and abstains");
+  }
+
   // ------------------------------------------------------------------
   // Q. Quarkus twins
   // ------------------------------------------------------------------
