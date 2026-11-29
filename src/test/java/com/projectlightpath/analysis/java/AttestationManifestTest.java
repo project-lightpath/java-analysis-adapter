@@ -13,7 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The adapter-owned attestation manifest dialect (issue #83 scope
- * extension): RFE/ADR-0057-shaped R1 symbol records, ingested from a
+ * extension): RFE-shaped R1 symbol records, ingested from a
  * file, mapped onto the join's AttestationSymbol triple. The dialect is
  * ours until the RFE is approved; the alignment surface is this loader
  * alone.

@@ -18,7 +18,7 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Attestation-manifest to start-node join (issue #83, ADR-0057): the join
+ * Attestation-manifest to start-node join (issue #83, signed public-symbol attestation RFE): the join
  * ladder (S-cells), walk semantics (W-cells), and boundary cells (B-cells)
  * from PLAN-83, over hand-built facts and source-scan fixtures.
  */

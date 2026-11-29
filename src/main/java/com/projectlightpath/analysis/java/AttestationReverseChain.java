@@ -17,7 +17,7 @@ public record AttestationReverseChain(
     List<Chain> chains,
     List<Unterminated> unterminated) {
 
-  /** ADR-0057's consumer-derived mapping status vocabulary. */
+  /** The attestation RFE's consumer-derived mapping status vocabulary. */
   public enum MappingStatus {
     MATCHED("matched"),
     NO_MATCH("no_match"),

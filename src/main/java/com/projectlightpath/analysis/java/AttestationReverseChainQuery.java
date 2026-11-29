@@ -7,7 +7,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * The adapter-owned attestation join (issue #83, ADR-0057): resolves one
+ * The adapter-owned attestation join (issue #83, signed public-symbol attestation RFE): resolves one
  * attested public symbol (class + method + optional JVM descriptor)
  * against the emitted {@link SemanticCallFacts} and answers the reverse
  * chain to an entrypoint root with per-edge certainty. Pure query over

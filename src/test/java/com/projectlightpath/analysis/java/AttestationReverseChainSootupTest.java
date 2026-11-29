@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * S1 (sootup lane): the #41 reverse chain joined end-to-end by an ADR-0057
+ * S1 (sootup lane): the #41 reverse chain joined end-to-end by a signed public-symbol attestation (RFE)
  * attestation for the dependency public symbol, with the complete pinned
  * branch inventory from PLAN-83.
  */

@@ -1,7 +1,7 @@
-# PLAN-83 — Attestation-manifest to start-node join (ADR-0057)
+# PLAN-83 — Attestation-manifest to start-node join (signed public-symbol attestation RFE)
 
 Issue: project-lightpath/java-analysis-adapter#83
-Driver: ADR-0057 signed public-symbol attestations (gist
+Driver: the signed public-symbol attestation RFE (gist
 d5c489e4d4f4ef13a1cafc20eaf225ba / lightwell/architecture !154; fetched and
 read 2026-11-28). Design precedent: RESOLUTION-41 "Reverse chain delivered".
 Branch: `issue-83-attestation-join` from `origin/main` @ `075c94d`.
@@ -16,7 +16,7 @@ RESOLUTION-41 verified the edge grammar is reverse-chain-complete
 ←(definite, invokes) `AccountController#create` ← HTTP route) and recorded
 that the attestation start node (class+method+descriptor) can join this
 grammar without redesign — designed, never implemented. This issue builds
-that join: an ADR-0057 attestation symbol resolves against the emitted
+that join: an attested public symbol resolves against the emitted
 `SemanticCallFacts`, and the reverse chain to an entrypoint root is answerable
 with per-edge certainty, abstaining on no-match and ambiguous match.
 
@@ -76,7 +76,7 @@ the log:
    the `unrelatedOverloadDoesNotDowngradeCrud` cell
    (SpringDataDelegationLadderTest.java:94-105) proves declared overloads
    are separate RepositoryMethods with separate delegation facts.
-7. **ADR-0057 shapes the input.** Each impacted symbol carries a fully
+7. **The attestation RFE shapes the input.** Each impacted symbol carries a fully
    qualified name, kind, and "a disambiguator where overloads or
    same-name definitions exist" — the Java profile disambiguator is the
    JVM descriptor; it is CONDITIONAL, not always present.
@@ -96,7 +96,7 @@ the log:
 `owner#name`), JVM method descriptor
 (`(Ljava/lang/Object;)Ljava/lang/Object;` dialect, identical to
 `MethodSymbol.descriptor()` / `calleeSignature`). `descriptor` is OPTIONAL
-(ADR-0057's conditional disambiguator); **null and blank are normalized
+(the RFE's conditional disambiguator); **null and blank are normalized
 to absent at construction** (round 4 finding 2 — a blank must not
 descriptor-contradict every fact; it means "no disambiguator", the S4/S5
 semantics); `className`/`methodName` required non-blank AND `#`-free
@@ -139,12 +139,12 @@ policy exclusion is visible, never silent.
   excluded by the disposition table), so confirmed/contradicted framework
   starts are exercised via hand-built facts only (S8) — kept as a
   forward-compat rule restricted to admitted families.
-- **mappingStatus** (ADR-0057 vocabulary, consumer-derived by THIS join):
+- **mappingStatus** (RFE vocabulary, consumer-derived by THIS join):
   - `matched` — at least one start edge (confirmed or unconfirmed), OR a
     zero-hop entrypoint attestation (round 3 finding 1, option b: an
     attestation naming a non-abstained `framework_entrypoint` OR
     `lifecycle_callback` callee (round 11 finding 1) — precisely
-    ADR-0057's `public_entry_point` relationship — yields
+    the RFE's `public_entry_point` relationship — yields
     `matched` with a root-only chain: `edges: []`, the entrypoint fact as
     root, `allEdgesDefinite` vacuously true, `definite` = root certainty
     definite). **Composition (round 4 finding 1): the two are not
@@ -195,7 +195,7 @@ new production class over the public surface
 - The query takes ONLY (className, methodName, descriptor) — no signature,
   no verification input. Structural signature-trust isolation: the join
   cannot leak signature trust into chain certainty because it never sees
-  signature material (ADR-0057: the signature covers symbol identity, not
+  signature material (the RFE: the signature covers symbol identity, not
   reachability; pinned by a test asserting identical output for the same
   triple regardless of caller).
 
@@ -490,7 +490,7 @@ assertions pinned here; the descriptor spellings below are the exact
 
 - New entrypoint kinds (#94 backlog); the VPE's own traversal;
   attestation-manifest parsing, signature verification, digest binding
-  (ADR-0057 producer/publisher work); `mappingStatus`/`evidenceStatus`
+  (attestation-RFE producer/publisher work); `mappingStatus`/`evidenceStatus`
   beyond the join's own vocabulary; new descriptor machinery on framework
   emissions (the unconfirmed bucket is the honest representation of
   finding 2/5 — adding descriptors to delegation facts is a follow-up if
@@ -503,7 +503,7 @@ adapter provides and **ingests an attestation manifest that triggers
 the analysis**. Delivered on top of the reviewed design, same TDD
 discipline (RED_83 scope-extension commit `a994a16`):
 
-- `AttestationManifest` — the adapter-owned dialect, RFE/ADR-0057
+- `AttestationManifest` — the adapter-owned dialect, RFE
   R1-shaped symbol records (kind, FQN, disambiguating descriptor,
   language, relationship), loaded from a file. Validation: non-empty
   symbol set (never "nothing affected"), method-kind only (class-level
@@ -525,7 +525,7 @@ discipline (RED_83 scope-extension commit `a994a16`):
   relative source paths + descriptors + lines). S17 asserts byte
   equality end-to-end; mutation receipt (k) pins the deterministic
   ordering. Cells M1-M8 cover the loader and its validation.
-- Still producer-side and out of scope (ADR-0057 deferred): signing,
+- Still producer-side and out of scope (RFE deferred): signing,
   subject/artifact digest binding, publication, coverageStatus.
 
 ## Risks / residuals
@@ -573,7 +573,7 @@ discipline (RED_83 scope-extension commit `a994a16`):
 - Round 3 (termination check): round-2 fixes verified correct and
   consistent; 4 findings (2 MAJOR, 2 MINOR), all addressed — (F1) MAJOR
   zero-hop entrypoint attestation unclassified: matched-with-root-only-
-  chain semantics chosen (option b, ADR-0057 public_entry_point), S12;
+  chain semantics chosen (option b, RFE public_entry_point), S12;
   (F2) MAJOR S1 branch inventory pinned in full (1 root chain + 2
   unterminated branches with reasons); (F3) MINOR `#`-free validation
   added to D1's contract; (F4) MINOR targetDescriptor bucket restricted

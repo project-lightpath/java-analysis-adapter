@@ -1,4 +1,4 @@
-# RESOLUTION-83 — Attestation-manifest to start-node join (ADR-0057)
+# RESOLUTION-83 — Attestation-manifest to start-node join (signed public-symbol attestation RFE)
 
 Issue: project-lightpath/java-analysis-adapter#83
 Branch: `issue-83-attestation-join` from `origin/main` @ `075c94d`.
@@ -7,13 +7,13 @@ at 0 findings).
 
 ## What was built
 
-The adapter-owned join from an ADR-0057 signed public-symbol attestation
+The adapter-owned join from a signed public-symbol attestation (RFE)
 (class + method + optional JVM descriptor) to the emitted
 `SemanticCallFacts` start node, with the reverse chain to an entrypoint
 root answerable end-to-end with per-edge certainty:
 
 - `AttestationSymbol` — validated input record (blank/`#` rejection,
-  blank descriptor normalized to absent: ADR-0057's conditional
+  blank descriptor normalized to absent: the RFE's conditional
   disambiguator). No signature or trust material is accepted — the
   signature covers symbol identity, not reachability, and cannot leak
   into chain certainty (structural isolation, pinned by W7).
@@ -204,7 +204,7 @@ The issue scope was extended to cover the manifest gap: the adapter
 provides and **ingests an attestation manifest that triggers the
 analysis**. Same TDD discipline (RED `a994a16`, GREEN below):
 
-- `AttestationManifest` — adapter-owned dialect, RFE/ADR-0057
+- `AttestationManifest` — adapter-owned dialect, RFE
   R1-shaped symbol records (kind, FQN, conditional descriptor,
   language, relationship); validates non-empty sets, method kind, Java,
   and both R1 relationships; maps each record onto the join triple.

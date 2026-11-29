@@ -12,12 +12,12 @@ import java.util.Set;
 
 /**
  * The adapter-owned attestation manifest dialect (issue #83 scope
- * extension): RFE/ADR-0057-shaped R1 symbol records, ingested from a
+ * extension): RFE-shaped R1 symbol records, ingested from a
  * file. The dialect is ours until the RFE is approved; when the Java
  * profile pins field names and envelope, the alignment surface is this
  * loader alone — the join and walk do not change.
  *
- * <p>Intentionally absent (producer-side, ADR-0057 deferred): subject
+ * <p>Intentionally absent (producer-side, RFE-deferred): subject
  * and artifact-digest binding, signature material, coverageStatus.
  * Empty symbol sets are rejected — "no symbols" is never silently read
  * as "nothing affected".
