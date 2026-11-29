@@ -96,8 +96,11 @@ the log:
 `owner#name`), JVM method descriptor
 (`(Ljava/lang/Object;)Ljava/lang/Object;` dialect, identical to
 `MethodSymbol.descriptor()` / `calleeSignature`). `descriptor` is OPTIONAL
-(ADR-0057's conditional disambiguator); `className`/`methodName` required
-non-blank AND `#`-free (round 3 finding 3 — load-bearing: displayName is
+(ADR-0057's conditional disambiguator); **null and blank are normalized
+to absent at construction** (round 4 finding 2 — a blank must not
+descriptor-contradict every fact; it means "no disambiguator", the S4/S5
+semantics); `className`/`methodName` required non-blank AND `#`-free
+(round 3 finding 3 — load-bearing: displayName is
 `className#methodName`; validation mirrors `RouteSelectionCriteria`'s
 blank rejection plus this grammar guard).
 
@@ -142,7 +145,14 @@ policy exclusion is visible, never silent.
     precisely ADR-0057's `public_entry_point` relationship — yields
     `matched` with a root-only chain: `edges: []`, the entrypoint fact as
     root, `allEdgesDefinite` vacuously true, `definite` = root certainty
-    definite); chains reported with per-edge certainty.
+    definite). **Composition (round 4 finding 1): the two are not
+    either/or — the result carries a root-only chain for EVERY
+    non-abstained entrypoint fact matching the attested callee (multiple
+    routes to one handler = multiple root-only chains, the fan-in
+    doctrine), PLUS the ordinary walked chains from every admitted
+    in-edge of that callee (W9's sibling rule); nothing is
+    short-circuited.** Pinned by S12b. Chains reported with per-edge
+    certainty.
   - `no_match` — zero non-abstained facts name-match, OR every name-match
     is descriptor-contradicted or excluded-by-policy (the attested overload
     is not in the fact sets; the contradicted signatures and exclusions
@@ -268,7 +278,12 @@ AttestationReverseChain {
               certainty, calleeSignature?, descriptorStatus? } ]
     allEdgesDefinite: boolean
     definite: boolean            // allEdgesDefinite AND root certainty definite
-    root { factId, caller, certainty, relationshipType }
+    root { factId, caller, certainty, relationshipType,
+           descriptorStatus }    // round 4 finding 3: zero-hop chains carry
+                                 // the qualification here — unconfirmed when
+                                 // the attestation has a descriptor and the
+                                 // root fact has no signature evidence;
+                                 // vacuously confirmed when no descriptor
   } ]
   unterminated [ { edges..., reason } ]
 }
@@ -315,7 +330,11 @@ Start-edge resolution (S-cells):
 - S12 zero-hop entrypoint attestation (round 3 finding 1): attestation
   naming `demo.AccountController#create` → matched, one root-only chain
   (`edges: []`, route root), `allEdgesDefinite` true, `definite` false
-  (possible root).
+  (possible root), root `descriptorStatus` unconfirmed (descriptor
+  present, route fact signature-less).
+- S12b zero-hop × application in-edge (round 4 finding 1): the same
+  handler also invoked by application code → the root-only chain AND the
+  walked sibling chains all present.
 - S2 descriptor-contradicted with NO other name-match (precondition pinned,
   round 1 finding 8): attestation names `save` with a descriptor no
   non-abstained, non-excluded fact carries and no framework fact
@@ -461,3 +480,9 @@ assertions pinned here; the descriptor spellings below are the exact
   unterminated branches with reasons); (F3) MINOR `#`-free validation
   added to D1's contract; (F4) MINOR targetDescriptor bucket restricted
   to start-edge confirmation (hops treat it as signature-less).
+- Round 4 (termination check): round-3 fixes verified; 3 findings (1
+  MAJOR, 2 MINOR), all addressed — (1) MAJOR zero-hop × sibling in-edge
+  composition pinned (root-only chains for every entrypoint match PLUS
+  walked chains, nothing short-circuited), S12b; (2) MINOR blank
+  descriptor normalized to absent; (3) MINOR root record carries
+  descriptorStatus so zero-hop chains never drop the qualification.
