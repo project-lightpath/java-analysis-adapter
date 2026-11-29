@@ -407,6 +407,10 @@ Start-edge resolution (S-cells):
   at the terminal node with a known descriptor (last edge's
   `callerSignature`) and a signature-less route root → root
   `descriptorStatus` unconfirmed (a descriptor is in play).
+- S15 hand-built root confirmed-by-signature-match (round 14 finding 1):
+  a hand-built root fact whose `targetDescriptor` evidence matches the
+  in-play descriptor → root `descriptorStatus` confirmed (unreachable
+  from real emissions today, same hand-built discipline as S8/S13).
 
 Walk semantics (W-cells):
 - W1 hop descriptor filtering: node descriptor known → only the matching
@@ -579,3 +583,6 @@ assertions pinned here; the descriptor spellings below are the exact
   added.
 - Round 13: 1 MINOR — `unterminated` widened to carry all rootless
   branches by reason (`no_entrypoint_reached`, `ambiguous_hop`, `cycle`).
+- Round 14: 1 MINOR — the root `descriptorStatus` confirmed-by-match
+  branch pinned by hand-built S15 (the last unpinned output path).
+  Reviewer assessment: converged after this cell.
