@@ -173,6 +173,12 @@ decline-fallback:
 - Fact-identity spellings (`callee` keeps `file.typeName()` —
   top-level even for nested methods) are unchanged: the matcher
   change does not touch fact IDs.
+- The shape arm compares `metadataType.trim()` while the textual
+  arms compare the raw string (implementation-review round 3): a
+  whitespace-padded row spelling can repair where the textual ladder
+  would not. Inside the vacuum-fill sanction (the repair still
+  requires the exact canonical/binary spelling of the actual
+  declaring type); accepted.
 
 Confidence score: **0.90** — the ladder design survived four
 adversarial plan rounds; the flag-off path is byte-identical by
