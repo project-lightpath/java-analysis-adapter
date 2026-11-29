@@ -243,17 +243,19 @@ new production class over the public surface
     (S8); as a hop in-edge it is treated as signature-less (round 3
     finding 4 — no admitted family emits it today; forward-compat kept
     minimal and stated).
-- **Termination** (round 1 finding 5): a node that is the callee of a
-  non-abstained `framework_entrypoint` fact terminates THAT BRANCH at the
-  root; the node's other in-edges still produce sibling branches (a route
-  handler also invoked by application code yields both the root chain and
-  the sibling chains — no silent drop). Abstained (UNRESOLVED) entrypoint
-  facts are excluded by the non-abstained filter, so such roots surface as
-  `unterminated` with the abstained root listed — the safe direction,
-  pinned by a cell. Branches that exhaust facts without a root are
-  reported `unterminated`. Cycles: visited-set per chain walk; a repeated
-  (displayName, descriptor) node stops the branch, reported as a cycle
-  termination — no infinite expansion, no silent truncation.
+- **Termination** (round 1 finding 5; round 10 finding 2): a node that is
+  the callee of a non-abstained `framework_entrypoint` OR
+  `lifecycle_callback` fact terminates THAT BRANCH at the root; the
+  node's other in-edges still produce sibling branches (a route handler
+  also invoked by application code yields both the root chain and the
+  sibling chains — no silent drop). Abstained (UNRESOLVED) roots —
+  entrypoint or lifecycle — are excluded by the non-abstained filter, so
+  such roots surface as `unterminated` with the abstained root listed —
+  the safe direction, pinned by a cell. Branches that exhaust facts
+  without a root are reported `unterminated`. Cycles: visited-set per
+  chain walk; a repeated (displayName, descriptor) node stops the branch,
+  reported as a cycle termination — no infinite expansion, no silent
+  truncation.
 - **displayName dialect note** (round 1 finding 7): provider spellings
   come from Soot binary names (`demo.Outer$Inner#m`); framework spellings
   come from the source index, where some families decline nested types
@@ -398,8 +400,9 @@ Walk semantics (W-cells):
   signature group (the overload edge is NOT followed).
 - W2 hop uniqueness: node descriptor unknown + one distinct signature →
   proceed; two distinct → ambiguous_hop branch abstention, listed.
-- W3 entrypoint termination at route / main / listener roots (three cells);
-  root certainty carried (round 1 finding 2).
+- W3 entrypoint termination at route / main / listener /
+  lifecycle_callback roots (four cells); root certainty carried
+  (round 1 finding 2).
 - W3b lifecycle_callback termination (round 9 finding 1): a
   `CommandLineRunner#run`-style node reached by the walk terminates at
   the POSSIBLE lifecycle root (signature-less → root `descriptorStatus`
@@ -545,5 +548,12 @@ assertions pinned here; the descriptor spellings below are the exact
 - Round 9: 1 MAJOR — `lifecycle_callback` (synthetic non-method
   lifecycle caller) had no disposition; added as termination-only
   (mirroring `framework_entrypoint`) with W3b cells (possible root,
-  UNRESOLVED-metadata variant, zero-hop composition). All 13 emitted
+  UNRESOLVED-metadata variant, zero-hop composition). All emitted
   relationshipTypes now have explicit dispositions.
+- Round 10: 2 MINOR — the emitted set is 12 relationshipTypes, not 13
+  (enumerated: provider lane `invokes`, `declared_invokes`,
+  `interface_dispatch`, `service_loader`, `callback`, `reflection`,
+  `proxy_dispatch`; framework lane `delegated_implementation`,
+  `generated_implementation`, `framework_entrypoint`,
+  `lifecycle_callback`, `dependency_injection`), and the Termination
+  bullet now names `lifecycle_callback` alongside `framework_entrypoint`.
