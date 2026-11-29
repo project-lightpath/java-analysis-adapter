@@ -65,6 +65,16 @@ final class JavacProxyTargetTypeShapes {
         .filter(type -> type.canonicalName().equals(owner)
             || type.binaryName().equals(owner))
         .filter(JavacFrameworkAnnotations::shapeIsUsable)
+        // REVIEW_89_1 (MAJOR): the name-keyed lookup alone trusts the
+        // textual span-to-name mapping; an anchor misattribution to a
+        // same-named usable sibling would fabricate a repair. The
+        // resolved shape must actually DECLARE the method — the data
+        // is already in the record, and the decline is the safe
+        // direction (receipt M8: under the raw-anchor mutation, a row
+        // naming the misattributed sibling does not repair).
+        .filter(type -> type.members().stream()
+            .anyMatch(member -> member.name().equals(
+                target.method().name())))
         .toList();
     return usable.size() == 1
         ? Optional.of(usable.get(0))
@@ -78,7 +88,15 @@ final class JavacProxyTargetTypeShapes {
    * the SAME indexed declaration); the unqualified arm mirrors the
    * textual arm-3 semantics (case-insensitive, uniqueness-required)
    * at INDEX granularity. A spelling with generic arguments declines
-   * — the shape arm never erases generics (PLAN-89 D1).
+   * — the shape arm never erases generics (PLAN-89 D1). A dotless
+   * `$`-spelling of a default-package nested type is unreachable by
+   * the qualified arm (no dot) and never equals the unqualified
+   * simple segment — a documented unfilled vacuum, safe by decline.
+   * Cost note (REVIEW_89_1): the usable simple-name counts are
+   * memoized per SEAM INSTANCE, and the seam is constructed per
+   * proxy target — O(targets x files) in the worst case, accepted:
+   * the counts scan is lazy and only the unqualified vacuum arm
+   * triggers it.
    */
   boolean shapeMatches(
       String metadataType,

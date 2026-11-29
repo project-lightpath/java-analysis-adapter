@@ -549,6 +549,41 @@ class JavacProxyTargetMigrationTest {
             + "guard: " + ambiguous.frameworkFacts());
   }
 
+  // A19 (REVIEW_89_1): a row naming the usable SIBLING type
+  // (`demo.Outer$Inner$First` — the type the RAW anchor would
+  // misattribute under the #90 divergence) does not match under the
+  // normalized anchor: the qualified arm compares exact identities,
+  // and the member-membership confirmation would decline the sibling
+  // even if the names agreed (receipt M8).
+  @Test
+  void rowNamingTheUsableSiblingNeverRepairs() throws IOException {
+    Path sourceRoot = root("a19");
+    write(sourceRoot, "demo/Outer.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.transaction.annotation.Transactional;
+        @Component public class Outer {
+          public static class Inner {
+            public static class First { }
+            @Transactional public void tick() { }
+          }
+        }
+        """);
+    AnalysisContext context = springContext(sourceRoot,
+        List.of(row("a19", "demo.Outer$Inner$First", "tick")));
+    System.setProperty(FLAG, "false");
+    SemanticCallFacts off = analyze(context);
+    System.setProperty(FLAG, "true");
+    SemanticCallFacts on = analyze(context);
+    goldenOff(off, "demo.Outer#tick",
+        "flag-off golden: the sibling spelling is a textual vacuum");
+    assertTrue(proxies(on, "demo.Outer#tick").stream()
+            .allMatch(fact -> fact.certainty()
+                != SemanticCallFacts.Certainty.DEFINITE),
+        "flag-on: the declaring type is demo.Outer$Inner — a row "
+            + "naming the sibling never repairs");
+  }
+
   // ------------------------------------------------------------------
   // Q. Quarkus twins
   // ------------------------------------------------------------------

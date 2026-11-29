@@ -113,6 +113,11 @@ decline-fallback:
    A11/A11b ONLY. D1 is enforced by the PAIR: the `<` guard holds
    the unqualified generic spelling, the exact comparisons hold the
    qualified one.
+8. M8 (REVIEW_89_1): raw anchor WITH the member-membership
+   confirmation ⇒ A15 ONLY (the misattribution declines); raw anchor
+   WITHOUT the confirmation ⇒ A19 ALSO red — a row naming the
+   misattributed usable sibling FABRICATES a repair. The
+   member-membership filter in `declaringType` is load-bearing.
 
 ## Review record
 
@@ -128,11 +133,23 @@ decline-fallback:
   (First nested INSIDE Inner) and A16's second-package duplicate
   (round 3: same-package trips `flagDuplicates`). Loop closed at
   confidence **0.91**.
-- **Implementation review**: see the REVIEW_89_n commits below.
+- **Implementation review** (fresh Engram-grounded adversarial
+  subagent): round 1, 6 findings — 1 MAJOR (the name-keyed
+  `declaringType` lookup never confirmed the resolved shape DECLARES
+  the method; an anchor misattribution to a same-named usable
+  sibling would fabricate a repair — fixed with a
+  member-membership filter, pinned by A19 + the M8 receipt pair),
+  2 MINOR (the LazySupplier single-threaded contract, now
+  documented; the per-target counts rescan, documented as accepted
+  O(targets x files) with the lazy scan), 3 NIT (the dotless
+  default-package `$`-spelling vacuum documented; the stale
+  candidateId line reference removed; the Supplier import cleanup).
+  All addressed in REVIEW_89_1; A19 added (20 cells, floor 868 →
+  869).
 
 ## Residuals
 
-- The candidateId filter (`matchingProxyMetadata` :84-93) still
+- The candidateId filter in `matchingProxyMetadata` still
   compares TOP-LEVEL simple names — a row whose targetType is
   shape-repaired but whose candidateId names the nested owner is
   dropped (A17 characterization). Follow-up candidate, out of scope.

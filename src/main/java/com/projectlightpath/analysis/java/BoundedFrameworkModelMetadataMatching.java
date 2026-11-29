@@ -131,14 +131,19 @@ abstract class BoundedFrameworkModelMetadataMatching extends BoundedFrameworkMod
     return shapes.shapeMatches(metadataType, declaringType);
   }
 
-  /** A memoizing supplier: one computation, cached thereafter. */
-  private static final class LazySupplier<T>
-      implements java.util.function.Supplier<T> {
-    private final java.util.function.Supplier<T> delegate;
+  /**
+   * A memoizing supplier: one computation, cached thereafter.
+   * SINGLE-THREADED contract (REVIEW_89_1): {@code matchingProxyMetadata}
+   * runs sequentially per target; the fields are deliberately
+   * non-volatile. If the call site ever becomes concurrent, make
+   * {@code value} volatile and accept a benign duplicate computation.
+   */
+  private static final class LazySupplier<T> implements Supplier<T> {
+    private final Supplier<T> delegate;
     private T value;
     private boolean computed;
 
-    LazySupplier(java.util.function.Supplier<T> delegate) {
+    LazySupplier(Supplier<T> delegate) {
       this.delegate = delegate;
     }
 
