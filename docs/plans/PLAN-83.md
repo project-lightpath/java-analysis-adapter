@@ -142,8 +142,9 @@ policy exclusion is visible, never silent.
 - **mappingStatus** (ADR-0057 vocabulary, consumer-derived by THIS join):
   - `matched` — at least one start edge (confirmed or unconfirmed), OR a
     zero-hop entrypoint attestation (round 3 finding 1, option b: an
-    attestation naming a non-abstained `framework_entrypoint` callee —
-    precisely ADR-0057's `public_entry_point` relationship — yields
+    attestation naming a non-abstained `framework_entrypoint` OR
+    `lifecycle_callback` callee (round 11 finding 1) — precisely
+    ADR-0057's `public_entry_point` relationship — yields
     `matched` with a root-only chain: `edges: []`, the entrypoint fact as
     root, `allEdgesDefinite` vacuously true, `definite` = root certainty
     definite). **Composition (round 4 finding 1): the two are not
@@ -408,7 +409,9 @@ Walk semantics (W-cells):
   the POSSIBLE lifecycle root (signature-less → root `descriptorStatus`
   unconfirmed); the UNRESOLVED-metadata variant maps to the W10
   abstained-root treatment; a zero-hop attestation on the lifecycle
-  callee composes per S12 (root-only chain, S12 semantics).
+  callee composes per S12 (root-only chain, S12 semantics) and is
+  `matched` per D1 (round 11 finding 1) — pinned as its own S-cell
+  (S12d), not only inside this W-cell.
 - W4 unterminated branch (spring-data-proxy caller) reported.
 - W5 cycle: A→B→A walk stops, reported as cycle.
 - W6 per-edge certainty passthrough + `allEdgesDefinite` vs `definite`
@@ -557,3 +560,6 @@ assertions pinned here; the descriptor spellings below are the exact
   `generated_implementation`, `framework_entrypoint`,
   `lifecycle_callback`, `dependency_injection`), and the Termination
   bullet now names `lifecycle_callback` alongside `framework_entrypoint`.
+- Round 11: 1 MAJOR — D1's `matched` definition did not include the
+  `lifecycle_callback` zero-hop case W3b requires (one-hand-doesn't-know
+  propagation); fixed in D1 and pinned as S12d.
