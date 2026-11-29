@@ -143,6 +143,20 @@ root answerable end-to-end with per-edge certainty:
   `targetDescriptor` (a targetDescriptor-only fact reported a
   calleeSignature it does not carry): now reads `calleeSignature`
   evidence only, pinned by W11's null assertion.
+- Round 4 (termination check): **0 addressable findings** — loop
+  terminated.
+
+Confidence score: **0.92** — the join ladder and walk are each enforced
+at one seam, nine mutation receipts hold, the full suite shows zero
+churn in existing tests at 889 executions, every design claim cites
+code that was read or probed (16 plan-review rounds + 4 implementation
+review rounds, all Engram-grounded), and the S1 end-to-end cell pins
+the RESOLUTION-41 chain exactly. The residual 0.08: the
+signature-less unqualified branches and the descriptor-unknown
+uniqueness gate are documented over-approximations (judgment calls
+bounded by the existing link grammar's own bound), and the
+`targetDescriptor` forward-compat branches are pinned only by
+hand-built cells because no production family emits them today.
 
 ## Gates
 
