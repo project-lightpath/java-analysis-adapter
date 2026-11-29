@@ -335,6 +335,11 @@ Start-edge resolution (S-cells):
 - S12b zero-hop × application in-edge (round 4 finding 1): the same
   handler also invoked by application code → the root-only chain AND the
   walked sibling chains all present.
+- S12c zero-hop, descriptor absent (round 5 finding 2): root
+  `descriptorStatus` confirmed (the vacuous branch).
+- S13 hand-built definite chain (round 5 finding 1): definite edges +
+  definite root (hand-built facts — no production family reaches a
+  definite root today) → `allEdgesDefinite` true AND `definite` true.
 - S2 descriptor-contradicted with NO other name-match (precondition pinned,
   round 1 finding 8): attestation names `save` with a descriptor no
   non-abstained, non-excluded fact carries and no framework fact
@@ -486,3 +491,8 @@ assertions pinned here; the descriptor spellings below are the exact
   walked chains, nothing short-circuited), S12b; (2) MINOR blank
   descriptor normalized to absent; (3) MINOR root record carries
   descriptorStatus so zero-hop chains never drop the qualification.
+- Round 5 (termination check): round-4 fixes verified sound; 2 MINOR
+  findings, both cell gaps closed — (1) the definite==true output path
+  now pinned by hand-built S13; (2) the vacuously-confirmed zero-hop root
+  descriptorStatus branch pinned by S12c. No HIGH/MAJOR findings;
+  no fabrication path found.
