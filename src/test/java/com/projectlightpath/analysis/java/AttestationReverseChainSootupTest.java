@@ -145,15 +145,15 @@ class AttestationReverseChainSootupTest {
     assertEquals(2, result.unterminated().size(), result.toString());
     assertTrue(result.unterminated().stream().anyMatch(branch ->
             branch.reason().equals("no_entrypoint_reached")
-                && branch.edges().size() == 1
-                && branch.edges().get(0).caller().equals("demo.OtherService#touch")
-                && branch.edges().get(0).relationshipType().equals("declared_invokes")),
+                && branch.edges().size() == 2
+                && branch.edges().get(1).caller().equals("demo.OtherService#touch")
+                && branch.edges().get(1).relationshipType().equals("declared_invokes")),
         result.unterminated().toString());
     assertTrue(result.unterminated().stream().anyMatch(branch ->
             branch.reason().equals("no_entrypoint_reached")
-                && branch.edges().size() == 1
-                && branch.edges().get(0).caller().startsWith("spring-data-proxy:")
-                && branch.edges().get(0).relationshipType().equals("generated_implementation")),
+                && branch.edges().size() == 2
+                && branch.edges().get(1).caller().startsWith("spring-data-proxy:")
+                && branch.edges().get(1).relationshipType().equals("generated_implementation")),
         result.unterminated().toString());
   }
 

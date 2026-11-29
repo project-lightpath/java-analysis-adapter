@@ -752,7 +752,9 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
         """);
     write(root, "demo/Listen.java", """
         package demo;
+        import org.springframework.stereotype.Component;
         import org.springframework.kafka.annotation.KafkaListener;
+        @Component
         public class Listen {
           @KafkaListener(topics = "t") public void onMessage(String body) { }
         }
@@ -785,6 +787,8 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
     write(root, "demo/Runner.java", """
         package demo;
         import org.springframework.boot.CommandLineRunner;
+        import org.springframework.stereotype.Component;
+        @Component
         public class Runner implements CommandLineRunner {
           public void run(String... args) { }
         }
