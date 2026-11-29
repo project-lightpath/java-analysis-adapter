@@ -177,9 +177,10 @@ matcher is static, called from exactly one place).
 ### 3.4 Decisions to adjudicate at plan review
 
 - **D1 — no generic erasure in the SHAPE arm**: any shape-arm input
-  containing `<` declines. The textual arms' own erasure (arm 3's
-  `simpleName()` call erases generics) is untouched — repair-only
-  scopes the decision to the new code only. A QUALIFIED generic row
+  containing `<` declines. The textual arms' own erasure (arm 2's
+  `simpleName()` disjunct erases generics; arm 3's file count compares
+  the raw spelling) is untouched — repair-only scopes the decision to
+  the new code only. A QUALIFIED generic row
   (`demo.Outer$Inner<java.lang.String>`) is textual FALSE (arm 2) and
   stays FALSE; an UNQUALIFIED generic row the textual arms refused
   stays FALSE too (A11b pins both). Alternative rejected: erasing
@@ -232,16 +233,16 @@ proxy method lives in the nested type; `target.file().typeName()` is
 | A9 | anonymous-class owner method (if `methods(file)` surfaces it; else seam-level) | decline | decline |
 | A10 | local-class owner `demo.Outer$1Local` — STRUCTURAL decline (`shapeIsUsable` excludes LOCAL) | decline | decline |
 | A11 | row `demo.Outer$Inner<java.lang.String>` (qualified generic) | no fact | no fact (D1 pin) |
-| A11b | row `Inner<String>` (unqualified generic, ambiguous so arm 3 refused) | no fact | no fact (D1 pin — red under an erasing-simpleName mutation) |
+| A11b | row `Inner<String>` (unqualified generic; arm 2's erasing simple-name disjunct compares `Inner` vs the top-level `Outer` → textual FALSE) | no fact | no fact (D1 pin — red under an erasing-simpleName mutation) |
 | A12 | seam-level: `declaringType` empty flag-off, `Optional[demo.Outer$Inner]` flag-on (the D6b pattern) | empty | present |
-| A13 | error-shaped declaring type (nested `Inner extends missing.B`) — `shapeIsUsable` false | decline | decline |
+| A13 | error-shaped declaring type — CYCLIC inheritance (`public static class Inner extends Inner { }`; probe P3: `extends missing.B` does NOT set type-level errorType, only cyclic inheritance does) | decline | decline |
 | A14 | acceptance cell asserts `on.diagnostics().isEmpty()` (no evidence channel, no scan-global blast radius) | — | empty |
-| A15 | #90 divergence pin: proxy method declared AFTER a sibling nested type (raw anchor would resolve the sibling; normalized anchor resolves the true owner) — row names the TRUE owner | no fact | repair (red under the raw-anchor mutation) |
-| A16 | accepted divergence (finding 3): unique usable `Inner` + error-typed top-level `Inner` in a second file; simple row `Inner` (textual arm 3 counts 2 files → FALSE) | no fact | repair (the error-typed duplicate is not a usable referent) |
-| A17 | interaction (finding 4): row with targetType shape-repaired AND candidateId = nested simple name `Inner` — the candidateId filter still compares TOP-LEVEL simple names → row dropped (characterization: the candidateId filter is out of scope) | no fact | no fact |
+| A15 | #90 divergence pin — TWO-LEVEL nesting: `Outer { static class First { } static class Inner { @Transactional tick() } }` with `tick` directly after `First`'s `}`; the raw anchor resolves `demo.Outer$Inner$First` (itself a usable index type, so the qualified arm declines under the mutation), the normalized anchor resolves `demo.Outer$Inner`; row `demo.Outer$Inner` | no fact | repair (red under the raw-anchor mutation) |
+| A16 | accepted divergence (finding 3, round 2): TOP-LEVEL target `demo.Inner`, simple row `Inner`, plus a CYCLIC duplicate `class Inner extends Inner {}` in a second file — arm 3 counts 2 files → FALSE; the index sees exactly 1 USABLE Inner → repair | no fact | repair (the cyclic duplicate is not a usable referent) |
+| A17 | interaction (finding 4): row with targetType shape-repaired AND candidateId = nested simple name `Inner` — the candidateId filter still compares TOP-LEVEL simple names (`simpleName` splits on `.` only, so the full binary `demo.Outer$Inner` spelling is also dropped) → row dropped (characterization: the candidateId filter is out of scope; the fixture's bindingCandidates, if any, must not pair the row's candidateId with a top-level candidateType) | no fact | no fact |
 | A18 | interaction (finding 4): two same-name overloads in nested `Inner` — a descriptor-bearing row repairs (D2: overloads share the declaring type); a descriptorless row keeps the `descriptorlessProxyRowAmbiguous` downgrade | no fact | descriptor row repairs; descriptorless stays downgraded |
 | Q1 | one Quarkus twin (CDI normal-scoped nested owner, binary row) | no fact | repair (same seam) |
-| Q2 | Quarkus NON-normal-scoped target × repaired exact row (`skipNonNormalQuarkusTarget` flips on `exactMetadataTarget`) | no fact (skipped) | fact EMITS (sanctioned vacuum-fill promotion: the row is external metadata naming the true target, the same evidence class that rescues non-normal targets with textual matches) |
+| Q2 | Quarkus NON-normal-scoped target × repaired active+selected DESCRIPTOR-BEARING row (`exactMetadataTarget` requires `!descriptorlessProxyRowAmbiguous`; a descriptorless row would keep the skip) | no fact (skipped) | fact EMITS (sanctioned vacuum-fill promotion: the row is external metadata naming the true target, the same evidence class that rescues non-normal targets with textual matches) |
 | A6b | case-divergent binary spelling `demo.outer$inner` (finding 6) | no fact | no fact (qualified arm is case-sensitive) |
 
 Mutation receipts (EVIDENCE_89, each red under exactly its own
@@ -255,12 +256,15 @@ qualified arm) ⇒ A6/A6b; erase generics in the shape arm ⇒ A11b.
 ## 5. TDD and gates
 
 - **RED_89**: the full cell table above as failing tests (+ scratch
-  probe P1: the vacuum inventory premise — `typeName()` is top-level
-  for a nested method's file, arms 2/3 fail on `Inner` spellings; run
-  from a scratch directory outside the tree, receipt in the commit
-  message. P2, the local-class anchor probe, was withdrawn at review
-  round 1: the LOCAL decline is structural — `shapeIsUsable` excludes
-  the nesting kind).
+  probes outside the tree, receipts in the commit message: P1 — the
+  vacuum inventory premise, `typeName()` is top-level for a nested
+  method's file, arms 2/3 fail on `Inner` spellings; P3 — the
+  error-type mechanism of A13/A16, probe-verified: `extends missing.B`
+  does NOT set type-level `errorType` (only the supertype mirror is
+  ERROR), cyclic inheritance DOES — never verify error-type premises
+  by inspection. P2, the local-class anchor probe, was withdrawn at
+  review round 1: the LOCAL decline is structural — `shapeIsUsable`
+  excludes the nesting kind).
 - **GREEN_89**: the seam + matcher wiring, minimal.
 - **EVIDENCE_89**: mutation receipts; gates: `make adapter-test`
   (floor read off main at branch time: **849**; raised to the observed
@@ -290,9 +294,9 @@ seam class, one new test class, and (if the floor moves) the Makefile
 floor literal — disjoint from SemanticCallFacts/JavaAnalysisAdapter.
 If #83 merges mid-flight: rebase, re-read the floor, re-measure.
 
-Confidence score (post review round 1, 6 findings incorporated):
-**0.88** — the ladder design survived the source-grounded adversarial
-pass (D2/D3 adjudicated sound, control flow and scope verified clean);
-the two MAJOR findings (A10's impossible expectation, D1's defective
-specification) are corrected in this revision, and the interaction
-cells (A16-A18, Q2, A6b, A11b) close the composition gaps.
+Confidence score (post review round 2, 6 + 6 findings incorporated):
+**0.90** — two source-grounded adversarial passes; the round-2 MAJOR
+(a probe-disproven error-type premise under A13/A16) is corrected with
+the probe-verified cyclic mechanism, and every cell premise is now
+constructible and mechanism-accurate (A15's two-level nesting, A11b's
+arm-2 refusal, Q2's descriptor requirement, A17's candidateId note).
