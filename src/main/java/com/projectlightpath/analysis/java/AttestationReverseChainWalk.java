@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 /**
  * The reverse-reachability walk of the attestation join (issue #83):
@@ -178,20 +179,30 @@ final class AttestationReverseChainWalk {
   // Visibility details
   // ------------------------------------------------------------------
 
-  /** Lists the distinct signatures at an ambiguous hop. */
+  /** Lists the distinct signatures and signature-less candidates at an ambiguous hop. */
   private String followDetail(Node node) {
     Set<String> signatures = new TreeSet<>();
+    List<String> signatureLess = new ArrayList<>();
     for (SemanticCallFacts.Fact fact
         : hopByCallee.getOrDefault(node.name(), List.of())) {
       // Hops list calleeSignature only (a targetDescriptor-only in-edge
       // is signature-less at hops and never causes the abstention).
       String signature =
           AttestationReverseChainFacts.evidenceAttribute(fact, "calleeSignature");
-      if (signature != null) {
+      if (signature == null) {
+        signatureLess.add(fact.id());
+      } else {
         signatures.add(signature);
       }
     }
-    return "signatures: " + String.join(", ", signatures);
+    String result = "signatures: " + String.join(", ", signatures);
+    if (!signatureLess.isEmpty()) {
+      // The signature-less candidates at the ambiguous node are listed by
+      // fact id so no input-fact inspection is required (CodeRabbit note).
+      result += "; signature-less candidates: "
+          + signatureLess.stream().sorted().collect(Collectors.joining(", "));
+    }
+    return result;
   }
 
   /** Notes abstained roots at a dead-end node (the W10 visibility). */

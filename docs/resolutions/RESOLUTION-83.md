@@ -168,7 +168,11 @@ root answerable end-to-end with per-edge certainty:
     and abstention is the repo's safe direction; the abstention is
     visible (unterminated entry with the signatures listed), so nothing
     is silently dropped. A per-candidate over-approximation would be a
-    plan-level change for an owner to request.
+    plan-level change for an owner to request. The withdrawal's note —
+    signature-less candidates at the ambiguous node required input-fact
+    inspection — was addressed in CODERABBIT_83_2: the `ambiguous_hop`
+    detail now lists the signature-less candidate fact ids; pinned by
+    the W2 candidate-ids assertion.
 
 Confidence score: **0.92** — the join ladder and walk are each enforced
 at one seam, nine mutation receipts hold, the full suite shows zero

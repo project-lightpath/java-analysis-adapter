@@ -529,6 +529,10 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
     // not appear in the hop's signature listing (the W11 doctrine).
     assertFalse(result.unterminated().get(0).detail().contains("(ZZ)V"),
         result.unterminated().get(0).detail());
+    // Signature-less candidates at the ambiguous node are listed by fact
+    // id (CodeRabbit withdrawal note): no fact-set inspection required.
+    assertTrue(result.unterminated().get(0).detail().contains("e3"),
+        result.unterminated().get(0).detail());
   }
 
   /** W2 (pass arm): unknown node descriptor with one signature follows every edge. */
