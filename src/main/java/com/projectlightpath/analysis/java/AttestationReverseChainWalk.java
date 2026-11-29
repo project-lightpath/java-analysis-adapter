@@ -104,6 +104,19 @@ final class AttestationReverseChainWalk {
     for (SemanticCallFacts.Fact root : rootsHere) {
       chains.add(assembly.chain(path, root, node.descriptor()));
     }
+    // An abstained root at this node is recorded independently of
+    // followability (CodeRabbit round 1): the UNRESOLVED root is the
+    // branch's terminal outcome when nothing else terminates it, and is
+    // never silently dropped when sibling branches continue.
+    boolean abstainedRootRecorded = false;
+    List<SemanticCallFacts.Fact> abstainedRoots =
+        AttestationReverseChainFacts.sortedById(
+            abstainedRootByCallee.getOrDefault(node.name(), List.of()));
+    if (!abstainedRoots.isEmpty()) {
+      unterminated.add(new AttestationReverseChain.Unterminated(
+          path, "abstained_root", abstainedRootDetail(node)));
+      abstainedRootRecorded = true;
+    }
     List<SemanticCallFacts.Fact> inEdges = AttestationReverseChainFacts.sortedById(
         hopByCallee.getOrDefault(node.name(), List.of()));
     List<SemanticCallFacts.Fact> follow = follow(node, inEdges);
@@ -113,9 +126,9 @@ final class AttestationReverseChainWalk {
       return;
     }
     if (follow.isEmpty()) {
-      if (rootsHere.isEmpty()) {
+      if (rootsHere.isEmpty() && !abstainedRootRecorded) {
         unterminated.add(new AttestationReverseChain.Unterminated(
-            path, "no_entrypoint_reached", abstainedRootDetail(node)));
+            path, "no_entrypoint_reached", ""));
       }
       return;
     }

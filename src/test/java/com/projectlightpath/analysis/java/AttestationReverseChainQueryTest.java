@@ -647,21 +647,45 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
     assertNotNull(AttestationReverseChainJsonWriter.toJson(result));
   }
 
-  /** W10: an abstained root surfaces the branch as unterminated, listed. */
+  /** W10: an abstained root is recorded at the node, independently of followability. */
   @Test
-  void abstainedRootSurfacesAsUnterminatedWithListing() {
-    SemanticCallFacts facts = facts(
+  void abstainedRootIsRecordedIndependentlyOfFollowability() {
+    // Dead-end node: the abstained root is the branch's terminal outcome.
+    SemanticCallFacts deadEnd = facts(
         List.of(provider("p1", "demo.H#m", "demo.X#save", "invokes",
             SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(V)V")),
         List.of(framework("root1", "external HTTP GET /accounts", "demo.H#m",
             "framework_entrypoint", SemanticCallFacts.Certainty.UNRESOLVED, Map.of())));
 
-    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    AttestationReverseChain result = query(deadEnd, "demo.X", "save", DESC_SAVE);
     assertTrue(result.chains().isEmpty(), result.toString());
     assertEquals(1, result.unterminated().size(), result.toString());
-    assertEquals("no_entrypoint_reached", result.unterminated().get(0).reason());
+    assertEquals("abstained_root", result.unterminated().get(0).reason());
     assertTrue(result.unterminated().get(0).detail().contains("root1"),
         result.unterminated().get(0).detail());
+
+    // Node WITH a followable application in-edge: the abstained root is
+    // still recorded (CodeRabbit round 1) — it is never silently dropped.
+    SemanticCallFacts withSibling = facts(
+        List.of(
+            provider("p1", "demo.H#m", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(V)V"),
+            provider("e1", "demo.R#top", "demo.H#m", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(V)V", null)),
+        List.of(framework("root1", "external HTTP GET /accounts", "demo.H#m",
+            "framework_entrypoint", SemanticCallFacts.Certainty.UNRESOLVED, Map.of())));
+
+    AttestationReverseChain sibling = query(withSibling, "demo.X", "save", DESC_SAVE);
+    assertTrue(sibling.chains().isEmpty(), sibling.toString());
+    assertTrue(sibling.unterminated().stream()
+            .anyMatch(branch -> branch.reason().equals("abstained_root")
+                && branch.detail().contains("root1")),
+        sibling.unterminated().toString());
+    assertTrue(sibling.unterminated().stream()
+            .anyMatch(branch -> branch.reason().equals("no_entrypoint_reached")
+                && !branch.edges().isEmpty()
+                && branch.edges().get(branch.edges().size() - 1).caller().equals("demo.R#top")),
+        sibling.unterminated().toString());
   }
 
   // ------------------------------------------------------------------

@@ -146,6 +146,30 @@ root answerable end-to-end with per-edge certainty:
 - Round 4 (termination check): **0 addressable findings** — loop
   terminated.
 
+## CodeRabbit record (post-push, PR #96)
+
+- Full review (CHILL profile): 2 actionable findings.
+  - (1) `visit` recorded an abstained root only on dead-end branches
+    (W10's original shape), so an abstained root at a node with
+    followable in-edges was invisible — the incomplete-scan-visibility
+    doctrine. **Addressed red-first in CODERABBIT_83_1**: an
+    `abstained_root` unterminated entry (path edges + ids detail) is
+    recorded at every visited node with abstained roots, independently
+    of followability; the dead-end `no_entrypoint_reached` entry is
+    suppressed for that branch (the abstained root is its terminal
+    outcome). W10 re-scoped to both arms; mutation receipt (j) pins the
+    independent recording.
+  - (2) Suggested continuing signature-less in-edges through an
+    `ambiguous_hop` instead of abstaining the branch. **Dispositioned
+    as a no-change with rationale**: the whole-branch abstention is the
+    plan-pinned behavior (PLAN-83 W2, mutation receipt (b)) — at an
+    identity-ambiguous node, following any edge (even a signature-less
+    one) propagates potential false attribution of the wrong overload,
+    and abstention is the repo's safe direction; the abstention is
+    visible (unterminated entry with the signatures listed), so nothing
+    is silently dropped. A per-candidate over-approximation would be a
+    plan-level change for an owner to request.
+
 Confidence score: **0.92** — the join ladder and walk are each enforced
 at one seam, nine mutation receipts hold, the full suite shows zero
 churn in existing tests at 889 executions, every design claim cites
