@@ -26,7 +26,7 @@ import java.util.stream.Stream;
  *
  * <p>The walk mirrors {@code SourceMetadataScannerState.files()} minus
  * the scope filter, with two documented divergences (probe-verified,
- * PLAN-71 round-3 amendment): the walk follows links
+ * PLAN-71 REVIEW_71 amendments): the walk follows links
  * ({@code FOLLOW_LINKS}), so a SYMLINKED declared root and files under
  * nested symlinked directories are visible to the advisory path (the
  * default scan's plain walk does not descend them — its own envelope
@@ -36,8 +36,7 @@ import java.util.stream.Stream;
  * Every DECLARED root (any scope, any inclusion) is walked,
  * most-specific first, so a file's governing root (the first root to
  * claim it — the label's provenance) follows the same specificity
- * order {@code includesSourceFile} uses; ADMISSION is computed
- * independently as membership in the DEFAULT scan's actual file set
+ * order {@code includesSourceFile} uses; ADMISSION is computed * independently as membership in the DEFAULT scan's actual file set
  * (a plain no-follow walk of the included roots with the #68 filter),
  * so it is true exactly when the default scan would publish the file.
  * Label and admission can therefore both be reported for one site when

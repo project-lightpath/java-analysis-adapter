@@ -161,9 +161,13 @@ New public class `AdvisoryTypeLookup` (+ nested public records), one file:
 Walker rules (mirror `files()` minus the scope filter, with two
 probe-verified divergences from the GREEN_71 round): `.java` regular
 files, skip `package-info.java`/`module-info.java`, walk every declared
-root in `declaredRootsBySpecificity()` order, `putIfAbsent`
-most-specific-first, absolute-normalized keys — and the walk follows
-links (`FOLLOW_LINKS`), because a plain `Files.walk` does NOT descend a
+root in `declaredRootsBySpecificity()` order, most-specific-first
+`putIfAbsent` dedup keyed on the REAL path (a file reachable under two
+lexical spellings — aliasing declared roots, a symlinked subdirectory —
+is ONE declaration; a spurious second site would fabricate a "declared
+in test too" CVE answer), the lexical walked spelling kept for display
+and governing-root selection. The walk follows links
+(`FOLLOW_LINKS`), because a plain `Files.walk` does NOT descend a
 symlinked START (empirical probe: plain walk yields only the root
 itself; `FOLLOW_LINKS` descends and preserves the declared root's
 lexical spelling, so governing-root containment and display paths stay
@@ -173,12 +177,18 @@ default scan's plain walk — the default scan's own envelope residual,
 unchanged here. A root whose walk fails (e.g. a symlink cycle under
 `FOLLOW_LINKS`) is recorded in `missingDeclaredRoots()` instead of
 thrown, keeping one broken root from failing the whole lookup. The
-governing root for a site's label and admission is the FIRST declared
-root containing the file (most-specific, LEXICAL containment — the same
-rule `includesSourceFile` uses, so label and admission can never
-disagree within one site). Files under NO declared root are invisible
-to the advisory walk by construction (only declared roots are walked;
-the fail-open branch of `includesSourceFile` never applies).
+site's LABEL reports the governing root of the advisory discovery (the
+first declared root to claim the file, LEXICAL containment — the same
+specificity order `includesSourceFile` uses); ADMISSION is computed
+INDEPENDENTLY as membership in the DEFAULT scan's actual file set (a
+plain no-follow walk of the included roots with the #68 filter — the
+membership `files()` computes), so it is true exactly when the default
+scan would publish the file, and a label/admission pair can
+legitimately differ for a file discovered through an out-of-scope alias
+of an admitted root (A16 pins the pair; each claim is true on its own
+axis). Files under NO declared root are invisible to the advisory walk
+by construction (only declared roots are walked; the fail-open branch
+of `includesSourceFile` never applies).
 
 **Label encoding** (decision): `<scope>/<included|excluded>` of the
 lexical governing root, encoded locally in `AdvisoryTypeLookup`
