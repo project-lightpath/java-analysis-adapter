@@ -75,44 +75,78 @@ public final class AdvisoryTypeLookup {
       return Optional.empty();
     }
     String query = canonicalOrBinaryName.trim();
+    QueryShape shape = deriveQuery(query);
+    List<WalkedFile> declarations = walked().get(shape.topLevel());
+    if (declarations == null || declarations.isEmpty()) {
+      return Optional.empty();
+    }
+    List<AnalysisContext.SourceRoot> rootOrder =
+        context.declaredRootsBySpecificity();
+    Map<AnalysisContext.SourceRoot, Integer> rootIndex = new LinkedHashMap<>();
+    for (int index = 0; index < rootOrder.size(); index++) {
+      rootIndex.put(rootOrder.get(index), index);
+    }
+    record OrderedSite(
+        int rootOrderIndex, AdvisoryTypeAnswer.DeclarationSite site) {}
+    List<OrderedSite> sites = new ArrayList<>();
+    for (WalkedFile file : declarations) {
+      AnalysisContext.SourceRoot root = file.governingRoot();
+      sites.add(new OrderedSite(
+          rootIndex.getOrDefault(root, Integer.MAX_VALUE),
+          new AdvisoryTypeAnswer.DeclarationSite(
+              file.source().displayPath(),
+              root.declaredPath(),
+              root.generated(),
+              root.scope().name().toLowerCase(Locale.ROOT)
+                  + "/" + (root.included() ? "included" : "excluded"),
+              root.included() && root.scope() == context.analysisScope())));
+    }
+    // Plan-pinned order: governing-root specificity, then display path
+    // in natural String order (Path.compareTo is segment-wise and can
+    // differ from display-path string order).
+    sites.sort(java.util.Comparator
+        .comparingInt((OrderedSite ordered) -> ordered.rootOrderIndex())
+        .thenComparing(ordered -> ordered.site().displayPath()));
+    return Optional.of(new AdvisoryTypeAnswer(
+        query, shape.topLevel(), shape.nested(),
+        sites.stream().map(OrderedSite::site).toList()));
+  }
+
+  private record QueryShape(String topLevel, String nested) {}
+
+  /**
+   * Derives the top-level FQCN and nested remainder of one query. The
+   * exact name is tried FIRST (a `$` is a legal identifier character, so
+   * a top-level {@code class A$B} is keyed whole); only a miss splits
+   * binary {@code demo.Outer$Inner} at the first {@code $} or a dotted
+   * {@code demo.Outer.Inner} at progressively earlier segments, the
+   * remainder normalized to the binary {@code $} form. A trailing
+   * separator names no nested type: the remainder is absent, not an
+   * empty ghost spelling.
+   */
+  private QueryShape deriveQuery(String query) {
+    if (walked().get(query) != null) {
+      return new QueryShape(query, null);
+    }
     String topLevel = query;
     String nested = null;
     if (query.indexOf('$') >= 0) {
       topLevel = query.substring(0, query.indexOf('$'));
       nested = query.substring(query.indexOf('$') + 1);
     } else {
-      // Dotted nested spelling: try the whole name as a top-level FQCN
-      // first, then progressively strip the last segment as the nested
-      // remainder (normalized to the binary $ form).
-      List<WalkedFile> exact = walked().get(query);
-      if (exact == null) {
-        int cut = query.lastIndexOf('.');
-        while (cut > 0 && walked().get(query.substring(0, cut)) == null) {
-          cut = query.substring(0, cut).lastIndexOf('.');
-        }
-        if (cut > 0) {
-          topLevel = query.substring(0, cut);
-          nested = query.substring(cut + 1).replace('.', '$');
-        }
+      int cut = query.lastIndexOf('.');
+      while (cut > 0 && walked().get(query.substring(0, cut)) == null) {
+        cut = query.substring(0, cut).lastIndexOf('.');
+      }
+      if (cut > 0) {
+        topLevel = query.substring(0, cut);
+        nested = query.substring(cut + 1).replace('.', '$');
       }
     }
-    List<WalkedFile> declarations = walked().get(topLevel);
-    if (declarations == null || declarations.isEmpty()) {
-      return Optional.empty();
+    if (nested != null && nested.isBlank()) {
+      nested = null;
     }
-    List<AdvisoryTypeAnswer.DeclarationSite> sites = new ArrayList<>();
-    for (WalkedFile file : declarations) {
-      AnalysisContext.SourceRoot root = file.governingRoot();
-      sites.add(new AdvisoryTypeAnswer.DeclarationSite(
-          file.source().displayPath(),
-          root.declaredPath(),
-          root.generated(),
-          root.scope().name().toLowerCase(Locale.ROOT)
-              + "/" + (root.included() ? "included" : "excluded"),
-          root.included() && root.scope() == context.analysisScope()));
-    }
-    return Optional.of(new AdvisoryTypeAnswer(
-        canonicalOrBinaryName, topLevel, nested, List.copyOf(sites)));
+    return new QueryShape(topLevel, nested);
   }
 
   /**
@@ -170,11 +204,17 @@ public final class AdvisoryTypeLookup {
       return filesByTypeName;
     }
     unparsedDeclaredFiles = new ArrayList<>();
-    missingDeclaredRoots = new ArrayList<>();
-    Map<Path, AnalysisContext.SourceRoot> discovered = new LinkedHashMap<>();
+    java.util.Set<String> missingRoots = new java.util.LinkedHashSet<>();
+    // Dedup on the REAL path: the same physical file reachable under
+    // two lexical spellings (aliasing declared roots, a symlinked
+    // subdirectory inside a root) is ONE declaration — a spurious
+    // second site would fabricate a "declared in test too" CVE answer.
+    // The LEXICAL walked spelling is kept for display and governing-
+    // root selection. Lexical fallback when the file cannot be resolved.
+    Map<Path, WalkedEntry> discovered = new LinkedHashMap<>();
     for (AnalysisContext.SourceRoot root : context.declaredRootsBySpecificity()) {
       if (!Files.isDirectory(root.path())) {
-        missingDeclaredRoots.add(root.declaredPath());
+        missingRoots.add(root.declaredPath());
         continue;
       }
       try (Stream<Path> paths =
@@ -184,28 +224,40 @@ public final class AdvisoryTypeLookup {
             .filter(path -> !isDescriptorSource(path))
             .sorted()
             .forEach(path -> discovered.putIfAbsent(
-                path.toAbsolutePath().normalize(), root));
+                realIdentity(path), new WalkedEntry(path, root)));
       } catch (IOException error) {
         // Fail-contained per root (a symlink cycle under FOLLOW_LINKS
         // surfaces here as a cycle-detected FileSystemException): the
         // skip stays VISIBLE through missingDeclaredRoots(); the
         // advisory lookup must not throw on one broken root.
-        missingDeclaredRoots.add(root.declaredPath());
+        missingRoots.add(root.declaredPath());
       }
     }
     Map<String, List<WalkedFile>> result = new LinkedHashMap<>();
-    for (Map.Entry<Path, AnalysisContext.SourceRoot> entry : discovered.entrySet()) {
-      SourceMetadataScannerState.SourceFile source = read(entry.getKey(), entry.getValue());
+    for (WalkedEntry entry : discovered.values()) {
+      SourceMetadataScannerState.SourceFile source =
+          read(entry.lexicalPath(), entry.root());
       if (source == null) {
         continue;
       }
       result.computeIfAbsent(source.typeName(), ignored -> new ArrayList<>())
-          .add(new WalkedFile(entry.getValue(), source));
+          .add(new WalkedFile(entry.root(), source));
     }
     unparsedDeclaredFiles = List.copyOf(unparsedDeclaredFiles);
-    missingDeclaredRoots = List.copyOf(missingDeclaredRoots);
+    missingDeclaredRoots = List.copyOf(missingRoots);
     filesByTypeName = result;
     return filesByTypeName;
+  }
+
+  private record WalkedEntry(Path lexicalPath, AnalysisContext.SourceRoot root) {}
+
+  /** The real-path identity of one walked file; lexical on failure. */
+  private static Path realIdentity(Path path) {
+    try {
+      return path.toRealPath();
+    } catch (IOException error) {
+      return path.toAbsolutePath().normalize();
+    }
   }
 
   private void walk() {

@@ -331,6 +331,107 @@ class AdvisoryTypeLookupTest {
     assertFalse(site.admittedToDefaultFacts());
   }
 
+  /** A14: a top-level type whose name contains `$` resolves exactly. */
+  @Test
+  void dollarNamedTopLevelTypeResolvesExactly() throws IOException {
+    Path root = temp.resolve("a14");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/A$B.java",
+        "package demo; public class A$B {}");
+    AnalysisContext context = baseBuilder("a14", root, sourceRoot).build();
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> answer =
+        lookup.resolve("demo.A$B");
+    assertTrue(answer.isPresent());
+    assertEquals("demo.A$B", answer.get().typeName());
+    assertEquals(null, answer.get().nestedTypeName());
+    // The enclosing-spelling miss must not fabricate a demo.A answer.
+    assertEquals(Optional.empty(), lookup.resolve("demo.A"));
+  }
+
+  /**
+   * A15: when a top-level FQCN and an enclosing type coexist, the exact
+   * dotted match wins over the nested split.
+   */
+  @Test
+  void exactDottedTopLevelWinsOverNestedSplit() throws IOException {
+    Path root = temp.resolve("a15");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/Outer.java", "package demo; public class Outer {}");
+    write(sourceRoot, "demo/Outer/Inner.java",
+        "package demo.Outer; public class Inner {}");
+    AnalysisContext context = baseBuilder("a15", root, sourceRoot).build();
+
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> answer =
+        AdvisoryTypeLookup.of(context).resolve("demo.Outer.Inner");
+    assertTrue(answer.isPresent());
+    assertEquals("demo.Outer.Inner", answer.get().typeName());
+    assertEquals(null, answer.get().nestedTypeName());
+  }
+
+  /** A16: two declared roots aliasing one directory yield ONE site. */
+  @Test
+  void aliasingDeclaredRootsYieldOneSite() throws IOException {
+    Path root = temp.resolve("a16");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path shared = root.resolve("shared");
+    Path alias = root.resolve("alias-to-shared");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    write(shared, "demo/Sym.java", "package demo; public class Sym {}");
+    Files.createSymbolicLink(alias, shared);
+    AnalysisContext context = baseBuilder("a16", root, sourceRoot)
+        .sourceRoot("alias-to-shared", alias, AnalysisContext.Scope.TEST, true)
+        .sourceRoot("shared", shared, AnalysisContext.Scope.PRODUCTION, true)
+        .build();
+
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> answer =
+        AdvisoryTypeLookup.of(context).resolve("demo.Sym");
+    assertTrue(answer.isPresent());
+    assertEquals(1, answer.get().sites().size(), answer.get().toString());
+  }
+
+  /** A17: a symlinked subdirectory inside one root yields ONE site. */
+  @Test
+  void symlinkedSubdirectoryInsideRootYieldsOneSite() throws IOException {
+    Path root = temp.resolve("a17");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    write(sourceRoot, "demo/real/F.java", "package demo.real; public class F {}");
+    Files.createSymbolicLink(
+        sourceRoot.resolve("demo/nested-sym"), sourceRoot.resolve("demo/real"));
+    AnalysisContext context = baseBuilder("a17", root, sourceRoot).build();
+
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> answer =
+        AdvisoryTypeLookup.of(context).resolve("demo.real.F");
+    assertTrue(answer.isPresent());
+    assertEquals(1, answer.get().sites().size(), answer.get().toString());
+  }
+
+  /**
+   * A18: trailing separators and padding normalize — a blank nested
+   * remainder is absent, and the requested name is recorded trimmed.
+   */
+  @Test
+  void trailingSeparatorAndPaddingNormalize() throws IOException {
+    Path root = temp.resolve("a18");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/Outer.java", "package demo; public class Outer {}");
+    AnalysisContext context = baseBuilder("a18", root, sourceRoot).build();
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> trailing =
+        lookup.resolve("demo.Outer$");
+    assertTrue(trailing.isPresent());
+    assertEquals("demo.Outer", trailing.get().typeName());
+    assertEquals(null, trailing.get().nestedTypeName());
+
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> padded =
+        lookup.resolve("  demo.Outer  ");
+    assertTrue(padded.isPresent());
+    assertEquals("demo.Outer", padded.get().requestedName());
+  }
+
   // ------------------------------------------------------------------
   // E-cells: the CVE-shaped join
   // ------------------------------------------------------------------
@@ -420,31 +521,39 @@ class AdvisoryTypeLookupTest {
     AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
 
     // $-nested callee owner.
-    assertTrue(lookup.namedByFacts(
+    AdvisoryTypeLookup.AdvisoryReachability nested = lookup.namedByFacts(
         answer("demo.Outer$Inner"),
         facts(context, List.of(provider("p1", context, "demo.Caller#m",
-            "demo.Outer$Inner#handle")), List.of())).namedByFacts());
+            "demo.Outer$Inner#handle")), List.of()));
+    assertTrue(nested.namedByFacts());
+    assertEquals(List.of("p1"), nested.basis());
 
     // quarkus:injection: caller prefix with owner#member.
-    assertTrue(lookup.namedByFacts(
+    AdvisoryTypeLookup.AdvisoryReachability injection = lookup.namedByFacts(
         answer("demo.Client"),
         facts(context, List.of(), List.of(framework("f1", context,
             "quarkus:injection:demo.Client#field", "demo.Bean#method",
-            Map.of())))).namedByFacts());
+            Map.of()))));
+    assertTrue(injection.namedByFacts());
+    assertEquals(List.of("f1"), injection.basis());
 
     // spring:dynamic-proxy: caller prefix with a bare no-# owner.
-    assertTrue(lookup.namedByFacts(
+    AdvisoryTypeLookup.AdvisoryReachability proxy = lookup.namedByFacts(
         answer("demo.ProxyTarget"),
         facts(context, List.of(), List.of(framework("f2", context,
             "spring:dynamic-proxy:demo.ProxyTarget", "demo.Other#m",
-            Map.of())))).namedByFacts());
+            Map.of()))));
+    assertTrue(proxy.namedByFacts());
+    assertEquals(List.of("f2"), proxy.basis());
 
     // quarkus:generated-source: callee prefix with a bare no-# owner.
-    assertTrue(lookup.namedByFacts(
+    AdvisoryTypeLookup.AdvisoryReachability generated = lookup.namedByFacts(
         answer("demo.GenType"),
         facts(context, List.of(), List.of(framework("f3", context,
             "demo.Owner#m", "quarkus:generated-source:demo.GenType",
-            Map.of())))).namedByFacts());
+            Map.of()))));
+    assertTrue(generated.namedByFacts());
+    assertEquals(List.of("f3"), generated.basis());
   }
 
   /** E3: comma-joined attributes, bare no-# callees, and evidence symbols. */
