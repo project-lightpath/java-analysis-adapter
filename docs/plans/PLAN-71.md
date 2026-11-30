@@ -277,6 +277,18 @@ with and without a prior advisory lookup — same facts, same
   (no eager `sorted()` — a buffered sort would discard every file seen
   before a mid-walk failure); site determinism comes from `resolve()`'s
   own (root-order, display-path) sort.
+- **CodeRabbit round (PR #106, 4 findings, all Minor, all addressed)**:
+  CR-1 an unverified nested segment is reported with
+  `nestedTypeUnverified=true` instead of a fabricated confirmation
+  (verified against the declaring file's type declarations — cell A22);
+  CR-2 membership is all-or-nothing per root, with the failure RECORDED
+  in `missingDeclaredRoots` (no partial admission, no silent skip);
+  CR-3 unparsed files are recorded relative to the governing root's
+  declared path (no absolute host paths for out-of-scope roots — cell
+  A23); CR-4 A21 skips when permission bits are not enforced (root
+  containers). The walk machinery moved to
+  `AdvisoryDeclaredRootWalk` (PMD GodClass placement, behavior
+  identical).
 
 Pairwise interactions: A2×A4 (excluded nested under admitted parent),
 A1×E1 (out-of-scope top-level root × full scan), A6×A1 (nested spelling ×

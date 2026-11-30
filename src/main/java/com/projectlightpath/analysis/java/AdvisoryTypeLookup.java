@@ -1,8 +1,5 @@
 package com.projectlightpath.analysis.java;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -11,7 +8,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 /**
  * Issue #71: advisory-driven type visibility over every DECLARED root.
@@ -50,15 +46,12 @@ import java.util.stream.Stream;
 public final class AdvisoryTypeLookup {
 
   private final AnalysisContext context;
-  private final SourceMetadataScanner reader;
-
-  private List<String> unparsedDeclaredFiles;
-  private List<String> missingDeclaredRoots;
-  private Map<String, List<WalkedFile>> filesByTypeName;
+  private final AdvisoryDeclaredRootWalk walk;
 
   private AdvisoryTypeLookup(AnalysisContext context) {
     this.context = Objects.requireNonNull(context, "analysis context");
-    this.reader = new SourceMetadataScanner(context);
+    this.walk = new AdvisoryDeclaredRootWalk(
+        context, new SourceMetadataScanner(context));
   }
 
   /** Returns an advisory lookup for one analysis context. */
@@ -83,7 +76,7 @@ public final class AdvisoryTypeLookup {
     }
     String query = canonicalOrBinaryName.trim();
     QueryShape shape = deriveQuery(query);
-    List<WalkedFile> declarations = walked().get(shape.topLevel());
+    List<AdvisoryDeclaredRootWalk.WalkedFile> declarations = walk.walked().get(shape.topLevel());
     if (declarations == null || declarations.isEmpty()) {
       return Optional.empty();
     }
@@ -96,7 +89,7 @@ public final class AdvisoryTypeLookup {
     record OrderedSite(
         int rootOrderIndex, AdvisoryTypeAnswer.DeclarationSite site) {}
     List<OrderedSite> sites = new ArrayList<>();
-    for (WalkedFile file : declarations) {
+    for (AdvisoryDeclaredRootWalk.WalkedFile file : declarations) {
       AnalysisContext.SourceRoot root = file.governingRoot();
       sites.add(new OrderedSite(
           rootIndex.getOrDefault(root, Integer.MAX_VALUE),
@@ -114,9 +107,34 @@ public final class AdvisoryTypeLookup {
     sites.sort(java.util.Comparator
         .comparingInt((OrderedSite ordered) -> ordered.rootOrderIndex())
         .thenComparing(ordered -> ordered.site().displayPath()));
+    boolean nestedUnverified = shape.nested() != null
+        && declarations.stream().noneMatch(file ->
+            declaresNestedChain(file.source(), shape.nested()));
     return Optional.of(new AdvisoryTypeAnswer(
-        query, shape.topLevel(), shape.nested(),
+        query, shape.topLevel(), shape.nested(), nestedUnverified,
         sites.stream().map(OrderedSite::site).toList()));
+  }
+
+  /**
+   * Whether one declaring file's type declarations contain every simple
+   * name of the nested chain (CodeRabbit CR-1 on PR #106): the
+   * enclosing top-level declaration is confirmed by the walk; the
+   * nested segment is the query's spelling and must be verified against
+   * the file text, or the answer carries the abstention flag instead of
+   * a fabricated confirmation.
+   */
+  private static boolean declaresNestedChain(
+      SourceMetadataScannerState.SourceFile file, String nested) {
+    java.util.Set<String> declared =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .map(SourceMetadataScannerState.TypeInfo::name)
+            .collect(java.util.stream.Collectors.toSet());
+    for (String segment : nested.split("\\$")) {
+      if (!declared.contains(segment)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private record QueryShape(String topLevel, String nested) {}
@@ -132,7 +150,7 @@ public final class AdvisoryTypeLookup {
    * empty ghost spelling.
    */
   private QueryShape deriveQuery(String query) {
-    if (walked().get(query) != null) {
+    if (walk.walked().get(query) != null) {
       return new QueryShape(query, null);
     }
     String topLevel = query;
@@ -142,7 +160,7 @@ public final class AdvisoryTypeLookup {
       nested = query.substring(query.indexOf('$') + 1).replace('.', '$');
     } else {
       int cut = query.lastIndexOf('.');
-      while (cut > 0 && walked().get(query.substring(0, cut)) == null) {
+      while (cut > 0 && walk.walked().get(query.substring(0, cut)) == null) {
         cut = query.substring(0, cut).lastIndexOf('.');
       }
       if (cut > 0) {
@@ -163,14 +181,12 @@ public final class AdvisoryTypeLookup {
    * DEFINITE promotion scan-globally).
    */
   public List<String> unparsedDeclaredFiles() {
-    walk();
-    return unparsedDeclaredFiles;
+    return walk.unparsedDeclaredFiles();
   }
 
-  /** Declared roots whose directory was unavailable at walk time. */
+  /** Declared roots whose directory was unavailable, or whose walk failed. */
   public List<String> missingDeclaredRoots() {
-    walk();
-    return missingDeclaredRoots;
+    return walk.missingDeclaredRoots();
   }
 
   /**
@@ -199,190 +215,17 @@ public final class AdvisoryTypeLookup {
   }
 
   // ------------------------------------------------------------------
-  // the declared-root walk
-  // ------------------------------------------------------------------
-
-  private record WalkedFile(
-      AnalysisContext.SourceRoot governingRoot,
-      SourceMetadataScannerState.SourceFile source,
-      boolean admittedToDefaultFacts) {}
-
-  private Map<String, List<WalkedFile>> walked() {
-    if (filesByTypeName != null) {
-      return filesByTypeName;
-    }
-    unparsedDeclaredFiles = new ArrayList<>();
-    java.util.Set<String> missingRoots = new java.util.LinkedHashSet<>();
-    // Dedup on the REAL path: the same physical file reachable under
-    // two lexical spellings (aliasing declared roots, a symlinked
-    // subdirectory inside a root) is ONE declaration — a spurious
-    // second site would fabricate a "declared in test too" CVE answer.
-    // The LEXICAL walked spelling is kept for display and governing-
-    // root selection. Lexical fallback when the file cannot be resolved.
-    Map<Path, WalkedEntry> discovered = new LinkedHashMap<>();
-    for (AnalysisContext.SourceRoot root : context.declaredRootsBySpecificity()) {
-      if (!Files.isDirectory(root.path())) {
-        missingRoots.add(root.declaredPath());
-        continue;
-      }
-      try {
-        collectJavaSources(root.path(), true,
-            path -> claim(discovered, realIdentity(path),
-                new WalkedEntry(path, root)));
-      } catch (IOException | UncheckedIOException error) {
-        // Fail-contained per root: a symlink cycle under FOLLOW_LINKS
-        // surfaces as an UncheckedIOException wrapping a
-        // cycle-detected FileSystemLoopException DURING stream
-        // consumption (probe-verified), not as the stream-open
-        // IOException — both are caught, the skip stays VISIBLE
-        // through missingDeclaredRoots(), and the advisory lookup must
-        // not throw on one broken root.
-        missingRoots.add(root.declaredPath());
-      }
-    }
-    Map<String, List<WalkedFile>> result = new LinkedHashMap<>();
-    java.util.Set<Path> defaultMembership = defaultScanMembership();
-    for (WalkedEntry entry : discovered.values()) {
-      SourceMetadataScannerState.SourceFile source =
-          read(entry.lexicalPath(), entry.root());
-      if (source == null) {
-        continue;
-      }
-      result.computeIfAbsent(source.typeName(), ignored -> new ArrayList<>())
-          .add(new WalkedFile(
-              entry.root(), source,
-              defaultMembership.contains(realIdentity(entry.lexicalPath()))));
-    }
-    unparsedDeclaredFiles = List.copyOf(unparsedDeclaredFiles);
-    missingDeclaredRoots = List.copyOf(missingRoots);
-    filesByTypeName = result;
-    return filesByTypeName;
-  }
-
-  /**
-   * The REAL-path identities of the files the DEFAULT scan would admit:
-   * a plain (no-follow) walk of the included roots with the #68
-   * {@code includesSourceFile} filter — the same membership
-   * {@code SourceMetadataScannerState.files()} computes. ADMISSION is
-   * defined by this set (not by the advisory walk's governing root), so
-   * a file reachable through a symlinked alias of an included root is
-   * admitted exactly when the default plain walk reaches it, and a file
-   * reachable only through a nested symlink is not.
-   */
-  private java.util.Set<Path> defaultScanMembership() {
-    java.util.Set<Path> membership = new java.util.LinkedHashSet<>();
-    List<AnalysisContext.SourceRoot> declared =
-        context.declaredRootsBySpecificity();
-    for (AnalysisContext.SourceRoot root :
-        AnalysisContext.rootsBySpecificity(context.includedSourceRoots())) {
-      if (!Files.isDirectory(root.path())) {
-        continue;
-      }
-      try {
-        collectJavaSources(root.path(), false,
-            path -> {
-              if (context.includesSourceFile(path, declared)) {
-                membership.add(realIdentity(path));
-              }
-            });
-      } catch (IOException | UncheckedIOException error) {
-        // Fail-contained per root, conservative in the admission
-        // direction: an unreadable included root is omitted from the
-        // membership set (its files read as not admitted), and a
-        // traversal-time failure surfaces as an UncheckedIOException
-        // during stream consumption (the round-4 probe) — both caught.
-        continue;
-      }
-    }
-    return membership;
-  }
-
-  /**
-   * Walks one directory's Java compilation-unit candidates, following
-   * links or not, handing each to the sink IN WALK ORDER. No eager
-   * sort: {@code sorted()} would buffer the whole stream before
-   * emitting, so a mid-walk failure would discard every file already
-   * seen — site determinism comes from {@code resolve()}'s own sort
-   * instead. The filter chain is deliberately expressed once,
-   * differently from {@code SourceMetadataScannerState.files()}'s own
-   * walk (CPD).
-   */
-  private static void collectJavaSources(
-      Path directory,
-      boolean followLinks,
-      java.util.function.Consumer<Path> sink) throws IOException {
-    Stream<Path> paths = followLinks
-        ? Files.walk(directory, java.nio.file.FileVisitOption.FOLLOW_LINKS)
-        : Files.walk(directory);
-    try (paths) {
-      paths.filter(Files::isRegularFile)
-          .filter(path -> !isDescriptorSource(path))
-          .filter(path -> path.getFileName().toString().endsWith(".java"))
-          .forEach(sink);
-    }
-  }
-
-  private record WalkedEntry(Path lexicalPath, AnalysisContext.SourceRoot root) {}
-
-  /**
-   * Claims one real file identity for the first (most-specific) root,
-   * keeping the lexicographically smallest lexical spelling on a
-   * same-root collision: the walk emits in unspecified directory
-   * order, and the smallest spelling keeps the display path
-   * deterministic without buffering the stream.
-   */
-  private static void claim(
-      Map<Path, WalkedEntry> discovered, Path identity, WalkedEntry entry) {
-    WalkedEntry existing = discovered.putIfAbsent(identity, entry);
-    if (existing != null
-        && existing.root().equals(entry.root())
-        && entry.lexicalPath().compareTo(existing.lexicalPath()) < 0) {
-      discovered.put(identity, entry);
-    }
-  }
-
-  /** The real-path identity of one walked file; lexical on failure. */
-  private static Path realIdentity(Path path) {
-    try {
-      return path.toRealPath();
-    } catch (IOException error) {
-      return path.toAbsolutePath().normalize();
-    }
-  }
-
-  private void walk() {
-    walked();
-  }
-
-  /**
-   * Reads one walked file through the shared textual read layer. A file
-   * with no top-level type (or one that cannot be read) is recorded,
-   * never thrown: the advisory walk must stay per-file fail-contained,
-   * with the skip VISIBLE through {@link #unparsedDeclaredFiles()}.
-   */
-  private SourceMetadataScannerState.SourceFile read(
-      Path path, AnalysisContext.SourceRoot root) {
-    try {
-      return reader.read(path, root);
-    } catch (IllegalStateException | UncheckedIOException error) {
-      unparsedDeclaredFiles.add(context.displayPath(path));
-      return null;
-    }
-  }
-
-  private static boolean isDescriptorSource(Path path) {
-    String name = path.getFileName().toString();
-    return name.equals("package-info.java") || name.equals("module-info.java");
-  }
-
-  // ------------------------------------------------------------------
   // the fact-mention join (AdvisoryFactMentions)
   // ------------------------------------------------------------------
 
   /**
    * One advisory resolution: the declared top-level type, the nested
-   * segment of the query when present, and EVERY declaration site with
-   * its own provenance label (duplicate declarations are never
+   * segment of the query when present, whether that nested segment is
+   * UNVERIFIED (no declaring file's type declarations contain every
+   * simple name of the nested chain — the enclosing top-level is
+   * confirmed, the nested part is the query's spelling, abstention
+   * labeled rather than hidden), and EVERY declaration site with its
+   * own provenance label (duplicate declarations are never
    * collapsed). Sites are ordered by governing-root specificity, then
    * display path in natural order (deterministic).
    */
@@ -390,6 +233,7 @@ public final class AdvisoryTypeLookup {
       String requestedName,
       String typeName,
       String nestedTypeName,
+      boolean nestedTypeUnverified,
       List<DeclarationSite> sites) {
     public AdvisoryTypeAnswer {
       sites = List.copyOf(sites == null ? List.of() : sites);

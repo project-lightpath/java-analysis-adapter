@@ -177,6 +177,7 @@ class AdvisoryTypeLookupTest {
       assertTrue(answer.isPresent(), spelling);
       assertEquals("demo.Outer", answer.get().typeName());
       assertEquals("Inner", answer.get().nestedTypeName());
+      assertFalse(answer.get().nestedTypeUnverified(), spelling);
     }
     for (String spelling : List.of("demo.A$B$C", "demo.A.B.C")) {
       Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> answer =
@@ -184,6 +185,7 @@ class AdvisoryTypeLookupTest {
       assertTrue(answer.isPresent(), spelling);
       assertEquals("demo.A", answer.get().typeName());
       assertEquals("B$C", answer.get().nestedTypeName());
+      assertFalse(answer.get().nestedTypeUnverified(), spelling);
     }
   }
 
@@ -528,6 +530,11 @@ class AdvisoryTypeLookupTest {
         .sourceRoot("locked", lockedRoot, AnalysisContext.Scope.PRODUCTION, true)
         .build();
     try {
+      // A process that ignores permission bits (for example, root in a
+      // container) cannot exercise this cell — skip, not fail.
+      org.junit.jupiter.api.Assumptions.assumeFalse(
+          java.nio.file.Files.isReadable(secret),
+          "permission bits are not enforced (for example, running as root)");
       AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
 
       Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> visible =
@@ -540,6 +547,56 @@ class AdvisoryTypeLookupTest {
       java.nio.file.Files.setPosixFilePermissions(secret,
           java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x"));
     }
+  }
+
+  /** A22: an unverified nested segment is reported, but labeled unverified. */
+  @Test
+  void unverifiedNestedSegmentIsLabeled() throws IOException {
+    Path root = temp.resolve("a22");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/Outer.java", "package demo; public class Outer {}");
+    AnalysisContext context = baseBuilder("a22", root, sourceRoot).build();
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    // A declared nested type is verified.
+    write(sourceRoot, "demo/Holder.java", """
+        package demo;
+        public class Holder {
+          public class Inner {}
+        }
+        """);
+    AdvisoryTypeLookup.AdvisoryTypeAnswer verified =
+        lookup.resolve("demo.Holder$Inner").orElseThrow();
+    assertFalse(verified.nestedTypeUnverified());
+
+    // A nested segment no source file declares is still reported (the
+    // enclosing top-level declaration exists) but carries the
+    // abstention flag — never a confirmed declaration fact.
+    AdvisoryTypeLookup.AdvisoryTypeAnswer missing =
+        lookup.resolve("demo.Outer.Missing").orElseThrow();
+    assertEquals("demo.Outer", missing.typeName());
+    assertEquals("Missing", missing.nestedTypeName());
+    assertTrue(missing.nestedTypeUnverified());
+  }
+
+  /** A23: unparsed files under an out-of-scope root keep the root's spelling. */
+  @Test
+  void unparsedFileUnderTestRootUsesRootSpelling() throws IOException {
+    Path root = temp.resolve("a23");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    write(testRoot, "demo/Broken.java", "package demo;\n// no top-level type\n");
+    AnalysisContext context = baseBuilder("a23", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .build();
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    assertTrue(lookup.resolve("demo.App").isPresent());
+    assertEquals(1, lookup.unparsedDeclaredFiles().size());
+    assertEquals("src/test/java/demo/Broken.java",
+        lookup.unparsedDeclaredFiles().get(0),
+        lookup.unparsedDeclaredFiles().toString());
   }
 
   // ------------------------------------------------------------------
@@ -771,7 +828,7 @@ class AdvisoryTypeLookupTest {
     String nested = requestedName.equals(topLevel)
         ? null : requestedName.substring(topLevel.length() + 1);
     return new AdvisoryTypeLookup.AdvisoryTypeAnswer(
-        requestedName, topLevel, nested,
+        requestedName, topLevel, nested, false,
         List.of(new AdvisoryTypeLookup.AdvisoryTypeAnswer.DeclarationSite(
             "src/test/java/" + topLevel.replace('.', '/') + ".java",
             "src/test/java", false, "test/included", false)));

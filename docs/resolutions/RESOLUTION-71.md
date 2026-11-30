@@ -91,6 +91,14 @@ follow-up candidate.
   class on the membership walk + walk-order emission). R6 (1 LOW:
   deterministic alias spelling — applied as polish). Every code finding
   was reproduced red-first before its fix.
+- CodeRabbit (PR #106): 4 inline findings, all Minor, all valid and
+  addressed red-first where testable (A22/A23): unverified nested
+  segments now carry `nestedTypeUnverified` (verified against the
+  declaring files' type declarations); membership is all-or-nothing per
+  root with the failure recorded; unparsed files keep the governing
+  root's declared spelling; A21 skips when permission bits are not
+  enforced. PMD placement: the walk machinery moved to
+  `AdvisoryDeclaredRootWalk`.
 
 ## Mutation receipts (EVIDENCE_71, focused class runs, all reverted)
 
