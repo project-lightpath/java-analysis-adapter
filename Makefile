@@ -21,7 +21,7 @@ adapter-test:
 	JAVA_TOOL_OPTIONS="$${JAVA_TOOL_OPTIONS:-} -Djunit.jupiter.execution.parallel.config.fixed.parallelism=$(ADAPTER_TEST_PARALLELISM)" \
 	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Dtest.heap=-Xmx$$(($(ADAPTER_TEST_PARALLELISM) * 1536))m
 	JAVA_BIN="$${JAVA_BIN:-$${JAVA:-$${JAVA_HOME:+$${JAVA_HOME}/bin/}java}}" && \
-	"$${JAVA_BIN:-$${JAVA:-$${JAVA_HOME:+$${JAVA_HOME}/bin/}java}}" -cp target/classes com.projectlightpath.analysis.java.SurefireTestCounter 923
+	"$${JAVA_BIN:-$${JAVA:-$${JAVA_HOME:+$${JAVA_HOME}/bin/}java}}" -cp target/classes com.projectlightpath.analysis.java.SurefireTestCounter 924
 e2e-test:
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && "$${MAVEN_BIN}" -B -ntp -Dtest=ServiceLoaderEndToEndTest test -f pom.xml
 
@@ -35,12 +35,13 @@ manual-analysis:
 	JAVA_BIN="$${JAVA_BIN:-$${JAVA:-$${JAVA_HOME:+$${JAVA_HOME}/bin/}java}}" && \
 	"$${MAVEN_BIN}" -B -ntp package -DskipTests -f pom.xml && \
 	"$${MAVEN_BIN}" -B -ntp -q dependency:build-classpath -Dmdep.outputFile=target/manual-analysis-classpath.txt -DincludeScope=runtime -f pom.xml && \
-	ATTESTATION_ARGS=""; \
 	if [ -n "$(ATTESTATION)" ]; then \
-	  test -n "$(ATTESTATION_OUTPUT)" || (echo 'ATTESTATION_OUTPUT is required with ATTESTATION' >&2; exit 2); \
-	  ATTESTATION_ARGS="--attestation=$(ATTESTATION) --attestation-output=$(ATTESTATION_OUTPUT)"; \
+	  test -n "$(ATTESTATION_OUTPUT)" || { echo 'ATTESTATION_OUTPUT is required with ATTESTATION' >&2; exit 2; }; \
+	  set -- --attestation="$(ATTESTATION)" --attestation-output="$(ATTESTATION_OUTPUT)"; \
+	else \
+	  set --; \
 	fi; \
-	"$${JAVA_BIN}" -cp "target/classes:$$(cat target/manual-analysis-classpath.txt)" com.projectlightpath.analysis.java.ManualAnalysisMain --context="$(CONTEXT)" --output="$(OUTPUT)" $$ATTESTATION_ARGS
+	"$${JAVA_BIN}" -cp "target/classes:$$(cat target/manual-analysis-classpath.txt)" com.projectlightpath.analysis.java.ManualAnalysisMain --context="$(CONTEXT)" --output="$(OUTPUT)" "$$@"
 
 adapter-package package:
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && "$${MAVEN_BIN}" -B -ntp package -DskipTests -f pom.xml

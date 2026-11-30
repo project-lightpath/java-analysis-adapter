@@ -46,7 +46,10 @@ public final class ManualAnalysisMain {
   /**
    * Parses {@code --name=value} arguments; rejects unknown names with
    * the valid list (#97) — a typo'd or version-mismatched flag must
-   * fail loudly, never look like success.
+   * fail loudly, never look like success — and rejects an orphaned
+   * {@code --attestation-output} without its {@code --attestation}
+   * companion (review finding 1: the companion alone was silently
+   * dropped, the same defect class).
    */
   static Map<String, String> options(String[] args) {
     Set<String> known = Set.of(
@@ -68,6 +71,11 @@ public final class ManualAnalysisMain {
                 known.stream().sorted().map(opt -> "--" + opt).toList()) + ")");
       }
       result.put(name, value);
+    }
+    if (result.containsKey("attestation-output") && !result.containsKey("attestation")) {
+      throw new IllegalArgumentException(
+          "--attestation-output requires --attestation (it names the output"
+              + " for the attestation analysis)");
     }
     return result;
   }
