@@ -1895,7 +1895,8 @@ class JavaAnalysisAdapterTest {
   /** E9 end-to-end: a non-static inner provider downgrades to POSSIBLE. */
   @Test
   void nonStaticInnerProviderDowngradesToPossible() throws IOException {
-    SemanticCallFacts.Fact fact = serviceLoaderFact("eligibility-inner", """
+    SemanticCallFacts.Fact fact = serviceLoaderFact("eligibility-inner",
+        "demo/Holder.java", """
         package demo;
         public final class Holder {
           public final class DefaultProvider implements Provider {
@@ -1903,7 +1904,7 @@ class JavaAnalysisAdapterTest {
             public void record() { }
           }
         }
-        """, "demo/Holder.java", """
+        """, """
         package demo;
         public interface Provider { void record(); }
         """, "demo.Holder$DefaultProvider");

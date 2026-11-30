@@ -213,7 +213,7 @@ class ServiceLoaderProviderEligibilityTest {
 
   @Test
   void e14DependencyProviderInJarIsEligible() throws IOException {
-    Path classes = compile("dep-jar", """
+    Path classes = compile("dep-jar", "demo/Provider.java", """
         package demo;
         public class Provider { }
         """);
@@ -227,14 +227,17 @@ class ServiceLoaderProviderEligibilityTest {
 
   @Test
   void e22StaticNestedDependencyReferencingInnerSiblingStaysEligible() throws IOException {
-    Path classes = compile("dep-static-nested", """
+    Path classes = compile("dep-static-nested", "demo/Outer.java", """
         package demo;
         public class Outer {
           public static class Provider {
-            private final Inner inner = new Inner();
             public Provider() { }
+            public void use(Inner inner) { }
           }
           public class Inner { }
+          void make() {
+            new Provider().use(new Inner());
+          }
         }
         """);
     Path jar = jar(classes, "dep-static-nested.jar");
@@ -246,7 +249,7 @@ class ServiceLoaderProviderEligibilityTest {
 
   @Test
   void e15MissingDependencyProviderIsAbsentWithoutDowngrade() throws IOException {
-    Path classes = compile("dep-absent", """
+    Path classes = compile("dep-absent", "demo/Other.java", """
         package demo;
         public class Other { }
         """);
@@ -274,7 +277,7 @@ class ServiceLoaderProviderEligibilityTest {
 
   @Test
   void e17IndexDisabledFallsBackToClassfileBasis() throws IOException {
-    Path classes = compile("flag-off", """
+    Path classes = compile("flag-off", "demo/Provider.java", """
         package demo;
         public class Provider { }
         """);
@@ -349,9 +352,9 @@ class ServiceLoaderProviderEligibilityTest {
     return new SourceMetadataScanner(context);
   }
 
-  private Path compile(String id, String source) throws IOException {
+  private Path compile(String id, String fileName, String source) throws IOException {
     Path sourceRoot = temp.resolve(id).resolve("src/main/java");
-    Path file = sourceRoot.resolve("demo/Source.java");
+    Path file = sourceRoot.resolve(fileName);
     Files.createDirectories(file.getParent());
     Files.writeString(file, source);
     Path classes = temp.resolve(id).resolve("classes");
@@ -379,7 +382,14 @@ class ServiceLoaderProviderEligibilityTest {
     return jar;
   }
 
-  private AnalysisContext context(String id, Path jar, Path applicationClasses) {
+  private AnalysisContext context(String id, Path jar, Path applicationClasses)
+      throws IOException {
+    if (applicationClasses == null) {
+      applicationClasses = temp.resolve(id + "-classes");
+      Files.createDirectories(applicationClasses);
+    }
+    Path sourceRoot = temp.resolve(id + "-src");
+    Files.createDirectories(sourceRoot);
     return AnalysisContext.builder()
         .id(id)
         .framework(AnalysisContext.Framework.QUARKUS)
@@ -390,6 +400,7 @@ class ServiceLoaderProviderEligibilityTest {
         .applicationClasses(applicationClasses)
         .selectedProfile("test")
         .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
         .dependencyClasspath(List.of(jar))
         .dependencyClasspathRequired(true)
         .provenance(AnalysisContext.Provenance.forTesting())

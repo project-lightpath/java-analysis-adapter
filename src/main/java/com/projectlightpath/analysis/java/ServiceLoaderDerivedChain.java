@@ -1,18 +1,259 @@
 package com.projectlightpath.analysis.java;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /**
- * Issue #88 RED stub: the multi-statement derived-chain correlation is not
- * implemented yet; every shape abstains.
+ * Issue #88: multi-statement derived chains. A local variable assigned the
+ * ServiceLoader direct chain ({@code P p = load(...).findFirst()
+ * .orElseThrow();}) holds the provider value, so a consumption of that local
+ * in a later statement of the SAME block correlates with the load site —
+ * dataflow-limited local provenance, never full dataflow.
+ *
+ * <p>Every ambiguous shape abstains: a non-declaration assignment target, a
+ * replacing call in the initializer, a block boundary or reassignment
+ * between the statements, more than one matching consumption on the line,
+ * or a same-line competing call the bytecode receiver cannot
+ * disambiguate. The failure mode is always lost correlation, never a
+ * fabricated attribution. The receiver-mismatch tolerance is LINE-scoped:
+ * javac does not guarantee bytecode local names match source spellings, but
+ * a second same-method call on the line blocks the tolerance (the
+ * same-statement authority's per-line receiver discipline, pinned by
+ * {@code ServiceLoaderCallSiteSourceTest}).
  */
 final class ServiceLoaderDerivedChain {
+  /**
+   * The declaration head grammar (round-2/4 review pins): optional
+   * {@code final}, an optional type spelling (simple, dotted, generic, or
+   * {@code var}), whitespace, and the local name — never a qualified
+   * assignment target ({@code holder.p}, {@code this.p}).
+   */
+  private static final Pattern LOCAL_DECLARATION =
+      Pattern.compile("\\s*(?:final\\s+)?"
+          + "(?:[A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*(?:\\s*<[^=]*>)?\\s+)?"
+          + "([A-Za-z_$][\\w$]*)\\s*");
+
   private ServiceLoaderDerivedChain() {}
 
+  /**
+   * Correlates a target invocation with the ServiceLoader load whose
+   * provider value flows to it through one local variable. Takes the RAW
+   * source and masks internally, exactly like its sibling checks.
+   */
   static boolean invokeIsBoundThroughLocal(
       String sourceText,
       ServiceLoaderCallSite site,
       String targetMethod,
       int targetLine,
       String targetReceiver) {
-    return false;
+    if (sourceText == null || targetMethod == null || targetMethod.isBlank()
+        || targetMethod.equals("<init>") || targetLine <= 0
+        || site.line() > targetLine) {
+      return false;
+    }
+    if (site.explicitClassLoader()) {
+      return false;
+    }
+    String source = ServiceLoaderSourceMasker.mask(sourceText);
+    Assignment assignment = localAssignment(source, site);
+    if (assignment == null) {
+      return false;
+    }
+    List<Integer> lineTargets = targetOffsetsOnLine(source, targetMethod, targetLine);
+    if (lineTargets.isEmpty()) {
+      return false;
+    }
+    int receiverTargets = 0;
+    for (int offset : lineTargets) {
+      if (assignment.local().equals(
+          ServiceLoaderCallSiteSource.receiverName(source, offset))) {
+        receiverTargets++;
+      }
+    }
+    if (receiverTargets != 1) {
+      return false;
+    }
+    if (targetReceiver == null || !targetReceiver.equals(assignment.local())) {
+      // The bytecode receiver cannot confirm the source local: tolerate the
+      // spelling divergence only when the provenance-pinned invocation is
+      // the ONLY target-method occurrence on the whole line.
+      if (lineTargets.size() != 1) {
+        return false;
+      }
+    }
+    int target = lineTargets.get(0);
+    return sameBlockAndUnreassigned(source, assignment, target);
+  }
+
+  /** The local declaration, the statement terminator, and the initializer bounds. */
+  private record Assignment(String local, int statementEnd) {}
+
+  /**
+   * Step 1 (the local-assignment shape and the exact direct-chain
+   * initializer): the load statement must be {@code [final] [Type|var] N =
+   * <load>.findFirst().orElseThrow();} — nothing else in the initializer
+   * (a zero-suffix local holds a {@code ServiceLoader}, a
+   * {@code findFirst()}-only local holds an {@code Optional}).
+   */
+  private static Assignment localAssignment(String source, ServiceLoaderCallSite site) {
+    int statementEnd = statementEnd(source, site.offset());
+    if (statementEnd < 0) {
+      return null;
+    }
+    int head = statementHead(source, site.offset());
+    if (head < 0) {
+      return null;
+    }
+    int equals = assignmentEquals(source, head, site.offset());
+    if (equals < 0) {
+      return null;
+    }
+    Matcher declaration = LOCAL_DECLARATION.matcher(source.substring(head, equals));
+    if (!declaration.matches()) {
+      return null;
+    }
+    String local = declaration.group(1);
+    // The initializer must start at the load expression: only whitespace
+    // between the '=' and the invocation start.
+    for (int index = equals + 1; index < site.offset(); index++) {
+      if (!Character.isWhitespace(source.charAt(index))) {
+        return null;
+      }
+    }
+    // The initializer must be the load call followed by the EXACT direct
+    // chain suffix — and nothing else.
+    int loadWord = source.indexOf("load", site.offset());
+    int opening = loadWord < 0 ? -1 : source.indexOf('(', loadWord + "load".length());
+    int closing = opening < 0 ? -1
+        : JavaSourceText.matchingDelimiter(source, opening, '(', ')');
+    if (closing < 0 || closing > statementEnd) {
+      return null;
+    }
+    if (!ServiceLoaderCallSiteSource.DIRECT_PROVIDER_CHAIN
+        .matcher(source.substring(closing + 1, statementEnd)).matches()) {
+      return null;
+    }
+    return new Assignment(local, statementEnd);
+  }
+
+  /**
+   * The backward head scan (round-4 pin): a depth-0 {@code (} met backward
+   * TERMINATES the scan (a {@code for}-header declaration's head sits after
+   * the parenthesis); a depth-0 {@code ;}, {@code {}, or {@code }} starts
+   * the head after it.
+   */
+  private static int statementHead(String source, int start) {
+    int parentheses = 0;
+    for (int index = start - 1; index >= 0; index--) {
+      char value = source.charAt(index);
+      if (value == ')') {
+        parentheses++;
+      } else if (value == '(') {
+        if (parentheses == 0) {
+          return index + 1;
+        }
+        parentheses--;
+      } else if (parentheses == 0
+          && (value == ';' || value == '{' || value == '}')) {
+        return index + 1;
+      }
+    }
+    return 0;
+  }
+
+  /** The first depth-0 (braces/brackets) {@code =} that is a plain assignment. */
+  private static int assignmentEquals(String source, int head, int start) {
+    int braces = 0;
+    int brackets = 0;
+    for (int index = head; index < start; index++) {
+      char value = source.charAt(index);
+      if (value == '{' || value == '}') {
+        braces += value == '{' ? 1 : -1;
+      } else if (value == '[' || value == ']') {
+        brackets += value == '[' ? 1 : -1;
+      } else if (value == '=' && braces == 0 && brackets == 0) {
+        int previous = index > 0 ? source.charAt(index - 1) : ' ';
+        int next = index + 1 < source.length() ? source.charAt(index + 1) : ' ';
+        if (previous != '=' && previous != '<' && previous != '>'
+            && previous != '!' && next != '=') {
+          return index;
+        }
+      }
+    }
+    return -1;
+  }
+
+  /**
+   * The statement terminator: the first {@code ;} at depth 0 for braces and
+   * brackets. Parenthesis depth is deliberately IGNORED — a {@code ;} can
+   * appear lexically inside parentheses only in {@code for} headers and
+   * try-with-resources, where it still terminates the local's initializer.
+   */
+  private static int statementEnd(String source, int start) {
+    int braces = 0;
+    int brackets = 0;
+    for (int index = start; index < source.length(); index++) {
+      char value = source.charAt(index);
+      if (value == '{' || value == '}') {
+        braces += value == '{' ? 1 : -1;
+      } else if (value == '[' || value == ']') {
+        brackets += value == '[' ? 1 : -1;
+      } else if (value == ';' && braces == 0 && brackets == 0) {
+        return index;
+      }
+    }
+    return -1;
+  }
+
+  /** Every {@code .targetMethod(} occurrence on the requested line. */
+  private static List<Integer> targetOffsetsOnLine(
+      String source, String targetMethod, int targetLine) {
+    String methodPattern = "\\.\\s*" + Pattern.quote(targetMethod) + "(?=\\s*\\()";
+    Matcher matcher = Pattern.compile(methodPattern).matcher(source);
+    List<Integer> offsets = new ArrayList<>();
+    while (matcher.find()) {
+      if (lineAt(source, matcher.start()) == targetLine) {
+        offsets.add(matcher.start());
+      }
+    }
+    return offsets;
+  }
+
+  /**
+   * Steps 2-3: the target sits after the load statement, in the same block
+   * (no depth-0 brace between), and the local is never reassigned in
+   * between.
+   */
+  private static boolean sameBlockAndUnreassigned(
+      String source, Assignment assignment, int target) {
+    if (target <= assignment.statementEnd()) {
+      return false;
+    }
+    int braces = 0;
+    for (int index = assignment.statementEnd(); index < target; index++) {
+      char value = source.charAt(index);
+      if (value == '{') {
+        braces++;
+      } else if (value == '}') {
+        braces--;
+      }
+      if (braces != 0) {
+        return false;
+      }
+    }
+    return !ServiceLoaderCallSiteSource.parameterReassigned(
+        source, assignment.statementEnd(), target, assignment.local());
+  }
+
+  private static int lineAt(String source, int offset) {
+    int line = 1;
+    for (int index = 0; index < offset && index < source.length(); index++) {
+      if (source.charAt(index) == '\n') {
+        line++;
+      }
+    }
+    return line;
   }
 }

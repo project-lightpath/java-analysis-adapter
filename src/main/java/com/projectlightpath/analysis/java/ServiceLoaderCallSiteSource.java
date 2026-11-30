@@ -12,7 +12,7 @@ final class ServiceLoaderCallSiteSource {
       "\\(([^()]*)\\)\\s*->|([A-Za-z_$][\\w$]*)\\s*->");
   private static final Pattern PARAMETER_NAME = Pattern.compile(
       "([A-Za-z_$][\\w$]*)\\s*$");
-  private static final Pattern DIRECT_PROVIDER_CHAIN = Pattern.compile(
+  static final Pattern DIRECT_PROVIDER_CHAIN = Pattern.compile(
       "\\s*\\.\\s*findFirst\\s*\\(\\s*\\)\\s*\\.\\s*orElseThrow\\s*\\(\\s*\\)\\s*");
   private ServiceLoaderCallSiteSource() {}
 
@@ -177,7 +177,7 @@ final class ServiceLoaderCallSiteSource {
         .matches();
   }
 
-  private static boolean parameterReassigned(
+  static boolean parameterReassigned(
       String sourceText, int lambdaEnd, int targetOffset, String receiver) {
     Matcher writes = parameterWritePattern(receiver).matcher(sourceText);
     writes.region(lambdaEnd, targetOffset);
@@ -192,7 +192,7 @@ final class ServiceLoaderCallSiteSource {
             + "|(?:\\+\\+|--)\\s*" + name + "(?!\\p{javaJavaIdentifierPart})");
   }
 
-  private static String receiverName(String sourceText, int targetOffset) {
+  static String receiverName(String sourceText, int targetOffset) {
     int end = targetOffset - 1;
     while (end >= 0 && Character.isWhitespace(sourceText.charAt(end))) {
       end--;
