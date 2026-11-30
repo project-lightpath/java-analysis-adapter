@@ -769,6 +769,337 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
   }
 
   // ------------------------------------------------------------------
+  // E-cells: entrypoint dedup (issue #100, ADR-0057 conformance)
+  // ------------------------------------------------------------------
+
+  /**
+   * E1: two chains to one root, 3 vs 4 edges — the shortest is the
+   * representative; the full chain set stays.
+   */
+  @Test
+  void shortestChainPerEntrypointIsTheRepresentative() {
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("s1", "demo.M#mid", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(I)V"),
+            provider("eA", "demo.A#a", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", "(J)V"),
+            provider("eB", "demo.B#b", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", "(L)V"),
+            provider("eC", "demo.C#c", "demo.A#a", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(J)V", "(K)V"),
+            provider("eBr", "demo.R#r", "demo.B#b", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(L)V", null),
+            provider("eCr", "demo.R#r", "demo.C#c", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(K)V", null)),
+        List.of(framework("root1", "external HTTP POST /t", "demo.R#r",
+            "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of())));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    assertEquals(2, result.chains().size(), result.toString());
+    assertEquals(1, result.entrypoints().size(), result.toString());
+    AttestationReverseChain.Chain representative = result.entrypoints().get(0);
+    assertEquals(3, representative.edges().size(), representative.toString());
+    assertEquals("eBr", representative.edges().get(representative.edges().size() - 1).factId());
+    assertEquals("root1", representative.root().factId());
+  }
+
+  /**
+   * E1b: precedence — shortest beats certainty: a 3-edge chain with a
+   * possible edge wins over a 4-edge all-definite chain to the same
+   * root (the ADR says shortest path; certainty is passthrough, not a
+   * selection dimension ahead of length).
+   */
+  @Test
+  void shortestPossibleChainBeatsLongerDefiniteChain() {
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("s1", "demo.M#mid", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(I)V"),
+            provider("eA", "demo.A#a", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", "(J)V"),
+            provider("eB", "demo.B#b", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.POSSIBLE, "(I)V", "(L)V"),
+            provider("eC", "demo.C#c", "demo.A#a", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(J)V", "(K)V"),
+            provider("eBr", "demo.R#r", "demo.B#b", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(L)V", null),
+            provider("eCr", "demo.R#r", "demo.C#c", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(K)V", null)),
+        List.of(framework("root1", "external HTTP POST /t", "demo.R#r",
+            "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of())));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    assertEquals(2, result.chains().size(), result.toString());
+    assertEquals(1, result.entrypoints().size(), result.toString());
+    AttestationReverseChain.Chain representative = result.entrypoints().get(0);
+    assertEquals(3, representative.edges().size(), representative.toString());
+    // The 3-edge chain contains the possible eB edge — carried verbatim.
+    assertFalse(representative.allEdgesDefinite(), representative.toString());
+    assertTrue(representative.edges().stream()
+        .anyMatch(edge -> edge.factId().equals("eB")),
+        representative.toString());
+  }
+
+  /**
+   * E2: tie at equal edge count — the all-definite chain is preferred.
+   * The possible chain ("eA...") sorts FIRST in the emission order, so
+   * this cell also detects deletion of the tie-break (a tie-break-less
+   * first-wins selector would keep the possible chain).
+   */
+  @Test
+  void equalLengthTiePrefersAllEdgesDefinite() {
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("s1", "demo.M#mid", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(I)V"),
+            provider("eA", "demo.A#a", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.POSSIBLE, "(I)V", "(J)V"),
+            provider("eB", "demo.B#b", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", "(L)V"),
+            provider("eAr", "demo.R#r", "demo.A#a", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(J)V", null),
+            provider("eBr", "demo.R#r", "demo.B#b", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(L)V", null)),
+        List.of(framework("root1", "external HTTP POST /t", "demo.R#r",
+            "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of())));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    assertEquals(2, result.chains().size(), result.toString());
+    assertEquals(1, result.entrypoints().size(), result.toString());
+    AttestationReverseChain.Chain representative = result.entrypoints().get(0);
+    assertTrue(representative.allEdgesDefinite(), representative.toString());
+    assertTrue(representative.edges().stream()
+        .anyMatch(edge -> edge.factId().equals("eB")),
+        representative.toString());
+    assertTrue(representative.edges().stream()
+        .noneMatch(edge -> edge.factId().equals("eA")),
+        representative.toString());
+  }
+
+  /**
+   * E3: tie with every chain containing a possible edge — the first in
+   * the deterministic chains() order wins, verbatim (never upgraded).
+   * The fixture's sorted order ("s10..." before "s1...") differs from
+   * the walk construction order ("s1" before "s10"), so this pins the
+   * emission order, not construction order.
+   */
+  @Test
+  void fullTieKeepsEmissionOrderVerbatim() {
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("s1", "demo.M#mid", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(I)V"),
+            provider("s10", "demo.M#mid", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(I)V"),
+            provider("e1", "demo.R#r", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.POSSIBLE, "(I)V", null)),
+        List.of(framework("root1", "external HTTP POST /t", "demo.R#r",
+            "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of())));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    assertEquals(2, result.chains().size(), result.toString());
+    assertEquals(2, result.chains().stream()
+        .filter(chain -> !chain.allEdgesDefinite()).count(), result.toString());
+    assertEquals(1, result.entrypoints().size(), result.toString());
+    // The emission order puts the "s10" chain first ("s10e1" < "s1e1").
+    assertEquals(result.chains().get(0), result.entrypoints().get(0));
+    assertEquals("s10", result.entrypoints().get(0).edges().get(0).factId());
+    assertFalse(result.entrypoints().get(0).allEdgesDefinite());
+  }
+
+  /**
+   * E4: distinct roots keep one representative each, ordered by root
+   * factId; zero-hop chains are the shortest possible and never
+   * collapse against each other.
+   */
+  @Test
+  void distinctRootsKeepOneRepresentativeEachOrderedByFactId() {
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("s1", "demo.M#mid", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(I)V"),
+            provider("e1", "demo.R#r3", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", null)),
+        List.of(
+            framework("route1", "external HTTP GET /a", "demo.X#save",
+                "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of()),
+            framework("route2", "external HTTP GET /b", "demo.X#save",
+                "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of()),
+            framework("route3", "external HTTP GET /c", "demo.R#r3",
+                "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of())));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    assertEquals(3, result.chains().size(), result.toString());
+    assertEquals(3, result.entrypoints().size(), result.toString());
+    assertEquals("route1", result.entrypoints().get(0).root().factId());
+    assertEquals(0, result.entrypoints().get(0).edges().size());
+    assertEquals("route2", result.entrypoints().get(1).root().factId());
+    assertEquals(0, result.entrypoints().get(1).edges().size());
+    assertEquals("route3", result.entrypoints().get(2).root().factId());
+    assertEquals(2, result.entrypoints().get(2).edges().size());
+  }
+
+  /**
+   * E5: distinct root facts sharing one caller string stay two
+   * representatives (keyed by root factId, not caller); the zero-hop
+   * representative is present with zero edges.
+   */
+  @Test
+  void distinctRootFactsSharingACallerStaySeparate() {
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("s1", "demo.M#mid", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(I)V"),
+            provider("e1", "demo.R#r", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", null)),
+        List.of(
+            framework("routeA", "external HTTP POST /t", "demo.X#save",
+                "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of()),
+            framework("routeB", "external HTTP POST /t", "demo.R#r",
+                "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of())));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    assertEquals(2, result.chains().size(), result.toString());
+    assertEquals(2, result.entrypoints().size(), result.toString());
+    assertEquals(0, result.entrypoints().get(0).edges().size());
+    assertEquals("routeA", result.entrypoints().get(0).root().factId());
+    assertEquals(2, result.entrypoints().get(1).edges().size());
+    assertEquals("routeB", result.entrypoints().get(1).root().factId());
+  }
+
+  /**
+   * E6: two WALKED chains terminating at distinct root facts that share
+   * one caller string stay two representatives (factId keying on walked
+   * chains too, not only zero-hop ones).
+   */
+  @Test
+  void walkedRootFactsSharingACallerStaySeparate() {
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("s1", "demo.M#mid", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(I)V"),
+            provider("e1", "demo.R#r1", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", null),
+            provider("e2", "demo.R#r2", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", null)),
+        List.of(
+            framework("factA", "external HTTP POST /t", "demo.R#r1",
+                "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of()),
+            framework("factB", "external HTTP POST /t", "demo.R#r2",
+                "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of())));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    assertEquals(2, result.chains().size(), result.toString());
+    assertEquals(2, result.entrypoints().size(), result.toString());
+    assertEquals("factA", result.entrypoints().get(0).root().factId());
+    assertEquals("factB", result.entrypoints().get(1).root().factId());
+    assertEquals(2, result.entrypoints().get(0).edges().size());
+    assertEquals(2, result.entrypoints().get(1).edges().size());
+  }
+
+  /** E7: unterminated branches are diagnostics — never deduped, never dropped. */
+  @Test
+  void unterminatedBranchesDoNotAffectEntrypoints() {
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("s1", "demo.M#mid", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(I)V"),
+            provider("e1", "demo.R#r", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", null),
+            provider("eZ", "demo.Z#z", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", null)),
+        List.of(framework("root1", "external HTTP POST /t", "demo.R#r",
+            "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of())));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    assertEquals(1, result.chains().size(), result.toString());
+    assertEquals(1, result.unterminated().size(), result.toString());
+    assertEquals("no_entrypoint_reached", result.unterminated().get(0).reason());
+    assertEquals("demo.Z#z",
+        result.unterminated().get(0).edges()
+            .get(result.unterminated().get(0).edges().size() - 1).caller());
+    assertEquals(1, result.entrypoints().size(), result.toString());
+    assertEquals("root1", result.entrypoints().get(0).root().factId());
+  }
+
+  /** E8: abstention answers carry no entrypoints. */
+  @Test
+  void noMatchAndAmbiguousCarryNoEntrypoints() {
+    AttestationReverseChain noMatch = query(
+        facts(List.of(), List.of()), "demo.X", "save", DESC_SAVE);
+    assertEquals(AttestationReverseChain.MappingStatus.NO_MATCH, noMatch.mappingStatus());
+    assertTrue(noMatch.entrypoints().isEmpty(), noMatch.toString());
+
+    SemanticCallFacts ambiguousFacts = facts(
+        List.of(
+            provider("p1", "demo.A#m", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", null),
+            provider("p2", "demo.B#m", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(J)V", null)),
+        List.of());
+    AttestationReverseChain ambiguous = query(ambiguousFacts, "demo.X", "save", null);
+    assertEquals(AttestationReverseChain.MappingStatus.AMBIGUOUS, ambiguous.mappingStatus());
+    assertTrue(ambiguous.entrypoints().isEmpty(), ambiguous.toString());
+  }
+
+  /** E10: MATCHED with unterminated-only outcome — the selector's empty-input boundary. */
+  @Test
+  void matchedWithNoChainsCarriesNoEntrypoints() {
+    SemanticCallFacts facts = facts(
+        List.of(),
+        List.of(framework("g1", "spring-data-proxy:demo.X", "demo.X#save",
+            "generated_implementation", SemanticCallFacts.Certainty.POSSIBLE, Map.of())));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    assertEquals(AttestationReverseChain.MappingStatus.MATCHED, result.mappingStatus());
+    assertTrue(result.chains().isEmpty(), result.toString());
+    assertEquals(1, result.unterminated().size(), result.toString());
+    assertTrue(result.entrypoints().isEmpty(), result.toString());
+  }
+
+  /**
+   * E9: the JSON document carries the deduped view additively —
+   * `entrypoints` after `chains`, the same chain serialization, one
+   * entry per root.
+   */
+  @Test
+  void jsonCarriesEntrypointsAdditively() throws IOException {
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("s1", "demo.M#mid", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(I)V"),
+            provider("eA", "demo.A#a", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", "(J)V"),
+            provider("eB", "demo.B#b", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.POSSIBLE, "(I)V", "(L)V"),
+            provider("eAr", "demo.R#r", "demo.A#a", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(J)V", null),
+            provider("eBr", "demo.R#r", "demo.B#b", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(L)V", null)),
+        List.of(framework("root1", "external HTTP POST /t", "demo.R#r",
+            "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of())));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    String json = AttestationReverseChainJsonWriter.toJson(result);
+    Map<String, Object> document =
+        new com.fasterxml.jackson.databind.ObjectMapper().readValue(json, Map.class);
+    List<String> keys = new ArrayList<>(document.keySet());
+    assertTrue(keys.indexOf("chains") < keys.indexOf("entrypoints"), keys.toString());
+    assertTrue(keys.indexOf("entrypoints") < keys.indexOf("unterminated"), keys.toString());
+    @SuppressWarnings("unchecked")
+    List<Map<String, Object>> entrypoints = (List<Map<String, Object>>) document.get("entrypoints");
+    assertEquals(1, entrypoints.size());
+    @SuppressWarnings("unchecked")
+    List<Map<String, Object>> chains = (List<Map<String, Object>>) document.get("chains");
+    assertEquals(2, chains.size());
+    assertEquals(chains.stream()
+        .filter(chain -> Boolean.TRUE.equals(chain.get("allEdgesDefinite")))
+        .findFirst().orElseThrow(),
+        entrypoints.get(0));
+  }
+
+  // ------------------------------------------------------------------
   // Scan-based cells (source fixtures)
   // ------------------------------------------------------------------
 
