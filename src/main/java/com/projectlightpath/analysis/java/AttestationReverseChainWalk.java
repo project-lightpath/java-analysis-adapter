@@ -60,7 +60,13 @@ final class AttestationReverseChainWalk {
             (AttestationReverseChain.Chain chain) -> chain.root().factId())
             .thenComparing(chain -> chain.edges().stream()
                 .map(AttestationReverseChain.Edge::factId)
-                .reduce("", String::concat)))
+                // #103: the separator keeps id boundaries unambiguous —
+                // bare concatenation compares across them (the "s1e1" vs
+                // "s10e1" misread) and can alias (["a","bc"] vs ["ab","c"]).
+                // NUL cannot appear in a factId; if it ever did, the order
+                // would degrade to the old concatenation behavior, never
+                // to non-determinism.
+                .collect(Collectors.joining("\u0000"))))
         .toList();
   }
 
