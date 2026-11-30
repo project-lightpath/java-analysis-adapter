@@ -729,7 +729,8 @@ final class JavacSourceSymbolIndex {
       return new TypeInfo(entry.canonicalName(), entry.binaryName(), entry.nestingKind(),
           entry.file(), entry.annotations(), entry.members(),
           new TypeShape(entry.shape().declarationKind(), entry.shape().errorType(), true,
-              entry.shape().staticType()),
+              entry.shape().staticType(), entry.shape().publicType(),
+              entry.shape().abstractType()),
           entry.supertypes());
     }
 
@@ -807,7 +808,11 @@ final class JavacSourceSymbolIndex {
               // Reflection sees a synthetic enclosing-instance parameter on
               // non-static nested constructors; the static flag lets the
               // reflection-target ladder compare in the reflection domain.
-              element.getModifiers().contains(javax.lang.model.element.Modifier.STATIC)),
+              element.getModifiers().contains(javax.lang.model.element.Modifier.STATIC),
+              // Issue #87: class-level accessibility and abstraction feed the
+              // ServiceLoader provider-eligibility model.
+              element.getModifiers().contains(javax.lang.model.element.Modifier.PUBLIC),
+              element.getModifiers().contains(javax.lang.model.element.Modifier.ABSTRACT)),
           supertypes(element));
     }
 
@@ -876,7 +881,10 @@ final class JavacSourceSymbolIndex {
           // getMethod/getConstructor return public members only, so the
           // reflection-target ladder (issue #25) needs the visibility.
           element.getModifiers().contains(javax.lang.model.element.Modifier.PUBLIC),
-          memberPosition(element, unit));
+          memberPosition(element, unit),
+          // Issue #87: the JLS access level of the member for the
+          // provider-eligibility constructor test.
+          memberAccess(element));
     }
 
     /**
@@ -901,6 +909,21 @@ final class JavacSourceSymbolIndex {
         return owner.getSimpleName().toString();
       }
       return element.getSimpleName().toString();
+    }
+
+    /** The member's JLS access level (issue #87): public, protected, package, or private. */
+    private static String memberAccess(Element element) {
+      var modifiers = element.getModifiers();
+      if (modifiers.contains(javax.lang.model.element.Modifier.PUBLIC)) {
+        return "public";
+      }
+      if (modifiers.contains(javax.lang.model.element.Modifier.PROTECTED)) {
+        return "protected";
+      }
+      if (modifiers.contains(javax.lang.model.element.Modifier.PRIVATE)) {
+        return "private";
+      }
+      return "package";
     }
 
     private static String memberKind(Element element) {
@@ -1150,9 +1173,9 @@ final class JavacSourceSymbolIndex {
     }
   }
 
-  /** Declaration kind plus the error and duplicate-binary-name flags of one type. */
+  /** Declaration kind plus the error, duplicate-binary-name, access and abstraction flags of one type. */
   record TypeShape(String declarationKind, boolean errorType, boolean duplicateBinaryName,
-      boolean staticType) {}
+      boolean staticType, boolean publicType, boolean abstractType) {}
 
   /** Supertypes omitted from {@link TypeInfo#supertypes()}, implicit or explicit. */
   private static final java.util.Set<String> IMPLICIT_SUPERTYPES =
@@ -1178,7 +1201,8 @@ final class JavacSourceSymbolIndex {
       List<List<AnnotationInfo>> parameterAnnotations,
       boolean errorType,
       boolean publicMember,
-      MemberPosition position) {
+      MemberPosition position,
+      String access) {
 
     /** Canonical erased parameter spellings ({@code java.lang.String[]}). */
     List<String> parameterTypes() {
