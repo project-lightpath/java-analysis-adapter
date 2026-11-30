@@ -74,7 +74,51 @@ public record AttestationReverseChain(
       List<Edge> edges,
       boolean allEdgesDefinite,
       boolean definite,
-      Root root) {}
+      Root root,
+      Composition composition) {
+
+    /** Compatibility constructor: no composition claim (issue #102). */
+    public Chain(
+        List<Edge> edges,
+        boolean allEdgesDefinite,
+        boolean definite,
+        Root root) {
+      this(edges, allEdgesDefinite, definite, root, null);
+    }
+  }
+
+  /**
+   * The chain-level composition grade (issue #102): a chain whose
+   * non-definite hops are all pinned by the unique-wiring +
+   * guaranteed-delegation composition. Additive to — never an upgrade
+   * of — the per-edge certainty, {@code allEdgesDefinite}, or
+   * {@code definite}; the per-hop fact ids keep WHICH hops were proven
+   * how visible (the #83 passthrough contract).
+   */
+  public record Composition(Grade grade, List<PinnedHop> hops) {
+
+    /** The composition outcome, keyed on the wiring facts' certainty. */
+    public enum Grade {
+      PROVEN_BY_COMPOSITION("proven_by_composition"),
+      UNIQUE_CANDIDATE_WIRING("unique_candidate_wiring");
+
+      private final String id;
+
+      Grade(String id) {
+        this.id = id;
+      }
+
+      public String id() {
+        return id;
+      }
+    }
+
+    /** One pinned declared_invokes hop and the facts that pinned it. */
+    public record PinnedHop(
+        String edgeFactId,
+        List<String> wiringFactIds,
+        List<String> delegationFactIds) {}
+  }
 
   /** A branch that ends without a root, with its reason. */
   public record Unterminated(
