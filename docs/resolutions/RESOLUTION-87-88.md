@@ -155,9 +155,9 @@ ServiceLoader provably cannot instantiate — the fixture's provider became
 
 ## Gates
 
-`make adapter-test` **1024 executions** (default=901, large=1, sootup=122;
-main's floor 969 + 55 new cells; Makefile literal raised 969 → 1024), zero
-failures; `make java-lint` PASS (zero new findings after the restructure —
+`make adapter-test` **1026 executions** (default=903, large=1, sootup=122;
+main's floor 969 + 57 new cells; Makefile literal raised 969 → 1026, the
+last two from the implementation-review round-1 cells), zero failures; `make java-lint` PASS (zero new findings after the restructure —
 the GodClass/complexity/unused-method findings were fixed in code, not
 baselined; `ElementReader`'s weight restored to its baselined level with a
 branch-free `memberAccess`); `make evidence-validate` pass.
@@ -192,8 +192,23 @@ branch-free `memberAccess`); `make evidence-validate` pass.
   the backward-walk stop rule, the loadStatus blast-radius obligations, and
   the probe obligations. Loop closed at round 4 (closure round verdict: no
   further round warranted), confidence 0.88.
-- **Implementation review**: see the review-record section appended by the
-  implementation-review loop.
+- **Implementation review**: round 1 (fresh Engram-grounded adversarial
+  subagent): 0 HIGH / 3 MINOR / 3 NIT, mergeable verdict. All six findings
+  addressed red-first in REVIEW_87_88_1: (1) the classfile arm now
+  distinguishes an UNREADABLE classpath entry (UNKNOWN
+  `dependency_unreadable`) from a searched-and-missing provider (ABSENT) —
+  pinned by `e16bUnreadableClasspathEntryIsUnknownNotAbsent`; (2) a
+  `::targetMethod` method-reference occurrence on the consuming line now
+  abstains (the same-statement authority's unchanged rule, extended to the
+  line scope) — pinned by `d27MethodReferenceSiblingOnTheConsumingLine
+  Abstains`; (3) the limitation separator matches the plan pin
+  ("; additionally, "); (4) the dead defensive branch in `appendLimitation`
+  removed (javadoc states the invariant); (5) the head grammar's generic
+  component tightened to `[^=(){};]*`; (6) the widened-member set
+  documented (the implementation widens `parameterReassigned`/`receiverName`
+  — the members the derived chain actually calls — not the plan §4 names;
+  recorded here as the documentation-only divergence). Full gates re-run
+  green at the amended head (1026 executions; floor 1024 → 1026).
 
 Confidence score: **0.87** — every rule is runtime- or JLS-grounded with
 probes, ten mutation receipts hold, the full suite shows exactly the new

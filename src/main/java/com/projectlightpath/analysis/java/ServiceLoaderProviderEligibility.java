@@ -198,17 +198,20 @@ final class ServiceLoaderProviderEligibility {
 
   /**
    * The eligibility limitation sentence, APPENDED after the existing
-   * first-match-wins chain — one limitation string, composed explicitly.
+   * first-match-wins chain — one limitation string, composed exactly, with
+   * the plan-pinned "; additionally, " separator. The base is never null
+   * here: an INELIGIBLE verdict forces unique=false, so the caller's
+   * first-match-wins chain always produced a sentence.
    */
   static String appendLimitation(
       String base, Eligibility eligibility, java.util.Set<String> providers) {
     if (!blocksPromotion(eligibility)) {
       return base;
     }
-    String provider = providers.isEmpty() ? "" : providers.iterator().next();
+    String provider = providers.iterator().next();
     String sentence = "ServiceLoader provider " + provider
         + " cannot be instantiated by ServiceLoader (" + eligibility.reason() + ").";
-    return base == null ? sentence : base + " Additionally, " + sentence;
+    return base + "; additionally, " + sentence;
   }
 
   private static Eligibility eligible() {

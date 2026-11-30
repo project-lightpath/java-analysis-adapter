@@ -276,6 +276,20 @@ class ServiceLoaderProviderEligibilityTest {
   }
 
   @Test
+  void e16bUnreadableClasspathEntryIsUnknownNotAbsent() throws IOException {
+    // A classpath entry that exists but cannot be read as an archive is OUR
+    // limitation, not the provider's absence (implementation-review round 1,
+    // finding 1).
+    Path notAnArchive = temp.resolve("not-an-archive.jar");
+    Files.writeString(notAnArchive, "definitely not a zip");
+    AnalysisContext context = context("unreadable-entry", notAnArchive, null);
+    ServiceLoaderProviderEligibility.Eligibility result =
+        ServiceLoaderProviderEligibility.eligibility(context, "demo.Provider");
+    assertEquals("unknown", result.status());
+    assertEquals("dependency_unreadable", result.reason());
+  }
+
+  @Test
   void e17IndexDisabledFallsBackToClassfileBasis() throws IOException {
     Path classes = compile("flag-off", "demo/Provider.java", """
         package demo;

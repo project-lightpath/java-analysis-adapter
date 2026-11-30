@@ -35,12 +35,23 @@ final class ServiceLoaderProviderClassfile {
       return ServiceLoaderProviderEligibility.unknown("classpath_unavailable");
     }
     String entryName = provider.replace('.', '/') + ".class";
+    boolean entryFailedToRead = false;
     for (Path entry : entries) {
-      byte[] bytes = readEntry(entry, entryName);
-      if (bytes == null) {
-        continue;
+      try {
+        byte[] bytes = readEntry(entry, entryName);
+        if (bytes == null) {
+          continue;
+        }
+        return parsedEligibility(bytes);
+      } catch (java.io.IOException error) {
+        // An entry that exists but cannot be read is OUR limitation, not
+        // the provider's absence (implementation-review round 1): the
+        // provider may live in the unreadable archive.
+        entryFailedToRead = true;
       }
-      return parsedEligibility(bytes);
+    }
+    if (entryFailedToRead) {
+      return ServiceLoaderProviderEligibility.unknown("dependency_unreadable");
     }
     return new ServiceLoaderProviderEligibility.Eligibility(
         ServiceLoaderProviderEligibility.Eligibility.ABSENT,
@@ -74,16 +85,12 @@ final class ServiceLoaderProviderClassfile {
     return List.copyOf(entries);
   }
 
-  private static byte[] readEntry(Path entry, String entryName) {
-    try {
-      if (Files.isDirectory(entry)) {
-        Path file = entry.resolve(entryName);
-        return Files.isRegularFile(file) ? Files.readAllBytes(file) : null;
-      }
-      return zipEntry(entry, entryName);
-    } catch (IOException error) {
-      return null;
+  private static byte[] readEntry(Path entry, String entryName) throws IOException {
+    if (Files.isDirectory(entry)) {
+      Path file = entry.resolve(entryName);
+      return Files.isRegularFile(file) ? Files.readAllBytes(file) : null;
     }
+    return zipEntry(entry, entryName);
   }
 
   private static byte[] zipEntry(Path archive, String entryName) throws IOException {

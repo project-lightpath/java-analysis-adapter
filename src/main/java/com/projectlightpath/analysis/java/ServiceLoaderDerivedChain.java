@@ -32,7 +32,7 @@ final class ServiceLoaderDerivedChain {
    */
   private static final Pattern LOCAL_DECLARATION =
       Pattern.compile("\\s*(?:final\\s+)?"
-          + "(?:[A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*(?:\\s*<[^=]*>)?\\s+)?"
+          + "(?:[A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*(?:\\s*<[^=(){};]*>)?\\s+)?"
           + "([A-Za-z_$][\\w$]*)\\s*");
 
   private ServiceLoaderDerivedChain() {}
@@ -57,6 +57,12 @@ final class ServiceLoaderDerivedChain {
       return false;
     }
     List<Integer> lineTargets = targetOffsetsOnLine(source, targetMethod, targetLine);
+    if (lineHasMethodReferenceTarget(source, targetMethod, targetLine)) {
+      // The same-statement authority's unchanged rule: a method reference
+      // does not expose enough source information to prove its receiver is
+      // the ServiceLoader provider (implementation-review round 1, finding 2).
+      return false;
+    }
     if (!exactlyOneLocalReceiveredTarget(source, lineTargets, assignment.local())) {
       return false;
     }
@@ -237,6 +243,19 @@ final class ServiceLoaderDerivedChain {
       }
     }
     return -1;
+  }
+
+  /** True when the line holds a {@code ::targetMethod} method-reference occurrence. */
+  private static boolean lineHasMethodReferenceTarget(
+      String source, String targetMethod, int targetLine) {
+    Matcher references = Pattern.compile(
+        "::\\s*" + Pattern.quote(targetMethod) + "(?![\\w$])").matcher(source);
+    while (references.find()) {
+      if (lineAt(source, references.start()) == targetLine) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Every {@code .targetMethod(} occurrence on the requested line. */
