@@ -34,11 +34,15 @@ import java.util.stream.Stream;
  * cycle) is recorded in {@link #missingDeclaredRoots()} instead of
  * thrown, keeping one broken root from failing the whole lookup.
  * Every DECLARED root (any scope, any inclusion) is walked,
- * most-specific first, so a file's governing root is the same
- * most-specific declared root {@code includesSourceFile} would select;
- * walked paths keep the declared root's LEXICAL spelling, so label and
- * admission both derive from that one governing root and can never
- * disagree within a site.
+ * most-specific first, so a file's governing root (the first root to
+ * claim it — the label's provenance) follows the same specificity
+ * order {@code includesSourceFile} uses; ADMISSION is computed
+ * independently as membership in the DEFAULT scan's actual file set
+ * (a plain no-follow walk of the included roots with the #68 filter),
+ * so it is true exactly when the default scan would publish the file.
+ * Label and admission can therefore both be reported for one site when
+ * a file is discovered through an out-of-scope alias of an admitted
+ * root — each claim is true on its own axis.
  */
 public final class AdvisoryTypeLookup {
 
@@ -99,7 +103,7 @@ public final class AdvisoryTypeLookup {
               root.generated(),
               root.scope().name().toLowerCase(Locale.ROOT)
                   + "/" + (root.included() ? "included" : "excluded"),
-              root.included() && root.scope() == context.analysisScope())));
+              file.admittedToDefaultFacts())));
     }
     // Plan-pinned order: governing-root specificity, then display path
     // in natural String order (Path.compareTo is segment-wise and can
@@ -132,7 +136,7 @@ public final class AdvisoryTypeLookup {
     String nested = null;
     if (query.indexOf('$') >= 0) {
       topLevel = query.substring(0, query.indexOf('$'));
-      nested = query.substring(query.indexOf('$') + 1);
+      nested = query.substring(query.indexOf('$') + 1).replace('.', '$');
     } else {
       int cut = query.lastIndexOf('.');
       while (cut > 0 && walked().get(query.substring(0, cut)) == null) {
@@ -197,7 +201,8 @@ public final class AdvisoryTypeLookup {
 
   private record WalkedFile(
       AnalysisContext.SourceRoot governingRoot,
-      SourceMetadataScannerState.SourceFile source) {}
+      SourceMetadataScannerState.SourceFile source,
+      boolean admittedToDefaultFacts) {}
 
   private Map<String, List<WalkedFile>> walked() {
     if (filesByTypeName != null) {
@@ -217,13 +222,9 @@ public final class AdvisoryTypeLookup {
         missingRoots.add(root.declaredPath());
         continue;
       }
-      try (Stream<Path> paths =
-          Files.walk(root.path(), java.nio.file.FileVisitOption.FOLLOW_LINKS)) {
-        paths.filter(Files::isRegularFile)
-            .filter(path -> path.toString().endsWith(".java"))
-            .filter(path -> !isDescriptorSource(path))
-            .sorted()
-            .forEach(path -> discovered.putIfAbsent(
+      try {
+        collectJavaSources(root.path(), true,
+            path -> discovered.putIfAbsent(
                 realIdentity(path), new WalkedEntry(path, root)));
       } catch (IOException error) {
         // Fail-contained per root (a symlink cycle under FOLLOW_LINKS
@@ -234,6 +235,7 @@ public final class AdvisoryTypeLookup {
       }
     }
     Map<String, List<WalkedFile>> result = new LinkedHashMap<>();
+    java.util.Set<Path> defaultMembership = defaultScanMembership();
     for (WalkedEntry entry : discovered.values()) {
       SourceMetadataScannerState.SourceFile source =
           read(entry.lexicalPath(), entry.root());
@@ -241,12 +243,71 @@ public final class AdvisoryTypeLookup {
         continue;
       }
       result.computeIfAbsent(source.typeName(), ignored -> new ArrayList<>())
-          .add(new WalkedFile(entry.root(), source));
+          .add(new WalkedFile(
+              entry.root(), source,
+              defaultMembership.contains(realIdentity(entry.lexicalPath()))));
     }
     unparsedDeclaredFiles = List.copyOf(unparsedDeclaredFiles);
     missingDeclaredRoots = List.copyOf(missingRoots);
     filesByTypeName = result;
     return filesByTypeName;
+  }
+
+  /**
+   * The REAL-path identities of the files the DEFAULT scan would admit:
+   * a plain (no-follow) walk of the included roots with the #68
+   * {@code includesSourceFile} filter — the same membership
+   * {@code SourceMetadataScannerState.files()} computes. ADMISSION is
+   * defined by this set (not by the advisory walk's governing root), so
+   * a file reachable through a symlinked alias of an included root is
+   * admitted exactly when the default plain walk reaches it, and a file
+   * reachable only through a nested symlink is not.
+   */
+  private java.util.Set<Path> defaultScanMembership() {
+    java.util.Set<Path> membership = new java.util.LinkedHashSet<>();
+    List<AnalysisContext.SourceRoot> declared =
+        context.declaredRootsBySpecificity();
+    for (AnalysisContext.SourceRoot root :
+        AnalysisContext.rootsBySpecificity(context.includedSourceRoots())) {
+      if (!Files.isDirectory(root.path())) {
+        continue;
+      }
+      try {
+        collectJavaSources(root.path(), false,
+            path -> {
+              if (context.includesSourceFile(path, declared)) {
+                membership.add(realIdentity(path));
+              }
+            });
+      } catch (IOException error) {
+        // Mirrors files()' silent continue for an unreadable included
+        // root; the default scan has its own visibility channel.
+        continue;
+      }
+    }
+    return membership;
+  }
+
+  /**
+   * Walks one directory's Java compilation-unit candidates in path
+   * order, following links or not, handing each to the sink. The filter
+   * chain is deliberately expressed once, differently from
+   * {@code SourceMetadataScannerState.files()}'s own walk (CPD).
+   */
+  private static void collectJavaSources(
+      Path directory,
+      boolean followLinks,
+      java.util.function.Consumer<Path> sink) throws IOException {
+    Stream<Path> paths = followLinks
+        ? Files.walk(directory, java.nio.file.FileVisitOption.FOLLOW_LINKS)
+        : Files.walk(directory);
+    try (paths) {
+      paths.filter(Files::isRegularFile)
+          .filter(path -> !isDescriptorSource(path))
+          .filter(path -> path.getFileName().toString().endsWith(".java"))
+          .sorted()
+          .forEach(sink);
+    }
   }
 
   private record WalkedEntry(Path lexicalPath, AnalysisContext.SourceRoot root) {}
@@ -308,10 +369,16 @@ public final class AdvisoryTypeLookup {
     /**
      * One declaration site. The scope label is a REQUIRED, non-blank
      * component — the non-strippable provenance constraint: no
-     * construction path exists without it. {@code admittedToDefaultFacts}
-     * is true only when the site's governing root is included AND in
-     * the analysis scope (the same most-specific-root rule as
-     * {@code includesSourceFile}).
+     * construction path exists without it. The label reports the
+     * governing root of the ADVISORY discovery (the most-specific
+     * declared root whose walk first claimed the file); admission is
+     * INDEPENDENT and stronger: {@code admittedToDefaultFacts} is true
+     * only when the file is a member of the DEFAULT scan's file set
+     * (the plain no-follow walk of the included roots with the #68
+     * {@code includesSourceFile} filter — the membership
+     * {@code SourceMetadataScannerState.files()} computes), so a file
+     * reached through a symlinked alias of an included root is admitted
+     * exactly when the default walk reaches it.
      */
     public record DeclarationSite(
         String displayPath,

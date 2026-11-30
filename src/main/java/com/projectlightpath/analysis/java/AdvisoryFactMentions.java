@@ -99,7 +99,7 @@ final class AdvisoryFactMentions {
   /** Splits one list-valued attribute, stripping a {@code .class} suffix. */
   private static boolean splitNames(
       String value, String separator, Set<String> spellings) {
-    for (String element : value.split(separator)) {
+    for (String element : value.split(Pattern.quote(separator))) {
       String trimmed = element.trim();
       if (trimmed.endsWith(".class")) {
         trimmed = trimmed.substring(0, trimmed.length() - ".class".length());

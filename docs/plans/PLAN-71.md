@@ -219,6 +219,39 @@ with and without a prior advisory lookup — same facts, same
 | E2 | mention-join soundness: production facts whose callee/caller owner uses a `$`-nested spelling and dialect-prefixed spellings (at least `quarkus:injection:owner#member`, a `spring:dynamic-proxy:` caller with a bare no-`#` owner, and the `quarkus:generated-source:` prefix + bare-type shape) of the resolved type | `namedByFacts` = true with each fact id in `basis` (generic prefix strip pinned) |
 | E3 | mention-join list arm: the resolved type appears inside a comma-joined evidence attribute (`providerCandidates`), as a bare no-`#` reflection callee, and inside `evidence.symbols()` | `namedByFacts` = true with each naming fact id in `basis` (comma-split, no-# owner, symbols arms pinned) |
 | E4 | mention-join condition arm: the resolved type appears inside a `conditions` attribute as `demo.Foo` and as `demo.Bar.class` (`.class` suffix shape) | `namedByFacts` = true with the fact id in `basis` |
+| E5 | mention-join pipe arm: the resolved type appears inside a `malformedProviderEntries` value (pipe-joined) | `namedByFacts` = true with the fact id in `basis` |
+
+### REVIEW_71_1 / REVIEW_71_2 amendments (implementation-review rounds)
+
+- **A14** — a top-level type whose name contains `$` (a legal identifier
+  character) resolves EXACTLY: the exact-name lookup runs FIRST for `$`
+  queries; only a miss splits at the first `$`. The enclosing spelling
+  (`demo.A`) must not be fabricated from a `demo.A$B` file.
+- **A15** — when a top-level FQCN (`demo.Outer.Inner`, package
+  `demo.Outer`) and an enclosing type (`demo.Outer`) coexist, the exact
+  dotted match wins over the nested split.
+- **A16** — two declared roots aliasing one directory (symlink) yield
+  ONE site (real-path dedup); the label reports the first discovery's
+  root, and ADMISSION mirrors the default scan's actual file membership
+  (see the admission invariant below).
+- **A17** — a symlinked subdirectory inside a root: a file reachable
+  plainly AND through the symlink yields ONE admitted site; a file
+  reachable ONLY through the symlink is visible but NOT admitted (the
+  default plain walk does not follow it).
+- **A18** — trailing separators name no nested type (blank remainder is
+  absent, not an empty ghost spelling); `requestedName` is trimmed.
+- **A19** — a mixed binary-then-dotted query (`demo.A$B.C`) normalizes
+  to the binary form (`demo.A` + `B$C`).
+- **E2** additionally pins `basis` per sub-case.
+- **Admission invariant (REVIEW_71_2)**: `admittedToDefaultFacts` is
+  defined as membership in the DEFAULT scan's actual file set — a plain
+  no-follow walk of the included roots with the #68
+  `includesSourceFile` filter (the membership `files()` computes) —
+  NOT as a property of the advisory walk's governing root. The label
+  keeps reporting the advisory discovery's governing root; each claim
+  is true on its own axis.
+- **Pipe-split arm**: `split` uses a quoted separator (`|` is a regex
+  alternation otherwise — the arm could never fire).
 
 Pairwise interactions: A2×A4 (excluded nested under admitted parent),
 A1×E1 (out-of-scope top-level root × full scan), A6×A1 (nested spelling ×

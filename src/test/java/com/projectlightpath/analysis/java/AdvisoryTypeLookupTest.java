@@ -389,23 +389,70 @@ class AdvisoryTypeLookupTest {
         AdvisoryTypeLookup.of(context).resolve("demo.Sym");
     assertTrue(answer.isPresent());
     assertEquals(1, answer.get().sites().size(), answer.get().toString());
+    // The label reports the first discovery (the test-scoped alias root,
+    // which sorts first by declared path); ADMISSION mirrors the default
+    // scan's actual file membership — the plain walk of the included
+    // production root reaches the file, so it IS a production fact.
+    assertEquals("test/included", answer.get().sites().get(0).scopeLabel());
+    assertTrue(answer.get().sites().get(0).admittedToDefaultFacts());
   }
 
-  /** A17: a symlinked subdirectory inside one root yields ONE site. */
+  /**
+   * A17: symlinked directories — one root, one site (real-path dedup),
+   * and a file reachable ONLY through a nested symlink is NOT admitted
+   * (the default plain walk does not follow it).
+   */
   @Test
   void symlinkedSubdirectoryInsideRootYieldsOneSite() throws IOException {
     Path root = temp.resolve("a17");
     Path sourceRoot = root.resolve("src/main/java");
+    Path outside = root.resolve("outside");
     write(sourceRoot, "demo/App.java", "package demo; public class App {}");
     write(sourceRoot, "demo/real/F.java", "package demo.real; public class F {}");
+    write(outside, "demo/Linked.java", "package demo; public class Linked {}");
+    // Inside the root: F.java is reachable plainly (demo/real) AND
+    // through the symlink (demo/nested-sym) — ONE site, admitted.
     Files.createSymbolicLink(
         sourceRoot.resolve("demo/nested-sym"), sourceRoot.resolve("demo/real"));
+    // Outside the root: Linked.java is reachable ONLY through the
+    // symlink — visible to the advisory walk, NOT admitted.
+    Files.createSymbolicLink(sourceRoot.resolve("demo/outside-sym"), outside);
     AnalysisContext context = baseBuilder("a17", root, sourceRoot).build();
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> doubled =
+        lookup.resolve("demo.real.F");
+    assertTrue(doubled.isPresent());
+    assertEquals(1, doubled.get().sites().size(), doubled.get().toString());
+    assertTrue(doubled.get().sites().get(0).admittedToDefaultFacts());
+
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> linked =
+        lookup.resolve("demo.Linked");
+    assertTrue(linked.isPresent());
+    assertEquals(1, linked.get().sites().size());
+    assertFalse(linked.get().sites().get(0).admittedToDefaultFacts());
+  }
+
+  /** A19: a mixed binary-then-dotted query normalizes to the binary form. */
+  @Test
+  void mixedBinaryDottedQueryNormalizes() throws IOException {
+    Path root = temp.resolve("a19");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/A.java", """
+        package demo;
+        public class A {
+          public class B {
+            public class C {}
+          }
+        }
+        """);
+    AnalysisContext context = baseBuilder("a19", root, sourceRoot).build();
 
     Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> answer =
-        AdvisoryTypeLookup.of(context).resolve("demo.real.F");
+        AdvisoryTypeLookup.of(context).resolve("demo.A$B.C");
     assertTrue(answer.isPresent());
-    assertEquals(1, answer.get().sites().size(), answer.get().toString());
+    assertEquals("demo.A", answer.get().typeName());
+    assertEquals("B$C", answer.get().nestedTypeName());
   }
 
   /**
@@ -606,6 +653,21 @@ class AdvisoryTypeLookupTest {
             "demo.Config#init", "demo.Bean#method", attributes))));
     assertTrue(bar.namedByFacts());
     assertEquals(List.of("f1"), bar.basis());
+  }
+
+  /** E5: the pipe-joined attribute arm (malformedProviderEntries). */
+  @Test
+  void pipeJoinedAttributeMentionsAreNamed() throws IOException {
+    AnalysisContext context = context("e5");
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    AdvisoryTypeLookup.AdvisoryReachability piped = lookup.namedByFacts(
+        answer("demo.Provider"),
+        facts(context, List.of(), List.of(framework("f1", context,
+            "demo.App#audit", "demo.ServiceLoader#load",
+            Map.of("malformedProviderEntries", "demo.Provider|other.X")))));
+    assertTrue(piped.namedByFacts());
+    assertEquals(List.of("f1"), piped.basis());
   }
 
   // ------------------------------------------------------------------
