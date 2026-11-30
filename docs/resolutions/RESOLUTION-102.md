@@ -95,9 +95,11 @@ not an upgrade of any existing field:
   not-evidence-of-absence scope).
 - A simple-name join may attach an out-of-surface same-simple-name
   injection point whose parameter's true FQCN differs from the hop's
-  interface; the `candidateType == T` check bounds the damage to the
-  contrived case where that injection point's unique candidate IS the
-  hop's interface. In-surface collisions are blocked outright (C24).
+  interface — ONLY when the parameter text is unqualified (qualified
+  foreign text never joins, C29); the `candidateType == T` check
+  bounds the remaining damage to the contrived case where that
+  injection point's unique candidate IS the hop's interface.
+  In-surface collisions are blocked outright (C24).
 - A same-named invokeinterface on a DIFFERENT interface in the same
   calling method, with an app implementor in view, blocks the pin
   spuriously — conservative (abstention) direction, accepted.
@@ -117,10 +119,19 @@ not an upgrade of any existing field:
   (5) NIT — C19 now parses the JSON tree instead of substring
   matching. (6) NIT — the surface candidate-type set hoisted out of
   the per-fact wiring loop (O(facts²) → O(facts)).
+- CodeRabbit PR #105 round 1 (2 inline findings): (1) qualified
+  foreign-package DI parameter no longer joins by simple name (C29,
+  RED-first: the cell pinned `unique_candidate_wiring` before the fix;
+  floor 968 → 969); (2) the demo-presentation guidance below now
+  states the definite-presentation condition explicitly.
 
 ## Demo presentation
 
 The reference consumer (project-lightpath/java-analysis-adapter-demo)
-can now render "definite by composition (unique wiring + guaranteed
-delegation)" from the additive `composition` field; its own repo
+can render the composition from the additive `composition` field, with
+this presentation condition: ONLY the `proven_by_composition` grade
+may be presented as definite. The `unique_candidate_wiring` grade
+(the demo's shape) is a distinct, sub-definite answer — "real but
+needs the wiring check" — and must NOT be labeled definite; a non-null
+`composition` is not by itself a definite claim. The demo repo's own
 update is out of scope here and verifiable against this fixture.

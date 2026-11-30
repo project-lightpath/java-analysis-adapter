@@ -1039,6 +1039,31 @@ class AttestationReverseChainCompositionTest {
     assertNoComposition(facts);
   }
 
+  /** C29: a qualified parameter naming a different FQCN never joins by simple name. */
+  @Test
+  void c29QualifiedForeignPackageParameterDoesNotJoin() {
+    // CodeRabbit PR #105 round 1: the parameter is qualified and names a
+    // different FQCN (com.other.AccountRepository) while the surface has
+    // exactly one candidateType with that simple name — the simple-name
+    // fallback must not apply to qualified text.
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("p-inv", CTL + "#create", SVC + "#create", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(Ldemo/Account;)V",
+                "(Ldemo/Account;)V"),
+            provider("p-dec", SVC + "#create", REPO + "#save", "declared_invokes",
+                SemanticCallFacts.Certainty.POSSIBLE, DESC_SAVE, "(Ldemo/Account;)V")),
+        List.of(
+            framework("f-del", REPO + "#save", SIMPLE, "delegated_implementation",
+                SemanticCallFacts.Certainty.DEFINITE, Map.of()),
+            di("f-di", "spring:injection:" + SVC + "#<init>(com.other.AccountRepository)",
+                "com.other.AccountRepository", REPO, "1",
+                SemanticCallFacts.Certainty.POSSIBLE, "false"),
+            framework("f-root", "external HTTP POST /api/accounts", CTL + "#create",
+                "framework_entrypoint", SemanticCallFacts.Certainty.DEFINITE, Map.of())));
+    assertNoComposition(facts);
+  }
+
   /** C28b: the join succeeds (FQCN parameter) and the blank candidate blocks. */
   @Test
   void c28bJoinedBlankProducerCandidateTypeBlocksComposition() {

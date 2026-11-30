@@ -102,9 +102,13 @@ framework; pure query, no re-scan):
      `$` to `.`.
    - Parameter: the DI evidence parameter is raw declaration text —
      erase generic arguments (`Foo<A,B>` → `Foo`) before comparing;
-     then FQCN equality, or simple-name equality ONLY when exactly one
-     distinct `candidateType` in the fact surface has that simple name
-     (a cross-package same-simple-name pair must NOT join); array (`[]`)
+     then FQCN equality, or — only for UNQUALIFIED parameter text —
+     simple-name equality when exactly one distinct `candidateType` in
+     the fact surface has that simple name (qualified text naming a
+     different FQCN never matches: Spring may inject a subtype, so a
+     foreign qualified parameter whose candidate happens to be this
+     hop's interface must not join — CodeRabbit PR #105 round 1); a
+     cross-package same-simple-name pair must NOT join; array (`[]`)
      or annotated shapes do not match (abstention).
 3. **No visible alternative dispatch target.** No application-origin
    `interface_dispatch` fact with the same caller, the same method name,

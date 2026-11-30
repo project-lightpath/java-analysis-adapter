@@ -224,10 +224,11 @@ final class AttestationReverseChainComposition {
 
   /**
    * Whether the DI parameter text names the hop's interface type: FQCN
-   * equality, or simple-name equality only when exactly one distinct
-   * candidate type in the surface has that simple name. Generic
-   * arguments are erased first; arrays and annotated shapes never
-   * match.
+   * equality, or — only for UNQUALIFIED parameter text — simple-name
+   * equality when exactly one distinct candidate type in the surface
+   * has that simple name (qualified text naming a different FQCN never
+   * matches). Generic arguments are erased first; arrays and annotated
+   * shapes do not match.
    */
   private static boolean parameterMatches(
       String parameter,
@@ -238,8 +239,17 @@ final class AttestationReverseChainComposition {
     if (erased.equals(type) || normalize(erased).equals(normalize(type))) {
       return true;
     }
+    // The simple-name fallback applies ONLY to unqualified parameter
+    // text: qualified text naming a different FQCN never matches, even
+    // when the simple name is unique in the surface (CodeRabbit PR #105
+    // round 1 — Spring may inject a subtype, so a foreign qualified
+    // parameter with this hop's interface as candidate must not join).
+    String normalizedErased = normalize(erased);
+    if (normalizedErased.indexOf('.') >= 0) {
+      return false;
+    }
     String simple = simpleName(normalize(type));
-    if (!simpleName(normalize(erased)).equals(simple)) {
+    if (!normalizedErased.equals(simple)) {
       return false;
     }
     int withSimpleName = 0;
