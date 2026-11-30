@@ -93,6 +93,11 @@ not an upgrade of any existing field:
   implementor outside the selected sources and classpath is outside
   the bounded model entirely — the adapter's standing
   not-evidence-of-absence scope).
+- A simple-name join may attach an out-of-surface same-simple-name
+  injection point whose parameter's true FQCN differs from the hop's
+  interface; the `candidateType == T` check bounds the damage to the
+  contrived case where that injection point's unique candidate IS the
+  hop's interface. In-surface collisions are blocked outright (C24).
 - A same-named invokeinterface on a DIFFERENT interface in the same
   calling method, with an app implementor in view, blocks the pin
   spuriously — conservative (abstention) direction, accepted.
@@ -102,7 +107,16 @@ not an upgrade of any existing field:
 
 ## Post-implementation review loop
 
-- Round 1 (full, code): recorded below as executed.
+- Round 1 (full, code): 6 findings (0 HIGH). Addressed in REVIEW_102:
+  (1) MEDIUM — C12/C28 passed at the join, never exercising the
+  `candidateType != T` / blank-candidate guard; added C12b/C28b with
+  FQCN parameters that join and block at the guard (floor 966 → 968).
+  (2) LOW — out-of-surface simple-name collision residual added to
+  this record. (3) LOW — this section recorded. (4) NIT — the
+  delegation NUL-encoding replaced by an id → target map.
+  (5) NIT — C19 now parses the JSON tree instead of substring
+  matching. (6) NIT — the surface candidate-type set hoisted out of
+  the per-fact wiring loop (O(facts²) → O(facts)).
 
 ## Demo presentation
 

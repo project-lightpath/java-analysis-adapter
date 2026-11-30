@@ -494,6 +494,27 @@ class AttestationReverseChainCompositionTest {
     assertNoComposition(facts);
   }
 
+  /** C12b: the join succeeds (FQCN parameter) and the app-implementation candidate blocks. */
+  @Test
+  void c12bJoinedAppImplementationCandidateBlocksComposition() {
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("p-inv", CTL + "#create", SVC + "#create", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(Ldemo/Account;)V",
+                "(Ldemo/Account;)V"),
+            provider("p-dec", SVC + "#create", REPO + "#save", "declared_invokes",
+                SemanticCallFacts.Certainty.POSSIBLE, DESC_SAVE, "(Ldemo/Account;)V")),
+        List.of(
+            framework("f-del", REPO + "#save", SIMPLE, "delegated_implementation",
+                SemanticCallFacts.Certainty.DEFINITE, Map.of()),
+            di("f-di", "spring:injection:" + SVC + "#<init>(" + REPO + ")",
+                REPO, "com.demo.AccountRepositoryImpl", "1",
+                SemanticCallFacts.Certainty.POSSIBLE, "false"),
+            framework("f-root", "external HTTP POST /api/accounts", CTL + "#create",
+                "framework_entrypoint", SemanticCallFacts.Certainty.DEFINITE, Map.of())));
+    assertNoComposition(facts);
+  }
+
   // ------------------------------------------------------------------
   // C13-C15: chain-shape preconditions
   // ------------------------------------------------------------------
@@ -656,12 +677,18 @@ class AttestationReverseChainCompositionTest {
 
   /** C19: the JSON document carries composition only when present. */
   @Test
-  void c19JsonCarriesCompositionAdditively() {
-    String composed = AttestationReverseChainJsonWriter.toJson(query(baseFacts()));
-    assertTrue(composed.contains("\"composition\""), composed);
-    assertTrue(composed.contains("\"unique_candidate_wiring\""), composed);
-    assertTrue(composed.contains("\"edgeFactId\" : \"p-dec\""), composed);
-    String uncomposed = AttestationReverseChainJsonWriter.toJson(query(facts(
+  void c19JsonCarriesCompositionAdditively() throws Exception {
+    com.fasterxml.jackson.databind.ObjectMapper mapper =
+        new com.fasterxml.jackson.databind.ObjectMapper();
+    com.fasterxml.jackson.databind.JsonNode composed = mapper.readTree(
+        AttestationReverseChainJsonWriter.toJson(query(baseFacts())));
+    com.fasterxml.jackson.databind.JsonNode composition =
+        composed.path("chains").get(0).path("composition");
+    assertFalse(composition.isMissingNode(), composed.toString());
+    assertEquals("unique_candidate_wiring", composition.path("grade").asText());
+    assertEquals("p-dec", composition.path("hops").get(0).path("edgeFactId").asText());
+
+    SemanticCallFacts uncomposedFacts = facts(
         List.of(
             provider("p-inv", CTL + "#create", SVC + "#create", "invokes",
                 SemanticCallFacts.Certainty.POSSIBLE, "(Ldemo/Account;)V",
@@ -674,8 +701,12 @@ class AttestationReverseChainCompositionTest {
             uniquePossibleWiring("f-di",
                 "spring:injection:" + SVC + "#<init>(AccountRepository)"),
             framework("f-root", "external HTTP POST /api/accounts", CTL + "#create",
-                "framework_entrypoint", SemanticCallFacts.Certainty.DEFINITE, Map.of())))));
-    assertFalse(uncomposed.contains("\"composition\""), uncomposed);
+                "framework_entrypoint", SemanticCallFacts.Certainty.DEFINITE, Map.of())));
+    com.fasterxml.jackson.databind.JsonNode uncomposed = mapper.readTree(
+        AttestationReverseChainJsonWriter.toJson(query(uncomposedFacts)));
+    com.fasterxml.jackson.databind.JsonNode absent =
+        uncomposed.path("chains").get(0).path("composition");
+    assertTrue(absent.isMissingNode() || absent.isNull(), uncomposed.toString());
   }
 
   /** C20: a possible overload sibling blocks; C20b: target disagreement blocks. */
@@ -1002,6 +1033,27 @@ class AttestationReverseChainCompositionTest {
                 SemanticCallFacts.Certainty.DEFINITE, Map.of()),
             di("f-di", "spring:injection:" + SVC + "#<init>(AccountRepository)",
                 "AccountRepository", "", "1",
+                SemanticCallFacts.Certainty.POSSIBLE, "true"),
+            framework("f-root", "external HTTP POST /api/accounts", CTL + "#create",
+                "framework_entrypoint", SemanticCallFacts.Certainty.DEFINITE, Map.of())));
+    assertNoComposition(facts);
+  }
+
+  /** C28b: the join succeeds (FQCN parameter) and the blank candidate blocks. */
+  @Test
+  void c28bJoinedBlankProducerCandidateTypeBlocksComposition() {
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("p-inv", CTL + "#create", SVC + "#create", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(Ldemo/Account;)V",
+                "(Ldemo/Account;)V"),
+            provider("p-dec", SVC + "#create", REPO + "#save", "declared_invokes",
+                SemanticCallFacts.Certainty.POSSIBLE, DESC_SAVE, "(Ldemo/Account;)V")),
+        List.of(
+            framework("f-del", REPO + "#save", SIMPLE, "delegated_implementation",
+                SemanticCallFacts.Certainty.DEFINITE, Map.of()),
+            di("f-di", "spring:injection:" + SVC + "#<init>(" + REPO + ")",
+                REPO, "", "1",
                 SemanticCallFacts.Certainty.POSSIBLE, "true"),
             framework("f-root", "external HTTP POST /api/accounts", CTL + "#create",
                 "framework_entrypoint", SemanticCallFacts.Certainty.DEFINITE, Map.of())));

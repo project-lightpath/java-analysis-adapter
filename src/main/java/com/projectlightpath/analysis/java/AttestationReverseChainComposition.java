@@ -58,6 +58,7 @@ final class AttestationReverseChainComposition {
       List<SemanticCallFacts.Fact> allFacts) {
     List<AttestationReverseChain.Composition.PinnedHop> hops = new ArrayList<>();
     boolean anyPossibleWiring = false;
+    Set<String> surfaceCandidateTypes = surfaceCandidateTypes(allFacts);
     for (AttestationReverseChain.Edge edge : chain.edges()) {
       if (edge.certainty() == SemanticCallFacts.Certainty.DEFINITE) {
         continue;
@@ -66,7 +67,7 @@ final class AttestationReverseChainComposition {
           || !"declared_invokes".equals(edge.relationshipType())) {
         return null;
       }
-      PinnedHop pinned = pin(edge, allFacts);
+      PinnedHop pinned = pin(edge, allFacts, surfaceCandidateTypes);
       if (pinned == null) {
         return null;
       }
@@ -95,52 +96,41 @@ final class AttestationReverseChainComposition {
   /** Applies the three preconditions to one declared_invokes hop. */
   private static PinnedHop pin(
       AttestationReverseChain.Edge edge,
-      List<SemanticCallFacts.Fact> allFacts) {
+      List<SemanticCallFacts.Fact> allFacts,
+      Set<String> surfaceCandidateTypes) {
     String owner = owner(edge.caller());
     String type = owner(edge.callee());
     String method = method(edge.callee());
     if (owner == null || type == null || method == null) {
       return null;
     }
-    Set<String> delegationFactIds = delegationFactIds(edge, allFacts);
-    if (delegationFactIds == null
-        || delegationFactIds.isEmpty()
-        || distinctTargets(delegationFactIds) > 1) {
+    Map<String, String> delegations = delegations(edge, allFacts);
+    if (delegations == null || delegations.isEmpty()
+        || new TreeSet<>(delegations.values()).size() > 1) {
       return null;
     }
-    WiringEvidence wiring = wiring(edge, owner, type, allFacts);
+    WiringEvidence wiring = wiring(edge, owner, type, allFacts, surfaceCandidateTypes);
     if (wiring == null) {
       return null;
     }
     if (alternativeDispatchTarget(edge, method, allFacts)) {
       return null;
     }
-    Set<String> delegationIds = new TreeSet<>();
-    delegationFactIds.forEach(value ->
-        delegationIds.add(value.substring(0, value.indexOf('\u0000'))));
-    return new PinnedHop(wiring.wiringFactIds(), delegationIds, wiring.possibleWiring());
-  }
-
-  /** Whether the DEFINITE delegations disagree on their backing target. */
-  private static int distinctTargets(Set<String> delegationFactIds) {
-    Set<String> targets = new TreeSet<>();
-    for (String value : delegationFactIds) {
-      targets.add(value.substring(value.indexOf('\u0000') + 1));
-    }
-    return targets.size();
+    return new PinnedHop(
+        wiring.wiringFactIds(), new TreeSet<>(delegations.keySet()), wiring.possibleWiring());
   }
 
   /**
-   * The DEFINITE delegation facts for the hop's callee, keyed by
-   * fact id and target — or null when any is non-definite. Target
+   * The DEFINITE delegation facts for the hop's callee as fact id →
+   * backing target — or null when any is non-definite. Target
    * disagreement is checked by the caller (delegation facts carry no
    * signature evidence, so agreement is the conservative substitute
    * for per-overload discrimination).
    */
-  private static Set<String> delegationFactIds(
+  private static Map<String, String> delegations(
       AttestationReverseChain.Edge edge,
       List<SemanticCallFacts.Fact> allFacts) {
-    Set<String> delegationFactIds = new TreeSet<>();
+    Map<String, String> delegations = new TreeMap<>();
     for (SemanticCallFacts.Fact fact : allFacts) {
       if ("delegated_implementation".equals(fact.relationshipType())
           && fact.callee() != null
@@ -149,10 +139,10 @@ final class AttestationReverseChainComposition {
         if (fact.certainty() != SemanticCallFacts.Certainty.DEFINITE) {
           return null;
         }
-        delegationFactIds.add(fact.id() + "\u0000" + fact.callee());
+        delegations.put(fact.id(), fact.callee());
       }
     }
-    return delegationFactIds;
+    return delegations;
   }
 
   /** The wiring facts that pin the hop, or null when the wiring is not unique. */
@@ -160,7 +150,8 @@ final class AttestationReverseChainComposition {
       AttestationReverseChain.Edge edge,
       String owner,
       String type,
-      List<SemanticCallFacts.Fact> allFacts) {
+      List<SemanticCallFacts.Fact> allFacts,
+      Set<String> surfaceCandidateTypes) {
     Set<String> wiringFactIds = new TreeSet<>();
     boolean possibleWiring = false;
     for (SemanticCallFacts.Fact fact : allFacts) {
@@ -174,7 +165,7 @@ final class AttestationReverseChainComposition {
       if (injectionOwner == null
           || !normalize(injectionOwner).equals(normalize(owner))
           || parameter == null
-          || !parameterMatches(parameter, type, allFacts)) {
+          || !parameterMatches(parameter, type, surfaceCandidateTypes)) {
         continue;
       }
       // A joining fact must itself be sound: abstained or non-unique
@@ -241,7 +232,7 @@ final class AttestationReverseChainComposition {
   private static boolean parameterMatches(
       String parameter,
       String type,
-      List<SemanticCallFacts.Fact> allFacts) {
+      Set<String> surfaceCandidateTypes) {
     int generic = parameter.indexOf('<');
     String erased = generic < 0 ? parameter : parameter.substring(0, generic);
     if (erased.equals(type) || normalize(erased).equals(normalize(type))) {
@@ -251,6 +242,18 @@ final class AttestationReverseChainComposition {
     if (!simpleName(normalize(erased)).equals(simple)) {
       return false;
     }
+    int withSimpleName = 0;
+    for (String candidateType : surfaceCandidateTypes) {
+      if (simpleName(candidateType).equals(simple)) {
+        withSimpleName++;
+      }
+    }
+    return withSimpleName == 1;
+  }
+
+  /** The distinct normalized candidate types named anywhere in the fact surface. */
+  private static Set<String> surfaceCandidateTypes(
+      List<SemanticCallFacts.Fact> allFacts) {
     Set<String> candidateTypes = new TreeSet<>();
     for (SemanticCallFacts.Fact fact : allFacts) {
       String candidateType =
@@ -259,13 +262,7 @@ final class AttestationReverseChainComposition {
         candidateTypes.add(normalize(candidateType));
       }
     }
-    int withSimpleName = 0;
-    for (String candidateType : candidateTypes) {
-      if (simpleName(candidateType).equals(simple)) {
-        withSimpleName++;
-      }
-    }
-    return withSimpleName == 1;
+    return candidateTypes;
   }
 
   /** The last segment of a normalized dotted type name. */
