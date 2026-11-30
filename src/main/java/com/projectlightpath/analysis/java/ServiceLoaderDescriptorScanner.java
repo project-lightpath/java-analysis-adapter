@@ -81,21 +81,28 @@ final class ServiceLoaderDescriptorScanner {
     // Issue #87: eligibility is evaluated whenever a sole provider is
     // selected (the evidence attribute rides every resolution); the
     // DOWNGRADE applies only when the selection would otherwise be unique.
-    ServiceLoaderProviderEligibility.Eligibility eligibility = null;
-    if (providers.size() == 1) {
-      eligibility = cache.eligibility(context, providers.iterator().next());
-    }
+    ServiceLoaderProviderEligibility.Eligibility eligibility = soleProviderEligibility(
+        context, cache, providers);
     boolean unique =
         isUnique(hints, edge, effective, descriptors, providers, moduleVisibilityProven)
-            && (eligibility == null
-                || !ServiceLoaderProviderEligibility.Eligibility.INELIGIBLE
-                    .equals(eligibility.status()));
+            && !ServiceLoaderProviderEligibility.blocksPromotion(eligibility);
     String selection = selection(descriptors, unique);
     return new Resolution(
         certainty(edge, unique),
         evidence(edge, hints, effective, descriptors, providers, selection, cache, eligibility),
         limitation(unique, effective, descriptors, moduleVisibilityProven, eligibility,
             providers));
+  }
+
+  /** The eligibility of the sole selected provider, or null when not unique. */
+  private static ServiceLoaderProviderEligibility.Eligibility soleProviderEligibility(
+      AnalysisContext context,
+      ServiceLoaderDescriptorEvidenceCache cache,
+      Set<String> providers) {
+    if (providers.size() != 1) {
+      return null;
+    }
+    return cache.eligibility(context, providers.iterator().next());
   }
 
   private static List<Descriptor> selectedDescriptors(
@@ -154,17 +161,6 @@ final class ServiceLoaderDescriptorScanner {
       List<Descriptor> descriptors,
       Set<String> providers,
       String selection,
-      ServiceLoaderDescriptorEvidenceCache cache) {
-    return evidence(edge, hints, scan, descriptors, providers, selection, cache, null);
-  }
-
-  private static List<SemanticCallFacts.Evidence> evidence(
-      CallEdge edge,
-      ServiceLoaderCallSiteReader.ServiceLoadHints hints,
-      Scan scan,
-      List<Descriptor> descriptors,
-      Set<String> providers,
-      String selection,
       ServiceLoaderDescriptorEvidenceCache cache,
       ServiceLoaderProviderEligibility.Eligibility eligibility) {
     List<SemanticCallFacts.Evidence> evidence = new ArrayList<>();
@@ -176,15 +172,6 @@ final class ServiceLoaderDescriptorScanner {
         .map(cache::diagnostic)
         .forEach(evidence::add);
     return List.copyOf(evidence);
-  }
-
-  private static SemanticCallFacts.Evidence resolutionEvidence(
-      CallEdge edge,
-      ServiceLoaderCallSiteReader.ServiceLoadHints hints,
-      List<Descriptor> descriptors,
-      Set<String> providers,
-      String selection) {
-    return resolutionEvidence(edge, hints, descriptors, providers, selection, null);
   }
 
   private static SemanticCallFacts.Evidence resolutionEvidence(
@@ -209,15 +196,7 @@ final class ServiceLoaderDescriptorScanner {
     // Issue #87: per-provider eligibility evidence — visibility-only (the
     // #62/#76 channel), never scan.diagnostics() (whose blast radius is
     // scan-global).
-    if (eligibility != null) {
-      attributes.put("providerEligibility", eligibility.status());
-      if (eligibility.reason() != null) {
-        attributes.put("providerEligibilityReason", eligibility.reason());
-      }
-      if (eligibility.basis() != null) {
-        attributes.put("providerEligibilityBasis", eligibility.basis());
-      }
-    }
+    ServiceLoaderProviderEligibility.evidenceAttributes(attributes, eligibility);
     String serviceType = descriptors.stream().map(Descriptor::serviceType).distinct().findFirst()
         .orElse(hints.serviceTypes().size() == 1 ? hints.serviceTypes().iterator().next() : null);
     if (serviceType != null) {
@@ -293,14 +272,7 @@ final class ServiceLoaderDescriptorScanner {
     }
     // Issue #87: the eligibility sentence is APPENDED after the existing
     // first-match-wins chain — one limitation string, composed explicitly.
-    if (eligibility != null
-        && ServiceLoaderProviderEligibility.Eligibility.INELIGIBLE.equals(eligibility.status())) {
-      String provider = providers.isEmpty() ? "" : providers.iterator().next();
-      String sentence = "ServiceLoader provider " + provider
-          + " cannot be instantiated by ServiceLoader (" + eligibility.reason() + ").";
-      return base == null ? sentence : base + " Additionally, " + sentence;
-    }
-    return base;
+    return ServiceLoaderProviderEligibility.appendLimitation(base, eligibility, providers);
   }
 
   record Scan(List<Descriptor> descriptors, List<Diagnostic> diagnostics,

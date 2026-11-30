@@ -419,6 +419,22 @@ class ServiceLoaderDerivedChainTest {
   }
 
   @Test
+  void d26CastInitializerAbstains() {
+    String source = """
+        import java.util.ServiceLoader;
+        class Bridge {
+          void audit() {
+            Provider p = (Provider) ServiceLoader.load(Provider.class).findFirst().orElseThrow();
+            p.record();
+          }
+        }
+        """;
+    ServiceLoaderCallSite site = siteAt(source, "ServiceLoader.load(Provider.class)");
+    assertFalse(ServiceLoaderDerivedChain.invokeIsBoundThroughLocal(
+        source, site, "record", 5, "p"));
+  }
+
+  @Test
   void stringLiteralDelimitersDoNotLeakIntoTheScans() {
     String source = """
         import java.util.ServiceLoader;

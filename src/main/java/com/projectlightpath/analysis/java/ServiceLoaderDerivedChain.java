@@ -48,12 +48,7 @@ final class ServiceLoaderDerivedChain {
       String targetMethod,
       int targetLine,
       String targetReceiver) {
-    if (sourceText == null || targetMethod == null || targetMethod.isBlank()
-        || targetMethod.equals("<init>") || targetLine <= 0
-        || site.line() > targetLine) {
-      return false;
-    }
-    if (site.explicitClassLoader()) {
+    if (!targetIsCorrelatable(site, targetMethod, targetLine)) {
       return false;
     }
     String source = ServiceLoaderSourceMasker.mask(sourceText);
@@ -62,29 +57,48 @@ final class ServiceLoaderDerivedChain {
       return false;
     }
     List<Integer> lineTargets = targetOffsetsOnLine(source, targetMethod, targetLine);
-    if (lineTargets.isEmpty()) {
+    if (!exactlyOneLocalReceiveredTarget(source, lineTargets, assignment.local())) {
       return false;
     }
+    if (!receiverToleranceAccepts(targetReceiver, assignment.local(), lineTargets.size())) {
+      return false;
+    }
+    return sameBlockAndUnreassigned(source, assignment, lineTargets.get(0));
+  }
+
+  private static boolean targetIsCorrelatable(
+      ServiceLoaderCallSite site, String targetMethod, int targetLine) {
+    return targetMethod != null && !targetMethod.isBlank() && !targetMethod.equals("<init>")
+        && targetLine > 0 && site.line() <= targetLine && !site.explicitClassLoader();
+  }
+
+  /**
+   * Step 4: exactly one {@code N}-receivered target-method occurrence on
+   * the line (two matching receivers cannot be told apart).
+   */
+  private static boolean exactlyOneLocalReceiveredTarget(
+      String source, List<Integer> lineTargets, String local) {
     int receiverTargets = 0;
     for (int offset : lineTargets) {
-      if (assignment.local().equals(
-          ServiceLoaderCallSiteSource.receiverName(source, offset))) {
+      if (local.equals(ServiceLoaderCallSiteSource.receiverName(source, offset))) {
         receiverTargets++;
       }
     }
-    if (receiverTargets != 1) {
-      return false;
+    return receiverTargets == 1;
+  }
+
+  /**
+   * Step 5, the receiver-mismatch tolerance: a bytecode receiver that
+   * matches the source local confirms the target; a divergent or absent
+   * spelling is tolerated only when the provenance-pinned invocation is
+   * the ONLY target-method occurrence on the whole line.
+   */
+  private static boolean receiverToleranceAccepts(
+      String targetReceiver, String local, int lineTargetCount) {
+    if (targetReceiver != null && targetReceiver.equals(local)) {
+      return true;
     }
-    if (targetReceiver == null || !targetReceiver.equals(assignment.local())) {
-      // The bytecode receiver cannot confirm the source local: tolerate the
-      // spelling divergence only when the provenance-pinned invocation is
-      // the ONLY target-method occurrence on the whole line.
-      if (lineTargets.size() != 1) {
-        return false;
-      }
-    }
-    int target = lineTargets.get(0);
-    return sameBlockAndUnreassigned(source, assignment, target);
+    return lineTargetCount == 1;
   }
 
   /** The local declaration, the statement terminator, and the initializer bounds. */
@@ -114,28 +128,43 @@ final class ServiceLoaderDerivedChain {
     if (!declaration.matches()) {
       return null;
     }
-    String local = declaration.group(1);
     // The initializer must start at the load expression: only whitespace
-    // between the '=' and the invocation start.
-    for (int index = equals + 1; index < site.offset(); index++) {
-      if (!Character.isWhitespace(source.charAt(index))) {
-        return null;
-      }
-    }
-    // The initializer must be the load call followed by the EXACT direct
+    // between the '=' and the invocation start, then the EXACT direct
     // chain suffix — and nothing else.
+    if (!initializerIsExactDirectChain(source, site, equals, statementEnd)) {
+      return null;
+    }
+    return new Assignment(declaration.group(1), statementEnd);
+  }
+
+  /**
+   * The initializer check: whitespace only between {@code =} and the load
+   * invocation, then the load call closed before the statement terminator
+   * and followed by the exact {@code .findFirst().orElseThrow()} suffix.
+   */
+  private static boolean initializerIsExactDirectChain(
+      String source, ServiceLoaderCallSite site, int equals, int statementEnd) {
+    if (!onlyWhitespaceBetween(source, equals + 1, site.offset())) {
+      return false;
+    }
     int loadWord = source.indexOf("load", site.offset());
     int opening = loadWord < 0 ? -1 : source.indexOf('(', loadWord + "load".length());
     int closing = opening < 0 ? -1
         : JavaSourceText.matchingDelimiter(source, opening, '(', ')');
     if (closing < 0 || closing > statementEnd) {
-      return null;
+      return false;
     }
-    if (!ServiceLoaderCallSiteSource.DIRECT_PROVIDER_CHAIN
-        .matcher(source.substring(closing + 1, statementEnd)).matches()) {
-      return null;
+    return ServiceLoaderCallSiteSource.DIRECT_PROVIDER_CHAIN
+        .matcher(source.substring(closing + 1, statementEnd)).matches();
+  }
+
+  private static boolean onlyWhitespaceBetween(String source, int start, int end) {
+    for (int index = start; index < end; index++) {
+      if (!Character.isWhitespace(source.charAt(index))) {
+        return false;
+      }
     }
-    return new Assignment(local, statementEnd);
+    return true;
   }
 
   /**
@@ -150,39 +179,43 @@ final class ServiceLoaderDerivedChain {
       char value = source.charAt(index);
       if (value == ')') {
         parentheses++;
+      } else if (value == '(' && parentheses == 0) {
+        return index + 1;
       } else if (value == '(') {
-        if (parentheses == 0) {
-          return index + 1;
-        }
         parentheses--;
-      } else if (parentheses == 0
-          && (value == ';' || value == '{' || value == '}')) {
+      } else if (parentheses == 0 && isStatementHeadStop(value)) {
         return index + 1;
       }
     }
     return 0;
   }
 
+  private static boolean isStatementHeadStop(char value) {
+    return value == ';' || value == '{' || value == '}';
+  }
+
   /** The first depth-0 (braces/brackets) {@code =} that is a plain assignment. */
   private static int assignmentEquals(String source, int head, int start) {
-    int braces = 0;
-    int brackets = 0;
+    int nesting = 0;
     for (int index = head; index < start; index++) {
       char value = source.charAt(index);
-      if (value == '{' || value == '}') {
-        braces += value == '{' ? 1 : -1;
-      } else if (value == '[' || value == ']') {
-        brackets += value == '[' ? 1 : -1;
-      } else if (value == '=' && braces == 0 && brackets == 0) {
-        int previous = index > 0 ? source.charAt(index - 1) : ' ';
-        int next = index + 1 < source.length() ? source.charAt(index + 1) : ' ';
-        if (previous != '=' && previous != '<' && previous != '>'
-            && previous != '!' && next != '=') {
-          return index;
-        }
+      if (value == '{' || value == '[') {
+        nesting++;
+      } else if (value == '}' || value == ']') {
+        nesting--;
+      } else if (value == '=' && nesting == 0 && isPlainAssignment(source, index)) {
+        return index;
       }
     }
     return -1;
+  }
+
+  /** A depth-0 {@code =} that is neither a comparison nor a compound assign. */
+  private static boolean isPlainAssignment(String source, int index) {
+    int previous = index > 0 ? source.charAt(index - 1) : ' ';
+    int next = index + 1 < source.length() ? source.charAt(index + 1) : ' ';
+    return previous != '=' && previous != '<' && previous != '>' && previous != '!'
+        && next != '=';
   }
 
   /**
@@ -192,15 +225,14 @@ final class ServiceLoaderDerivedChain {
    * try-with-resources, where it still terminates the local's initializer.
    */
   private static int statementEnd(String source, int start) {
-    int braces = 0;
-    int brackets = 0;
+    int nesting = 0;
     for (int index = start; index < source.length(); index++) {
       char value = source.charAt(index);
-      if (value == '{' || value == '}') {
-        braces += value == '{' ? 1 : -1;
-      } else if (value == '[' || value == ']') {
-        brackets += value == '[' ? 1 : -1;
-      } else if (value == ';' && braces == 0 && brackets == 0) {
+      if (value == '{' || value == '[') {
+        nesting++;
+      } else if (value == '}' || value == ']') {
+        nesting--;
+      } else if (value == ';' && nesting == 0) {
         return index;
       }
     }

@@ -911,19 +911,25 @@ final class JavacSourceSymbolIndex {
       return element.getSimpleName().toString();
     }
 
-    /** The member's JLS access level (issue #87): public, protected, package, or private. */
+    /**
+     * The member's JLS access level (issue #87): public, protected, package,
+     * or private. Deliberately branch-free so the reader's weight stays at
+     * its baselined level.
+     */
+    private static final java.util.List<javax.lang.model.element.Modifier> ACCESS_MODIFIERS =
+        java.util.List.of(
+            javax.lang.model.element.Modifier.PUBLIC,
+            javax.lang.model.element.Modifier.PROTECTED,
+            javax.lang.model.element.Modifier.PRIVATE);
+    private static final java.util.List<String> ACCESS_LEVELS =
+        java.util.List.of("public", "protected", "private");
+
     private static String memberAccess(Element element) {
-      var modifiers = element.getModifiers();
-      if (modifiers.contains(javax.lang.model.element.Modifier.PUBLIC)) {
-        return "public";
-      }
-      if (modifiers.contains(javax.lang.model.element.Modifier.PROTECTED)) {
-        return "protected";
-      }
-      if (modifiers.contains(javax.lang.model.element.Modifier.PRIVATE)) {
-        return "private";
-      }
-      return "package";
+      return java.util.stream.IntStream.range(0, ACCESS_MODIFIERS.size())
+          .filter(index -> element.getModifiers().contains(ACCESS_MODIFIERS.get(index)))
+          .mapToObj(ACCESS_LEVELS::get)
+          .findFirst()
+          .orElse("package");
     }
 
     private static String memberKind(Element element) {

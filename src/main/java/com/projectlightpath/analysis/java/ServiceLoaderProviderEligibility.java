@@ -1,19 +1,9 @@
 package com.projectlightpath.analysis.java;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassVisitor;
-import org.objectweb.asm.MethodVisitor;
-import org.objectweb.asm.Opcodes;
 
 /**
  * Issue #87: whether a provider named by a ServiceLoader descriptor can
@@ -32,12 +22,8 @@ import org.objectweb.asm.Opcodes;
  * without a downgrade — over-abstention is the defect class this issue
  * exists to remove.
  *
- * <p>Source-visible providers resolve through the javac index; dependency
- * providers through their class files (ASM). The class file materializes
- * every implicit constructor, so the classfile arm needs no implicitness
- * reasoning: eligibility there is exactly a public class with a public
- * {@code <init>()V} that is not an interface, abstract, or a non-static
- * member class.
+ * <p>This class owns the entry point and the source (javac index) arm; the
+ * dependency (classfile) arm lives in {@link ServiceLoaderProviderClassfile}.
  */
 final class ServiceLoaderProviderEligibility {
   private ServiceLoaderProviderEligibility() {}
@@ -59,6 +45,9 @@ final class ServiceLoaderProviderEligibility {
       boolean staticType,
       List<ConstructorShape> constructors) {}
 
+  /** The member-access spellings a zero-arg constructor may carry and still instantiate. */
+  private static final List<String> ELIGIBLE_CONSTRUCTOR_ACCESS = List.of("public", "package");
+
   /**
    * Resolves one provider by binary name. Source arm first (javac index),
    * then the dependency (classfile) arm. Never throws: every unreadable
@@ -73,7 +62,7 @@ final class ServiceLoaderProviderEligibility {
     if (indexed != null) {
       return indexed;
     }
-    return dependencyEligibility(context, provider);
+    return ServiceLoaderProviderClassfile.eligibility(context, provider);
   }
 
   private static List<JavacSourceSymbolIndex.TypeInfo> indexMatches(
@@ -106,26 +95,38 @@ final class ServiceLoaderProviderEligibility {
   }
 
   private static SourceShape shapeOf(JavacSourceSymbolIndex.TypeInfo type) {
-    List<ConstructorShape> constructors = new ArrayList<>();
-    for (JavacSourceSymbolIndex.MemberInfo member : type.members()) {
-      if (!"constructor".equals(member.kind())) {
-        continue;
-      }
-      constructors.add(new ConstructorShape(
-          member.access(),
-          JavacReflectionConstructors.reflectionParameters(member, type, true)));
-    }
+    List<ConstructorShape> constructors = type.members().stream()
+        .filter(member -> "constructor".equals(member.kind()))
+        .map(member -> new ConstructorShape(
+            member.access(),
+            JavacReflectionConstructors.reflectionParameters(member, type, true)))
+        .toList();
     return new SourceShape(
         type.shape().declarationKind(),
         type.shape().publicType(),
         type.shape().abstractType(),
         type.nestingKind(),
         type.shape().staticType(),
-        List.copyOf(constructors));
+        constructors);
   }
 
   /** The JLS service-provider constructor test for one source-visible shape. */
   static Eligibility fromSourceShape(SourceShape shape) {
+    Eligibility shapeVerdict = shapeVerdict(shape);
+    if (shapeVerdict != null) {
+      return shapeVerdict;
+    }
+    if (zeroArgConstructorAccess(shape) == null) {
+      return ineligible("no_accessible_noarg_ctor");
+    }
+    return eligible();
+  }
+
+  /**
+   * The kind/access/nesting verdicts that need no constructor inspection,
+   * or null when the constructor test decides.
+   */
+  private static Eligibility shapeVerdict(SourceShape shape) {
     if ("LOCAL".equals(shape.nestingKind()) || "ANONYMOUS".equals(shape.nestingKind())) {
       // Same fail-closed precedent as JavacReflectionConstructors: a
       // local/anonymous owner's synthetic constructor parameters cannot be
@@ -152,161 +153,73 @@ final class ServiceLoaderProviderEligibility {
     if ("MEMBER".equals(shape.nestingKind()) && !shape.staticType()) {
       return ineligible("non_static_inner_provider");
     }
-    List<ConstructorShape> zeroArg = new ArrayList<>();
-    for (ConstructorShape constructor : shape.constructors()) {
-      if (constructor.reflectionParameters().isEmpty()) {
-        zeroArg.add(constructor);
-      }
-    }
-    for (ConstructorShape constructor : zeroArg) {
-      if ("public".equals(constructor.access())) {
-        return eligible();
-      }
-      if ("package".equals(constructor.access())) {
-        // Either the JLS-implicit default constructor of this public class
-        // (public by 8.8.9) or an explicit package-private one —
-        // index-indistinguishable, and treating it eligible keeps today's
-        // behavior (the safe direction).
-        return eligible();
-      }
-    }
-    if ("record".equals(shape.declarationKind()) && zeroArg.size() == 1
-        && "package".equals(zeroArg.get(0).access())) {
-      // The implicit canonical constructor of a zero-component record is
-      // public (JLS 8.10.4.2); javac reports it unmodified.
-      return eligible();
-    }
-    return ineligible("no_accessible_noarg_ctor");
+    return null;
   }
 
-  // ---- Dependency (classfile) arm ----
-
-  private static Eligibility dependencyEligibility(
-      AnalysisContext context, String provider) {
-    List<Path> entries = searchableEntries(context);
-    if (entries.isEmpty()) {
-      return unknown("classpath_unavailable");
-    }
-    String entryName = provider.replace('.', '/') + ".class";
-    for (Path entry : entries) {
-      byte[] bytes = readEntry(entry, entryName);
-      if (bytes == null) {
-        continue;
-      }
-      try {
-        return fromClassfile(bytes);
-      } catch (RuntimeException error) {
-        return unknown("dependency_unreadable");
-      }
-    }
-    return new Eligibility(Eligibility.ABSENT, "provider_not_found", "classfile");
+  /**
+   * The best zero-arg constructor access that can still instantiate, or
+   * null when there is none. A package-level zero-arg constructor is
+   * treated as public: it is either the JLS-implicit default constructor of
+   * this public class (public by 8.8.9, including a record's implicit
+   * canonical by 8.10.4.2 — javac reports both unmodified) or an explicit
+   * package-private one — index-indistinguishable, and treating it
+   * eligible keeps today's behavior (the safe direction).
+   */
+  private static String zeroArgConstructorAccess(SourceShape shape) {
+    return shape.constructors().stream()
+        .filter(constructor -> constructor.reflectionParameters().isEmpty())
+        .map(ConstructorShape::access)
+        .filter(ELIGIBLE_CONSTRUCTOR_ACCESS::contains)
+        .findFirst()
+        .orElse(null);
   }
 
-  private static List<Path> searchableEntries(AnalysisContext context) {
-    List<Path> entries = new ArrayList<>();
-    Path applicationClasses = context.applicationClasses();
-    if (applicationClasses != null && Files.isDirectory(applicationClasses)) {
-      entries.add(applicationClasses);
-    }
-    for (Path path : context.dependencyClasspath()) {
-      if (path != null && Files.exists(path)) {
-        entries.add(path);
-      }
-    }
-    return List.copyOf(entries);
+  /** True when the eligibility verdict must block a would-be-unique promotion. */
+  static boolean blocksPromotion(Eligibility eligibility) {
+    return eligibility != null && Eligibility.INELIGIBLE.equals(eligibility.status());
   }
 
-  private static byte[] readEntry(Path entry, String entryName) {
-    try {
-      if (Files.isDirectory(entry)) {
-        Path file = entry.resolve(entryName);
-        return Files.isRegularFile(file) ? Files.readAllBytes(file) : null;
-      }
-      try (ZipFile zip = new ZipFile(entry.toFile())) {
-        ZipEntry zipEntry = zip.getEntry(entryName);
-        if (zipEntry == null) {
-          return null;
-        }
-        return zip.getInputStream(zipEntry).readAllBytes();
-      }
-    } catch (IOException error) {
-      return null;
+  /**
+   * Issue #87 evidence attributes — visibility-only (the #62/#76 channel),
+   * never scan.diagnostics() (whose blast radius is scan-global).
+   */
+  static void evidenceAttributes(Map<String, String> attributes, Eligibility eligibility) {
+    if (eligibility == null) {
+      return;
+    }
+    attributes.put("providerEligibility", eligibility.status());
+    if (eligibility.reason() != null) {
+      attributes.put("providerEligibilityReason", eligibility.reason());
+    }
+    if (eligibility.basis() != null) {
+      attributes.put("providerEligibilityBasis", eligibility.basis());
     }
   }
 
   /**
-   * The classfile test: the class file materializes implicit constructors,
-   * so eligibility is exactly the access-flag and {@code <init>()V} check.
+   * The eligibility limitation sentence, APPENDED after the existing
+   * first-match-wins chain — one limitation string, composed explicitly.
    */
-  static Eligibility fromClassfile(byte[] bytes) {
-    boolean[] publicNoArgConstructor = {false};
-    boolean[] nonStaticMember = {false};
-    ClassReader reader = new ClassReader(bytes);
-    try {
-      reader.accept(new ClassVisitor(Opcodes.ASM9) {
-        @Override
-        public void visit(int version, int access, String name, String signature,
-            String superName, String[] interfaces) {
-          if ((access & Opcodes.ACC_INTERFACE) != 0) {
-            throw new IneligibleSignal("interface_provider");
-          }
-          if ((access & Opcodes.ACC_ABSTRACT) != 0) {
-            throw new IneligibleSignal("abstract_provider");
-          }
-          if ((access & Opcodes.ACC_PUBLIC) == 0) {
-            throw new IneligibleSignal("class_not_accessible");
-          }
-        }
-
-        @Override
-        public org.objectweb.asm.MethodVisitor visitMethod(
-            int access, String name, String descriptor, String signature, String[] exceptions) {
-          if ("<init>".equals(name) && "()V".equals(descriptor)
-              && (access & Opcodes.ACC_PUBLIC) != 0) {
-            publicNoArgConstructor[0] = true;
-          }
-          return null;
-        }
-
-        @Override
-        public void visitInnerClass(String name, String outerName, String innerName,
-            int access) {
-          // Only the provider's OWN entry counts: the attribute lists every
-          // referenced inner class too.
-          if (name != null && name.equals(reader.getClassName())
-              && (access & Opcodes.ACC_STATIC) == 0
-              && outerName != null) {
-            nonStaticMember[0] = true;
-          }
-        }
-      }, ClassReader.SKIP_CODE | ClassReader.SKIP_FRAMES);
-    } catch (IneligibleSignal signal) {
-      return ineligible(signal.getMessage());
+  static String appendLimitation(
+      String base, Eligibility eligibility, java.util.Set<String> providers) {
+    if (!blocksPromotion(eligibility)) {
+      return base;
     }
-    if (nonStaticMember[0]) {
-      return ineligible("non_static_inner_provider");
-    }
-    return publicNoArgConstructor[0]
-        ? new Eligibility(Eligibility.ELIGIBLE, null, "classfile")
-        : ineligible("no_accessible_noarg_ctor");
-  }
-
-  /** Signals an early ineligible verdict through the ASM visitor. */
-  private static final class IneligibleSignal extends RuntimeException {
-    IneligibleSignal(String reason) {
-      super(reason, null, false, false);
-    }
+    String provider = providers.isEmpty() ? "" : providers.iterator().next();
+    String sentence = "ServiceLoader provider " + provider
+        + " cannot be instantiated by ServiceLoader (" + eligibility.reason() + ").";
+    return base == null ? sentence : base + " Additionally, " + sentence;
   }
 
   private static Eligibility eligible() {
     return new Eligibility(Eligibility.ELIGIBLE, null, null);
   }
 
-  private static Eligibility ineligible(String reason) {
+  static Eligibility ineligible(String reason) {
     return new Eligibility(Eligibility.INELIGIBLE, reason, null);
   }
 
-  private static Eligibility unknown(String reason) {
+  static Eligibility unknown(String reason) {
     return new Eligibility(Eligibility.UNKNOWN, reason, null);
   }
 }
