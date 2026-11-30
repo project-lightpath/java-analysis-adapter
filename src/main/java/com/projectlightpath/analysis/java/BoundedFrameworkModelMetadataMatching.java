@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * Shared bounded source model for the two first-class framework inputs.
@@ -76,8 +77,15 @@ abstract class BoundedFrameworkModelMetadataMatching extends BoundedFrameworkMod
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.ProxyTarget target) {
     Optional<String> descriptor = methodDescriptor(scanner, target).descriptor();
+    // One seam instance and ONE lazily-memoized declaring-type lookup
+    // per target (issue #89): no eager seam work on the textual-answer
+    // path — the lookup runs only when a row reaches a textual vacuum.
+    JavacProxyTargetTypeShapes shapes = JavacProxyTargetTypeShapes.of(scanner);
+    Supplier<Optional<JavacSourceSymbolIndex.TypeInfo>> declaringType =
+        new LazySupplier<>(() -> shapes.declaringType(target));
     return context.proxyTargetMetadata().stream()
-        .filter(row -> proxyTargetTypeMatches(scanner, row.targetType(), target))
+        .filter(row -> proxyTargetTypeMatches(
+            scanner, row.targetType(), target, shapes, declaringType))
         .filter(row -> row.methodName().equals(target.method().name()))
         .filter(row -> row.methodDescriptor() == null || row.methodDescriptor().isBlank()
             || descriptor.isPresent() && row.methodDescriptor().equals(descriptor.get()))
@@ -94,21 +102,59 @@ abstract class BoundedFrameworkModelMetadataMatching extends BoundedFrameworkMod
         .toList();
   }
 
-  /** Matches qualified proxy types or unique unqualified source types. */
+  /**
+   * Matches qualified proxy types or unique unqualified source types.
+   * Issue #89, repair-only: the textual TRUE arms (exact top-level
+   * equality, unique top-level simple name) are NEVER overridden; the
+   * javac index shapes fill textual FALSE vacuums only (the nested
+   * declaring-type spellings the top-level-keyed arms cannot see) —
+   * the shape arm declines, never fabricates.
+   */
   static boolean proxyTargetTypeMatches(
       SourceMetadataScanner scanner,
       String metadataType,
-      SourceMetadataScannerState.ProxyTarget target) {
+      SourceMetadataScannerState.ProxyTarget target,
+      JavacProxyTargetTypeShapes shapes,
+      Supplier<Optional<JavacSourceSymbolIndex.TypeInfo>> declaringType) {
     if (metadataType.equals(target.file().typeName())) {
       return true;
     }
     if (metadataType.contains(".")
         || !simpleName(metadataType).equalsIgnoreCase(target.file().simpleTypeName())) {
-      return false;
+      return shapes.shapeMatches(metadataType, declaringType);
     }
-    return scanner.files().stream()
+    if (scanner.files().stream()
         .filter(file -> file.simpleTypeName().equalsIgnoreCase(metadataType))
-        .count() == 1;
+        .count() == 1) {
+      return true;
+    }
+    return shapes.shapeMatches(metadataType, declaringType);
+  }
+
+  /**
+   * A memoizing supplier: one computation, cached thereafter.
+   * SINGLE-THREADED contract (REVIEW_89_1): {@code matchingProxyMetadata}
+   * runs sequentially per target; the fields are deliberately
+   * non-volatile. If the call site ever becomes concurrent, make
+   * {@code value} volatile and accept a benign duplicate computation.
+   */
+  private static final class LazySupplier<T> implements Supplier<T> {
+    private final Supplier<T> delegate;
+    private T value;
+    private boolean computed;
+
+    LazySupplier(Supplier<T> delegate) {
+      this.delegate = delegate;
+    }
+
+    @Override
+    public T get() {
+      if (!computed) {
+        value = delegate.get();
+        computed = true;
+      }
+      return value;
+    }
   }
 
   static Map<String, String> proxyAttributes(
