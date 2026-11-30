@@ -42,7 +42,8 @@ public final class ManualAnalysisMain {
     }
   }
 
-  private static Map<String, String> options(String[] args) {
+  /** Parses {@code --name=value} arguments; rejects unknown names (#97). */
+  static Map<String, String> options(String[] args) {
     Map<String, String> result = new HashMap<>();
     for (String argument : args) {
       if (!argument.startsWith("--") || !argument.contains("=")) {
