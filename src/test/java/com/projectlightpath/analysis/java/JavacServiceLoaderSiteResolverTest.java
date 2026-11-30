@@ -190,7 +190,7 @@ class JavacServiceLoaderSiteResolverTest {
     Map<String, String> clean = Map.of(
         "demo/Provider.java", "package demo; interface Provider { void record(); }",
         "demo/ProviderImpl.java",
-        "package demo; final class ProviderImpl implements Provider { public void record() { } }");
+        "package demo; public final class ProviderImpl implements Provider { public void record() { } }");
     ServiceLoaderDescriptorScanner.Scan scan = new ServiceLoaderDescriptorScanner.Scan(List.of(
         new ServiceLoaderDescriptorScanner.Descriptor(
             "demo.Provider", List.of("demo.ProviderImpl"),
