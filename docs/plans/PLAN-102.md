@@ -41,13 +41,15 @@ answer kind, not an upgrade of any existing field.
 
 ### D1 — Composition is a chain-level additive grade
 
-`AttestationReverseChain.Chain` gains a nullable `composition`
+`AttestationReverseChain` gains a nullable `composition`
 component. `allEdgesDefinite`, `definite`, every `Edge.certainty`, and
 the `entrypoints()` selection rule are untouched. JSON gains a
-`composition` key only when non-null (the writer's NON_NULL mapper keeps
-absent-case output byte-identical for all existing consumers and
-goldens). An all-definite chain carries `composition: null` — it is
-already definite; composition adds no claim.
+`composition` key only when non-null — the writer's `chain()` map is
+hand-built, so additivity comes from conditional key insertion (the
+NON_NULL mapper is belt-and-braces), keeping the absent-case output
+byte-identical for all existing consumers and goldens. An all-definite
+chain carries `composition: null` — it is already definite; composition
+adds no claim.
 
 ### D2 — The rule (per non-definite hop)
 
@@ -59,23 +61,41 @@ framework; pure query, no re-scan):
 
 1. **Guaranteed delegation.** The facts with relationshipType
    `delegated_implementation` and caller == `H.callee` are non-empty and
-   ALL are certainty DEFINITE. This single precondition encodes every
-   degrade path the issue lists, because the FLPATH-5075 ladder already
-   downgrades each one: `repositoryBaseClass` override (in-scope →
-   POSSIBLE; out-of-scope/unresolved/multiple → UNRESOLVED +
+   ALL are certainty DEFINITE, and all agree on their callee target
+   (delegation facts carry no signature evidence — the
+   `spring_data_backing_selection` attributes hold
+   `repositoryMethod`/`backingTarget` only — so per-overload
+   discrimination is impossible; the all-DEFINITE + target-agreement
+   check is the conservative substitute). This single precondition
+   encodes every degrade path the issue lists, because the FLPATH-5075
+   ladder already downgrades each one: `repositoryBaseClass` override
+   (in-scope → POSSIBLE; out-of-scope/unresolved/multiple → UNRESOLVED +
    diagnostic), `@Query` reroute (POSSIBLE, retargeted to the
    string-query machinery), fragment overrides (POSSIBLE), reactive
    contracts (UNRESOLVED), derived queries (POSSIBLE). Overloads sharing
    the bare caller identity are handled conservatively: any non-definite
-   sibling blocks the pin.
+   sibling, or definite siblings disagreeing on target, blocks the pin.
+   The join `H.callee` == delegation caller is exact-string (the
+   verified grammar: both sides `typeName + "#" + name`); a nested
+   repository interface's `$`/`.` spelling divergence fails the join
+   silently — abstention direction, stated residual (C25 normalizes the
+   owner side only, where the spellings are knowable).
 2. **Unique wiring.** The `dependency_injection` facts for injection
    owner == `O` and parameter type == `T` are non-empty, none is
    UNRESOLVED, and each carries a `bean_candidate` evidence with
-   `candidateCount=1` whose `candidateType` == `T` (the
+   `candidateCount=1` whose
+   `candidateType` == `T` (the
    repository-interface proxy candidate — an app-declared implementation
    as the unique candidate does NOT pin: the call would dispatch there,
    not to the framework backing; a producer candidate with a blank
-   `candidateType` likewise does not pin — abstention). Owner and
+   `candidateType` likewise does not pin — abstention). The injection
+   owner is parsed from the DI fact's caller
+   `spring:injection:<owner>#<member>(<paramType>)`
+   (BoundedFrameworkModel.java:493-494): the `spring:injection:` prefix
+   is REQUIRED — a fact with any other prefix (`quarkus:injection:`) is
+   not a join candidate (consistent with the Quarkus out-of-scope
+   clause). The raw parameter text is the `parameter` attribute of the
+   first evidence (kind `constructor_injection` for Spring). Owner and
    parameter matching normalize spellings (C21/C24-C26 cells):
    - Owner: hop owners come from Soot signatures (`$`-nested), DI owners
      from source extraction (`.`-nested); compare after normalizing
@@ -105,9 +125,13 @@ framework; pure query, no re-scan):
    (PLAN-41 Spike 1: CHA emits zero provider facts for repository
    invokes with no implementor in view; with one in view it emits the
    edge). Dependency-origin alternatives (e.g. logback `Logger#info`)
-   are excluded via the `targetOrigin=dependency` evidence attribute —
-   they are not the same bytecode site's application dispatch (and a
-   dependency cannot implement an app-declared interface).
+   are excluded via their `targetOrigin` evidence attribute — the
+   attribute is written ONLY on dependency-origin facts
+   (ProviderFactNormalizer.java:303-306), so application-origin means
+   "no `targetOrigin` attribute on the sootup_call evidence" and
+   dependency means "attribute present and `dependency`". They are not
+   the same bytecode site's application dispatch (and a dependency
+   cannot implement an app-declared interface).
    Residual, documented: an implementor outside the selected sources
    AND outside the analysis classpath is outside the bounded model
    entirely (the adapter's standing not-evidence-of-absence doctrine);
@@ -151,8 +175,8 @@ root remains its own first-class field.
 
 The grade records per-hop evidence — `PinnedHop(edgeFactId,
 wiringFactIds, delegationFactIds)` — so WHICH hops were proven how
-stays visible (the passthrough contract). Mixed tiers across hops take
-the weakest grade.
+stays visible (the passthrough contract). Mixed tiers take the weakest
+grade among ALL contributing wiring facts, per hop and across hops.
 
 ### D4 — Where it lives
 
@@ -216,12 +240,16 @@ helper grammar as `AttestationReverseChainQueryTest`):
 - C19 JSON additivity: `composition` key present when non-null, absent
   when null (writer-level assertions).
 - C20 overload sibling: second delegation fact same caller, POSSIBLE
-  → null.
-- C21 boundary cells for the owner/parameter parse: `<init>` member,
-  simple-name vs FQCN parameter, no-dot (default-package) type name;
-  owner and member contain no `#` in valid input, so these are
-  parse-robustness probes (probed empirically per AGENTS boundary
-  rules).
+  → null; C20b two DEFINITE same-caller delegations with DIFFERENT
+  callee targets → null (delegation facts carry no signature evidence,
+  so disagreement blocks).
+- C21 boundary cells for the owner/parameter parse: the
+  `spring:injection:` caller prefix (present; wrong-framework
+  `quarkus:injection:` prefix → not a join candidate; absent prefix →
+  not a join candidate), `<init>` member, simple-name vs FQCN
+  parameter, no-dot (default-package) type name; owner and member
+  contain no `#` in valid input, so these are parse-robustness probes
+  (probed empirically per AGENTS boundary rules).
 - C22 multiple DI facts same owner+type, all unique, same candidate
   → still composed.
 - C23 `entrypoints()` representative carries composition verbatim.
@@ -243,7 +271,7 @@ helper grammar as `AttestationReverseChainQueryTest`):
 
 ## TDD sequencing and gates
 
-- **RED_102**: C1–C23 failing against behavior-neutral stubs (the
+- **RED_102**: C1–C28 failing against behavior-neutral stubs (the
   `composition` accessor returning null / record present but rule
   unimplemented). Compile-stub documented in the commit message if
   needed.
@@ -273,9 +301,10 @@ any PMD-forced placement change is documented in the commit message).
 
 ## Confidence score
 
-**0.82** (round-1 adversarial review findings addressed: receiver
+**0.84** (rounds 1-2 adversarial review findings addressed: receiver
 provenance stated, guard scope justified by code fact, parameter/owner
-normalization cells, root scoping) — high on the seam shape
+normalization cells, root scoping, caller-prefix and target-agreement
+precision) — high on the seam shape
 (query-level, additive record + compatibility constructor, no
 walk/assembly changes; the demo fact shapes verified against the live
 out/facts.json and cited in C1), medium on the join grammar details
