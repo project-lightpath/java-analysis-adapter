@@ -1070,6 +1070,49 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
         result.toString());
   }
 
+  /**
+   * E13 (#103, CodeRabbit round 1): a TRUE concatenation alias — both
+   * chains concatenate to "s1abX" (["s1","a","bX"] and ["s1","ab","X"]),
+   * so the bare-concat comparator ties and falls to stable construction
+   * order, which here is the WRONG order: follow() walks the
+   * descriptor-matching "ab" before the signature-less "a", so
+   * construction emits ["s1","ab","X"] first. The separator-joined tuple
+   * order decides at the second id ("a" < "ab") and must win.
+   */
+  @Test
+  void trueConcatenationAliasResolvesToTupleOrder() {
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("s1", "demo.M#mid", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(I)V"),
+            provider("ab", "demo.N2#n", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", "(J)V"),
+            provider("a", "demo.N1#n", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, null, null),
+            provider("X", "demo.R#r", "demo.N2#n", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(J)V", null),
+            provider("bX", "demo.R#r", "demo.N1#n", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, null, null)),
+        List.of(framework("root1", "external HTTP POST /t", "demo.R#r",
+            "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of())));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    assertEquals(2, result.chains().size(), result.toString());
+    assertEquals(1, result.entrypoints().size(), result.toString());
+    // Tuple order: ["s1","a","bX"] first ("a" < "ab" at the second id).
+    assertEquals("a", result.chains().get(0).edges().get(1).factId(),
+        result.toString());
+    assertEquals("bX", result.chains().get(0).edges().get(2).factId(),
+        result.toString());
+    // Construction order (follow() walks the descriptor-matching "ab"
+    // before the signature-less "a") is the SECOND chain — under the
+    // bare-concat comparator both keys are "s1abX" and this order won.
+    assertEquals("ab", result.chains().get(1).edges().get(1).factId(),
+        result.toString());
+    assertEquals("a", result.entrypoints().get(0).edges().get(1).factId(),
+        result.toString());
+  }
+
   /** E7: unterminated branches are diagnostics — never deduped, never dropped. */
   @Test
   void unterminatedBranchesDoNotAffectEntrypoints() {

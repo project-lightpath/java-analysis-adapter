@@ -54,17 +54,29 @@ E3 cell pinned the misread order as if intended.
   QueryTest + 2/2 sootup cells green; S17 golden unchanged (verified
   empirically — single chain per result), as the plan predicted.
 - **Floor**: 934 → 936 (E11 + E12; E3 is an edit).
+- **REVIEW_103_2 (CodeRabbit round 1)**: E13 added — a TRUE
+  concatenation alias (["s1","a","bX"] and ["s1","ab","X"] both
+  concatenate to "s1abX") with construction order OPPOSING tuple
+  order (follow() walks the descriptor-matching "ab" before the
+  signature-less "a"), so the bare-concat comparator's stable-sort
+  tie resolves to the wrong order. Green at head; red under the
+  bare-concat mutation (receipt (a), re-scoped: E3 AND E13) and under
+  the sort-dropped mutation (receipt (c), re-scoped: E12 AND E13).
+  Floor 936 → 937.
 
 ## Mutation receipts (executed, each red under exactly its own mutation)
 
 - (a) separator removed (bare concat restored) ⇒ E3 red (flips back
-  to `s10` first).
+  to `s10` first); re-scoped in REVIEW_103_2: E13 red too (the
+  "s1abX" alias tie resolves to construction order, the wrong
+  winner).
 - (b) separator replaced by `'-'` (a character that CAN appear in
   factIds) ⇒ E11 red (`"a-!q"` vs `"a#z-c2"` decides at
   `'-'` 0x2D > `'#'` 0x23 — the wrong winner).
 - (c) `Walk.chains()` sort dropped (construction order leaks) ⇒ E12
   red ONLY — E3, E11, E2 verified green under the same mutation
-  (scoped exactly as the plan predicted).
+  (scoped exactly as the plan predicted); re-scoped in REVIEW_103_2:
+  E13 red too (same mutation, construction order wins the alias).
 - (d) selector tie-break inverted to last-wins ⇒ E3 and E12 red;
   E2 stays green (the definite preference fires before the emission
   tie).
