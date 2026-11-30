@@ -27,17 +27,25 @@ Test floor on main: **969** executions (`make adapter-test`).
   units to those maps would contaminate the default fact set — the exact
   #68 bug class.
 - **The textual read layer** (`SourceMetadataScannerTextLayer07.read`)
-  derives `packageName` + top-level `typeName` (FQCN) per file; it throws
+  derives `packageName` + ONE top-level `typeName` (FQCN) per file — the
+  FIRST `class|interface|record|enum` match; secondary top-level types in
+  the same file are invisible to it. It throws
   `IllegalStateException` for a file with no top-level type;
   `files()` excludes `package-info.java`/`module-info.java`.
+- **Fact identity spellings**: provider facts spell caller/callee as
+  `MethodSymbol.displayName()` = `owner#name` where Soot owners use
+  `$`-nested binary spellings; framework facts add dialect-prefixed
+  identities (`spring:injection:owner#member`); reflection targets also
+  appear in evidence ATTRIBUTES (`javacSymbol`), not only caller/callee.
 - **Consumer side for the CVE answer**: `JavaAnalysisAdapter.analyze`
   produces `SemanticCallFacts` (provider + framework facts, including
   #84's `framework_entrypoint` roots). No advisory query surface exists
-  anywhere in main sources today (`rg Advisory|advisory` finds only
-  comments referencing #71).
-- **Parallel work**: #87/#88 (ServiceLoader precision) touch scanner
-  layers. This plan does NOT touch ServiceLoader resolution, descriptor
-  scanning, or `ServiceLoaderDescriptorScanner.isUnique`.
+  anywhere in main sources today.
+- **Parallel work**: #87/#88 (ServiceLoader precision) touch
+  ServiceLoader-layer files. This plan does NOT touch ServiceLoader
+  resolution, descriptor scanning, or `ServiceLoaderDescriptorScanner.isUnique`,
+  and deliberately does NOT modify `ServiceLoaderDescriptorProvenance`
+  (shared-file contention with the parallel session; see Label encoding).
 
 ## Design decision (acceptance a): scanner-level advisory lookup; the javac index stays included-only
 
@@ -56,8 +64,9 @@ Rationale:
    precision.** "Is `demo.VulnerableClient` declared anywhere, and in what
    scope?" is answered exactly by the textual layer's
    package + top-level-type derivation — the same recognition envelope the
-   default scan already accepts (its limits are the documented bounded-
-   contract residual, not a new one).
+   default scan already accepts (its limits, including the
+   first-top-level-type-only rule, are the documented bounded-contract
+   residual, not a new one).
 3. **One code path for all roots.** Consulting the index for included
    roots and the walk for excluded roots would give two answer shapes for
    one query surface. A single walk over all declared roots gives one
@@ -74,80 +83,127 @@ New public class `AdvisoryTypeLookup` (+ nested public records), one file:
   the declared-root walk is lazy and cached per instance.
 - `Optional<AdvisoryTypeAnswer> resolve(String canonicalOrBinaryName)` —
   resolves the named type wherever it is declared under ANY declared root.
-  A binary name with `$` resolves to the enclosing top-level declaration
-  (the answer records `nestedTypeName` when the query named a nested type).
+  BOTH nested spellings map to the enclosing top-level declaration:
+  binary `demo.Outer$Inner` and canonical dotted `demo.Outer.Inner`
+  resolve to `demo.Outer` with `nestedTypeName=Inner`. **Duplicate
+  declarations are never collapsed**: when the same FQCN is declared in
+  more than one root (the test-stub-override pattern), the answer carries
+  EVERY declaration site with its own label — the consumer sees
+  "declared in production AND test" rather than one silently-chosen site.
 - `AdvisoryTypeAnswer` record: `requestedName`, `typeName` (top-level
-  FQCN actually declared), `nestedTypeName` (nullable), `displayPath`,
-  `sourceRootDeclaredPath`, `sourceRootGenerated`, `scopeLabel`
-  (**non-null, compact-constructor-enforced** — the non-strippable
-  constraint), and `admittedToDefaultFacts()` derived method (true only
-  when the governing root is included AND in the analysis scope — mirrors
-  `includesSourceFile` for the same most-specific-root rule).
+  FQCN actually declared), `nestedTypeName` (nullable), and
+  `sites: List<DeclarationSite>`. **`DeclarationSite`** record:
+  `displayPath`, `sourceRootDeclaredPath`, `sourceRootGenerated`,
+  `scopeLabel` (**non-null, compact-constructor-enforced — the
+  non-strippable constraint, per site**), and
+  `admittedToDefaultFacts()` derived method (true only when the site's
+  governing root is included AND in the analysis scope — mirrors
+  `includesSourceFile`'s most-specific-root rule). `resolve` returns a
+  present answer only when at least one site exists; sites are ordered
+  by the governing root's specificity order, then display path
+  (deterministic).
 - `List<String> unparsedDeclaredFiles()` — declared-root `.java` files the
   read layer could not parse (no top-level type). Advisory-local
   visibility only: **never** routed to `scan.diagnostics()` (that would
   block DEFINITE promotion scan-globally — the isUnique blast radius).
-- `AdvisoryReachability reachability(AdvisoryTypeAnswer, SemanticCallFacts)`:
-  the CVE-shaped join — reports whether any emitted fact (provider or
-  framework, any certainty) mentions the resolved type
-  (`caller`/`callee` `Type#member` identity match on the top-level type,
-  exact segment boundary). Record: `mentionedByFacts` (bool), `basis`
-  (which fact ids), and the answer's `scopeLabel` carried along, so the
-  consumer's "found, test-scope, not reachable from production" is one
-  object.
+- `List<String> missingDeclaredRoots()` — declared roots whose directory
+  is unavailable at advisory-walk time (the javac index's
+  `missing_source_root` analog, advisory-local; `files()`'s silent
+  `continue` is NOT copied — AGENTS forbids silent skips).
+- `AdvisoryReachability namedByFacts(AdvisoryTypeAnswer, SemanticCallFacts)`:
+  the CVE-shaped join. Semantics (precise): the resolved type is NAMED by
+  the fact set when any emitted fact (provider or framework, any
+  certainty) references it through
+  (a) `caller` or `callee` — owner segment taken before `#`, dialect
+  prefixes (`xxx:yyy:`) stripped, then compared for equality against the
+  resolved spellings — or
+  (b) any evidence attribute VALUE compared for exact equality against
+  the resolved spellings.
+  The resolved spellings of one answer are: the top-level FQCN
+  (`demo.Outer`), and when `nestedTypeName` is set, its binary
+  (`demo.Outer$Inner`) and canonical dotted (`demo.Outer.Inner`) forms.
+  Record: `namedByFacts` (bool), `basis` (the naming fact ids, empty when
+  false), and the answer's `scopeLabel` per site carried along. The
+  conservative direction is documented: NAMED is an over-approximation of
+  reachability (a mention is not an edge); NOT named is the strong claim
+  the CVE consumer relies on ("no captured fact references this type"),
+  and the normalization above is what makes it sound. Free-text fields
+  (limitation strings, messages) are NOT joined — documented residual.
 
 Walker rules (mirror `files()` exactly, minus the scope filter):
 `.java` regular files, skip `package-info.java`/`module-info.java`, walk
-every declared root in `rootsBySpecificity(declaredRootsBySpecificity)`
-order, `putIfAbsent` most-specific-first, absolute-normalized keys. The
-governing root for label/admission is the FIRST declared root containing
-the file (most-specific), reusing `#69`'s label format
-`<scope>/<included|excluded>`. Per-file read failures are caught and
-recorded in `unparsedDeclaredFiles()`, never thrown.
+every declared root in `declaredRootsBySpecificity()` order,
+`putIfAbsent` most-specific-first, absolute-normalized keys. The
+governing root for a site's label and admission is the FIRST declared
+root containing the file (most-specific, LEXICAL containment — the same
+rule `includesSourceFile` uses, so label and admission can never
+disagree within one site). A declared root that is not a directory is
+recorded in `missingDeclaredRoots()` and not walked. Per-file read
+failures are caught and recorded in `unparsedDeclaredFiles()`, never
+thrown. Files under NO declared root are invisible to the advisory walk
+by construction (only declared roots are walked; the fail-open branch of
+`includesSourceFile` never applies).
+
+**Label encoding** (decision): `<scope>/<included|excluded>` of the
+lexical governing root, encoded locally in `AdvisoryTypeLookup`
+(deliberately NOT a call into `ServiceLoaderDescriptorProvenance`, to
+avoid file contention with the parallel #87/#88 session). A consistency
+test pins agreement with `rootScopeLabel` on shared root shapes so the
+two encoders cannot drift silently. Divergence from #69's real-path
+containment is a documented residual (below).
 
 Non-strippability: `scopeLabel` is a required record component validated
-non-null in the compact constructor; `AdvisoryTypeAnswer` and
-`AdvisoryReachability` are distinct types accepted by NO fact constructor
-(downstream joins cannot convert an advisory answer into a
-`SemanticCallFacts.Fact` without new code, which review gates). Pinned by
-test: the E2E asserts the answer object never appears in the fact set and
-the default scan output is byte-identical with and without a prior
-advisory lookup (including `diagnostics()`).
+non-null in `DeclarationSite`'s compact constructor; `AdvisoryTypeAnswer`,
+`DeclarationSite`, and `AdvisoryReachability` are distinct types accepted
+by NO fact constructor — the type system makes the non-conversion
+compile-time impossible, which the plan records instead of asserting it
+in the E2E (a runtime "answer not in fact set" check would be vacuous).
+The REAL behavioral pins are: (i) the default scan output is identical
+with and without a prior advisory lookup — same facts, same
+`diagnostics()`; (ii) the label is present on every site of every answer.
 
 ## Test matrix (new class `AdvisoryTypeLookupTest`; E2E cell in it)
 
-Derived from the #68/#69 root-scope equivalence classes:
-
 | # | Cell | Expected |
 |---|------|----------|
-| A1 | type declared only in an included TEST-scope root, analysisScope=PRODUCTION (the CVE shape) | resolved, `test/included`, `admittedToDefaultFacts()=false` |
-| A2 | type in nested EXCLUDED generated root under an included production root | resolved, label from the nested root (`production/excluded`), not admitted |
+| A1 | type declared only in an included TEST-scope root, analysisScope=PRODUCTION (the CVE shape) | resolved, one site `test/included`, `admittedToDefaultFacts()=false` |
+| A2 | type in nested EXCLUDED generated root under an included production root | resolved, one site labeled from the nested root (`production/excluded`), not admitted |
 | A3 | type in nested included TEST root under included production root | resolved, `test/included`, not admitted (most-specific governs) |
-| A4 | type in included production root | resolved, `production/included`, admitted; consistency: same file set as default scanner `files()` for that root |
+| A4 | type in included production root | resolved, `production/included`, admitted; consistency: the site's file is in the default scanner `files()` set |
 | A5 | query misses (no such type anywhere) | empty Optional |
-| A6 | binary nested name `demo.Outer$Inner` | resolved to `demo.Outer` with `nestedTypeName=Inner` |
-| A7 | same simple type name in a production root AND a test root | resolve returns the most-specific-root answer for the queried FQCN; both queries distinguishable by FQCN |
+| A6 | nested spellings: `demo.Outer$Inner` AND `demo.Outer.Inner` | both resolve to `demo.Outer` with `nestedTypeName=Inner` |
+| A7 | SAME FQCN declared in a production root AND a test root (duplicate declaration) | ONE answer, TWO sites: `production/included` (admitted) and `test/included` (not admitted) — never collapsed |
 | A8 | declared root contains an unparsable `.java` (no top-level type) | lookup does not throw; file listed in `unparsedDeclaredFiles()`; other types still resolve |
-| A9 | `scopeLabel` non-null on every answer (compact-constructor contract) | implicit; A1–A4 pin the values |
-| E1 | CVE-shaped E2E: production app (main-method entrypoint + a call edge) + test-only `demo.VulnerableClient`; full `JavaAnalysisAdapter.analyze` | (i) advisory resolve = found, test-scope; (ii) reachability join = not mentioned by any fact, scope label carried; (iii) NO fact (caller, callee, evidence path) references `VulnerableClient`; (iv) `diagnostics()` identical to a scan without any advisory lookup; (v) javac index `type("demo.VulnerableClient")` stays empty (#68 pin at the advisory seam) |
+| A9 | label present and well-formed on every site of every answer (compact-constructor contract; null label impossible) | implicit; A1–A4, A7 pin the values |
+| A10 | secondary package-private top-level type in the same file as the first | not resolved — pins the read-layer envelope (documented residual, not a defect) |
+| A11 | declared root directory missing | recorded in `missingDeclaredRoots()`; other roots still walked; no exception |
+| A12 | label-encoder consistency with `ServiceLoaderDescriptorProvenance.rootScopeLabel` on the same root shapes | identical strings |
+| A13 | symlinked declared root (lexical alias) | the site's label and `admittedToDefaultFacts()` derive from the SAME lexical governing root — internally consistent (documented #69 divergence) |
+| E1 | CVE-shaped E2E: production app (main-method entrypoint + a call edge) + test-only `demo.VulnerableClient`; full `JavaAnalysisAdapter.analyze` | (i) advisory resolve = found, one site, test-scope label, not admitted; (ii) `namedByFacts` = false, basis empty; (iii) NO fact (caller, callee, evidence attribute value) references the type; (iv) `diagnostics()` and the full fact set identical to a scan run without any prior advisory lookup |
+| E2 | mention-join soundness: a production fact whose callee owner uses a `$`-nested or dialect-prefixed spelling of the resolved type | `namedByFacts` = true with that fact's id in `basis` (normalization pinned) |
 
 Pairwise interactions: A2×A4 (excluded nested under admitted parent),
-A1×E1 (out-of-scope top-level root × full scan), A6×A1 (binary name ×
-test scope).
+A1×E1 (out-of-scope top-level root × full scan), A6×A1 (nested spelling ×
+test scope), A7×E1 (duplicate declaration × the no-collapse contract).
 
 ## TDD items
 
-1. **RED_71** — all cells A1–A9 + E1 in `AdvisoryTypeLookupTest`, plus a
-   compile stub `AdvisoryTypeLookup` (behavior-neutral: `resolve` returns
-   empty, documented in the commit message).
+1. **RED_71** — all cells A1–A13 + E1 + E2 in `AdvisoryTypeLookupTest`,
+   plus a compile stub `AdvisoryTypeLookup` (behavior-neutral: `resolve`
+   returns empty, `unparsedDeclaredFiles`/`missingDeclaredRoots` return
+   empty, `namedByFacts` returns false — documented in the commit message;
+   A5/A10 pass vacuously against the stub, noted there too).
 2. **GREEN_71** — minimal implementation: the declared-root walker, the
-   answer/reachability records, the label join.
-3. **EVIDENCE_71** — gates receipt, mutation checks (label stripped →
-   A1/A9 fail; scope filter restored in walker → A1/A2/E1 fail; fact-mention
-   join inverted → E1 fails), RESOLUTION-71.md, Makefile floor raise.
+   answer/site/reachability records, the label encoder, the mention join.
+3. **EVIDENCE_71** — gates receipt, mutation checks (strip a site's label
+   → A9 constructor/A1 fail; restore the scope filter in the walker →
+   A1/A2/E1 fail; collapse duplicate sites → A7 fails; drop the
+   normalization step → E2 fails; invert the join → E1(ii) fails),
+   RESOLUTION-71.md, Makefile floor raise.
 
 Zero edits to existing tests. No changes to ServiceLoader resolution,
-descriptor scanning, the javac index unit set, or `includesSourceFile`.
+descriptor scanning, `ServiceLoaderDescriptorProvenance`, the javac index
+unit set, or `includesSourceFile`.
 
 ## Gates (after every item)
 
@@ -159,22 +215,32 @@ descriptor scanning, the javac index unit set, or `includesSourceFile`.
 ## Residuals (documented, follow-up candidates)
 
 - Textual recognition envelope: a type the read layer cannot parse is
-  invisible to the advisory path (visible via `unparsedDeclaredFiles()`);
+  invisible to the advisory path (visible via `unparsedDeclaredFiles()`).
+  **Secondary top-level types in a file are invisible** — `read()`
+  derives only the FIRST top-level type (A10 pins this knowingly); a
+  CVE-named package-private secondary class is a plausible miss.
   javac-precision advisory index is the follow-up if a consumer needs it.
 - Nested-type identity is enclosing-top-level only (no per-nested member
   resolution) — matches the query granularity of CVE name matching.
+- The mention join covers fact identity fields and exact evidence
+  attribute values only; mentions embedded in free text (limitation
+  strings) are not joined.
+- Label containment is LEXICAL (mirrors `includesSourceFile`, guaranteeing
+  label/admission consistency within a site), while #69's
+  `rootScopeLabel` uses real-path containment — a symlinked alias can
+  label differently across the two lanes (A13 pins internal consistency);
+  unifying on real paths is a follow-up if a consumer needs it.
 - The demo repo's Lightwell fixture has no test roots today; wiring the
   advisory path into the published demo consumer is follow-up work once
   this lands.
 
 ## Confidence
 
-**0.80.** The seam is well-precedented (#68 walker, #69 label,
+**0.84.** The seam is well-precedented (#68 walker, #69 label,
 #62/#76 visibility-only channels), the design decision is strongly
-constrained by the non-contamination requirement, and no existing surface
-changes. Deductions: the E2E "no production reachability" join semantics
-(fact-mention vs. true graph reachability from entrypoints) needs
-adversarial pressure in plan review; possible review findings on the
-real-path vs lexical containment choice for the label (we reuse #69's
-real-path rule but the walk itself is lexical — a symlinked test root
-could walk files whose real path lies elsewhere).
+constrained by the non-contamination requirement, round-1 adversarial
+review closed the duplicate-declaration and mention-join soundness gaps
+in the plan, and no existing surface changes. Deductions: the mention
+join's evidence-attribute sweep depends on attribute-value shapes that
+future fact families may extend (documented, E2 pins the current set);
+symlink labeling divergence from #69 is accepted, not unified.
