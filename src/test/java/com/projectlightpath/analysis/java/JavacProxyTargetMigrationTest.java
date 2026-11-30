@@ -536,9 +536,19 @@ class JavacProxyTargetMigrationTest {
                 != SemanticCallFacts.Certainty.DEFINITE),
         "flag-on: the sibling overload keeps the no-row answer");
     // The descriptorless composition: both overloads match the row,
-    // the ambiguity guard downgrades.
+    // the ambiguity guard downgrades. (CR-2: the flag-off twin — the
+    // descriptorless row is a textual vacuum, so the potential facts
+    // keep the no-row answer.)
     AnalysisContext descriptorless = springContext(sourceRoot, List.of(
         row("a18b", null, "demo.Outer$Inner", "tick", null)));
+    System.setProperty(FLAG, "false");
+    SemanticCallFacts descriptorlessOff = analyze(descriptorless);
+    assertTrue(proxies(descriptorlessOff, "demo.Outer#tick").stream()
+            .allMatch(fact -> fact.certainty()
+                == SemanticCallFacts.Certainty.POSSIBLE),
+        "flag-off twin: the descriptorless row is a textual vacuum — "
+            + "the potential facts keep the no-row answer: "
+            + descriptorlessOff.frameworkFacts());
     System.setProperty(FLAG, "true");
     SemanticCallFacts ambiguous = analyze(descriptorless);
     assertTrue(proxies(ambiguous, "demo.Outer#tick").stream()
