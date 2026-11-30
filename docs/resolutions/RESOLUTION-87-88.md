@@ -101,13 +101,17 @@ lookup) so the reader's GodClass weight stays at its baselined level.
 
 ## Cells
 
-- `ServiceLoaderProviderEligibilityTest` (22): the E1-E13/E18/E21 rule
+- `ServiceLoaderProviderEligibilityTest` (23): the E1-E13/E18/E21 rule
   matrix (JLS 8.8.9 / 8.9.2 / 8.10.4.2 / 8.10.3 / 13.1), the LOCAL/ANONYMOUS
   unprovability, the dependency arm (jar E14, own-entry InnerClasses E22,
-  absent E15, corrupt E16, flag-off classfile basis E17), and the
-  source-arm integration cell.
-- `ServiceLoaderDerivedChainTest` (26): D1-D25 plus D26 (cast initializer)
-  and the masked-literal guard.
+  absent E15, corrupt E16, unreadable-entry E16b, flag-off classfile basis
+  E17), and the source-arm integration cell.
+- `ServiceLoaderDerivedChainTest` (29): D1-D25, D26 (cast initializer),
+  D27 (method-reference sibling), D28/D28b (generic head spellings — the
+  positive direction pinned; the tightened regex's negative direction is
+  defense-in-depth not constructible in valid Java, an accepted-unpinned
+  disposition per implementation-review round 2), and the masked-literal
+  guard.
 - `JavaAnalysisAdapterTest` (7 e2e): W1 (eligible keeps DEFINITE with
   evidence), W2 (private ctor downgrades with evidence + appended
   limitation), W3 (absent keeps DEFINITE with absence evidence), E7/E9
@@ -155,9 +159,9 @@ ServiceLoader provably cannot instantiate — the fixture's provider became
 
 ## Gates
 
-`make adapter-test` **1026 executions** (default=903, large=1, sootup=122;
-main's floor 969 + 57 new cells; Makefile literal raised 969 → 1026, the
-last two from the implementation-review round-1 cells), zero failures; `make java-lint` PASS (zero new findings after the restructure —
+`make adapter-test` **1028 executions** (default=905, large=1, sootup=122;
+main's floor 969 + 59 new cells; Makefile literal raised 969 → 1028, the
+last four from the implementation-review cells), zero failures; `make java-lint` PASS (zero new findings after the restructure —
 the GodClass/complexity/unused-method findings were fixed in code, not
 baselined; `ElementReader`'s weight restored to its baselined level with a
 branch-free `memberAccess`); `make evidence-validate` pass.
@@ -208,7 +212,14 @@ branch-free `memberAccess`); `make evidence-validate` pass.
   documented (the implementation widens `parameterReassigned`/`receiverName`
   — the members the derived chain actually calls — not the plan §4 names;
   recorded here as the documentation-only divergence). Full gates re-run
-  green at the amended head (1026 executions; floor 1024 → 1026).
+  green at the amended head (1026 executions; floor 1024 → 1026). Round 2
+(closure round, 0 HIGH / 1 MINOR / 2 NIT): all six round-1 fixes verified
+incorporated; the three pinning gaps addressed in REVIEW_87_88_2 — D28/D28b
+pin the generic head spelling (positive direction; the negative direction
+is an accepted-unpinned defense-in-depth disposition), the W2 assertion now
+pins the exact composed limitation string including the "; additionally, "
+separator, and this record's cell counts corrected. Floor 1026 → 1028.
+Loop closed.
 
 Confidence score: **0.87** — every rule is runtime- or JLS-grounded with
 probes, ten mutation receipts hold, the full suite shows exactly the new

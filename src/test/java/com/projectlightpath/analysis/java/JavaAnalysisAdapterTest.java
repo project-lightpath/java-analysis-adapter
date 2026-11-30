@@ -1859,6 +1859,9 @@ class JavaAnalysisAdapterTest {
     assertEquals("no_accessible_noarg_ctor",
         resolution.attributes().get("providerEligibilityReason"));
     assertTrue(fact.limitation().contains("cannot be instantiated"), fact.limitation());
+    assertTrue(fact.limitation().contains("; additionally, ServiceLoader provider"
+        + " demo.DefaultProvider cannot be instantiated by ServiceLoader"
+        + " (no_accessible_noarg_ctor)."), fact.limitation());
   }
 
   /** W3: a provider absent from the analyzed model keeps DEFINITE (evidence only). */

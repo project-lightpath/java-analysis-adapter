@@ -453,6 +453,43 @@ class ServiceLoaderDerivedChainTest {
   }
 
   @Test
+  void d28GenericTypeSpellingCorrelates() {
+    String source = """
+        import java.util.List;
+        import java.util.ServiceLoader;
+        class Bridge {
+          void audit() {
+            List<Provider> p = java.util.ServiceLoader
+                .stream(ServiceLoader.load(Provider.class), false).toList();
+            p.clear();
+          }
+        }
+        """;
+    // A generic TYPE spelling is not the direct-chain shape; the derived
+    // path must abstain (the local holds a List, not the provider). The
+    // positive generic direction is pinned by d28b.
+    ServiceLoaderCallSite site = siteAt(source, "ServiceLoader.load(Provider.class)");
+    assertFalse(ServiceLoaderDerivedChain.invokeIsBoundThroughLocal(
+        source, site, "clear", 5, "p"));
+  }
+
+  @Test
+  void d28bGenericTypeLocalThroughDirectChainCorrelates() {
+    String source = """
+        import java.util.ServiceLoader;
+        class Bridge {
+          void audit() {
+            Provider<String> p = ServiceLoader.load(Provider.class).findFirst().orElseThrow();
+            p.record();
+          }
+        }
+        """;
+    ServiceLoaderCallSite site = siteAt(source, "ServiceLoader.load(Provider.class)");
+    assertTrue(ServiceLoaderDerivedChain.invokeIsBoundThroughLocal(
+        source, site, "record", 5, "p"));
+  }
+
+  @Test
   void stringLiteralDelimitersDoNotLeakIntoTheScans() {
     String source = """
         import java.util.ServiceLoader;
