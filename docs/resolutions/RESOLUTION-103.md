@@ -17,6 +17,12 @@ with unambiguous id boundaries. NUL cannot appear in a factId; if it
 ever did, the order degrades to the old concatenation behavior, never
 to non-determinism.
 
+Consumer-visible effect (implementation-review NIT 1): the `chains`
+JSON array now follows the documented tuple order, so same-root prefix
+fixtures flip (the `s10` chain → the `s1` chain first). The golden is
+unaffected (one chain per symbol); `entrypoints()` selection is
+unchanged and deterministic.
+
 The defect it fixes: bare concatenation compares across id boundaries
 (`[s1,e1]` vs `[s10,e1]` decided on `'e'` vs `'0'`, second-id
 characters, emitting `s10` first) and can alias (`["a","bc"]` vs

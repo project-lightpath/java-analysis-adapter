@@ -1061,6 +1061,11 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
     assertEquals(1, result.entrypoints().size(), result.toString());
     assertEquals("a", result.chains().get(0).edges().get(1).factId(),
         result.toString());
+    // The construction order (follow() walks the descriptor-matching
+    // "z" before the signature-less "a") is the SECOND chain — the
+    // sorted tuple order must win over it.
+    assertEquals("z", result.chains().get(1).edges().get(1).factId(),
+        result.toString());
     assertEquals("a", result.entrypoints().get(0).edges().get(1).factId(),
         result.toString());
   }
