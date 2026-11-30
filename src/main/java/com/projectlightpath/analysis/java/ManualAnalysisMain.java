@@ -23,6 +23,19 @@ public final class ManualAnalysisMain {
           facts.providerFacts().size(),
           facts.frameworkFacts().size(),
           outputPath);
+      String attestationPath = options.get("attestation");
+      if (attestationPath != null && !attestationPath.isBlank()) {
+        // The manifest triggers the attestation analysis over the same scan.
+        String attestationOutput = required(options, "attestation-output");
+        AttestationManifest manifest = AttestationManifest.load(Path.of(attestationPath));
+        AttestationReverseChainJsonWriter.write(
+            AttestationManifestAnalysis.analyze(facts, manifest),
+            Path.of(attestationOutput));
+        System.err.printf(
+            "attestation analysis passed: symbols=%d output=%s%n",
+            manifest.symbols().size(),
+            attestationOutput);
+      }
     } catch (IOException | IllegalArgumentException error) {
       System.err.println("manual Java analysis failed: " + error.getMessage());
       System.exit(1);

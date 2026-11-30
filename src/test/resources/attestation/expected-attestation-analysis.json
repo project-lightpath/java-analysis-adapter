@@ -1,0 +1,119 @@
+{
+  "schemaVersion" : "0.1.0",
+  "artifact" : "AttestationAnalysis",
+  "results" : [ {
+    "schemaVersion" : "0.1.0",
+    "artifact" : "AttestationReverseChain",
+    "attestation" : {
+      "className" : "demo.AccountController",
+      "methodName" : "create",
+      "displayName" : "demo.AccountController#create"
+    },
+    "mappingStatus" : "matched",
+    "detail" : "",
+    "chains" : [ {
+      "edges" : [ ],
+      "allEdgesDefinite" : true,
+      "definite" : false,
+      "root" : {
+        "factId" : "spring-boot-route-demo-accountcontroller-create-get-accounts-29b741f5ce9bfb19",
+        "caller" : "external HTTP GET /accounts",
+        "certainty" : "possible",
+        "relationshipType" : "framework_entrypoint",
+        "descriptorStatus" : "confirmed"
+      }
+    } ],
+    "unterminated" : [ ]
+  }, {
+    "schemaVersion" : "0.1.0",
+    "artifact" : "AttestationReverseChain",
+    "attestation" : {
+      "className" : "org.springframework.data.jpa.repository.support.SimpleJpaRepository",
+      "methodName" : "save",
+      "descriptor" : "(Ljava/lang/Object;)Ljava/lang/Object;",
+      "displayName" : "org.springframework.data.jpa.repository.support.SimpleJpaRepository#save"
+    },
+    "mappingStatus" : "matched",
+    "detail" : "",
+    "chains" : [ {
+      "edges" : [ {
+        "factId" : "spring-data-delegation-demo-accountrepository-save-bac23b7d5b69a988",
+        "factSet" : "framework",
+        "relationshipType" : "delegated_implementation",
+        "caller" : "demo.AccountRepository#save",
+        "callee" : "org.springframework.data.jpa.repository.support.SimpleJpaRepository#save",
+        "certainty" : "definite",
+        "descriptorStatus" : "unconfirmed"
+      }, {
+        "factId" : "sootup-declared-f8f1b1eb",
+        "factSet" : "provider",
+        "relationshipType" : "declared_invokes",
+        "caller" : "demo.AccountService#create",
+        "callee" : "demo.AccountRepository#save",
+        "certainty" : "possible",
+        "calleeSignature" : "(Ljava/lang/Object;)Ljava/lang/Object;",
+        "descriptorStatus" : "unconfirmed"
+      }, {
+        "factId" : "sootup-call-e828708e",
+        "factSet" : "provider",
+        "relationshipType" : "invokes",
+        "caller" : "demo.AccountController#create",
+        "callee" : "demo.AccountService#create",
+        "certainty" : "definite",
+        "calleeSignature" : "(Ldemo/Account;)Ldemo/Account;",
+        "descriptorStatus" : "confirmed"
+      } ],
+      "allEdgesDefinite" : false,
+      "definite" : false,
+      "root" : {
+        "factId" : "spring-boot-route-demo-accountcontroller-create-get-accounts-29b741f5ce9bfb19",
+        "caller" : "external HTTP GET /accounts",
+        "certainty" : "possible",
+        "relationshipType" : "framework_entrypoint",
+        "descriptorStatus" : "unconfirmed"
+      }
+    } ],
+    "unterminated" : [ {
+      "edges" : [ {
+        "factId" : "spring-data-delegation-demo-accountrepository-save-bac23b7d5b69a988",
+        "factSet" : "framework",
+        "relationshipType" : "delegated_implementation",
+        "caller" : "demo.AccountRepository#save",
+        "callee" : "org.springframework.data.jpa.repository.support.SimpleJpaRepository#save",
+        "certainty" : "definite",
+        "descriptorStatus" : "unconfirmed"
+      }, {
+        "factId" : "sootup-declared-a12eb38d",
+        "factSet" : "provider",
+        "relationshipType" : "declared_invokes",
+        "caller" : "demo.OtherService#touch",
+        "callee" : "demo.AccountRepository#save",
+        "certainty" : "possible",
+        "calleeSignature" : "(Ljava/lang/Object;)Ljava/lang/Object;",
+        "descriptorStatus" : "unconfirmed"
+      } ],
+      "reason" : "no_entrypoint_reached",
+      "detail" : ""
+    }, {
+      "edges" : [ {
+        "factId" : "spring-data-delegation-demo-accountrepository-save-bac23b7d5b69a988",
+        "factSet" : "framework",
+        "relationshipType" : "delegated_implementation",
+        "caller" : "demo.AccountRepository#save",
+        "callee" : "org.springframework.data.jpa.repository.support.SimpleJpaRepository#save",
+        "certainty" : "definite",
+        "descriptorStatus" : "unconfirmed"
+      }, {
+        "factId" : "spring-data-generated-demo-accountrepository-save-7b28c51bca606659",
+        "factSet" : "framework",
+        "relationshipType" : "generated_implementation",
+        "caller" : "spring-data-proxy:demo.AccountRepository",
+        "callee" : "demo.AccountRepository#save",
+        "certainty" : "possible",
+        "descriptorStatus" : "unconfirmed"
+      } ],
+      "reason" : "no_entrypoint_reached",
+      "detail" : ""
+    } ]
+  } ]
+}

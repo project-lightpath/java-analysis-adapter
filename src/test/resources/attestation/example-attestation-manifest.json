@@ -1,0 +1,18 @@
+{
+  "schemaVersion" : "0.1.0",
+  "artifact" : "AttestationManifest",
+  "note" : "Adapter-owned dialect, RFE R1-shaped. Subject binding, signing, and coverageStatus are producer-side and intentionally absent; when the RFE's Java profile is approved, the alignment surface is the manifest loader alone.",
+  "symbols" : [ {
+    "kind" : "method",
+    "className" : "org.springframework.data.jpa.repository.support.SimpleJpaRepository",
+    "methodName" : "save",
+    "descriptor" : "(Ljava/lang/Object;)Ljava/lang/Object;",
+    "language" : "java",
+    "relationship" : "directly_affected_public_api"
+  }, {
+    "kind" : "method",
+    "className" : "demo.AccountController",
+    "methodName" : "create",
+    "relationship" : "public_entry_point"
+  } ]
+}
