@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 /** Manual command-line entry point for the VPE-to-Java adapter handoff. */
 public final class ManualAnalysisMain {
@@ -42,7 +43,14 @@ public final class ManualAnalysisMain {
     }
   }
 
-  private static Map<String, String> options(String[] args) {
+  /**
+   * Parses {@code --name=value} arguments; rejects unknown names with
+   * the valid list (#97) — a typo'd or version-mismatched flag must
+   * fail loudly, never look like success.
+   */
+  static Map<String, String> options(String[] args) {
+    Set<String> known = Set.of(
+        "context", "output", "attestation", "attestation-output");
     Map<String, String> result = new HashMap<>();
     for (String argument : args) {
       if (!argument.startsWith("--") || !argument.contains("=")) {
@@ -53,6 +61,11 @@ public final class ManualAnalysisMain {
       String value = argument.substring(separator + 1).trim();
       if (name.isEmpty() || value.isEmpty()) {
         throw new IllegalArgumentException("argument name and value must not be empty");
+      }
+      if (!known.contains(name)) {
+        throw new IllegalArgumentException("unknown argument " + argument
+            + " (valid arguments: " + String.join(", ",
+                known.stream().sorted().map(opt -> "--" + opt).toList()) + ")");
       }
       result.put(name, value);
     }

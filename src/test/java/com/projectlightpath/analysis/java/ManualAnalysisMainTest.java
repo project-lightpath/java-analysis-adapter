@@ -1,0 +1,49 @@
+package com.projectlightpath.analysis.java;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Issue #97: the manual CLI must reject unknown options — a typo'd or
+ * version-mismatched flag silently looking like success is the
+ * "incomplete scan must be visible" defect class in CLI form
+ * (probe-verified: a pre-#83 checkout printed "manual Java analysis
+ * passed" while silently dropping --attestation).
+ */
+class ManualAnalysisMainTest {
+
+  @Test
+  void unknownOptionsAreRejectedWithTheValidList() {
+    IllegalArgumentException error = assertThrows(
+        IllegalArgumentException.class,
+        () -> ManualAnalysisMain.options(new String[] {"--attestion=x.json"}));
+    assertTrue(error.getMessage().contains("--attestion=x.json"),
+        "the message names the rejected option: " + error.getMessage());
+    assertTrue(error.getMessage().contains("attestation"),
+        "the message lists the valid options: " + error.getMessage());
+  }
+
+  @Test
+  void everyKnownOptionIsAccepted() {
+    Map<String, String> options = ManualAnalysisMain.options(new String[] {
+        "--context=c.json", "--output=o.json",
+        "--attestation=a.json", "--attestation-output=r.json"});
+    assertEquals(Map.of(
+        "context", "c.json",
+        "output", "o.json",
+        "attestation", "a.json",
+        "attestation-output", "r.json"), options);
+  }
+
+  @Test
+  void nonOptionArgumentsAreStillRejected() {
+    assertThrows(IllegalArgumentException.class,
+        () -> ManualAnalysisMain.options(new String[] {"context=c.json"}));
+    assertThrows(IllegalArgumentException.class,
+        () -> ManualAnalysisMain.options(new String[] {"--context="}));
+  }
+}
