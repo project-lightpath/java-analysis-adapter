@@ -88,6 +88,12 @@ public final class AttestationReverseChainJsonWriter {
     result.put("chains", chain.chains().stream()
         .map(AttestationReverseChainJsonWriter::chain)
         .toList());
+    // The ADR-0057 presentation contract (#100): the deduped view is
+    // additive — one representative chain per unique entrypoint, the
+    // same serialization as the full chain set.
+    result.put("entrypoints", chain.entrypoints().stream()
+        .map(AttestationReverseChainJsonWriter::chain)
+        .toList());
     result.put("unterminated", chain.unterminated().stream()
         .map(AttestationReverseChainJsonWriter::unterminated)
         .toList());

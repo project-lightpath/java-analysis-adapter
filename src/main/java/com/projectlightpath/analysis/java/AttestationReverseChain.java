@@ -83,12 +83,14 @@ public record AttestationReverseChain(
       String detail) {}
 
   /**
-   * ADR-0057 presentation contract (issue #100, RED stub): the
-   * representative chain per unique entrypoint — one chain per unique
-   * start–end combination, shortest path, no duplicate graphs.
-   * Behavior-neutral compile stub; the selection lands in GREEN_100.
+   * ADR-0057 presentation contract (issue #100): the representative
+   * chain per unique entrypoint — one chain per unique start–end
+   * combination, shortest path, no duplicate graphs. Derived
+   * deterministically from {@link #chains()}: shortest edge count, tie
+   * prefer {@code allEdgesDefinite}, tie first in emission order,
+   * keyed by root factId.
    */
   public List<Chain> entrypoints() {
-    return List.of();
+    return AttestationReverseChainEntrypoints.select(chains);
   }
 }
