@@ -880,9 +880,11 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
   /**
    * E3: tie with every chain containing a possible edge — the first in
    * the deterministic chains() order wins, verbatim (never upgraded).
-   * The fixture's sorted order ("s10..." before "s1...") differs from
-   * the walk construction order ("s1" before "s10"), so this pins the
-   * emission order, not construction order.
+   * #103: the comparator keys the edge-TUPLE order, so the "s1" chain
+   * ("s1\0e1" < "s10\0e1") is first — the bare-concatenation order that
+   * put "s10" first compared across factId boundaries. On this fixture
+   * sorted order equals construction order; the sorted-vs-construction
+   * distinction is pinned by E12.
    */
   @Test
   void fullTieKeepsEmissionOrderVerbatim() {
@@ -902,9 +904,9 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
     assertEquals(2, result.chains().stream()
         .filter(chain -> !chain.allEdgesDefinite()).count(), result.toString());
     assertEquals(1, result.entrypoints().size(), result.toString());
-    // The emission order puts the "s10" chain first ("s10e1" < "s1e1").
+    // The tuple order puts the "s1" chain first ("s1\0e1" < "s10\0e1").
     assertEquals(result.chains().get(0), result.entrypoints().get(0));
-    assertEquals("s10", result.entrypoints().get(0).edges().get(0).factId());
+    assertEquals("s1", result.entrypoints().get(0).edges().get(0).factId());
     assertFalse(result.entrypoints().get(0).allEdgesDefinite());
   }
 
@@ -996,6 +998,71 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
     assertEquals("factB", result.entrypoints().get(1).root().factId());
     assertEquals(2, result.entrypoints().get(0).edges().size());
     assertEquals(2, result.entrypoints().get(1).edges().size());
+  }
+
+  /**
+   * E11 (#103): the comparator keys the edge-TUPLE order, not the bare
+   * concatenation. Edge sets ["a","!q"] and ["a#z","c2"] concatenate to
+   * "a!q"/"a#zc2" (deciding at '!' 0x21 < '#' 0x23 — the same winner as
+   * the tuple order only by accident); the tuple order decides at the
+   * first id ("a" < "a#z"). A '-' separator would decide at
+   * '-' 0x2D > '#' 0x23 and misorder — the receipt-(b) mutation.
+   */
+  @Test
+  void comparatorKeysEdgeTuplesNotBareConcatenation() {
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("a", "demo.A#a", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(I)V"),
+            provider("a#z", "demo.B#b", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(J)V"),
+            provider("!q", "demo.R#r", "demo.A#a", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", null),
+            provider("c2", "demo.R#r", "demo.B#b", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(J)V", null)),
+        List.of(framework("root1", "external HTTP POST /t", "demo.R#r",
+            "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of())));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    assertEquals(2, result.chains().size(), result.toString());
+    assertEquals(1, result.entrypoints().size(), result.toString());
+    assertEquals("a", result.chains().get(0).edges().get(0).factId(),
+        result.toString());
+    assertEquals("a", result.entrypoints().get(0).edges().get(0).factId(),
+        result.toString());
+    assertEquals("!q",
+        result.entrypoints().get(0).edges().get(1).factId(),
+        result.toString());
+  }
+
+  /**
+   * E12 (#103): the chains() SORT, not the walk construction order, is
+   * the contract. follow() walks the descriptor-matching hop "z" before
+   * the signature-less hop "a" regardless of factId, so construction
+   * emits [s1,z] first — the sorted tuple order ("s1\0a" < "s1\0z")
+   * must win. Both hops DEFINITE (signature-less is a descriptor
+   * qualification, not a certainty): a full selection tie.
+   */
+  @Test
+  void sortedTupleOrderBeatsConstructionOrder() {
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("s1", "demo.M#mid", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(I)V"),
+            provider("z", "demo.R#r", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", null),
+            provider("a", "demo.R#r", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, null, null)),
+        List.of(framework("root1", "external HTTP POST /t", "demo.R#r",
+            "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of())));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    assertEquals(2, result.chains().size(), result.toString());
+    assertEquals(1, result.entrypoints().size(), result.toString());
+    assertEquals("a", result.chains().get(0).edges().get(1).factId(),
+        result.toString());
+    assertEquals("a", result.entrypoints().get(0).edges().get(1).factId(),
+        result.toString());
   }
 
   /** E7: unterminated branches are diagnostics — never deduped, never dropped. */
