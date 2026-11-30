@@ -1,0 +1,18 @@
+{
+  "schemaVersion" : "0.1.0",
+  "artifact" : "AttestationManifest",
+  "note" : "Demo manifest: one dependency public symbol (the Spring Data save the CVE-shaped question starts from) and one application entry point.",
+  "symbols" : [ {
+    "kind" : "method",
+    "className" : "org.springframework.data.jpa.repository.support.SimpleJpaRepository",
+    "methodName" : "save",
+    "descriptor" : "(Ljava/lang/Object;)Ljava/lang/Object;",
+    "language" : "java",
+    "relationship" : "directly_affected_public_api"
+  }, {
+    "kind" : "method",
+    "className" : "demo.AccountController",
+    "methodName" : "create",
+    "relationship" : "public_entry_point"
+  } ]
+}
