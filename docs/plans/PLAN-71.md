@@ -158,19 +158,27 @@ New public class `AdvisoryTypeLookup` (+ nested public records), one file:
   and the normalization above is what makes it sound. Free-text fields
   (limitation strings, messages) are NOT joined — documented residual.
 
-Walker rules (mirror `files()` exactly, minus the scope filter):
-`.java` regular files, skip `package-info.java`/`module-info.java`, walk
-every declared root in `declaredRootsBySpecificity()` order,
-`putIfAbsent` most-specific-first, absolute-normalized keys. The
+Walker rules (mirror `files()` minus the scope filter, with two
+probe-verified divergences from the GREEN_71 round): `.java` regular
+files, skip `package-info.java`/`module-info.java`, walk every declared
+root in `declaredRootsBySpecificity()` order, `putIfAbsent`
+most-specific-first, absolute-normalized keys — and the walk follows
+links (`FOLLOW_LINKS`), because a plain `Files.walk` does NOT descend a
+symlinked START (empirical probe: plain walk yields only the root
+itself; `FOLLOW_LINKS` descends and preserves the declared root's
+lexical spelling, so governing-root containment and display paths stay
+lexical). Consequence: a symlinked declared root and files under nested
+symlinked directories are visible to the advisory path but not to the
+default scan's plain walk — the default scan's own envelope residual,
+unchanged here. A root whose walk fails (e.g. a symlink cycle under
+`FOLLOW_LINKS`) is recorded in `missingDeclaredRoots()` instead of
+thrown, keeping one broken root from failing the whole lookup. The
 governing root for a site's label and admission is the FIRST declared
 root containing the file (most-specific, LEXICAL containment — the same
 rule `includesSourceFile` uses, so label and admission can never
-disagree within one site). A declared root that is not a directory is
-recorded in `missingDeclaredRoots()` and not walked. Per-file read
-failures are caught and recorded in `unparsedDeclaredFiles()`, never
-thrown. Files under NO declared root are invisible to the advisory walk
-by construction (only declared roots are walked; the fail-open branch of
-`includesSourceFile` never applies).
+disagree within one site). Files under NO declared root are invisible
+to the advisory walk by construction (only declared roots are walked;
+the fail-open branch of `includesSourceFile` never applies).
 
 **Label encoding** (decision): `<scope>/<included|excluded>` of the
 lexical governing root, encoded locally in `AdvisoryTypeLookup`
