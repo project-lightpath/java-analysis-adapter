@@ -115,20 +115,33 @@ New public class `AdvisoryTypeLookup` (+ nested public records), one file:
   the fact set when any emitted fact (provider or framework, any
   certainty) references it through
   (a) `caller` or `callee`: strip any dialect prefix (the `xxx:yyy:`
-  form, e.g. `spring:injection:` — the only dialect prefix family in the
-  tree), then take the owner segment BEFORE the first `#` (a string with
-  NO `#` — e.g. a reflection class-target callee `demo.Present` — is its
-  own whole owner segment), then compare for equality against the
-  resolved spellings;
+  two-segment form — the four prefixes in the tree are
+  `spring:injection:`, `quarkus:arc-client-proxy:`, `spring:aop-proxy:`,
+  and `quarkus:generated-source:`, the last also the prefix + bare-type
+  combination), then take the owner segment BEFORE the first `#` (a
+  string with NO `#` — e.g. a reflection class-target callee
+  `demo.Present` — is its own whole owner segment), then compare for
+  equality against the resolved spellings;
   (b) any evidence attribute VALUE: either an exact equality against the
   resolved spellings, or — for the KNOWN list-valued keys — a split and
-  per-element comparison: `providerCandidates`, `providers`,
-  `parameterTypes`, `annotationNames` split on `,`;
-  `malformedProviderEntries` split on `|`. (A provider FQCN inside a
-  comma-joined `providerCandidates` list must not be missed — the
-  provider-in-comma-list case is pinned by test cell E3.);
+  per-element comparison (each element additionally stripped of a
+  trailing `.class` suffix, the `@ConditionalOnClass(demo.Foo.class)`
+  shape): `providerCandidates`, `providers`, `parameterTypes`,
+  `annotationNames`, `conditions`, `qualifiers` split on `,`;
+  `malformedProviderEntries` split on `|`. Keys verified NOT to carry
+  user FQCNs and therefore excluded: `profiles`, the
+  `javacAbstention*Diagnostics` joins (comma-joined javac error codes).
+  (A provider FQCN inside a comma-joined `providerCandidates` list, and
+  a condition class inside `conditions`, must not be missed — pinned by
+  test cells E3/E4.);
   (c) every `evidence.symbols()` entry, swept with the same
   prefix-strip/owner-extraction normalization as (a).
+  Arm (b)'s exact-equality design rests on a stated invariant: every
+  `owner#member`-shaped attribute value in the current tree is
+  duplicated in a fact's caller/callee (covered by arm (a)); a future
+  emitter adding an owner-qualified attribute NOT mirrored in fact
+  fields must extend the join (review-gated, like the list-valued key
+  set).
   The resolved spellings of one answer are: the top-level FQCN
   (`demo.Outer`), and when `nestedTypeName` is set, its binary
   (`demo.Outer$Inner`-shaped, keeping the full remainder for multi-level
@@ -183,8 +196,8 @@ with and without a prior advisory lookup — same facts, same
 | A3 | type in nested included TEST root under included production root | resolved, `test/included`, not admitted (most-specific governs) |
 | A4 | type in included production root | resolved, `production/included`, admitted; consistency: the site's file is in the default scanner `files()` set |
 | A5 | query misses (no such type anywhere) | empty Optional |
-| A6 | nested spellings: `demo.Outer$Inner` AND `demo.Outer.Inner` | both resolve to `demo.Outer` with `nestedTypeName=Inner` |
-| A7 | SAME FQCN declared in a production root AND a test root (duplicate declaration) | ONE answer, TWO sites: `production/included` (admitted) and `test/included` (not admitted) — never collapsed |
+| A6 | nested spellings: `demo.Outer$Inner`, `demo.Outer.Inner`, AND multi-level `demo.A$B$C` / `demo.A.B.C` | first pair → `demo.Outer` + `nestedTypeName=Inner`; multi-level → `demo.A` + `nestedTypeName=B$C` (full remainder), both spellings resolved |
+| A7 | SAME FQCN declared in a production root AND a test root (duplicate declaration) | ONE answer, TWO sites in ORDER (governing-root specificity, then display path): `production/included` (admitted) and `test/included` (not admitted) — never collapsed |
 | A8 | declared root contains an unparsable `.java` (no top-level type) | lookup does not throw; file listed in `unparsedDeclaredFiles()`; other types still resolve |
 | A9 | label present and well-formed on every site of every answer (compact-constructor contract; null label impossible) | implicit; A1–A4, A7 pin the values |
 | A10 | secondary package-private top-level type in the same file as the first | not resolved — pins the read-layer envelope (documented residual, not a defect) |
@@ -192,8 +205,9 @@ with and without a prior advisory lookup — same facts, same
 | A12 | label-encoder consistency with `ServiceLoaderDescriptorProvenance.rootScopeLabel` on the same root shapes | identical strings |
 | A13 | symlinked declared root (lexical alias) | the site's label and `admittedToDefaultFacts()` derive from the SAME lexical governing root — internally consistent (documented #69 divergence) |
 | E1 | CVE-shaped E2E: production app (main-method entrypoint + a call edge) + test-only `demo.VulnerableClient`; full `JavaAnalysisAdapter.analyze` | (i) advisory resolve = found, one site, test-scope label, not admitted; (ii) `namedByFacts` = false, basis empty; (iii) NO fact (caller, callee, evidence attribute value) references the type; (iv) `diagnostics()` and the full fact set identical to a scan run without any prior advisory lookup |
-| E2 | mention-join soundness: a production fact whose callee owner uses a `$`-nested or dialect-prefixed spelling of the resolved type | `namedByFacts` = true with that fact's id in `basis` (normalization pinned) |
-| E3 | mention-join list arm: the resolved type appears inside a comma-joined evidence attribute (`providerCandidates`) and as a bare no-`#` reflection callee, and inside `evidence.symbols()` | `namedByFacts` = true with each naming fact id in `basis` (comma-split, no-# owner, symbols arms pinned) |
+| E2 | mention-join soundness: production facts whose callee owner uses a `$`-nested spelling and a dialect-prefixed spelling (a `spring:`/`quarkus:` pair, including the `quarkus:generated-source:` prefix + bare-type no-`#` shape) of the resolved type | `namedByFacts` = true with each fact id in `basis` (normalization pinned) |
+| E3 | mention-join list arm: the resolved type appears inside a comma-joined evidence attribute (`providerCandidates`), as a bare no-`#` reflection callee, and inside `evidence.symbols()` | `namedByFacts` = true with each naming fact id in `basis` (comma-split, no-# owner, symbols arms pinned) |
+| E4 | mention-join condition arm: the resolved type appears inside a `conditions` attribute as `demo.Foo` and as `demo.Bar.class` (`.class` suffix shape) | `namedByFacts` = true with the fact id in `basis` |
 
 Pairwise interactions: A2×A4 (excluded nested under admitted parent),
 A1×E1 (out-of-scope top-level root × full scan), A6×A1 (nested spelling ×
@@ -201,22 +215,27 @@ test scope), A7×E1 (duplicate declaration × the no-collapse contract).
 
 ## TDD items
 
-1. **RED_71** — all cells A1–A13 + E1–E3 in `AdvisoryTypeLookupTest`,
+1. **RED_71** — all cells A1–A13 + E1–E4 in `AdvisoryTypeLookupTest`,
    plus a compile stub `AdvisoryTypeLookup` (behavior-neutral: `resolve`
    returns empty, `unparsedDeclaredFiles`/`missingDeclaredRoots` return
    empty, `namedByFacts` returns false). The RED commit message lists the
-   exact failing set — A1–A4, A6–A8, A11–A13, E1(i) only, E2, E3 — and
-   the vacuous/green-by-stub set: A5, A9, A10 (no answers exist to
-   assert on) and E1(ii) (the stub's `false` equals the expected value;
-   E1(ii) turns red only under the E3-family mutations).
+   exact failing set — A1–A4, A6–A8, A11–A13, E1(i) only, E2, E3, E4 —
+   and the vacuous/green-by-stub set: A5, A9, A10 (no answers exist to
+   assert on), E1(ii) (the stub's `false` equals the expected value;
+   turns red only under the E2–E4-family mutations), E1(iii) (a control
+   over real `analyze` output, green by fixture design), and E1(iv)
+   (green by stub neutrality — the #68 non-contamination pin, which has
+   no red-making mutation BY DESIGN: the advisory path structurally
+   cannot touch the scan).
 2. **GREEN_71** — minimal implementation: the declared-root walker, the
    answer/site/reachability records, the label encoder, the mention join.
 3. **EVIDENCE_71** — gates receipt, mutation checks (strip a site's label
    → A9 constructor/A1 fail; restore the scope filter in the walker →
-   A1/A2/E1 fail; collapse duplicate sites → A7 fails; drop the
+   A1/A2/E1 fail; collapse duplicate sites → A7 fails; shuffle the site
+   order → A7's ordered equality fails; drop the
    normalization step → E2/E3 fail; drop the comma-split arm → E3 fails;
-   invert the join → E1(ii) fails), RESOLUTION-71.md, Makefile floor
-   raise.
+   drop the `.class` strip → E4 fails; invert the join → E1(ii) fails),
+   RESOLUTION-71.md, Makefile floor raise.
 
 Zero edits to existing tests. No changes to ServiceLoader resolution,
 descriptor scanning, `ServiceLoaderDescriptorProvenance`, the javac index
@@ -239,9 +258,12 @@ unit set, or `includesSourceFile`.
   javac-precision advisory index is the follow-up if a consumer needs it.
 - Nested-type identity is enclosing-top-level only (no per-nested member
   resolution) — matches the query granularity of CVE name matching.
-- The mention join covers fact identity fields and exact evidence
-  attribute values only; mentions embedded in free text (limitation
-  strings) are not joined.
+- The mention join covers fact identity fields, exact/list-split
+  evidence attribute values (enumerated key set), and evidence symbols;
+  mentions embedded in free text (limitation strings, messages) and
+  mentions in JVM-descriptor form (`targetDescriptor` values like
+  `Ldemo/Outer;`) are not joined — follow-up if a consumer needs
+  descriptor-form matching.
 - Label containment is LEXICAL (mirrors `includesSourceFile`, guaranteeing
   label/admission consistency within a site), while #69's
   `rootScopeLabel` uses real-path containment — a symlinked alias can
@@ -253,13 +275,12 @@ unit set, or `includesSourceFile`.
 
 ## Confidence
 
-**0.86.** The seam is well-precedented (#68 walker, #69 label,
-#62/#76 visibility-only channels), the design decision is strongly
-constrained by the non-contamination requirement, two adversarial review
-rounds closed the duplicate-declaration, mention-join soundness
-(comma lists, symbols, no-`#` identities), and root-visibility gaps in
-the plan, and no existing surface changes. Deductions: the mention
-join's list-valued key set (`providerCandidates` and kin) is an
-enumerated snapshot — future list-valued attributes need review-gated
-additions (E3 pins the current set); symlink labeling divergence from
-#69 is accepted, not unified.
+**0.87.** Three adversarial review rounds closed the duplicate-declaration,
+mention-join soundness (comma lists incl. conditions/qualifiers,
+symbols, no-`#` identities, dialect-prefix enumeration), root-visibility,
+RED-vacuity, and ordering gaps; the design is strongly constrained by
+the non-contamination requirement and no existing surface changes.
+Deductions: the list-valued key set and the arm-(b) invariant are
+enumerated snapshots of the current tree — future fact families need
+review-gated join extensions (E3/E4 pin the current set); symlink
+labeling divergence from #69 is accepted, not unified.
