@@ -285,9 +285,12 @@ public final class AdvisoryTypeLookup {
                 membership.add(realIdentity(path));
               }
             });
-      } catch (IOException error) {
-        // Mirrors files()' silent continue for an unreadable included
-        // root; the default scan has its own visibility channel.
+      } catch (IOException | UncheckedIOException error) {
+        // Fail-contained per root, conservative in the admission
+        // direction: an unreadable included root is omitted from the
+        // membership set (its files read as not admitted), and a
+        // traversal-time failure surfaces as an UncheckedIOException
+        // during stream consumption (the round-4 probe) — both caught.
         continue;
       }
     }
@@ -295,10 +298,14 @@ public final class AdvisoryTypeLookup {
   }
 
   /**
-   * Walks one directory's Java compilation-unit candidates in path
-   * order, following links or not, handing each to the sink. The filter
-   * chain is deliberately expressed once, differently from
-   * {@code SourceMetadataScannerState.files()}'s own walk (CPD).
+   * Walks one directory's Java compilation-unit candidates, following
+   * links or not, handing each to the sink IN WALK ORDER. No eager
+   * sort: {@code sorted()} would buffer the whole stream before
+   * emitting, so a mid-walk failure would discard every file already
+   * seen — site determinism comes from {@code resolve()}'s own sort
+   * instead. The filter chain is deliberately expressed once,
+   * differently from {@code SourceMetadataScannerState.files()}'s own
+   * walk (CPD).
    */
   private static void collectJavaSources(
       Path directory,
@@ -311,7 +318,6 @@ public final class AdvisoryTypeLookup {
       paths.filter(Files::isRegularFile)
           .filter(path -> !isDescriptorSource(path))
           .filter(path -> path.getFileName().toString().endsWith(".java"))
-          .sorted()
           .forEach(sink);
     }
   }

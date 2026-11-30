@@ -268,6 +268,15 @@ with and without a prior advisory lookup — same facts, same
   `UncheckedIOException` wrapping `FileSystemLoopException` DURING
   stream consumption (probe-verified), not as the stream-open
   `IOException`, so the per-root catch covers both.
+- **A21 (REVIEW_71_5)** — the same containment holds for the DEFAULT
+  membership walk: a traversal-time failure in one included root (an
+  unreadable subdirectory, `AccessDeniedException` as an
+  `UncheckedIOException`) is caught per root, conservatively omitting
+  that root from the membership set while other roots still resolve
+  and stay admitted. The shared walk helper emits files in WALK ORDER
+  (no eager `sorted()` — a buffered sort would discard every file seen
+  before a mid-walk failure); site determinism comes from `resolve()`'s
+  own (root-order, display-path) sort.
 
 Pairwise interactions: A2×A4 (excluded nested under admitted parent),
 A1×E1 (out-of-scope top-level root × full scan), A6×A1 (nested spelling ×

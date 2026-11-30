@@ -502,6 +502,46 @@ class AdvisoryTypeLookupTest {
         lookup.missingDeclaredRoots().toString());
   }
 
+  /**
+   * A21: a traversal-time failure in one INCLUDED root (an unreadable
+   * subdirectory — AccessDeniedException surfaces as an
+   * UncheckedIOException during stream consumption) must not throw out
+   * of the lookup: the broken root is recorded, and a type in the
+   * OTHER included root still resolves and stays admitted.
+   */
+  @Test
+  void unreadableIncludedSubdirectoryDoesNotThrow() throws IOException {
+    java.nio.file.attribute.PosixFileAttributeView posix =
+        java.nio.file.Files.getFileAttributeView(
+            temp, java.nio.file.attribute.PosixFileAttributeView.class);
+    org.junit.jupiter.api.Assumptions.assumeTrue(posix != null,
+        "POSIX file permissions required");
+    Path root = temp.resolve("a21");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path lockedRoot = root.resolve("locked");
+    Path secret = lockedRoot.resolve("demo/secret");
+    write(sourceRoot, "demo/Visible.java", "package demo; public class Visible {}");
+    write(secret, "demo/Hidden.java", "package demo.secret; public class Hidden {}");
+    java.nio.file.Files.setPosixFilePermissions(secret,
+        java.nio.file.attribute.PosixFilePermissions.fromString("---------"));
+    AnalysisContext context = baseBuilder("a21", root, sourceRoot)
+        .sourceRoot("locked", lockedRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .build();
+    try {
+      AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+      Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> visible =
+          lookup.resolve("demo.Visible");
+      assertTrue(visible.isPresent());
+      assertTrue(visible.get().sites().get(0).admittedToDefaultFacts());
+      assertTrue(lookup.missingDeclaredRoots().contains("locked"),
+          lookup.missingDeclaredRoots().toString());
+    } finally {
+      java.nio.file.Files.setPosixFilePermissions(secret,
+          java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x"));
+    }
+  }
+
   // ------------------------------------------------------------------
   // E-cells: the CVE-shaped join
   // ------------------------------------------------------------------
