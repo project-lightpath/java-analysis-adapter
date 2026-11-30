@@ -77,6 +77,11 @@ class AttestationReverseChainSootupTest {
                 && branch.edges().get(1).caller().startsWith("spring-data-proxy:")
                 && branch.edges().get(1).relationshipType().equals("generated_implementation")),
         result.unterminated().toString());
+
+    // #100 (ADR-0057): one representative per unique entrypoint — here
+    // the single chain, verbatim.
+    assertEquals(1, result.entrypoints().size(), result.toString());
+    assertEquals(result.chains().get(0), result.entrypoints().get(0));
   }
 
   /** S17: the checked-in example manifest is ingested and triggers the analysis. */
