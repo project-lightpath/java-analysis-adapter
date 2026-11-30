@@ -543,6 +543,9 @@ class JavacProxyTargetMigrationTest {
         row("a18b", null, "demo.Outer$Inner", "tick", null)));
     System.setProperty(FLAG, "false");
     SemanticCallFacts descriptorlessOff = analyze(descriptorless);
+    assertTrue(proxies(descriptorlessOff, "demo.Outer#tick").size() >= 2,
+        "flag-off twin: both overload facts exist: "
+            + descriptorlessOff.frameworkFacts());
     assertTrue(proxies(descriptorlessOff, "demo.Outer#tick").stream()
             .allMatch(fact -> fact.certainty()
                 == SemanticCallFacts.Certainty.POSSIBLE),
@@ -551,6 +554,9 @@ class JavacProxyTargetMigrationTest {
             + descriptorlessOff.frameworkFacts());
     System.setProperty(FLAG, "true");
     SemanticCallFacts ambiguous = analyze(descriptorless);
+    assertTrue(proxies(ambiguous, "demo.Outer#tick").size() >= 2,
+        "flag-on: both overload facts exist: "
+            + ambiguous.frameworkFacts());
     assertTrue(proxies(ambiguous, "demo.Outer#tick").stream()
             .allMatch(fact -> fact.certainty()
                 == SemanticCallFacts.Certainty.POSSIBLE),
