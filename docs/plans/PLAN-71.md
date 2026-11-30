@@ -262,6 +262,12 @@ with and without a prior advisory lookup — same facts, same
   is true on its own axis.
 - **Pipe-split arm**: `split` uses a quoted separator (`|` is a regex
   alternation otherwise — the arm could never fire).
+- **A20 (REVIEW_71_4)** — a declared root whose walk fails (a
+  symlink-to-ancestor cycle under `FOLLOW_LINKS`) is recorded in
+  `missingDeclaredRoots()`, never thrown: the cycle surfaces as an
+  `UncheckedIOException` wrapping `FileSystemLoopException` DURING
+  stream consumption (probe-verified), not as the stream-open
+  `IOException`, so the per-root catch covers both.
 
 Pairwise interactions: A2×A4 (excluded nested under admitted parent),
 A1×E1 (out-of-scope top-level root × full scan), A6×A1 (nested spelling ×

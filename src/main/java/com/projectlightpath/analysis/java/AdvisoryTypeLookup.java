@@ -30,13 +30,17 @@ import java.util.stream.Stream;
  * ({@code FOLLOW_LINKS}), so a SYMLINKED declared root and files under
  * nested symlinked directories are visible to the advisory path (the
  * default scan's plain walk does not descend them — its own envelope
- * residual, unchanged here); and a root whose walk fails (e.g. a symlink
- * cycle) is recorded in {@link #missingDeclaredRoots()} instead of
- * thrown, keeping one broken root from failing the whole lookup.
+ * residual, unchanged here); and a root whose walk fails is recorded
+ * instead of thrown — the advisory
+ * lookup must not throw on one broken root: a root whose walk fails
+ * (e.g. a symlink cycle under {@code FOLLOW_LINKS}, which surfaces as
+ * an {@code UncheckedIOException} during stream consumption) is
+ * recorded in {@link #missingDeclaredRoots()} instead of thrown.
  * Every DECLARED root (any scope, any inclusion) is walked,
  * most-specific first, so a file's governing root (the first root to
  * claim it — the label's provenance) follows the same specificity
- * order {@code includesSourceFile} uses; ADMISSION is computed * independently as membership in the DEFAULT scan's actual file set
+ * order {@code includesSourceFile} uses; ADMISSION is computed
+ * independently as membership in the DEFAULT scan's actual file set
  * (a plain no-follow walk of the included roots with the #68 filter),
  * so it is true exactly when the default scan would publish the file.
  * Label and admission can therefore both be reported for one site when
@@ -225,11 +229,14 @@ public final class AdvisoryTypeLookup {
         collectJavaSources(root.path(), true,
             path -> discovered.putIfAbsent(
                 realIdentity(path), new WalkedEntry(path, root)));
-      } catch (IOException error) {
-        // Fail-contained per root (a symlink cycle under FOLLOW_LINKS
-        // surfaces here as a cycle-detected FileSystemException): the
-        // skip stays VISIBLE through missingDeclaredRoots(); the
-        // advisory lookup must not throw on one broken root.
+      } catch (IOException | UncheckedIOException error) {
+        // Fail-contained per root: a symlink cycle under FOLLOW_LINKS
+        // surfaces as an UncheckedIOException wrapping a
+        // cycle-detected FileSystemLoopException DURING stream
+        // consumption (probe-verified), not as the stream-open
+        // IOException — both are caught, the skip stays VISIBLE
+        // through missingDeclaredRoots(), and the advisory lookup must
+        // not throw on one broken root.
         missingRoots.add(root.declaredPath());
       }
     }

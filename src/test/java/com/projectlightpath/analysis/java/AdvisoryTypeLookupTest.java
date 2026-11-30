@@ -479,6 +479,29 @@ class AdvisoryTypeLookupTest {
     assertEquals("demo.Outer", padded.get().requestedName());
   }
 
+  /**
+   * A20: a declared root whose walk fails (a symlink-to-ancestor cycle
+   * under FOLLOW_LINKS) is recorded, never thrown — one broken root
+   * must not fail the whole lookup.
+   */
+  @Test
+  void cycleRootIsRecordedNotThrown() throws IOException {
+    Path root = temp.resolve("a20");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path cycleRoot = root.resolve("cycle");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    write(cycleRoot, "demo/Loop.java", "package demo; public class Loop {}");
+    Files.createSymbolicLink(cycleRoot.resolve("up"), cycleRoot);
+    AnalysisContext context = baseBuilder("a20", root, sourceRoot)
+        .sourceRoot("cycle", cycleRoot, AnalysisContext.Scope.TEST, true)
+        .build();
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    assertTrue(lookup.resolve("demo.App").isPresent());
+    assertTrue(lookup.missingDeclaredRoots().contains("cycle"),
+        lookup.missingDeclaredRoots().toString());
+  }
+
   // ------------------------------------------------------------------
   // E-cells: the CVE-shaped join
   // ------------------------------------------------------------------
