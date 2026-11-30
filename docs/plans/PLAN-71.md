@@ -114,12 +114,15 @@ New public class `AdvisoryTypeLookup` (+ nested public records), one file:
   the CVE-shaped join. Semantics (precise): the resolved type is NAMED by
   the fact set when any emitted fact (provider or framework, any
   certainty) references it through
-  (a) `caller` or `callee`: strip any dialect prefix (the `xxx:yyy:`
-  two-segment form — the four prefixes in the tree are
-  `spring:injection:`, `quarkus:arc-client-proxy:`, `spring:aop-proxy:`,
-  and `quarkus:generated-source:`, the last also the prefix + bare-type
-  combination), then take the owner segment BEFORE the first `#` (a
-  string with NO `#` — e.g. a reflection class-target callee
+  (a) `caller` or `callee`: strip any dialect prefix using the GENERIC
+  two-segment form `^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*:` (known instances
+  in the tree: `spring:injection:`, `quarkus:injection:`,
+  `spring:dynamic-proxy:`, `quarkus:dynamic-proxy:`,
+  `quarkus:arc-client-proxy:`, `spring:aop-proxy:`,
+  `quarkus:generated-source:` — the enumeration is characterization
+  only; the regex governs, so a future `xxx:yyy:` prefix cannot silently
+  reopen the hole), then take the owner segment BEFORE the first `#`
+  (a string with NO `#` — e.g. a reflection class-target callee
   `demo.Present` — is its own whole owner segment), then compare for
   equality against the resolved spellings;
   (b) any evidence attribute VALUE: either an exact equality against the
@@ -205,7 +208,7 @@ with and without a prior advisory lookup — same facts, same
 | A12 | label-encoder consistency with `ServiceLoaderDescriptorProvenance.rootScopeLabel` on the same root shapes | identical strings |
 | A13 | symlinked declared root (lexical alias) | the site's label and `admittedToDefaultFacts()` derive from the SAME lexical governing root — internally consistent (documented #69 divergence) |
 | E1 | CVE-shaped E2E: production app (main-method entrypoint + a call edge) + test-only `demo.VulnerableClient`; full `JavaAnalysisAdapter.analyze` | (i) advisory resolve = found, one site, test-scope label, not admitted; (ii) `namedByFacts` = false, basis empty; (iii) NO fact (caller, callee, evidence attribute value) references the type; (iv) `diagnostics()` and the full fact set identical to a scan run without any prior advisory lookup |
-| E2 | mention-join soundness: production facts whose callee owner uses a `$`-nested spelling and a dialect-prefixed spelling (a `spring:`/`quarkus:` pair, including the `quarkus:generated-source:` prefix + bare-type no-`#` shape) of the resolved type | `namedByFacts` = true with each fact id in `basis` (normalization pinned) |
+| E2 | mention-join soundness: production facts whose callee/caller owner uses a `$`-nested spelling and dialect-prefixed spellings (at least `quarkus:injection:owner#member`, a `spring:dynamic-proxy:` caller with a bare no-`#` owner, and the `quarkus:generated-source:` prefix + bare-type shape) of the resolved type | `namedByFacts` = true with each fact id in `basis` (generic prefix strip pinned) |
 | E3 | mention-join list arm: the resolved type appears inside a comma-joined evidence attribute (`providerCandidates`), as a bare no-`#` reflection callee, and inside `evidence.symbols()` | `namedByFacts` = true with each naming fact id in `basis` (comma-split, no-# owner, symbols arms pinned) |
 | E4 | mention-join condition arm: the resolved type appears inside a `conditions` attribute as `demo.Foo` and as `demo.Bar.class` (`.class` suffix shape) | `namedByFacts` = true with the fact id in `basis` |
 
