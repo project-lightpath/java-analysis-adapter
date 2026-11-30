@@ -113,6 +113,11 @@ The walk, the query ladder, and the assembly seams are untouched.
 - `make java-lint`: PASS (no findings outside the reviewed baseline;
   the change adds no suppressions).
 - `make evidence-validate`: validated 10 acceptance criteria.
+- Post-merge-of-#99 rebase onto `origin/main` @ `146b94e` (the PR #99
+  merge): the only conflicts were the Makefile floor lines (main's
+  floor 923 from #99's ManualAnalysisMainTest + this branch's 11
+  cells). Rebased head re-verified: adapter-test 934/0 (818 default +
+  1 large + 115 sootup), java-lint PASS, evidence-validate PASS.
 
 ## Implementation review record
 
