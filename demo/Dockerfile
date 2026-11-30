@@ -1,10 +1,13 @@
 # Adapter demo image: attestation-driven reachability, one container.
 #
-# Build (from a checkout of this branch, repo root as context):
+# Build (from a checkout of this branch, repo root as context; docker or
+# podman — the commands are identical):
 #   docker build -f demo/Dockerfile -t adapter-demo .
+#   podman build -f demo/Dockerfile -t adapter-demo .
 #
 # Run:
 #   docker run --rm adapter-demo
+#   podman run --rm adapter-demo
 #
 # The run prints the reachability answer (per attested symbol, per-edge
 # certainty) to stdout. Mount a volume on /out to keep the artifacts:
