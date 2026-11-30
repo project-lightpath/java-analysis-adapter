@@ -69,16 +69,36 @@ framework; pure query, no re-scan):
    the bare caller identity are handled conservatively: any non-definite
    sibling blocks the pin.
 2. **Unique wiring.** The `dependency_injection` facts for injection
-   owner == `O` and parameter type == `T` (simple-name or FQCN match;
-   boundary-probed) are non-empty, none is UNRESOLVED, and each carries
-   a `bean_candidate` evidence with `candidateCount=1` whose
-   `candidateType` == `T` (the repository-interface proxy candidate — an
-   app-declared implementation as the unique candidate does NOT pin:
-   the call would dispatch there, not to the framework backing).
+   owner == `O` and parameter type == `T` are non-empty, none is
+   UNRESOLVED, and each carries a `bean_candidate` evidence with
+   `candidateCount=1` whose `candidateType` == `T` (the
+   repository-interface proxy candidate — an app-declared implementation
+   as the unique candidate does NOT pin: the call would dispatch there,
+   not to the framework backing; a producer candidate with a blank
+   `candidateType` likewise does not pin — abstention). Owner and
+   parameter matching normalize spellings (C21/C24-C26 cells):
+   - Owner: hop owners come from Soot signatures (`$`-nested), DI owners
+     from source extraction (`.`-nested); compare after normalizing
+     `$` to `.`.
+   - Parameter: the DI evidence parameter is raw declaration text —
+     erase generic arguments (`Foo<A,B>` → `Foo`) before comparing;
+     then FQCN equality, or simple-name equality ONLY when exactly one
+     distinct `candidateType` in the fact surface has that simple name
+     (a cross-package same-simple-name pair must NOT join); array (`[]`)
+     or annotated shapes do not match (abstention).
 3. **No visible alternative dispatch target.** No application-origin
    `interface_dispatch` fact with the same caller, the same method name,
    a different callee owner, and (when both carry one) the same
-   `calleeSignature`. Rationale: an app-declared implementor of the
+   `calleeSignature`. Scope justification (code fact,
+   `SootUpCallGraphExtractor.relationshipType`/`interfaceDispatch`,
+   lines 141-172): an edge is labeled `interface_dispatch` exactly when
+   its stmt's invoke expr is a `JInterfaceInvokeExpr` (or the callee
+   owner is an interface type) — so every CHA-emitted alternative from
+   the SAME invokeinterface site, including to an app implementor, is
+   `interface_dispatch`; `invokes` edges always come from different
+   bytecode sites (invokevirtual) and are deliberately NOT guarded
+   (guarding them would spuriously block any same-named method call on
+   another receiver). Rationale: an app-declared implementor of the
    interface in the compiled view — including anonymous/local classes,
    which are never bean candidates — is surfaced by CHA as an
    application-origin dispatch alternative from the same call site
@@ -86,12 +106,26 @@ framework; pure query, no re-scan):
    invokes with no implementor in view; with one in view it emits the
    edge). Dependency-origin alternatives (e.g. logback `Logger#info`)
    are excluded via the `targetOrigin=dependency` evidence attribute —
-   they are not the same bytecode site's application dispatch.
+   they are not the same bytecode site's application dispatch (and a
+   dependency cannot implement an app-declared interface).
    Residual, documented: an implementor outside the selected sources
    AND outside the analysis classpath is outside the bounded model
    entirely (the adapter's standing not-evidence-of-absence doctrine);
    the composition claim is scoped to the bounded scan, exactly like
    every DEFINITE the adapter already emits.
+
+**Receiver provenance (stated residual).** The rule proves that `O`
+holds an injection point of type `T` whose unique bounded candidate is
+the repository proxy, and that `T#x`'s backing is framework-guaranteed.
+It does NOT prove that the receiver of the invoke inside `O#m` IS the
+injected instance (the fact surface carries no receiver-variable join:
+`sootupEvidence` drops `CallEdge.invocationReceiver`, and the DI
+evidence symbols carry no field name). The pin rests on: any in-view
+alternative implementor triggers precondition 3, and out-of-view
+instantiatees are the bounded-scan residual above. A same-named
+invokeinterface on a DIFFERENT interface in the same calling method,
+with an app implementor in view, blocks the pin spuriously —
+conservative (abstention) direction, accepted and documented.
 
 ### D3 — Two grades, wiring-certainty-aware
 
@@ -101,12 +135,19 @@ FLPATH-5075 certainty contract says DEFINITE requires observed binding
 metadata. So:
 
 - `proven_by_composition` — every contributing wiring fact is DEFINITE
-  (unique active candidate + observed binding metadata). The composed
-  chain may present as definite.
+  (the injection ladder's DEFINITE: exact binding selection, exact
+  candidate selection, or exact active set — keyed on the fact's
+  certainty grade alone). The composed chain may present as definite.
 - `unique_candidate_wiring` — contributing wiring facts are POSSIBLE
   (unique source-visible candidate, binding metadata not observed). The
   composition is real and surfaced, but does NOT present as definite;
   this is the demo's shape, and the honest ceiling for it.
+
+The composition claim is scoped to the pinned hops' edges ONLY and
+never to the root's certainty: a chain with a pinned hop and a POSSIBLE
+root still has `definite == false` (the existing
+`definiteEdgesToPossibleRootAreNotDefinite` answer is unchanged); the
+root remains its own first-class field.
 
 The grade records per-hop evidence — `PinnedHop(edgeFactId,
 wiringFactIds, delegationFactIds)` — so WHICH hops were proven how
@@ -124,18 +165,33 @@ compatibility constructor delegating to the canonical 5-arg one with
 `null` composition, so no existing construction site or test changes.
 JSON: `AttestationReverseChainJsonWriter.chain` emits `composition`
 when non-null. `entrypoints()` representatives carry the field verbatim
-(selection untouched — #100's contract is byte-preserved).
+(selection untouched — #100's contract is byte-preserved). The
+composition adds ZERO diagnostics — `scan.diagnostics()` and the
+`ServiceLoaderDescriptorScanner.isUnique` DEFINITE block are untouched
+(no blast radius). `Chain.equals/hashCode/toString` change semantics
+with the new component — no current consumer depends on them
+(`AttestationReverseChainEntrypoints.select` compares via fields, never
+`equals`); noted so a future `equals` consumer does not silently
+appear.
 
 ## Test matrix (equivalence classes, not examples)
 
 New `AttestationReverseChainCompositionTest` (hand-built facts, same
 helper grammar as `AttestationReverseChainQueryTest`):
 
-- C1 demo shape: possible wiring + definite delegation → composition
-  `unique_candidate_wiring`, hop lists the three fact ids, edges and
-  `allEdgesDefinite`/`definite` unchanged (possible stays possible).
-- C2 definite wiring (binding metadata observed) →
-  `proven_by_composition`.
+- C1 demo shape (values from the live demo `out/facts.json`, cited so
+  plan-time/run-time drift is caught): DI fact
+  `spring:injection:com.redhat.lightwell.service.AccountService#<init>(AccountRepository)`
+  → `com.redhat.lightwell.repository.AccountRepository#<init>`,
+  certainty possible, `candidateCount=1`, `candidateType=
+  com.redhat.lightwell.repository.AccountRepository`; delegation
+  `com.redhat.lightwell.repository.AccountRepository#save` →
+  `org.springframework.data.jpa.repository.support.SimpleJpaRepository#save`,
+  definite → composition `unique_candidate_wiring`, hop lists the three
+  fact ids, edges and `allEdgesDefinite`/`definite` unchanged (possible
+  stays possible).
+- C2 definite wiring (injection-ladder DEFINITE: exact binding,
+  candidate, or active-set selection) → `proven_by_composition`.
 - C3–C8 degradations (each → null): in-scope `repositoryBaseClass`
   (delegation POSSIBLE), out-of-scope/unresolved base class (UNRESOLVED),
   `@Query` reroute (POSSIBLE, retargeted), fragment override (POSSIBLE),
@@ -149,20 +205,41 @@ helper grammar as `AttestationReverseChainQueryTest`):
 - C14 all-definite chain → null.
 - C15 UNRESOLVED edge in chain (direct rule unit cell) → null.
 - C16 alternative-dispatch guard: application-origin
-  `interface_dispatch`, same caller/method/different owner → null.
+  `interface_dispatch`, same caller/method/different owner → null;
+  PAIRWISE with the DI fact present (the receiver-provenance
+  interaction — guard must fire even when wiring is unique).
 - C17 guard scope: dependency-origin alternative
-  (`targetOrigin=dependency`) → composition still present.
+  (`targetOrigin=dependency`) → composition still present; an
+  `invokes` edge, same caller/method/different owner (different
+  bytecode site) → composition still present.
 - C18 mixed wiring tiers across two hops → weakest grade.
 - C19 JSON additivity: `composition` key present when non-null, absent
   when null (writer-level assertions).
 - C20 overload sibling: second delegation fact same caller, POSSIBLE
   → null.
 - C21 boundary cells for the owner/parameter parse: `<init>` member,
-  simple-name vs FQCN parameter, no-dot (default-package) type name,
-  multi-`#`-free owner (probed empirically per AGENTS boundary rules).
+  simple-name vs FQCN parameter, no-dot (default-package) type name;
+  owner and member contain no `#` in valid input, so these are
+  parse-robustness probes (probed empirically per AGENTS boundary
+  rules).
 - C22 multiple DI facts same owner+type, all unique, same candidate
   → still composed.
 - C23 `entrypoints()` representative carries composition verbatim.
+- C24 cross-package same-simple-name pair: two repository interfaces
+  `com.a.AccountRepository` / `com.b.AccountRepository` in the surface,
+  DI parameter simple name `AccountRepository` → no simple-name join
+  (abstain unless the surface has exactly one distinct candidateType
+  with that simple name).
+- C25 nested owner: hop owner `demo.Outer$Service` (Soot spelling) vs
+  DI owner `demo.Outer.Service` (source spelling) → normalized join
+  fires.
+- C26 parameter grammar: generic `AccountRepository<Account,Long>`
+  (erased before compare), array `AccountRepository[]` (no match),
+  annotated parameter (no match).
+- C27 root scoping: pinned hop + POSSIBLE root → composition present,
+  `definite` still false.
+- C28 producer candidate with blank `candidateType` as the unique
+  candidate → null (abstention).
 
 ## TDD sequencing and gates
 
@@ -196,13 +273,15 @@ any PMD-forced placement change is documented in the commit message).
 
 ## Confidence score
 
-**0.80** — high on the seam shape (query-level, additive record +
-compatibility constructor, no walk/assembly changes; the demo fact
-shapes verified against the live out/facts.json), medium on the join
-grammar details (DI caller/parameter parse boundaries — C21 probes) and
-on the alternative-dispatch guard's conservatism (same-name
-different-interface app dispatches may spuriously block; abstention
-direction, documented). The two-grade answer deliberately keeps the
-demo's shape below definite; if review derives a stronger honest
-position for possible-grade wiring, that is a plan amendment, not an
-implementation liberty.
+**0.82** (round-1 adversarial review findings addressed: receiver
+provenance stated, guard scope justified by code fact, parameter/owner
+normalization cells, root scoping) — high on the seam shape
+(query-level, additive record + compatibility constructor, no
+walk/assembly changes; the demo fact shapes verified against the live
+out/facts.json and cited in C1), medium on the join grammar details
+(C21/C24-C26 probes) and on the alternative-dispatch guard's
+conservatism (same-name different-interface app dispatches may
+spuriously block; abstention direction, documented). The two-grade
+answer deliberately keeps the demo's shape below definite; if review
+derives a stronger honest position for possible-grade wiring, that is
+a plan amendment, not an implementation liberty.
