@@ -6,14 +6,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -151,19 +148,13 @@ public final class AdvisoryTypeLookup {
       AdvisoryTypeAnswer answer, SemanticCallFacts facts) {
     Objects.requireNonNull(answer, "advisory answer");
     Objects.requireNonNull(facts, "semantic call facts");
-    Set<String> spellings = spellings(answer);
-    List<String> basis = new ArrayList<>();
-    for (SemanticCallFacts.Fact fact : allFacts(facts)) {
-      if (factNamesType(fact, spellings)) {
-        basis.add(fact.id());
-      }
-    }
     List<String> scopeLabels = new ArrayList<>();
     for (AdvisoryTypeAnswer.DeclarationSite site : answer.sites()) {
       scopeLabels.add(site.scopeLabel());
     }
+    List<String> basis = AdvisoryFactMentions.namingFactIds(answer, facts);
     return new AdvisoryReachability(
-        !basis.isEmpty(), List.copyOf(basis), List.copyOf(scopeLabels));
+        !basis.isEmpty(), basis, List.copyOf(scopeLabels));
   }
 
   // ------------------------------------------------------------------
@@ -232,16 +223,8 @@ public final class AdvisoryTypeLookup {
     try {
       return reader.read(path, root);
     } catch (IllegalStateException | UncheckedIOException error) {
-      unparsedDeclaredFiles.add(displayPath(path));
+      unparsedDeclaredFiles.add(context.displayPath(path));
       return null;
-    }
-  }
-
-  private String displayPath(Path path) {
-    try {
-      return context.displayPath(path);
-    } catch (RuntimeException error) {
-      return path.getFileName().toString();
     }
   }
 
@@ -251,100 +234,8 @@ public final class AdvisoryTypeLookup {
   }
 
   // ------------------------------------------------------------------
-  // the fact-mention join
+  // the fact-mention join (AdvisoryFactMentions)
   // ------------------------------------------------------------------
-
-  /** Generic two-segment dialect prefix: {@code xxx:yyy:}. */
-  private static final Pattern DIALECT_PREFIX =
-      Pattern.compile("^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*:");
-
-  /** Evidence attributes whose value is a comma-joined list. */
-  private static final Set<String> COMMA_JOINED_KEYS = Set.of(
-      "providerCandidates", "providers", "parameterTypes",
-      "annotationNames", "conditions", "qualifiers");
-
-  /** Evidence attributes whose value is a pipe-joined list. */
-  private static final Set<String> PIPE_JOINED_KEYS = Set.of(
-      "malformedProviderEntries");
-
-  private static Set<String> spellings(AdvisoryTypeAnswer answer) {
-    Set<String> result = new LinkedHashSet<>();
-    result.add(answer.typeName());
-    if (answer.nestedTypeName() != null) {
-      result.add(answer.typeName() + "$" + answer.nestedTypeName());
-      result.add(answer.typeName() + "."
-          + answer.nestedTypeName().replace('$', '.'));
-    }
-    return result;
-  }
-
-  private static boolean factNamesType(
-      SemanticCallFacts.Fact fact, Set<String> spellings) {
-    if (spellings.contains(ownerSegment(fact.caller()))
-        || spellings.contains(ownerSegment(fact.callee()))) {
-      return true;
-    }
-    for (SemanticCallFacts.Evidence evidence : fact.evidence()) {
-      for (String symbol : evidence.symbols()) {
-        if (spellings.contains(ownerSegment(symbol))) {
-          return true;
-        }
-      }
-      for (Map.Entry<String, String> attribute : evidence.attributes().entrySet()) {
-        if (attributeNamesType(attribute.getKey(), attribute.getValue(), spellings)) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  private static boolean attributeNamesType(
-      String key, String value, Set<String> spellings) {
-    if (COMMA_JOINED_KEYS.contains(key)) {
-      return splitNames(value, ",", spellings);
-    }
-    if (PIPE_JOINED_KEYS.contains(key)) {
-      return splitNames(value, "|", spellings);
-    }
-    return spellings.contains(value);
-  }
-
-  private static boolean splitNames(
-      String value, String separator, Set<String> spellings) {
-    for (String element : value.split(separator)) {
-      String trimmed = element.trim();
-      if (trimmed.endsWith(".class")) {
-        trimmed = trimmed.substring(0, trimmed.length() - ".class".length());
-      }
-      if (spellings.contains(trimmed)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /**
-   * The owner segment of one fact identity: the generic dialect prefix
-   * is stripped, then the segment before the first {@code #} (a string
-   * with no {@code #} — e.g. a reflection class-target callee — is its
-   * own whole owner segment).
-   */
-  private static String ownerSegment(String identity) {
-    if (identity == null) {
-      return "";
-    }
-    String stripped = DIALECT_PREFIX.matcher(identity).replaceFirst("");
-    int member = stripped.indexOf('#');
-    return member >= 0 ? stripped.substring(0, member) : stripped;
-  }
-
-  private static List<SemanticCallFacts.Fact> allFacts(SemanticCallFacts facts) {
-    List<SemanticCallFacts.Fact> result =
-        new ArrayList<>(facts.providerFacts());
-    result.addAll(facts.frameworkFacts());
-    return result;
-  }
 
   /**
    * One advisory resolution: the declared top-level type, the nested
