@@ -227,8 +227,8 @@ public final class AdvisoryTypeLookup {
       }
       try {
         collectJavaSources(root.path(), true,
-            path -> discovered.putIfAbsent(
-                realIdentity(path), new WalkedEntry(path, root)));
+            path -> claim(discovered, realIdentity(path),
+                new WalkedEntry(path, root)));
       } catch (IOException | UncheckedIOException error) {
         // Fail-contained per root: a symlink cycle under FOLLOW_LINKS
         // surfaces as an UncheckedIOException wrapping a
@@ -323,6 +323,23 @@ public final class AdvisoryTypeLookup {
   }
 
   private record WalkedEntry(Path lexicalPath, AnalysisContext.SourceRoot root) {}
+
+  /**
+   * Claims one real file identity for the first (most-specific) root,
+   * keeping the lexicographically smallest lexical spelling on a
+   * same-root collision: the walk emits in unspecified directory
+   * order, and the smallest spelling keeps the display path
+   * deterministic without buffering the stream.
+   */
+  private static void claim(
+      Map<Path, WalkedEntry> discovered, Path identity, WalkedEntry entry) {
+    WalkedEntry existing = discovered.putIfAbsent(identity, entry);
+    if (existing != null
+        && existing.root().equals(entry.root())
+        && entry.lexicalPath().compareTo(existing.lexicalPath()) < 0) {
+      discovered.put(identity, entry);
+    }
+  }
 
   /** The real-path identity of one walked file; lexical on failure. */
   private static Path realIdentity(Path path) {
