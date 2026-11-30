@@ -31,11 +31,14 @@ echo "== building the adapter =="
     -DincludeScope=runtime -f pom.xml
 
 echo "== compiling the demo fixture (stubs, then sources) =="
+# The stubs live OUTSIDE the scanned source root (the #83 test recipe):
+# inside it, the adapter would correctly treat the stub interfaces as
+# repository candidates and emit an extra proxy branch for them.
 STUB_CLASSES="$OUT/stub-classes"
 APP_CLASSES="$OUT/classes"
 rm -rf "$STUB_CLASSES" "$APP_CLASSES"
 mkdir -p "$STUB_CLASSES" "$APP_CLASSES"
-STUB_SOURCES=$(find "$FIXTURE/src/main/java/org" -name '*.java' | sort)
+STUB_SOURCES=$(find "$FIXTURE/stubs/org" -name '*.java' | sort)
 APP_SOURCES=$(find "$FIXTURE/src/main/java/demo" -name '*.java' | sort)
 "$JAVAC_BIN" --release 17 -d "$STUB_CLASSES" $STUB_SOURCES
 "$JAVAC_BIN" --release 17 -cp "$STUB_CLASSES" -d "$APP_CLASSES" $APP_SOURCES

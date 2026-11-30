@@ -22,11 +22,12 @@ RUN mvn -B -ntp -q package -DskipTests \
  && mvn -B -ntp -q dependency:copy-dependencies \
       -DoutputDirectory=target/libs -DincludeScope=runtime
 
-# Compile the fixture: minimal Spring stubs first, then the demo sources.
+# Compile the fixture: minimal Spring stubs first (from OUTSIDE the
+# scanned source root — the #83 test recipe), then the demo sources.
 COPY demo/fixture /fixture
 RUN mkdir -p /compiled/stub-classes /compiled/classes \
  && javac --release 17 -d /compiled/stub-classes \
-      $(find /fixture/src/main/java/org -name '*.java' | sort) \
+      $(find /fixture/stubs/org -name '*.java' | sort) \
  && javac --release 17 -cp /compiled/stub-classes -d /compiled/classes \
       $(find /fixture/src/main/java/demo -name '*.java' | sort)
 
