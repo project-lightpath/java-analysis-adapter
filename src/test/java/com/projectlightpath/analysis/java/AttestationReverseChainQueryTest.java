@@ -804,9 +804,14 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
     assertEquals("root1", representative.root().factId());
   }
 
-  /** E2: tie at equal edge count — the all-definite chain is preferred. */
+  /**
+   * E1b: precedence — shortest beats certainty: a 3-edge chain with a
+   * possible edge wins over a 4-edge all-definite chain to the same
+   * root (the ADR says shortest path; certainty is passthrough, not a
+   * selection dimension ahead of length).
+   */
   @Test
-  void equalLengthTiePrefersAllEdgesDefinite() {
+  void shortestPossibleChainBeatsLongerDefiniteChain() {
     SemanticCallFacts facts = facts(
         List.of(
             provider("s1", "demo.M#mid", "demo.X#save", "invokes",
@@ -815,6 +820,43 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
                 SemanticCallFacts.Certainty.DEFINITE, "(I)V", "(J)V"),
             provider("eB", "demo.B#b", "demo.M#mid", "invokes",
                 SemanticCallFacts.Certainty.POSSIBLE, "(I)V", "(L)V"),
+            provider("eC", "demo.C#c", "demo.A#a", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(J)V", "(K)V"),
+            provider("eBr", "demo.R#r", "demo.B#b", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(L)V", null),
+            provider("eCr", "demo.R#r", "demo.C#c", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(K)V", null)),
+        List.of(framework("root1", "external HTTP POST /t", "demo.R#r",
+            "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of())));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    assertEquals(2, result.chains().size(), result.toString());
+    assertEquals(1, result.entrypoints().size(), result.toString());
+    AttestationReverseChain.Chain representative = result.entrypoints().get(0);
+    assertEquals(3, representative.edges().size(), representative.toString());
+    // The 3-edge chain contains the possible eB edge — carried verbatim.
+    assertFalse(representative.allEdgesDefinite(), representative.toString());
+    assertTrue(representative.edges().stream()
+        .anyMatch(edge -> edge.factId().equals("eB")),
+        representative.toString());
+  }
+
+  /**
+   * E2: tie at equal edge count — the all-definite chain is preferred.
+   * The possible chain ("eA...") sorts FIRST in the emission order, so
+   * this cell also detects deletion of the tie-break (a tie-break-less
+   * first-wins selector would keep the possible chain).
+   */
+  @Test
+  void equalLengthTiePrefersAllEdgesDefinite() {
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("s1", "demo.M#mid", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(I)V"),
+            provider("eA", "demo.A#a", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.POSSIBLE, "(I)V", "(J)V"),
+            provider("eB", "demo.B#b", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", "(L)V"),
             provider("eAr", "demo.R#r", "demo.A#a", "invokes",
                 SemanticCallFacts.Certainty.DEFINITE, "(J)V", null),
             provider("eBr", "demo.R#r", "demo.B#b", "invokes",
@@ -828,10 +870,10 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
     AttestationReverseChain.Chain representative = result.entrypoints().get(0);
     assertTrue(representative.allEdgesDefinite(), representative.toString());
     assertTrue(representative.edges().stream()
-        .anyMatch(edge -> edge.factId().equals("eA")),
+        .anyMatch(edge -> edge.factId().equals("eB")),
         representative.toString());
     assertTrue(representative.edges().stream()
-        .noneMatch(edge -> edge.factId().equals("eB")),
+        .noneMatch(edge -> edge.factId().equals("eA")),
         representative.toString());
   }
 
@@ -926,6 +968,36 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
     assertEquals("routeB", result.entrypoints().get(1).root().factId());
   }
 
+  /**
+   * E6: two WALKED chains terminating at distinct root facts that share
+   * one caller string stay two representatives (factId keying on walked
+   * chains too, not only zero-hop ones).
+   */
+  @Test
+  void walkedRootFactsSharingACallerStaySeparate() {
+    SemanticCallFacts facts = facts(
+        List.of(
+            provider("s1", "demo.M#mid", "demo.X#save", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, DESC_SAVE, "(I)V"),
+            provider("e1", "demo.R#r1", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", null),
+            provider("e2", "demo.R#r2", "demo.M#mid", "invokes",
+                SemanticCallFacts.Certainty.DEFINITE, "(I)V", null)),
+        List.of(
+            framework("factA", "external HTTP POST /t", "demo.R#r1",
+                "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of()),
+            framework("factB", "external HTTP POST /t", "demo.R#r2",
+                "framework_entrypoint", SemanticCallFacts.Certainty.POSSIBLE, Map.of())));
+
+    AttestationReverseChain result = query(facts, "demo.X", "save", DESC_SAVE);
+    assertEquals(2, result.chains().size(), result.toString());
+    assertEquals(2, result.entrypoints().size(), result.toString());
+    assertEquals("factA", result.entrypoints().get(0).root().factId());
+    assertEquals("factB", result.entrypoints().get(1).root().factId());
+    assertEquals(2, result.entrypoints().get(0).edges().size());
+    assertEquals(2, result.entrypoints().get(1).edges().size());
+  }
+
   /** E7: unterminated branches are diagnostics — never deduped, never dropped. */
   @Test
   void unterminatedBranchesDoNotAffectEntrypoints() {
@@ -1014,6 +1086,7 @@ class AttestationReverseChainQueryTest {  @TempDir Path temp;
         new com.fasterxml.jackson.databind.ObjectMapper().readValue(json, Map.class);
     List<String> keys = new ArrayList<>(document.keySet());
     assertTrue(keys.indexOf("chains") < keys.indexOf("entrypoints"), keys.toString());
+    assertTrue(keys.indexOf("entrypoints") < keys.indexOf("unterminated"), keys.toString());
     @SuppressWarnings("unchecked")
     List<Map<String, Object>> entrypoints = (List<Map<String, Object>>) document.get("entrypoints");
     assertEquals(1, entrypoints.size());

@@ -95,11 +95,16 @@ The walk, the query ladder, and the assembly seams are untouched.
   covers the ordering dimension (pinned separately by (h)).
 - (c) representative re-certaintied (synthesized with
   `allEdgesDefinite=true`) ⇒ E3 red (verbatim + no-upgrade).
-- (d) keying by root caller instead of factId ⇒ E5 red.
+- (d) keying by root caller instead of factId ⇒ E5 red (re-scoped in
+  REVIEW_100_1: E5 AND E6 red — E6 pins the walked-chain arm).
 - (e) zero-hop chains excluded from selection ⇒ E4 and E5 red.
 - (f) `entrypoints` omitted from the JSON ⇒ E9 red (and S17).
 - (g) `TreeMap` → `HashMap` (ordering dropped) ⇒ E4 red.
 - (h) emission-order tie-break inverted to last-wins ⇒ E3 red.
+- (i) REVIEW_100_1: selection precedence reordered (allEdgesDefinite
+  before length) ⇒ E1b red.
+- (j) REVIEW_100_1: tie-break deleted (length-only) ⇒ E2 red, after
+  the E2 factId renaming put the possible chain emission-first.
 
 ## Gates
 
@@ -108,6 +113,25 @@ The walk, the query ladder, and the assembly seams are untouched.
 - `make java-lint`: PASS (no findings outside the reviewed baseline;
   the change adds no suppressions).
 - `make evidence-validate`: validated 10 acceptance criteria.
+
+## Implementation review record
+
+- Round 1 (independent adversarial, Engram-grounded subagent): 5
+  findings (1 MAJOR, 2 MINOR, 2 NIT), all addressed red-first in
+  REVIEW_100_1 — (1) MAJOR the level-1-vs-level-2 precedence
+  (shortest vs allEdgesDefinite) was unpinned: E1b added (a 3-edge
+  possible-containing chain beats a 4-edge all-definite chain),
+  mutation-pinned by receipt (i); (2) MINOR E2 could not detect
+  DELETION of the tie-break (the definite chain was also
+  emission-first): E2's factIds renamed so the possible chain sorts
+  first, mutation-pinned by receipt (j); (3) MINOR the plan's E6 cell
+  had been folded into E5 (only the zero-hop member covered): E6
+  added as the walked twin, receipt (d) re-scoped to E5 AND E6; (4)
+  NIT E9 now also asserts `entrypoints` before `unterminated`; (5)
+  NIT TreeMap NPE on a null root factId documented as unreachable
+  (adapter-internal construction always attaches a root). Floor
+  929 → 931.
+- Round 2: verified complete — 0 addressable findings.
 
 ## Residuals
 

@@ -167,9 +167,15 @@ is edited):
 
 - **E1** (QueryTest): two chains to one root, edge counts 3 vs 4 →
   `entrypoints()` has 1 element, the 3-edge chain; `chains()` still 2.
+- **E1b** (QueryTest, review round 1): precedence — a 3-edge chain
+  with a possible edge beats a 4-edge all-definite chain to the same
+  root (shortest is level 1; certainty is only the tie-break).
 - **E2** (QueryTest): tie at equal edge count, one chain
   `allEdgesDefinite`, one containing a possible edge → the definite
-  representative is selected.
+  representative is selected. Review round 1 strengthening: the
+  possible chain's factIds sort FIRST in the emission order, so the
+  cell also detects deletion of the tie-break (a tie-break-less
+  first-wins selector would keep the possible chain).
 - **E3** (QueryTest): tie, both containing possible edges → the
   first-emitted (deterministic chains() order) representative; the
   representative's per-edge certainty is passthrough-verbatim and
@@ -187,8 +193,11 @@ is edited):
   (cycle guard); zero-hop participation in selection is therefore pinned
   by E4 (zero-hop-vs-zero-hop) and E5 (zero-hop representative present
   with 0 edges), and the plan's original E5 wording is corrected here.
-- **E6** (QueryTest): two distinct root facts sharing one caller string
-  → two representatives (D2 keying).
+- **E6** (QueryTest): two WALKED chains terminating at distinct root
+  facts sharing one caller string → two representatives (the walked
+  twin of E5's zero-hop member; without it, a "zero-hop chains are
+  exempt from keying" implementation would pass E5 while violating
+  D2 on walked chains).
 - **E7** (QueryTest): unterminated branches present → `entrypoints()`
   unaffected by them; `unterminated()` unchanged in count and content.
 - **E8** (QueryTest): `no_match` / `ambiguous` → `entrypoints()` empty.
@@ -196,9 +205,9 @@ is edited):
   branch dead-ends; `chains()` empty, `unterminated()` non-empty) →
   `entrypoints()` empty — the empty-input boundary of the selector,
   distinct from E8's abstention.
-- **E9** (QueryTest): JSON writer emits `entrypoints` after `chains`,
-  same chain serialization, one per root (parse the JSON, do not
-  string-match).
+- **E9** (QueryTest): JSON writer emits `entrypoints` after `chains`
+  and before `unterminated`, same chain serialization, one per root
+  (parse the JSON, do not string-match).
 - **S1 addition** (SootupTest, additive assertions only): the #41 chain
   result has `entrypoints()` of size 1, equal to `chains().get(0)`.
 - **S17 golden** (SootupTest): `expected-attestation-analysis.json`
@@ -234,6 +243,13 @@ is edited):
   order (selector bypassing the `chains()` sort) ⇒ E3 red (fixture
   arranged so sorted order differs from walk construction order; the
   sort itself stays untouched — it is separately byte-pinned by S17).
+- Review round 1 additions:
+  (i) selection precedence reordered (allEdgesDefinite checked before
+  length) ⇒ E1b red;
+  (j) tie-break deleted entirely (length-only comparison) ⇒ E2 red
+  (after the E2 factId renaming, the possible chain is emission-first);
+  (d) re-scoped: keying by root caller ⇒ E5 AND E6 red (E6 pins the
+  walked-chain arm).
 - Gates after every item: `make adapter-test` (floor 920 → 920 + new
   cells), `make java-lint` (zero findings; local JDK 27 caveat does not
   apply — no GodClass-prone seam is touched, but verify), `make
