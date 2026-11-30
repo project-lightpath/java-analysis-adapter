@@ -107,7 +107,28 @@ public final class AttestationReverseChainJsonWriter {
         .toList());
     result.put("allEdgesDefinite", chain.allEdgesDefinite());
     result.put("definite", chain.definite());
+    // Issue #102: additive — present only when the composition holds.
+    if (chain.composition() != null) {
+      result.put("composition", composition(chain.composition()));
+    }
     result.put("root", root(chain.root()));
+    return result;
+  }
+
+  /** Renders the chain-level composition grade with its per-hop evidence. */
+  private static Map<String, Object> composition(
+      AttestationReverseChain.Composition composition) {
+    Map<String, Object> result = new LinkedHashMap<>();
+    result.put("grade", composition.grade().id());
+    result.put("hops", composition.hops().stream()
+        .map(hop -> {
+          Map<String, Object> pinned = new LinkedHashMap<>();
+          pinned.put("edgeFactId", hop.edgeFactId());
+          pinned.put("wiringFactIds", hop.wiringFactIds());
+          pinned.put("delegationFactIds", hop.delegationFactIds());
+          return pinned;
+        })
+        .toList());
     return result;
   }
 

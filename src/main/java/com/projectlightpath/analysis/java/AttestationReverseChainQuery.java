@@ -52,11 +52,21 @@ public final class AttestationReverseChainQuery {
 
     AttestationReverseChainWalk walk =
         new AttestationReverseChainWalk(all, start.startEdges(), start.roots(), symbol);
+    // Issue #102: the chain-level composition attaches additively after
+    // the walk — the DI facts are queryable here but never walked.
+    List<AttestationReverseChain.Chain> chains = walk.chains().stream()
+        .map(chain -> new AttestationReverseChain.Chain(
+            chain.edges(),
+            chain.allEdgesDefinite(),
+            chain.definite(),
+            chain.root(),
+            AttestationReverseChainComposition.composition(chain, all)))
+        .toList();
     return new AttestationReverseChain(
         symbol,
         AttestationReverseChain.MappingStatus.MATCHED,
         start.detail(),
-        walk.chains(),
+        chains,
         walk.unterminated());
   }
 
