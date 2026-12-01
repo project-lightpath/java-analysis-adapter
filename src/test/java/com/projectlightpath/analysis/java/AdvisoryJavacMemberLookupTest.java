@@ -420,7 +420,13 @@ class AdvisoryJavacMemberLookupTest {
     AnalysisContext context = baseBuilder("m11", root, sourceRoot).build();
     AdvisoryJavacMemberLookup lookup = AdvisoryJavacMemberLookup.of(context);
 
+    long beforeFirst = AdvisoryJavacMemberLookup.ADVISORY_COMPILATIONS.get();
     assertTrue(lookup.resolve("demo.App").isPresent());
+    // Exact delta on the single-group corpus (REVIEW_109_IMPL_1
+    // finding 5): a partition regression collapsing groups cannot
+    // hide behind a mere "second resolve adds nothing" pin.
+    assertEquals(1,
+        AdvisoryJavacMemberLookup.ADVISORY_COMPILATIONS.get() - beforeFirst);
     long afterFirst = AdvisoryJavacMemberLookup.ADVISORY_COMPILATIONS.get();
     assertTrue(lookup.resolve("demo.App").isPresent());
     assertEquals(0,
@@ -649,18 +655,27 @@ class AdvisoryJavacMemberLookupTest {
 
     AdvisoryJavacMemberLookup lookup = AdvisoryJavacMemberLookup.of(context);
 
+    // Stack-size independence (REVIEW_109_IMPL_1 finding 4): the SOE
+    // trigger is depth-dependent, so the cell pins the CONTAINMENT
+    // contract on both outcomes — the pathological file either fails
+    // the pre-pass (recorded, isolated) or parses and resolves; the
+    // resolved group is unaffected either way.
     Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> deep =
         lookup.resolve("demo.Deep");
     Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> app =
         lookup.resolve("demo.App");
     assertTrue(app.isPresent(), "the resolved group is unaffected");
-    assertTrue(lookup.buildDiagnostics().stream()
-            .anyMatch(line -> line.contains("advisory_preparse_unresolved")),
-        "the pre-pass failure is visible: " + lookup.buildDiagnostics());
-    assertTrue(deep.isEmpty() || deep.get().declarations().stream()
-            .allMatch(declaration -> declaration.errorType()
-                || !declaration.javacErrorCodes().isEmpty()),
-        "the failed file's declarations are labeled, never clean");
+    boolean preParseFailed = lookup.buildDiagnostics().stream()
+        .anyMatch(line -> line.contains("advisory_preparse_unresolved"));
+    if (preParseFailed) {
+      assertTrue(deep.isEmpty() || deep.get().declarations().stream()
+              .allMatch(declaration -> declaration.errorType()
+                  || !declaration.javacErrorCodes().isEmpty()),
+          "the failed file's declarations are labeled, never clean");
+    } else {
+      assertTrue(deep.isPresent(),
+          "no pre-pass failure means the file parsed and must resolve");
+    }
   }
 
   // ------------------------------------------------------------------
@@ -717,37 +732,60 @@ class AdvisoryJavacMemberLookupTest {
     Path sourceRoot = root.resolve("src/main/java");
     write(sourceRoot, "demo/App.java", """
         package demo;
-        public class App { public demo.Broken broken; }
+        public class App { public demo.Broken broken; public demo.Outside outside; }
         """);
     Path classpathDir = root.resolve("repo-cp");
     write(classpathDir, "demo/Broken.class", "not a class file");
-    AnalysisContext context = AnalysisContext.builder()
-        .id("advisory-member-m22")
-        .framework(AnalysisContext.Framework.QUARKUS)
-        .frameworkVersion("3.40.1")
-        .fixtureId("advisory-member-test")
-        .javaRelease(17)
-        .repositoryRoot(root)
-        .applicationClasses(root.resolve("classes"))
-        .selectedProfile("test")
-        .analysisScope(AnalysisContext.Scope.PRODUCTION)
-        .sourceRoot("src/main/java", sourceRoot,
-            AnalysisContext.Scope.PRODUCTION, true)
-        .dependencyClasspath(List.of(classpathDir))
-        .dependencyClasspathRequired(true)
-        .provenance(AnalysisContext.Provenance.forTesting())
-        .build();
+    // A second corrupt entry OUTSIDE the repository root, directly
+    // under java.io.tmpdir: pins the INHERITED temp-dir scrub
+    // independently of the new <repo> rewrite (REVIEW_109_IMPL_1
+    // finding 3).
+    Path outsideRepo = Path.of(System.getProperty("java.io.tmpdir"),
+        "flpath-m22-outside");
+    write(outsideRepo, "demo/Outside.class", "not a class file either");
+    try {
+      AnalysisContext context = AnalysisContext.builder()
+          .id("advisory-member-m22")
+          .framework(AnalysisContext.Framework.QUARKUS)
+          .frameworkVersion("3.40.1")
+          .fixtureId("advisory-member-test")
+          .javaRelease(17)
+          .repositoryRoot(root)
+          .applicationClasses(root.resolve("classes"))
+          .selectedProfile("test")
+          .analysisScope(AnalysisContext.Scope.PRODUCTION)
+          .sourceRoot("src/main/java", sourceRoot,
+              AnalysisContext.Scope.PRODUCTION, true)
+          .dependencyClasspath(List.of(classpathDir, outsideRepo))
+          .dependencyClasspathRequired(true)
+          .provenance(AnalysisContext.Provenance.forTesting())
+          .build();
 
-    List<String> diagnostics =
-        AdvisoryJavacMemberLookup.of(context).buildDiagnostics();
+      List<String> diagnostics =
+          AdvisoryJavacMemberLookup.of(context).buildDiagnostics();
 
-    assertTrue(diagnostics.stream().anyMatch(line -> !line.isBlank()),
-        "the broken classpath entry produced diagnostics");
-    for (String line : diagnostics) {
-      assertFalse(line.contains(root.toString()),
-          "repository root never leaks: " + line);
-      assertFalse(line.contains(System.getProperty("java.io.tmpdir")),
-          "the temp root never leaks: " + line);
+      assertTrue(diagnostics.stream().anyMatch(line -> !line.isBlank()),
+          "the broken classpath entries produced diagnostics");
+      for (String line : diagnostics) {
+        assertFalse(line.contains(root.toString()),
+            "repository root never leaks: " + line);
+        assertFalse(line.contains(System.getProperty("java.io.tmpdir")),
+            "the temp root never leaks: " + line);
+      }
+    } finally {
+      deleteRecursively(outsideRepo.resolve("demo").getParent() == null
+          ? outsideRepo : outsideRepo);
+    }
+  }
+
+  private static void deleteRecursively(Path directory) throws IOException {
+    if (!Files.exists(directory)) {
+      return;
+    }
+    try (var paths = Files.walk(directory)) {
+      for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+        Files.deleteIfExists(path);
+      }
     }
   }
 

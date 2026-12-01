@@ -111,7 +111,13 @@ public final class AdvisoryJavacMemberLookup {
 
   /**
    * Whether the advisory index build failed: such a build serves empty
-   * maps fail-visibly (the #25 integrity-code contract, advisory-local).
+   * maps fail-visibly (the #25 contract, scoped to the advisory path —
+   * {@code javac_unavailable}, {@code index_build_error},
+   * {@code missing_source}). Partial degradations (a skipped group, a
+   * missing classpath entry with the compilation proceeding, the
+   * group cap, pre-parse isolations) do NOT fail the build: the maps
+   * may be partial with every gap visible in
+   * {@link #buildDiagnostics()}.
    */
   public boolean buildFailed() {
     AdvisoryJavacIndex built = index();
@@ -141,7 +147,10 @@ public final class AdvisoryJavacMemberLookup {
   /**
    * The advisory index, built lazily on first use and cached per
    * context by {@link AdvisoryJavacIndex#of}. Null when the shared
-   * javac seam is opted out (a clean absence — not a failure).
+   * javac seam is opted out (a clean absence — not a failure). The
+   * unsynchronized lazy field is a benign race (REVIEW_109_IMPL_1
+   * finding 8): {@code ADVISORY_CACHE} dedupes the build, so a racing
+   * thread at worst repeats the cache lookup.
    */
   private AdvisoryJavacIndex index() {
     if (index == null) {

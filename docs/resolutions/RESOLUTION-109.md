@@ -123,3 +123,40 @@ parallel #108 CLI surface and #110 fact-mention join own their surfaces).
 - Member annotations and source positions are not exposed in the v1 record.
 - Demo-consumer wiring, CLI exposure (#108), and the fact-mention join (#110)
   are parallel/follow-up surfaces.
+
+## Implementation-review round 1 (REVIEW_109_IMPL_1, post-GREEN)
+
+Eight findings, all addressed (commit follows EVIDENCE_109):
+
+1. **buildFailed() semantics incoherence (Major)**: `javac_global_error`
+   rows (javac errors with no source) and `missing_classpath` reached the
+   shared `INTEGRITY_CODES` check while the maps were populated, making a
+   served index read as failed — and contradicting the public javadoc.
+   Fixed with a SCOPED failure-code set
+   ({@code javac_unavailable, index_build_error, missing_source}) and a
+   per-group remap of `javac_global_error` → `advisory_group_failed`
+   (degradation is not failure); the javadoc now states both directions.
+   This is also the recorded plan drift: PLAN-109 §1 said
+   "INTEGRITY_CODES plus the two advisory codes" — the implemented
+   scoping is stricter and is the authoritative contract.
+2. **Repository-root scrub bypassed on exception paths (Major)**: the
+   `<repo>` rewrite wrapped only compiler rows; `IOException`/
+   `RuntimeException` messages went through the temp-dir scrub only.
+   Fixed: the scrub is a shared static helper applied to every
+   runtime-text message (exception paths included).
+3. M22 now plants a SECOND corrupt class file directly under
+   `java.io.tmpdir` outside the repository, pinning the inherited
+   temp scrub independently of the new `<repo>` rewrite.
+4. M20 is stack-size independent: the SOE trigger is depth-dependent,
+   so the cell pins the containment contract on both outcomes (the
+   pathological file either fails the pre-pass visibly or parses and
+   resolves; the resolved group is unaffected either way).
+5. M11 pins the exact first-resolve delta (1 on the single-group
+   corpus), not just "second resolve adds nothing".
+6. `advisory_group_failed` rows carry attribution (group unit count +
+   first file name) — no absolute paths.
+7. The `ADVISORY_CACHE.computeIfAbsent` single-flight semantics
+   (monitor held across the whole build) documented as intentional,
+   mirroring the default index's cache pattern.
+8. Failure-row messages include the exception class and never render
+   a bare `null`; the lookup's benign lazy-field race documented.

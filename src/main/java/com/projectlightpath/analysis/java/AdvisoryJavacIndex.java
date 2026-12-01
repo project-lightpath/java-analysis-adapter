@@ -92,6 +92,15 @@ final class AdvisoryJavacIndex {
    * context instance (a failed build is cached like a success,
    * mirroring the default index). Empty when the shared javac seam is
    * opted out — a clean absence, not an integrity failure.
+   *
+   * <p>Single-flight by design (REVIEW_109_IMPL_1 finding 7): the
+   * synchronized {@code computeIfAbsent} holds the cache monitor
+   * across the whole build — up to {@code MAX_GROUPS + 1} javac
+   * compilations — so concurrent advisory resolves on different
+   * contexts serialize behind one build. This mirrors the default
+   * index's cache pattern; the advisory build is heavier but the
+   * advisory surface is an investigation path, not the scan's hot
+   * path. Documented, not changed.
    */
   static Optional<AdvisoryJavacIndex> of(AnalysisContext context) {
     Objects.requireNonNull(context, "analysis context");
@@ -133,10 +142,26 @@ final class AdvisoryJavacIndex {
     return diagnostics;
   }
 
-  /** Whether the advisory build failed (the #25 integrity codes). */
+  /**
+   * The codes that mark a FAILED advisory build (the #25 contract,
+   * scoped to the advisory path): the build's maps are empty and every
+   * empty answer is a BUILD failure. Partial degradations — a group
+   * skipped ({@code advisory_group_failed}, including javac's
+   * source-less global errors, remapped per group), a required
+   * classpath entry missing but the compilation proceeding
+   * ({@code missing_classpath}), {@code release_clamped},
+   * {@code advisory_preparse_unresolved}, {@code advisory_group_cap},
+   * {@code duplicate_binary_name} — do NOT fail the build: the maps
+   * may be partial with every gap visible in {@link #diagnostics()}
+   * (REVIEW_109_IMPL_1 finding 1: degradation is not failure).
+   */
+  private static final java.util.Set<String> FAILURE_CODES =
+      java.util.Set.of("javac_unavailable", "index_build_error", "missing_source");
+
+  /** Whether the advisory build failed (the scoped #25 contract). */
   boolean buildFailed() {
     return diagnostics.stream().anyMatch(row ->
-        JavacSourceSymbolIndex.INTEGRITY_CODES.contains(row.code()));
+        FAILURE_CODES.contains(row.code()));
   }
 
   /** The walked files by real-path identity — the site truth. */
@@ -234,7 +259,10 @@ final class AdvisoryJavacIndex {
       }
     } catch (IOException | RuntimeException error) {
       diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row("index_build_error",
-          "the advisory source-symbol index could not be built: " + error.getMessage(),
+          scrub("the advisory source-symbol index could not be built: "
+              + error.getClass().getSimpleName()
+              + (error.getMessage() == null ? "" : ": " + error.getMessage()),
+              context.repositoryRoot()),
           "", 0, 0));
       return empty(diagnostics, walk);
     } catch (StackOverflowError error) {
@@ -302,9 +330,11 @@ final class AdvisoryJavacIndex {
       if (JavacSourceSymbolIndex.IndexRenderer.hasUnmappableSource(captured)) {
         run.diagnostics().add(JavacSourceSymbolIndex.IndexRenderer.row(
             "advisory_group_failed",
-            "a group compilation was skipped: javac reported an error in a "
+            scrub("group of " + group.size() + " unit(s) starting "
+                + firstName(group) + " was skipped: javac reported an error in a "
                 + "classpath entry the index cannot attribute: "
                 + JavacSourceSymbolIndex.IndexRenderer.firstUnmappableName(captured),
+                run.context().repositoryRoot()),
             "", 0, 0));
         return;
       }
@@ -326,14 +356,24 @@ final class AdvisoryJavacIndex {
     } catch (IOException | RuntimeException error) {
       run.diagnostics().add(JavacSourceSymbolIndex.IndexRenderer.row(
           "advisory_group_failed",
-          "a group compilation failed and was skipped: " + error.getMessage(),
+          scrub("group of " + group.size() + " unit(s) starting " + firstName(group)
+              + " failed and was skipped: " + error.getClass().getSimpleName()
+              + (error.getMessage() == null ? "" : ": " + error.getMessage()),
+              run.context().repositoryRoot()),
           "", 0, 0));
     } catch (StackOverflowError error) {
       run.diagnostics().add(JavacSourceSymbolIndex.IndexRenderer.row(
           "advisory_group_failed",
-          "javac exhausted its parser stack in one group; that group was skipped",
+          scrub("group of " + group.size() + " unit(s) starting " + firstName(group)
+              + " was skipped: javac exhausted its parser stack",
+              run.context().repositoryRoot()),
           "", 0, 0));
     }
+  }
+
+  /** The group's first file name — attribution without absolute paths. */
+  private static String firstName(List<Path> group) {
+    return group.get(0).getFileName().toString();
   }
 
   /** Records one group's compiler rows through the scrubbing sink. */
@@ -348,6 +388,26 @@ final class AdvisoryJavacIndex {
     run.diagnostics().addAll(scrubbed);
   }
 
+  /**
+   * Scrubs absolute host paths out of one message string: the
+   * repository root rewrites to {@code <repo>} (the temp-dir rule is
+   * inherited from {@code sanitizeMessage}). Used for EVERY advisory
+   * row whose message embeds runtime text — compiler messages AND
+   * exception messages (REVIEW_109_IMPL_1 finding 2: the exception
+   * path bypassed the scrub).
+   */
+  private static String scrub(String message, Path repositoryRoot) {
+    if (message == null) {
+      return "";
+    }
+    String root = repositoryRoot == null ? ""
+        : repositoryRoot.toAbsolutePath().normalize().toString();
+    if (root.isEmpty()) {
+      return message;
+    }
+    return message.replace(root, "<repo>");
+  }
+
   // ------------------------------------------------------------------
   // helpers
   // ------------------------------------------------------------------
@@ -357,29 +417,26 @@ final class AdvisoryJavacIndex {
    * message strings before a row is recorded (issue #109: advisory
    * messages about classpath entries embed absolute host paths; the
    * temp-dir scrub is inherited from {@code sanitizeMessage}, this
-   * covers a repository outside the temp tree).
+   * covers a repository outside the temp tree), and remaps javac's
+   * source-less global errors to the advisory per-group degradation
+   * code: a group-scoped compiler error is a DEGRADATION of that
+   * group, not a whole-build failure (REVIEW_109_IMPL_1 finding 1).
    */
   private static final class ScrubbingDiagnostics
       extends ArrayList<JavacSourceSymbolIndex.IndexDiagnostic> {
-    private final String repositoryRoot;
+    private final Path repositoryRoot;
 
     ScrubbingDiagnostics(Path repositoryRoot) {
-      this.repositoryRoot = repositoryRoot == null ? ""
-          : repositoryRoot.toAbsolutePath().normalize().toString();
+      this.repositoryRoot = repositoryRoot;
     }
 
     @Override
     public boolean add(JavacSourceSymbolIndex.IndexDiagnostic row) {
+      String code = "javac_global_error".equals(row.code())
+          ? "advisory_group_failed" : row.code();
       return super.add(new JavacSourceSymbolIndex.IndexDiagnostic(
-          row.code(), scrub(row.message()), row.path(),
+          code, scrub(row.message(), repositoryRoot), row.path(),
           row.line(), row.column()));
-    }
-
-    private String scrub(String message) {
-      if (repositoryRoot.isEmpty() || message == null) {
-        return message;
-      }
-      return message.replace(repositoryRoot, "<repo>");
     }
   }
 
