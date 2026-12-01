@@ -31,19 +31,29 @@ validator-test:
 manual-analysis:
 	@test -n "$(CONTEXT)" || (echo 'CONTEXT is required' >&2; exit 2)
 	@test -n "$(OUTPUT)" || (echo 'OUTPUT is required' >&2; exit 2)
+	@test -z "$(ATTESTATION)" || test -n "$(ATTESTATION_OUTPUT)" || { echo 'ATTESTATION and ATTESTATION_OUTPUT must be passed together' >&2; exit 2; }
+	@test -z "$(ATTESTATION_OUTPUT)" || test -n "$(ATTESTATION)" || { echo 'ATTESTATION and ATTESTATION_OUTPUT must be passed together' >&2; exit 2; }
 	@# ADVISORY (#108) is read from the shell ENVIRONMENT only
 	@# (ADVISORY='demo.Outer$Inner' make manual-analysis): make expands
 	@# $$(ADVISORY)/$${ADVISORY} recursively, which silently mangles
 	@# $-containing names (probe-verified); the recipe's $$ADVISORY shell
 	@# expansion passes them verbatim. Arguments are built positionally
 	@# (set --) so values containing spaces survive as one argv token.
+	@# The ATTESTATION pairing guards (#119) sit on their own recipe
+	@# lines BEFORE the build: each line runs in its own shell, so the
+	@# non-subshell '|| { …; exit 2; }' group fails the line and aborts
+	@# make — a half-set pair fails fast with a single message and no
+	@# wasted Maven build (pre-#119 the guard ran in a subshell AFTER
+	@# the build and did not abort the recipe). Both directions are
+	@# covered (#118): the recipe below only forwards
+	@# --attestation-output inside the ATTESTATION branch, so an orphan
+	@# ATTESTATION_OUTPUT would otherwise be silently dropped.
 	MAVEN_BIN="$${MAVEN_BIN:-$$(bash spike/scripts/bootstrap-maven.sh)}" && \
 	JAVA_BIN="$${JAVA_BIN:-$${JAVA:-$${JAVA_HOME:+$${JAVA_HOME}/bin/}java}}" && \
 	"$${MAVEN_BIN}" -B -ntp package -DskipTests -f pom.xml && \
 	"$${MAVEN_BIN}" -B -ntp -q dependency:build-classpath -Dmdep.outputFile=target/manual-analysis-classpath.txt -DincludeScope=runtime -f pom.xml && \
 	set -- --context="$(CONTEXT)" --output="$(OUTPUT)"; \
 	if [ -n "$(ATTESTATION)" ]; then \
-	  test -n "$(ATTESTATION_OUTPUT)" || (echo 'ATTESTATION_OUTPUT is required with ATTESTATION' >&2; exit 2); \
 	  set -- "$$@" "--attestation=$(ATTESTATION)" "--attestation-output=$(ATTESTATION_OUTPUT)"; \
 	fi; \
 	if [ -n "$$ADVISORY" ]; then \
