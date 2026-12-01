@@ -81,4 +81,41 @@ class ManualAnalysisMainTest {
     assertEquals("a.json", options.get("attestation"));
     assertFalse(options.containsKey("attestation-output"));
   }
+
+  /**
+   * Review round 1 (#118): the per-argument unknown-flag rejection
+   * (inside the parse loop) must fire BEFORE the post-loop orphan
+   * pairing check — a typo'd flag plus an orphan must surface the
+   * unknown-flag message with the valid list, not the pairing
+   * message. Pins the deterministic validation ordering.
+   */
+  @Test
+  void unknownFlagIsRejectedBeforeTheOrphanPairingCheck() {
+    IllegalArgumentException error = assertThrows(
+        IllegalArgumentException.class,
+        () -> ManualAnalysisMain.options(new String[] {
+            "--context=c.json", "--output=o.json",
+            "--attestation-output=r.json", "--attestion=x.json"}));
+    assertTrue(error.getMessage().contains("unknown argument"),
+        "the unknown flag wins over the orphan pairing: " + error.getMessage());
+    assertTrue(error.getMessage().contains("--attestion=x.json"),
+        "the message names the rejected option: " + error.getMessage());
+  }
+
+  /**
+   * Review round 1 (#118): pairwise interaction — an orphan
+   * --attestation-output is rejected even when the other optional
+   * flag (--advisory) is present and well-formed.
+   */
+  @Test
+  void orphanAttestationOutputIsRejectedAlongsideAdvisory() {
+    IllegalArgumentException error = assertThrows(
+        IllegalArgumentException.class,
+        () -> ManualAnalysisMain.options(new String[] {
+            "--context=c.json", "--output=o.json",
+            "--advisory=demo.Outer$Inner", "--attestation-output=r.json"}));
+    assertTrue(error.getMessage().contains("requires --attestation"),
+        "the orphan pairing check still fires with --advisory present: "
+            + error.getMessage());
+  }
 }

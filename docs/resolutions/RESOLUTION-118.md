@@ -60,11 +60,14 @@ Fixture: three-class `demo` app (`Application#main` →
 
 ## Gates
 
-- `make adapter-test`: 1130 executions, 0 failures (floor raised
-  1128 → 1130 in this commit: +2 cells in `ManualAnalysisMainTest` —
-  the #118 orphan rejection cell and the over-rejection guard cell).
-  Suite verified green at RED (expected failure only in the new #118
-  cell), after GREEN_118, after REFACTOR_118, and on the batch head.
+- `make adapter-test`: 1132 executions, 0 failures (floor raised
+  1128 → 1130 in EVIDENCE_118 for the #118 orphan rejection cell and
+  the over-rejection guard cell, then 1130 → 1132 in
+  REVIEW_118_impl_1 for the flag-precedence ordering cell and the
+  orphan×advisory pairwise cell).
+  All pre-existing cells green at RED; only the new #118 cell failed,
+  as expected. Suite verified green after GREEN_118, after
+  REFACTOR_118, and on the batch head.
 - `make java-lint`: BUILD SUCCESS, PMD new findings 0, CPD 0. The
   informational "resolved baseline findings: 1" (21 current findings
   vs 22 `config/java-lint-baseline.json` entries) pre-exists on
@@ -81,8 +84,16 @@ Fixture: three-class `demo` app (`Application#main` →
   round 1: 6 findings (2 MEDIUM, 2 LOW, 2 NIT); round 2: 4 findings
   (2 LOW, 2 NIT); round 3: 0 findings, ready for implementation.
   Plan confidence 0.88 → 0.90 after convergence.
-- Implementation review: see the PR review lineage below (appended
-  after the review loops close).
+- Implementation review round 1 (adversarial subagent, Engram-
+  grounded): 4 findings (1 MEDIUM, 1 LOW, 2 NIT), all addressed in
+  REVIEW_118_impl_1 — (MEDIUM) AGENTS.md carried the same stale heap
+  figure #120 fixed in README (1 GB/slot → 1.5 GB/slot, 1 GB OOMs
+  intermittently); (LOW) added the flag-precedence ordering cell
+  (unknown flag wins over the orphan pairing check); (NIT) added the
+  orphan×advisory pairwise cell; (NIT) reworded "suite green at RED"
+  to "all pre-existing cells green at RED". The reviewer verified all
+  other callers of `options()`/`run()` (`ManualAnalysisAdvisoryTest`)
+  never pass an orphan, so no caller regressed.
 
 ## Residuals
 
