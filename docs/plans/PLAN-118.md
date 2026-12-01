@@ -65,7 +65,12 @@ Branch `issues-118-120-closeout-batch`, base origin/main @ 2634cb9
   unchanged residual — ATTESTATION paths are file paths, same as
   CONTEXT/OUTPUT). The in-recipe guard after the build is removed
   (superseded). Probe-verified per R4/R5/R6 — never verified by
-  inspection.
+  inspection. The leading recipe TAB is part of each line (make
+  fails with "missing separator" without it). Values containing `"`
+  or `$` are outside the supported path surface — the residual
+  enumeration covers every manifestation of the quoting weakness
+  (parity with the pre-existing CONTEXT/OUTPUT guards' exposure),
+  not just `$`.
   **Behavior change / blast radius** (commit message will state it):
   previously the guard printed but the recipe continued to a
   two-message CLI failure after a full Maven build; now make aborts
@@ -122,11 +127,20 @@ Branch `issues-118-120-closeout-batch`, base origin/main @ 2634cb9
    --attestation-output requires --attestation`, no scan output.
    **Gates immediately after GREEN_118** (AGENTS: gates after every
    item): `make adapter-test` (expect 1130) + `make java-lint`.
-4. Commit GREEN_119: Makefile change (D2+D3, exact lines above).
+4. Commit GREEN_119: Makefile change (D2+D3, exact lines above). No
+   RED_119 exists BY DESIGN — the make recipe is not JUnit-reachable;
+   the red evidence is probe-based (RESOLUTION-116 P1b/P10 + step-1
+   re-probes R1/R2), and the GREEN_119 commit message states this.
    Commit DOCS_118_120: README change (D4) + user-guide updates (D5)
    — grep-able labels; the series RED/GREEN/EVIDENCE stays intact
    and the non-TDD items carry their own labels with one-line
    justifications (make recipe behavior change; doc corrections).
+   Per-item gate disposition for steps 3-4: `evidence-validate` is
+   deferred to step 5 — no evidence receipts exist before
+   EVIDENCE_118 — and the Makefile/docs changes of step 4 are not
+   exercised by adapter-test/java-lint; they are verified by the
+   R4-R6 probes instead. adapter-test + java-lint DO run after
+   GREEN_118 (step 3) and after the batch head (step 5).
    Probes after both commits:
    - R4: `ATTESTATION=m.json` only → make exit 2, ONLY the guard
      message on stderr, NO Maven output (fast-fail receipt);
