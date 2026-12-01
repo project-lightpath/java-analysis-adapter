@@ -366,3 +366,19 @@ The merged floor is the union, 1080 + 32 = **1112** (989 default +
 do not interact with the advisory javac index surfaces. Gates green
 on the merge: adapter-test 1112, java-lint PASS, evidence-validate
 green.
+
+The merge's changed test scheduling exposed a LATENT race in a
+pre-existing #87 test (not this branch's code):
+`ServiceLoaderProviderEligibilityTest` was neither `@Isolated` nor
+`SAME_THREAD`, but its `e17IndexDisabledFallsBackToClassfileBasis`
+cell writes the `flpath.java.symbolindex` seam for its duration —
+with `mode.default=concurrent`, the sibling
+`sourceArmResolvesPublicProviderEligible` could read the flag
+mid-window, fall through to the classfile arm, and fail with
+`expected: <eligible> but was: <unknown>` (observed once on CI,
+JDK 17/Linux; not reproducible in 10 local runs — a
+millisecond window). Fixed by applying the repository's own
+seam-ownership convention (the pattern of the twelve other
+seam-writing classes): `@Isolated @Execution(SAME_THREAD)` on the
+class — a scheduling-safety annotation only, no expectation or
+fixture change.

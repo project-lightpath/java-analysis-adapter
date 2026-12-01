@@ -16,13 +16,26 @@ import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.api.parallel.Isolated;
 
 /**
  * Issue #87 provider-eligibility cells: the JLS service-provider constructor
  * matrix (JLS 8.8.9 default-ctor access, 8.9.2 enum ctor privacy, 8.10.4.2
  * record canonical access, 8.10.3 component vector, 13.1 synthetic members)
  * plus the dependency (classfile) arm and the never-promote direction.
+ *
+ * <p>The class runs same-thread and {@link Isolated isolated} because
+ * e17 writes the {@code flpath.java.symbolindex} seam: with
+ * {@code mode.default=concurrent}, its sibling
+ * {@code sourceArmResolvesPublicProviderEligible} can otherwise read
+ * the flag mid-window and fall through to the classfile arm
+ * (observed once on CI after PR #111 changed the method scheduling —
+ * a latent race since #87, not a new expectation).
  */
+@Isolated
+@Execution(ExecutionMode.SAME_THREAD)
 class ServiceLoaderProviderEligibilityTest {
   @TempDir Path temp;
 
