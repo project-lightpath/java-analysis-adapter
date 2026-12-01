@@ -25,14 +25,15 @@ import java.util.regex.Pattern;
  */
 final class ServiceLoaderDerivedChain {
   /**
-   * The declaration head grammar (round-2/4 review pins): optional
-   * {@code final}, an optional type spelling (simple, dotted, generic, or
-   * {@code var}), whitespace, and the local name — never a qualified
-   * assignment target ({@code holder.p}, {@code this.p}).
+   * The declaration head grammar (round-2/4 review pins, CodeRabbit round
+   * 1): optional {@code final}, a MANDATORY type spelling (simple, dotted,
+   * generic, or {@code var}), whitespace, and the local name — never a
+   * qualified assignment target ({@code holder.p}, {@code this.p}) and
+   * never a bare assignment ({@code p = ...}, which can bind a field).
    */
   private static final Pattern LOCAL_DECLARATION =
       Pattern.compile("\\s*(?:final\\s+)?"
-          + "(?:[A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*(?:\\s*<[^=(){};]*>)?\\s+)?"
+          + "(?:[A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*(?:\\s*<[^=(){};]*>)?\\s+)"
           + "([A-Za-z_$][\\w$]*)\\s*");
 
   private ServiceLoaderDerivedChain() {}
@@ -56,20 +57,24 @@ final class ServiceLoaderDerivedChain {
     if (assignment == null) {
       return false;
     }
-    List<Integer> lineTargets = targetOffsetsOnLine(source, targetMethod, targetLine);
     if (lineHasMethodReferenceTarget(source, targetMethod, targetLine)) {
       // The same-statement authority's unchanged rule: a method reference
       // does not expose enough source information to prove its receiver is
       // the ServiceLoader provider (implementation-review round 1, finding 2).
       return false;
     }
-    if (!exactlyOneLocalReceiveredTarget(source, lineTargets, assignment.local())) {
+    List<Integer> lineTargets = targetOffsetsOnLine(source, targetMethod, targetLine);
+    int matchedTarget =
+        exactlyOneLocalReceiveredTarget(source, lineTargets, assignment.local());
+    if (matchedTarget < 0) {
       return false;
     }
-    if (!receiverToleranceAccepts(targetReceiver, assignment.local(), lineTargets.size())) {
+    if (!receiverToleranceAccepts(
+        targetReceiver, assignment.local(), lineTargets.size(),
+        unqualifiedTargetCount(source, targetMethod, targetLine))) {
       return false;
     }
-    return sameBlockAndUnreassigned(source, assignment, lineTargets.get(0));
+    return sameBlockAndUnreassigned(source, assignment, matchedTarget);
   }
 
   private static boolean targetIsCorrelatable(
@@ -82,15 +87,20 @@ final class ServiceLoaderDerivedChain {
    * Step 4: exactly one {@code N}-receivered target-method occurrence on
    * the line (two matching receivers cannot be told apart).
    */
-  private static boolean exactlyOneLocalReceiveredTarget(
+  private static int exactlyOneLocalReceiveredTarget(
       String source, List<Integer> lineTargets, String local) {
     int receiverTargets = 0;
+    int matched = -1;
     for (int offset : lineTargets) {
       if (local.equals(ServiceLoaderCallSiteSource.receiverName(source, offset))) {
         receiverTargets++;
+        matched = offset;
       }
     }
-    return receiverTargets == 1;
+    // CodeRabbit round 1 (Major 2): the MATCHED offset (not the first
+    // target) bounds the reassignment scan, so a same-line write between
+    // two targets cannot slip past.
+    return receiverTargets == 1 ? matched : -1;
   }
 
   /**
@@ -100,15 +110,45 @@ final class ServiceLoaderDerivedChain {
    * the ONLY target-method occurrence on the whole line.
    */
   private static boolean receiverToleranceAccepts(
-      String targetReceiver, String local, int lineTargetCount) {
+      String targetReceiver, String local, int lineTargetCount, int unqualifiedCount) {
     if (targetReceiver != null && targetReceiver.equals(local)) {
       return true;
     }
-    return lineTargetCount == 1;
+    // CodeRabbit round 1 (Major 3): an unqualified call on the line invokes
+    // the innermost enclosing class's method — a competitor the qualified
+    // count does not see. The tolerance requires the COMPLETE occurrence
+    // set on the line to be exactly the provenance-pinned invocation.
+    return lineTargetCount == 1 && unqualifiedCount == 0;
   }
 
-  /** The local declaration, the statement terminator, and the initializer bounds. */
-  private record Assignment(String local, int statementEnd) {}
+  /** Unqualified {@code targetMethod(} occurrences on the requested line. */
+  private static int unqualifiedTargetCount(
+      String source, String targetMethod, int targetLine) {
+    Matcher unqualified = Pattern.compile(
+        "(?<![\\w$.:])" + Pattern.quote(targetMethod) + "(?=\\s*\\()").matcher(source);
+    int count = 0;
+    while (unqualified.find()) {
+      if (lineAt(source, unqualified.start()) == targetLine) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  /**
+   * The local declaration, the statement terminator, and — when the local
+   * is declared in a {@code for} header — the header's closing parenthesis
+   * and the end of the whole {@code for} statement (CodeRabbit round 1,
+   * Majors 4 and 5: a for-header local's scope ends with the loop, and the
+   * loop body runs before the update clause, so body writes must count).
+   */
+  private record Assignment(String local, int statementEnd, int forHeaderClose,
+      int forStatementEnd) {
+
+    static Assignment plain(String local, int statementEnd) {
+      return new Assignment(local, statementEnd, -1, -1);
+    }
+  }
 
   /**
    * Step 1 (the local-assignment shape and the exact direct-chain
@@ -122,15 +162,16 @@ final class ServiceLoaderDerivedChain {
     if (statementEnd < 0) {
       return null;
     }
-    int head = statementHead(source, site.offset());
-    if (head < 0) {
+    Head head = statementHead(source, site.offset());
+    if (head.position() < 0) {
       return null;
     }
-    int equals = assignmentEquals(source, head, site.offset());
+    int equals = assignmentEquals(source, head.position(), site.offset());
     if (equals < 0) {
       return null;
     }
-    Matcher declaration = LOCAL_DECLARATION.matcher(source.substring(head, equals));
+    Matcher declaration = LOCAL_DECLARATION.matcher(
+        source.substring(head.position(), equals));
     if (!declaration.matches()) {
       return null;
     }
@@ -140,8 +181,20 @@ final class ServiceLoaderDerivedChain {
     if (!initializerIsExactDirectChain(source, site, equals, statementEnd)) {
       return null;
     }
-    return new Assignment(declaration.group(1), statementEnd);
+    if (head.forHeaderOpen() < 0) {
+      return Assignment.plain(declaration.group(1), statementEnd);
+    }
+    int forHeaderClose = JavaSourceText.matchingDelimiter(
+        source, head.forHeaderOpen(), '(', ')');
+    if (forHeaderClose < 0) {
+      return null;
+    }
+    return new Assignment(declaration.group(1), statementEnd, forHeaderClose,
+        forStatementEnd(source, forHeaderClose));
   }
+
+  /** The backward head scan's stop: where the head starts, and the for-header {@code (} when it is one. */
+  private record Head(int position, int forHeaderOpen) {}
 
   /**
    * The initializer check: whitespace only between {@code =} and the load
@@ -179,21 +232,44 @@ final class ServiceLoaderDerivedChain {
    * the parenthesis); a depth-0 {@code ;}, {@code {}, or {@code }} starts
    * the head after it.
    */
-  private static int statementHead(String source, int start) {
+  private static Head statementHead(String source, int start) {
     int parentheses = 0;
     for (int index = start - 1; index >= 0; index--) {
       char value = source.charAt(index);
       if (value == ')') {
         parentheses++;
       } else if (value == '(' && parentheses == 0) {
-        return index + 1;
+        return new Head(index + 1, index);
       } else if (value == '(') {
         parentheses--;
       } else if (parentheses == 0 && isStatementHeadStop(value)) {
-        return index + 1;
+        return new Head(index + 1, -1);
       }
     }
-    return 0;
+    return new Head(0, -1);
+  }
+
+  /**
+   * The end of the {@code for} statement owning a header: the closing
+   * parenthesis, then a braced body's matching brace or a single body
+   * statement's terminator. Approximate in the safe direction — the value
+   * only WIDENS the reassignment scan region, and more writes found means
+   * more abstention.
+   */
+  private static int forStatementEnd(String source, int forHeaderClose) {
+    int index = forHeaderClose + 1;
+    while (index < source.length() && Character.isWhitespace(source.charAt(index))) {
+      index++;
+    }
+    if (index >= source.length()) {
+      return source.length();
+    }
+    if (source.charAt(index) == '{') {
+      int closing = JavaSourceText.matchingDelimiter(source, index, '{', '}');
+      return closing < 0 ? source.length() : closing + 1;
+    }
+    int bodyEnd = statementEnd(source, index);
+    return bodyEnd < 0 ? source.length() : bodyEnd + 1;
   }
 
   private static boolean isStatementHeadStop(char value) {
@@ -282,6 +358,11 @@ final class ServiceLoaderDerivedChain {
     if (target <= assignment.statementEnd()) {
       return false;
     }
+    if (assignment.forHeaderClose() >= 0 && target >= assignment.forHeaderClose()) {
+      // CodeRabbit round 1 (Major 4): a for-header local does not outlive
+      // its loop — a later same-named call is a different variable.
+      return false;
+    }
     int braces = 0;
     for (int index = assignment.statementEnd(); index < target; index++) {
       char value = source.charAt(index);
@@ -294,8 +375,13 @@ final class ServiceLoaderDerivedChain {
         return false;
       }
     }
+    // CodeRabbit round 1 (Major 5): for a for-header local, the body runs
+    // before the update clause, so writes anywhere in the loop statement
+    // count; otherwise the scan ends at the matched target.
+    int writeScanEnd = assignment.forStatementEnd() > 0
+        ? assignment.forStatementEnd() : target;
     return !ServiceLoaderCallSiteSource.parameterReassigned(
-        source, assignment.statementEnd(), target, assignment.local());
+        source, assignment.statementEnd(), writeScanEnd, assignment.local());
   }
 
   private static int lineAt(String source, int offset) {

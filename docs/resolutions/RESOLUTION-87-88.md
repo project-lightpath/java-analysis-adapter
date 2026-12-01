@@ -159,9 +159,10 @@ ServiceLoader provably cannot instantiate — the fixture's provider became
 
 ## Gates
 
-`make adapter-test` **1028 executions** (default=905, large=1, sootup=122;
-main's floor 969 + 59 new cells; Makefile literal raised 969 → 1028, the
-last four from the implementation-review cells), zero failures; `make java-lint` PASS (zero new findings after the restructure —
+`make adapter-test` **1036 executions** (default=913, large=1, sootup=122;
+main's floor 969 + 67 new cells; Makefile literal raised 969 → 1036, the
+last eight from the implementation-review and CodeRabbit cells), zero
+failures; `make java-lint` PASS (zero new findings after the restructure —
 the GodClass/complexity/unused-method findings were fixed in code, not
 baselined; `ElementReader`'s weight restored to its baselined level with a
 branch-free `memberAccess`); `make evidence-validate` pass.
@@ -220,6 +221,32 @@ is an accepted-unpinned defense-in-depth disposition), the W2 assertion now
 pins the exact composed limitation string including the "; additionally, "
 separator, and this record's cell counts corrected. Floor 1026 → 1028.
 Loop closed.
+
+- **CodeRabbit full review (post-push, round 1)**: 5 Major + 4 Minor
+  findings, all nine verified valid and addressed red-first in
+  CODERABBIT_107_1 (failing cells D29-D33, E23-E25, plus the D28
+  target-line correction) and the GREEN fixes in the same push: the
+  declaration grammar's type group is now MANDATORY (a bare `p = load(...)`
+  could bind a field — Major 1); the reassignment scan bounds at the
+  MATCHED same-line target, not the first (Major 2); unqualified
+  same-method calls on the consuming line count as competitors for the
+  receiver-mismatch tolerance (Major 3); a for-header local binds only
+  within the header and its reassignment scan extends over the whole loop
+  statement, so neither an after-loop same-named field call (Major 4) nor a
+  loop-body write before the update clause (Major 5, JLS 14.14.1.2) can
+  bind; module-info providers are never constructor-tested (a `provides`
+  entry may use a public static `provider()` factory — Minor 6, pinned by
+  E23); a declared-but-missing classpath entry makes the search incomplete
+  (UNKNOWN `classpath_incomplete`, never ABSENT — Minor 7, E24); an
+  applicable `META-INF/versions/N` override makes the base entry
+  non-decisive (UNKNOWN `versioned_entry_unproven` — Minor 8, E25); the
+  D28 cell's target line corrected so it reaches the initializer check
+  (Minor 9). Documented residual: a for-header local declared after another
+  init declaration (`for (int i = 0; P p = ...`) is not detected as a
+  for-header shape (the backward head scan stops at the init `;`) — the
+  same scope guards do not apply; rare shape, safe-direction gap only,
+  recorded here. Full gates re-run green at 1036 executions (floor
+  1028 → 1036).
 
 Confidence score: **0.87** — every rule is runtime- or JLS-grounded with
 probes, ten mutation receipts hold, the full suite shows exactly the new

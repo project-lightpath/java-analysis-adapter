@@ -82,7 +82,7 @@ final class ServiceLoaderDescriptorScanner {
     // selected (the evidence attribute rides every resolution); the
     // DOWNGRADE applies only when the selection would otherwise be unique.
     ServiceLoaderProviderEligibility.Eligibility eligibility = soleProviderEligibility(
-        context, cache, providers);
+        context, cache, providers, descriptors);
     boolean unique =
         isUnique(hints, edge, effective, descriptors, providers, moduleVisibilityProven)
             && !ServiceLoaderProviderEligibility.blocksPromotion(eligibility);
@@ -94,13 +94,23 @@ final class ServiceLoaderDescriptorScanner {
             providers));
   }
 
-  /** The eligibility of the sole selected provider, or null when not unique. */
+  /**
+   * The eligibility of the sole selected provider, or null when not unique.
+   * A module-info provider is NEVER constructor-tested (CodeRabbit round 1,
+   * Minor 6): a {@code provides Service with Factory} entry instantiates
+   * through its public static {@code provider()} factory, so the
+   * constructor-only test would mislabel it — UNKNOWN instead.
+   */
   private static ServiceLoaderProviderEligibility.Eligibility soleProviderEligibility(
       AnalysisContext context,
       ServiceLoaderDescriptorEvidenceCache cache,
-      Set<String> providers) {
+      Set<String> providers,
+      List<Descriptor> descriptors) {
     if (providers.size() != 1) {
       return null;
+    }
+    if (descriptors.stream().anyMatch(Descriptor::moduleInfo)) {
+      return ServiceLoaderProviderEligibility.unknown("module_provider_unproven");
     }
     return cache.eligibility(context, providers.iterator().next());
   }

@@ -32,7 +32,8 @@ final class ServiceLoaderProviderClassfile {
       AnalysisContext context, String provider) {
     List<Path> entries = searchableEntries(context);
     if (entries.isEmpty()) {
-      return ServiceLoaderProviderEligibility.unknown("classpath_unavailable");
+      return ServiceLoaderProviderEligibility.unknown(
+          contextIncomplete(context) ? "classpath_incomplete" : "classpath_unavailable");
     }
     String entryName = provider.replace('.', '/') + ".class";
     boolean entryFailedToRead = false;
@@ -42,7 +43,7 @@ final class ServiceLoaderProviderClassfile {
         if (bytes == null) {
           continue;
         }
-        return parsedEligibility(bytes);
+        return parsedEligibility(bytes, entry, entryName);
       } catch (java.io.IOException error) {
         // An entry that exists but cannot be read is OUR limitation, not
         // the provider's absence (implementation-review round 1): the
@@ -50,12 +51,31 @@ final class ServiceLoaderProviderClassfile {
         entryFailedToRead = true;
       }
     }
-    if (entryFailedToRead) {
-      return ServiceLoaderProviderEligibility.unknown("dependency_unreadable");
+    if (entryFailedToRead || contextIncomplete(context)) {
+      // CodeRabbit round 1 (Minor 7): a declared-but-missing classpath
+      // entry means the search was partial — the provider's absence is
+      // not proven, so the result is UNKNOWN, never ABSENT. Recorded in
+      // the eligibility visibility channel, not a scan-global diagnostic.
+      return ServiceLoaderProviderEligibility.unknown(
+          entryFailedToRead ? "dependency_unreadable" : "classpath_incomplete");
     }
     return new ServiceLoaderProviderEligibility.Eligibility(
         ServiceLoaderProviderEligibility.Eligibility.ABSENT,
         "provider_not_found", "classfile");
+  }
+
+  /** True when a declared classpath entry is absent from the filesystem. */
+  private static boolean contextIncomplete(AnalysisContext context) {
+    Path applicationClasses = context.applicationClasses();
+    if (applicationClasses != null && !Files.isDirectory(applicationClasses)) {
+      return true;
+    }
+    for (Path path : context.dependencyClasspath()) {
+      if (path != null && !Files.exists(path)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -63,12 +83,79 @@ final class ServiceLoaderProviderClassfile {
    * UNKNOWN (our limitation, not the program's). ASM's reader rejects a bad
    * magic number or truncated stream with these runtime exceptions.
    */
-  private static ServiceLoaderProviderEligibility.Eligibility parsedEligibility(byte[] bytes) {
+  private static ServiceLoaderProviderEligibility.Eligibility parsedEligibility(
+      byte[] bytes, Path archive, String entryName) {
     try {
+      if (hasVersionedOverride(archive, entryName)) {
+        // CodeRabbit round 1 (Minor 8): an applicable META-INF/versions/N
+        // override can replace the base class at runtime, so the base
+        // entry does not decide eligibility in either direction — UNKNOWN.
+        return ServiceLoaderProviderEligibility.unknown("versioned_entry_unproven");
+      }
       return fromClassfile(bytes);
-    } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException error) {
+    } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException
+        | java.io.IOException error) {
+      // ASM's reader rejects a bad magic number or truncated stream with
+      // these runtime exceptions, and the versioned-override probe can
+      // fail reading the archive: our limitation either way, not the
+      // program's.
       return ServiceLoaderProviderEligibility.unknown("dependency_unreadable");
     }
+  }
+
+  /**
+   * True when the archive carries a versioned override for the entry with a
+   * feature number above 8 (where the versioned directory starts being
+   * honored) — regardless of the Multi-Release manifest flag, whose
+   * presence would only make the override MORE decisive, never less.
+   */
+  private static boolean hasVersionedOverride(Path archive, String entryName)
+      throws IOException {
+    if (Files.isDirectory(archive)) {
+      Path versions = archive.resolve("META-INF/versions");
+      if (!Files.isDirectory(versions)) {
+        return false;
+      }
+      try (var walk = Files.walk(versions, 2)) {
+        return walk.anyMatch(file -> Files.isRegularFile(file)
+            && file.endsWith(entryName) && directoryVersionAboveEight(file));
+      }
+    }
+    try (ZipFile zip = new ZipFile(archive.toFile())) {
+      return zip.stream().anyMatch(entry -> {
+        String name = entry.getName();
+        return name.startsWith("META-INF/versions/")
+            && name.endsWith("/" + entryName)
+            && versionAboveEight(name);
+      });
+    }
+  }
+
+  private static boolean versionAboveEight(String entryName) {
+    int start = "META-INF/versions/".length();
+    int end = entryName.indexOf('/', start);
+    if (end < start + 1) {
+      return false;
+    }
+    try {
+      return Integer.parseInt(entryName.substring(start, end)) > 8;
+    } catch (NumberFormatException error) {
+      return false;
+    }
+  }
+
+  /** The directory-tree twin of {@link #versionAboveEight(String)}. */
+  private static boolean directoryVersionAboveEight(Path file) {
+    for (int index = 0; index < file.getNameCount() - 1; index++) {
+      if ("versions".contentEquals(file.getName(index).toString())) {
+        try {
+          return Integer.parseInt(file.getName(index + 1).toString()) > 8;
+        } catch (NumberFormatException error) {
+          return false;
+        }
+      }
+    }
+    return false;
   }
 
   private static List<Path> searchableEntries(AnalysisContext context) {
