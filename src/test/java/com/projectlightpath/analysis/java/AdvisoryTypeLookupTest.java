@@ -555,16 +555,24 @@ class AdvisoryTypeLookupTest {
     Path root = temp.resolve("a22");
     Path sourceRoot = root.resolve("src/main/java");
     write(sourceRoot, "demo/Outer.java", "package demo; public class Outer {}");
-    AnalysisContext context = baseBuilder("a22", root, sourceRoot).build();
-    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
-
-    // A declared nested type is verified.
     write(sourceRoot, "demo/Holder.java", """
         package demo;
         public class Holder {
           public class Inner {}
         }
         """);
+    write(sourceRoot, "demo/Deep.java", """
+        package demo;
+        public class Deep {
+          public class Other {
+            public class Inner {}
+          }
+        }
+        """);
+    AnalysisContext context = baseBuilder("a22", root, sourceRoot).build();
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    // A declared nested type is verified.
     AdvisoryTypeLookup.AdvisoryTypeAnswer verified =
         lookup.resolve("demo.Holder$Inner").orElseThrow();
     assertFalse(verified.nestedTypeUnverified());
@@ -577,6 +585,17 @@ class AdvisoryTypeLookupTest {
     assertEquals("demo.Outer", missing.typeName());
     assertEquals("Missing", missing.nestedTypeName());
     assertTrue(missing.nestedTypeUnverified());
+
+    // Ownership matters, not just name presence: Inner exists in the
+    // file but belongs to Other, so demo.Deep.Inner is UNVERIFIED
+    // while demo.Deep.Other.Inner is verified.
+    AdvisoryTypeLookup.AdvisoryTypeAnswer misplaced =
+        lookup.resolve("demo.Deep.Inner").orElseThrow();
+    assertTrue(misplaced.nestedTypeUnverified(),
+        misplaced.toString());
+    AdvisoryTypeLookup.AdvisoryTypeAnswer owned =
+        lookup.resolve("demo.Deep.Other.Inner").orElseThrow();
+    assertFalse(owned.nestedTypeUnverified(), owned.toString());
   }
 
   /** A23: unparsed files under an out-of-scope root keep the root's spelling. */

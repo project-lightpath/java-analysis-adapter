@@ -138,6 +138,10 @@ final class AdvisoryDeclaredRootWalk {
     for (AnalysisContext.SourceRoot root :
         AnalysisContext.rootsBySpecificity(context.includedSourceRoots())) {
       if (!Files.isDirectory(root.path())) {
+        // A root available during the declared-root walk but gone by
+        // the membership walk (TOCTOU) is still a SKIPPED input —
+        // record it, never skip silently (CodeRabbit CR-2 follow-up).
+        missingRoots.add(root.declaredPath());
         continue;
       }
       // All-or-nothing per root (CodeRabbit CR-2 on PR #106): a partial

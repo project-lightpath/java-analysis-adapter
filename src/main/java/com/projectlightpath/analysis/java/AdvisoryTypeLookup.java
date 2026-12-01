@@ -109,32 +109,28 @@ public final class AdvisoryTypeLookup {
         .thenComparing(ordered -> ordered.site().displayPath()));
     boolean nestedUnverified = shape.nested() != null
         && declarations.stream().noneMatch(file ->
-            declaresNestedChain(file.source(), shape.nested()));
+            declaresNestedChain(file.source(), shape.topLevel(), shape.nested()));
     return Optional.of(new AdvisoryTypeAnswer(
         query, shape.topLevel(), shape.nested(), nestedUnverified,
         sites.stream().map(OrderedSite::site).toList()));
   }
 
   /**
-   * Whether one declaring file's type declarations contain every simple
-   * name of the nested chain (CodeRabbit CR-1 on PR #106): the
-   * enclosing top-level declaration is confirmed by the walk; the
-   * nested segment is the query's spelling and must be verified against
-   * the file text, or the answer carries the abstention flag instead of
-   * a fabricated confirmation.
+   * Whether one declaring file declares the nested chain as DIRECT
+   * members of the resolved top-level type (CodeRabbit CR-1 + follow-up
+   * on PR #106): the enclosing top-level declaration is confirmed by
+   * the walk; the nested segment is the query's spelling and must be
+   * verified against the file's declaration tree — ownership included,
+   * not just name presence — or the answer carries the abstention flag
+   * instead of a fabricated confirmation.
    */
   private static boolean declaresNestedChain(
-      SourceMetadataScannerState.SourceFile file, String nested) {
-    java.util.Set<String> declared =
-        SourceMetadataScanner.typeDeclarations(file).stream()
-            .map(SourceMetadataScannerState.TypeInfo::name)
-            .collect(java.util.stream.Collectors.toSet());
-    for (String segment : nested.split("\\$")) {
-      if (!declared.contains(segment)) {
-        return false;
-      }
-    }
-    return true;
+      SourceMetadataScannerState.SourceFile file,
+      String topLevel,
+      String nested) {
+    String topSimpleName = topLevel.substring(topLevel.lastIndexOf('.') + 1);
+    return JvmDeclarationChains.declaresDirectChain(
+        file, topSimpleName, List.of(nested.split("\\$")));
   }
 
   private record QueryShape(String topLevel, String nested) {}
