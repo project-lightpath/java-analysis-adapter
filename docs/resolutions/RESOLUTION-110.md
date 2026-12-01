@@ -63,7 +63,9 @@ dialect residual.
 
 ## Cells
 
-14 RED cells (11 red-first positives, 3 negative controls): D1–D20
+14 RED test methods covering the 23 D/B cells (11 red-first positive
+methods, 3 negative-control methods carrying the 6 negative cells):
+D1–D20
 descriptor forms incl. method/array/nested/unnamed-package positions,
 prefix `Ldemo/Typex;` and `$`-suffix `Ldemo/Type$Inner;` overlap
 negatives, empty `L;`, list elements, unlisted keys, `calleeSignature`
@@ -102,6 +104,7 @@ zero edits to existing tests.
   REVIEW_110 round 2), but an emitter adding them must extend
   `splitNames`.
 - Prose-shaped attribute values can coincidentally match an
-  `L...;`-token (REVIEW_110 round 2 probe: `"ERROR in Level; done"`
-  extracts `Level`); a real collision requires prose containing a
+  `L...;`-token (REVIEW_110 round-3 probe correction: `"ERROR in
+  Level; done"` extracts `evel`, not `Level` — the pattern consumes
+  the literal `L`); a real collision requires prose containing a
   fully-qualified `Ldemo.Type;` spelling — accepted over-approximation.
