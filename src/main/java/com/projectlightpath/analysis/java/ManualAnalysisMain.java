@@ -52,8 +52,9 @@ public final class ManualAnalysisMain {
         outputPath);
     if (advisorySection != null) {
       System.err.printf(
-          "advisory analysis passed: queries=%d output=%s%n",
+          "advisory analysis passed: queries=%d resolved=%d output=%s%n",
           advisoryNames.size(),
+          AdvisoryJsonSection.resolvedCount(advisorySection),
           outputPath);
     }
     String attestationPath = options.get("attestation");
@@ -117,6 +118,11 @@ public final class ManualAnalysisMain {
         throw new IllegalArgumentException("unknown argument " + argument
             + " (valid arguments: " + String.join(", ",
                 known.stream().sorted().map(opt -> "--" + opt).toList()) + ")");
+      }
+      if (result.containsKey(name)) {
+        // #108 review: a repeated flag silently overwriting the earlier
+        // value is the #97 dropped-input defect class — fail loudly.
+        throw new IllegalArgumentException("duplicate argument --" + name);
       }
       result.put(name, value);
     }

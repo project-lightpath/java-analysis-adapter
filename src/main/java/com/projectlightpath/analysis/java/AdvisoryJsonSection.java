@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -35,6 +36,9 @@ final class AdvisoryJsonSection {
    */
   static Map<String, Object> section(
       AdvisoryTypeLookup lookup, List<String> names, SemanticCallFacts facts) {
+    Objects.requireNonNull(lookup, "advisory lookup");
+    Objects.requireNonNull(names, "advisory names");
+    Objects.requireNonNull(facts, "semantic call facts");
     List<Object> queries = new ArrayList<>();
     for (String name : names) {
       queries.add(query(lookup, name, facts));
@@ -47,11 +51,19 @@ final class AdvisoryJsonSection {
   }
 
   /**
-   * RED-stage stub for the review round-2 cells: the resolved-query
-   * count for the stderr summary; not implemented yet.
+   * The resolved-query count of a rendered section — the number the
+   * CLI's "advisory analysis passed" stderr summary reports (#108
+   * review F2/D8).
    */
   static int resolvedCount(Map<String, Object> section) {
-    return 0;
+    Objects.requireNonNull(section, "advisory section");
+    int resolved = 0;
+    for (Object entry : (List<?>) section.get("queries")) {
+      if (Boolean.TRUE.equals(((Map<?, ?>) entry).get("resolved"))) {
+        resolved++;
+      }
+    }
+    return resolved;
   }
 
   private static Map<String, Object> query(
