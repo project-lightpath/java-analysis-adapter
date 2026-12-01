@@ -59,9 +59,13 @@ unification (→ decision 1 now covers `evidence.symbols()`).
    class contract); a missed real descriptor mention is the unsound
    direction, so the token pattern stays permissive (`L[^;\s]+;` —
    every real internal name matches; whitespace never appears inside a
-   descriptor). NOT applied to caller/callee identities (owner-`#`
-   shaped, never descriptor shaped — REVIEW_110 verified) and to
-   free-text fields (decision 2).
+   descriptor). NOT applied to the free-text fields (decision 2).
+   Identities (caller, callee, evidence symbols) are scanned uniformly
+   through the REFACTOR_110 `identityNamesType` helper — owner segment
+   OR embedded descriptor token — so a descriptor-bearing identity
+   (e.g. the D19 `calleeSignature` channel) joins; no current emitter
+   puts a descriptor in a caller/callee identity (REVIEW_110 verified),
+   but the arm is uniform anyway.
 2. **Free-text joining: WONTFIX, with reason.** Claims and limitations
    are prose without a mention structure: substring matching yields
    false NAMED at scale (ordinary words collide with simple names);
@@ -75,10 +79,11 @@ unification (→ decision 1 now covers `evidence.symbols()`).
    RESOLUTION-110, as a code comment, and PINNED by a characterization
    cell (GREEN_110, not RED — it passes today and must keep passing).
 3. **Owner-`#`-shaped attribute values: JOINED (R REVIEW_110 finding 1),
-   invariant narrowed to what is true.** Every evidence attribute value
-   is additionally normalized with the existing `ownerSegment`
-   (dialect-prefix strip, owner-before-`#`) and compared against the
-   spellings — the same normalization the caller/callee/symbol arms
+   invariant narrowed to what is true.** Every NON-LIST evidence
+   attribute value is additionally normalized with the existing
+   `ownerSegment` (dialect-prefix strip, owner-before-`#`) and compared
+   against the spellings — the same normalization the
+   caller/callee/symbol arms
    use. This closes the producer-seam false-NOT-NAMED
    (`javacAbstentionMember = demo.ProducerConfig#build(1)` on an
    injection fact whose identities name only the injection point and

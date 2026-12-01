@@ -104,7 +104,11 @@ zero edits to existing tests.
   REVIEW_110 round 2), but an emitter adding them must extend
   `splitNames`.
 - Prose-shaped attribute values can coincidentally match an
-  `L...;`-token (REVIEW_110 round-3 probe correction: `"ERROR in
-  Level; done"` extracts `evel`, not `Level` — the pattern consumes
-  the literal `L`); a real collision requires prose containing a
-  fully-qualified `Ldemo.Type;` spelling — accepted over-approximation.
+  `L...;`-token: prose collides when it contains `L<name>;` where
+  `<name>` equals a type's internal name. A PACKAGED type requires the
+  fully-qualified spelling (`Ldemo.Type;`), so ordinary prose cannot
+  collide; a DEFAULT-PACKAGE type can collide on a simple name —
+  REVIEW_110 round-3 probe: `"ERROR in Level; done"` extracts `evel`
+  (the pattern consumes the literal `L`), which would name a
+  default-package type literally called `evel`. Accepted
+  over-approximation.
