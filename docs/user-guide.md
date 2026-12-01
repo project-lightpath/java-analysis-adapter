@@ -185,7 +185,8 @@ answer built from the same scan:
   entry) per unique entrypoint root — the deduplicated presentation
   view of where chains terminate.
 - `unterminated` — branches that ran out of graph before reaching an
-  entrypoint, with `edges` and a `reason` (e.g. `no_entrypoint_reached`).
+  entrypoint, with `edges`, a `reason` (e.g. `no_entrypoint_reached`),
+  and a `detail`.
 
 ## Exit codes and failure modes
 
