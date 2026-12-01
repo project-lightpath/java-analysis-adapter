@@ -1114,6 +1114,38 @@ class AdvisoryTypeLookupTest {
         .namedByFacts());
   }
 
+  /**
+   * F1 (#110 wontfix pin, characterization): free-text mentions in a
+   * fact's limitation and claim do NOT join. PLAN-110 decision 2: prose
+   * has no mention structure; the structured channels carry every
+   * current emitter's mentions. This cell pins the decision — it passes
+   * today and must keep passing until the decision is revisited.
+   */
+  @Test
+  void freeTextLimitationAndClaimMentionsAreNotJoined() throws IOException {
+    AnalysisContext context = context("f1");
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    SemanticCallFacts.Fact prose = SemanticCallFacts.Fact.framework(
+        "f1", context,
+        new SemanticCallFacts.Fact.FrameworkInput(
+            "demo.App#run", "demo.Other#m", "relationship",
+            SemanticCallFacts.Certainty.POSSIBLE, "test-rule",
+            List.of(new SemanticCallFacts.Evidence(
+                "test_evidence", "src/main/java/demo/Probe.java",
+                List.of(), 1, Map.of())),
+            "The fallback path delegates to demo.Type when absent."));
+    SemanticCallFacts.Fact withClaim = prose.withFrameworkDetails(
+        "demo.Type is the fallback handler", null, null, null, null);
+
+    assertFalse(lookup.namedByFacts(
+        answer("demo.Type"), facts(context, List.of(), List.of(prose)))
+        .namedByFacts());
+    assertFalse(lookup.namedByFacts(
+        answer("demo.Type"), facts(context, List.of(), List.of(withClaim)))
+        .namedByFacts());
+  }
+
   // ------------------------------------------------------------------
   // helpers
   // ------------------------------------------------------------------

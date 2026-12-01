@@ -5,6 +5,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -17,15 +18,54 @@ import java.util.regex.Pattern;
  * owner), through a list-valued evidence attribute element
  * (comma- or pipe-split per the known keys, with a trailing
  * {@code .class} suffix stripped), through an exact evidence attribute
- * value, or through an evidence symbol (same owner normalization).
- * NAMED is an over-approximation of reachability; NOT named is the
- * strong claim the CVE consumer relies on.
+ * value, through a JVM-descriptor token ({@code L<name>;}) embedded in
+ * any evidence attribute value or symbol, through the owner segment of
+ * an owner-{@code #}-shaped evidence attribute value (the #110 producer
+ * seam: a {@code javacAbstentionMember} owner need not appear in the
+ * fact's caller/callee), or through an evidence symbol (same owner
+ * normalization). NAMED is an over-approximation of reachability; NOT
+ * named is the strong claim the CVE consumer relies on.
+ *
+ * <p>#110 join boundaries, stated for future emitters:
+ * <ul>
+ * <li>Descriptor tokens are matched CONTENT-BASED (any attribute key,
+ *     any symbol) because {@code L...;} is a self-describing spelling;
+ *     key-gating would repeat the E3/E4 enumerated-snapshot risk.
+ * <li>Owner-{@code #}-shaped attribute values are joined through their
+ *     owner segment since #110; emitters adding them no longer need to
+ *     duplicate the owner in the fact's caller/callee (the pre-#110
+ *     reliance, which the producer seam of bean_candidate injection
+ *     facts violated — {@code javacAbstentionMember} names the
+ *     producer, not the injection point or the bean).
+ * <li>Free text (a fact's {@code claim} or {@code limitation}) is
+ *     deliberately NOT joined (#110 wontfix-with-reason): prose has no
+ *     mention structure — substring matching yields false NAMED at
+ *     scale, exact-token matching misses real mentions — and the one
+ *     emitter embedding a type name in limitation prose
+ *     (ServiceLoaderProviderEligibility.appendLimitation) duplicates
+ *     it in the same fact's {@code providerCandidates} attribute,
+ *     which is joined.
+ * <li>The TEXTUAL targetDescriptor dialect ({@code "(java.lang.String)"})
+ *     is not descriptor-shaped and remains unjoined — a documented
+ *     false-NOT-NAMED residual (see RESOLUTION-110).
+ * </ul>
  */
 final class AdvisoryFactMentions {
 
   /** Generic two-segment dialect prefix: {@code xxx:yyy:}. */
   private static final Pattern DIALECT_PREFIX =
       Pattern.compile("^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*:");
+
+  /**
+   * One JVM class-descriptor token: {@code L<internal-name>;}. The name
+   * class is permissive on purpose ({@code #110}): every real internal
+   * name matches (letters, digits, {@code $}, {@code /}; whitespace and
+   * {@code ;} never appear inside one), and a missed real mention is
+   * the unsound false-NOT-NAMED direction, while a coincidental match
+   * in prose is only the safe over-approximation direction.
+   */
+  private static final Pattern CLASS_DESCRIPTOR =
+      Pattern.compile("L([^;\\s]+);");
 
   /** Evidence attributes whose value is a comma-joined list. */
   private static final Set<String> COMMA_JOINED_KEYS = Set.of(
@@ -72,7 +112,8 @@ final class AdvisoryFactMentions {
     }
     for (SemanticCallFacts.Evidence evidence : fact.evidence()) {
       for (String symbol : evidence.symbols()) {
-        if (spellings.contains(ownerSegment(symbol))) {
+        if (spellings.contains(ownerSegment(symbol))
+            || descriptorNames(symbol, spellings)) {
           return true;
         }
       }
@@ -87,13 +128,44 @@ final class AdvisoryFactMentions {
 
   private static boolean attributeNamesType(
       String key, String value, Set<String> spellings) {
+    // Content-based descriptor arm (#110): L<name>; tokens are scanned
+    // on the WHOLE value regardless of key — including inside list
+    // values — because the spelling is self-describing.
+    if (descriptorNames(value, spellings)) {
+      return true;
+    }
     if (COMMA_JOINED_KEYS.contains(key)) {
       return splitNames(value, ",", spellings);
     }
     if (PIPE_JOINED_KEYS.contains(key)) {
       return splitNames(value, "|", spellings);
     }
-    return spellings.contains(value);
+    // Owner-# arm (#110 producer seam): a value like
+    // javacAbstentionMember's "owner#name(arity)" names its owner even
+    // when that owner appears in neither the fact's caller nor callee.
+    // ownerSegment of a no-# value is the value itself, so the exact
+    // comparison is subsumed.
+    return spellings.contains(ownerSegment(value));
+  }
+
+  /**
+   * Whether one value embeds a JVM class-descriptor token naming the
+   * resolved type: {@code Ldemo/Type;}, inside a class, method, or
+   * array descriptor ({@code [L...;}, {@code (...;)V}). The internal
+   * name is normalized ({@code /} → {@code .}) and compared exactly,
+   * so prefix and {@code $}-suffix overlaps of other types never match.
+   */
+  private static boolean descriptorNames(String value, Set<String> spellings) {
+    if (value == null || value.indexOf('L') < 0 || value.indexOf(';') < 0) {
+      return false;
+    }
+    Matcher matcher = CLASS_DESCRIPTOR.matcher(value);
+    while (matcher.find()) {
+      if (spellings.contains(matcher.group(1).replace('/', '.'))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Splits one list-valued attribute, stripping a {@code .class} suffix. */
