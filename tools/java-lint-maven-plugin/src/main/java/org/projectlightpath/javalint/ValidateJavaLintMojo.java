@@ -18,6 +18,14 @@ public final class ValidateJavaLintMojo extends AbstractMojo {
   @Parameter(property = "javaLint.enforce", defaultValue = "true")
   private boolean enforce;
 
+  /**
+   * {@code java.version} of the JVM that produced the PMD measurement. Injected
+   * by Maven; {@code null} under direct instantiation (tests) skips toolchain
+   * enforcement. RED_64_1 compile stub: not yet passed to the validator.
+   */
+  @Parameter(property = "javaLint.analysisJavaVersion", defaultValue = "${java.version}")
+  private String analysisJavaVersion;
+
   /** Loads the generated reports and fails when the reviewed lint contract is violated. */
   @Override
   public void execute() throws MojoExecutionException, MojoFailureException {

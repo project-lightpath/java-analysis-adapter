@@ -37,6 +37,12 @@ public final class JavaLintValidator {
   /** Reviewed CPD policy threshold in tokens. */
   public static final int CPD_MINIMUM_TOKENS = 100;
 
+  /**
+   * Analysis JVM the lint gate trusts for PMD measurements (issue #64). RED_64_1
+   * compile stub: not yet enforced by {@link #validate(boolean, String)}.
+   */
+  public static final String ENFORCED_JAVA_VERSION = "17.0.21.1";
+
   private static final String PMD_PLUGIN_ARTIFACT_ID = "maven-pmd-plugin";
   private static final String PMD_PLUGIN_GROUP_ID = "org.apache.maven.plugins";
   private static final int DEFAULT_PMD_MINIMUM_PRIORITY = 5;
@@ -77,6 +83,18 @@ public final class JavaLintValidator {
 
   /** Validates generated reports against the checked-in baseline, when present. */
   public ValidationReport validate(boolean enforce) throws IOException {
+    return validate(enforce, null);
+  }
+
+  /**
+   * Validates with an explicit analysis JVM. RED_64_1 compile stub: the version
+   * is accepted but not yet enforced; GREEN_64_1 makes a mismatch fail.
+   *
+   * @param analysisJavaVersion {@code java.version} of the JVM that ran PMD, or
+   *     {@code null} to skip toolchain enforcement (test-only path)
+   */
+  public ValidationReport validate(boolean enforce, String analysisJavaVersion)
+      throws IOException {
     Path ruleset = root.resolve("config/pmd-production.xml");
     Path baselineFile = root.resolve("config/java-lint-baseline.json");
     Path pmdReport = root.resolve("target/pmd.xml");
