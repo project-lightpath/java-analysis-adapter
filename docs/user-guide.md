@@ -37,6 +37,32 @@ produced by the VPE side (the `analysis-context` command of the
 wrapping it). If someone hands you a context document, you are done
 with this step.
 
+### Quick start with the demo
+
+If you want a working end-to-end run before producing a context, use the
+[`java-analysis-adapter-demo`](https://github.com/project-lightpath/java-analysis-adapter-demo)
+repository. It analyzes a real Spring Boot application and carries the same
+three inputs this guide describes:
+
+- [`context.template.json`](https://github.com/project-lightpath/java-analysis-adapter-demo/blob/main/context.template.json)
+  — the complete, loader-validated `analysis-context.json` shape;
+- [`attestation-manifest.json`](https://github.com/project-lightpath/java-analysis-adapter-demo/blob/main/attestation-manifest.json)
+  — an optional attestation manifest;
+- [`run-demo.sh`](https://github.com/project-lightpath/java-analysis-adapter-demo/blob/main/run-demo.sh)
+  — renders the context placeholders and runs the analysis.
+
+```sh
+git clone https://github.com/project-lightpath/java-analysis-adapter-demo
+cd java-analysis-adapter-demo
+./run-demo.sh
+```
+
+The template uses `@APP_ROOT@`, `@SOURCE_ROOT@`, `@CLASSPATH_ARRAY@`, and
+`@APPLICATION_CLASSES@` placeholders; `run-demo.sh` replaces them with the
+real checkout paths. Start from that file rather than a hand-written
+skeleton: the loader validates the whole document, so a partial example
+fails closed.
+
 If you are producing one yourself, these are the fields the adapter
 validates — fail-closed, with a `manual Java analysis failed: …`
 message naming the problem if anything is missing or inconsistent:
@@ -251,6 +277,8 @@ before treating a run as complete.
   `ATTESTATION_OUTPUT` (pair), `ADVISORY` (environment only).
 - Pipeline background: `docs/flpath-5002-java-adapter.md`.
 - Guided walkthrough with a real application: the
-  `java-analysis-adapter-demo` repository.
+  [`java-analysis-adapter-demo`](https://github.com/project-lightpath/java-analysis-adapter-demo)
+  repository, starting from
+  [`context.template.json`](https://github.com/project-lightpath/java-analysis-adapter-demo/blob/main/context.template.json).
 - Maintainer-facing design records: `docs/plans/` and
   `docs/resolutions/`.
