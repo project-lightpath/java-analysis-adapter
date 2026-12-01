@@ -165,22 +165,18 @@ source archive -> Maven package -> AnalysisContext JSON
 
 ### Running the manual command directly
 
+The manual command (`make manual-analysis`, including the
+`ATTESTATION`/`ATTESTATION_OUTPUT` pair and the environment-only
+`ADVISORY` passthrough) is documented in the user guide, which is the
+single source of truth for the CLI:
+
 ```sh
+# docs/user-guide.md — prerequisites, flags, output documents, exit codes
 make manual-analysis CONTEXT=analysis-context.json OUTPUT=semantic-call-facts.json
 ```
 
-Optional arguments: `ATTESTATION=<manifest.json>` (requires
-`ATTESTATION_OUTPUT=<chain.json>`) runs the attestation reverse-chain
-analysis over the same scan; `ADVISORY` (shell environment only, e.g.
-`ADVISORY='demo.VulnerableClient,demo.Outer$Inner' make manual-analysis …`)
-appends an `advisory` answer section to the output document — per queried
-type: where it is declared (every site with its
-`<scope>/<included|excluded>` label), whether the site is admitted to the
-default fact set, and `namedByFacts` (whether any recorded fact names the
-type, with the naming fact ids as `basis` — a fact-mention result, not a
-reachability proof). `ADVISORY` is read from the environment because make
-variable expansion mangles `$`-containing names. The fact set and
-diagnostics are byte-identical with and without `ADVISORY`.
+See `docs/user-guide.md` for the full flag surface, the output-document
+shape, and failure modes.
 
 The manual runner records host toolchain limitations; it does not claim the
 outer sandbox guarantees required by a production orchestrator. Tekton can be
