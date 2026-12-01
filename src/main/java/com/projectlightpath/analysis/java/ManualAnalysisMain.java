@@ -99,7 +99,10 @@ public final class ManualAnalysisMain {
    * Parses {@code --name=value} arguments; rejects unknown names with
    * the valid list (#97) and repeated names (#108 review) — a typo'd,
    * version-mismatched, or duplicated flag must fail loudly, never
-   * look like success.
+   * look like success. #118: an orphan {@code --attestation-output}
+   * (without {@code --attestation}) is rejected here too — the flag
+   * validation chokepoint — so the orphan never reaches a scan that
+   * would silently drop the requested chain document.
    */
   static Map<String, String> options(String[] args) {
     Set<String> known = Set.of(
@@ -126,6 +129,17 @@ public final class ManualAnalysisMain {
         throw new IllegalArgumentException("duplicate argument --" + name);
       }
       result.put(name, value);
+    }
+    // #118: --attestation-output is only read by run() when
+    // --attestation is present, so an orphan value would be silently
+    // dropped while the run looks successful — reject it here, at the
+    // same fail-closed validation point as the unknown/duplicate
+    // rejections, before any scan runs. The reverse direction
+    // (--attestation without --attestation-output) stays run()'s
+    // required() concern.
+    if (result.containsKey("attestation-output") && !result.containsKey("attestation")) {
+      throw new IllegalArgumentException(
+          "argument --attestation-output requires --attestation");
     }
     return result;
   }
