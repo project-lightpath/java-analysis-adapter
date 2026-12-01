@@ -36,7 +36,10 @@ import java.util.regex.Pattern;
  *     duplicate the owner in the fact's caller/callee (the pre-#110
  *     reliance, which the producer seam of bean_candidate injection
  *     facts violated — {@code javacAbstentionMember} names the
- *     producer, not the injection point or the bean).
+ *     producer, not the injection point or the bean). Inside
+ *     comma/pipe list elements the comparison stays exact (no
+ *     owner-{@code #} extraction); an emitter adding owner-{@code #}-
+ *     shaped elements to a list key must extend the split.
  * <li>Free text (a fact's {@code claim} or {@code limitation}) is
  *     deliberately NOT joined (#110 wontfix-with-reason): prose has no
  *     mention structure — substring matching yields false NAMED at

@@ -63,12 +63,13 @@ dialect residual.
 
 ## Cells
 
-13 RED cells (D1–D20 descriptor forms incl. method/array/nested/
-unnamed-package positions, prefix `Ldemo/Typex;` and `$`-suffix
-`Ldemo/Type$Inner;` overlap negatives, empty `L;`, list elements,
-unlisted keys, `calleeSignature` channel, evidence symbols; B1–B3
-owner-`#` producer seam) + 1 GREEN characterization pin (F1 free-text
-wontfix). Zero edits to existing tests.
+14 RED cells (11 red-first positives, 3 negative controls): D1–D20
+descriptor forms incl. method/array/nested/unnamed-package positions,
+prefix `Ldemo/Typex;` and `$`-suffix `Ldemo/Type$Inner;` overlap
+negatives, empty `L;`, list elements, unlisted keys, `calleeSignature`
+channel, evidence symbols; B1–B3 owner-`#` producer seam. Plus 1 GREEN
+characterization pin (F1 free-text wontfix). 15 new `@Test` methods,
+zero edits to existing tests.
 
 ## Evidence
 
@@ -94,4 +95,13 @@ wontfix). Zero edits to existing tests.
 - Textual targetDescriptor dialect unjoined (above).
 - Free-text mentions unjoined by decision (above).
 - Enumerated list keys (comma/pipe) remain review-gated for future
-  emitters (E3/E4 doctrine, unchanged).
+  emitters (E3/E4 doctrine, unchanged). Inside list elements the
+  comparison stays exact (with the `.class` strip) — the owner-`#`
+  extraction applies only to single-valued attributes; no current
+  emitter puts owner-`#`-shaped elements in a list key (verified in
+  REVIEW_110 round 2), but an emitter adding them must extend
+  `splitNames`.
+- Prose-shaped attribute values can coincidentally match an
+  `L...;`-token (REVIEW_110 round 2 probe: `"ERROR in Level; done"`
+  extracts `Level`); a real collision requires prose containing a
+  fully-qualified `Ldemo.Type;` spelling — accepted over-approximation.
