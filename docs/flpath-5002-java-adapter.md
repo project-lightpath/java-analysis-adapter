@@ -148,14 +148,10 @@ The VPE `AnalysisContext` JSON handoff is loaded by
 `AnalysisContextLoader`. The manual command preserves the selected profile,
 production/test scope, generated-root declarations, source/build/provenance
 fingerprints, and handoff limitations. It emits normalized facts with separate
-provider and framework sets:
-
-```sh
-spike/scripts/run-manual-integration.sh
-```
-
-The runner uses the pinned `fsi-spring-boot` profile and local immutable Git
-archive, then executes:
+provider and framework sets. The recorded pipeline (exercised by the
+FLPATH-5000 spike reproduction harness, since removed from the tree with
+the rest of the spike tooling — see the spike removal PR; the harness
+survives as documentation in git history):
 
 ```text
 source archive -> Maven package -> AnalysisContext JSON
@@ -165,22 +161,20 @@ source archive -> Maven package -> AnalysisContext JSON
 
 ### Running the manual command directly
 
+The manual command (`make manual-analysis`, including the
+`ATTESTATION`/`ATTESTATION_OUTPUT` pair and the environment-only
+`ADVISORY` passthrough) is documented in the user guide, which is the
+single source of truth for the CLI:
+
+See the [user guide](user-guide.md) for prerequisites, the full flag
+surface, output documents, and exit codes:
+
 ```sh
 make manual-analysis CONTEXT=analysis-context.json OUTPUT=semantic-call-facts.json
 ```
 
-Optional arguments: `ATTESTATION=<manifest.json>` (requires
-`ATTESTATION_OUTPUT=<chain.json>`) runs the attestation reverse-chain
-analysis over the same scan; `ADVISORY` (shell environment only, e.g.
-`ADVISORY='demo.VulnerableClient,demo.Outer$Inner' make manual-analysis …`)
-appends an `advisory` answer section to the output document — per queried
-type: where it is declared (every site with its
-`<scope>/<included|excluded>` label), whether the site is admitted to the
-default fact set, and `namedByFacts` (whether any recorded fact names the
-type, with the naming fact ids as `basis` — a fact-mention result, not a
-reachability proof). `ADVISORY` is read from the environment because make
-variable expansion mangles `$`-containing names. The fact set and
-diagnostics are byte-identical with and without `ADVISORY`.
+See the [user guide](user-guide.md) for the full flag surface, the
+output-document shape, and failure modes.
 
 The manual runner records host toolchain limitations; it does not claim the
 outer sandbox guarantees required by a production orchestrator. Tekton can be
