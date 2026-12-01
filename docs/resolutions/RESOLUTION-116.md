@@ -121,3 +121,31 @@ compiled with JDK 17, an `analysis-context.json` mirroring the
   `ServiceLoaderDescriptorScanner.isUnique`, the
   `scan.diagnostics().isEmpty()` conjunct), not "certainty was
   downgraded"; (3) same orphan-pairing wording in the flag section.
+- Owner feedback (post-CodeRabbit), two rounds:
+  1. "Why a script and why in a spike? How are users going to use this
+     tool?" — the guide had documented the maintainer harness
+     (`run-manual-integration.sh`) as the user path. Fixed: the context
+     section now documents the contract (what the document must
+     contain, validated fail-closed — enums `spring-boot`/`quarkus`,
+     `PRODUCTION`/`TEST`, `applicationClasses` must be a directory per
+     `requiredDirectory`), and the harness is a git-history reference.
+     Two inaccuracies caught while verifying the contract text: scope
+     enum casing and the applicationClasses form.
+  2. Spike directory is being deleted (PR #58, issue #56) — all
+     `run-manual-integration.sh` references removed from the guide and
+     the flpath-5002 pipeline intro (PR #58 does not touch
+     flpath-5002); `bootstrap-maven.sh` survives (PR #58 keeps it; the
+     Makefile depends on it).
+  3. "This should read as: I'm a user who wants entry points for my
+     Java app" — guide rewritten task-first (what you need → get a
+     context → run → read results → when something goes wrong). New
+     probe P11: a `main` method in the fixture app yields a live
+     `framework_entrypoint` framework fact (`external JVM launcher` →
+     `demo.Application#main`, certainty `possible`), and the
+     attestation chain for `demo.ServiceImpl#serve` terminates at that
+     entrypoint (chain root = the entrypoint fact, 2 edges) — the
+     guide's entry-point example and mechanism list are probe-verified
+     or source-grounded (message listeners: KafkaListener /
+     RabbitListener / JmsListener / EventListener, CDI @Observes;
+     scheduled: Spring and Quarkus @Scheduled; classic main /
+     CommandLineRunner shapes).
