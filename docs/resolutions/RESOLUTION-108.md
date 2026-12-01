@@ -108,6 +108,16 @@ resolves the nested segment as verified (`nestedTypeUnverified=false`,
     missingDeclaredRoots list; dead helper removed; formatting fixed.
   - F10 (optional golden hash) declined: the delegation is provably
     identity-preserving; documented here.
+- Review round 2 (closure verification): every round-1 finding
+  confirmed closed (F10 decline reasoning verified against the actual
+  delegation); 3 new Nits — the two addressable ones fixed (the
+  Makefile comment now make-escapes its own `$(ADVISORY)` examples so
+  a hostile env value cannot abort make mid-comment, probe-verified
+  with `ADVISORY='x$('`; the `options()` javadoc documents the
+  duplicate rejection), the third (pre-existing recipe shapes:
+  companion check after the build, `;` instead of `&&` between the
+  build and the run tail) filed as a follow-up issue, out of #108
+  scope.
 
 ## Mutation receipts (EVIDENCE_108, focused class runs, all reverted)
 

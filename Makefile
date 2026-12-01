@@ -33,7 +33,7 @@ manual-analysis:
 	@test -n "$(OUTPUT)" || (echo 'OUTPUT is required' >&2; exit 2)
 	@# ADVISORY (#108) is read from the shell ENVIRONMENT only
 	@# (ADVISORY='demo.Outer$Inner' make manual-analysis): make expands
-	@# $(ADVISORY)/$${ADVISORY} recursively, which silently mangles
+	@# $$(ADVISORY)/$${ADVISORY} recursively, which silently mangles
 	@# $-containing names (probe-verified); the recipe's $$ADVISORY shell
 	@# expansion passes them verbatim. Arguments are built positionally
 	@# (set --) so values containing spaces survive as one argv token.
