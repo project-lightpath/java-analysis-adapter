@@ -24,7 +24,7 @@ make package
 ```
 
 For running the analysis CLI itself (`make manual-analysis`, attestation,
-advisory), see the user guide: `docs/user-guide.md`.
+advisory), see the [user guide](docs/user-guide.md).
 
 `make adapter-test` runs the suite in one JVM and lets JUnit schedule the test
 methods in parallel. The target sizes the pool from the host (CPU count and

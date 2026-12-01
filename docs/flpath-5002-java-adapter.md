@@ -166,13 +166,15 @@ The manual command (`make manual-analysis`, including the
 `ADVISORY` passthrough) is documented in the user guide, which is the
 single source of truth for the CLI:
 
+See the [user guide](user-guide.md) for prerequisites, the full flag
+surface, output documents, and exit codes:
+
 ```sh
-# docs/user-guide.md — prerequisites, flags, output documents, exit codes
 make manual-analysis CONTEXT=analysis-context.json OUTPUT=semantic-call-facts.json
 ```
 
-See `docs/user-guide.md` for the full flag surface, the output-document
-shape, and failure modes.
+See the [user guide](user-guide.md) for the full flag surface, the
+output-document shape, and failure modes.
 
 The manual runner records host toolchain limitations; it does not claim the
 outer sandbox guarantees required by a production orchestrator. Tekton can be

@@ -123,11 +123,15 @@ of duplicating.
   - P9 attestation failure: bad manifest path → CLI exit 1, and the make
     wrapper's exit code captured (expect make exit 2) with the facts
     file already on disk. [R2, R3]
-  - P10 orphan `--attestation-output` without `--attestation` at the CLI
-    level: expected to be silently ignored (the make guard covers the
-    pair; direct java invocation bypasses it). Probe confirms; the guide
-    steers users to the make entry point and the residual is recorded in
-    RESOLUTION-116 as a follow-up candidate (no code change — D8). [R4]
+  - P10 orphan `ATTESTATION_OUTPUT` without `ATTESTATION`: silently
+    ignored on BOTH paths — the make guard is one-directional (it
+    checks only `ATTESTATION` without `ATTESTATION_OUTPUT`); with
+    `ATTESTATION_OUTPUT` set alone, make does not reject and no chain
+    is written. Probes confirm both paths (direct CLI and make); the
+    residual is recorded in RESOLUTION-116 as a follow-up candidate
+    (no code change — D8). [R4, corrected per the CodeRabbit
+    incremental review — the earlier text implied make protects this
+    case]
 - **D7 — Gates.** `make adapter-test` floor 1096 unchanged (docs-only
   change must not move it), `make java-lint` zero findings,
   `make evidence-validate` green.
