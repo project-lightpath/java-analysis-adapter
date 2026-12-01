@@ -46,12 +46,12 @@ final class AdvisoryJavacGroupCompiler {
   private AdvisoryJavacGroupCompiler() {}
 
   /** The mutable state the group loop accumulates into. */
-  private static final class GroupRun {
-    private final AnalysisContext context;
-    private final int release;
-    private final Path sourcepathDir;
-    private final List<JavacSourceSymbolIndex.IndexDiagnostic> diagnostics;
-    private final Map<Path, List<String>> errorCodesByFile;
+  static final class GroupRun {
+    final AnalysisContext context;
+    final int release;
+    final Path sourcepathDir;
+    final List<JavacSourceSymbolIndex.IndexDiagnostic> diagnostics;
+    final Map<Path, List<String>> errorCodesByFile;
 
     private GroupRun(
         AnalysisContext context,
@@ -90,6 +90,7 @@ final class AdvisoryJavacGroupCompiler {
         new LinkedHashMap<>();
     Map<Integer, List<JavacSourceSymbolIndex.IndexDiagnostic>> firstPassRows =
         new LinkedHashMap<>();
+    Map<Integer, Boolean> hasOutput = new LinkedHashMap<>();
     Set<Integer> unresolvedGroups = new LinkedHashSet<>();
     for (int index = 0; index < groups.size(); index++) {
       List<Path> group = groups.get(index);
@@ -113,12 +114,21 @@ final class AdvisoryJavacGroupCompiler {
         // supplement so later groups can chain against them
         // (unresolved thread PRRT_kwDOVi-Ers698Bk2).
         Path chainDir = groupDir;
-        if (hasErrors(attempt.captured().orElseThrow())) {
-          chainDir = supplementCleanOutput(compiler, run, group,
+        if (AdvisoryJavacSupplement.hasErrors(attempt.captured().orElseThrow())) {
+          chainDir = AdvisoryJavacSupplement.supplement(compiler, run, group,
               Files.createDirectories(parent.resolve("clean-" + index)),
               groupDirs.values());
         }
         groupDirs.put(index, chainDir == null ? groupDir : chainDir);
+        // Whether this group produced CHAINABLE output (a clean
+        // compilation, or a supplement): a group with unresolved
+        // references recompiles only when another group has output to
+        // resolve against (PRRT_kwDOVi-Ers6-DZ5N — a missing
+        // dependency in one group says nothing about another group's
+        // forward reference, so ALL-unresolved corpora still run the
+        // round).
+        hasOutput.put(index, chainDir != null
+            || !AdvisoryJavacSupplement.hasErrors(attempt.captured().orElseThrow()));
         firstPassRows.put(index, attempt.rows());
         if (hasUnresolvedReferences(attempt.captured().orElseThrow())) {
           unresolvedGroups.add(index);
@@ -126,7 +136,7 @@ final class AdvisoryJavacGroupCompiler {
       }
     }
     recompileUnresolved(compiler, run, groups, byGroup, groupDirs,
-        unresolvedGroups, firstPassRows);
+        unresolvedGroups, firstPassRows, hasOutput);
     List<JavacSourceSymbolIndex.TypeInfo> extracted = new ArrayList<>();
     for (List<JavacSourceSymbolIndex.TypeInfo> extraction : byGroup.values()) {
       extracted.addAll(extraction);
@@ -137,10 +147,15 @@ final class AdvisoryJavacGroupCompiler {
   /**
    * The bounded recompilation round (CodeRabbit round 2/3 on PR #115):
    * groups with unresolved references recompile with every group's
-   * output on the classpath. A FAILED recompilation must not lose the
-   * first-pass declarations — they are retained and the removed error
-   * codes restored; the failure row keeps the degradation visible
-   * either way.
+   * output on the classpath. A group recompiles only when ANOTHER
+   * group produced chainable output (PRRT_kwDOVi-Ers6-DZ5N: a missing
+   * dependency in one group says nothing about another group's forward
+   * reference — corpora where EVERY group has unresolved references,
+   * ordinary when test roots import test-only libraries, still run the
+   * round for the groups that can benefit). A FAILED recompilation
+   * must not lose the first-pass declarations — they are retained and
+   * the removed error codes restored; the failure row keeps the
+   * degradation visible either way.
    */
   private static void recompileUnresolved(
       JavaCompiler compiler,
@@ -149,11 +164,12 @@ final class AdvisoryJavacGroupCompiler {
       Map<Integer, List<JavacSourceSymbolIndex.TypeInfo>> byGroup,
       Map<Integer, Path> groupDirs,
       Set<Integer> unresolvedGroups,
-      Map<Integer, List<JavacSourceSymbolIndex.IndexDiagnostic>> firstPassRows) {
-    if (unresolvedGroups.isEmpty() || unresolvedGroups.size() >= groups.size()) {
-      return;
-    }
+      Map<Integer, List<JavacSourceSymbolIndex.IndexDiagnostic>> firstPassRows,
+      Map<Integer, Boolean> hasOutput) {
     for (int index : unresolvedGroups) {
+      if (!anotherGroupHasOutput(hasOutput, index)) {
+        continue;
+      }
       List<Path> group = groups.get(index);
       List<JavacSourceSymbolIndex.TypeInfo> firstPass = byGroup.get(index);
       Map<Path, List<String>> removedCodes = removeErrorCodes(run, group);
@@ -168,10 +184,28 @@ final class AdvisoryJavacGroupCompiler {
         // A SUCCESSFUL recompilation SUPERSEDES the first attempt's
         // rows (CodeRabbit round 4 on PR #115): the resolved state is
         // the reported state — no stale "cannot find symbol" rows
-        // against declarations that now resolve.
-        run.diagnostics.removeAll(firstPassRows.get(index));
+        // against declarations that now resolve. The removal is by
+        // IDENTITY (PRRT_kwDOVi-Ers6-DZ5U): the retry's own rows are
+        // already in the list and a value-equal PERSISTING error would
+        // lose its fresh row too — only the first attempt's exact
+        // instances are removed.
+        Set<JavacSourceSymbolIndex.IndexDiagnostic> superseded =
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        superseded.addAll(firstPassRows.get(index));
+        run.diagnostics.removeIf(superseded::contains);
       }
     }
+  }
+
+  /** Whether any group OTHER than the given one produced chainable output. */
+  private static boolean anotherGroupHasOutput(
+      Map<Integer, Boolean> hasOutput, int index) {
+    for (Map.Entry<Integer, Boolean> entry : hasOutput.entrySet()) {
+      if (entry.getKey() != index && entry.getValue()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static Map<Path, List<String>> removeErrorCodes(
@@ -186,107 +220,6 @@ final class AdvisoryJavacGroupCompiler {
     return removed;
   }
 
-  /**
-   * Whether one group's captured diagnostics contain ANY error (the
-   * clean-unit supplement trigger: javac writes no class files when an
-   * error is present — probe-verified, PRRT_kwDOVi-Ers698Bk2).
-   */
-  private static boolean hasErrors(
-      List<Diagnostic<? extends JavaFileObject>> captured) {
-    for (Diagnostic<? extends JavaFileObject> item : captured) {
-      if (item.getKind() == Diagnostic.Kind.ERROR) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /** The group's units with no recorded error codes (the clean subset). */
-  private static List<Path> cleanUnits(GroupRun run, List<Path> group) {
-    List<Path> clean = new ArrayList<>();
-    for (Path unit : group) {
-      if (!run.errorCodesByFile.containsKey(unit)) {
-        clean.add(unit);
-      }
-    }
-    return clean;
-  }
-
-  /**
-   * The clean-unit supplement (unresolved thread PRRT_kwDOVi-Ers698Bk2,
-   * premise probe-verified): a group with ANY compile error writes no
-   * class files — even for its error-free units — so later groups
-   * could not resolve references to the errored group's clean types.
-   * The error-free units recompile alone into a supplement directory
-   * whose output IS the chainable one. The supplement's own
-   * diagnostics are never recorded per-file (an error-free unit's
-   * errors here are an artifact of its errored siblings' absence and
-   * would misattribute); the failure is one summary row instead —
-   * visible, and the group's own (empty) directory stays chained, so
-   * references remain labeled errorTypes (the conservative
-   * direction). Returns the supplement directory, or null when no
-   * usable output could be produced.
-   */
-  @SuppressWarnings("PMD.AvoidCatchingGenericException")
-  private static Path supplementCleanOutput(
-      JavaCompiler compiler,
-      GroupRun run,
-      List<Path> group,
-      Path supplementDir,
-      Collection<Path> chainedDirs) {
-    List<Path> clean = cleanUnits(run, group);
-    if (clean.isEmpty() || clean.size() == group.size()) {
-      // Nothing to salvage (every unit errored) or nothing partial
-      // (the errors are file-less/global) — the summary row keeps the
-      // limitation visible either way.
-      run.diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
-          "advisory_group_output_limited",
-          "group of " + group.size() + " unit(s) starting " + firstName(group)
-              + " has compile errors and no chainable clean-unit subset; "
-              + "later groups' references to its types stay labeled",
-          "", 0, 0));
-      return null;
-    }
-    DiagnosticCollector<JavaFileObject> collector = new DiagnosticCollector<>();
-    try (StandardJavaFileManager manager =
-        compiler.getStandardFileManager(collector, Locale.ROOT, StandardCharsets.UTF_8)) {
-      JavacTask task = newTask(compiler, run, chainedDirs, supplementDir,
-          clean, collector, manager);
-      task.parse();
-      task.analyze();
-      if (hasErrors(List.copyOf(collector.getDiagnostics()))) {
-        run.diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
-            "advisory_group_output_limited",
-            "group of " + group.size() + " unit(s) starting " + firstName(group)
-                + " has compile errors; its error-free units reference errored "
-                + "units and produced no chainable output; later groups' "
-                + "references to its types stay labeled",
-            "", 0, 0));
-        return null;
-      }
-      task.generate();
-      AdvisoryJavacMemberLookup.ADVISORY_COMPILATIONS.incrementAndGet();
-      return supplementDir;
-    } catch (IOException | RuntimeException | StackOverflowError error) {
-      run.diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
-          "advisory_group_output_limited",
-          "group of " + group.size() + " unit(s) starting " + firstName(group)
-              + " has compile errors; the clean-unit supplement failed ("
-              + error.getClass().getSimpleName() + ") and produced no "
-              + "chainable output",
-          "", 0, 0));
-      return null;
-    }
-  }
-
-  /**
-   * One group's compilation: parse, analyze, extract (the shared
-   * {@link JavacSourceSymbolIndex.Extractor} seam, RAW — no duplicate
-   * flagging), record diagnostics and per-file error codes, then
-   * {@code generate()}. Returns the captured pre-generation
-   * diagnostics (empty on a contained failure) for the
-   * recompilation-round trigger.
-   */
   /** One compilation attempt's outcome: the captured diagnostics and the rows it added. */
   private record GroupAttempt(
       Optional<List<Diagnostic<? extends JavaFileObject>>> captured,
@@ -423,7 +356,7 @@ final class AdvisoryJavacGroupCompiler {
    * directory) used by both the group compilation and the clean-unit
    * supplement — one construction, no drift.
    */
-  private static JavacTask newTask(
+  static JavacTask newTask(
       JavaCompiler compiler,
       GroupRun run,
       Collection<Path> chainedDirs,

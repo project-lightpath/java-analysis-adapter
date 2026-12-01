@@ -1146,6 +1146,126 @@ class AdvisoryJavacMemberLookupTest {
         "the real missing-dependency member keeps its error flag");
   }
 
+  /**
+   * M30 (CodeRabbit, unresolved thread PRRT_kwDOVi-Ers6-DZ5N): when
+   * EVERY group has an unresolved reference (ordinary repositories —
+   * test roots import test-only libraries), the recompilation round
+   * must still run for groups that have another group's chainable
+   * output to resolve against; a missing dependency in one group says
+   * nothing about another group's forward reference.
+   */
+  @Test
+  void recompileRoundRunsWhenAllGroupsHaveUnresolvedReferences() throws IOException {
+    Path root = temp.resolve("m30");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/Client.java",
+        "package demo; public class Client { public int prodOnly; }");
+    write(sourceRoot, "demo/Marker.java",
+        "package demo; public class Marker { public int m; }");
+    write(sourceRoot, "demo/UsesExtra.java", """
+        package demo;
+        public class UsesExtra { public Extra extra; }
+        """);
+    // The test Client imports a test-only library (a real, labeled
+    // error in group 1); the clean test Marker carries the secondary
+    // Extra its supplement makes chainable.
+    write(testRoot, "demo/Client.java", """
+        package demo;
+        import org.junit.jupiter.api.Test;
+        public class Client {
+          @Test public void t() {}
+        }
+        """);
+    write(testRoot, "demo/Marker.java", """
+        package demo;
+        public class Marker { public int m; }
+        class Extra { public long trapped; }
+        """);
+    AnalysisContext context = baseBuilder("m30", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .build();
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> answer =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.UsesExtra");
+
+    assertTrue(answer.isPresent());
+    AdvisoryJavacMemberLookup.AdvisoryMember extra =
+        member(answer.get().declarations().get(0), "extra");
+    assertFalse(extra.errorType(),
+        "the forward reference resolves even though EVERY group has an "
+            + "unresolved reference (the test root's junit import): "
+            + extra);
+    assertEquals("demo.Extra", extra.returnType());
+    // The genuine test-only import error stays labeled (a missing
+    // package reports as the compiler.err.doesnt.exist family).
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> client =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.Client");
+    assertTrue(client.get().declarations().stream()
+        .filter(declaration -> declaration.site().scopeLabel().equals("test/included"))
+        .findFirst().orElseThrow()
+        .javacErrorCodes().stream()
+        .anyMatch(code -> code.contains("cant.resolve")
+            || code.contains("doesnt.exist")),
+        "the junit import error keeps its error codes");
+  }
+
+  /**
+   * M31 (CodeRabbit, unresolved thread PRRT_kwDOVi-Ers6-DZ5U): a
+   * PERSISTING error's row survives a successful recompilation — the
+   * supersession removes only the first attempt's row INSTANCES, never
+   * the retry's own value-equal rows.
+   */
+  @Test
+  void persistingErrorRowSurvivesSuccessfulRecompilation() throws IOException {
+    Path root = temp.resolve("m31");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/Broken.java", """
+        package demo;
+        public class Broken { public missing.Lib lib; }
+        """);
+    write(sourceRoot, "demo/Holder.java",
+        "package demo; public class Holder { public int h; }");
+    write(sourceRoot, "demo/UsesExtra.java", """
+        package demo;
+        public class UsesExtra { public Extra extra; }
+        """);
+    // The clean test Holder (a collision mate) carries the secondary
+    // Extra that the recompilation resolves against.
+    write(testRoot, "demo/Holder.java", """
+        package demo;
+        public class Holder { public int h; }
+        class Extra { public long trapped; }
+        """);
+    AnalysisContext context = baseBuilder("m31", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .build();
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> answer =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.UsesExtra");
+
+    assertTrue(answer.isPresent());
+    AdvisoryJavacMemberLookup.AdvisoryMember extra =
+        member(answer.get().declarations().get(0), "extra");
+    assertFalse(extra.errorType(), "the forward reference resolves: " + extra);
+    // The STILL-PRESENT missing-package error keeps exactly one
+    // visible row: the retry's own row is not collateral damage of
+    // the first-pass supersession (javac reports a missing package as
+    // the doesnt.exist family).
+    List<String> diagnostics =
+        AdvisoryJavacMemberLookup.of(context).buildDiagnostics();
+    assertEquals(1, diagnostics.stream()
+            .filter(line -> line.contains("package missing does not exist"))
+            .count(),
+        "the persisting error keeps exactly one row: " + diagnostics);
+    assertTrue(AdvisoryJavacMemberLookup.of(context).resolve("demo.Broken")
+        .orElseThrow().declarations().get(0).javacErrorCodes().stream()
+        .anyMatch(code -> code.contains("cant.resolve")
+            || code.contains("doesnt.exist")),
+        "the error codes and the rows agree");
+  }
+
   // ------------------------------------------------------------------
   // helpers
   // ------------------------------------------------------------------

@@ -325,3 +325,34 @@ The four unresolved review threads, triaged against the tree:
 
 Floor raised to 1095 (+1 cell). Gates green: adapter-test 1095,
 java-lint PASS, evidence-validate green.
+
+## CodeRabbit re-review after the history rewrite — CODERABBIT_115_6
+
+The re-review of the restructured branch raised two new findings on
+the recompilation round; both fixed red-first (cells M30/M31):
+
+1. **PRRT_kwDOVi-Ers6-DZ5N — the all-groups guard (Minor)**: the
+   round was skipped when EVERY group had unresolved references, but
+   a missing dependency in one group says nothing about another
+   group's forward reference — in ordinary repositories (test roots
+   importing test-only libraries) the forward-reference fix silently
+   stopped working. The guard is replaced with a per-group condition:
+   a group recompiles when ANOTHER group produced chainable output
+   (clean compilation or a supplement). Cell M30 (the M25 shape plus
+   a junit import so both groups are unresolved).
+2. **PRRT_kwDOVi-Ers6-DZ5U — value-based removeAll (Minor)**: the
+   round-4 supersession removed first-pass rows by VALUE, which also
+   deleted the retry's own value-equal rows — a persisting error
+   (e.g. a missing package) lost its fresh row, leaving the
+   diagnostics and the per-declaration error codes in disagreement.
+   The removal is now by IDENTITY (an IdentityHashMap-backed set of
+   the first attempt's exact instances). Cell M31 (a persisting
+   missing-package error keeps exactly one row after a successful
+   recompilation).
+
+The supplement machinery moved to `AdvisoryJavacSupplement` (PMD
+GodClass boundary; behavior identical), with `newTask` and `GroupRun`
+shared package-visibly.
+
+Floor raised to 1097 (+2 cells). Gates green: adapter-test 1097,
+java-lint PASS, evidence-validate green.
