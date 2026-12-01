@@ -71,6 +71,64 @@ class ManualAnalysisAdvisoryTest {
     assertEquals("demo.A=B", options.get("advisory"));
   }
 
+  /**
+   * REVIEW_108_2 F3: a repeated flag silently overwriting the earlier
+   * value is the #97 "dropped input" defect class — the duplicate
+   * spelling a user will naturally try must fail loudly, for the
+   * advisory flag and for every other name.
+   */
+  @Test
+  void repeatedOptionIsRejectedNamingTheDuplicatedFlag() {
+    IllegalArgumentException advisory = assertThrows(
+        IllegalArgumentException.class,
+        () -> ManualAnalysisMain.options(new String[] {
+            "--advisory=demo.A", "--advisory=demo.B"}));
+    assertTrue(advisory.getMessage().contains("--advisory"),
+        advisory.getMessage());
+    IllegalArgumentException context = assertThrows(
+        IllegalArgumentException.class,
+        () -> ManualAnalysisMain.options(new String[] {
+            "--context=a.json", "--context=b.json"}));
+    assertTrue(context.getMessage().contains("--context"),
+        context.getMessage());
+  }
+
+  /**
+   * REVIEW_108_2 F2 (D8): the stderr summary reports the resolved
+   * count — the seam is pinned here, run() wires it into the
+   * "advisory analysis passed" line.
+   */
+  @Test
+  void resolvedCountCountsResolvedQueries() throws IOException {
+    AnalysisContext cve = cveContext("rc1");
+    Map<String, Object> one = AdvisoryJsonSection.section(
+        AdvisoryTypeLookup.of(cve),
+        List.of("demo.VulnerableClient"),
+        new SemanticCallFacts(cve, List.of(), List.of(), List.of()));
+    assertEquals(1, AdvisoryJsonSection.resolvedCount(one));
+
+    AnalysisContext context = nestedContext("rc2");
+    Map<String, Object> none = AdvisoryJsonSection.section(
+        AdvisoryTypeLookup.of(context), List.of("demo.Nowhere", "demo. App"),
+        new SemanticCallFacts(context, List.of(), List.of(), List.of()));
+    assertEquals(0, AdvisoryJsonSection.resolvedCount(none));
+  }
+
+  /** REVIEW_108_2 F7: null arguments fail fast with a named cause. */
+  @Test
+  void sectionRejectsNullArguments() throws IOException {
+    AnalysisContext context = nestedContext("rc3");
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+    SemanticCallFacts facts =
+        new SemanticCallFacts(context, List.of(), List.of(), List.of());
+    assertThrows(NullPointerException.class,
+        () -> AdvisoryJsonSection.section(null, List.of("demo.A"), facts));
+    assertThrows(NullPointerException.class,
+        () -> AdvisoryJsonSection.section(lookup, null, facts));
+    assertThrows(NullPointerException.class,
+        () -> AdvisoryJsonSection.section(lookup, List.of("demo.A"), null));
+  }
+
   // ------------------------------------------------------------------
   // C2/C3: the acceptance cell and byte identity (E1(iv) at the CLI path)
   // ------------------------------------------------------------------
@@ -206,6 +264,10 @@ class ManualAnalysisAdvisoryTest {
     Map<String, Object> innerSpace = (Map<String, Object>) queries.get(1);
     assertEquals("demo. App", innerSpace.get("requestedName"));
     assertEquals(Boolean.FALSE, innerSpace.get("resolved"));
+    assertEquals(List.of(), innerSpace.get("sites"));
+    assertFalse(innerSpace.containsKey("typeName"));
+    assertFalse(innerSpace.containsKey("namedByFacts"));
+    assertFalse(innerSpace.containsKey("basis"));
   }
 
   /** C7: query order and duplicates mirror the CLI input. */
@@ -242,8 +304,7 @@ class ManualAnalysisAdvisoryTest {
         new SemanticCallFacts(context, List.of(), List.of(), List.of()));
     assertEquals(List.of("src/test/java/demo/Broken.java"),
         section.get("unparsedDeclaredFiles"));
-    assertTrue(((List<?>) section.get("missingDeclaredRoots")).size() == 1,
-        section.get("missingDeclaredRoots").toString());
+    assertEquals(List.of("missing/java"), section.get("missingDeclaredRoots"));
   }
 
   // ------------------------------------------------------------------

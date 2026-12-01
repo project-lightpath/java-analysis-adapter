@@ -46,6 +46,14 @@ final class AdvisoryJsonSection {
     return section;
   }
 
+  /**
+   * RED-stage stub for the review round-2 cells: the resolved-query
+   * count for the stderr summary; not implemented yet.
+   */
+  static int resolvedCount(Map<String, Object> section) {
+    return 0;
+  }
+
   private static Map<String, Object> query(
       AdvisoryTypeLookup lookup, String name, SemanticCallFacts facts) {
     Map<String, Object> query = new LinkedHashMap<>();
