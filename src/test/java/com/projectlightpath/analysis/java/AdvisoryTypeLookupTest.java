@@ -833,6 +833,288 @@ class AdvisoryTypeLookupTest {
   }
 
   // ------------------------------------------------------------------
+  // #110 D-cells: JVM-descriptor-form mentions (L<name>; tokens)
+  // ------------------------------------------------------------------
+
+  /** D1 (issue #110 acceptance): a bare class descriptor in
+   * targetDescriptor is the fact's ONLY mention of the type. */
+  @Test
+  void descriptorFormTargetDescriptorIsNamed() throws IOException {
+    AnalysisContext context = context("d1");
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    AdvisoryTypeLookup.AdvisoryReachability named = lookup.namedByFacts(
+        answer("demo.Type"),
+        facts(context, List.of(), List.of(framework("f1", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("targetDescriptor", "Ldemo/Type;")))));
+    assertTrue(named.namedByFacts());
+    assertEquals(List.of("f1"), named.basis());
+  }
+
+  /** D2/D3: method-descriptor parameter and return positions. */
+  @Test
+  void descriptorFormMethodDescriptorPositionsAreNamed() throws IOException {
+    AnalysisContext context = context("d2");
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    AdvisoryTypeLookup.AdvisoryReachability parameter = lookup.namedByFacts(
+        answer("demo.Type"),
+        facts(context, List.of(), List.of(framework("f1", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("targetDescriptor", "(Ldemo/Type;)V")))));
+    assertTrue(parameter.namedByFacts());
+    assertEquals(List.of("f1"), parameter.basis());
+
+    AdvisoryTypeLookup.AdvisoryReachability returned = lookup.namedByFacts(
+        answer("demo.Type"),
+        facts(context, List.of(), List.of(framework("f2", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("targetDescriptor", "()Ldemo/Type;")))));
+    assertTrue(returned.namedByFacts());
+    assertEquals(List.of("f2"), returned.basis());
+  }
+
+  /** D4/D13: array components, single and multi-dimensional. */
+  @Test
+  void descriptorFormArrayComponentsAreNamed() throws IOException {
+    AnalysisContext context = context("d4");
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    AdvisoryTypeLookup.AdvisoryReachability single = lookup.namedByFacts(
+        answer("demo.Type"),
+        facts(context, List.of(), List.of(framework("f1", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("targetDescriptor", "[Ldemo/Type;")))));
+    assertTrue(single.namedByFacts());
+
+    AdvisoryTypeLookup.AdvisoryReachability multi = lookup.namedByFacts(
+        answer("demo.Type"),
+        facts(context, List.of(), List.of(framework("f2", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("targetDescriptor", "[[Ldemo/Type;")))));
+    assertTrue(multi.namedByFacts());
+  }
+
+  /** D5/D14/D15: nested binary spellings in descriptor form, in class,
+   * return, and array positions. */
+  @Test
+  void descriptorFormNestedSpellingsAreNamed() throws IOException {
+    AnalysisContext context = context("d5");
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    assertTrue(lookup.namedByFacts(
+        answer("demo.Outer$Inner"),
+        facts(context, List.of(), List.of(framework("f1", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("targetDescriptor", "Ldemo/Outer$Inner;")))))
+        .namedByFacts());
+    assertTrue(lookup.namedByFacts(
+        answer("demo.Outer$Inner"),
+        facts(context, List.of(), List.of(framework("f2", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("targetDescriptor", "()Ldemo/Outer$Inner;")))))
+        .namedByFacts());
+    assertTrue(lookup.namedByFacts(
+        answer("demo.Outer$Inner"),
+        facts(context, List.of(), List.of(framework("f3", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("targetDescriptor", "[Ldemo/Outer$Inner;")))))
+        .namedByFacts());
+  }
+
+  /** D6/D7/D16/D17: negatives — other types, prefix overlap, suffix
+   * ($-nested) overlap, and a nested descriptor vs the OUTER answer. */
+  @Test
+  void descriptorFormOverlapsAndOtherTypesAreNotNamed() throws IOException {
+    AnalysisContext context = context("d6");
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    assertFalse(lookup.namedByFacts(
+        answer("demo.Type"),
+        facts(context, List.of(), List.of(framework("f1", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("targetDescriptor", "Lother/Type;")))))
+        .namedByFacts());
+    assertFalse(lookup.namedByFacts(
+        answer("demo.Type"),
+        facts(context, List.of(), List.of(framework("f2", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("targetDescriptor", "Ldemo/Typex;")))))
+        .namedByFacts());
+    assertFalse(lookup.namedByFacts(
+        answer("demo.Type"),
+        facts(context, List.of(), List.of(framework("f3", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("targetDescriptor", "Ldemo/Type$Inner;")))))
+        .namedByFacts());
+    assertFalse(lookup.namedByFacts(
+        answer("demo.Outer"),
+        facts(context, List.of(), List.of(framework("f4", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("targetDescriptor", "Ldemo/Outer$Inner;")))))
+        .namedByFacts());
+  }
+
+  /** D8: an empty descriptor component names nothing and throws nothing. */
+  @Test
+  void descriptorFormEmptyComponentIsNotNamed() throws IOException {
+    AnalysisContext context = context("d8");
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    assertFalse(lookup.namedByFacts(
+        answer("demo.Type"),
+        facts(context, List.of(), List.of(framework("f1", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("targetDescriptor", "L;")))))
+        .namedByFacts());
+  }
+
+  /** D9/D19: the arm is content-based — an unlisted key and a provider
+   * fact's calleeSignature channel join the same as targetDescriptor. */
+  @Test
+  void descriptorFormIsKeyIndependent() throws IOException {
+    AnalysisContext context = context("d9");
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    assertTrue(lookup.namedByFacts(
+        answer("demo.Type"),
+        facts(context, List.of(), List.of(framework("f1", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("someFutureKey", "(Ldemo/Type;)V")))))
+        .namedByFacts());
+    assertTrue(lookup.namedByFacts(
+        answer("demo.Type"),
+        facts(context, List.of(SemanticCallFacts.Fact.provider(
+            "p1", context, "demo.Probe#run", "demo.Other#m",
+            "invokes", SemanticCallFacts.Certainty.DEFINITE,
+            List.of(new SemanticCallFacts.Evidence(
+                "sootup_call", "src/main/java/demo/Probe.java",
+                List.of(), 1,
+                Map.of("calleeSignature", "(Ldemo/Type;)V"))),
+            null)), List.of()))
+        .namedByFacts());
+  }
+
+  /** D10/D18: descriptors inside comma-joined list values — as a bare
+   * token element and as a whole method-descriptor element. */
+  @Test
+  void descriptorFormInsideCommaListsIsNamed() throws IOException {
+    AnalysisContext context = context("d10");
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    assertTrue(lookup.namedByFacts(
+        answer("demo.Type"),
+        facts(context, List.of(), List.of(framework("f1", context,
+            "demo.App#run", "demo.ServiceLoader#load",
+            Map.of("providerCandidates", "Ldemo/Type;,other.X")))))
+        .namedByFacts());
+    assertTrue(lookup.namedByFacts(
+        answer("demo.Type"),
+        facts(context, List.of(), List.of(framework("f2", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("parameterTypes", "(Ldemo/Type;)V,java.lang.String")))))
+        .namedByFacts());
+  }
+
+  /** D11: a multi-token method descriptor names each mentioned type;
+   * a descriptor of other types alone names nothing. */
+  @Test
+  void descriptorFormMultipleTokens() throws IOException {
+    AnalysisContext context = context("d11");
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    assertTrue(lookup.namedByFacts(
+        answer("demo.Type"),
+        facts(context, List.of(), List.of(framework("f1", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("targetDescriptor", "(Ljava/lang/String;Ldemo/Type;)V")))))
+        .namedByFacts());
+    assertFalse(lookup.namedByFacts(
+        answer("demo.Type"),
+        facts(context, List.of(), List.of(framework("f2", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("targetDescriptor", "(Ljava/lang/String;)V")))))
+        .namedByFacts());
+  }
+
+  /** D12: a default-package binary renders as LToken; (no slashes). */
+  @Test
+  void descriptorFormUnnamedPackageIsNamed() throws IOException {
+    AnalysisContext context = context("d12");
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    assertTrue(lookup.namedByFacts(
+        answer("Token"),
+        facts(context, List.of(), List.of(framework("f1", context,
+            "demo.App#run", "demo.Other#m",
+            Map.of("targetDescriptor", "()LToken;")))))
+        .namedByFacts());
+  }
+
+  /** D20: the descriptor token arm is uniform over evidence symbols. */
+  @Test
+  void descriptorFormInEvidenceSymbolIsNamed() throws IOException {
+    AnalysisContext context = context("d20");
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    assertTrue(lookup.namedByFacts(
+        answer("demo.Type"),
+        facts(context, List.of(), List.of(framework("f1", context,
+            "demo.App#run", "demo.Other#m", Map.of(),
+            List.of("(Ldemo/Type;)V")))))
+        .namedByFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // #110 B-cells: owner-#-shaped attribute values (producer seam)
+  // ------------------------------------------------------------------
+
+  /** B1 (REVIEW_110 finding 1): an injection fact whose ONLY mention of
+   * the producer type is the javacAbstentionMember owner. */
+  @Test
+  void ownerShapedAbstentionMemberIsNamed() throws IOException {
+    AnalysisContext context = context("b1");
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    AdvisoryTypeLookup.AdvisoryReachability producer = lookup.namedByFacts(
+        answer("demo.ProducerConfig"),
+        facts(context, List.of(), List.of(framework("f1", context,
+            "quarkus:injection:demo.Consumer#field", "demo.Thing",
+            Map.of("javacAbstentionMember", "demo.ProducerConfig#build(1)")))));
+    assertTrue(producer.namedByFacts());
+    assertEquals(List.of("f1"), producer.basis());
+  }
+
+  /** B2: a candidateId-shaped value with a textual paren tail. */
+  @Test
+  void ownerShapedCandidateIdIsNamed() throws IOException {
+    AnalysisContext context = context("b2");
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    assertTrue(lookup.namedByFacts(
+        answer("demo.ProducerConfig"),
+        facts(context, List.of(), List.of(framework("f1", context,
+            "quarkus:injection:demo.Consumer#field", "demo.Thing",
+            Map.of("candidateId", "demo.ProducerConfig#build(java.lang.String value)")))))
+        .namedByFacts());
+  }
+
+  /** B3: an owner-#-shaped value of another type names nothing. */
+  @Test
+  void ownerShapedOtherOwnerIsNotNamed() throws IOException {
+    AnalysisContext context = context("b3");
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    assertFalse(lookup.namedByFacts(
+        answer("demo.ProducerConfig"),
+        facts(context, List.of(), List.of(framework("f1", context,
+            "quarkus:injection:demo.Consumer#field", "demo.Thing",
+            Map.of("javacAbstentionMember", "other.Owner#build(1)")))))
+        .namedByFacts());
+  }
+
+  // ------------------------------------------------------------------
   // helpers
   // ------------------------------------------------------------------
 
