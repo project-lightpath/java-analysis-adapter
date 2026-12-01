@@ -65,8 +65,8 @@ A successful run prints one stderr summary line per analysis:
 
 ```text
 manual Java analysis passed: context=<id> providerFacts=<n> frameworkFacts=<n> output=<path>
-attestation analysis passed: symbols=<n> output=<path>        (only with ATTESTATION)
-advisory analysis passed: queries=<n> resolved=<n> output=<path>  (only with ADVISORY)
+advisory analysis passed: queries=<n> resolved=<n> output=<path>      (only with ADVISORY)
+attestation analysis passed: symbols=<n> output=<path>                (only with ATTESTATION)
 ```
 
 ### The ADVISORY environment-only rule
@@ -117,10 +117,11 @@ The `OUTPUT` document has these top-level keys, in this order:
 when `ADVISORY` was set.
 
 - **providerFacts / frameworkFacts** — the normalized call facts, kept
-  as separate sets. Each fact carries `id`, `caller`, `callee`,
-  `relationshipType`, `certainty` (`definite` / `possible` /
-  `unresolved`), `factSet`, evidence provenance (origin, file, line,
-  attributes), and a `limitation` where applicable.
+  as separate sets. Each fact carries, among other fields, `id`,
+  `caller`, `callee`, `relationshipType`, `certainty` (`definite` /
+  `possible` / `unresolved`), `status` (`emitted` / `abstained`),
+  `factSet`, evidence provenance (origin, file, line, attributes), and
+  a `limitation` where applicable.
 - **mergePolicy** — the composition guarantees (provider and framework
   facts remain distinguishable; framework facts never replace provider
   facts; unresolved dynamic behavior remains unresolved).
@@ -143,9 +144,10 @@ queried name:
   spellings like `demo.Outer$Inner`).
 - `sites` — every declaration site with its
   `<scope>/<included|excluded>` `scopeLabel` and
-  `admittedToDefaultFacts` (the advisory-named type is never admitted to
-  the default fact set — the section is rendered from the scan, it does
-  not change it).
+  `admittedToDefaultFacts` — whether that site's file is published by
+  the default scan (`true` or `false`). The `ADVISORY` flag never
+  changes admission: the section is rendered from the finished scan, it
+  does not alter it, and advisory answers never become facts.
 - `namedByFacts` and `basis` — whether any recorded fact names the type,
   with the naming fact ids. This is a **fact-mention result, not a
   reachability proof**: it answers "does the recorded fact set mention
@@ -168,9 +170,11 @@ with and without `ADVISORY`.
 answer built from the same scan:
 
 - `chains` — entrypoint-to-attestation chains (per chain: `edges`, each
-  carrying `factId`, `factSet`, `caller`, `callee`, `certainty`,
-  `relationshipType`; `allEdgesDefinite`; `definite`; `composition` with
-  a grade and hops; `root`).
+  carrying among other fields `factId`, `factSet`, `caller`, `callee`,
+  `certainty`, `relationshipType`, `calleeSignature`,
+  `descriptorStatus`; `allEdgesDefinite`; `definite`; `composition`
+  with a grade and hops, present only when the composition holds;
+  `root`).
 - `entrypoints` — the framework entrypoints the chains terminate at.
 - `unterminated` — branches that ran out of graph before reaching an
   entrypoint, with `edges` and a `reason` (e.g. `no_entrypoint_reached`).
