@@ -109,26 +109,7 @@ public final class ManualAnalysisMain {
         "context", "output", "advisory", "attestation", "attestation-output");
     Map<String, String> result = new HashMap<>();
     for (String argument : args) {
-      if (!argument.startsWith("--") || !argument.contains("=")) {
-        throw new IllegalArgumentException("arguments must use --name=value form: " + argument);
-      }
-      int separator = argument.indexOf('=');
-      String name = argument.substring(2, separator).trim();
-      String value = argument.substring(separator + 1).trim();
-      if (name.isEmpty() || value.isEmpty()) {
-        throw new IllegalArgumentException("argument name and value must not be empty");
-      }
-      if (!known.contains(name)) {
-        throw new IllegalArgumentException("unknown argument " + argument
-            + " (valid arguments: " + String.join(", ",
-                known.stream().sorted().map(opt -> "--" + opt).toList()) + ")");
-      }
-      if (result.containsKey(name)) {
-        // #108 review: a repeated flag silently overwriting the earlier
-        // value is the #97 dropped-input defect class — fail loudly.
-        throw new IllegalArgumentException("duplicate argument --" + name);
-      }
-      result.put(name, value);
+      parseArgument(argument, known, result);
     }
     // #118: --attestation-output is only read by run() when
     // --attestation is present, so an orphan value would be silently
@@ -142,6 +123,36 @@ public final class ManualAnalysisMain {
           "argument --attestation-output requires --attestation");
     }
     return result;
+  }
+
+  /**
+   * Validates and records one {@code --name=value} argument. Extracted
+   * from {@link #options(String[])} unchanged (PMD forced the helper
+   * placement; behavior is identical and covered by the green
+   * {@code ManualAnalysisMainTest} cells).
+   */
+  private static void parseArgument(String argument, Set<String> known,
+      Map<String, String> result) {
+    if (!argument.startsWith("--") || !argument.contains("=")) {
+      throw new IllegalArgumentException("arguments must use --name=value form: " + argument);
+    }
+    int separator = argument.indexOf('=');
+    String name = argument.substring(2, separator).trim();
+    String value = argument.substring(separator + 1).trim();
+    if (name.isEmpty() || value.isEmpty()) {
+      throw new IllegalArgumentException("argument name and value must not be empty");
+    }
+    if (!known.contains(name)) {
+      throw new IllegalArgumentException("unknown argument " + argument
+          + " (valid arguments: " + String.join(", ",
+              known.stream().sorted().map(opt -> "--" + opt).toList()) + ")");
+    }
+    if (result.containsKey(name)) {
+      // #108 review: a repeated flag silently overwriting the earlier
+      // value is the #97 dropped-input defect class — fail loudly.
+      throw new IllegalArgumentException("duplicate argument --" + name);
+    }
+    result.put(name, value);
   }
 
   private static String required(Map<String, String> options, String name) {
