@@ -120,9 +120,9 @@ when `ADVISORY` was set.
   as separate sets. Each fact carries, among other fields, `id`,
   `caller`, `callee`, `relationshipType`, `certainty` (`definite` /
   `possible` / `unresolved`), `status` (`emitted` / `abstained`),
-  `factSet`, evidence entries (`kind`, `path`, `line`, `attributes`)
-  plus the fact-level `evidenceOrigin`, and a `limitation` where
-  applicable.
+  `factSet`, evidence entries (`kind`, `path`, `symbols`, `line`,
+  `attributes`) plus the fact-level `evidenceOrigin`, and a `limitation`
+  where applicable.
 - **mergePolicy** — the composition guarantees, among other keys:
   provider and framework facts remain distinguishable; framework facts
   never replace provider facts; unresolved dynamic behavior remains
