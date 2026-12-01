@@ -3,7 +3,11 @@
 Issues: project-lightpath/java-analysis-adapter#87, #88 (from the #85
 triage, item 1 — the remaining live ServiceLoader certainty-fidelity gaps).
 Branch: `issue-87-88-serviceloader-precision` from `origin/main` @ `fb07b4e`
-(PR #105 merge). Commits: PLAN_87_88 (4 adversarial rounds),
+(PR #105 merge), rebased onto `origin/main` @ `1b65356` (PR #106 merge —
+issue #71's advisory-visibility work landed mid-flight; the rebase
+conflicted only on the Makefile floor literal, resolved as main's 997 +
+this branch's 68 cells = 1065; no semantic conflicts, full gates re-run
+green at the rebased head). Commits: PLAN_87_88 (4 adversarial rounds),
 RED_87_88 `931552d`, GREEN_87_88 `68c8db9` (+ the sanctioned fixture edit
 and the lint-driven restructure), EVIDENCE_87_88 (this commit).
 
