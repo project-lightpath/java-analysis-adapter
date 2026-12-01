@@ -73,7 +73,8 @@ final class AdvisoryDeclaredRootWalk {
       try {
         collectJavaSources(root.path(), true,
             path -> claim(discovered, realIdentity(path),
-                new WalkedEntry(path, root)));
+                new WalkedEntry(path, root)),
+            path -> unparsedDeclaredFiles.add(rootSpelling(path, root)));
       } catch (IOException | UncheckedIOException error) {
         // Fail-contained per root: a symlink cycle under FOLLOW_LINKS
         // surfaces as an UncheckedIOException wrapping a
@@ -155,7 +156,8 @@ final class AdvisoryDeclaredRootWalk {
               if (context.includesSourceFile(path, declared)) {
                 rootMembership.add(realIdentity(path));
               }
-            });
+            },
+            path -> { });
         membership.addAll(rootMembership);
       } catch (IOException | UncheckedIOException error) {
         // Fail-contained per root, conservative in the admission
@@ -171,25 +173,35 @@ final class AdvisoryDeclaredRootWalk {
 
   /**
    * Walks one directory's Java compilation-unit candidates, following
-   * links or not, handing each to the sink IN WALK ORDER. No eager
-   * sort: {@code sorted()} would buffer the whole stream before
-   * emitting, so a mid-walk failure would discard every file already
-   * seen — site determinism comes from the caller's own sort instead.
-   * The filter chain is deliberately expressed once, differently from
+   * links or not, handing each REGULAR candidate to the sink IN WALK
+   * ORDER and each UNRESOLVABLE Java-named candidate (a dangling
+   * {@code .java} symlink — probe-verified: FOLLOW_LINKS yields it as
+   * a non-regular, non-existing entry) to the recorder, so the input is
+   * never silently skipped. No eager sort: {@code sorted()} would
+   * buffer the whole stream before emitting, so a mid-walk failure
+   * would discard every file already seen — site determinism comes
+   * from the caller's own sort instead. The filter chain is deliberately
+   * expressed once, differently from
    * {@code SourceMetadataScannerState.files()}'s own walk (CPD).
    */
   private static void collectJavaSources(
       Path directory,
       boolean followLinks,
-      java.util.function.Consumer<Path> sink) throws IOException {
+      java.util.function.Consumer<Path> sink,
+      java.util.function.Consumer<Path> unresolvable) throws IOException {
     Stream<Path> paths = followLinks
         ? Files.walk(directory, java.nio.file.FileVisitOption.FOLLOW_LINKS)
         : Files.walk(directory);
     try (paths) {
-      paths.filter(Files::isRegularFile)
-          .filter(path -> !isDescriptorSource(path))
+      paths.filter(path -> !isDescriptorSource(path))
           .filter(path -> path.getFileName().toString().endsWith(".java"))
-          .forEach(sink);
+          .forEach(path -> {
+            if (Files.isRegularFile(path)) {
+              sink.accept(path);
+            } else if (!Files.exists(path)) {
+              unresolvable.accept(path);
+            }
+          });
     }
   }
 

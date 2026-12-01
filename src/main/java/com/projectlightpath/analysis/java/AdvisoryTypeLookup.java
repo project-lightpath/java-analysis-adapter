@@ -129,8 +129,11 @@ public final class AdvisoryTypeLookup {
       String topLevel,
       String nested) {
     String topSimpleName = topLevel.substring(topLevel.lastIndexOf('.') + 1);
+    // Limit -1 preserves empty segments (a trailing-separator query
+    // like "demo.Outer$$" splits to empty names, which no declaration
+    // matches — the chain stays UNVERIFIED, never confirmed).
     return JvmDeclarationChains.declaresDirectChain(
-        file, topSimpleName, List.of(nested.split("\\$")));
+        file, topSimpleName, List.of(nested.split("\\$", -1)));
   }
 
   private record QueryShape(String topLevel, String nested) {}

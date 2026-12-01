@@ -289,6 +289,18 @@ with and without a prior advisory lookup — same facts, same
   containers). The walk machinery moved to
   `AdvisoryDeclaredRootWalk` (PMD GodClass placement, behavior
   identical).
+- **CodeRabbit follow-up rounds (PR #106)**: CR-1 follow-up — the
+  nested verification checks OWNERSHIP via
+  `JvmDeclarationChains.declaresDirectChain` (direct-member chains:
+  containment + no-intermediate + type-body brace depth; cell A22
+  extended with the misplaced-`Inner` case, red-first). CR-2 follow-up
+  — the membership walk records an included root that vanished between
+  the walks (TOCTOU). Round 2: empty nested segments
+  (`demo.Outer$$`) split with limit -1 so they stay UNVERIFIED
+  (A22 extension); a dangling `.java` symlink (probe-verified: the
+  FOLLOW_LINKS walk yields it as a non-regular non-existing entry) is
+  recorded in `unparsedDeclaredFiles` instead of silently dropped
+  (cell A24, red-first).
 
 Pairwise interactions: A2×A4 (excluded nested under admitted parent),
 A1×E1 (out-of-scope top-level root × full scan), A6×A1 (nested spelling ×

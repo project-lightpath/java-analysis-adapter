@@ -596,6 +596,29 @@ class AdvisoryTypeLookupTest {
     AdvisoryTypeLookup.AdvisoryTypeAnswer owned =
         lookup.resolve("demo.Deep.Other.Inner").orElseThrow();
     assertFalse(owned.nestedTypeUnverified(), owned.toString());
+
+    // A trailing-separator or empty nested segment is undeclared —
+    // unverified, never a confirmed chain.
+    AdvisoryTypeLookup.AdvisoryTypeAnswer empty =
+        lookup.resolve("demo.Outer$$").orElseThrow();
+    assertTrue(empty.nestedTypeUnverified(), empty.toString());
+  }
+
+  /** A24: a dangling .java symlink is recorded, never silently dropped. */
+  @Test
+  void danglingJavaSymlinkIsRecorded() throws IOException {
+    Path root = temp.resolve("a24");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/Real.java", "package demo; public class Real {}");
+    Files.createSymbolicLink(
+        sourceRoot.resolve("demo/Dangling.java"),
+        sourceRoot.resolve("demo/Nowhere.java"));
+    AnalysisContext context = baseBuilder("a24", root, sourceRoot).build();
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    assertTrue(lookup.resolve("demo.Real").isPresent());
+    assertEquals(List.of("src/main/java/demo/Dangling.java"),
+        lookup.unparsedDeclaredFiles(), lookup.unparsedDeclaredFiles().toString());
   }
 
   /** A23: unparsed files under an out-of-scope root keep the root's spelling. */
