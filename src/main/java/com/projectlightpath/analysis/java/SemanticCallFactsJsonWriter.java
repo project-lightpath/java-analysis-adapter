@@ -22,6 +22,18 @@ public final class SemanticCallFactsJsonWriter {
   private SemanticCallFactsJsonWriter() {}
 
   public static void write(SemanticCallFacts facts, Path output) throws IOException {
+    write(facts, null, output);
+  }
+
+  /**
+   * Issue #108: writes the document with the advisory answer section
+   * appended after {@code limitations} when one is given ({@code null}
+   * writes the unchanged document). RED-stage stub: the section is not
+   * rendered yet.
+   */
+  public static void write(
+      SemanticCallFacts facts, Map<String, Object> advisorySection, Path output)
+      throws IOException {
     String json = MAPPER.writeValueAsString(toDocument(facts)) + "\n";
     if ("-".equals(output.toString())) {
       System.out.print(json);
