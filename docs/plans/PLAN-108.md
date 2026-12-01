@@ -57,7 +57,11 @@ stands; byte identity pinned).
   `nestedTypeName`/`nestedTypeUnverified` render only when the query
   had a nested segment; `namedByFacts`/`basis` render only when
   resolved (the join needs an answer — an unresolved name makes NO
-  reachability claim, abstention). `unparsedDeclaredFiles` and
+  reachability claim, abstention). An UNRESOLVED query renders
+  exactly `requestedName`, `resolved=false`, `sites=[]` — no
+  `typeName`, no nested fields, no join fields (the issue's field
+  list describes the found-answer shape; nothing can be fabricated
+  for a miss). `unparsedDeclaredFiles` and
   `missingDeclaredRoots` always render (incomplete scans must be
   visible; advisory-local, never `scan.diagnostics()`). Queries
   preserve CLI order, duplicates preserved — a deterministic mirror
@@ -66,16 +70,38 @@ stands; byte identity pinned).
   runtime query inputs, not context provenance; the section carries
   `requestedName` per query (self-documenting). The issue's "may
   need" is answered no, documented here.
-- **D6 — Makefile `manual-analysis` gains `ADVISORY` passthrough**
+- **D6 — Makefile `manual-analysis` gains an `ADVISORY` passthrough**
   (mirrors the `ATTESTATION` pattern; no companion flag required).
-- **D7 — placement.** Section rendering in a new main-class
-  `AdvisoryJsonSection` (static, pure: lookup + facts →
+  **Probe-verified `$` disposition** (scratch probe, 2026-11-30): make
+  expands `$(ADVISORY)` — and even `${ADVISORY}` — recursively, so a
+  `demo.Outer$Inner` value is mangled (`$I` → empty) through ANY make
+  variable reference, including command-line and imported-env forms
+  (`make ADVISORY='demo.Outer$Inner'` → `demo.Outernner`; `$$` and
+  `$$$$` spellings fail differently: PID substitution / re-expansion).
+  The recipe therefore reads the value from the SHELL environment
+  only — `--advisory="$$ADVISORY"` guarded by a `[ -n "$$ADVISORY ]` —
+  which passes `$` verbatim (`ADVISORY='demo.Outer$Inner' make
+  manual-analysis` → `demo.Outer$Inner`, probe-verified). The target's
+  comment documents that a make command-line assignment is not the
+  supported form for `$`-containing names. This shape is the contract
+  the demo repo will copy.
+- **D7 — placement and sequencing.** Section rendering in a new
+  main-class `AdvisoryJsonSection` (static, pure: lookup + facts →
   `Map<String,Object>`); `SemanticCallFactsJsonWriter` gains an
-  overload `write(facts, advisorySection, output)`; the existing
+  overload `write(facts, advisorySection, output)` that handles the
+  `"-"` stdout special case identically; the existing
   `write(facts, output)` is untouched (zero edits to existing tests).
-  `ManualAnalysisMain` parses `--advisory`, runs the scan first, then
-  resolves each name through ONE `AdvisoryTypeLookup.of(context)`
-  and joins against the just-produced facts.
+  Name parsing lives in a package-private seam
+  `ManualAnalysisMain.advisoryNames(String raw)` (comma-split, trim,
+  blank-entry reject) — `options()` stays generic. Execution order in
+  `main()`: `options()` → `advisoryNames()` validation (BEFORE context
+  load and analyze — a bad `--advisory=a,,b` must fail before any
+  scan runs or any output file is written) → load → analyze →
+  lookup/section render → ONE `write(facts, section, output)` →
+  attestation block unchanged. Rejection cells stay at the
+  `advisoryNames()` unit level only: `main()` calls `System.exit(1)`
+  on failure (ManualAnalysisMain.java:42), which would kill the
+  parallel JUnit JVM — `main()` cells are happy-path only, deliberate.
 - **D8 — stderr summary line** (`advisory queries=N resolved=M`)
   when the flag is present, mirroring the attestation summary.
 
@@ -84,21 +110,31 @@ existing tests)
 
 | Cell | Pins |
 |---|---|
-| C1 | `--advisory` accepted by `options()`; comma-split with trimming; a blank entry rejected naming the raw value |
+| C1 | `advisoryNames()`: comma-split with trimming; a blank entry rejected naming the raw value; `--advisory` accepted by `options()` |
 | C2 | acceptance/E1-CLI: context with a test root, `demo.VulnerableClient` → resolved, site `test/included`, `admittedToDefaultFacts=false`, `namedByFacts=false`, `basis=[]` |
-| C3 | byte identity: no flag → no `advisory` key and document equals the plain-writer output; with flag → fact-set/diagnostics subtrees identical (E1(iv) at the CLI path) |
+| C3 | byte identity: no flag → no `advisory` key and document equals the plain-writer output byte-for-byte; with flag → fact-set/diagnostics subtrees identical (E1(iv) at the CLI path) AND the top-level key order ends `…, limitations, advisory` |
 | C4 | a fact names the queried type → `namedByFacts=true` with basis fact ids |
 | C5 | nested query → `nestedTypeName` + `nestedTypeUnverified` rendered |
-| C6 | unresolved name → `resolved=false`, `sites=[]`, no join fields |
+| C6 | unresolved name → `resolved=false`, `sites=[]`, no `typeName`, no join fields |
 | C7 | multiple and duplicate names preserved in CLI order |
 | C8 | `unparsedDeclaredFiles`/`missingDeclaredRoots` surfaced in the section |
-| C9 | `main()` end to end with a serialized context JSON (test root included) and `--advisory`: output file contains the section (the real CLI path, happy path does not `System.exit`) |
+| C9 | `main()` end to end, happy path only: serialized context in the `SerializedDependencyCoordinateHandoffTest` shape extended with a test-scope source root containing `demo.VulnerableClient`, `--advisory` → output file contains the section (real CLI path; one of the heavier lane cells — in-JVM compile + SootUp — accepted) |
+
+Boundary cells (AGENTS.md discipline, probed empirically before
+commit): `--advisory=` empty value (rejected by `options()`'s generic
+empty-value check); a value containing `=` (`options()` splits at the
+FIRST `=`, so `demo.A=B` survives intact — pinned); an inner-space
+name (`demo. App` → rendered as `resolved=false`, never dropped); a
+trailing comma (blank entry → loud reject); a whitespace-only entry
+(loud reject).
 
 ## Non-goals
 
 Consumer orchestration/fixtures/rendering policy (VPE repo);
 javac-precision advisory variant (#109); fact-mention join extensions
-(#110).
+(#110). Demo-repo wiring is follow-up; the D6 Makefile passthrough
+shape (env-var read, `$`-verbatim) is the contract the demo will
+copy.
 
 ## Residuals
 
@@ -115,12 +151,19 @@ GREEN_108 (minimal fix) → EVIDENCE_108 (mutation receipts: drop
 `scopeLabel` from a rendered site → C2 fails; route advisory output
 into the fact set → C3 fails; render the key unconditionally → C3
 no-flag identity fails; drop the join → C4 fails). Gates after every
-item: `make adapter-test` (floor 1065, raise), `make java-lint`,
-`make evidence-validate`.
+item: `make adapter-test` (floor 1065, raise; C1–C9 are cells —
+expect ≥9, realistically 11–13 new executions; the GREEN receipt
+reports the exact number), `make java-lint`, `make
+evidence-validate`. PMD/CPD may force behavior-identical placement
+moves in the new code (RESOLUTION-71 precedent: two documented
+extractions); pre-authorized here, documented in the commit message
+per AGENTS.md.
 
 ## Confidence
 
-0.82 — the API surface (`AdvisoryTypeLookup`, writer, options
-contract) is fully mapped and the acceptance cell mirrors E1; risk
-sits in the serialized-context `main()` cell (C9, loader shape) and
-in review-surfaced schema nits.
+0.86 — the API surface (`AdvisoryTypeLookup`, writer, options
+contract) is fully mapped and the acceptance cell mirrors E1; the two
+Major review findings (Makefile `$` mangling, validation ordering)
+are dispositioned with a probe receipt and a fixed sequence; residual
+risk sits in the serialized-context `main()` cell (C9, loader shape)
+and in implementation-round schema nits.
