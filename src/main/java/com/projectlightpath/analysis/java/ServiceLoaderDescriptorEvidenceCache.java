@@ -20,6 +20,20 @@ final class ServiceLoaderDescriptorEvidenceCache {
   private final Map<ServiceLoaderDescriptorScanner.Diagnostic,
       SemanticCallFacts.Evidence> diagnostics = new HashMap<>();
 
+  private final Map<String, ServiceLoaderProviderEligibility.Eligibility> eligibility =
+      new HashMap<>();
+
+  /**
+   * Issue #87: one eligibility lookup per provider per normalize — the
+   * classfile arm opens archives, so the per-edge resolve loop must not
+   * repeat it.
+   */
+  ServiceLoaderProviderEligibility.Eligibility eligibility(
+      AnalysisContext context, String provider) {
+    return eligibility.computeIfAbsent(provider,
+        name -> ServiceLoaderProviderEligibility.eligibility(context, name));
+  }
+
   SemanticCallFacts.Evidence descriptor(
       ServiceLoaderDescriptorScanner.Descriptor descriptor, String selection) {
     return descriptors

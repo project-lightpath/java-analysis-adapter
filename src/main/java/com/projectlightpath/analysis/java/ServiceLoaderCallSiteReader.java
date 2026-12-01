@@ -42,18 +42,22 @@ final class ServiceLoaderCallSiteReader {
     }
     String source = cachedSource.get().sourceText();
     List<ServiceLoaderCallSite> sites = cachedSource.get().sites();
-    boolean anyInStatement = sites.stream()
-        .anyMatch(site -> site.line() <= call.getLineNumber()
-            && ServiceLoaderCallSiteSource.sameStatement(source, site, call.getLineNumber()));
-    if (!anyInStatement) {
-      return LoadStatus.ABSENT;
-    }
+    // Issue #88: the derived-chain path needs the target identity, so both
+    // are computed before the in-statement gate.
     String targetMethod = MethodSymbol.fromSootSignature(call.targetMethodSignature().toString()).name();
     String targetReceiver = call.invokableStmt().getInvokeExpr()
         .filter(sootup.core.jimple.common.expr.AbstractInstanceInvokeExpr.class::isInstance)
         .map(sootup.core.jimple.common.expr.AbstractInstanceInvokeExpr.class::cast)
         .map(expression -> expression.getBase().getName())
         .orElse(null);
+    boolean anyInStatementOrDerived = sites.stream()
+        .anyMatch(site -> site.line() <= call.getLineNumber()
+            && (ServiceLoaderCallSiteSource.sameStatement(source, site, call.getLineNumber())
+                || ServiceLoaderDerivedChain.invokeIsBoundThroughLocal(
+                    source, site, targetMethod, call.getLineNumber(), targetReceiver)));
+    if (!anyInStatementOrDerived) {
+      return LoadStatus.ABSENT;
+    }
     return selectedSites(source, sites, call.getLineNumber(), targetMethod, targetReceiver).size() == 1
         ? LoadStatus.BOUND : LoadStatus.UNBOUND;
   }
@@ -98,11 +102,17 @@ final class ServiceLoaderCallSiteReader {
     if (line <= 0) {
       return sites.size() == 1 ? sites : List.of();
     }
+    // Issue #88: the same-statement authority and the derived-chain
+    // authority are alternatives per site (a literal disjunction inside the
+    // chained filter would drop derived sites — they fail sameStatement).
     return sites.stream()
         .filter(site -> site.line() <= line)
-        .filter(site -> ServiceLoaderCallSiteSource.sameStatement(source, site, line))
-        .filter(site -> ServiceLoaderCallSiteSource.invokeIsLexicallyBound(
-            source, site, targetMethod, line, targetReceiver))
+        .filter(site ->
+            (ServiceLoaderCallSiteSource.sameStatement(source, site, line)
+                && ServiceLoaderCallSiteSource.invokeIsLexicallyBound(
+                    source, site, targetMethod, line, targetReceiver))
+            || ServiceLoaderDerivedChain.invokeIsBoundThroughLocal(
+                source, site, targetMethod, line, targetReceiver))
         .toList();
   }
 

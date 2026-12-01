@@ -1818,6 +1818,293 @@ class JavaAnalysisAdapterTest {
         item.kind().equals("service_loader_descriptor")), inner.toString());
   }
 
+  // ---- Issue #87/#88: provider eligibility + derived chains ----
+
+  /** W1: a loadable public provider keeps DEFINITE with eligibility evidence. */
+  @Test
+  void eligibleProviderKeepsDefiniteWithEligibilityEvidence() throws IOException {
+    SemanticCallFacts.Fact fact = serviceLoaderFact("eligibility-definite", """
+        package demo;
+        public final class DefaultProvider implements Provider {
+          public void record() { }
+        }
+        """, """
+        package demo;
+        public interface Provider { void record(); }
+        """);
+
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, fact.certainty());
+    SemanticCallFacts.Evidence resolution = evidenceOf(fact, "service_loader_resolution");
+    assertEquals("eligible", resolution.attributes().get("providerEligibility"));
+    assertEquals("source", resolution.attributes().get("providerEligibilityBasis"));
+  }
+
+  /** W2: a private-constructor provider downgrades to POSSIBLE with evidence. */
+  @Test
+  void ineligibleProviderDowngradesToPossibleWithEvidence() throws IOException {
+    SemanticCallFacts.Fact fact = serviceLoaderFact("eligibility-private-ctor", """
+        package demo;
+        public final class DefaultProvider implements Provider {
+          private DefaultProvider() { }
+          public void record() { }
+        }
+        """, """
+        package demo;
+        public interface Provider { void record(); }
+        """);
+
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    SemanticCallFacts.Evidence resolution = evidenceOf(fact, "service_loader_resolution");
+    assertEquals("ineligible", resolution.attributes().get("providerEligibility"));
+    assertEquals("no_accessible_noarg_ctor",
+        resolution.attributes().get("providerEligibilityReason"));
+    assertTrue(fact.limitation().contains("cannot be instantiated"), fact.limitation());
+    assertTrue(fact.limitation().contains("; additionally, ServiceLoader provider"
+        + " demo.DefaultProvider cannot be instantiated by ServiceLoader"
+        + " (no_accessible_noarg_ctor)."), fact.limitation());
+  }
+
+  /** W3: a provider absent from the analyzed model keeps DEFINITE (evidence only). */
+  @Test
+  void absentProviderKeepsDefiniteWithAbsenceEvidence() throws IOException {
+    SemanticCallFacts.Fact fact = serviceLoaderFact("eligibility-absent", null, """
+        package demo;
+        public interface Provider { void record(); }
+        """);
+
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, fact.certainty());
+    SemanticCallFacts.Evidence resolution = evidenceOf(fact, "service_loader_resolution");
+    assertEquals("absent", resolution.attributes().get("providerEligibility"));
+  }
+
+  /** E7 end-to-end: a record provider with components downgrades to POSSIBLE. */
+  @Test
+  void recordProviderWithComponentsDowngradesToPossible() throws IOException {
+    SemanticCallFacts.Fact fact = serviceLoaderFact("eligibility-record", """
+        package demo;
+        public record DefaultProvider(int value) implements Provider {
+          public void record() { }
+        }
+        """, """
+        package demo;
+        public interface Provider { void record(); }
+        """);
+
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    SemanticCallFacts.Evidence resolution = evidenceOf(fact, "service_loader_resolution");
+    assertEquals("ineligible", resolution.attributes().get("providerEligibility"));
+  }
+
+  /** E9 end-to-end: a non-static inner provider downgrades to POSSIBLE. */
+  @Test
+  void nonStaticInnerProviderDowngradesToPossible() throws IOException {
+    SemanticCallFacts.Fact fact = serviceLoaderFact("eligibility-inner",
+        "demo/Holder.java", """
+        package demo;
+        public final class Holder {
+          public final class DefaultProvider implements Provider {
+            public DefaultProvider() { }
+            public void record() { }
+          }
+        }
+        """, """
+        package demo;
+        public interface Provider { void record(); }
+        """, "demo.Holder$DefaultProvider");
+
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    SemanticCallFacts.Evidence resolution = evidenceOf(fact, "service_loader_resolution");
+    assertEquals("ineligible", resolution.attributes().get("providerEligibility"));
+    assertEquals("non_static_inner_provider",
+        resolution.attributes().get("providerEligibilityReason"));
+  }
+
+  /** D1/D15 end-to-end: a multi-statement derived chain classifies and resolves DEFINITE. */
+  @Test
+  void multiStatementDerivedChainResolvesDefinite() throws IOException {
+    Path sourceRoot = temp.resolve("derived-chain/src/main/java");
+    Path classes = temp.resolve("derived-chain/target/classes");
+    Path resources = temp.resolve("derived-chain/resources");
+    write(sourceRoot, "demo/Bridge.java", """
+        package demo;
+        import java.util.ServiceLoader;
+        public final class Bridge {
+          public String audit() {
+            Provider p = ServiceLoader.load(Provider.class).findFirst().orElseThrow();
+            return p.record();
+          }
+        }
+        """);
+    write(sourceRoot, "demo/Provider.java", """
+        package demo;
+        public interface Provider { String record(); }
+        """);
+    write(sourceRoot, "demo/DefaultProvider.java", """
+        package demo;
+        public final class DefaultProvider implements Provider {
+          public String record() { return "default"; }
+        }
+        """);
+    write(resources, "META-INF/services/demo.Provider", "demo.DefaultProvider\n");
+    compileFixture(sourceRoot, classes);
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id("derived-chain")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "service-loader-resources",
+            "service_loader_descriptor",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "derived-chain/resources/META-INF/services"))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+
+    List<SemanticCallFacts.Fact> serviceFacts = new JavaAnalysisAdapter().analyze(context)
+        .providerFacts().stream()
+        .filter(item -> item.relationshipType().equals("service_loader"))
+        .toList();
+
+    assertTrue(serviceFacts.stream().anyMatch(item ->
+        item.callee().equals("demo.DefaultProvider#record")
+            && item.certainty() == SemanticCallFacts.Certainty.DEFINITE),
+        serviceFacts.toString());
+  }
+
+  /** D23 end-to-end: a loader-typed local does not fabricate service_loader classification. */
+  @Test
+  void loaderTypedLocalDoesNotFabricateServiceLoaderClassification() throws IOException {
+    Path sourceRoot = temp.resolve("loader-typed/src/main/java");
+    Path classes = temp.resolve("loader-typed/target/classes");
+    Path resources = temp.resolve("loader-typed/resources");
+    write(sourceRoot, "demo/Bridge.java", """
+        package demo;
+        import java.util.ServiceLoader;
+        public final class Bridge {
+          public void audit() {
+            var loaders = ServiceLoader.load(Provider.class);
+            loaders.stream().count();
+          }
+        }
+        """);
+    write(sourceRoot, "demo/Provider.java", """
+        package demo;
+        public interface Provider { void record(); }
+        """);
+    write(resources, "META-INF/services/demo.Provider", "demo.DefaultProvider\n");
+    compileFixture(sourceRoot, classes);
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id("loader-typed")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "service-loader-resources",
+            "service_loader_descriptor",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "loader-typed/resources/META-INF/services"))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+
+    List<SemanticCallFacts.Fact> bridgeFacts = new JavaAnalysisAdapter().analyze(context)
+        .providerFacts().stream()
+        .filter(item -> item.caller().startsWith("demo.Bridge#"))
+        .toList();
+
+    assertTrue(bridgeFacts.stream().noneMatch(item ->
+        item.relationshipType().equals("service_loader")), bridgeFacts.toString());
+  }
+
+  /** Builds the shared eligibility fixture and resolves its service_loader fact. */
+  private SemanticCallFacts.Fact serviceLoaderFact(
+      String id, String providerSource, String interfaceSource) throws IOException {
+    return serviceLoaderFact(
+        id, "demo/DefaultProvider.java", providerSource, interfaceSource, "demo.DefaultProvider");
+  }
+
+  private SemanticCallFacts.Fact serviceLoaderFact(
+      String id, String providerFile, String providerSource, String interfaceSource,
+      String providerName) throws IOException {
+    Path sourceRoot = temp.resolve(id + "/src/main/java");
+    Path classes = temp.resolve(id + "/target/classes");
+    Path resources = temp.resolve(id + "/resources");
+    write(sourceRoot, "demo/Bridge.java", """
+        package demo;
+        import java.util.ServiceLoader;
+        class Bridge {
+          void audit() {
+            ServiceLoader.load(Provider.class).findFirst()
+                .ifPresent(provider -> provider.record());
+          }
+        }
+        """);
+    write(sourceRoot, "demo/Provider.java", interfaceSource);
+    if (providerSource != null) {
+      write(sourceRoot, providerFile, providerSource);
+    }
+    write(resources, "META-INF/services/demo.Provider", providerName + "\n");
+    compileFixture(sourceRoot, classes);
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id(id)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "service-loader-resources",
+            "service_loader_descriptor",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            id + "/resources/META-INF/services"))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    CallEdge edge = new CallEdge(
+        new MethodSymbol("demo.Bridge", "lambda$audit$0", "()V"),
+        new MethodSymbol(providerName, "record", "()V"),
+        6,
+        "src/main/java/demo/Bridge.java",
+        SemanticCallFacts.Certainty.POSSIBLE,
+        "service_loader");
+
+    return new JavaAnalysisAdapter().analyze(context,
+        new AnalysisGraph(List.of(edge), List.of(), Set.of("demo.Bridge", providerName),
+            "SootUp", "3.0.1", 2, 1))
+        .providerFacts().stream()
+        .filter(item -> item.relationshipType().equals("service_loader"))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private static SemanticCallFacts.Evidence evidenceOf(
+      SemanticCallFacts.Fact fact, String kind) {
+    return fact.evidence().stream()
+        .filter(item -> item.kind().equals(kind))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError(fact.evidence().toString()));
+  }
+
   /** Accepts a closing brace after a load expression, but rejects a second statement on its line. */
   @Test
   void acceptsClosingBraceAfterLoadExpression() throws IOException {

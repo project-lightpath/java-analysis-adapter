@@ -78,13 +78,41 @@ final class ServiceLoaderDescriptorScanner {
     List<Descriptor> descriptors = selectedDescriptors(hints, effective);
     Set<String> providers = providerNames(descriptors);
     boolean moduleVisibilityProven = descriptors.stream().noneMatch(Descriptor::moduleInfo);
+    // Issue #87: eligibility is evaluated whenever a sole provider is
+    // selected (the evidence attribute rides every resolution); the
+    // DOWNGRADE applies only when the selection would otherwise be unique.
+    ServiceLoaderProviderEligibility.Eligibility eligibility = soleProviderEligibility(
+        context, cache, providers, descriptors);
     boolean unique =
-        isUnique(hints, edge, effective, descriptors, providers, moduleVisibilityProven);
+        isUnique(hints, edge, effective, descriptors, providers, moduleVisibilityProven)
+            && !ServiceLoaderProviderEligibility.blocksPromotion(eligibility);
     String selection = selection(descriptors, unique);
     return new Resolution(
         certainty(edge, unique),
-        evidence(edge, hints, effective, descriptors, providers, selection, cache),
-        limitation(unique, effective, descriptors, moduleVisibilityProven));
+        evidence(edge, hints, effective, descriptors, providers, selection, cache, eligibility),
+        limitation(unique, effective, descriptors, moduleVisibilityProven, eligibility,
+            providers));
+  }
+
+  /**
+   * The eligibility of the sole selected provider, or null when not unique.
+   * A module-info provider is NEVER constructor-tested (CodeRabbit round 1,
+   * Minor 6): a {@code provides Service with Factory} entry instantiates
+   * through its public static {@code provider()} factory, so the
+   * constructor-only test would mislabel it — UNKNOWN instead.
+   */
+  private static ServiceLoaderProviderEligibility.Eligibility soleProviderEligibility(
+      AnalysisContext context,
+      ServiceLoaderDescriptorEvidenceCache cache,
+      Set<String> providers,
+      List<Descriptor> descriptors) {
+    if (providers.size() != 1) {
+      return null;
+    }
+    if (descriptors.stream().anyMatch(Descriptor::moduleInfo)) {
+      return ServiceLoaderProviderEligibility.unknown("module_provider_unproven");
+    }
+    return cache.eligibility(context, providers.iterator().next());
   }
 
   private static List<Descriptor> selectedDescriptors(
@@ -143,9 +171,10 @@ final class ServiceLoaderDescriptorScanner {
       List<Descriptor> descriptors,
       Set<String> providers,
       String selection,
-      ServiceLoaderDescriptorEvidenceCache cache) {
+      ServiceLoaderDescriptorEvidenceCache cache,
+      ServiceLoaderProviderEligibility.Eligibility eligibility) {
     List<SemanticCallFacts.Evidence> evidence = new ArrayList<>();
-    evidence.add(resolutionEvidence(edge, hints, descriptors, providers, selection));
+    evidence.add(resolutionEvidence(edge, hints, descriptors, providers, selection, eligibility));
     descriptors.stream()
         .map(descriptor -> cache.descriptor(descriptor, selection))
         .forEach(evidence::add);
@@ -160,7 +189,8 @@ final class ServiceLoaderDescriptorScanner {
       ServiceLoaderCallSiteReader.ServiceLoadHints hints,
       List<Descriptor> descriptors,
       Set<String> providers,
-      String selection) {
+      String selection,
+      ServiceLoaderProviderEligibility.Eligibility eligibility) {
     Map<String, String> attributes = new java.util.LinkedHashMap<>();
     attributes.put("basis", "selected classpath ServiceLoader metadata");
     attributes.put("descriptorStatus", descriptors.isEmpty() ? "not_observed" : "observed");
@@ -173,6 +203,10 @@ final class ServiceLoaderDescriptorScanner {
     attributes.put("selection", selection);
     attributes.put("callSiteBound", Boolean.toString(hints.callSiteBound()));
     attributes.put("classLoaderSelection", hints.explicitClassLoader() ? "explicit" : "default_context");
+    // Issue #87: per-provider eligibility evidence — visibility-only (the
+    // #62/#76 channel), never scan.diagnostics() (whose blast radius is
+    // scan-global).
+    ServiceLoaderProviderEligibility.evidenceAttributes(attributes, eligibility);
     String serviceType = descriptors.stream().map(Descriptor::serviceType).distinct().findFirst()
         .orElse(hints.serviceTypes().size() == 1 ? hints.serviceTypes().iterator().next() : null);
     if (serviceType != null) {
@@ -228,24 +262,27 @@ final class ServiceLoaderDescriptorScanner {
       boolean unique,
       Scan scan,
       List<Descriptor> descriptors,
-      boolean moduleVisibilityProven) {
+      boolean moduleVisibilityProven,
+      ServiceLoaderProviderEligibility.Eligibility eligibility,
+      Set<String> providers) {
+    String base;
     if (unique) {
-      return null;
-    }
-    if (!scan.diagnostics().isEmpty()) {
-      return "Selected ServiceLoader metadata scan reported: " + scan.diagnostics().stream()
+      base = null;
+    } else if (!scan.diagnostics().isEmpty()) {
+      base = "Selected ServiceLoader metadata scan reported: " + scan.diagnostics().stream()
           .map(Diagnostic::code).distinct().sorted().collect(Collectors.joining(", ")) + ".";
+    } else if (descriptors.stream().anyMatch(Descriptor::malformed)) {
+      base = "Selected ServiceLoader descriptor contains malformed provider metadata; runtime selection is not proven unique.";
+    } else if (!moduleVisibilityProven) {
+      base = "module-info provides evidence is possible; selected loader module visibility is not explicit.";
+    } else if (!scan.limitations().isEmpty()) {
+      base = scan.limitations().stream().collect(Collectors.joining(" ")) + ".";
+    } else {
+      base = "ServiceLoader registration or runtime classloader selection is not unique.";
     }
-    if (descriptors.stream().anyMatch(Descriptor::malformed)) {
-      return "Selected ServiceLoader descriptor contains malformed provider metadata; runtime selection is not proven unique.";
-    }
-    if (!moduleVisibilityProven) {
-      return "module-info provides evidence is possible; selected loader module visibility is not explicit.";
-    }
-    if (!scan.limitations().isEmpty()) {
-      return scan.limitations().stream().collect(Collectors.joining(" ")) + ".";
-    }
-    return "ServiceLoader registration or runtime classloader selection is not unique.";
+    // Issue #87: the eligibility sentence is APPENDED after the existing
+    // first-match-wins chain — one limitation string, composed explicitly.
+    return ServiceLoaderProviderEligibility.appendLimitation(base, eligibility, providers);
   }
 
   record Scan(List<Descriptor> descriptors, List<Diagnostic> diagnostics,
