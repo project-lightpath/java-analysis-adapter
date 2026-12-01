@@ -126,10 +126,60 @@ explicitly non-authoritative.
 - R5: Parallel-work collision: #112 session touches Makefile manual-analysis only;
   rebase if it lands mid-flight.
 
+## Adversarial plan review round 1 — dispositions (all findings addressed)
+
+1. **BLOCKER (Mojo wiring vs existing tests / CI java-lint-test):** adopted. The
+   Mojo gains `@Parameter(property = "javaLint.analysisJavaVersion",
+   defaultValue = "${java.version}")`; a `null` field (direct instantiation in
+   existing reflection-based tests, no Maven container) means record-only, so
+   existing tests pass unedited and `make java-lint-test` stays green on any host
+   JVM. Real Maven runs always inject the value, so enforcement cannot be routed
+   around in production. A NEW Mojo test sets the field to a wrong version and
+   asserts the goal fails. The legacy `validate(boolean)` overload gets a
+   "test-only" Javadoc comment and zero production callers.
+2. **MAJOR (baseline captured under 17.0.21, pin is 17.0.21.1):** adopted as an
+   explicit EVIDENCE contingency. If the pinned-JVM run reports findings outside
+   the reviewed baseline, the baseline is reviewed and refreshed in the SAME change
+   (documented in RESOLUTION-64.md with the JVM it was captured under). The
+   divergence in #64 was major-version driven (17 vs 27); a 17.0.21→17.0.21.1
+   drift is not expected but is no longer an unstated assumption.
+3. **MAJOR (Makefile export scoping):** adopted. The java-lint/java-lint-report
+   recipes are specified as ONE `&&`-continued logical line each (matching the
+   existing Makefile:72-76 shape), so JAVA_HOME/PATH exports cannot be lost across
+   per-line shells. EVIDENCE includes a positive proof: the enforcing run's output
+   contains the validator's toolchain message showing java.version 17.0.21.1.
+4. **MINOR (JDK_BOOTSTRAP override untested):** adopted. EVIDENCE mutations:
+   `JDK_BOOTSTRAP=<host JDK 27 home> make java-lint` must FAIL with the toolchain
+   diagnostic; `make java-lint` (bootstrap path) must PASS. Both exercise the real
+   gate surface.
+5. **MINOR (consistency-test string identity):** adopted. The script exports
+   `JDK17_JAVA_VERSION="17.0.21.1"` alongside the artifact version; the consistency
+   test compares THAT variable to `ENFORCED_JAVA_VERSION` and asserts BOTH
+   `java-lint` and `java-lint-report` recipes reference the script. The
+   `java.version` value of the downloaded JDK is probed empirically before the
+   constant is trusted.
+6. **MINOR (bootstrap platform matrix):** adopted. Unsupported platform/arch
+   hard-fails with a diagnostic naming it; `+`-containing directory names are
+   quoted everywhere; `java -version` (stderr) is redirected for layout
+   validation; `uname -m` maps arm64→aarch64, x86_64→x64; digests verified
+   against the adoptium release checksums.
+7. **MINOR (CI cold-run cost):** accepted as-is. Every CI java-lint run downloads
+   the ~180 MB JDK (setup-java's maven cache does not cover SPIKE_CACHE_DIR); the
+   plan keeps ZERO ci.yml changes (avoids collisions with #75/#74 and the #112
+   session) and documents the cost in RESOLUTION-64.md. `JDK_BOOTSTRAP` remains
+   the future opt-out if this ever hurts.
+8. **NIT (report-only failing on wrong JVM):** kept as designed — a wrong-JVM
+   report could seed an unreproducible baseline refresh, which is worse than a
+   hard stop.
+9. **NIT (root cause / two-path):** confirmed; legacy overload marked test-only,
+   Mojo has zero legacy-overload production callers after GREEN.
+10. **NIT (TDD soundness):** confirmed; RED_64_1 tests are JVM-independent; floor
+    1132 unaffected (plugin tests live in a separate pom).
+
 ## Confidence
 
-**0.82.** Determinism mechanism is proven (single digest-pinned artifact, enforced
-in-validator, consistency-tested). Deductions: PMD-divergence root cause not
-explained (pinning is cause-agnostic); Temurin `java.version` string and CI download
-time unverified until EVIDENCE; minor risk that the report-only mode failing on
-wrong JVM is judged too strict by review.
+**0.86** (was 0.82; +findings addressed). Determinism mechanism is proven (single
+digest-pinned artifact, enforced in-validator via Maven-injected parameter,
+consistency-tested). Deductions: PMD-divergence root cause not explained (pinning
+is cause-agnostic); possible 17.0.21→17.0.21.1 baseline drift (explicit
+contingency now in EVIDENCE); CI download cost accepted.
