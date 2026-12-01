@@ -722,8 +722,14 @@ class AdvisoryJavacMemberLookupTest {
 
     assertTrue(answer.isPresent());
     assertEquals(10, answer.get().declarations().size());
-    assertTrue(compilations <= 9,
-        "at most MAX_GROUPS + 1 group compilations, got " + compilations);
+    // MAX_GROUPS resolved groups + the trailing tail + at most one
+    // clean-unit supplement for an ERRORED group (the tail's duplicate
+    // class error leaves its first file clean — its supplement is the
+    // chainable output): the cap bounds the main passes, the
+    // supplement is one per errored group.
+    assertTrue(compilations <= 10,
+        "at most MAX_GROUPS + 2 compilations (tail + one errored-group "
+            + "supplement), got " + compilations);
     assertTrue(AdvisoryJavacMemberLookup.of(context).buildDiagnostics().stream()
             .anyMatch(line -> line.contains("advisory_group_cap")),
         "the degradation is visible");
@@ -1081,6 +1087,63 @@ class AdvisoryJavacMemberLookupTest {
       assertFalse(line.contains(absoluteDeclared.toString()),
           "an absolute declared path never leaks: " + line);
     }
+  }
+
+  /**
+   * M29 (CodeRabbit round 3, unresolved thread PRRT_kwDOVi-Ers698Bk2,
+   * premise probe-verified): a group with ANY compile error produces
+   * no class files — even for its error-free units — so a LATER
+   * group's reference to a clean type declared in the errored group
+   * stays {@code errorType}. The clean-unit supplement restores the
+   * chainable output: the group's error-free units recompile alone,
+   * and their output is what later groups chain against.
+   */
+  @Test
+  void erroredGroupCleanUnitsRemainChainable() throws IOException {
+    Path root = temp.resolve("m29");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    // The prod Client references a missing dependency (a real, labeled
+    // error); the prod Good is clean but shares group 0 with it.
+    write(sourceRoot, "demo/Client.java", """
+        package demo;
+        public class Client { public missing.Lib broken; }
+        """);
+    write(sourceRoot, "demo/Good.java",
+        "package demo; public class Good { public long v; }");
+    // The test Client duplicates demo.Client (displacing it to group 1)
+    // and references the CLEAN type from the errored group.
+    write(testRoot, "demo/Client.java", """
+        package demo;
+        public class Client { public Good good; }
+        """);
+    AnalysisContext context = baseBuilder("m29", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .build();
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> answer =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.Client");
+
+    assertTrue(answer.isPresent());
+    assertEquals(2, answer.get().declarations().size());
+    AdvisoryJavacMemberLookup.AdvisoryTypeDeclaration test =
+        answer.get().declarations().stream()
+            .filter(declaration -> declaration.site().scopeLabel()
+                .equals("test/included"))
+            .findFirst().orElseThrow();
+    AdvisoryJavacMemberLookup.AdvisoryMember good = member(test, "good");
+    assertFalse(good.errorType(),
+        "the clean type from the errored group resolves through the "
+            + "clean-unit supplement: " + good);
+    assertEquals("demo.Good", good.returnType());
+    // The genuine error stays labeled on the production declaration.
+    AdvisoryJavacMemberLookup.AdvisoryTypeDeclaration prod =
+        answer.get().declarations().stream()
+            .filter(declaration -> declaration.site().scopeLabel()
+                .equals("production/included"))
+            .findFirst().orElseThrow();
+    assertTrue(member(prod, "broken").errorType(),
+        "the real missing-dependency member keeps its error flag");
   }
 
   // ------------------------------------------------------------------

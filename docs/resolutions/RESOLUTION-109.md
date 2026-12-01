@@ -291,3 +291,37 @@ One finding, addressed red-first (the M25 extension was RED first):
 
 Gates green: adapter-test 1094, java-lint PASS, evidence-validate
 green.
+
+## CodeRabbit unresolved-thread triage — CODERABBIT_115_5
+
+The four unresolved review threads, triaged against the tree:
+
+1. **PRRT_kwDOVi-Ers695Pr7** (round-1 CR-D, scrub coverage): fixed in
+   CODERABBIT_115_1 (`AdvisoryDiagnosticScrubber` covers every
+   classpath entry, the application-classes directory, and every
+   declared source root, longest-path-first; exception paths
+   included; cell M22 extended in round 3). Resolved.
+2. **PRRT_kwDOVi-Ers695PsB** (round-1 CR-E, build-time site map):
+   fixed in CODERABBIT_115_1 (the declaration→site map is captured
+   at build time keyed by the exact `TypeInfo.file` path; no
+   filesystem identity recomputation at lookup). Resolved.
+3. **PRRT_kwDOVi-Ers696cG6** (round-2, forward references): fixed in
+   CODERABBIT_115_2 (the bounded recompilation round; cell M25,
+   extended in round 4 for row supersession). Resolved.
+4. **PRRT_kwDOVi-Ers698Bk2** (round-3, no class files for chaining):
+   the premise was PROBE-VERIFIED (a group with any compile error
+   writes zero class files — even for error-free units), and fixed
+   with the CLEAN-UNIT SUPPLEMENT: a group that succeeded but with
+   errors gets its error-free units recompiled alone into a
+   supplement directory whose output is what later groups chain
+   against. Supplement failures record one
+   `advisory_group_output_limited` summary row (never per-file rows —
+   the error-free units' errors there are an artifact of their
+   errored siblings' absence) and fall back to the conservative
+   labeled direction. Cell M29 (red-first); M19's cost bound updated
+   to MAX_GROUPS + 2 (the errored tail's supplement). The shared
+   task-construction moved to a `newTask` helper (one options shape,
+   no drift).
+
+Floor raised to 1095 (+1 cell). Gates green: adapter-test 1095,
+java-lint PASS, evidence-validate green.

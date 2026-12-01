@@ -107,7 +107,18 @@ final class AdvisoryJavacGroupCompiler {
       // chaining a real one — later groups' references to its types
       // stay labeled errorTypes instead (the conservative direction).
       if (attempt.captured().isPresent()) {
-        groupDirs.put(index, groupDir);
+        // A group that SUCCEEDED but with errors also writes no class
+        // files (probe-verified: javac skips generation when any error
+        // is present) — its error-free units get a clean-unit
+        // supplement so later groups can chain against them
+        // (unresolved thread PRRT_kwDOVi-Ers698Bk2).
+        Path chainDir = groupDir;
+        if (hasErrors(attempt.captured().orElseThrow())) {
+          chainDir = supplementCleanOutput(compiler, run, group,
+              Files.createDirectories(parent.resolve("clean-" + index)),
+              groupDirs.values());
+        }
+        groupDirs.put(index, chainDir == null ? groupDir : chainDir);
         firstPassRows.put(index, attempt.rows());
         if (hasUnresolvedReferences(attempt.captured().orElseThrow())) {
           unresolvedGroups.add(index);
@@ -176,6 +187,99 @@ final class AdvisoryJavacGroupCompiler {
   }
 
   /**
+   * Whether one group's captured diagnostics contain ANY error (the
+   * clean-unit supplement trigger: javac writes no class files when an
+   * error is present — probe-verified, PRRT_kwDOVi-Ers698Bk2).
+   */
+  private static boolean hasErrors(
+      List<Diagnostic<? extends JavaFileObject>> captured) {
+    for (Diagnostic<? extends JavaFileObject> item : captured) {
+      if (item.getKind() == Diagnostic.Kind.ERROR) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** The group's units with no recorded error codes (the clean subset). */
+  private static List<Path> cleanUnits(GroupRun run, List<Path> group) {
+    List<Path> clean = new ArrayList<>();
+    for (Path unit : group) {
+      if (!run.errorCodesByFile.containsKey(unit)) {
+        clean.add(unit);
+      }
+    }
+    return clean;
+  }
+
+  /**
+   * The clean-unit supplement (unresolved thread PRRT_kwDOVi-Ers698Bk2,
+   * premise probe-verified): a group with ANY compile error writes no
+   * class files — even for its error-free units — so later groups
+   * could not resolve references to the errored group's clean types.
+   * The error-free units recompile alone into a supplement directory
+   * whose output IS the chainable one. The supplement's own
+   * diagnostics are never recorded per-file (an error-free unit's
+   * errors here are an artifact of its errored siblings' absence and
+   * would misattribute); the failure is one summary row instead —
+   * visible, and the group's own (empty) directory stays chained, so
+   * references remain labeled errorTypes (the conservative
+   * direction). Returns the supplement directory, or null when no
+   * usable output could be produced.
+   */
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
+  private static Path supplementCleanOutput(
+      JavaCompiler compiler,
+      GroupRun run,
+      List<Path> group,
+      Path supplementDir,
+      Collection<Path> chainedDirs) {
+    List<Path> clean = cleanUnits(run, group);
+    if (clean.isEmpty() || clean.size() == group.size()) {
+      // Nothing to salvage (every unit errored) or nothing partial
+      // (the errors are file-less/global) — the summary row keeps the
+      // limitation visible either way.
+      run.diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
+          "advisory_group_output_limited",
+          "group of " + group.size() + " unit(s) starting " + firstName(group)
+              + " has compile errors and no chainable clean-unit subset; "
+              + "later groups' references to its types stay labeled",
+          "", 0, 0));
+      return null;
+    }
+    DiagnosticCollector<JavaFileObject> collector = new DiagnosticCollector<>();
+    try (StandardJavaFileManager manager =
+        compiler.getStandardFileManager(collector, Locale.ROOT, StandardCharsets.UTF_8)) {
+      JavacTask task = newTask(compiler, run, chainedDirs, supplementDir,
+          clean, collector, manager);
+      task.parse();
+      task.analyze();
+      if (hasErrors(List.copyOf(collector.getDiagnostics()))) {
+        run.diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
+            "advisory_group_output_limited",
+            "group of " + group.size() + " unit(s) starting " + firstName(group)
+                + " has compile errors; its error-free units reference errored "
+                + "units and produced no chainable output; later groups' "
+                + "references to its types stay labeled",
+            "", 0, 0));
+        return null;
+      }
+      task.generate();
+      AdvisoryJavacMemberLookup.ADVISORY_COMPILATIONS.incrementAndGet();
+      return supplementDir;
+    } catch (IOException | RuntimeException | StackOverflowError error) {
+      run.diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
+          "advisory_group_output_limited",
+          "group of " + group.size() + " unit(s) starting " + firstName(group)
+              + " has compile errors; the clean-unit supplement failed ("
+              + error.getClass().getSimpleName() + ") and produced no "
+              + "chainable output",
+          "", 0, 0));
+      return null;
+    }
+  }
+
+  /**
    * One group's compilation: parse, analyze, extract (the shared
    * {@link JavacSourceSymbolIndex.Extractor} seam, RAW — no duplicate
    * flagging), record diagnostics and per-file error codes, then
@@ -205,24 +309,8 @@ final class AdvisoryJavacGroupCompiler {
     List<JavacSourceSymbolIndex.IndexDiagnostic> rows = new ArrayList<>();
     try (StandardJavaFileManager manager =
         compiler.getStandardFileManager(collector, Locale.ROOT, StandardCharsets.UTF_8)) {
-      List<String> classpath = new ArrayList<>();
-      for (Path entry : run.context.dependencyClasspath()) {
-        classpath.add(entry.toString());
-      }
-      classpath.add(run.context.applicationClasses().toString());
-      for (Path dir : chainedDirs) {
-        classpath.add(dir.toString());
-      }
-      JavacTask task = (JavacTask) compiler.getTask(
-          null, manager, collector,
-          List.of(
-              "-proc:none",
-              "-encoding", "UTF-8",
-              "--release", Integer.toString(run.release),
-              "-classpath", String.join(File.pathSeparator, classpath),
-              "-sourcepath", run.sourcepathDir.toString(),
-              "-d", groupDir.toString()),
-          null, manager.getJavaFileObjectsFromPaths(group));
+      JavacTask task = newTask(compiler, run, chainedDirs, groupDir, group,
+          collector, manager);
       Iterable<? extends CompilationUnitTree> parsed = task.parse();
       task.analyze();
       List<Diagnostic<? extends JavaFileObject>> captured =
@@ -327,5 +415,39 @@ final class AdvisoryJavacGroupCompiler {
   /** The group's first file name — attribution without absolute paths. */
   private static String firstName(List<Path> group) {
     return group.get(0).getFileName().toString();
+  }
+
+  /**
+   * Constructs one group compilation task: the shared options shape
+   * (empty temp sourcepath, chained classpath, per-group output
+   * directory) used by both the group compilation and the clean-unit
+   * supplement — one construction, no drift.
+   */
+  private static JavacTask newTask(
+      JavaCompiler compiler,
+      GroupRun run,
+      Collection<Path> chainedDirs,
+      Path outputDir,
+      List<Path> units,
+      DiagnosticCollector<JavaFileObject> collector,
+      StandardJavaFileManager manager) {
+    List<String> classpath = new ArrayList<>();
+    for (Path entry : run.context.dependencyClasspath()) {
+      classpath.add(entry.toString());
+    }
+    classpath.add(run.context.applicationClasses().toString());
+    for (Path dir : chainedDirs) {
+      classpath.add(dir.toString());
+    }
+    return (JavacTask) compiler.getTask(
+        null, manager, collector,
+        List.of(
+            "-proc:none",
+            "-encoding", "UTF-8",
+            "--release", Integer.toString(run.release),
+            "-classpath", String.join(File.pathSeparator, classpath),
+            "-sourcepath", run.sourcepathDir.toString(),
+            "-d", outputDir.toString()),
+        null, manager.getJavaFileObjectsFromPaths(units));
   }
 }
