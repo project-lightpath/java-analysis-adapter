@@ -24,7 +24,8 @@ provider graph, composed with the context's framework model), and writes a
 
 ## Prerequisites
 
-- **JDK 17 or newer** (`JAVA_BIN`/`JAVA_HOME` picked up automatically).
+- **JDK 17 or newer** (resolved as `JAVA_BIN`, then `JAVA`, then
+  `$JAVA_HOME/bin/java`, then `java` from `PATH`).
 - **Maven**: not required beforehand — the target bootstraps a pinned
   Maven via `spike/scripts/bootstrap-maven.sh` (override with `MAVEN_BIN`).
 - **go and python3** are needed only by the end-to-end runner
@@ -41,8 +42,11 @@ provenance fingerprints) is produced by the VPE side:
 spike/scripts/run-manual-integration.sh
 ```
 
-That runner prepares an immutable source snapshot and Maven build, emits
-the context, runs `make manual-analysis` on it, and validates the output.
+That runner requires a checkout of the VPE repository (default
+`../vulnerability-prioritization-engine` relative to this repository,
+overridable with `VPE_ROOT`). It prepares an immutable source snapshot
+and Maven build, emits the context, runs `make manual-analysis` on it,
+and validates the output.
 To run the adapter directly on a context you already have, use the command
 below. A missing, malformed, or inconsistent context fails the run with a
 `manual Java analysis failed: …` message.
