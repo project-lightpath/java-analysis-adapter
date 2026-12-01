@@ -345,6 +345,39 @@ class ManualAnalysisAdvisoryTest {
     assertFalse(query.path("namedByFacts").asBoolean());
   }
 
+  /**
+   * Audit F1 (SA-11): the no-flag arm of run() — the same serialized
+   * fixture without --advisory writes the unchanged document (no
+   * advisory key, fact set intact), pinning the CLI's default path.
+   */
+  @Test
+  void runWithoutAdvisoryWritesTheUnchangedDocument() throws IOException {
+    Path root = temp.resolve("c9b");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    Path classes = root.resolve("classes");
+    write(sourceRoot, "demo/App.java", """
+        package demo;
+        public class App {
+          public static void main(String[] args) {}
+        }
+        """);
+    write(testRoot, "demo/VulnerableClient.java",
+        "package demo; public class VulnerableClient {}");
+    compile(sourceRoot, classes);
+    Path contextFile = serializedContext(root, sourceRoot, testRoot, classes);
+    Path output = temp.resolve("c9b-output.json");
+
+    ManualAnalysisMain.run(new String[] {
+        "--context=" + contextFile, "--output=" + output});
+
+    JsonNode document = JSON.readTree(Files.readString(output));
+    assertFalse(document.has("advisory"), document.fieldNames().toString());
+    assertTrue(document.has("providerFacts"), document.fieldNames().toString());
+    assertTrue(document.has("frameworkFacts"), document.fieldNames().toString());
+    assertTrue(document.has("diagnostics"), document.fieldNames().toString());
+  }
+
   // ------------------------------------------------------------------
   // helpers
   // ------------------------------------------------------------------

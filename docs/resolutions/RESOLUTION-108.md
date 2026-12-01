@@ -108,6 +108,18 @@ resolves the nested segment as verified (`nestedTypeUnverified=false`,
     missingDeclaredRoots list; dead helper removed; formatting fixed.
   - F10 (optional golden hash) declined: the delegation is provably
     identity-preserving; documented here.
+- Production-readiness audit (FedRAMP / NIST SP 800-53 Rev5 +
+  OWASP ASVS 4.0.3 objectives, engram-grounded): verdict
+  production-ready for the PR's scope — pyramid invariant holds
+  (1080 cells: 957 default lane / 1 large / 122 sootup), changed
+  business-logic classes ≥94% line-covered (AdvisoryJsonSection 100%,
+  AdvisoryTypeLookup 98.5%, AdvisoryDeclaredRootWalk 95.6%,
+  AdvisoryFactMentions 94.3%), no false-DEFINITE risk on the advisory
+  path. Its one addressable in-PR finding (F1/SA-11: the no-flag arm
+  of run() untested) closed with a characterization cell
+  (+1 execution, floor → 1081); defensive-dead-code and
+  dispositioned-design items recorded; pre-existing Makefile/pom
+  notes left to #112 and future tooling.
 - Review round 2 (closure verification): every round-1 finding
   confirmed closed (F10 decline reasoning verified against the actual
   delegation); 3 new Nits — the two addressable ones fixed (the
@@ -131,8 +143,9 @@ resolves the nested segment as verified (`nestedTypeUnverified=false`,
 
 ## Gates
 
-- `make adapter-test`: 1080 executions (floor raised 1065 → 1077 in
-  the first GREEN, → 1080 after the review round; +15 cells in
+- `make adapter-test`: 1081 executions (floor raised 1065 → 1077 in
+  the first GREEN, → 1080 after the review round, → 1081 with the
+  audit-driven no-flag run() cell; +16 cells in
   `ManualAnalysisAdvisoryTest`), zero failures.
 - `make java-lint`: PASS (no placement changes forced).
 - `make evidence-validate`: PASS.
