@@ -66,13 +66,14 @@ green in isolation do not prove their composition.
 
 ## TDD and gates
 - TDD methodology is red -> green -> refactor: write the failing test (red),
-  make it pass with the minimal change (green), then refactor with the tests
-  green. The repository records this as RED_nn / GREEN_nn / EVIDENCE_nn
-  commit triples: RED commits contain the failing tests (plus, if
-  unavoidable, a behavior-neutral compile stub — documented in the message);
-  GREEN commits contain the minimal fix; refactoring (e.g. hoisting a
-  repeated hash computation) happens under green characterization tests and
-  is documented in the EVIDENCE commit.
+  make it pass with the minimal change (green), then refactor under the
+  green tests as its own commit. The repository records this as RED_nn /
+  GREEN_nn / REFACTOR_nn / EVIDENCE_nn commits: RED commits contain the
+  failing tests (plus, if unavoidable, a behavior-neutral compile stub —
+  documented in the message); GREEN commits contain the minimal fix;
+  REFACTOR commits contain behavior-identical restructuring under green
+  tests (never mixed into GREEN or EVIDENCE); EVIDENCE commits contain
+  the gates run, floor raise, and evidence receipts.
 - Gates after every item, mandatory: `make adapter-test` (execution count
   must not decrease), `make java-lint` (zero findings), `make evidence-validate`.
   `make adapter-test` is the only test target: JUnit schedules the test methods
