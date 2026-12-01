@@ -109,14 +109,13 @@ final class AdvisoryFactMentions {
 
   private static boolean factNamesType(
       SemanticCallFacts.Fact fact, Set<String> spellings) {
-    if (spellings.contains(ownerSegment(fact.caller()))
-        || spellings.contains(ownerSegment(fact.callee()))) {
+    if (identityNamesType(fact.caller(), spellings)
+        || identityNamesType(fact.callee(), spellings)) {
       return true;
     }
     for (SemanticCallFacts.Evidence evidence : fact.evidence()) {
       for (String symbol : evidence.symbols()) {
-        if (spellings.contains(ownerSegment(symbol))
-            || descriptorNames(symbol, spellings)) {
+        if (identityNamesType(symbol, spellings)) {
           return true;
         }
       }
@@ -127,6 +126,19 @@ final class AdvisoryFactMentions {
       }
     }
     return false;
+  }
+
+  /**
+   * Whether one fact IDENTITY (caller, callee, or evidence symbol)
+   * names the resolved type. Identities are owner-{@code #}-member
+   * shaped, so they are checked through their owner segment — and,
+   * since #110, through an embedded descriptor token as well, so a
+   * descriptor-bearing symbol joins without an emitter change.
+   */
+  private static boolean identityNamesType(
+      String identity, Set<String> spellings) {
+    return spellings.contains(ownerSegment(identity))
+        || descriptorNames(identity, spellings);
   }
 
   private static boolean attributeNamesType(
