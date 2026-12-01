@@ -71,10 +71,16 @@ and asserting the structural contract of the `manual-analysis` recipe:
   other and to the documented RESOLUTION-118 recipe.
 - C3 `buildChainIsFailFastThroughToJava`: operational criterion — parse
   the recipe lines from the MAVEN_BIN line through the java
-  (`ManualAnalysisMain`) line; track `if [` / `fi` nesting; at **depth 0**,
-  every line except the final java line must end with `&& \`. Lines at
-  depth ≥ 1 (the if-body `set -- "$@" …; \` lines, Makefile 57/60) are
-  explicitly NOT constrained and must keep their `; \` form.
+  (`ManualAnalysisMain`) line; track `if [` / `fi` nesting; a line whose
+  first token is `fi` decrements depth first and is then evaluated at
+  the resulting depth (equivalently: only lines strictly between `if`
+  and its `fi` are exempt); lines whose first non-`@`, non-whitespace
+  character is `#` (recipe comments) are skipped entirely. Every
+  remaining depth-0 line except the final java line must end `&& \`.
+  The if-body `set -- "$@" …; \` lines (Makefile 57/60) are therefore
+  exempt and must keep their `; \` form; the GREEN comment extension
+  lands in the existing pre-build comment block (Makefile 36-50), not
+  inside the build tail.
 - Anchor discipline (per review F3/F5, repo precedent
   `SurefireTestCounterTest.fileAtReportsPathFailsLoudlyNamingThePath`):
   the test fails loudly, naming the missing anchor, when the
@@ -86,7 +92,10 @@ RED state: C3 fails on current main (`set -- …; \` and `fi; \`); C1/C2
 pass and act as locks. Mutation checks (scratch worktree, never
 committed): M1 `&& \`→`; \` on the set-line → C3 fails; M2 same on a
 `fi` → C3 fails; M3 move a pairing guard below the classpath line → C1
-fails; M4 wrap a guard exit in a subshell → C2 fails.
+fails; M4 wrap a guard exit in a subshell → C2 fails. Gates at RED
+(AGENTS per-item rule): `make java-lint` and `make evidence-validate`
+green; `make adapter-test` expected-red exactly at C3 (count 1135, one
+intended failure), fully green at GREEN.
 
 ### GREEN_112 — minimal Makefile fix
 
