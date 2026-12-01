@@ -38,8 +38,10 @@ public final class JavaLintValidator {
   public static final int CPD_MINIMUM_TOKENS = 100;
 
   /**
-   * Analysis JVM the lint gate trusts for PMD measurements (issue #64). RED_64_1
-   * compile stub: not yet enforced by {@link #validate(boolean, String)}.
+   * Analysis JVM the lint gate trusts for PMD measurements (issue #64): Temurin
+   * {@code jdk-17.0.21.1+2}, verified empirically to report this exact
+   * {@code java.version}. Must match {@code JDK17_JAVA_VERSION} in
+   * {@code spike/scripts/bootstrap-jdk17.sh} (consistency-tested).
    */
   public static final String ENFORCED_JAVA_VERSION = "17.0.21.1";
 
@@ -81,14 +83,20 @@ public final class JavaLintValidator {
     this.root = root.toAbsolutePath().normalize();
   }
 
-  /** Validates generated reports against the checked-in baseline, when present. */
+  /**
+   * Validates generated reports against the checked-in baseline, when present.
+   * Test-only overload: toolchain enforcement is skipped ({@code null} version);
+   * production callers must use {@link #validate(boolean, String)}.
+   */
   public ValidationReport validate(boolean enforce) throws IOException {
     return validate(enforce, null);
   }
 
   /**
-   * Validates with an explicit analysis JVM. RED_64_1 compile stub: the version
-   * is accepted but not yet enforced; GREEN_64_1 makes a mismatch fail.
+   * Validates with an explicit analysis JVM: a measurement taken on any JVM other
+   * than {@link #ENFORCED_JAVA_VERSION} is rejected as a configuration error in
+   * both enforced and report-only modes, because such a report must never feed a
+   * baseline refresh (issue #64: the GodClass measurement diverges across JVMs).
    *
    * @param analysisJavaVersion {@code java.version} of the JVM that ran PMD, or
    *     {@code null} to skip toolchain enforcement (test-only path)
@@ -132,6 +140,18 @@ public final class JavaLintValidator {
     reportErrors.addAll(reportProcessingErrors(cpd, "CPD"));
 
     List<String> messages = new ArrayList<>();
+    if (analysisJavaVersion == null || analysisJavaVersion.isBlank()) {
+      messages.add("analysis JVM not injected; toolchain enforcement skipped "
+          + "(test-only path; production runs always inject java.version)");
+    } else {
+      messages.add("analysis JVM: " + analysisJavaVersion
+          + " (pinned: " + ENFORCED_JAVA_VERSION + ")");
+      if (!ENFORCED_JAVA_VERSION.equals(analysisJavaVersion)) {
+        metadataErrors.add("analysis JVM must be Temurin " + ENFORCED_JAVA_VERSION
+            + " (was " + quote(analysisJavaVersion) + "); the PMD measurement is only "
+            + "reproducible under the pinned JDK — run 'make java-lint'");
+      }
+    }
     String mode = enforce ? "enforced" : "report-only";
     summarizePmd(messages, pmdFindings, mode);
     summarizeCpd(messages, cpdFindings, mode);

@@ -20,8 +20,8 @@ public final class ValidateJavaLintMojo extends AbstractMojo {
 
   /**
    * {@code java.version} of the JVM that produced the PMD measurement. Injected
-   * by Maven; {@code null} under direct instantiation (tests) skips toolchain
-   * enforcement. RED_64_1 compile stub: not yet passed to the validator.
+   * by Maven on every real run, so toolchain enforcement always fires;
+   * {@code null} under direct instantiation (tests) skips enforcement.
    */
   @Parameter(property = "javaLint.analysisJavaVersion", defaultValue = "${java.version}")
   private String analysisJavaVersion;
@@ -31,7 +31,7 @@ public final class ValidateJavaLintMojo extends AbstractMojo {
   public void execute() throws MojoExecutionException, MojoFailureException {
     try {
       JavaLintValidator.ValidationReport report =
-          new JavaLintValidator(baseDirectory.toPath()).validate(enforce);
+          new JavaLintValidator(baseDirectory.toPath()).validate(enforce, analysisJavaVersion);
       report.messages().forEach(message -> getLog().info(message));
       if (!report.passed()) {
         throw new MojoFailureException(report.failureMessage());
