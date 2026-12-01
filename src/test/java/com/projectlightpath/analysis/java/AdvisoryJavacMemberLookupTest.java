@@ -739,9 +739,10 @@ class AdvisoryJavacMemberLookupTest {
     // A second corrupt entry OUTSIDE the repository root, directly
     // under java.io.tmpdir: pins the INHERITED temp-dir scrub
     // independently of the new <repo> rewrite (REVIEW_109_IMPL_1
-    // finding 3).
-    Path outsideRepo = Path.of(System.getProperty("java.io.tmpdir"),
-        "flpath-m22-outside");
+    // finding 3). A unique temp directory, not a fixed name, so
+    // concurrent JVMs sharing TMPDIR cannot collide on it
+    // (REVIEW_109_IMPL_2 finding 2).
+    Path outsideRepo = Files.createTempDirectory("flpath-m22-outside-");
     write(outsideRepo, "demo/Outside.class", "not a class file either");
     try {
       AnalysisContext context = AnalysisContext.builder()
@@ -773,8 +774,7 @@ class AdvisoryJavacMemberLookupTest {
             "the temp root never leaks: " + line);
       }
     } finally {
-      deleteRecursively(outsideRepo.resolve("demo").getParent() == null
-          ? outsideRepo : outsideRepo);
+      deleteRecursively(outsideRepo);
     }
   }
 

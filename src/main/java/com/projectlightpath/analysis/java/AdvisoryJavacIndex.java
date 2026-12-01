@@ -434,9 +434,27 @@ final class AdvisoryJavacIndex {
     public boolean add(JavacSourceSymbolIndex.IndexDiagnostic row) {
       String code = "javac_global_error".equals(row.code())
           ? "advisory_group_failed" : row.code();
+      String message = "javac_global_error".equals(row.code())
+          ? "[javac global error] " + scrub(row.message(), repositoryRoot)
+          : scrub(row.message(), repositoryRoot);
       return super.add(new JavacSourceSymbolIndex.IndexDiagnostic(
-          code, scrub(row.message(), repositoryRoot), row.path(),
-          row.line(), row.column()));
+          code, message, row.path(), row.line(), row.column()));
+    }
+
+    /**
+     * Bulk adds route through {@link #add} so the scrub and the
+     * global-error remap cannot be bypassed by a future caller
+     * (REVIEW_109_IMPL_2 finding 4 — the single-ingress invariant,
+     * enforced instead of asserted).
+     */
+    @Override
+    public boolean addAll(
+        java.util.Collection<? extends JavacSourceSymbolIndex.IndexDiagnostic> rows) {
+      boolean changed = false;
+      for (JavacSourceSymbolIndex.IndexDiagnostic row : rows) {
+        changed |= add(row);
+      }
+      return changed;
     }
   }
 

@@ -74,7 +74,7 @@ public final class AdvisoryJavacMemberLookup {
     }
     List<AdvisoryTypeDeclaration> declarations = new ArrayList<>();
     for (JavacSourceSymbolIndex.TypeInfo entry : built.resolve(query)) {
-      AdvisoryDeclaredRootWalk.WalkedFile file = siteOf(built, entry.file());
+      AdvisoryDeclaredRootWalk.WalkedFile file = siteOf(built, context, entry.file());
       declarations.add(new AdvisoryTypeDeclaration(
           new AdvisoryTypeLookup.AdvisoryTypeAnswer.DeclarationSite(
               file.source().displayPath(),
@@ -164,16 +164,24 @@ public final class AdvisoryJavacMemberLookup {
    * (with the lexical fallback): the units ARE the walked files, so
    * the match is total by construction; the site's governing root,
    * display path, and admission all come from the #71 walk — one site
-   * truth, no drift between the two advisory surfaces.
+   * truth, no drift between the two advisory surfaces. The one
+   * divergence edge (REVIEW_109_IMPL_2 finding 6): a file DELETED
+   * between the walk and this resolve falls back to its lexical
+   * spelling on both sides, which misses only when the walked
+   * spelling contained a symlink component — that state throws here
+   * (fail-visible) rather than silently dropping the declaration.
    */
   private static AdvisoryDeclaredRootWalk.WalkedFile siteOf(
-      AdvisoryJavacIndex built, Path file) {
+      AdvisoryJavacIndex built, AnalysisContext context, Path file) {
     AdvisoryDeclaredRootWalk.WalkedFile walked = built.sites().get(realIdentity(file));
     if (walked == null) {
-      // Total by construction; fail visible rather than silently
+      // Total by construction; fail visible (never an absolute host
+      // path — REVIEW_109_IMPL_2 finding 3) rather than silently
       // dropping a declaration.
       throw new IllegalStateException(
-          "advisory declaration has no walked site: " + file);
+          "advisory declaration has no walked site: "
+              + JavacSourceSymbolIndex.IndexRenderer.repositoryRelative(
+                  context.repositoryRoot(), file));
     }
     return walked;
   }
