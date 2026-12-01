@@ -121,12 +121,10 @@ after make expansion, and make expands `$` recursively — a command-line
 `ADVISORY='demo.Outer$Inner'` reaches the CLI mangled as
 `demo.Outernner`. The environment form passes through verbatim.
 
-`ATTESTATION`/`ATTESTATION_OUTPUT` are paired in one direction only:
-make rejects `ATTESTATION` without `ATTESTATION_OUTPUT`. An orphan
-`ATTESTATION_OUTPUT` without `ATTESTATION` is silently ignored — no
-chain document is written and the run still succeeds — so if you
-expected a chain, check for the file or the `attestation analysis
-passed` stderr line.
+`ATTESTATION`/`ATTESTATION_OUTPUT` must be passed together: make
+rejects either one without the other (exit 2, before any build runs),
+and the CLI likewise rejects an orphan `--attestation-output`
+without `--attestation` (exit 1, before any scan runs).
 
 ## Step 3 — Read your results
 
@@ -243,12 +241,12 @@ Through the make entry point, every failure surfaces as **make exit
 
 - `CONTEXT is required` / `OUTPUT is required` — make guard, before any
   build runs.
-- `ATTESTATION_OUTPUT is required with ATTESTATION` — make pairing
-  guard. The guard message is followed by the CLI's empty-value
-  rejection (`argument name and value must not be empty`): the guard
-  flags the mistake, the CLI fail-closed rejection stops the run.
+- `ATTESTATION and ATTESTATION_OUTPUT must be passed together` — make
+  pairing guard, before any build runs, in either half-set direction
+  (either variable without the other).
 - `manual Java analysis failed: <cause>` — the CLI itself: flag
-  validation, context loading, or analysis failure.
+  validation (including an orphan `--attestation-output` without
+  `--attestation`), context loading, or analysis failure.
 
 Invoking the java class directly (advanced), the CLI itself exits 1
 with the same message.
@@ -258,7 +256,8 @@ The CLI accepts exactly `--context`, `--output`, `--advisory`,
 form with a non-empty value, and rejects loudly — **before any scan
 runs** — an unknown flag (naming the argument and the sorted valid
 list), a repeated flag, a malformed argument, an empty name or value,
-and a blank advisory entry (`--advisory="demo.A,,demo.B"`).
+a blank advisory entry (`--advisory="demo.A,,demo.B"`), and an orphan
+`--attestation-output` without `--attestation`.
 
 Failure ordering: advisory validation and flag validation happen
 **before** anything is written — a bad `--advisory` value exits without
@@ -271,8 +270,9 @@ before treating a run as complete.
 ## Reference
 
 - Flags: `--context` (required), `--output` (required), `--advisory`
-  (comma-joined FQCNs), `--attestation` (manifest), `--attestation-output`
-  (chain document; only read when `--attestation` is set).
+  (comma-joined FQCNs), `--attestation` (manifest),
+  `--attestation-output`
+  (chain document; must be paired with `--attestation`).
 - Make variables: `CONTEXT`, `OUTPUT` (required), `ATTESTATION`,
   `ATTESTATION_OUTPUT` (pair), `ADVISORY` (environment only).
 - Pipeline background: `docs/flpath-5002-java-adapter.md`.
