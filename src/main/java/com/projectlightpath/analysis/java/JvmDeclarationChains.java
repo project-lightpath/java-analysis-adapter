@@ -19,6 +19,51 @@ final class JvmDeclarationChains {
   private JvmDeclarationChains() {}
 
   /**
+   * Whether one file declares the full DIRECT-member chain below its
+   * top-level declaration (issue #71 advisory nested verification,
+   * CodeRabbit CR-1 follow-up on PR #106): the top-level type named
+   * {@code topSimpleName} followed by every segment, each a DIRECT
+   * member of the previous — containment alone would clear the
+   * verification flag for a same-named type nested one level deeper
+   * ({@code Outer.Other.Inner} answering a {@code demo.Outer.Inner}
+   * query).
+   */
+  static boolean declaresDirectChain(
+      SourceMetadataScannerState.SourceFile file,
+      String topSimpleName,
+      List<String> segments) {
+    for (SourceMetadataScannerState.TypeInfo top : topLevelDeclarations(file)) {
+      if (top.name().equals(topSimpleName)
+          && chainExists(file, top, segments, 0)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Depth-first search for one direct-member declaration chain. */
+  private static boolean chainExists(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo owner,
+      List<String> segments,
+      int next) {
+    if (next == segments.size()) {
+      return true;
+    }
+    for (SourceMetadataScannerState.TypeInfo candidate
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (candidate.name().equals(segments.get(next))
+          && candidate.start() > owner.start()
+          && candidate.end() < owner.end()
+          && isDirectMember(file, owner, candidate)
+          && chainExists(file, candidate, segments, next + 1)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * The distinct binary spellings the file-set declarations prove for the
    * canonical: null when NO top-level declaration prefix matches (fall
    * through); otherwise the (possibly empty) list of proven binaries —
