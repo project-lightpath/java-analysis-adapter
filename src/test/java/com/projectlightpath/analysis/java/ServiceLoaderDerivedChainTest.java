@@ -453,6 +453,106 @@ class ServiceLoaderDerivedChainTest {
   }
 
   @Test
+  void d29BareAssignmentWithoutDeclarationTypeAbstains() {
+    // CodeRabbit round 1 (Major 1): a bare `p = load(...)` can bind a FIELD
+    // to the load; the grammar must require a declaration type.
+    String source = """
+        import java.util.ServiceLoader;
+        class Bridge {
+          Provider p;
+          void audit() {
+            p = ServiceLoader.load(Provider.class).findFirst().orElseThrow();
+            reset();
+            p.record();
+          }
+          void reset() { p = null; }
+        }
+        """;
+    ServiceLoaderCallSite site = siteAt(source, "ServiceLoader.load(Provider.class)");
+    assertFalse(ServiceLoaderDerivedChain.invokeIsBoundThroughLocal(
+        source, site, "record", 7, "p"));
+  }
+
+  @Test
+  void d30WriteBetweenSameLineTargetsAbstains() {
+    // CodeRabbit round 1 (Major 2): the reassignment scan must cover up to
+    // the MATCHED target, not the first target on the line.
+    String source = """
+        import java.util.ServiceLoader;
+        class Bridge {
+          void audit() {
+            Provider p = ServiceLoader.load(Provider.class).findFirst().orElseThrow();
+            other.record(); p = other; p.record();
+          }
+        }
+        """;
+    ServiceLoaderCallSite site = siteAt(source, "ServiceLoader.load(Provider.class)");
+    assertFalse(ServiceLoaderDerivedChain.invokeIsBoundThroughLocal(
+        source, site, "record", 5, "p"));
+  }
+
+  @Test
+  void d31UnqualifiedSiblingCallBlocksMismatchTolerance() {
+    // CodeRabbit round 1 (Major 3): an unqualified `record();` on the line
+    // is a competitor for the receiver-mismatch tolerance.
+    String source = """
+        import java.util.ServiceLoader;
+        class Bridge {
+          void audit() {
+            Provider p = ServiceLoader.load(Provider.class).findFirst().orElseThrow();
+            p.record(); record();
+          }
+          void record() { }
+        }
+        """;
+    ServiceLoaderCallSite site = siteAt(source, "ServiceLoader.load(Provider.class)");
+    assertFalse(ServiceLoaderDerivedChain.invokeIsBoundThroughLocal(
+        source, site, "record", 5, "r1"));
+  }
+
+  @Test
+  void d32ForHeaderLocalDoesNotOutliveTheLoop() {
+    // CodeRabbit round 1 (Major 4): a for-header local's scope ends with
+    // the for statement; a later same-named field call must not bind.
+    String source = """
+        import java.util.ServiceLoader;
+        class Bridge {
+          Provider p;
+          void audit() {
+            for (Provider p = ServiceLoader.load(Provider.class).findFirst().orElseThrow();
+                 ready();) break;
+            p.record();
+          }
+          boolean ready() { return false; }
+        }
+        """;
+    ServiceLoaderCallSite site = siteAt(source, "ServiceLoader.load(Provider.class)");
+    assertFalse(ServiceLoaderDerivedChain.invokeIsBoundThroughLocal(
+        source, site, "record", 7, "p"));
+  }
+
+  @Test
+  void d33ForHeaderBodyReassignmentBlocksUpdateClauseCall() {
+    // CodeRabbit round 1 (Major 5): JLS 14.14.1.2 — the body runs before
+    // the update expression, so a body write replaces the local first.
+    String source = """
+        import java.util.ServiceLoader;
+        class Bridge {
+          void audit(Provider other) {
+            for (Provider p = ServiceLoader.load(Provider.class).findFirst().orElseThrow();
+                 ready(); p.record()) {
+              p = other;
+            }
+          }
+          boolean ready() { return false; }
+        }
+        """;
+    ServiceLoaderCallSite site = siteAt(source, "ServiceLoader.load(Provider.class)");
+    assertFalse(ServiceLoaderDerivedChain.invokeIsBoundThroughLocal(
+        source, site, "record", 5, "p"));
+  }
+
+  @Test
   void d28GenericTypeSpellingCorrelates() {
     String source = """
         import java.util.List;
@@ -470,7 +570,7 @@ class ServiceLoaderDerivedChainTest {
     // positive generic direction is pinned by d28b.
     ServiceLoaderCallSite site = siteAt(source, "ServiceLoader.load(Provider.class)");
     assertFalse(ServiceLoaderDerivedChain.invokeIsBoundThroughLocal(
-        source, site, "clear", 5, "p"));
+        source, site, "clear", 7, "p"));
   }
 
   @Test

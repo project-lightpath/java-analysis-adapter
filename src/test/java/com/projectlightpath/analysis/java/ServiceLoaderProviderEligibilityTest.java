@@ -1,6 +1,7 @@
 package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -324,6 +325,139 @@ class ServiceLoaderProviderEligibilityTest {
         System.setProperty("flpath.java.symbolindex", previous);
       }
     }
+  }
+
+  @Test
+  void e23ModuleInfoProviderIsNotConstructorTested() throws IOException {
+    // CodeRabbit round 1 (Minor 6): a module-info `provides` entry may use
+    // a public static provider() factory; the constructor-only test must
+    // not mark it ineligible. Pinned at the resolve level.
+    Path sourceRoot = temp.resolve("module-provider/src/main/java");
+    Path classes = temp.resolve("module-provider/target/classes");
+    Path resources = temp.resolve("module-provider/resources");
+    Files.createDirectories(sourceRoot.resolve("demo"));
+    Files.writeString(sourceRoot.resolve("demo/Bridge.java"), """
+        package demo;
+        import java.util.ServiceLoader;
+        class Bridge {
+          void audit() {
+            ServiceLoader.load(Provider.class).findFirst()
+                .ifPresent(provider -> provider.record());
+          }
+        }
+        """);
+    Files.writeString(sourceRoot.resolve("demo/Provider.java"),
+        "package demo; public interface Provider { void record(); }\n");
+    Files.writeString(sourceRoot.resolve("demo/Factory.java"), """
+        package demo;
+        public final class Factory implements Provider {
+          private Factory() { }
+          public static Factory provider() { return new Factory(); }
+          public void record() { }
+        }
+        """);
+    Files.createDirectories(resources.resolve("META-INF/services"));
+    Files.writeString(resources.resolve("META-INF/services/demo.Provider"),
+        "demo.Factory\n");
+    AnalysisContext context = AnalysisContext.builder()
+        .id("module-provider")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("eligibility-test")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("test")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    // The sole provider of a module-info descriptor is not constructor-
+    // tested: the eligibility is unknown, never ineligible.
+    ServiceLoaderDescriptorScanner.Descriptor descriptor =
+        new ServiceLoaderDescriptorScanner.Descriptor(
+            "demo.Provider", List.of("demo.Factory"), "module-info", "fingerprint",
+            "module_info", List.of());
+    ServiceLoaderDescriptorScanner.Scan scan =
+        new ServiceLoaderDescriptorScanner.Scan(List.of(descriptor));
+    CallEdge edge = new CallEdge(
+        new MethodSymbol("demo.Bridge", "lambda$audit$0", "()V"),
+        new MethodSymbol("demo.Factory", "record", "()V"),
+        6,
+        "src/main/java/demo/Bridge.java",
+        SemanticCallFacts.Certainty.POSSIBLE,
+        "service_loader");
+    ServiceLoaderDescriptorScanner.Resolution resolution =
+        ServiceLoaderDescriptorScanner.resolve(context, edge, scan,
+            new SourceMetadataScanner(context));
+    SemanticCallFacts.Evidence resolutionEvidence = resolution.evidence().stream()
+        .filter(item -> item.kind().equals("service_loader_resolution"))
+        .findFirst().orElseThrow();
+    assertEquals("unknown", resolutionEvidence.attributes().get("providerEligibility"),
+        resolutionEvidence.toString());
+    assertEquals("module_provider_unproven",
+        resolutionEvidence.attributes().get("providerEligibilityReason"),
+        resolutionEvidence.toString());
+    assertTrue(resolution.limitation() == null
+        || !resolution.limitation().contains("cannot be instantiated"),
+        resolution.limitation());
+  }
+
+  @Test
+  void e24MissingDeclaredClasspathEntryIsIncompleteNotAbsent() throws IOException {
+    // CodeRabbit round 1 (Minor 7): a declared-but-missing classpath entry
+    // means the search was partial — UNKNOWN, not ABSENT.
+    Path declaredButMissing = temp.resolve("missing-entry.jar");
+    Path classes = compile("incomplete-classpath", "demo/Other.java", """
+        package demo;
+        public class Other { }
+        """);
+    Path jar = jar(classes, "incomplete-classpath.jar");
+    AnalysisContext context = AnalysisContext.builder()
+        .id("incomplete-classpath")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("eligibility-test")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("ic-classes"))
+        .selectedProfile("test")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", Files.createDirectories(temp.resolve("ic-src")),
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspath(List.of(jar, declaredButMissing))
+        .dependencyClasspathRequired(true)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    ServiceLoaderProviderEligibility.Eligibility result =
+        ServiceLoaderProviderEligibility.eligibility(context, "demo.Provider");
+    assertEquals("unknown", result.status());
+    assertEquals("classpath_incomplete", result.reason());
+  }
+
+  @Test
+  void e25VersionedJarEntryIsUnknown() throws IOException {
+    // CodeRabbit round 1 (Minor 8): an applicable META-INF/versions/N
+    // override makes the base entry non-decisive — UNKNOWN.
+    Path base = compile("mrjar", "demo/Provider.java", """
+        package demo;
+        public class Provider { }
+        """);
+    Path jar = temp.resolve("mrjar.jar");
+    try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar))) {
+      out.putNextEntry(new JarEntry("demo/Provider.class"));
+      out.write(Files.readAllBytes(base.resolve("demo/Provider.class")));
+      out.closeEntry();
+      out.putNextEntry(new JarEntry("META-INF/versions/17/demo/Provider.class"));
+      out.write(Files.readAllBytes(base.resolve("demo/Provider.class")));
+      out.closeEntry();
+    }
+    AnalysisContext context = context("mrjar", jar, null);
+    ServiceLoaderProviderEligibility.Eligibility result =
+        ServiceLoaderProviderEligibility.eligibility(context, "demo.Provider");
+    assertEquals("unknown", result.status());
+    assertEquals("versioned_entry_unproven", result.reason());
   }
 
   // ---- Helpers ----
