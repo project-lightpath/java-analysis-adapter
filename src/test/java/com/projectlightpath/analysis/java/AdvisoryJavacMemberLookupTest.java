@@ -688,11 +688,12 @@ class AdvisoryJavacMemberLookupTest {
     assertEquals(2, declarations.size());
     assertEquals("production/included", declarations.get(0).site().scopeLabel());
     assertEquals("test/included", declarations.get(1).site().scopeLabel());
-    assertEquals(List.of("run", "prodOnly"),
+    assertEquals(List.of("Client", "run", "prodOnly"),
         declarations.get(0).members().stream()
             .map(AdvisoryJavacMemberLookup.AdvisoryMember::name).toList(),
-        "members keep source declaration order");
-    assertEquals(List.of("run", "testOnly"),
+        "members keep source declaration order (constructors included, "
+            + "named after the owner — the default index's member model)");
+    assertEquals(List.of("Client", "run", "testOnly"),
         declarations.get(1).members().stream()
             .map(AdvisoryJavacMemberLookup.AdvisoryMember::name).toList());
   }

@@ -39,6 +39,7 @@ final class AdvisoryDeclaredRootWalk {
   private List<String> unparsedDeclaredFiles;
   private List<String> missingDeclaredRoots;
   private Map<String, List<WalkedFile>> filesByTypeName;
+  private Map<Path, WalkedFile> filesByIdentity;
 
   /** One walked declaration: its governing root, parsed source, admission. */
   record WalkedFile(
@@ -87,6 +88,7 @@ final class AdvisoryDeclaredRootWalk {
       }
     }
     Map<String, List<WalkedFile>> result = new LinkedHashMap<>();
+    Map<Path, WalkedFile> identities = new LinkedHashMap<>();
     Set<Path> defaultMembership = defaultScanMembership(missingRoots);
     for (WalkedEntry entry : discovered.values()) {
       SourceMetadataScannerState.SourceFile source =
@@ -94,15 +96,32 @@ final class AdvisoryDeclaredRootWalk {
       if (source == null) {
         continue;
       }
+      WalkedFile file = new WalkedFile(
+          entry.root(), source,
+          defaultMembership.contains(realIdentity(entry.lexicalPath())));
       result.computeIfAbsent(source.typeName(), ignored -> new ArrayList<>())
-          .add(new WalkedFile(
-              entry.root(), source,
-              defaultMembership.contains(realIdentity(entry.lexicalPath()))));
+          .add(file);
+      identities.put(realIdentity(entry.lexicalPath()), file);
     }
     unparsedDeclaredFiles = List.copyOf(unparsedDeclaredFiles);
     missingDeclaredRoots = List.copyOf(missingRoots);
     filesByTypeName = result;
+    filesByIdentity = identities;
     return filesByTypeName;
+  }
+
+  /**
+   * Every walked file keyed by REAL-path identity (issue #109: the
+   * advisory javac index resolves each declaration's site through the
+   * SAME walk truth — governing root, display path, admission — so the
+   * two advisory surfaces cannot drift). The identity function is
+   * {@link #realIdentity} including its lexical fallback, so a file
+   * deleted between the walk and the lookup still matches by its
+   * walked spelling.
+   */
+  Map<Path, WalkedFile> filesByIdentity() {
+    walked();
+    return filesByIdentity;
   }
 
   /**
