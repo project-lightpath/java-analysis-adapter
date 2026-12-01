@@ -1,0 +1,826 @@
+package com.projectlightpath.analysis.java;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
+import javax.tools.JavaCompiler;
+import javax.tools.ToolProvider;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.api.parallel.Isolated;
+
+/**
+ * Issue #109: javac-precision advisory member lookup cells (PLAN-109
+ * test matrix M1–M22).
+ *
+ * <p>The class runs same-thread and {@link Isolated isolated} because
+ * it owns the {@code flpath.java.symbolindex} flag, the shared
+ * {@code COMPILER} seam, and the {@code ADVISORY_COMPILATIONS} counter;
+ * every counter assertion is a delta, never an absolute value.
+ */
+@Isolated
+@Execution(ExecutionMode.SAME_THREAD)
+class AdvisoryJavacMemberLookupTest {
+
+  private static final String FLAG = "flpath.java.symbolindex";
+  private static final Supplier<JavaCompiler> REAL_COMPILER =
+      JavacSourceSymbolIndex.COMPILER.get();
+
+  @TempDir Path temp;
+
+  @AfterEach
+  void restoreSeams() {
+    System.clearProperty(FLAG);
+    JavacSourceSymbolIndex.COMPILER.set(REAL_COMPILER);
+  }
+
+  // ------------------------------------------------------------------
+  // M-cells: resolution, precision, and labeling
+  // ------------------------------------------------------------------
+
+  /** M1: the CVE shape — members of a test-only type, javac-verified. */
+  @Test
+  void testOnlyTypeResolvesWithJavacVerifiedMembers() throws IOException {
+    Path root = temp.resolve("m1");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    write(testRoot, "demo/VulnerableClient.java", """
+        package demo;
+        public class VulnerableClient {
+          public String fetch(int id) { return null; }
+          public boolean flag;
+        }
+        """);
+    AnalysisContext context = baseBuilder("m1", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .build();
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> answer =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.VulnerableClient");
+
+    assertTrue(answer.isPresent());
+    assertEquals("demo.VulnerableClient", answer.get().requestedName());
+    assertEquals(1, answer.get().declarations().size());
+    AdvisoryJavacMemberLookup.AdvisoryTypeDeclaration declaration =
+        answer.get().declarations().get(0);
+    assertEquals("test/included", declaration.site().scopeLabel());
+    assertFalse(declaration.site().admittedToDefaultFacts());
+    assertEquals("demo.VulnerableClient", declaration.canonicalName());
+    assertEquals("demo.VulnerableClient", declaration.binaryName());
+    assertFalse(declaration.errorType());
+    AdvisoryJavacMemberLookup.AdvisoryMember fetch =
+        member(declaration, "fetch");
+    assertEquals("method", fetch.kind());
+    assertEquals("public", fetch.access());
+    assertTrue(fetch.publicMember());
+    assertFalse(fetch.errorType());
+    assertEquals(List.of("int"), fetch.parameterTypes());
+    assertEquals("java.lang.String", fetch.returnType());
+    assertEquals(List.of("int"), fetch.parameterBinaryTypes());
+    assertEquals("java.lang.String", fetch.returnBinaryType());
+    assertEquals("boolean", member(declaration, "flag").returnType());
+  }
+
+  /** M2: admitted production type; shapes agree with the default index. */
+  @Test
+  void productionTypeIsAdmittedAndShapeMatchesDefaultIndex() throws IOException {
+    Path root = temp.resolve("m2");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/App.java", """
+        package demo;
+        public class App {
+          public java.util.List<String> names(String prefix) { return null; }
+        }
+        """);
+    AnalysisContext context = baseBuilder("m2", root, sourceRoot).build();
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> answer =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.App");
+
+    assertTrue(answer.isPresent());
+    AdvisoryJavacMemberLookup.AdvisoryTypeDeclaration declaration =
+        answer.get().declarations().get(0);
+    assertEquals("production/included", declaration.site().scopeLabel());
+    assertTrue(declaration.site().admittedToDefaultFacts());
+    AdvisoryJavacMemberLookup.AdvisoryMember advisory =
+        member(declaration, "names");
+    List<JavacSourceSymbolIndex.MemberInfo> defaults =
+        JavacSourceSymbolIndex.of(context).orElseThrow().members("demo.App", "names");
+    assertEquals(1, defaults.size());
+    assertEquals(defaults.get(0).parameterTypes(), advisory.parameterTypes());
+    assertEquals(defaults.get(0).returnType(), advisory.returnType());
+    assertEquals(defaults.get(0).parameterBinaryTypes(), advisory.parameterBinaryTypes());
+    assertEquals(defaults.get(0).returnBinaryType(), advisory.returnBinaryType());
+    assertEquals(defaults.get(0).kind(), advisory.kind());
+  }
+
+  /** M3: nested type resolves as its OWN declaration, both spellings. */
+  @Test
+  void nestedTypeResolvesAsOwnDeclaration() throws IOException {
+    Path root = temp.resolve("m3");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/Outer.java", """
+        package demo;
+        public class Outer {
+          public class Inner { public void ping() {} }
+        }
+        """);
+    AnalysisContext context = baseBuilder("m3", root, sourceRoot).build();
+    AdvisoryJavacMemberLookup lookup = AdvisoryJavacMemberLookup.of(context);
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> binary =
+        lookup.resolve("demo.Outer$Inner");
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> dotted =
+        lookup.resolve("demo.Outer.Inner");
+
+    assertTrue(binary.isPresent());
+    assertTrue(dotted.isPresent());
+    assertEquals(1, binary.get().declarations().size());
+    AdvisoryJavacMemberLookup.AdvisoryTypeDeclaration declaration =
+        binary.get().declarations().get(0);
+    assertEquals("demo.Outer$Inner", declaration.binaryName());
+    assertEquals("demo.Outer.Inner", declaration.canonicalName());
+    assertEquals("MEMBER", declaration.nestingKind());
+    assertTrue(member(declaration, "ping") != null);
+    assertEquals("demo.Outer.Inner", dotted.get().declarations().get(0).canonicalName());
+  }
+
+  /**
+   * M3b: flat-name OVERLAP — top-level {@code Outer$Inner} vs nested
+   * {@code Outer.Inner} share the flat binary name and must partition
+   * apart (no duplicate-class poisoning); both resolve.
+   */
+  @Test
+  void flatNameOverlapPartitionsApart() throws IOException {
+    Path root = temp.resolve("m3b");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/DollarNamed.java", """
+        package demo;
+        class Outer$Inner { public void one() {} }
+        """);
+    write(sourceRoot, "demo/Outer.java", """
+        package demo;
+        public class Outer { public class Inner { public void two() {} } }
+        """);
+    AnalysisContext context = baseBuilder("m3b", root, sourceRoot).build();
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> answer =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.Outer$Inner");
+
+    assertTrue(answer.isPresent());
+    assertEquals(2, answer.get().declarations().size(),
+        () -> answer.get().declarations().toString());
+    for (AdvisoryJavacMemberLookup.AdvisoryTypeDeclaration declaration :
+        answer.get().declarations()) {
+      assertEquals("demo.Outer$Inner", declaration.binaryName());
+      assertFalse(declaration.errorType(),
+          "duplicate-class poisoning: " + declaration.javacErrorCodes());
+    }
+    assertTrue(answer.get().declarations().stream()
+        .anyMatch(declaration -> declaration.canonicalName().equals("demo.Outer$Inner")
+            && member(declaration, "one") != null));
+    assertTrue(answer.get().declarations().stream()
+        .anyMatch(declaration -> declaration.canonicalName().equals("demo.Outer.Inner")
+            && member(declaration, "two") != null));
+  }
+
+  /**
+   * M4: duplicate declarations across roots are never collapsed, with
+   * distinct javac-verified shapes and duplicate flags.
+   */
+  @Test
+  void duplicateDeclarationsAcrossRootsNeverCollapse() throws IOException {
+    Path root = temp.resolve("m4");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/Client.java", """
+        package demo;
+        public class Client {
+          public String run(int count) { return null; }
+          public int prodOnly;
+        }
+        """);
+    write(testRoot, "demo/Client.java", """
+        package demo;
+        public class Client {
+          public java.util.List<String> run(int count) { return null; }
+          public boolean testOnly;
+        }
+        """);
+    AnalysisContext context = baseBuilder("m4", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .build();
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> answer =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.Client");
+
+    assertTrue(answer.isPresent());
+    assertEquals(2, answer.get().declarations().size());
+    for (AdvisoryJavacMemberLookup.AdvisoryTypeDeclaration declaration :
+        answer.get().declarations()) {
+      assertTrue(declaration.duplicateBinaryName());
+      assertFalse(declaration.errorType(),
+          "duplicate-class poisoning: " + declaration.javacErrorCodes());
+    }
+    boolean prodShape = answer.get().declarations().stream().anyMatch(declaration ->
+        member(declaration, "run").returnType().equals("java.lang.String")
+            && member(declaration, "prodOnly") != null);
+    boolean testShape = answer.get().declarations().stream().anyMatch(declaration ->
+        member(declaration, "run").returnType().equals("java.util.List")
+            && member(declaration, "testOnly") != null);
+    assertTrue(prodShape, "the production declaration's shape is missing");
+    assertTrue(testShape, "the test declaration's shape is missing");
+  }
+
+  /** M5: a test declaration's reference to a prod-only type resolves. */
+  @Test
+  void duplicateContextCrossGroupReferenceResolves() throws IOException {
+    Path root = temp.resolve("m5");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/Util.java",
+        "package demo; public class Util { public long v; }");
+    write(testRoot, "demo/UsesUtil.java", """
+        package demo;
+        public class UsesUtil {
+          public demo.Util wrap(demo.Util input) { return input; }
+        }
+        """);
+    AnalysisContext context = baseBuilder("m5", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .build();
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> answer =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.UsesUtil");
+
+    assertTrue(answer.isPresent());
+    AdvisoryJavacMemberLookup.AdvisoryMember wrap =
+        member(answer.get().declarations().get(0), "wrap");
+    assertFalse(wrap.errorType());
+    assertEquals(List.of("demo.Util"), wrap.parameterTypes());
+    assertEquals("demo.Util", wrap.returnType());
+  }
+
+  /** M6: a member with a missing dependency is labeled, not dropped. */
+  @Test
+  void missingDependencyMemberIsLabeledNotDropped() throws IOException {
+    Path root = temp.resolve("m6");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    write(testRoot, "demo/Broken.java", """
+        package demo;
+        public class Broken {
+          public missing.Lib lib;
+          public void touch() { lib.go(); }
+        }
+        """);
+    AnalysisContext context = baseBuilder("m6", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .build();
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> answer =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.Broken");
+
+    assertTrue(answer.isPresent());
+    AdvisoryJavacMemberLookup.AdvisoryTypeDeclaration declaration =
+        answer.get().declarations().get(0);
+    AdvisoryJavacMemberLookup.AdvisoryMember lib = member(declaration, "lib");
+    assertTrue(lib != null, "the error-typed member is present, not dropped");
+    assertTrue(lib.errorType(), "the unresolved shape is flagged");
+    assertFalse(declaration.javacErrorCodes().isEmpty(),
+        "the file's javac error codes ride the declaration");
+  }
+
+  // ------------------------------------------------------------------
+  // M8: non-contamination
+  // ------------------------------------------------------------------
+
+  /** M8: the default scan and the default index are unaffected. */
+  @Test
+  void scanOutputAndDefaultIndexUnaffected() throws IOException {
+    Path root = temp.resolve("m8");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/App.java", """
+        package demo;
+        public class App {
+          public static void main(String[] args) { new Helper().run(); }
+        }
+        """);
+    write(sourceRoot, "demo/Helper.java",
+        "package demo; public class Helper { public void run() {} }");
+    write(testRoot, "demo/VulnerableClient.java", """
+        package demo;
+        public class VulnerableClient { public void useVulnerableLibrary() {} }
+        """);
+    AnalysisContext context = baseBuilder("m8", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .build();
+
+    SemanticCallFacts before = new JavaAnalysisAdapter()
+        .analyze(context, AnalysisGraph.empty());
+
+    long defaultBefore = JavacSourceSymbolIndex.COMPILATIONS.get();
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> answer =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.VulnerableClient");
+    assertTrue(answer.isPresent());
+
+    assertEquals(0, JavacSourceSymbolIndex.COMPILATIONS.get() - defaultBefore,
+        "the advisory path never runs a default-index compilation");
+    assertTrue(JavacSourceSymbolIndex.of(context).orElseThrow()
+            .type("demo.VulnerableClient").isEmpty(),
+        "the default index still excludes the test-only type");
+    SemanticCallFacts after = new JavaAnalysisAdapter()
+        .analyze(context, AnalysisGraph.empty());
+    assertEquals(before.providerFacts(), after.providerFacts());
+    assertEquals(before.frameworkFacts(), after.frameworkFacts());
+    assertEquals(before.diagnostics(), after.diagnostics());
+  }
+
+  // ------------------------------------------------------------------
+  // M9/M9b/M10/M11: availability, absence, caching
+  // ------------------------------------------------------------------
+
+  /** M9: the seam opt-out is a clean absence, not an integrity failure. */
+  @Test
+  void seamOptOutIsCleanAbsence() throws IOException {
+    System.setProperty(FLAG, "false");
+    Path root = temp.resolve("m9");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    AnalysisContext context = baseBuilder("m9", root, sourceRoot).build();
+
+    AdvisoryJavacMemberLookup lookup = AdvisoryJavacMemberLookup.of(context);
+
+    assertEquals(Optional.empty(), lookup.resolve("demo.App"));
+    assertFalse(lookup.buildFailed());
+    assertEquals(List.of(), lookup.buildDiagnostics());
+  }
+
+  /** M9b: an unavailable compiler is fail-visible, never a throw. */
+  @Test
+  void unavailableCompilerIsFailVisible() throws IOException {
+    JavacSourceSymbolIndex.COMPILER.set(() -> null);
+    Path root = temp.resolve("m9b");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    AnalysisContext context = baseBuilder("m9b", root, sourceRoot).build();
+
+    AdvisoryJavacMemberLookup lookup = AdvisoryJavacMemberLookup.of(context);
+
+    assertEquals(Optional.empty(), lookup.resolve("demo.App"));
+    assertTrue(lookup.buildFailed());
+    assertTrue(lookup.buildDiagnostics().stream()
+            .anyMatch(line -> line.contains("javac_unavailable")),
+        lookup.buildDiagnostics().toString());
+  }
+
+  /** M10: a query miss is an empty answer. */
+  @Test
+  void queryMissIsEmpty() throws IOException {
+    Path root = temp.resolve("m10");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    AnalysisContext context = baseBuilder("m10", root, sourceRoot).build();
+
+    assertEquals(Optional.empty(),
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.Nope"));
+  }
+
+  /** M11: a second resolve starts no second advisory compilation set. */
+  @Test
+  void secondResolveStartsNoCompilation() throws IOException {
+    Path root = temp.resolve("m11");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    AnalysisContext context = baseBuilder("m11", root, sourceRoot).build();
+    AdvisoryJavacMemberLookup lookup = AdvisoryJavacMemberLookup.of(context);
+
+    assertTrue(lookup.resolve("demo.App").isPresent());
+    long afterFirst = AdvisoryJavacMemberLookup.ADVISORY_COMPILATIONS.get();
+    assertTrue(lookup.resolve("demo.App").isPresent());
+    assertEquals(0,
+        AdvisoryJavacMemberLookup.ADVISORY_COMPILATIONS.get() - afterFirst);
+  }
+
+  // ------------------------------------------------------------------
+  // M12/M13/M15/M16/M17/M18: walk, precision, and scope cells
+  // ------------------------------------------------------------------
+
+  /** M12: a missing declared root is recorded; other roots still resolve. */
+  @Test
+  void missingDeclaredRootRecordedOthersResolve() throws IOException {
+    Path root = temp.resolve("m12");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path absentRoot = root.resolve("src/absent/java");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    AnalysisContext context = baseBuilder("m12", root, sourceRoot)
+        .sourceRoot("src/absent/java", absentRoot,
+            AnalysisContext.Scope.TEST, false)
+        .build();
+
+    AdvisoryJavacMemberLookup lookup = AdvisoryJavacMemberLookup.of(context);
+
+    assertTrue(lookup.resolve("demo.App").isPresent());
+    assertTrue(AdvisoryTypeLookup.of(context).missingDeclaredRoots()
+        .stream().anyMatch(path -> path.contains("src/absent/java")),
+        "the missing root is visible through the shared walk");
+  }
+
+  /** M13: a secondary top-level type resolves (beyond the read layer). */
+  @Test
+  void secondaryTopLevelTypeResolves() throws IOException {
+    Path root = temp.resolve("m13");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/First.java", """
+        package demo;
+        public class First {}
+        class Second { public void s() {} }
+        """);
+    AnalysisContext context = baseBuilder("m13", root, sourceRoot).build();
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> answer =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.Second");
+
+    assertTrue(answer.isPresent());
+    assertEquals(1, answer.get().declarations().size());
+    assertTrue(member(answer.get().declarations().get(0), "s") != null);
+    assertTrue(answer.get().declarations().get(0).site().admittedToDefaultFacts());
+  }
+
+  /** M15: aliasing declared roots (symlink) yield ONE declaration. */
+  @Test
+  void symlinkedAliasingRootsYieldOneDeclaration() throws IOException {
+    Path root = temp.resolve("m15");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path realTestRoot = root.resolve("src/test/java");
+    Path aliasRoot = root.resolve("src/test-alias/java");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    write(realTestRoot, "demo/VulnerableClient.java",
+        "package demo; public class VulnerableClient { public void go() {} }");
+    Files.createDirectories(aliasRoot.getParent());
+    Files.createSymbolicLink(aliasRoot, realTestRoot);
+    AnalysisContext context = baseBuilder("m15", root, sourceRoot)
+        .sourceRoot("src/test/java", realTestRoot, AnalysisContext.Scope.TEST, true)
+        .sourceRoot("src/test-alias/java", aliasRoot,
+            AnalysisContext.Scope.TEST, true)
+        .build();
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> answer =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.VulnerableClient");
+
+    assertTrue(answer.isPresent());
+    assertEquals(1, answer.get().declarations().size(),
+        "one physical file is one declaration (real-path dedup)");
+  }
+
+  /** M16: a three-way duplicate yields three labeled declarations. */
+  @Test
+  void threeWayDuplicateYieldsThreeDeclarations() throws IOException {
+    Path root = temp.resolve("m16");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    Path test2Root = root.resolve("src/it/java");
+    write(sourceRoot, "demo/Client.java", """
+        package demo; public class Client { public String run(int c) { return null; } }
+        """);
+    write(testRoot, "demo/Client.java", """
+        package demo; public class Client { public int run(int c) { return 0; } }
+        """);
+    write(test2Root, "demo/Client.java", """
+        package demo; public class Client { public long run(int c) { return 0; } }
+        """);
+    AnalysisContext context = baseBuilder("m16", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .sourceRoot("src/it/java", test2Root, AnalysisContext.Scope.TEST, true)
+        .build();
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> answer =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.Client");
+
+    assertTrue(answer.isPresent());
+    assertEquals(3, answer.get().declarations().size());
+    assertEquals(3, answer.get().declarations().stream()
+        .filter(declaration -> declaration.duplicateBinaryName()
+            && !declaration.errorType())
+        .count(),
+        "all three keep shapes and the duplicate flag");
+  }
+
+  /** M17: no walkable unit at all is fail-visible, not silently clean. */
+  @Test
+  void allRootsMissingIsFailVisibleMissingSource() throws IOException {
+    Path root = temp.resolve("m17");
+    Path absentRoot = root.resolve("src/main/java");
+    AnalysisContext context = baseBuilder("m17", root, absentRoot).build();
+
+    AdvisoryJavacMemberLookup lookup = AdvisoryJavacMemberLookup.of(context);
+
+    assertEquals(Optional.empty(), lookup.resolve("demo.App"));
+    assertTrue(lookup.buildFailed());
+    assertTrue(lookup.buildDiagnostics().stream()
+            .anyMatch(line -> line.contains("missing_source")),
+        lookup.buildDiagnostics().toString());
+  }
+
+  /** M18: analysisScope=TEST mirrors admission. */
+  @Test
+  void testScopeMirrorsAdmission() throws IOException {
+    Path root = temp.resolve("m18");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    write(testRoot, "demo/TestCase.java",
+        "package demo; public class TestCase { public void t() {} }");
+    AnalysisContext context = AnalysisContext.builder()
+        .id("advisory-member-m18")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("advisory-member-test")
+        .javaRelease(17)
+        .repositoryRoot(root)
+        .applicationClasses(root.resolve("classes"))
+        .selectedProfile("test")
+        .analysisScope(AnalysisContext.Scope.TEST)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+
+    AdvisoryJavacMemberLookup lookup = AdvisoryJavacMemberLookup.of(context);
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> test =
+        lookup.resolve("demo.TestCase");
+    assertTrue(test.isPresent());
+    assertEquals("test/included", test.get().declarations().get(0).site().scopeLabel());
+    assertTrue(test.get().declarations().get(0).site().admittedToDefaultFacts());
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> prod =
+        lookup.resolve("demo.App");
+    assertTrue(prod.isPresent());
+    assertEquals("production/included",
+        prod.get().declarations().get(0).site().scopeLabel());
+    assertFalse(prod.get().declarations().get(0).site().admittedToDefaultFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // M19/M20: cost cap and pre-pass containment
+  // ------------------------------------------------------------------
+
+  /** M19: beyond MAX_GROUPS the cost is capped and the state visible. */
+  @Test
+  void groupCapBoundsCost() throws IOException {
+    Path root = temp.resolve("m19");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    AnalysisContext.Builder builder = baseBuilder("m19", root, sourceRoot);
+    for (int index = 1; index <= 10; index++) {
+      Path generatedRoot = root.resolve("generated-" + index);
+      write(generatedRoot, "demo/Gen.java",
+          "package demo; public class Gen { public int v" + index + "; }");
+      builder.generatedSourceRoot("generated-" + index, generatedRoot,
+          AnalysisContext.Scope.PRODUCTION, index == 1, index == 1);
+    }
+    AnalysisContext context = builder.build();
+
+    long before = AdvisoryJavacMemberLookup.ADVISORY_COMPILATIONS.get();
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> answer =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.Gen");
+    long compilations =
+        AdvisoryJavacMemberLookup.ADVISORY_COMPILATIONS.get() - before;
+
+    assertTrue(answer.isPresent());
+    assertEquals(10, answer.get().declarations().size());
+    assertTrue(compilations <= 9,
+        "at most MAX_GROUPS + 1 group compilations, got " + compilations);
+    assertTrue(AdvisoryJavacMemberLookup.of(context).buildDiagnostics().stream()
+            .anyMatch(line -> line.contains("advisory_group_cap")),
+        "the degradation is visible");
+  }
+
+  /** M20: a pre-pass parse failure is contained and visible. */
+  @Test
+  void preParseFailureIsContainedAndVisible() throws IOException {
+    Path root = temp.resolve("m20");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    // Deeply nested parentheses: the regex read layer parses this file
+    // (a top-level type exists), javac's recursive-descent parser does
+    // not — the reliable pre-pass failure trigger.
+    StringBuilder expression = new StringBuilder("int x = ");
+    for (int index = 0; index < 50_000; index++) {
+      expression.append('(');
+    }
+    expression.append('1');
+    for (int index = 0; index < 50_000; index++) {
+      expression.append(')');
+    }
+    write(testRoot, "demo/Deep.java",
+        "package demo;\npublic class Deep { " + expression + "; }");
+    AnalysisContext context = baseBuilder("m20", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .build();
+
+    AdvisoryJavacMemberLookup lookup = AdvisoryJavacMemberLookup.of(context);
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> deep =
+        lookup.resolve("demo.Deep");
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> app =
+        lookup.resolve("demo.App");
+    assertTrue(app.isPresent(), "the resolved group is unaffected");
+    assertTrue(lookup.buildDiagnostics().stream()
+            .anyMatch(line -> line.contains("advisory_preparse_unresolved")),
+        "the pre-pass failure is visible: " + lookup.buildDiagnostics());
+    assertTrue(deep.isEmpty() || deep.get().declarations().stream()
+            .allMatch(declaration -> declaration.errorType()
+                || !declaration.javacErrorCodes().isEmpty()),
+        "the failed file's declarations are labeled, never clean");
+  }
+
+  // ------------------------------------------------------------------
+  // M21/M22/M14: ordering, sanitization, E2E
+  // ------------------------------------------------------------------
+
+  /** M21: declaration order (group, then file order) and member order. */
+  @Test
+  void declarationAndMemberOrderIsPinned() throws IOException {
+    Path root = temp.resolve("m21");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/Client.java", """
+        package demo;
+        public class Client {
+          public String run(int count) { return null; }
+          public int prodOnly;
+        }
+        """);
+    write(testRoot, "demo/Client.java", """
+        package demo;
+        public class Client {
+          public java.util.List<String> run(int count) { return null; }
+          public boolean testOnly;
+        }
+        """);
+    AnalysisContext context = baseBuilder("m21", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .build();
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> answer =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.Client");
+
+    assertTrue(answer.isPresent());
+    List<AdvisoryJavacMemberLookup.AdvisoryTypeDeclaration> declarations =
+        answer.get().declarations();
+    assertEquals(2, declarations.size());
+    assertEquals("production/included", declarations.get(0).site().scopeLabel());
+    assertEquals("test/included", declarations.get(1).site().scopeLabel());
+    assertEquals(List.of("run", "prodOnly"),
+        declarations.get(0).members().stream()
+            .map(AdvisoryJavacMemberLookup.AdvisoryMember::name).toList(),
+        "members keep source declaration order");
+    assertEquals(List.of("run", "testOnly"),
+        declarations.get(1).members().stream()
+            .map(AdvisoryJavacMemberLookup.AdvisoryMember::name).toList());
+  }
+
+  /** M22: no absolute host path in build diagnostics. */
+  @Test
+  void diagnosticsScrubAbsolutePaths() throws IOException {
+    Path root = temp.resolve("m22");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/App.java", """
+        package demo;
+        public class App { public demo.Broken broken; }
+        """);
+    Path classpathDir = root.resolve("repo-cp");
+    write(classpathDir, "demo/Broken.class", "not a class file");
+    AnalysisContext context = AnalysisContext.builder()
+        .id("advisory-member-m22")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("advisory-member-test")
+        .javaRelease(17)
+        .repositoryRoot(root)
+        .applicationClasses(root.resolve("classes"))
+        .selectedProfile("test")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspath(List.of(classpathDir))
+        .dependencyClasspathRequired(true)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+
+    List<String> diagnostics =
+        AdvisoryJavacMemberLookup.of(context).buildDiagnostics();
+
+    assertTrue(diagnostics.stream().anyMatch(line -> !line.isBlank()),
+        "the broken classpath entry produced diagnostics");
+    for (String line : diagnostics) {
+      assertFalse(line.contains(root.toString()),
+          "repository root never leaks: " + line);
+      assertFalse(line.contains(System.getProperty("java.io.tmpdir")),
+          "the temp root never leaks: " + line);
+    }
+  }
+
+  /** M14: the CVE-shaped E2E — labels agree with the #71 type answer. */
+  @Test
+  void cveShapedEndToEndAgreesWithTypeLookupLabel() throws IOException {
+    Path root = temp.resolve("m14");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/App.java", """
+        package demo;
+        public class App {
+          public static void main(String[] args) { new Helper().run(); }
+        }
+        """);
+    write(sourceRoot, "demo/Helper.java",
+        "package demo; public class Helper { public void run() {} }");
+    write(testRoot, "demo/VulnerableClient.java", """
+        package demo;
+        public class VulnerableClient {
+          public void useVulnerableLibrary() {}
+        }
+        """);
+    AnalysisContext context = baseBuilder("m14", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .build();
+
+    SemanticCallFacts before = new JavaAnalysisAdapter()
+        .analyze(context, AnalysisGraph.empty());
+    AdvisoryJavacMemberLookup memberLookup =
+        AdvisoryJavacMemberLookup.of(context);
+    AdvisoryTypeLookup typeLookup = AdvisoryTypeLookup.of(context);
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> members =
+        memberLookup.resolve("demo.VulnerableClient");
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> type =
+        typeLookup.resolve("demo.VulnerableClient");
+
+    assertTrue(members.isPresent() && type.isPresent());
+    assertEquals(type.get().sites().get(0).scopeLabel(),
+        members.get().declarations().get(0).site().scopeLabel(),
+        "the two advisory surfaces agree on the label");
+    assertTrue(member(members.get().declarations().get(0),
+            "useVulnerableLibrary") != null);
+    SemanticCallFacts after = new JavaAnalysisAdapter()
+        .analyze(context, AnalysisGraph.empty());
+    assertEquals(before.providerFacts(), after.providerFacts());
+    assertEquals(before.frameworkFacts(), after.frameworkFacts());
+    assertEquals(before.diagnostics(), after.diagnostics());
+  }
+
+  // ------------------------------------------------------------------
+  // helpers
+  // ------------------------------------------------------------------
+
+  private static AdvisoryJavacMemberLookup.AdvisoryMember member(
+      AdvisoryJavacMemberLookup.AdvisoryTypeDeclaration declaration,
+      String name) {
+    return declaration.members().stream()
+        .filter(member -> member.name().equals(name))
+        .findFirst()
+        .orElse(null);
+  }
+
+  private AnalysisContext.Builder baseBuilder(
+      String id, Path root, Path sourceRoot) {
+    return AnalysisContext.builder()
+        .id("advisory-member-" + id)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("advisory-member-test")
+        .javaRelease(17)
+        .repositoryRoot(root)
+        .applicationClasses(root.resolve("classes"))
+        .selectedProfile("test")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting());
+  }
+
+  private void write(Path root, String relativePath, String content)
+      throws IOException {
+    Path file = root.resolve(relativePath);
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, content);
+  }
+}
