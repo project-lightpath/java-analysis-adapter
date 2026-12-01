@@ -57,17 +57,30 @@ and asserting the structural contract of the `manual-analysis` recipe:
 - C1 `argumentGuardsPrecedeBuildSteps`: the CONTEXT-required,
   OUTPUT-required, and both ATTESTATION pairing-guard `@test` lines all
   appear before the first build line (the `MAVEN_BIN=` assignment).
-- C2 `pairingGuardsAreStandaloneNonSubshell`: each pairing guard is its
-  own recipe line in `|| { echo …; exit 2; }` brace-group form (not a
-  `( … )` subshell) — the #119 fail-fast semantics; regression lock so
-  #112 cannot weaken it.
-- C3 `buildChainIsFailFastThroughToJava`: every top-level separator from
-  the MAVEN_BIN line through the java invocation is `&&` — concretely:
-  the MAVEN_BIN, JAVA_BIN, package, build-classpath, and `set --`
-  continuation lines each end with `&& \`, each `fi` ends with `&& \`,
-  and the `ManualAnalysisMain` invocation is the recipe's last line.
-  (Lines inside `if` bodies are not top-level separators and are not
-  constrained.)
+  Fail-fast follows from standalone-line placement (each recipe line is
+  its own shell, so a non-zero line aborts make) — this is the cell that
+  locks the #119/#112 ordering semantics.
+- C2 `pairingGuardsKeep119Form`: each pairing guard is its own recipe
+  line in `|| { echo …; exit 2; }` brace-group form. Rationale
+  (corrected per plan review F1): this is a TEXTUAL FORM lock on the
+  shipped #119 shape, not the source of fail-fast — a standalone
+  subshell line would also abort make (the CONTEXT/OUTPUT guards use
+  that form); pre-#119 non-abortion came from the guard living inside a
+  `;`-chained post-build line, which C1 now forbids. The form lock keeps
+  the two pairing guards visually and structurally identical to each
+  other and to the documented RESOLUTION-118 recipe.
+- C3 `buildChainIsFailFastThroughToJava`: operational criterion — parse
+  the recipe lines from the MAVEN_BIN line through the java
+  (`ManualAnalysisMain`) line; track `if [` / `fi` nesting; at **depth 0**,
+  every line except the final java line must end with `&& \`. Lines at
+  depth ≥ 1 (the if-body `set -- "$@" …; \` lines, Makefile 57/60) are
+  explicitly NOT constrained and must keep their `; \` form.
+- Anchor discipline (per review F3/F5, repo precedent
+  `SurefireTestCounterTest.fileAtReportsPathFailsLoudlyNamingThePath`):
+  the test fails loudly, naming the missing anchor, when the
+  `manual-analysis:` target header, the MAVEN_BIN build line, the java
+  `ManualAnalysisMain` line, or any of the four guard lines is absent —
+  no vacuous pass. `Path.of("Makefile")` absence likewise fails loudly.
 
 RED state: C3 fails on current main (`set -- …; \` and `fi; \`); C1/C2
 pass and act as locks. Mutation checks (scratch worktree, never
@@ -77,11 +90,15 @@ fails; M4 wrap a guard exit in a subshell → C2 fails.
 
 ### GREEN_112 — minimal Makefile fix
 
-In the `manual-analysis` recipe tail, change the three top-level `; \`
+In the `manual-analysis` recipe tail, change the three depth-0 `; \`
 separators to `&& \`: after `set -- --context=… --output=…`, after the
 ATTESTATION `fi`, and after the ADVISORY `fi`. Extend the recipe's
 comment block to state the fail-fast chaining contract (#112) and that
 the `&&` chain now reaches the java invocation. No guard lines change.
+Also bump the adapter-test floor at Makefile:24
+(`SurefireTestCounter 1132` → `1135`) — the Makefile is touched twice
+(recipe + counter); per review F4 this edit belongs to EVIDENCE_112
+with the observed count, raised from the observed run.
 
 Behavior notes: `if …; fi && cmd` is valid POSIX sh (false condition →
 `fi` returns 0 → chain continues), `set --` cannot fail, so the only
@@ -99,7 +116,11 @@ instead of exiting 0. The #119 guard lines are untouched (requirement 3).
   in `docs/resolutions/RESOLUTION-112.md`:
   R1/R2 pre-fix build-failure tail-run (above); R5/R6 post-fix: same
   MAVEN_BIN overrides → make exit non-zero, fake JAVA_BIN never invoked;
-  R3/R4 guard fast-fail unchanged pre/post (regression).
+  R3/R4 guard fast-fail unchanged pre/post (regression). Also one line
+  noting the downstream beneficiary (review F6): `spike/scripts/
+  run-manual-integration.sh:53` runs `make manual-analysis` under
+  `set -euo pipefail`; pre-fix a build failure exited make 0 and the
+  script proceeded to validate stale facts — post-fix it aborts.
 
 ### Docs
 
