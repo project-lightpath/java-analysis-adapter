@@ -233,3 +233,44 @@ The group-compile loop (chaining, recompilation round, per-group
 containment) moved to `AdvisoryJavacGroupCompiler` (PMD GodClass
 boundary; behavior identical). Floor raised to 1092 (+2 cells). Gates
 green: adapter-test 1092, java-lint PASS, evidence-validate green.
+
+## CodeRabbit full review, round 3 (PR #115) — CODERABBIT_115_3
+
+Six findings, all addressed (red-first where deterministically
+testable — cells M27/M28 and the M4/M17 extensions were RED first):
+
+1. **Descriptor-exclusion dedup (Minor)**: aliasing declared roots
+   walked one physical `package-info.java` twice, emitting two
+   exclusion entries. The walk now dedups by real-path identity
+   (first spelling, most-specific root, retained) — cell M27.
+2. **Absolute declaredPath leak (Minor)**: the scrubber rendered an
+   absolute declared root verbatim. Absolute declared paths now render
+   as the `<external>/<fileName>` spelling
+   (`AdvisoryDiagnosticScrubber.safeDeclaredSpelling`), and the
+   advisory omission rows render absolute root-relative file spellings
+   repository-relative (`safeFileSpelling`) — cell M28 pins the
+   unparsed-row path.
+3. **Ambiguous duplicate attribution (Minor)**: the
+   `duplicate_binary_name` row identified declarations by basename
+   only. Each entry now carries its SITE spelling (the walked file's
+   display path, safely rendered; basename fallback) — M4 extended.
+4. **Failed recompilation loses first-pass declarations (Minor)**: the
+   recompile path replaced the group's declarations before compiling;
+   a contained failure would have dropped them. The first-pass list
+   and the removed per-file error codes are saved and restored on
+   failure (the failure row stays visible) — not deterministically
+   triggerable in a test (round-1 success + recompile failure needs
+   classpath-dependent failure), structurally fixed.
+5. **Failed group's output chained (Nit)**: a failed group's (empty)
+   directory is no longer added to the chained classpath — references
+   to its types stay labeled errorTypes (the conservative direction),
+   documented in the group compiler.
+6. **Omission rows skipped on empty builds (Minor)**: the
+   `missing_source_root`/`advisory_unparsed_unit`/
+   `advisory_descriptor_excluded` rows now ride the EMPTY build too —
+   M17 extended (a consumer learns WHICH root was missing).
+
+`compileGroups`' recompilation round extracted into
+`recompileUnresolved`/`removeErrorCodes` (PMD CognitiveComplexity
+boundary; behavior identical). Floor raised to 1094 (+2 cells). Gates
+green: adapter-test 1094, java-lint PASS, evidence-validate green.

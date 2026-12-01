@@ -28,13 +28,14 @@ final class AdvisoryJavacAssembly {
       List<JavacSourceSymbolIndex.TypeInfo> extracted,
       List<JavacSourceSymbolIndex.IndexDiagnostic> diagnostics,
       Map<Path, List<String>> errorCodesByFile,
-      Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> sitesByFile) {
+      Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> sitesByFile,
+      Path repositoryRoot) {
     Map<String, List<JavacSourceSymbolIndex.TypeInfo>> byBinary = new LinkedHashMap<>();
     for (JavacSourceSymbolIndex.TypeInfo entry : extracted) {
       byBinary.computeIfAbsent(entry.binaryName(), ignored -> new ArrayList<>())
           .add(entry);
     }
-    recordDuplicateRows(byBinary, diagnostics);
+    recordDuplicateRows(byBinary, diagnostics, sitesByFile, repositoryRoot);
     List<JavacSourceSymbolIndex.TypeInfo> declarations = new ArrayList<>();
     for (JavacSourceSymbolIndex.TypeInfo entry : extracted) {
       boolean duplicate = byBinary.get(entry.binaryName()).size() > 1;
@@ -71,16 +72,21 @@ final class AdvisoryJavacAssembly {
    */
   private static void recordDuplicateRows(
       Map<String, List<JavacSourceSymbolIndex.TypeInfo>> byBinary,
-      List<JavacSourceSymbolIndex.IndexDiagnostic> diagnostics) {
+      List<JavacSourceSymbolIndex.IndexDiagnostic> diagnostics,
+      Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> sitesByFile,
+      Path repositoryRoot) {
     for (Map.Entry<String, List<JavacSourceSymbolIndex.TypeInfo>> group
         : byBinary.entrySet()) {
       List<JavacSourceSymbolIndex.TypeInfo> collisions = group.getValue();
       if (collisions.size() < 2) {
         continue;
       }
+      // CodeRabbit round 3 on PR #115: each declaration is identified
+      // by its SITE spelling (the walked file's display path, rendered
+      // safely when absolute), not by an ambiguous basename.
       List<String> files = new ArrayList<>();
       for (JavacSourceSymbolIndex.TypeInfo entry : collisions) {
-        files.add(entry.file().getFileName().toString());
+        files.add(siteSpelling(entry, sitesByFile, repositoryRoot));
       }
       diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
           "duplicate_binary_name",
@@ -88,6 +94,31 @@ final class AdvisoryJavacAssembly {
               + collisions.size() + " files: " + String.join(", ", files),
           files.get(0), 0, 0));
     }
+  }
+
+  /**
+   * One declaration's site spelling for attribution: the walked file's
+   * display path when it is relative, repository-relative when
+   * absolute, and the basename when no walked site exists.
+   */
+  private static String siteSpelling(
+      JavacSourceSymbolIndex.TypeInfo entry,
+      Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> sitesByFile,
+      Path repositoryRoot) {
+    AdvisoryDeclaredRootWalk.WalkedFile file = sitesByFile.get(entry.file());
+    if (file == null) {
+      return entry.file().getFileName().toString();
+    }
+    String display = file.source().displayPath();
+    try {
+      if (java.nio.file.Path.of(display).isAbsolute()) {
+        return JavacSourceSymbolIndex.IndexRenderer.repositoryRelative(
+            repositoryRoot, java.nio.file.Path.of(display));
+      }
+    } catch (java.nio.file.InvalidPathException error) {
+      return entry.file().getFileName().toString();
+    }
+    return display;
   }
 
   private static JavacSourceSymbolIndex.TypeInfo flaggedCopy(

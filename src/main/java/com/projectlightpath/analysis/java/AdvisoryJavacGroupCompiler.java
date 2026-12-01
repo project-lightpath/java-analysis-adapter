@@ -15,6 +15,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
@@ -96,29 +97,74 @@ final class AdvisoryJavacGroupCompiler {
       Path groupDir = Files.createDirectories(parent.resolve("group-" + index));
       List<JavacSourceSymbolIndex.TypeInfo> extraction = new ArrayList<>();
       byGroup.put(index, extraction);
-      List<Diagnostic<? extends JavaFileObject>> captured =
+      Optional<List<Diagnostic<? extends JavaFileObject>>> captured =
           compileGroup(compiler, run, group, groupDir, true, extraction,
               groupDirs.values());
-      groupDirs.put(index, groupDir);
-      if (hasUnresolvedReferences(captured)) {
-        unresolvedGroups.add(index);
+      // A FAILED group's output directory is NOT chained (CodeRabbit
+      // round 3 on PR #115): its class files are unavailable, and
+      // chaining an empty directory would be indistinguishable from
+      // chaining a real one — later groups' references to its types
+      // stay labeled errorTypes instead (the conservative direction).
+      if (captured.isPresent()) {
+        groupDirs.put(index, groupDir);
+        if (hasUnresolvedReferences(captured.orElseThrow())) {
+          unresolvedGroups.add(index);
+        }
       }
     }
-    if (unresolvedGroups.size() < groups.size()) {
-      for (int index : unresolvedGroups) {
-        List<Path> group = groups.get(index);
-        run.errorCodesByFile.keySet().removeIf(group::contains);
-        List<JavacSourceSymbolIndex.TypeInfo> recompiled = new ArrayList<>();
-        byGroup.put(index, recompiled);
-        compileGroup(compiler, run, group, groupDirs.get(index),
-            false, recompiled, groupDirs.values());
-      }
-    }
+    recompileUnresolved(compiler, run, groups, byGroup, groupDirs,
+        unresolvedGroups);
     List<JavacSourceSymbolIndex.TypeInfo> extracted = new ArrayList<>();
     for (List<JavacSourceSymbolIndex.TypeInfo> extraction : byGroup.values()) {
       extracted.addAll(extraction);
     }
     return extracted;
+  }
+
+  /**
+   * The bounded recompilation round (CodeRabbit round 2/3 on PR #115):
+   * groups with unresolved references recompile with every group's
+   * output on the classpath. A FAILED recompilation must not lose the
+   * first-pass declarations — they are retained and the removed error
+   * codes restored; the failure row keeps the degradation visible
+   * either way.
+   */
+  private static void recompileUnresolved(
+      JavaCompiler compiler,
+      GroupRun run,
+      List<List<Path>> groups,
+      Map<Integer, List<JavacSourceSymbolIndex.TypeInfo>> byGroup,
+      Map<Integer, Path> groupDirs,
+      Set<Integer> unresolvedGroups) {
+    if (unresolvedGroups.isEmpty() || unresolvedGroups.size() >= groups.size()) {
+      return;
+    }
+    for (int index : unresolvedGroups) {
+      List<Path> group = groups.get(index);
+      List<JavacSourceSymbolIndex.TypeInfo> firstPass = byGroup.get(index);
+      Map<Path, List<String>> removedCodes = removeErrorCodes(run, group);
+      List<JavacSourceSymbolIndex.TypeInfo> recompiled = new ArrayList<>();
+      byGroup.put(index, recompiled);
+      Optional<List<Diagnostic<? extends JavaFileObject>>> captured =
+          compileGroup(compiler, run, group, groupDirs.get(index),
+              false, recompiled, groupDirs.values());
+      if (captured.isEmpty()) {
+        byGroup.put(index, firstPass);
+        run.errorCodesByFile.putAll(removedCodes);
+      }
+    }
+  }
+
+  private static Map<Path, List<String>> removeErrorCodes(
+      GroupRun run, List<Path> group) {
+    Map<Path, List<String>> removed = new LinkedHashMap<>();
+    for (Path unit : group) {
+      List<String> codes = run.errorCodesByFile.remove(unit);
+      if (codes != null) {
+        removed.put(unit, codes);
+      }
+    }
+    return removed;
   }
 
   /**
@@ -130,7 +176,7 @@ final class AdvisoryJavacGroupCompiler {
    * recompilation-round trigger.
    */
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
-  private static List<Diagnostic<? extends JavaFileObject>> compileGroup(
+  private static Optional<List<Diagnostic<? extends JavaFileObject>>> compileGroup(
       JavaCompiler compiler,
       GroupRun run,
       List<Path> group,
@@ -173,7 +219,7 @@ final class AdvisoryJavacGroupCompiler {
                 + JavacSourceSymbolIndex.IndexRenderer.firstUnmappableName(captured),
                 run.context),
             "", 0, 0));
-        return List.of();
+        return Optional.empty();
       }
       recordGroupDiagnostics(run, group, captured);
       JavacSourceSymbolIndex.IndexRenderer.recordErrorCodesByFile(
@@ -202,7 +248,7 @@ final class AdvisoryJavacGroupCompiler {
               emitted, run.errorCodesByFile, new LinkedHashMap<>());
         }
       }
-      return captured;
+      return Optional.of(captured);
     } catch (IOException | RuntimeException error) {
       run.diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
           "advisory_group_failed",
@@ -212,6 +258,7 @@ final class AdvisoryJavacGroupCompiler {
               + (error.getMessage() == null ? "" : ": " + error.getMessage()),
               run.context),
           "", 0, 0));
+      return Optional.empty();
     } catch (StackOverflowError error) {
       run.diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
           "advisory_group_failed",
@@ -221,7 +268,7 @@ final class AdvisoryJavacGroupCompiler {
               run.context),
           "", 0, 0));
     }
-    return List.of();
+    return Optional.empty();
   }
 
   /** Records one group's compiler rows through the scrubbing sink. */

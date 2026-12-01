@@ -38,9 +38,14 @@ final class AdvisoryDiagnosticScrubber {
         context.applicationClasses().toAbsolutePath().normalize().toString(),
         "<classpath-entry>"});
     for (AnalysisContext.SourceRoot root : context.declaredRootsBySpecificity()) {
+      // A declaredPath may itself be ABSOLUTE (a context may declare
+      // roots outside the repository): rendering it verbatim would
+      // leak a host path, so absolute spellings render as the
+      // <external>/<fileName> form IndexRenderer.declaredRootPath uses
+      // (CodeRabbit round 3 on PR #115).
       replacements.add(new String[] {
           root.path().toAbsolutePath().normalize().toString(),
-          root.declaredPath()});
+          safeDeclaredSpelling(root.declaredPath())});
     }
     replacements.sort((left, right) -> right[0].length() - left[0].length());
     String scrubbed = message;
@@ -50,6 +55,23 @@ final class AdvisoryDiagnosticScrubber {
       }
     }
     return scrubbed;
+  }
+
+  /**
+   * A declared-path spelling safe for diagnostics: relative spellings
+   * pass through; absolute spellings render as
+   * {@code <external>/<fileName>} (never a host path).
+   */
+  static String safeDeclaredSpelling(String declaredPath) {
+    try {
+      if (!Path.of(declaredPath).isAbsolute()) {
+        return declaredPath;
+      }
+    } catch (java.nio.file.InvalidPathException error) {
+      return "<external>";
+    }
+    Path fileName = Path.of(declaredPath).getFileName();
+    return fileName == null ? "<external>" : "<external>/" + fileName;
   }
 
   /**

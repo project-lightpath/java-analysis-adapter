@@ -61,6 +61,12 @@ final class AdvisoryDeclaredRootWalk {
     unparsedDeclaredFiles = new ArrayList<>();
     excludedDescriptorFiles = new ArrayList<>();
     Set<String> missingRoots = new java.util.LinkedHashSet<>();
+    // Descriptor exclusions dedup by REAL-path identity (CodeRabbit
+    // round 3 on PR #115): aliasing declared roots walk one physical
+    // package-info.java twice — one exclusion entry per physical file,
+    // the FIRST spelling (most-specific root) retained, mirroring the
+    // declaration-site dedup.
+    Map<Path, String> descriptorSpellings = new LinkedHashMap<>();
     // Dedup on the REAL path: the same physical file reachable under
     // two lexical spellings (aliasing declared roots, a symlinked
     // subdirectory inside a root) is ONE declaration — a spurious
@@ -78,7 +84,8 @@ final class AdvisoryDeclaredRootWalk {
             path -> claim(discovered, realIdentity(path),
                 new WalkedEntry(path, root)),
             path -> unparsedDeclaredFiles.add(rootSpelling(path, root)),
-            path -> excludedDescriptorFiles.add(rootSpelling(path, root)));
+            path -> descriptorSpellings.putIfAbsent(
+                realIdentity(path), rootSpelling(path, root)));
       } catch (IOException | UncheckedIOException error) {
         // Fail-contained per root: a symlink cycle under FOLLOW_LINKS
         // surfaces as an UncheckedIOException wrapping a
@@ -108,7 +115,7 @@ final class AdvisoryDeclaredRootWalk {
     }
     unparsedDeclaredFiles = List.copyOf(unparsedDeclaredFiles);
     missingDeclaredRoots = List.copyOf(missingRoots);
-    excludedDescriptorFiles = List.copyOf(excludedDescriptorFiles);
+    excludedDescriptorFiles = List.copyOf(descriptorSpellings.values());
     filesByTypeName = result;
     filesByIdentity = identities;
     return filesByTypeName;

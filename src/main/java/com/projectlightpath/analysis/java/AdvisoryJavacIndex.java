@@ -189,35 +189,40 @@ final class AdvisoryJavacIndex {
     // deletion-between-walk-and-resolve divergence is structurally gone).
     Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> sitesByFile =
         declarationSites(files);
+    // CodeRabbit CR-B on PR #115 (and round 3: the rows ride the EMPTY
+    // build too): the walk's omissions are advisory-local — a consumer
+    // of THIS lookup must not have to consult AdvisoryTypeLookup to
+    // learn that a declared root was missing or a declared-root file
+    // was unparsable (AGENTS: incomplete scans must be visible at the
+    // surface that skips them). The spellings render safely — an
+    // ABSOLUTE declared path becomes <external>/<fileName> — and
+    // neither code is in FAILURE_CODES: a labeled omission is a
+    // degradation, not a failure.
+    for (String missing : walk.missingDeclaredRoots()) {
+      String spelling = AdvisoryDiagnosticScrubber.safeDeclaredSpelling(missing);
+      diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
+          "missing_source_root",
+          "declared root is unavailable: " + spelling, spelling, 0, 0));
+    }
+    for (String unparsed : walk.unparsedDeclaredFiles()) {
+      String spelling = safeFileSpelling(context, unparsed);
+      diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
+          "advisory_unparsed_unit",
+          "declared-root file the read layer could not parse; it is not an "
+              + "advisory-javac unit: " + spelling, spelling, 0, 0));
+    }
+    for (String descriptor : walk.excludedDescriptorFiles()) {
+      String spelling = safeFileSpelling(context, descriptor);
+      diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
+          "advisory_descriptor_excluded",
+          "descriptor file excluded from the advisory-javac unit set: "
+              + spelling, spelling, 0, 0));
+    }
     if (units.isEmpty()) {
       diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row("missing_source",
           "no declared-root compilation units were discovered for the advisory index",
           "", 0, 0));
       return empty(diagnostics, sitesByFile);
-    }
-    // CodeRabbit CR-B on PR #115: the walk's omissions are advisory-local
-    // too — a consumer of THIS lookup must not have to consult
-    // AdvisoryTypeLookup to learn that a declared root was missing or a
-    // declared-root file was unparsable (AGENTS: incomplete scans must be
-    // visible at the surface that skips them). The spellings are the
-    // walk's root-relative ones — never absolute. Neither code is in
-    // FAILURE_CODES: a labeled omission is a degradation, not a failure.
-    for (String missing : walk.missingDeclaredRoots()) {
-      diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
-          "missing_source_root",
-          "declared root is unavailable: " + missing, missing, 0, 0));
-    }
-    for (String unparsed : walk.unparsedDeclaredFiles()) {
-      diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
-          "advisory_unparsed_unit",
-          "declared-root file the read layer could not parse; it is not an "
-              + "advisory-javac unit: " + unparsed, unparsed, 0, 0));
-    }
-    for (String descriptor : walk.excludedDescriptorFiles()) {
-      diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
-          "advisory_descriptor_excluded",
-          "descriptor file excluded from the advisory-javac unit set: "
-              + descriptor, descriptor, 0, 0));
     }
     AdvisoryJavacPartitioner.diagnoseClasspath(context, diagnostics);
     int release = AdvisoryJavacPartitioner.clampedRelease(context, diagnostics);
@@ -230,6 +235,25 @@ final class AdvisoryJavacIndex {
     }
     return compileAll(context, compiler, walk, units, release, diagnostics,
         sitesByFile);
+  }
+
+  /**
+   * A root-relative file spelling safe for diagnostics: relative
+   * spellings pass through; absolute spellings (an absolute declared
+   * root) render repository-relative or as {@code <external>/<fileName>}
+   * (CodeRabbit round 3 on PR #115 — never a host path).
+   */
+  private static String safeFileSpelling(AnalysisContext context, String spelling) {
+    try {
+      Path path = Path.of(spelling);
+      if (!path.isAbsolute()) {
+        return spelling;
+      }
+      return JavacSourceSymbolIndex.IndexRenderer.repositoryRelative(
+          context.repositoryRoot(), path);
+    } catch (java.nio.file.InvalidPathException error) {
+      return "<external>";
+    }
   }
 
   /** The walked entries keyed by the declaration-file path the extraction carries. */
@@ -305,7 +329,8 @@ final class AdvisoryJavacIndex {
       return empty(diagnostics, sitesByFile);
     }
     return AdvisoryJavacAssembly.assemble(
-        extracted, diagnostics, errorCodesByFile, sitesByFile);
+        extracted, diagnostics, errorCodesByFile, sitesByFile,
+        context.repositoryRoot());
   }
 
   /**

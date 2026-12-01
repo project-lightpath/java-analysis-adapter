@@ -241,6 +241,16 @@ class AdvisoryJavacMemberLookupTest {
             && member(declaration, "testOnly") != null);
     assertTrue(prodShape, "the production declaration's shape is missing");
     assertTrue(testShape, "the test declaration's shape is missing");
+    // CodeRabbit round 3 on PR #115: the duplicate row identifies each
+    // declaration by its SITE spelling (governing root + relative
+    // path), not by an ambiguous basename.
+    List<String> diagnostics =
+        AdvisoryJavacMemberLookup.of(context).buildDiagnostics();
+    assertTrue(diagnostics.stream().anyMatch(line ->
+            line.contains("duplicate_binary_name")
+                && line.contains("src/main/java")
+                && line.contains("src/test/java")),
+        "the duplicate row distinguishes the declaring sites: " + diagnostics);
   }
 
   /** M5: a test declaration's reference to a prod-only type resolves. */
@@ -633,6 +643,14 @@ class AdvisoryJavacMemberLookupTest {
     assertTrue(lookup.buildDiagnostics().stream()
             .anyMatch(line -> line.contains("missing_source")),
         lookup.buildDiagnostics().toString());
+    // CodeRabbit round 3 on PR #115: the omission rows ride the EMPTY
+    // build too — a consumer learns WHICH root was missing, not just
+    // that the build is empty.
+    assertTrue(lookup.buildDiagnostics().stream()
+            .anyMatch(line -> line.contains("missing_source_root")
+                && line.contains("src/main/java")),
+        "the missing root is identified on the empty build: "
+            + lookup.buildDiagnostics());
   }
 
   /** M18: analysisScope=TEST mirrors admission. */
@@ -990,6 +1008,69 @@ class AdvisoryJavacMemberLookupTest {
             "the excluded descriptor is visible in buildDiagnostics: "
                 + lookup.buildDiagnostics());
     assertFalse(lookup.buildFailed());
+  }
+
+  /**
+   * M27 (CodeRabbit round 3): aliasing declared roots (symlink) yield
+   * ONE descriptor-exclusion entry per physical file (real-path
+   * dedup, first spelling retained).
+   */
+  @Test
+  void aliasingRootsYieldOneDescriptorExclusionEntry() throws IOException {
+    Path root = temp.resolve("m27");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    Path aliasRoot = root.resolve("src/test-alias/java");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    write(testRoot, "demo/package-info.java", "package demo;");
+    Files.createDirectories(aliasRoot.getParent());
+    Files.createSymbolicLink(aliasRoot, testRoot);
+    AnalysisContext context = baseBuilder("m27", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .sourceRoot("src/test-alias/java", aliasRoot,
+            AnalysisContext.Scope.TEST, true)
+        .build();
+
+    List<String> diagnostics =
+        AdvisoryJavacMemberLookup.of(context).buildDiagnostics();
+
+    assertEquals(1, diagnostics.stream()
+            .filter(line -> line.contains("advisory_descriptor_excluded")).count(),
+        "one physical descriptor file is one exclusion entry: " + diagnostics);
+  }
+
+  /**
+   * M28 (CodeRabbit round 3): a declared root whose declaredPath is
+   * ABSOLUTE and outside the repository never leaks — neither through
+   * the scrubber (which renders absolute declared paths as
+   * {@code <external>/<fileName>}) nor through the advisory omission
+   * rows (whose root-relative spellings inherit that rendering).
+   */
+  @Test
+  void absoluteDeclaredRootPathNeverLeaksThroughScrubber() throws IOException {
+    Path root = temp.resolve("m28");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path absoluteDeclared = temp.resolve("m28-outside-src");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    // An unparsable file under the absolute-declared root: its
+    // advisory_unparsed_unit row is built from a root-relative
+    // spelling that would carry the absolute declaredPath.
+    write(absoluteDeclared, "demo/NotJava.java", "not java at all");
+    AnalysisContext context = baseBuilder("m28", root, sourceRoot)
+        .sourceRoot(absoluteDeclared.toString(), absoluteDeclared,
+            AnalysisContext.Scope.TEST, true)
+        .build();
+
+    List<String> diagnostics =
+        AdvisoryJavacMemberLookup.of(context).buildDiagnostics();
+
+    assertTrue(diagnostics.stream()
+            .anyMatch(line -> line.contains("advisory_unparsed_unit")),
+        "the omission row exists: " + diagnostics);
+    for (String line : diagnostics) {
+      assertFalse(line.contains(absoluteDeclared.toString()),
+          "an absolute declared path never leaks: " + line);
+    }
   }
 
   // ------------------------------------------------------------------
