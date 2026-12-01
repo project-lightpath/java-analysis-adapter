@@ -120,11 +120,13 @@ when `ADVISORY` was set.
   as separate sets. Each fact carries, among other fields, `id`,
   `caller`, `callee`, `relationshipType`, `certainty` (`definite` /
   `possible` / `unresolved`), `status` (`emitted` / `abstained`),
-  `factSet`, evidence provenance (origin, file, line, attributes), and
-  a `limitation` where applicable.
-- **mergePolicy** — the composition guarantees (provider and framework
-  facts remain distinguishable; framework facts never replace provider
-  facts; unresolved dynamic behavior remains unresolved).
+  `factSet`, evidence entries (`kind`, `path`, `line`, `attributes`)
+  plus the fact-level `evidenceOrigin`, and a `limitation` where
+  applicable.
+- **mergePolicy** — the composition guarantees, among other keys:
+  provider and framework facts remain distinguishable; framework facts
+  never replace provider facts; unresolved dynamic behavior remains
+  unresolved.
 - **diagnostics** — scan-global warnings. A non-empty list means
   certainty was downgraded somewhere in the scan: read it before
   trusting `definite` facts.
@@ -175,7 +177,9 @@ answer built from the same scan:
   `descriptorStatus`; `allEdgesDefinite`; `definite`; `composition`
   with a grade and hops, present only when the composition holds;
   `root`).
-- `entrypoints` — the framework entrypoints the chains terminate at.
+- `entrypoints` — one representative chain (same shape as a `chains`
+  entry) per unique entrypoint root — the deduplicated presentation
+  view of where chains terminate.
 - `unterminated` — branches that ran out of graph before reaching an
   entrypoint, with `edges` and a `reason` (e.g. `no_entrypoint_reached`).
 
