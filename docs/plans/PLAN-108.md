@@ -79,7 +79,7 @@ stands; byte identity pinned).
   (`make ADVISORY='demo.Outer$Inner'` → `demo.Outernner`; `$$` and
   `$$$$` spellings fail differently: PID substitution / re-expansion).
   The recipe therefore reads the value from the SHELL environment
-  only — `--advisory="$$ADVISORY"` guarded by a `[ -n "$$ADVISORY ]` —
+  only — `--advisory="$$ADVISORY"` guarded by a `[ -n "$$ADVISORY" ]` —
   which passes `$` verbatim (`ADVISORY='demo.Outer$Inner' make
   manual-analysis` → `demo.Outer$Inner`, probe-verified). The target's
   comment documents that a make command-line assignment is not the
