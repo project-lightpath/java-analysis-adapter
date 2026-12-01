@@ -80,7 +80,34 @@ resolves the nested segment as verified (`nestedTypeUnverified=false`,
   (probe receipt in D6) and validation-before-scan/write ordering
   plus the `System.exit` test-safety note (the probe crash above
   confirmed it). Confidence 0.82 → 0.86 at close.
-- Post-implementation review: see the PR review rounds below.
+- Implementation: 1 adversarial round (10 findings: 3 Minor, 7 Nit;
+  8 concerns verified unfounded with evidence — byte identity of the
+  no-flag path by construction, run() behavior identity line-by-line
+  vs the pre-change body, fact-set/diagnostics isolation, Jackson
+  section serialization, advisoryNames boundary cells, parallel-lane
+  safety, no scope creep into #109/#110, commit hygiene). All
+  addressable findings closed red-first in a second RED/GREEN cycle
+  (+3 cells, 1077 → 1080 executions) plus a refactor pass under the
+  green tests:
+  - F3 (Minor): a repeated option flag of ANY name is now rejected
+    (`duplicate argument --name`) — the silent last-wins overwrite
+    was the #97 defect class D1 itself names.
+  - F2/D8 (Minor): the stderr summary reports `queries=N resolved=M`
+    via `AdvisoryJsonSection.resolvedCount`.
+  - F1 (Minor): the Makefile recipe builds argv positionally
+    (`set --`), so `ADVISORY='demo. App'` reaches Java as ONE token
+    and renders `resolved=false` instead of dying on a split argv —
+    probe-verified; the same move closes the pre-existing
+    ATTESTATION-with-spaces weakness (AGENTS weakness-disposition
+    rule). Recipe comments silenced with `@#`.
+  - F7 (Nit): `section()` fails fast on null lookup/names/facts with
+    named causes (a null facts argument no longer passes silently
+    when every query is unresolved).
+  - F4/F5/F6/F9 (Nits): C6 inner-space query carries the full
+    unresolved-shape assertions; C8 pins the exact
+    missingDeclaredRoots list; dead helper removed; formatting fixed.
+  - F10 (optional golden hash) declined: the delegation is provably
+    identity-preserving; documented here.
 
 ## Mutation receipts (EVIDENCE_108, focused class runs, all reverted)
 
@@ -94,8 +121,9 @@ resolves the nested segment as verified (`nestedTypeUnverified=false`,
 
 ## Gates
 
-- `make adapter-test`: 1077 executions (floor raised 1065 → 1077;
-  +12 cells in `ManualAnalysisAdvisoryTest`), zero failures.
+- `make adapter-test`: 1080 executions (floor raised 1065 → 1077 in
+  the first GREEN, → 1080 after the review round; +15 cells in
+  `ManualAnalysisAdvisoryTest`), zero failures.
 - `make java-lint`: PASS (no placement changes forced).
 - `make evidence-validate`: PASS.
 

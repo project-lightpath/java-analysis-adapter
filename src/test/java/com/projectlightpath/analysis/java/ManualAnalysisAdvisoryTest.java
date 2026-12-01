@@ -299,7 +299,8 @@ class ManualAnalysisAdvisoryTest {
         .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
         .sourceRoot("missing/java", root.resolve("missing/java"),
             AnalysisContext.Scope.TEST, true)
-        .build();    Map<String, Object> section = AdvisoryJsonSection.section(
+        .build();
+    Map<String, Object> section = AdvisoryJsonSection.section(
         AdvisoryTypeLookup.of(context), List.of("demo.App"),
         new SemanticCallFacts(context, List.of(), List.of(), List.of()));
     assertEquals(List.of("src/test/java/demo/Broken.java"),
@@ -462,10 +463,6 @@ class ManualAnalysisAdvisoryTest {
         .dependencyClasspathRequired(false)
         .provenance(AnalysisContext.Provenance.forTesting())
         .build();
-  }
-
-  private JsonNode sectionNode(Map<String, Object> section) throws IOException {
-    return JSON.readTree(JSON.writeValueAsString(section));
   }
 
   private String semanticCallFactsDocument(
