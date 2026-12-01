@@ -5,12 +5,19 @@ Issue #108. Branch `issue-108-advisory-cli`, base origin/main @ 34f344b
 
 ## Goal
 
-A consumer can ask "is this class reachable from production?" from the
-command line: `--advisory=<comma-joined FQCNs>` on `ManualAnalysisMain`
-produces an advisory answer section in the output JSON next to the fact
-set, carrying per-site scope labels and the `namedByFacts` join — and
-never admits the advisory-named type to the default fact set (#68
-stands; byte identity pinned).
+A consumer can ask the advisory question from the command line:
+`--advisory=<comma-joined FQCNs>` on `ManualAnalysisMain` produces an
+advisory answer section in the output JSON next to the fact set,
+carrying per-site scope labels and the `namedByFacts` fact-mention
+join — and never admits the advisory-named type to the default fact
+set (#68 stands; byte identity pinned). `namedByFacts` reports
+whether the recorded fact set NAMES the resolved class (caller/callee
+owners, evidence symbols and attribute values); a `false` result
+means no captured fact references the type — it depends on what the
+fact set records and is NOT proof that the class is unreachable from
+production (e.g. a production call dispatched through an interface
+whose facts name only the interface). NAMED over-approximates
+reachability, per #71.
 
 ## Decisions
 
@@ -40,8 +47,6 @@ stands; byte identity pinned).
     "requestedName": "demo.VulnerableClient",
     "resolved": true,
     "typeName": "demo.VulnerableClient",
-    "nestedTypeName": "Inner",
-    "nestedTypeUnverified": true,
     "sites": [ {
       "displayPath": "…", "sourceRootDeclaredPath": "…",
       "sourceRootGenerated": false,
