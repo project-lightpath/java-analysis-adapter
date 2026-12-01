@@ -622,7 +622,7 @@ final class JavacSourceSymbolIndex {
   }
 
   /** One-time extraction pass turning the analyzed trees into immutable records. */
-  private static final class Extractor extends TreePathScanner<Void, Void> {
+  static final class Extractor extends TreePathScanner<Void, Void> {
     private final Trees trees;
     private final ElementReader reader;
     private final Map<Path, List<TypeInfo>> typesByFile = new LinkedHashMap<>();
@@ -671,14 +671,24 @@ final class JavacSourceSymbolIndex {
       }
     }
 
+    /**
+     * The RAW per-file declarations, unflagged (issue #109's advisory
+     * seam): the advisory index consumes the extraction WITHOUT the
+     * default build's per-group duplicate flagging — its post-merge
+     * step flags duplicates across groups instead. The default
+     * {@link #finish} path is unchanged.
+     */
+    Map<Path, List<TypeInfo>> rawTypesByFile() {
+      return typesByFile;
+    }
+
     JavacSourceSymbolIndex finish(
         List<IndexDiagnostic> diagnostics, Map<Path, List<String>> errorCodesByFile,
         Map<Path, List<ErrorCodeRow>> errorLinesByFile,
         long startNano, long peakHeap) {
       List<TypeInfo> all = typesByFile.values().stream()
           .flatMap(List::stream)
-          .toList();
-      Map<String, List<TypeInfo>> flaggedByBinary = flagDuplicates(all, diagnostics);
+          .toList();      Map<String, List<TypeInfo>> flaggedByBinary = flagDuplicates(all, diagnostics);
       List<TypeInfo> flagged = flaggedByBinary.values().stream()
           .flatMap(List::stream)
           .toList();
@@ -992,7 +1002,13 @@ final class JavacSourceSymbolIndex {
             .anyMatch(variable -> isError(variable.asType())
                 || isError(types.erasure(variable.asType())));
       }
-      return false;
+      // Fields erasure check (CodeRabbit on PR #115): a type-variable
+      // field mirror is not ERROR-kind, but its ERASURE is the erasure
+      // of the leftmost bound (JLS 4.6) — an unresolved bound would
+      // otherwise render its spelling as a verified canonical shape.
+      // The advisory javac path surfaces excluded-root fields, making
+      // this reachable; the check mirrors the executable branch.
+      return isError(types.erasure(element.asType()));
     }
 
     private static String declarationKind(TypeElement element) {
