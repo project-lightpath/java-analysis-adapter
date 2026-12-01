@@ -148,14 +148,10 @@ The VPE `AnalysisContext` JSON handoff is loaded by
 `AnalysisContextLoader`. The manual command preserves the selected profile,
 production/test scope, generated-root declarations, source/build/provenance
 fingerprints, and handoff limitations. It emits normalized facts with separate
-provider and framework sets:
-
-```sh
-spike/scripts/run-manual-integration.sh
-```
-
-The runner uses the pinned `fsi-spring-boot` profile and local immutable Git
-archive, then executes:
+provider and framework sets. The recorded pipeline (exercised by the
+FLPATH-5000 spike reproduction harness, since removed from the tree with
+the rest of the spike tooling — see the spike removal PR; the harness
+survives as documentation in git history):
 
 ```text
 source archive -> Maven package -> AnalysisContext JSON
