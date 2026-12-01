@@ -189,8 +189,15 @@ final class ServiceLoaderDerivedChain {
     if (forHeaderClose < 0) {
       return null;
     }
+    int forStatementEnd = forStatementEnd(source, forHeaderClose);
+    if (forStatementEnd < 0) {
+      // A braceless body's extent is unprovable (an if/else chain can
+      // write the local past any single-statement terminator) — abstain
+      // the whole binding rather than scanning an incomplete region.
+      return null;
+    }
     return new Assignment(declaration.group(1), statementEnd, forHeaderClose,
-        forStatementEnd(source, forHeaderClose));
+        forStatementEnd);
   }
 
   /** The backward head scan's stop: where the head starts, and the for-header {@code (} when it is one. */
@@ -251,10 +258,11 @@ final class ServiceLoaderDerivedChain {
 
   /**
    * The end of the {@code for} statement owning a header: the closing
-   * parenthesis, then a braced body's matching brace or a single body
-   * statement's terminator. Approximate in the safe direction — the value
-   * only WIDENS the reassignment scan region, and more writes found means
-   * more abstention.
+   * parenthesis, then a braced body's matching brace. A BRACELESS body's
+   * extent is UNPROVABLE (-1) — a single statement can be an {@code if/
+   * else} chain whose {@code else} branch writes the local beyond the
+   * first terminator (CodeRabbit round 2) — and the caller abstains the
+   * whole binding rather than scanning an incomplete region.
    */
   private static int forStatementEnd(String source, int forHeaderClose) {
     int index = forHeaderClose + 1;
@@ -268,8 +276,7 @@ final class ServiceLoaderDerivedChain {
       int closing = JavaSourceText.matchingDelimiter(source, index, '{', '}');
       return closing < 0 ? source.length() : closing + 1;
     }
-    int bodyEnd = statementEnd(source, index);
-    return bodyEnd < 0 ? source.length() : bodyEnd + 1;
+    return -1;
   }
 
   private static boolean isStatementHeadStop(char value) {

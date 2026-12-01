@@ -160,8 +160,8 @@ ServiceLoader provably cannot instantiate — the fixture's provider became
 ## Gates
 
 `make adapter-test` **1036 executions** (default=913, large=1, sootup=122;
-main's floor 969 + 67 new cells; Makefile literal raised 969 → 1036, the
-last eight from the implementation-review and CodeRabbit cells), zero
+main's floor 969 + 68 new cells; Makefile literal raised 969 → 1037, the
+last nine from the implementation-review and CodeRabbit cells), zero
 failures; `make java-lint` PASS (zero new findings after the restructure —
 the GodClass/complexity/unused-method findings were fixed in code, not
 baselined; `ElementReader`'s weight restored to its baselined level with a
@@ -241,12 +241,18 @@ Loop closed.
   applicable `META-INF/versions/N` override makes the base entry
   non-decisive (UNKNOWN `versioned_entry_unproven` — Minor 8, E25); the
   D28 cell's target line corrected so it reaches the initializer check
-  (Minor 9). Documented residual: a for-header local declared after another
+  (Minor 9). CodeRabbit round 2 verified the dispositions and left one
+  follow-up open (the D33 thread): a braceless `if/else` for-body's write
+  sits beyond the first body-statement terminator, so the loop-statement
+  extent was unprovable — addressed in CODERABBIT_107_2 with D34
+  (braceless-body for-header locals abstain entirely; a braced body's
+  extent is proven and D24/D33 stay green). Documented residual: a for-header local declared after another
   init declaration (`for (int i = 0; P p = ...`) is not detected as a
   for-header shape (the backward head scan stops at the init `;`) — the
   same scope guards do not apply; rare shape, safe-direction gap only,
   recorded here. Full gates re-run green at 1036 executions (floor
-  1028 → 1036).
+  1028 → 1036), and again at 1037 after the CodeRabbit round-2 follow-up
+  (floor 1036 → 1037).
 
 Confidence score: **0.87** — every rule is runtime- or JLS-grounded with
 probes, ten mutation receipts hold, the full suite shows exactly the new

@@ -553,6 +553,30 @@ class ServiceLoaderDerivedChainTest {
   }
 
   @Test
+  void d34ForHeaderBracelessIfElseBodyAbstains() {
+    // CodeRabbit round 2 (unresolved thread on Major 5): a braceless
+    // if/else body's write sits beyond the first body statement, so the
+    // body extent is unprovable — the binding must abstain.
+    String source = """
+        import java.util.ServiceLoader;
+        class Bridge {
+          void audit(Provider other) {
+            for (Provider p = ServiceLoader.load(Provider.class).findFirst().orElseThrow();
+                 ready(); p.record())
+              if (condition()) tick();
+              else p = other;
+          }
+          boolean ready() { return false; }
+          boolean condition() { return true; }
+          void tick() { }
+        }
+        """;
+    ServiceLoaderCallSite site = siteAt(source, "ServiceLoader.load(Provider.class)");
+    assertFalse(ServiceLoaderDerivedChain.invokeIsBoundThroughLocal(
+        source, site, "record", 5, "p"));
+  }
+
+  @Test
   void d28GenericTypeSpellingCorrelates() {
     String source = """
         import java.util.List;
