@@ -356,3 +356,13 @@ shared package-visibly.
 
 Floor raised to 1097 (+2 cells). Gates green: adapter-test 1097,
 java-lint PASS, evidence-validate green.
+
+## Rebase onto main after PR #111 (issue #110) landed — MERGE_109
+
+The branches are file-disjoint except the Makefile test floor: issue
+#110 raised the floor 1065 → 1080; this branch raised it 1065 → 1097.
+The merged floor is the union, 1080 + 32 = **1112** (989 default +
+1 large + 122 sootup). Issue #110's `AdvisoryFactMentions` join arms
+do not interact with the advisory javac index surfaces. Gates green
+on the merge: adapter-test 1112, java-lint PASS, evidence-validate
+green.
