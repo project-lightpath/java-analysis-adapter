@@ -1,10 +1,9 @@
 package com.projectlightpath.analysis.java;
 
-import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.nio.file.Path;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -160,39 +159,27 @@ public final class AdvisoryJavacMemberLookup {
   }
 
   /**
-   * The declaring file's walked entry, matched by REAL-path identity
-   * (with the lexical fallback): the units ARE the walked files, so
-   * the match is total by construction; the site's governing root,
-   * display path, and admission all come from the #71 walk — one site
-   * truth, no drift between the two advisory surfaces. The one
-   * divergence edge (REVIEW_109_IMPL_2 finding 6): a file DELETED
-   * between the walk and this resolve falls back to its lexical
-   * spelling on both sides, which misses only when the walked
-   * spelling contained a symlink component — that state throws here
-   * (fail-visible) rather than silently dropping the declaration.
+   * The declaring file's walked entry: the site mapping was captured
+   * AT BUILD TIME keyed by the declaration file's absolute-normalized
+   * path (CodeRabbit CR-E on PR #115) — the exact key
+   * {@code TypeInfo.file} carries — so the lookup performs a plain map
+   * get with no identity recomputation, and the site's governing
+   * root, display path, and admission all come from the #71 walk (one
+   * site truth, no drift between the two advisory surfaces). Total by
+   * construction; a miss throws fail-visible (repository-relative,
+   * never an absolute host path) rather than silently dropping the
+   * declaration.
    */
   private static AdvisoryDeclaredRootWalk.WalkedFile siteOf(
       AdvisoryJavacIndex built, AnalysisContext context, Path file) {
-    AdvisoryDeclaredRootWalk.WalkedFile walked = built.sites().get(realIdentity(file));
+    AdvisoryDeclaredRootWalk.WalkedFile walked = built.sites().get(file);
     if (walked == null) {
-      // Total by construction; fail visible (never an absolute host
-      // path — REVIEW_109_IMPL_2 finding 3) rather than silently
-      // dropping a declaration.
       throw new IllegalStateException(
           "advisory declaration has no walked site: "
               + JavacSourceSymbolIndex.IndexRenderer.repositoryRelative(
                   context.repositoryRoot(), file));
     }
     return walked;
-  }
-
-  /** The real-path identity of one declaration file; lexical on failure. */
-  private static Path realIdentity(Path path) {
-    try {
-      return path.toRealPath();
-    } catch (IOException error) {
-      return path.toAbsolutePath().normalize();
-    }
   }
 
   /** One advisory member resolution: every declaration, never collapsed. */

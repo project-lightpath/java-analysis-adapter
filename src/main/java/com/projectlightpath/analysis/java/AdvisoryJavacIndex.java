@@ -182,11 +182,36 @@ final class AdvisoryJavacIndex {
         .map(file -> file.source().path().toAbsolutePath().normalize())
         .sorted(Comparator.comparing(Path::toString))
         .toList();
+    // CodeRabbit CR-E on PR #115: the site mapping is captured AT BUILD
+    // TIME, keyed by the declaration file's absolute-normalized path —
+    // the exact key the extracted TypeInfo.file carries — so the lookup
+    // never recomputes a real-path identity at resolve time (the
+    // deletion-between-walk-and-resolve divergence is structurally gone).
+    Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> sitesByFile =
+        declarationSites(files);
     if (units.isEmpty()) {
       diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row("missing_source",
           "no declared-root compilation units were discovered for the advisory index",
           "", 0, 0));
-      return empty(diagnostics, walk);
+      return empty(diagnostics, sitesByFile);
+    }
+    // CodeRabbit CR-B on PR #115: the walk's omissions are advisory-local
+    // too — a consumer of THIS lookup must not have to consult
+    // AdvisoryTypeLookup to learn that a declared root was missing or a
+    // declared-root file was unparsable (AGENTS: incomplete scans must be
+    // visible at the surface that skips them). The spellings are the
+    // walk's root-relative ones — never absolute. Neither code is in
+    // FAILURE_CODES: a labeled omission is a degradation, not a failure.
+    for (String missing : walk.missingDeclaredRoots()) {
+      diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
+          "missing_source_root",
+          "declared root is unavailable: " + missing, missing, 0, 0));
+    }
+    for (String unparsed : walk.unparsedDeclaredFiles()) {
+      diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
+          "advisory_unparsed_unit",
+          "declared-root file the read layer could not parse; it is not an "
+              + "advisory-javac unit: " + unparsed, unparsed, 0, 0));
     }
     AdvisoryJavacPartitioner.diagnoseClasspath(context, diagnostics);
     int release = AdvisoryJavacPartitioner.clampedRelease(context, diagnostics);
@@ -195,16 +220,27 @@ final class AdvisoryJavacIndex {
       diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row("javac_unavailable",
           "javac is not available; the advisory source-symbol index cannot be built",
           "", 0, 0));
-      return empty(diagnostics, walk);
+      return empty(diagnostics, sitesByFile);
     }
-    return compileAll(context, compiler, walk, units, release, diagnostics);
+    return compileAll(context, compiler, walk, units, release, diagnostics,
+        sitesByFile);
+  }
+
+  /** The walked entries keyed by the declaration-file path the extraction carries. */
+  private static Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> declarationSites(
+      Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> files) {
+    Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> sites = new LinkedHashMap<>();
+    for (AdvisoryDeclaredRootWalk.WalkedFile file : files.values()) {
+      sites.put(file.source().path().toAbsolutePath().normalize(), file);
+    }
+    return sites;
   }
 
   private static AdvisoryJavacIndex empty(
       List<JavacSourceSymbolIndex.IndexDiagnostic> diagnostics,
-      AdvisoryDeclaredRootWalk walk) {
+      Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> sitesByFile) {
     return new AdvisoryJavacIndex(List.of(), Map.of(), Map.of(), Map.of(),
-        List.copyOf(diagnostics), walk.filesByIdentity());
+        List.copyOf(diagnostics), sitesByFile);
   }
 
   /** The mutable state one group's compilation accumulates into. */
@@ -229,7 +265,8 @@ final class AdvisoryJavacIndex {
       AdvisoryDeclaredRootWalk walk,
       List<Path> units,
       int release,
-      List<JavacSourceSymbolIndex.IndexDiagnostic> diagnostics) {
+      List<JavacSourceSymbolIndex.IndexDiagnostic> diagnostics,
+      Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> sitesByFile) {
     AdvisoryJavacPartitioner.PrePass prePass =
         AdvisoryJavacPartitioner.prePass(compiler, units, diagnostics);
     AdvisoryJavacPartitioner.Partition partition =
@@ -259,17 +296,18 @@ final class AdvisoryJavacIndex {
       }
     } catch (IOException | RuntimeException error) {
       diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row("index_build_error",
-          scrub("the advisory source-symbol index could not be built: "
+          AdvisoryDiagnosticScrubber.scrub("the advisory source-symbol index could not be built: "
               + error.getClass().getSimpleName()
               + (error.getMessage() == null ? "" : ": " + error.getMessage()),
-              context.repositoryRoot()),
+              context),
           "", 0, 0));
-      return empty(diagnostics, walk);
+      return empty(diagnostics, sitesByFile);
     } catch (StackOverflowError error) {
       diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row("index_build_error",
-          "javac exhausted its parser stack while building the advisory index",
+          AdvisoryDiagnosticScrubber.scrub("javac exhausted its parser stack while building the advisory index",
+              context),
           "", 0, 0));
-      return empty(diagnostics, walk);
+      return empty(diagnostics, sitesByFile);
     } finally {
       if (parent != null) {
         deleteTree(parent);
@@ -278,10 +316,10 @@ final class AdvisoryJavacIndex {
     if (run.extracted().isEmpty()) {
       diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row("index_build_error",
           "no declarations could be extracted from the declared roots", "", 0, 0));
-      return empty(diagnostics, walk);
+      return empty(diagnostics, sitesByFile);
     }
     return AdvisoryJavacAssembly.assemble(
-        run.extracted(), diagnostics, run.errorCodesByFile(), walk);
+        run.extracted(), diagnostics, run.errorCodesByFile(), sitesByFile);
   }
 
   /**
@@ -330,11 +368,11 @@ final class AdvisoryJavacIndex {
       if (JavacSourceSymbolIndex.IndexRenderer.hasUnmappableSource(captured)) {
         run.diagnostics().add(JavacSourceSymbolIndex.IndexRenderer.row(
             "advisory_group_failed",
-            scrub("group of " + group.size() + " unit(s) starting "
+            AdvisoryDiagnosticScrubber.scrub("group of " + group.size() + " unit(s) starting "
                 + firstName(group) + " was skipped: javac reported an error in a "
                 + "classpath entry the index cannot attribute: "
                 + JavacSourceSymbolIndex.IndexRenderer.firstUnmappableName(captured),
-                run.context().repositoryRoot()),
+                run.context()),
             "", 0, 0));
         return;
       }
@@ -351,22 +389,35 @@ final class AdvisoryJavacIndex {
           extractor.rawTypesByFile().values().stream().flatMap(List::stream).toList());
       AdvisoryJavacMemberLookup.ADVISORY_COMPILATIONS.incrementAndGet();
       if (generate) {
+        // CodeRabbit CR-C on PR #115: generation can emit its own errors
+        // (class-file writing) AFTER the pre-generation snapshot; only
+        // the NEWLY emitted rows are recorded — the earlier snapshot is
+        // never duplicated.
         task.generate();
+        List<Diagnostic<? extends JavaFileObject>> all =
+            List.copyOf(collector.getDiagnostics());
+        if (all.size() > captured.size()) {
+          List<Diagnostic<? extends JavaFileObject>> emitted =
+              all.subList(captured.size(), all.size());
+          recordGroupDiagnostics(run, group, emitted);
+          JavacSourceSymbolIndex.IndexRenderer.recordErrorCodesByFile(
+              emitted, run.errorCodesByFile(), new LinkedHashMap<>());
+        }
       }
     } catch (IOException | RuntimeException error) {
       run.diagnostics().add(JavacSourceSymbolIndex.IndexRenderer.row(
           "advisory_group_failed",
-          scrub("group of " + group.size() + " unit(s) starting " + firstName(group)
+          AdvisoryDiagnosticScrubber.scrub("group of " + group.size() + " unit(s) starting " + firstName(group)
               + " failed and was skipped: " + error.getClass().getSimpleName()
               + (error.getMessage() == null ? "" : ": " + error.getMessage()),
-              run.context().repositoryRoot()),
+              run.context()),
           "", 0, 0));
     } catch (StackOverflowError error) {
       run.diagnostics().add(JavacSourceSymbolIndex.IndexRenderer.row(
           "advisory_group_failed",
-          scrub("group of " + group.size() + " unit(s) starting " + firstName(group)
+          AdvisoryDiagnosticScrubber.scrub("group of " + group.size() + " unit(s) starting " + firstName(group)
               + " was skipped: javac exhausted its parser stack",
-              run.context().repositoryRoot()),
+              run.context()),
           "", 0, 0));
     }
   }
@@ -381,82 +432,16 @@ final class AdvisoryJavacIndex {
       GroupRun run, List<Path> group,
       List<Diagnostic<? extends JavaFileObject>> captured) {
     List<JavacSourceSymbolIndex.IndexDiagnostic> scrubbed =
-        new ScrubbingDiagnostics(run.context().repositoryRoot());
+        new AdvisoryDiagnosticScrubber.ScrubbingList(run.context());
     JavacSourceSymbolIndex.IndexRenderer.addCompilerDiagnostics(
         run.context(), run.context().declaredRootsBySpecificity(),
         Set.copyOf(group), captured, scrubbed);
     run.diagnostics().addAll(scrubbed);
   }
 
-  /**
-   * Scrubs absolute host paths out of one message string: the
-   * repository root rewrites to {@code <repo>} (the temp-dir rule is
-   * inherited from {@code sanitizeMessage}). Used for EVERY advisory
-   * row whose message embeds runtime text — compiler messages AND
-   * exception messages (REVIEW_109_IMPL_1 finding 2: the exception
-   * path bypassed the scrub).
-   */
-  private static String scrub(String message, Path repositoryRoot) {
-    if (message == null) {
-      return "";
-    }
-    String root = repositoryRoot == null ? ""
-        : repositoryRoot.toAbsolutePath().normalize().toString();
-    if (root.isEmpty()) {
-      return message;
-    }
-    return message.replace(root, "<repo>");
-  }
-
   // ------------------------------------------------------------------
   // helpers
   // ------------------------------------------------------------------
-
-  /**
-   * Diagnostic sink that scrubs the REPOSITORY ROOT out of javac
-   * message strings before a row is recorded (issue #109: advisory
-   * messages about classpath entries embed absolute host paths; the
-   * temp-dir scrub is inherited from {@code sanitizeMessage}, this
-   * covers a repository outside the temp tree), and remaps javac's
-   * source-less global errors to the advisory per-group degradation
-   * code: a group-scoped compiler error is a DEGRADATION of that
-   * group, not a whole-build failure (REVIEW_109_IMPL_1 finding 1).
-   */
-  private static final class ScrubbingDiagnostics
-      extends ArrayList<JavacSourceSymbolIndex.IndexDiagnostic> {
-    private final Path repositoryRoot;
-
-    ScrubbingDiagnostics(Path repositoryRoot) {
-      this.repositoryRoot = repositoryRoot;
-    }
-
-    @Override
-    public boolean add(JavacSourceSymbolIndex.IndexDiagnostic row) {
-      String code = "javac_global_error".equals(row.code())
-          ? "advisory_group_failed" : row.code();
-      String message = "javac_global_error".equals(row.code())
-          ? "[javac global error] " + scrub(row.message(), repositoryRoot)
-          : scrub(row.message(), repositoryRoot);
-      return super.add(new JavacSourceSymbolIndex.IndexDiagnostic(
-          code, message, row.path(), row.line(), row.column()));
-    }
-
-    /**
-     * Bulk adds route through {@link #add} so the scrub and the
-     * global-error remap cannot be bypassed by a future caller
-     * (REVIEW_109_IMPL_2 finding 4 — the single-ingress invariant,
-     * enforced instead of asserted).
-     */
-    @Override
-    public boolean addAll(
-        java.util.Collection<? extends JavacSourceSymbolIndex.IndexDiagnostic> rows) {
-      boolean changed = false;
-      for (JavacSourceSymbolIndex.IndexDiagnostic row : rows) {
-        changed |= add(row);
-      }
-      return changed;
-    }
-  }
 
   /**
    * Best-effort recursive delete of the advisory build's temp tree

@@ -1002,7 +1002,13 @@ final class JavacSourceSymbolIndex {
             .anyMatch(variable -> isError(variable.asType())
                 || isError(types.erasure(variable.asType())));
       }
-      return false;
+      // Fields erasure check (CodeRabbit on PR #115): a type-variable
+      // field mirror is not ERROR-kind, but its ERASURE is the erasure
+      // of the leftmost bound (JLS 4.6) — an unresolved bound would
+      // otherwise render its spelling as a verified canonical shape.
+      // The advisory javac path surfaces excluded-root fields, making
+      // this reachable; the check mirrors the executable branch.
+      return isError(types.erasure(element.asType()));
     }
 
     private static String declarationKind(TypeElement element) {

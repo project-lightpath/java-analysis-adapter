@@ -160,3 +160,44 @@ Eight findings, all addressed (commit follows EVIDENCE_109):
    mirroring the default index's cache pattern.
 8. Failure-row messages include the exception class and never render
    a bare `null`; the lookup's benign lazy-field race documented.
+
+## CodeRabbit full review (PR #115) — CODERABBIT_115_1
+
+Five findings (4 inline + 1 outside-diff), all addressed red-first
+(cells M23/M24 + the M12 extension were RED before the fixes):
+
+1. **Field-erasure gap (outside diff, Minor, Functional Correctness)**:
+   a type-VARIABLE field mirror is not ERROR-kind, so
+   `memberHasErrorType` returned `false` while the shape renderer
+   erases to the (possibly unresolved) leftmost bound (JLS 4.6) —
+   `class Box<T extends missing.Thing> { T value; }` surfaced a field
+   with `errorType=false` and an unresolved shape. Fixed in the SHARED
+   extractor (the executable branch already checked erasure): the
+   field branch now checks `types.erasure`. Safe direction for the
+   default index too (more abstention, never less); the full suite
+   stayed green. Cell M23 pins both directions
+   (`T extends missing.Thing` flagged; `T extends Number` unflagged).
+2. **Walk omissions not advisory-local (CR-B)**: `missing_source_root`
+   and `advisory_unparsed_unit` rows now ride the advisory build's own
+   diagnostics (AGENTS: the surface that skips an input must show the
+   skip). Neither code is in `FAILURE_CODES` — labeled omissions, not
+   failures. M12 extended + cell M24.
+3. **Post-`generate()` diagnostics lost (CR-C)**: generation can emit
+   its own errors after the pre-generation snapshot; the newly emitted
+   rows (and their per-file error codes) are now recorded without
+   duplicating the earlier snapshot.
+4. **Scrub coverage (CR-D)**: the scrub now rewrites every configured
+   classpath entry and the application-classes directory to
+   `<classpath-entry>` and every declared source root to its RELATIVE
+   declared spelling (longest-path-first), beyond the repository-root
+   `<repo>` rule — for compiler AND exception messages. The machinery
+   moved to `AdvisoryDiagnosticScrubber` (PMD GodClass boundary;
+   behavior identical).
+5. **Site mapping recomputed at resolve time (CR-E)**: the
+   declaration→site map is captured AT BUILD TIME keyed by the
+   declaration file's absolute-normalized path (the exact key
+   `TypeInfo.file` carries); the lookup does a plain map get — the
+   deletion-between-walk-and-resolve divergence is structurally gone.
+
+Floor raised to 1090 (+2 cells). Gates green: adapter-test 1090,
+java-lint PASS, evidence-validate green.

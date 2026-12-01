@@ -28,7 +28,7 @@ final class AdvisoryJavacAssembly {
       List<JavacSourceSymbolIndex.TypeInfo> extracted,
       List<JavacSourceSymbolIndex.IndexDiagnostic> diagnostics,
       Map<Path, List<String>> errorCodesByFile,
-      AdvisoryDeclaredRootWalk walk) {
+      Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> sitesByFile) {
     Map<String, List<JavacSourceSymbolIndex.TypeInfo>> byBinary = new LinkedHashMap<>();
     for (JavacSourceSymbolIndex.TypeInfo entry : extracted) {
       byBinary.computeIfAbsent(entry.binaryName(), ignored -> new ArrayList<>())
@@ -60,7 +60,7 @@ final class AdvisoryJavacAssembly {
     return new AdvisoryJavacIndex(List.copyOf(declarations),
         copyOfLists(byCanonical), copyOfLists(byBinaryFlagged),
         copyOfCodeLists(errorCodesByFile), List.copyOf(diagnostics),
-        walk.filesByIdentity());
+        sitesByFile);
   }
 
   /**

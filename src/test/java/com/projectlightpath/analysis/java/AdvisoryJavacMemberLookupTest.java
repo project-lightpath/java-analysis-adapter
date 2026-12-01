@@ -455,6 +455,88 @@ class AdvisoryJavacMemberLookupTest {
     assertTrue(AdvisoryTypeLookup.of(context).missingDeclaredRoots()
         .stream().anyMatch(path -> path.contains("src/absent/java")),
         "the missing root is visible through the shared walk");
+    // CODERABBIT_115 CR-B: the omission is ALSO advisory-local — the
+    // member lookup's own diagnostics carry it.
+    assertTrue(lookup.buildDiagnostics().stream()
+            .anyMatch(line -> line.contains("missing_source_root")
+                && line.contains("src/absent/java")),
+        "the missing root is visible in buildDiagnostics: "
+            + lookup.buildDiagnostics());
+  }
+
+  /**
+   * M24 (CODERABBIT_115 CR-B): a declared-root file the read layer
+   * cannot parse is not an advisory-javac unit — the omission is
+   * visible in the advisory build's own diagnostics, never silent.
+   */
+  @Test
+  void unparsedDeclaredFileIsVisibleInAdvisoryDiagnostics() throws IOException {
+    Path root = temp.resolve("m24");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    write(testRoot, "demo/NotJava.java", "this is not java source at all");
+    AnalysisContext context = baseBuilder("m24", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .build();
+
+    AdvisoryJavacMemberLookup lookup = AdvisoryJavacMemberLookup.of(context);
+
+    assertTrue(lookup.resolve("demo.App").isPresent(),
+        "the parsed unit still resolves");
+    assertTrue(lookup.buildDiagnostics().stream()
+            .anyMatch(line -> line.contains("advisory_unparsed_unit")
+                && line.contains("NotJava.java")),
+        "the unparsed unit is visible in buildDiagnostics: "
+            + lookup.buildDiagnostics());
+    assertFalse(lookup.buildFailed(),
+        "an unparsed unit is a labeled omission, not a build failure");
+  }
+
+  /**
+   * M23 (CODERABBIT_115, outside-diff Minor): a field whose type
+   * variable erases to an UNRESOLVED bound carries
+   * {@code errorType=true} — the erased shape must not surface as a
+   * verified canonical spelling. A VALID bound ({@code T extends
+   * Number}) stays unflagged.
+   */
+  @Test
+  void typeVariableFieldWithUnresolvedBoundIsFlagged() throws IOException {
+    Path root = temp.resolve("m23");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    write(testRoot, "demo/Box.java", """
+        package demo;
+        public class Box<T extends missing.Thing> {
+          public T unresolved;
+          public String fine;
+        }
+        """);
+    write(testRoot, "demo/Ok.java", """
+        package demo;
+        public class Ok<T extends Number> {
+          public T bounded;
+        }
+        """);
+    AnalysisContext context = baseBuilder("m23", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .build();
+
+    AdvisoryJavacMemberLookup lookup = AdvisoryJavacMemberLookup.of(context);
+
+    AdvisoryJavacMemberLookup.AdvisoryMember unresolved =
+        member(lookup.resolve("demo.Box").orElseThrow().declarations().get(0),
+            "unresolved");
+    assertTrue(unresolved.errorType(),
+        "the unresolved type-variable bound is flagged");
+    assertFalse(member(lookup.resolve("demo.Box").orElseThrow()
+            .declarations().get(0), "fine").errorType());
+    AdvisoryJavacMemberLookup.AdvisoryMember bounded =
+        member(lookup.resolve("demo.Ok").orElseThrow().declarations().get(0),
+            "bounded");
+    assertFalse(bounded.errorType(),
+        "a valid bound (T extends Number) erases cleanly and stays unflagged");
   }
 
   /** M13: a secondary top-level type resolves (beyond the read layer). */
