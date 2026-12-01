@@ -251,9 +251,14 @@ class AdvisoryJavacMemberLookupTest {
     Path testRoot = root.resolve("src/test/java");
     write(sourceRoot, "demo/Util.java",
         "package demo; public class Util { public long v; }");
-    write(testRoot, "demo/UsesUtil.java", """
+    // The duplicate Client forces the cross-group split; the test
+    // declaration's Util reference must resolve through the CHAINED
+    // classpath (group 0's generated output), not intra-group.
+    write(sourceRoot, "demo/Client.java",
+        "package demo; public class Client { public int prodOnly; }");
+    write(testRoot, "demo/Client.java", """
         package demo;
-        public class UsesUtil {
+        public class Client {
           public demo.Util wrap(demo.Util input) { return input; }
         }
         """);
@@ -262,12 +267,19 @@ class AdvisoryJavacMemberLookupTest {
         .build();
 
     Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> answer =
-        AdvisoryJavacMemberLookup.of(context).resolve("demo.UsesUtil");
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.Client");
 
     assertTrue(answer.isPresent());
-    AdvisoryJavacMemberLookup.AdvisoryMember wrap =
-        member(answer.get().declarations().get(0), "wrap");
-    assertFalse(wrap.errorType());
+    assertEquals(2, answer.get().declarations().size());
+    AdvisoryJavacMemberLookup.AdvisoryMember wrap = answer.get().declarations()
+        .stream().filter(declaration -> declaration.site().scopeLabel()
+            .equals("test/included"))
+        .findFirst().orElseThrow()
+        .members().stream()
+        .filter(member -> member.name().equals("wrap"))
+        .findFirst().orElseThrow();
+    assertFalse(wrap.errorType(),
+        "the cross-group reference resolves through the chained classpath");
     assertEquals(List.of("demo.Util"), wrap.parameterTypes());
     assertEquals("demo.Util", wrap.returnType());
   }

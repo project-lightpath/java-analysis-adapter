@@ -1,0 +1,125 @@
+# RESOLUTION-109 — Advisory lookup: javac-precision variant for member-level answers in excluded roots
+
+Issue #109. Branch `issue-109-advisory-javac-precision` from origin/main @ 34f344b.
+Plan: `docs/plans/PLAN-109.md` (three adversarial review rounds closed pre-implementation).
+
+## The recorded decision (the issue's acceptance): BUILD
+
+Grounded in the consumer requirement the issue asks for: its own motivation names
+the consumer shape — "which members does the test-only class declare, with
+javac-verified shapes" — and the #71 resolution records member-precision-in-
+excluded-roots as the indexed follow-up candidate. The trigger's "re-triage when
+the demo consumer surfaces a real need" is satisfied by the issue author's
+direction to build now; the demo-wiring join itself stays follow-up work (the
+parallel #108 CLI surface and #110 fact-mention join own their surfaces).
+
+## What changed
+
+- **`AdvisoryJavacIndex`** (new, package-private): the second, separately-cached
+  compilation over ALL declared roots. Own `WeakHashMap` cache, own
+  `ADVISORY_COMPILATIONS` counter — never sharing maps, units, or instances with
+  the default promotion-serving `JavacSourceSymbolIndex` (#68 stays structural:
+  no code path, no flag, no join can promote an excluded-root type through
+  either index from the other). Unit set = the #71
+  `AdvisoryDeclaredRootWalk`'s walked files (one site truth; the walk gained a
+  behavior-identical package-private `filesByIdentity()` accessor).
+- **`AdvisoryJavacPartitioner`** (new): the parse-only pre-pass (flat binary
+  names of every named declaration; anonymous skipped, locals over-approximated
+  by simple name — the safe direction) and the greedy conflict-free partition
+  (`MAX_GROUPS=8` cap with a visible `advisory_group_cap` degradation;
+  pre-pass failures isolated into a trailing group with
+  `advisory_preparse_unresolved`, with a per-unit fallback when the whole-set
+  parse fails).
+- **`AdvisoryJavacAssembly`** (new): post-merge duplicate flagging (in place,
+  stable order — the never-collapse contract) and the lookup maps.
+- **`AdvisoryJavacMemberLookup`** (new, public): `resolve` (canonical or binary
+  spelling; nested types as their own declarations; TOP_LEVEL/MEMBER surface
+  only), `buildFailed`, `buildDiagnostics` (sanitized: the inherited temp-dir
+  rule plus a repository-root `<repo>` rewrite). Answers are
+  `AdvisoryMemberAnswer`/`AdvisoryTypeDeclaration`/`AdvisoryMember` records
+  reusing `AdvisoryTypeLookup`'s non-strippable `DeclarationSite`; no fact
+  constructor accepts them (the type-level non-conversion guarantee).
+- **`JavacSourceSymbolIndex`**: the nested `Extractor` drops `private`
+  (package-visible) and gains `rawTypesByFile()` — the advisory path extracts
+  RAW (no per-group flagging); the default `finish()` path is byte-identical.
+  The reviewed plan's physical hoist into a top-level `JavacIndexExtractor`
+  was reduced to this visibility seam — same named extract/finish boundary,
+  zero churn on the promotion-serving path; the PMD-forced extractions
+  (partitioner, assembly) landed as separate classes instead.
+- **Makefile**: test floor 1065 → 1088 (23 new cells in
+  `AdvisoryJavacMemberLookupTest`).
+
+## The two load-bearing spikes (recorded in PLAN-109)
+
+1. One-task compilation POISONS duplicate FQCN declarations (the second
+   declaration turns ERROR-kind with no members) — the never-collapse contract
+   is impossible in one task.
+2. Group partition + `generate()` on earlier groups + chained classpath
+   preserves BOTH declarations with full member shapes; cross-group references
+   resolve; missing dependencies surface as ERROR-kind member types (labeled).
+
+## Evidence (EVIDENCE_109)
+
+- Gates: `make adapter-test` green at 1088 executions (floor raised);
+  `make java-lint` PASS (zero findings outside the reviewed baseline; the
+  GodClass/parameter-list/generic-catch/empty-catch/CPD findings from the first
+  lint run were closed by the partitioner/assembly extractions, a `GroupRun`
+  parameter record, inventoried `@SuppressWarnings`, a best-effort-delete
+  return, and a plain-loop re-expression of the duplicate row);
+  `make evidence-validate` green.
+- TDD: RED_109 (21 failing cells, M9/M10 green-by-stub) → GREEN_109
+  (the minimal implementation, 23/23 green, `make java-lint` failing
+  with the 7 findings the new code opened) → REFACTOR_109 (under the
+  same green matrix: the PMD-forced extractions — partitioner,
+  assembly, the `GroupRun` parameter record, inventoried catch
+  annotations, the best-effort delete, and the plain-loop duplicate
+  row — behavior identical, lint PASS) → EVIDENCE_109 (this commit).
+  History note: the branch was rewritten to make the triple explicit;
+  the original GREEN commit had fused the refactor and mis-scoped the
+  M21 test expectation into EVIDENCE — both corrected in the rewrite,
+  with the final tree unchanged.
+- Mutation checks (each reverted after the run):
+  - advisory units routed through `includesSourceFile` → M1 FAILS;
+  - partition dropped (one task) → M4 FAILS (spike-1 poisoning);
+  - resolve collapsed to one declaration → M4/M16 FAIL;
+  - post-merge duplicate flagging dropped → M4 FAILS;
+  - partition key on top-level canonical names only → M3b FAILS;
+  - chained classpath dropped → M5 FAILS (after the fixture fix below);
+  - `MAX_GROUPS` unbounded → M19 FAILS;
+  - member `errorType` flag dropped → M6 FAILS;
+  - advisory path incrementing the default `COMPILATIONS` → M8 FAILS;
+  - site label stripped to null → M1 errors in the compact constructor;
+  - pre-pass failures assigned to group 0 instead of the tail → M20 FAILS.
+- Vacuous mutations (documented honestly):
+  - sourcepath pointed at the repository root leaves M4 green (a group's own
+    units shadow the sourcepath); the empty-sourcepath rule is defensive
+    determinism — it keeps the chained classpath the single cross-group
+    resolution channel — not behavior-load-bearing on this matrix;
+  - collapsing only the binary lookup arm leaves M4 green (the canonical map
+    still carries both duplicates) — the collapse mutation was re-run against
+    the answer itself.
+- Matrix refinement found BY a mutation (red-first fix): the original M5
+  fixture had no duplicate FQCN, so both files landed in one group and the
+  drop-chain mutation stayed green — the cell was rewritten to combine the
+  duplicate-driven split with the cross-group reference (PLAN-109 amended).
+- A GREEN bug caught by M3b: the lookup maps were keyed by the unflagged
+  originals while the declarations list holds flagged copies — records compare
+  by value, so binary-spelling queries silently dropped duplicate hits. Fixed
+  by keying the maps with the flagged instances.
+- M21's member-order expectation was corrected during GREEN (constructors are
+  members in the default index's model, named after the owner) — a fix to the
+  RED cell written in this change, not an edit to a pre-existing test.
+
+## Residuals (documented, follow-up candidates)
+
+- A cross-group reference to a DUPLICATED FQCN binds to the earliest group's
+  classpath class; the referencing member carries no duplicate-state label.
+- `module-info.java`/`package-info.java` are not advisory units (the walk
+  excludes them); package annotations are out of the v1 surface.
+- LOCAL/ANONYMOUS declarations do not resolve as their own declarations.
+- Files the read layer cannot parse are not advisory-javac units.
+- No separate test classpath: test-only dependencies resolve through the
+  production classpath or surface as `errorType`.
+- Member annotations and source positions are not exposed in the v1 record.
+- Demo-consumer wiring, CLI exposure (#108), and the fact-mention join (#110)
+  are parallel/follow-up surfaces.
