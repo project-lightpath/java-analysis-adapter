@@ -274,3 +274,20 @@ testable — cells M27/M28 and the M4/M17 extensions were RED first):
 `recompileUnresolved`/`removeErrorCodes` (PMD CognitiveComplexity
 boundary; behavior identical). Floor raised to 1094 (+2 cells). Gates
 green: adapter-test 1094, java-lint PASS, evidence-validate green.
+
+## CodeRabbit full review, round 4 (PR #115) — CODERABBIT_115_4
+
+One finding, addressed red-first (the M25 extension was RED first):
+
+- **Stale first-pass rows after a successful recompilation (Minor)**:
+  the first attempt's `cannot find symbol` rows stayed in
+  `buildDiagnostics` against declarations the recompilation resolved.
+  Each compilation attempt now tracks exactly the rows it added
+  (`GroupAttempt`), and a SUCCESSFUL recompilation removes the first
+  attempt's rows for that group (the resolved state is the reported
+  state); a failed recompilation keeps them (M25 extended: the
+  resolved declaration carries no stale error codes and no stale
+  "cannot find symbol" rows remain).
+
+Gates green: adapter-test 1094, java-lint PASS, evidence-validate
+green.

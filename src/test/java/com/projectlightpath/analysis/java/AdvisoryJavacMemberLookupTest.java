@@ -977,6 +977,16 @@ class AdvisoryJavacMemberLookupTest {
         "the forward reference resolves through the recompilation round: "
             + extra);
     assertEquals("demo.Extra", extra.returnType());
+    assertEquals(List.of(), answer.get().declarations().get(0).javacErrorCodes(),
+        "the resolved declaration carries no stale first-pass error codes");
+    // CodeRabbit round 4 on PR #115: a SUCCESSFUL recompilation
+    // supersedes the first-pass error rows — no stale "cannot find
+    // symbol" diagnostics reported against resolved declarations.
+    List<String> diagnostics =
+        AdvisoryJavacMemberLookup.of(context).buildDiagnostics();
+    assertTrue(diagnostics.stream().noneMatch(line ->
+            line.contains("cannot find symbol")),
+        "the superseded first-pass error rows are removed: " + diagnostics);
     // The displaced duplicate still resolves with its own shape.
     Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> client =
         AdvisoryJavacMemberLookup.of(context).resolve("demo.Client");
