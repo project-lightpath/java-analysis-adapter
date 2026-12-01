@@ -7,8 +7,11 @@ Branch `issues-118-120-closeout-batch`, base origin/main @ 2634cb9
 ## Preflight facts (verified on this checkout)
 
 - `ManualAnalysisMain.options` accepts `attestation-output` as a known
-  flag; `run` reads it only inside the `if (attestationPath != null)`
-  branch → an orphan value never fails validation (issue #118 defect).
+  flag; `run` reads it only inside the
+  `if (attestationPath != null && !attestationPath.isBlank())` branch
+  (`isBlank()` is defensive dead code post-trim — `options()` trims
+  values and rejects empty ones) → an orphan value never fails
+  validation (issue #118 defect).
 - Makefile `manual-analysis`: the ATTESTATION pairing guard sits AFTER
   the two Maven build lines and its `exit 2` runs in a `( … )` subshell
   inside the `if` body, so it does not abort the recipe (issue #119
@@ -45,35 +48,59 @@ Branch `issues-118-120-closeout-batch`, base origin/main @ 2634cb9
   half-set directions, not just `ATTESTATION` without
   `ATTESTATION_OUTPUT`. Guard message covers both:
   `ATTESTATION and ATTESTATION_OUTPUT must be passed together`.
-- **D3 (#119)**: move the pairing guard to its own recipe line BEFORE
-  the Maven build lines (next to CONTEXT/OUTPUT), in non-subshell
-  `|| { echo … >&2; exit 2; }` form. Each make recipe line is its own
-  shell, so the group's `exit 2` fails the line and aborts the recipe
-  → fast, clear failure with no wasted build. The in-recipe guard
-  after the build is removed (superseded).
+- **D3 (#119)**: move the pairing guard BEFORE the Maven build lines
+  (next to CONTEXT/OUTPUT), as two standalone `@`-prefixed recipe
+  lines in non-subshell `|| { echo … >&2; exit 2; }` form, mirroring
+  the CONTEXT/OUTPUT style. Exact lines:
+  ```make
+  @test -z "$(ATTESTATION)" || test -n "$(ATTESTATION_OUTPUT)" || { echo 'ATTESTATION and ATTESTATION_OUTPUT must be passed together' >&2; exit 2; }
+  @test -z "$(ATTESTATION_OUTPUT)" || test -n "$(ATTESTATION)" || { echo 'ATTESTATION and ATTESTATION_OUTPUT must be passed together' >&2; exit 2; }
+  ```
+  Semantics: each line is its own shell; a non-zero exit fails the
+  line and aborts make → fast, clear failure with no wasted build.
+  The BOTH-EMPTY case passes both lines (plain ATTESTATION-less runs
+  stay supported, user-guide:102-107). Make expansion inside the
+  double quotes is space-safe; `$`-containing values are mangled by
+  make expansion (pre-existing documented ADVISORY-class quirk,
+  unchanged residual — ATTESTATION paths are file paths, same as
+  CONTEXT/OUTPUT). The in-recipe guard after the build is removed
+  (superseded). Probe-verified per R4/R5/R6 — never verified by
+  inspection.
   **Behavior change / blast radius** (commit message will state it):
   previously the guard printed but the recipe continued to a
   two-message CLI failure after a full Maven build; now make aborts
-  immediately with the single guard message. No scan-global
-  diagnostics involved (Makefile-only); the AGENTS.md diagnostic
-  blast-radius rule is honored by documenting this recipe blast
-  radius in the commit message and RESOLUTION-118.
+  immediately with the single guard message, in both half-set
+  directions. No scan-global diagnostics involved (Makefile-only);
+  the AGENTS.md diagnostic blast-radius rule is honored by
+  documenting this recipe blast radius in the commit message and
+  RESOLUTION-118.
 - **D4 (#120)**: README "about 3 GB" → "about 1.5 GB of heap per slot"
   (matches Makefile `1536` MB/slot and its 2026-11 re-measurement
   comment). One-line doc change.
 - **D5 (user-guide accuracy)**: PR #117's guide text becomes stale:
   - Step 2 pairing paragraph ("paired in one direction only … orphan
-    silently ignored") → both directions now rejected (CLI exit 1 /
-    make exit 2).
-  - "When something goes wrong": the guard entry loses the
-    two-message subshell note (now fast-fail, pre-build); the CLI
-    rejection list gains the orphan pairing; the Reference flag gloss
-    "only read when `--attestation` is set" → "must be paired with
-    `--attestation`".
+    silently ignored") → both directions now rejected: make exits 2
+    with the guard message before any build; the direct CLI exits 1
+    with `manual Java analysis failed: argument
+    --attestation-output requires --attestation` for the orphan
+    direction.
+  - "When something goes wrong": the make-guard bullet is rewritten
+    in full — new message text (`ATTESTATION and ATTESTATION_OUTPUT
+    must be passed together`), both half-set directions, and it now
+    fires pre-build like CONTEXT/OUTPUT (no Maven output, no
+    follow-on CLI message). New bullet text:
+    "`ATTESTATION and ATTESTATION_OUTPUT must be passed together` —
+    make pairing guard, before any build runs, in either half-set
+    direction (either variable without the other)."
+  - The CLI rejection list (guide:256-261) gains the orphan pairing;
+    the Reference flag gloss "only read when `--attestation` is set"
+    → "must be paired with `--attestation`".
 - **D6 (test cells)**: RED cells in `ManualAnalysisMainTest`
   (equivalence matrix for the pairing, derived from the flag surface):
   1. orphan `--attestation-output` without `--attestation` → rejected
-     naming both flags (the #118 cell);
+     naming both flags: the test asserts the message contains
+     `--attestation-output` AND `requires --attestation` (the #118
+     cell);
   2. the accepted-pair cell `everyKnownOptionIsAccepted` (all four
      flags) must STAY green (existing cell, zero edits);
   3. `--attestation` without `--attestation-output` at the `options`
@@ -86,20 +113,29 @@ Branch `issues-118-120-closeout-batch`, base origin/main @ 2634cb9
 1. Baseline gates on main: `make adapter-test` (expect 1128),
    scratch-probe current orphan behavior both paths (receipts R1/R2).
 2. Commit RED_118: D6 cells 1 and 3 (cell 1 fails, cell 3 passes —
-   documented in the message as a guard against over-rejection).
+   documented in the message as a guard against over-rejection). The
+   full suite is expected-failing at RED, so the adapter-test gate is
+   exempt at this commit by TDD definition; java-lint still runs
+   (test code must lint clean).
 3. Commit GREEN_118: D1 fix in `options`. Probe R3: direct CLI orphan
    → exit 1 `manual Java analysis failed: argument
    --attestation-output requires --attestation`, no scan output.
-4. Commit Makefile change (D2+D3) and README change (D4) + user-guide
-   updates (D5). Probes:
+   **Gates immediately after GREEN_118** (AGENTS: gates after every
+   item): `make adapter-test` (expect 1130) + `make java-lint`.
+4. Commit GREEN_119: Makefile change (D2+D3, exact lines above).
+   Commit DOCS_118_120: README change (D4) + user-guide updates (D5)
+   — grep-able labels; the series RED/GREEN/EVIDENCE stays intact
+   and the non-TDD items carry their own labels with one-line
+   justifications (make recipe behavior change; doc corrections).
+   Probes after both commits:
    - R4: `ATTESTATION=m.json` only → make exit 2, ONLY the guard
      message on stderr, NO Maven output (fast-fail receipt);
    - R5: `ATTESTATION_OUTPUT=chain.json` only via make → make exit 2
      guard message (orphan now covered at make level too);
    - R6: full pair via make → still succeeds, chain written
      (regression receipt, cf. P8).
-5. Gates: `make adapter-test` (expect ≥1130, floor raise in EVIDENCE
-   commit), `make java-lint`, `make evidence-validate`.
+5. Full gates again on the batch head: `make adapter-test` (expect
+   ≥1130), `make java-lint`, `make evidence-validate`.
 6. Commit EVIDENCE_118: floor 1128→1130, gate + probe receipts, and
    `docs/resolutions/RESOLUTION-118.md` (batch receipts for
    #118/#119/#120).
