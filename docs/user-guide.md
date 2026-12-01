@@ -61,7 +61,13 @@ make manual-analysis CONTEXT=analysis-context.json OUTPUT=semantic-call-facts.js
 - `OUTPUT` — path for the `SemanticCallFacts` document (required).
 - `ATTESTATION=<manifest.json>` — attestation manifest to join onto the
   scan. Requires the companion `ATTESTATION_OUTPUT=<chain.json>`, which
-  receives the reverse-chain document.
+  receives the reverse-chain document. The pairing is checked in one
+  direction only: make rejects `ATTESTATION` without
+  `ATTESTATION_OUTPUT`. An orphan `ATTESTATION_OUTPUT` without
+  `ATTESTATION` is silently ignored by both make and a direct java
+  invocation — no chain document is written and the run still succeeds,
+  so check for the chain file (or the `attestation analysis passed`
+  stderr line) if you expected one.
 - `ADVISORY` — advisory type names (comma-joined FQCNs). Read from the
   shell **environment only** — see the `$` note below.
 
@@ -107,10 +113,7 @@ form with a non-empty value. It rejects loudly, before any scan runs:
   (`--advisory entries must not be empty: demo.A,,demo.B`).
 
 Advisory names validate **before** load/analyze/write: a bad `--advisory`
-value exits without writing any output file. Use the make entry point to
-get the pairing guard for `ATTESTATION`/`ATTESTATION_OUTPUT` — invoking
-the java class directly with `--attestation-output` but no
-`--attestation` silently ignores the orphan flag.
+value exits without writing any output file.
 
 ## Reading the output document
 
@@ -131,8 +134,9 @@ when `ADVISORY` was set.
   provider and framework facts remain distinguishable; framework facts
   never replace provider facts; unresolved dynamic behavior remains
   unresolved.
-- **diagnostics** — scan-global warnings. A non-empty list means
-  certainty was downgraded somewhere in the scan: read it before
+- **diagnostics** — scan-global warnings. A non-empty list blocks
+  `definite` promotion for the ServiceLoader descriptor scan (the blast
+  radius is the whole scan, not one archive or entry): read it before
   trusting `definite` facts.
 - **coverage** — fact counts, emitted vs. abstained, relationship types.
 - **limitations** — handoff limitations recorded from the context.

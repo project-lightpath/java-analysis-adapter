@@ -62,10 +62,12 @@ compiled with JDK 17, an `analysis-context.json` mirroring the
   failed: … (No such file or directory)`, make exit **2**, and the facts
   document was already on disk (attestation runs after the facts write —
   documented in the guide's failure-ordering note).
-- **P10** direct CLI `--attestation-output` without `--attestation` →
-  run SUCCEEDS, facts written, no chain document: the orphan flag is
-  silently ignored at the CLI level (the make pairing guard covers the
-  documented entry point). See F-1.
+- **P10** orphan attestation output: `ATTESTATION_OUTPUT=<chain.json>`
+  without `ATTESTATION`, via **make** (probe re-run for the CodeRabbit
+  round) → run SUCCEEDS (make exit 0), facts written, chain document
+  NOT written; direct CLI `--attestation-output` without
+  `--attestation` behaves the same. The orphan flag is silently ignored
+  on both paths. See F-1.
 
 ## Gates
 
@@ -79,11 +81,16 @@ compiled with JDK 17, an `analysis-context.json` mirroring the
 - `OUTPUT=-` (stdout convenience in SemanticCallFactsJsonWriter) is
   intentionally not documented in the guide: make always passes a file
   path. Omission decision, recorded here.
-- **F-1 (follow-up candidate, not filed as an issue)**: the CLI silently
-  ignores an orphan `--attestation-output`. The make guard covers the
-  documented entry point; direct java invocation bypasses it. Same
-  "silently skipped input" defect class as #97. No code change in this
-  docs-only issue (plan D8).
+- **F-1 (follow-up candidate, not filed as an issue)**: an orphan
+  `ATTESTATION_OUTPUT` (without `ATTESTATION`) is silently ignored by
+  BOTH the direct CLI (`--attestation-output` without `--attestation`)
+  and the make `manual-analysis` target (the recipe only reads
+  `ATTESTATION_OUTPUT` inside the `if [ -n "$(ATTESTATION)" ]` branch)
+  — probe-verified on both paths: run succeeds, no chain document
+  written. The make guard covers only the reverse direction
+  (`ATTESTATION` without `ATTESTATION_OUTPUT`). Same "silently skipped
+  input" defect class as #97. No code change in this docs-only issue
+  (plan D8).
 - **F-2 (follow-up candidate, not filed as an issue)**: the make
   `ATTESTATION_OUTPUT` guard's `exit 2` runs in a subshell and does not
   abort the recipe; the run is still failed loudly by the CLI's
@@ -102,4 +109,15 @@ compiled with JDK 17, an `analysis-context.json` mirroring the
   incomplete advisory shape, missing `schemaVersion` key, missing `go`
   prerequisite, probe-cell gaps, jq-normalization wording, D1 rationale,
   P4 path freshness. All repaired in `REVIEW_116_plan`.
-- Implementation review rounds: see commit history on the PR.
+- Implementation review rounds: 5 adversarial subagent rounds, findings
+  12 → 3 → 1 → 2 → 1 → 0 (CLEAN). All fixes are gloss-precision or
+  factual-accuracy edits in the guide.
+- CodeRabbit full review (PR #117): 3 actionable findings, all
+  reproduced before fixing (probe-first): (1) orphan
+  `ATTESTATION_OUTPUT` is ignored by make as well as the direct CLI —
+  guide pairing text and F-1/P10 corrected after a fresh make-level
+  probe; (2) diagnostics gloss — non-empty diagnostics block DEFINITE
+  promotion for the ServiceLoader scan (verified at
+  `ServiceLoaderDescriptorScanner.isUnique`, the
+  `scan.diagnostics().isEmpty()` conjunct), not "certainty was
+  downgraded"; (3) same orphan-pairing wording in the flag section.
