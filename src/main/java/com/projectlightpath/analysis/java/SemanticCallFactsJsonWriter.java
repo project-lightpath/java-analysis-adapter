@@ -21,20 +21,25 @@ public final class SemanticCallFactsJsonWriter {
 
   private SemanticCallFactsJsonWriter() {}
 
+  /**
+   * Writes the unchanged fact-set document (no advisory section) —
+   * the pre-#108 output, byte-identical.
+   */
   public static void write(SemanticCallFacts facts, Path output) throws IOException {
     write(facts, null, output);
   }
 
   /**
    * Issue #108: writes the document with the advisory answer section
-   * appended after {@code limitations} when one is given ({@code null}
-   * writes the unchanged document). RED-stage stub: the section is not
-   * rendered yet.
+   * appended after {@code limitations} when one is given; a
+   * {@code null} section writes the unchanged document, so the
+   * no-flag output stays byte-identical to the pre-#108 output.
    */
   public static void write(
       SemanticCallFacts facts, Map<String, Object> advisorySection, Path output)
       throws IOException {
-    String json = MAPPER.writeValueAsString(toDocument(facts)) + "\n";
+    String json = MAPPER.writeValueAsString(
+        toDocument(facts, advisorySection)) + "\n";
     if ("-".equals(output.toString())) {
       System.out.print(json);
       return;
@@ -46,7 +51,8 @@ public final class SemanticCallFactsJsonWriter {
     Files.writeString(output, json);
   }
 
-  private static Map<String, Object> toDocument(SemanticCallFacts facts) {
+  private static Map<String, Object> toDocument(
+      SemanticCallFacts facts, Map<String, Object> advisorySection) {
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("schemaVersion", "0.1.0");
     result.put("artifact", "SemanticCallFacts");
@@ -62,6 +68,11 @@ public final class SemanticCallFactsJsonWriter {
         .toList());
     result.put("coverage", coverage(facts));
     result.put("limitations", facts.runMetadata().handoff().limitations());
+    if (advisorySection != null) {
+      // #108: appended LAST, after limitations — the fact set,
+      // diagnostics, and the no-flag document are untouched.
+      result.put("advisory", advisorySection);
+    }
     return result;
   }
 

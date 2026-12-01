@@ -31,6 +31,11 @@ validator-test:
 manual-analysis:
 	@test -n "$(CONTEXT)" || (echo 'CONTEXT is required' >&2; exit 2)
 	@test -n "$(OUTPUT)" || (echo 'OUTPUT is required' >&2; exit 2)
+	# ADVISORY (#108) is read from the shell ENVIRONMENT only
+	# (ADVISORY='demo.Outer$Inner' make manual-analysis): make expands
+	# $(ADVISORY)/$${ADVISORY} recursively, which silently mangles
+	# $-containing names (probe-verified); the recipe's $$ADVISORY shell
+	# expansion passes them verbatim.
 	MAVEN_BIN="$${MAVEN_BIN:-$$(bash spike/scripts/bootstrap-maven.sh)}" && \
 	JAVA_BIN="$${JAVA_BIN:-$${JAVA:-$${JAVA_HOME:+$${JAVA_HOME}/bin/}java}}" && \
 	"$${MAVEN_BIN}" -B -ntp package -DskipTests -f pom.xml && \
@@ -40,7 +45,11 @@ manual-analysis:
 	  test -n "$(ATTESTATION_OUTPUT)" || (echo 'ATTESTATION_OUTPUT is required with ATTESTATION' >&2; exit 2); \
 	  ATTESTATION_ARGS="--attestation=$(ATTESTATION) --attestation-output=$(ATTESTATION_OUTPUT)"; \
 	fi; \
-	"$${JAVA_BIN}" -cp "target/classes:$$(cat target/manual-analysis-classpath.txt)" com.projectlightpath.analysis.java.ManualAnalysisMain --context="$(CONTEXT)" --output="$(OUTPUT)" $$ATTESTATION_ARGS
+	ADVISORY_ARGS=""; \
+	if [ -n "$$ADVISORY" ]; then \
+	  ADVISORY_ARGS="--advisory=$$ADVISORY"; \
+	fi; \
+	"$${JAVA_BIN}" -cp "target/classes:$$(cat target/manual-analysis-classpath.txt)" com.projectlightpath.analysis.java.ManualAnalysisMain --context="$(CONTEXT)" --output="$(OUTPUT)" $$ATTESTATION_ARGS $$ADVISORY_ARGS
 
 adapter-package package:
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && "$${MAVEN_BIN}" -B -ntp package -DskipTests -f pom.xml

@@ -2,6 +2,7 @@ package com.projectlightpath.analysis.java;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,15 +31,31 @@ public final class ManualAnalysisMain {
     Map<String, String> options = options(args);
     String contextPath = required(options, "context");
     String outputPath = required(options, "output");
+    // #108: advisory names validate BEFORE any scan runs or output is
+    // written — a bad --advisory value must not leave a success-looking
+    // section-less artifact on disk.
+    List<String> advisoryNames = options.containsKey("advisory")
+        ? advisoryNames(options.get("advisory"))
+        : List.of();
     AnalysisContext context = AnalysisContextLoader.load(Path.of(contextPath));
     SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(context);
-    SemanticCallFactsJsonWriter.write(facts, Path.of(outputPath));
+    Map<String, Object> advisorySection = advisoryNames.isEmpty()
+        ? null
+        : AdvisoryJsonSection.section(
+            AdvisoryTypeLookup.of(context), advisoryNames, facts);
+    SemanticCallFactsJsonWriter.write(facts, advisorySection, Path.of(outputPath));
     System.err.printf(
         "manual Java analysis passed: context=%s providerFacts=%d frameworkFacts=%d output=%s%n",
         facts.contextId(),
         facts.providerFacts().size(),
         facts.frameworkFacts().size(),
         outputPath);
+    if (advisorySection != null) {
+      System.err.printf(
+          "advisory analysis passed: queries=%d output=%s%n",
+          advisoryNames.size(),
+          outputPath);
+    }
     String attestationPath = options.get("attestation");
     if (attestationPath != null && !attestationPath.isBlank()) {
       // The manifest triggers the attestation analysis over the same scan.
@@ -55,11 +72,26 @@ public final class ManualAnalysisMain {
   }
 
   /**
-   * RED-stage stub for #108: splits the {@code --advisory} value into
-   * query names (comma-joined); the split is not implemented yet.
+   * Splits the {@code --advisory} value (#108): comma-joined FQCNs,
+   * each trimmed, in input order with duplicates preserved. A blank
+   * entry (trailing comma, whitespace-only segment) is rejected
+   * loudly naming the raw value — a silently skipped query is the
+   * #97 "dropped input" defect class.
    */
   static List<String> advisoryNames(String raw) {
-    return List.of();
+    if (raw == null || raw.isBlank()) {
+      throw new IllegalArgumentException("--advisory value must not be empty");
+    }
+    List<String> names = new ArrayList<>();
+    for (String entry : raw.split(",", -1)) {
+      String name = entry.trim();
+      if (name.isEmpty()) {
+        throw new IllegalArgumentException(
+            "--advisory entries must not be empty: " + raw);
+      }
+      names.add(name);
+    }
+    return List.copyOf(names);
   }
 
   /**
@@ -69,7 +101,7 @@ public final class ManualAnalysisMain {
    */
   static Map<String, String> options(String[] args) {
     Set<String> known = Set.of(
-        "context", "output", "attestation", "attestation-output");
+        "context", "output", "advisory", "attestation", "attestation-output");
     Map<String, String> result = new HashMap<>();
     for (String argument : args) {
       if (!argument.startsWith("--") || !argument.contains("=")) {
