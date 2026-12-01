@@ -213,6 +213,12 @@ final class AdvisoryJavacIndex {
           "declared-root file the read layer could not parse; it is not an "
               + "advisory-javac unit: " + unparsed, unparsed, 0, 0));
     }
+    for (String descriptor : walk.excludedDescriptorFiles()) {
+      diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row(
+          "advisory_descriptor_excluded",
+          "descriptor file excluded from the advisory-javac unit set: "
+              + descriptor, descriptor, 0, 0));
+    }
     AdvisoryJavacPartitioner.diagnoseClasspath(context, diagnostics);
     int release = AdvisoryJavacPartitioner.clampedRelease(context, diagnostics);
     JavaCompiler compiler = JavacSourceSymbolIndex.COMPILER.get().get();
@@ -243,21 +249,12 @@ final class AdvisoryJavacIndex {
         List.copyOf(diagnostics), sitesByFile);
   }
 
-  /** The mutable state one group's compilation accumulates into. */
-  private record GroupRun(
-      AnalysisContext context,
-      int release,
-      Path sourcepathDir,
-      List<JavacSourceSymbolIndex.IndexDiagnostic> diagnostics,
-      Map<Path, List<String>> errorCodesByFile,
-      List<JavacSourceSymbolIndex.TypeInfo> extracted) {}
-
   // The RuntimeException catch below is deliberate and mirrors the
   // default build's inventoried catch: any IOException or
-  // RuntimeException around the advisory group loop routes to a
-  // present, fail-visible index with an index_build_error row, cached
-  // like a success. Per-group failures are contained earlier
-  // (compileGroup); this is the whole-build boundary.
+  // RuntimeException around the advisory build routes to a present,
+  // fail-visible index with an index_build_error row, cached like a
+  // success. Per-group failures are contained earlier (the group
+  // compiler); this is the whole-build boundary.
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   private static AdvisoryJavacIndex compileAll(
       AnalysisContext context,
@@ -271,29 +268,18 @@ final class AdvisoryJavacIndex {
         AdvisoryJavacPartitioner.prePass(compiler, units, diagnostics);
     AdvisoryJavacPartitioner.Partition partition =
         AdvisoryJavacPartitioner.partition(units, prePass, diagnostics);
-    GroupRun run = new GroupRun(context, release, null, diagnostics,
-        new LinkedHashMap<>(), new ArrayList<>());
     List<List<Path>> groups = new ArrayList<>(partition.groups());
     if (!partition.tail().isEmpty()) {
       groups.add(partition.tail());
     }
+    Map<Path, List<String>> errorCodesByFile = new LinkedHashMap<>();
+    List<JavacSourceSymbolIndex.TypeInfo> extracted;
     Path parent = null;
     try {
       parent = Files.createTempDirectory("flpath-advisory-index");
-      run = new GroupRun(context, release,
-          Files.createDirectories(parent.resolve("empty-sourcepath")),
-          diagnostics, run.errorCodesByFile(), run.extracted());
-      List<Path> chained = new ArrayList<>();
-      for (int index = 0; index < groups.size(); index++) {
-        List<Path> group = groups.get(index);
-        if (group.isEmpty()) {
-          continue;
-        }
-        Path groupDir = Files.createDirectories(parent.resolve("group-" + index));
-        compileGroup(compiler, run, group, groupDir, chained,
-            index < groups.size() - 1);
-        chained.add(groupDir);
-      }
+      extracted = AdvisoryJavacGroupCompiler.compileGroups(
+          compiler, context, release, groups, diagnostics, errorCodesByFile,
+          parent);
     } catch (IOException | RuntimeException error) {
       diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row("index_build_error",
           AdvisoryDiagnosticScrubber.scrub("the advisory source-symbol index could not be built: "
@@ -313,135 +299,14 @@ final class AdvisoryJavacIndex {
         deleteTree(parent);
       }
     }
-    if (run.extracted().isEmpty()) {
+    if (extracted.isEmpty()) {
       diagnostics.add(JavacSourceSymbolIndex.IndexRenderer.row("index_build_error",
           "no declarations could be extracted from the declared roots", "", 0, 0));
       return empty(diagnostics, sitesByFile);
     }
     return AdvisoryJavacAssembly.assemble(
-        run.extracted(), diagnostics, run.errorCodesByFile(), sitesByFile);
+        extracted, diagnostics, errorCodesByFile, sitesByFile);
   }
-
-  /**
-   * One group's compilation: parse, analyze, extract (the shared
-   * {@link JavacSourceSymbolIndex.Extractor} seam, RAW — no duplicate
-   * flagging), record diagnostics and per-file error codes, then
-   * {@code generate()} so LATER groups can resolve this group's types
-   * through the chained classpath. Failures degrade THIS group only
-   * (REVIEW_109_2/3: the catch set mirrors the default build's exact
-   * set, {@code StackOverflowError} included — the tail group holding
-   * pre-parse-failure files is the most likely thrower).
-   */
-  @SuppressWarnings("PMD.AvoidCatchingGenericException")
-  private static void compileGroup(
-      JavaCompiler compiler,
-      GroupRun run,
-      List<Path> group,
-      Path groupDir,
-      List<Path> chained,
-      boolean generate) {
-    DiagnosticCollector<JavaFileObject> collector = new DiagnosticCollector<>();
-    try (StandardJavaFileManager manager =
-        compiler.getStandardFileManager(collector, Locale.ROOT, StandardCharsets.UTF_8)) {
-      List<String> classpath = new ArrayList<>();
-      for (Path entry : run.context().dependencyClasspath()) {
-        classpath.add(entry.toString());
-      }
-      classpath.add(run.context().applicationClasses().toString());
-      for (Path dir : chained) {
-        classpath.add(dir.toString());
-      }
-      JavacTask task = (JavacTask) compiler.getTask(
-          null, manager, collector,
-          List.of(
-              "-proc:none",
-              "-encoding", "UTF-8",
-              "--release", Integer.toString(run.release()),
-              "-classpath", String.join(File.pathSeparator, classpath),
-              "-sourcepath", run.sourcepathDir().toString(),
-              "-d", groupDir.toString()),
-          null, manager.getJavaFileObjectsFromPaths(group));
-      Iterable<? extends CompilationUnitTree> parsed = task.parse();
-      task.analyze();
-      List<Diagnostic<? extends JavaFileObject>> captured =
-          List.copyOf(collector.getDiagnostics());
-      if (JavacSourceSymbolIndex.IndexRenderer.hasUnmappableSource(captured)) {
-        run.diagnostics().add(JavacSourceSymbolIndex.IndexRenderer.row(
-            "advisory_group_failed",
-            AdvisoryDiagnosticScrubber.scrub("group of " + group.size() + " unit(s) starting "
-                + firstName(group) + " was skipped: javac reported an error in a "
-                + "classpath entry the index cannot attribute: "
-                + JavacSourceSymbolIndex.IndexRenderer.firstUnmappableName(captured),
-                run.context()),
-            "", 0, 0));
-        return;
-      }
-      recordGroupDiagnostics(run, group, captured);
-      JavacSourceSymbolIndex.IndexRenderer.recordErrorCodesByFile(
-          captured, run.errorCodesByFile(), new LinkedHashMap<>());
-      JavacSourceSymbolIndex.Extractor extractor =
-          new JavacSourceSymbolIndex.Extractor(
-              Trees.instance(task), task.getElements(), task.getTypes());
-      for (CompilationUnitTree unit : parsed) {
-        extractor.scan(unit, null);
-      }
-      run.extracted().addAll(
-          extractor.rawTypesByFile().values().stream().flatMap(List::stream).toList());
-      AdvisoryJavacMemberLookup.ADVISORY_COMPILATIONS.incrementAndGet();
-      if (generate) {
-        // CodeRabbit CR-C on PR #115: generation can emit its own errors
-        // (class-file writing) AFTER the pre-generation snapshot; only
-        // the NEWLY emitted rows are recorded — the earlier snapshot is
-        // never duplicated.
-        task.generate();
-        List<Diagnostic<? extends JavaFileObject>> all =
-            List.copyOf(collector.getDiagnostics());
-        if (all.size() > captured.size()) {
-          List<Diagnostic<? extends JavaFileObject>> emitted =
-              all.subList(captured.size(), all.size());
-          recordGroupDiagnostics(run, group, emitted);
-          JavacSourceSymbolIndex.IndexRenderer.recordErrorCodesByFile(
-              emitted, run.errorCodesByFile(), new LinkedHashMap<>());
-        }
-      }
-    } catch (IOException | RuntimeException error) {
-      run.diagnostics().add(JavacSourceSymbolIndex.IndexRenderer.row(
-          "advisory_group_failed",
-          AdvisoryDiagnosticScrubber.scrub("group of " + group.size() + " unit(s) starting " + firstName(group)
-              + " failed and was skipped: " + error.getClass().getSimpleName()
-              + (error.getMessage() == null ? "" : ": " + error.getMessage()),
-              run.context()),
-          "", 0, 0));
-    } catch (StackOverflowError error) {
-      run.diagnostics().add(JavacSourceSymbolIndex.IndexRenderer.row(
-          "advisory_group_failed",
-          AdvisoryDiagnosticScrubber.scrub("group of " + group.size() + " unit(s) starting " + firstName(group)
-              + " was skipped: javac exhausted its parser stack",
-              run.context()),
-          "", 0, 0));
-    }
-  }
-
-  /** The group's first file name — attribution without absolute paths. */
-  private static String firstName(List<Path> group) {
-    return group.get(0).getFileName().toString();
-  }
-
-  /** Records one group's compiler rows through the scrubbing sink. */
-  private static void recordGroupDiagnostics(
-      GroupRun run, List<Path> group,
-      List<Diagnostic<? extends JavaFileObject>> captured) {
-    List<JavacSourceSymbolIndex.IndexDiagnostic> scrubbed =
-        new AdvisoryDiagnosticScrubber.ScrubbingList(run.context());
-    JavacSourceSymbolIndex.IndexRenderer.addCompilerDiagnostics(
-        run.context(), run.context().declaredRootsBySpecificity(),
-        Set.copyOf(group), captured, scrubbed);
-    run.diagnostics().addAll(scrubbed);
-  }
-
-  // ------------------------------------------------------------------
-  // helpers
-  // ------------------------------------------------------------------
 
   /**
    * Best-effort recursive delete of the advisory build's temp tree

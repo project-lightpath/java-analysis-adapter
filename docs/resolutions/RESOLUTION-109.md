@@ -201,3 +201,35 @@ Five findings (4 inline + 1 outside-diff), all addressed red-first
 
 Floor raised to 1090 (+2 cells). Gates green: adapter-test 1090,
 java-lint PASS, evidence-validate green.
+
+## CodeRabbit full review, round 2 (PR #115) — CODERABBIT_115_2
+
+Two findings, both addressed red-first (cells M25/M26 were RED before
+the fixes):
+
+1. **Forward references across groups (inline, Minor)**: a group's
+   reference to a type declared ONLY in a LATER group — a
+   non-duplicated SECONDARY type trapped in a collision-displaced file
+   (e.g. the test file that duplicates `demo.Client` also declares
+   `class Extra`, which a production file references) — resolved as an
+   errorType. Fixed with ONE bounded recompilation round: groups whose
+   captured diagnostics contain javac's `compiler.err.cant.resolve*`
+   family recompile with EVERY group's generated output on the
+   classpath (their own units shadow their own names; duplicate
+   isolation and the cross-group duplicate-binding residual are
+   unchanged). Multi-hop chains that would need more than one extra
+   round stay labeled errorTypes (documented residual). Every group
+   now generates its class output (the skip-last optimization would
+   leave the round nothing to chain against; per-group directories
+   make it safe). Cell M25 pins the shape end to end.
+2. **Descriptor files silently excluded (outside diff, Minor)**:
+   `package-info.java`/`module-info.java` dropped by the walk's filter
+   with no record. The walk now records every excluded descriptor
+   (root-relative spelling, `excludedDescriptorFiles()`), and the
+   advisory build surfaces `advisory_descriptor_excluded` rows —
+   advisory-local, never routed to `scan.diagnostics()`. Cell M26.
+
+The group-compile loop (chaining, recompilation round, per-group
+containment) moved to `AdvisoryJavacGroupCompiler` (PMD GodClass
+boundary; behavior identical). Floor raised to 1092 (+2 cells). Gates
+green: adapter-test 1092, java-lint PASS, evidence-validate green.

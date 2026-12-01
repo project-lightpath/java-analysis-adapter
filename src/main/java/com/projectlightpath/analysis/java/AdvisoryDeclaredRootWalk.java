@@ -38,6 +38,7 @@ final class AdvisoryDeclaredRootWalk {
 
   private List<String> unparsedDeclaredFiles;
   private List<String> missingDeclaredRoots;
+  private List<String> excludedDescriptorFiles;
   private Map<String, List<WalkedFile>> filesByTypeName;
   private Map<Path, WalkedFile> filesByIdentity;
 
@@ -58,6 +59,7 @@ final class AdvisoryDeclaredRootWalk {
       return filesByTypeName;
     }
     unparsedDeclaredFiles = new ArrayList<>();
+    excludedDescriptorFiles = new ArrayList<>();
     Set<String> missingRoots = new java.util.LinkedHashSet<>();
     // Dedup on the REAL path: the same physical file reachable under
     // two lexical spellings (aliasing declared roots, a symlinked
@@ -75,7 +77,8 @@ final class AdvisoryDeclaredRootWalk {
         collectJavaSources(root.path(), true,
             path -> claim(discovered, realIdentity(path),
                 new WalkedEntry(path, root)),
-            path -> unparsedDeclaredFiles.add(rootSpelling(path, root)));
+            path -> unparsedDeclaredFiles.add(rootSpelling(path, root)),
+            path -> excludedDescriptorFiles.add(rootSpelling(path, root)));
       } catch (IOException | UncheckedIOException error) {
         // Fail-contained per root: a symlink cycle under FOLLOW_LINKS
         // surfaces as an UncheckedIOException wrapping a
@@ -105,6 +108,7 @@ final class AdvisoryDeclaredRootWalk {
     }
     unparsedDeclaredFiles = List.copyOf(unparsedDeclaredFiles);
     missingDeclaredRoots = List.copyOf(missingRoots);
+    excludedDescriptorFiles = List.copyOf(excludedDescriptorFiles);
     filesByTypeName = result;
     filesByIdentity = identities;
     return filesByTypeName;
@@ -142,6 +146,16 @@ final class AdvisoryDeclaredRootWalk {
   }
 
   /**
+   * Descriptor files ({@code package-info.java}/{@code module-info.java})
+   * excluded by the walk, as root-relative spellings (CodeRabbit round 2
+   * on PR #115: the exclusion is visible, never silent).
+   */
+  List<String> excludedDescriptorFiles() {
+    walked();
+    return excludedDescriptorFiles;
+  }
+
+  /**
    * The REAL-path identities of the files the DEFAULT scan would admit:
    * a plain (no-follow) walk of the included roots with the #68
    * {@code includesSourceFile} filter — the same membership
@@ -176,6 +190,7 @@ final class AdvisoryDeclaredRootWalk {
                 rootMembership.add(realIdentity(path));
               }
             },
+            path -> { },
             path -> { });
         membership.addAll(rootMembership);
       } catch (IOException | UncheckedIOException error) {
@@ -207,12 +222,22 @@ final class AdvisoryDeclaredRootWalk {
       Path directory,
       boolean followLinks,
       java.util.function.Consumer<Path> sink,
-      java.util.function.Consumer<Path> unresolvable) throws IOException {
+      java.util.function.Consumer<Path> unresolvable,
+      java.util.function.Consumer<Path> descriptor) throws IOException {
     Stream<Path> paths = followLinks
         ? Files.walk(directory, java.nio.file.FileVisitOption.FOLLOW_LINKS)
         : Files.walk(directory);
     try (paths) {
-      paths.filter(path -> !isDescriptorSource(path))
+      // The descriptor exclusion is RECORDED, never silent (CodeRabbit
+      // round 2 on PR #115: an input a walker skips must be visible to
+      // the surface that skips it).
+      paths.filter(path -> {
+            if (isDescriptorSource(path)) {
+              descriptor.accept(path);
+              return false;
+            }
+            return true;
+          })
           .filter(path -> path.getFileName().toString().endsWith(".java"))
           .forEach(path -> {
             if (Files.isRegularFile(path)) {

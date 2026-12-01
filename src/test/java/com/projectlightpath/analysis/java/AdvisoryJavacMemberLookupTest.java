@@ -919,6 +919,79 @@ class AdvisoryJavacMemberLookupTest {
     assertEquals(before.diagnostics(), after.diagnostics());
   }
 
+  /**
+   * M25 (CODERABBIT_115 round 2): a non-duplicated type trapped in a
+   * LATER group by a file-level collision — the prod file references
+   * the test file's SECONDARY type. The bounded recompilation round
+   * resolves it (both directions, duplicate isolation preserved).
+   */
+  @Test
+  void forwardReferenceIntoCollisionDisplacedFileResolves() throws IOException {
+    Path root = temp.resolve("m25");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/Client.java",
+        "package demo; public class Client { public int prodOnly; }");
+    write(sourceRoot, "demo/UsesExtra.java", """
+        package demo;
+        public class UsesExtra { public Extra extra; }
+        """);
+    // The test file collides on demo.Client (displacing it to a later
+    // group) and declares the secondary type Extra that the PROD file
+    // references — a forward reference across groups.
+    write(testRoot, "demo/Client.java", """
+        package demo;
+        public class Client { public boolean testOnly; }
+        class Extra { public long trapped; }
+        """);
+    AnalysisContext context = baseBuilder("m25", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .build();
+
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> answer =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.UsesExtra");
+
+    assertTrue(answer.isPresent());
+    assertEquals(1, answer.get().declarations().size());
+    AdvisoryJavacMemberLookup.AdvisoryMember extra =
+        member(answer.get().declarations().get(0), "extra");
+    assertFalse(extra.errorType(),
+        "the forward reference resolves through the recompilation round: "
+            + extra);
+    assertEquals("demo.Extra", extra.returnType());
+    // The displaced duplicate still resolves with its own shape.
+    Optional<AdvisoryJavacMemberLookup.AdvisoryMemberAnswer> client =
+        AdvisoryJavacMemberLookup.of(context).resolve("demo.Client");
+    assertEquals(2, client.get().declarations().size());
+  }
+
+  /**
+   * M26 (CODERABBIT_115 round 2, outside diff): descriptor files
+   * (package-info.java) excluded by the walk are recorded — the
+   * omission is visible, never silent.
+   */
+  @Test
+  void excludedDescriptorFilesAreVisibleInAdvisoryDiagnostics() throws IOException {
+    Path root = temp.resolve("m26");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/App.java", "package demo; public class App {}");
+    write(testRoot, "demo/package-info.java", "package demo;");
+    AnalysisContext context = baseBuilder("m26", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .build();
+
+    AdvisoryJavacMemberLookup lookup = AdvisoryJavacMemberLookup.of(context);
+
+    assertTrue(lookup.resolve("demo.App").isPresent());
+    assertTrue(lookup.buildDiagnostics().stream()
+            .anyMatch(line -> line.contains("advisory_descriptor_excluded")
+                && line.contains("package-info.java")),
+            "the excluded descriptor is visible in buildDiagnostics: "
+                + lookup.buildDiagnostics());
+    assertFalse(lookup.buildFailed());
+  }
+
   // ------------------------------------------------------------------
   // helpers
   // ------------------------------------------------------------------
