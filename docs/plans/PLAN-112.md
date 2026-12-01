@@ -74,8 +74,11 @@ and asserting the structural contract of the `manual-analysis` recipe:
   (`ManualAnalysisMain`) line; track `if [` / `fi` nesting; a line whose
   first token is `fi` decrements depth first and is then evaluated at
   the resulting depth (equivalently: only lines strictly between `if`
-  and its `fi` are exempt); lines whose first non-`@`, non-whitespace
-  character is `#` (recipe comments) are skipped entirely. Every
+  and its `fi` are exempt); a line whose first token is `if` opens a
+  depth and is itself exempt — it is terminated by `; then \`, which is
+  not chainable — and increments depth after evaluation; lines whose
+  first non-`@`, non-whitespace character is `#` (recipe comments) are
+  skipped entirely. Every
   remaining depth-0 line except the final java line must end `&& \`.
   The if-body `set -- "$@" …; \` lines (Makefile 57/60) are therefore
   exempt and must keep their `; \` form; the GREEN comment extension
