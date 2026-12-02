@@ -1,0 +1,92 @@
+# RESOLUTION-64 — java-lint gate divergence: pin the lint JVM
+
+Issue: project-lightpath/java-analysis-adapter#64
+Branch/PR: `issue-64-lint-jdk-pin`
+Plan: `docs/plans/PLAN-64.md` (adversarial plan review round 1: 10 findings, all
+addressed — see the dispositions section of the plan).
+
+## What was wrong
+
+`make java-lint` on a local JDK 27 did not reproduce CI's JDK 17 PMD measurement
+(PRD GodClass WMC=47 fired on `JvmBinaryNames` at 113ce7f under Temurin 17, not
+under JDK 27; identical PMD 7.17.0, maven-pmd-plugin 3.28.0, ruleset). Local
+green therefore did not imply CI green, weakening "gates after every item".
+
+## Mechanism
+
+maven-pmd-plugin runs PMD **in the Maven JVM**, so pinning `JAVA_HOME` for the
+Maven run pins the measurement. Both CI and developers run `make java-lint`, so
+pinning at the Makefile level makes both sides share one toolchain with **zero
+ci.yml changes**:
+
+1. `spike/scripts/bootstrap-jdk17.sh` — digest-verified Temurin
+   `jdk-17.0.21.1+2` (per-platform SHA-256 from the adoptium17-binaries release:
+   darwin-aarch64/x64, linux-x64/aarch64), cached under `SPIKE_CACHE_DIR`,
+   mkdir-lock with signal-safe cleanup, layout validation requiring the JDK to
+   report the pinned `java.version` (stderr-redirected check), https-only curl
+   with retries. `--verify-home <dir>` verifies a caller-supplied `JDK_BOOTSTRAP`
+   home instead of downloading. Unsupported platforms fail loudly naming the
+   platform.
+2. `Makefile` — `java-lint` and `java-lint-report` resolve the pinned JDK home,
+   verify it, and run the entire Maven pipeline under
+   `JAVA_HOME=<pinned>`/`PATH`. Each recipe is one `&&`-continued logical line
+   so the exports cannot be lost across per-line shells. Only the java-lint
+   surface changed (the parallel #112 session owns manual-analysis).
+3. `JavaLintValidator` — new `ENFORCED_JAVA_VERSION = "17.0.21.1"` (verified
+   empirically: the JDK reports exactly this `java.version`); the Mojo injects
+   `java.version` via
+   `@Parameter(property = "javaLint.analysisJavaVersion", defaultValue =
+   "${java.version}")`, and a mismatch is a configuration error in BOTH enforced
+   and report-only modes (a wrong-JVM report must never feed a baseline
+   refresh). The legacy `validate(boolean)` overload is test-only (null version
+   = record-only) and has zero production callers after this change.
+4. `spike/scripts/test_validators.py` — `Jdk17LintPinConsistencyTest` fails if
+   the pin drifts between `bootstrap-jdk17.sh` (`JDK17_JAVA_VERSION`),
+   `JavaLintValidator` (`ENFORCED_JAVA_VERSION`), or the Makefile recipes.
+
+## Why the alternatives were rejected
+
+- **Maven toolchains**: select the compile JDK, not the JVM PMD runs in — no
+  effect on the measurement.
+- **Containerized lint**: Docker dependency on every local gate run; second
+  toolchain surface.
+- **CI-side JDK move**: local JDKs float per developer; determinism needs one
+  shared pinned artifact.
+- **PMD upgrade hoping for cross-JVM stability**: speculative, no known fix.
+
+## Evidence (all on this JDK-27-only macOS host)
+
+- RED_64_1: 4 failing tests (toolchain enforcement absent) — commit 64d059f,
+  with documented behavior-neutral compile stubs.
+- RED_64_2: 2 failing consistency tests — commit 4c83c2a.
+- GREEN_64_1: plugin suite 23/23 (17 pre-existing unedited + 6 new).
+- GREEN_64_2: validator-test lane 6/6.
+- `make java-lint`: **PASS under the pinned JDK**, zero new findings, with the
+  authoritative proof line `analysis JVM: 17.0.21.1 (pinned: 17.0.21.1)`. The
+  run bootstrapped the JDK on a host with no local JDK 17 — the exact scenario
+  that previously required the helios08 ritual.
+- Mutation checks (red-first):
+  - `JDK_BOOTSTRAP=<JDK 27 home> make java-lint` → FAIL with
+    "does not report the pinned Temurin 17.0.21.1".
+  - `JDK_BOOTSTRAP=<nonexistent> make java-lint` → FAIL (usage, exit 2).
+- Bootstrap paths exercised: verified-cache hit, archive re-extraction, URL
+  with literal `+` returns 200, `--verify-home` happy + negative.
+- Gates: `make adapter-test` floor 1132 (see EVIDENCE_64 commit),
+  `make evidence-validate` green, `make java-lint-test` green under host JDK 27
+  (tests are JVM-independent by design).
+
+## Baseline drift note (review finding 2, disposition)
+
+The reviewed baseline was captured under Temurin 17.0.21 (helios08); the pin is
+17.0.21.1+2 (current GA of the same line, what CI's floating `setup-java '17'`
+resolves today). Under the pinned JDK the run reports **0 new findings and 1
+resolved baseline finding** — the drift is in the benign direction and the gate
+does not fail. The resolved entry is retained as historical record; a future
+intentional baseline refresh under the pinned JVM may drop it.
+
+## Cost note (review finding 7)
+
+CI's java-lint job now downloads the ~180 MB JDK archive on every cold run
+(`setup-java`'s maven cache does not cover `SPIKE_CACHE_DIR`); measured local
+extraction ~2.4 s from a cached archive, download bounded at `--max-time 600`.
+`JDK_BOOTSTRAP` remains the opt-out if CI later wants `setup-java` pinning.
