@@ -40,8 +40,8 @@ def load_floor_config(path: Path) -> dict:
             raise CoverageFloorError(f"coverage floor config missing field: {key}")
     if raw["metric"] != "line":
         raise CoverageFloorError(f"unsupported coverage metric: {raw['metric']}")
-    floor = float(raw["floorPercent"])
-    minimum = float(raw["minimumFloor"])
+    floor = parse_number(raw["floorPercent"], "floorPercent")
+    minimum = parse_number(raw["minimumFloor"], "minimumFloor")
     if floor < minimum:
         raise CoverageFloorError(
             f"floorPercent {floor} is below the recorded minimumFloor {minimum}; "
@@ -52,13 +52,25 @@ def load_floor_config(path: Path) -> dict:
         for key in ("path", "executableLines", "rationale"):
             if key not in entry or not str(entry.get(key, "")).strip():
                 raise CoverageFloorError(f"malformed exclusion entry (missing {key}): {entry}")
-        exclusions[entry["path"]] = int(entry["executableLines"])
+        try:
+            exclusions[entry["path"]] = int(entry["executableLines"])
+        except (TypeError, ValueError) as error:
+            raise CoverageFloorError(
+                f"exclusion executableLines must be numeric: {entry}"
+            ) from error
     return {
         "floorPercent": floor,
         "minimumFloor": minimum,
         "exclusions": exclusions,
         "jacocoVersion": raw["jacocoVersion"],
     }
+
+
+def parse_number(value, field: str) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError) as error:
+        raise CoverageFloorError(f"coverage floor config field {field} must be numeric") from error
 
 
 def scoped_line_coverage(
@@ -88,6 +100,10 @@ def scoped_line_coverage(
                         f"lines, reviewed baseline {exclusions[source_path]}; re-derive the "
                         "exclusion in a reviewed change"
                     )
+                if not (repo_root / source_path).is_file():
+                    raise CoverageFloorError(
+                        f"exclusion is in the report but not a repo file (stale?): {source_path}"
+                    )
                 continue
             if not (repo_root / source_path).is_file():
                 raise CoverageFloorError(
@@ -101,6 +117,20 @@ def scoped_line_coverage(
             raise CoverageFloorError(
                 f"exclusion path is neither in the report nor a repo file: {path}"
             )
+    # Completeness (repo -> report): every production source must appear in the
+    # report, otherwise its lines silently vanish from the denominator — the
+    # exact silently-skipped-input defect class this gate exists to prevent.
+    source_root = repo_root / "src" / "main" / "java"
+    repo_sources = {
+        "/".join(("src/main/java", *path.relative_to(source_root).parts))
+        for path in sorted(source_root.rglob("*.java"))
+    } if source_root.is_dir() else set()
+    missing = sorted(repo_sources - seen - set(exclusions))
+    if missing:
+        raise CoverageFloorError(
+            "report is missing production sources (denominator incomplete): "
+            + ", ".join(missing)
+        )
     executable = covered + missed
     if executable == 0:
         raise CoverageFloorError(

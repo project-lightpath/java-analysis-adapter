@@ -630,7 +630,11 @@ class CoverageLaneWiringTest(unittest.TestCase):
             'JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home '
             '"$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")"',
             'export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH"',
-            "org.jacoco:org.jacoco.agent:$(JACOCO_VERSION)",
+            # clean must strictly precede the agent copy: a clean after the
+            # copy deletes the agent jar the -javaagent flag points at.
+            "clean dependency:copy -Dartifact=org.jacoco:org.jacoco.agent:$(JACOCO_VERSION)",
+            "rm -f target/jacoco.exec",
+            "-B -ntp test -f pom.xml -Dtest.heap",
             "-Djacoco.agent=",
             "org.jacoco:jacoco-maven-plugin:$(JACOCO_VERSION):report",
             "spike/scripts/check_coverage_floor.py",

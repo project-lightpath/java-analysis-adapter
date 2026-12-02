@@ -31,12 +31,15 @@ e2e-test:
 # pinned JDK 17, with the JaCoCo agent injected through the normative
 # jacoco.agent CLI property (PLAN-5124 form — reaches the default and
 # large-archive executions; the sootup execution deliberately omits it).
+# `clean` matters: the report is classfile-driven, so stale classfiles from
+# builds under a different JVM silently corrupt the denominator (measured:
+# a JDK-27-polluted target/ inflated the executable total by 936 lines).
 # Enforces the business-logic line floor in config/coverage-floor.json.
 adapter-coverage:
 	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
 	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
-	"$${MAVEN_BIN}" -B -ntp dependency:copy -Dartifact=org.jacoco:org.jacoco.agent:$(JACOCO_VERSION):jar:runtime -DoutputDirectory=target/jacoco -f pom.xml && \
+	"$${MAVEN_BIN}" -B -ntp clean dependency:copy -Dartifact=org.jacoco:org.jacoco.agent:$(JACOCO_VERSION):jar:runtime -DoutputDirectory=target/jacoco -f pom.xml && \
 	rm -f target/jacoco.exec && \
 	JAVA_TOOL_OPTIONS="$${JAVA_TOOL_OPTIONS:-} -Djunit.jupiter.execution.parallel.config.fixed.parallelism=$(ADAPTER_TEST_PARALLELISM)" \
 	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Dtest.heap=-Xmx$$(($(ADAPTER_TEST_PARALLELISM) * 1536))m \

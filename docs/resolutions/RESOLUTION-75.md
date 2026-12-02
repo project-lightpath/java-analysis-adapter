@@ -20,10 +20,10 @@ points, wording, timeout).
    pass); `floorPercent` below the recorded `minimumFloor` (lowering the floor
    requires editing the guard in the same reviewed diff).
 2. **`config/coverage-floor.json`** — floor **85.0** derived from the measured
-   baseline **85.94%** (13535/15750 scoped executable lines), plus INSTRUCTION
-   (62793/73417) and BRANCH (6452/9597) receipts so a later metric switch needs
+   baseline **86.07%** (12750/14814 scoped executable lines, clean compile), plus INSTRUCTION
+   (62827/73497) and BRANCH (6457/9619) receipts so a later metric switch needs
    no re-measurement. Exclusions with per-file executable-line caps and
-   rationale: `ManualAnalysisMain` (CLI entry, 80 lines), `SurefireTestCounter`
+   rationale: `ManualAnalysisMain` (CLI entry, 72 lines), `SurefireTestCounter`
    (build-gate utility, 57 lines). No generated sources exist; fixtures never
    enter the report (176 production sourcefiles verified).
 3. **`make adapter-coverage`** — the lane: pinned Temurin 17.0.21.1 (same
@@ -52,31 +52,62 @@ disk read by ASM/SootUp tests are untouched).
 
 ## Evidence
 
-- **Measured baseline** (not aspirational): 13535/15750 = **85.94%** scoped
-  LINE coverage under Temurin 17.0.21.1+2, JaCoCo 0.8.13, parallelism 8, suite
-  green in 4:51. Floor set to 85.0 (0.94-point margin ≈ 148 lines; JaCoCo
+- **Measured baseline** (not aspirational): **12750/14814 = 86.07%** scoped
+  LINE coverage under Temurin 17.0.21.1+2, JaCoCo 0.8.13, clean compile,
+  parallelism 8. Floor set to 85.0 (1.07-point margin ≈ 158 lines; JaCoCo
   counters are additive exec-data unions, deterministic under the pinned JDK).
 - RED_75_1: 9 failing floor-check tests (module absent; class-level red only,
   existing tests stayed green). GREEN_75_1: 15/15.
 - RED_75_2: 4 failing wiring tests. GREEN_75_2: 19/19 lane total.
-- `make adapter-coverage` end-to-end: PASS, reproducing 13535/15750 (85.94%),
-  floor 85.0.
+- RED_75_3 (review round 1): 6 new cells — repo→report completeness, default
+  package, exclusion shrink, strictly-above floor, stale exclusion,
+  clean numeric-parse failure. GREEN_75_3: 25/25 lane total.
+- `make adapter-coverage` end-to-end: PASS, reproducing 12750/14814 (86.07%),
+  floor 85.0 (receipt below).
 - **Red-first proofs (issue acceptance):**
   - scratch floor raised above measurement (99.0): gate FAILS (exit 1).
-  - exclusion-growth mutation (recorded 10 < actual 80): gate FAILS with the
+  - exclusion-growth mutation (recorded 10 < actual 72): gate FAILS with the
     re-derivation diagnostic (exit 1).
   - de-tested scratch change: in a scratch worktree, `AttestationManifestTest`
-    `@Disabled` and the floor set to exactly the measured 85.94 — the gate
-    FAILED: `business-logic line coverage: 12702/14814 (85.74%), floor 85.94`,
-    `make: *** [adapter-coverage] Error 1`. (The drop also illustrates JaCoCo
-    scope behavior: classes loaded only by the disabled test leave the report,
-    shrinking the denominator 15750→14814 while the percentage still fell.)
+    `@Disabled` and the floor set to exactly the measured baseline — the gate
+    FAILED (receipt below).
 - Gates: `make adapter-test` floor 1132 (default=1009 large=1 sootup=122,
       recorded baseline 1132 — unchanged), `make java-lint` PASS under the
       pinned JDK (`analysis JVM: 17.0.21.1 (pinned: 17.0.21.1)` — authoritative
       per #64), `make evidence-validate` green (10 acceptance criteria, 3
       candidates, 10 capability cases, 21 expected relationships, 10 observed
       results).
+
+## Implementation review round 1 — dispositions (including a corrected baseline)
+
+The independent review flagged the missing repo→report completeness guard as a
+BLOCKER. Verifying its premise empirically (a single-test instrumented run
+still lists all 176 sourcefiles — report membership is classfile-driven)
+exposed a worse, real defect in the FIRST baseline:
+
+- The initial measurement (13535/15750 = 85.94%) was taken in a worktree whose
+  `target/classes` mixed classfiles from earlier unpinned JDK 27 builds with
+  pinned-JDK-17 incremental output (383 vs the clean compile's 390 classfiles;
+  javac 17 did not recompile unchanged sources). The classfile-driven report
+  carried 936 phantom executable lines. A clean compile under the pinned JDK
+  measures **12750/14814 = 86.07%** — the number CI (fresh checkout, JDK 17)
+  would produce. The committed baseline and receipts were corrected to the
+  clean measurement; the de-test proof was re-run against it.
+- **Recipe hardening:** the lane now runs `clean dependency:copy` (clean
+  strictly BEFORE the agent copy — a `clean test` after the copy deletes the
+  agent jar the `-javaagent` flag points at, which failed the first corrected
+  run) so every coverage measurement is compiled under the pinned JDK with one
+  provenance. The wiring test anchors the clean-before-copy order.
+
+Dispositions: (1) BLOCKER completeness guard — added with a RED cell (every
+`src/main/java` source must appear in the report; exclusions exempt);
+(2) AGENTS.md required-check wording — "intended as; maintainer adds it to
+branch protection"; (3) stale-exec and clean-order wiring anchors — added;
+(4) open equivalence cells (default package, exclusion shrink, strictly-above
+floor) — added; (5) numeric-parse failures now produce clean diagnostics;
+(6) stale exclusion present in report but absent from repo — fails; (7) plan
+timeout drift — noted here (ci.yml uses 30 min, per plan-review round 1
+disposition 9).
 
 ## Required-check note (for the maintainer)
 
