@@ -91,3 +91,33 @@ jobs:
 
       - name: Run validator tests
         run: make validator-test
+
+  adapter-coverage:
+    name: Adapter coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Run coverage lane
+        run: make adapter-coverage
+
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adapter-coverage-reports
+          path: |
+            target/site/jacoco/jacoco.xml
+            target/site/jacoco/index.html
+            target/coverage-floor.json
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "metric": "line",
+  "scope": "src/main/java production sources minus the reviewed exclusions below; the sootup-tagged scene execution is deliberately not instrumented (its argLine omits the agent to protect the 6 GB scene lane)",
+  "floorPercent": 85.0,
+  "minimumFloor": 85.0,
+  "jacocoVersion": "0.8.13",
+  "exclusions": [
+    {
+      "path": "src/main/java/com/projectlightpath/analysis/java/ManualAnalysisMain.java",
+      "executableLines": 80,
+      "rationale": "manual-analysis CLI entry point; thin argument parsing exercised by the e2e lane, not unit tests"
+    },
+    {
+      "path": "src/main/java/com/projectlightpath/analysis/java/SurefireTestCounter.java",
+      "executableLines": 57,
+      "rationale": "build-gate utility invoked by make adapter-test, not business logic"
+    }
+  ],
+  "baseline": {
+    "covered": 13535,
+    "missed": 2215,
+    "executable": 15750,
+    "percent": 85.94,
+    "jacocoVersion": "0.8.13",
+    "jdk": "Temurin 17.0.21.1+2 (pinned via spike/scripts/bootstrap-jdk17.sh)",
+    "instructionCoverage": {"covered": 62793, "missed": 10624},
+    "branchCoverage": {"covered": 6452, "missed": 3145},
+    "measuredAt": "2026-12-02",
+    "measuredFrom": "issue-75-coverage-lane stacked on issue-64-lint-jdk-pin @ d611474"
+  }
+}

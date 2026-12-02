@@ -83,6 +83,14 @@ green in isolation do not prove their composition.
   majors (#64). A pre-installed JDK can be supplied via
   `JDK_BOOTSTRAP=<java-home> make java-lint`; it is version-verified, not
   trusted.
+- `make adapter-coverage` (#75) is the coverage lane: it runs the same suite
+  as adapter-test under the pinned JDK with the JaCoCo agent attached and
+  enforces the business-logic line floor in `config/coverage-floor.json`
+  (floor 85.0, derived from the measured 85.94% baseline — never
+  aspirational). The CI `adapter-coverage` job is a merge-blocking required
+  check. Ratchet by raising `floorPercent` and `minimumFloor` together in a
+  reviewed change; exclusions are guarded against growth and the floor
+  against lowering by `spike/scripts/check_coverage_floor.py`.
   `make adapter-test` is the only test target: JUnit schedules the test methods
   in parallel (`src/test/resources/junit-platform.properties`) and the target
   derives the pool from CPU count (capped at 8, 1.5 GB heap per slot — the
