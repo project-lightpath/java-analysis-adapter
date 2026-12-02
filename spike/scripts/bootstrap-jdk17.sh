@@ -1,0 +1,190 @@
+#!/usr/bin/env bash
+# Pins the JVM used by the java-lint gate (issue #64): the PMD measurement is
+# only reproducible under one JDK, so make java-lint runs Maven (and therefore
+# the in-process PMD analysis) under a digest-verified Temurin 17.0.21.1+2.
+# Prints the JDK home directory (JAVA_HOME) on stdout.
+#
+# Usage:
+#   bootstrap-jdk17.sh                 resolve (download + verify) the pinned JDK
+#   bootstrap-jdk17.sh --verify-home D verify that D is the pinned JDK (JDK_BOOTSTRAP)
+set -euo pipefail
+
+JDK17_JAVA_VERSION="17.0.21.1"
+JDK17_BUILD="2"
+JDK17_TAG="jdk-${JDK17_JAVA_VERSION}+${JDK17_BUILD}"
+CACHE_ROOT="${SPIKE_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/project-lightpath}"
+INSTALL_ROOT="$CACHE_ROOT/$JDK17_TAG"
+ARCHIVE="$CACHE_ROOT/OpenJDK17U-jdk_PIN_hotspot_${JDK17_JAVA_VERSION}_${JDK17_BUILD}.tar.gz"
+BASE_URL="https://github.com/adoptium/temurin17-binaries/releases/download/${JDK17_TAG}"
+
+# Keep the default distribution independently authenticated. Custom versions
+# remain supported when the caller supplies trusted digests explicitly.
+case "$(uname -s):$(uname -m)" in
+  Darwin:arm64)
+    JDK17_PLATFORM="aarch64_mac"
+    EXPECTED_SHA256_DEFAULT="2a88ccb044a8fb00957be93245da6357c11b55717511509d147cbcc5d93b2109"
+    ;;
+  Darwin:x86_64)
+    JDK17_PLATFORM="x64_mac"
+    EXPECTED_SHA256_DEFAULT="63a1469b52a8063a9f70e539f815093f3a33ef71e6f901b5f43545dbe4e72858"
+    ;;
+  Linux:x86_64)
+    JDK17_PLATFORM="x64_linux"
+    EXPECTED_SHA256_DEFAULT="0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4"
+    ;;
+  Linux:aarch64)
+    JDK17_PLATFORM="aarch64_linux"
+    EXPECTED_SHA256_DEFAULT="1d808f4b558e9de63d8ba3ead21ffc8b9de204894eff3c19d52c1480aa17cc58"
+    ;;
+  *)
+    echo "bootstrap-jdk17: unsupported platform $(uname -s)/$(uname -m); the lint gate" \
+      "requires Temurin ${JDK17_JAVA_VERSION} — install it and pass JDK_BOOTSTRAP=<home>" >&2
+    exit 1
+    ;;
+esac
+if [[ "$JDK17_JAVA_VERSION" == "17.0.21.1" ]]; then
+  EXPECTED_SHA256="$EXPECTED_SHA256_DEFAULT"
+else
+  EXPECTED_SHA256="${JDK17_SHA256:-}"
+fi
+EXPECTED_SHA256="$(printf '%s' "$EXPECTED_SHA256" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+if [[ ! "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
+  echo "Temurin $JDK17_JAVA_VERSION has no trusted SHA-256 digest; set JDK17_SHA256 for a custom version" >&2
+  exit 1
+fi
+
+ARCHIVE="$CACHE_ROOT/OpenJDK17U-jdk_${JDK17_PLATFORM}_hotspot_${JDK17_JAVA_VERSION}_${JDK17_BUILD}.tar.gz"
+ARCHIVE_URL="$BASE_URL/OpenJDK17U-jdk_${JDK17_PLATFORM}_hotspot_${JDK17_JAVA_VERSION}_${JDK17_BUILD}.tar.gz"
+
+java_home() {
+  local home="$1"
+  if [[ "$(uname -s)" == "Darwin" && -x "$home/Contents/Home/bin/java" ]]; then
+    printf '%s\n' "$home/Contents/Home"
+  else
+    printf '%s\n' "$home"
+  fi
+}
+
+archive_digest() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{print $1}'
+  else
+    shasum -a 256 "$1" | awk '{print $1}'
+  fi
+}
+
+# A valid install must report the pinned java.version (java -version writes to
+# stderr — redirect before matching).
+jdk_reports_pinned_version() {
+  local java_bin
+  java_bin="$(java_home "$1")/bin/java"
+  [[ -x "$java_bin" ]] && "$java_bin" -version 2>&1 | grep -F "openjdk version \"$JDK17_JAVA_VERSION\"" >/dev/null
+}
+
+jdk_verified() {
+  local home
+  home="$(java_home "$1")"
+  [[ -x "$home/bin/java" ]] && jdk_reports_pinned_version "$1"
+}
+
+if [[ "${1:-}" == "--verify-home" ]]; then
+  if [[ $# -ne 2 || ! -d "$2" ]]; then
+    echo "usage: bootstrap-jdk17.sh --verify-home <jdk-home>" >&2
+    exit 2
+  fi
+  if ! jdk_verified "$2"; then
+    echo "bootstrap-jdk17: JDK_BOOTSTRAP home $2 does not report the pinned Temurin" \
+      "$JDK17_JAVA_VERSION; the PMD measurement is only reproducible under the pinned JDK" >&2
+    exit 1
+  fi
+  printf '%s\n' "$(java_home "$2")"
+  exit 0
+fi
+
+mkdir -p "$CACHE_ROOT"
+LOCK_DIR="$CACHE_ROOT/$JDK17_TAG.lock"
+LOCK_WAIT_SECONDS="${JDK17_LOCK_TIMEOUT_SECONDS:-120}"
+if [[ ! "$LOCK_WAIT_SECONDS" =~ ^[0-9]+$ ]]; then
+  echo "JDK17_LOCK_TIMEOUT_SECONDS must be a non-negative integer: $LOCK_WAIT_SECONDS" >&2
+  exit 1
+fi
+LOCK_ACQUIRED=false
+PENDING_SIGNAL=""
+PENDING_STATUS=0
+EXTRACTING=false
+handle_signal() {
+  PENDING_SIGNAL="$1"
+  PENDING_STATUS="$2"
+  if [[ "$LOCK_ACQUIRED" == true ]]; then
+    exit "$PENDING_STATUS"
+  fi
+}
+release_lock() {
+  if [[ "$LOCK_ACQUIRED" == true ]]; then
+    rmdir "$LOCK_DIR" 2>/dev/null || true
+    LOCK_ACQUIRED=false
+  fi
+}
+cleanup() {
+  if [[ "$EXTRACTING" == true ]]; then
+    rm -rf "$INSTALL_ROOT" || true
+  fi
+  release_lock
+}
+trap cleanup EXIT
+trap 'handle_signal INT 130' INT
+trap 'handle_signal TERM 143' TERM
+
+LOCK_WAITED=0
+while ! mkdir "$LOCK_DIR" 2>/dev/null; do
+  if [[ -n "$PENDING_SIGNAL" ]]; then
+    exit "$PENDING_STATUS"
+  fi
+  if (( LOCK_WAITED >= LOCK_WAIT_SECONDS )); then
+    echo "timed out waiting for JDK cache lock: $LOCK_DIR; remove it and retry only after confirming no bootstrap process is using it" >&2
+    exit 1
+  fi
+  sleep 1
+  LOCK_WAITED=$((LOCK_WAITED + 1))
+done
+LOCK_ACQUIRED=true
+if [[ -n "$PENDING_SIGNAL" ]]; then
+  exit "$PENDING_STATUS"
+fi
+
+if [[ -d "$INSTALL_ROOT" ]] && jdk_verified "$INSTALL_ROOT"; then
+  java_home "$INSTALL_ROOT"
+  exit 0
+fi
+rm -rf "$INSTALL_ROOT"
+if [[ -f "$ARCHIVE" ]] && [[ "$(archive_digest "$ARCHIVE")" != "$EXPECTED_SHA256" ]]; then
+  rm -f "$ARCHIVE"
+fi
+if [[ ! -f "$ARCHIVE" ]]; then
+  temporary="$ARCHIVE.part.$$"
+  if ! curl --fail --location --silent --show-error \
+      --proto '=https' --proto-redir '=https' \
+      --retry 4 --retry-all-errors --retry-delay 2 \
+      --connect-timeout 20 --max-time 600 \
+      "$ARCHIVE_URL" --output "$temporary"; then
+    rm -f "$temporary"
+    echo "unable to download Temurin $JDK17_TAG for $JDK17_PLATFORM" >&2
+    exit 1
+  fi
+  if [[ "$(archive_digest "$temporary")" != "$EXPECTED_SHA256" ]]; then
+    rm -f "$temporary"
+    echo "downloaded Temurin $JDK17_TAG archive failed SHA-256 verification" >&2
+    exit 1
+  fi
+  mv "$temporary" "$ARCHIVE"
+fi
+EXTRACTING=true
+tar -xzf "$ARCHIVE" -C "$CACHE_ROOT"
+EXTRACTING=false
+if ! jdk_verified "$INSTALL_ROOT"; then
+  rm -rf "$INSTALL_ROOT"
+  echo "authenticated Temurin $JDK17_TAG archive did not produce a JDK reporting $JDK17_JAVA_VERSION" >&2
+  exit 1
+fi
+
+java_home "$INSTALL_ROOT"
