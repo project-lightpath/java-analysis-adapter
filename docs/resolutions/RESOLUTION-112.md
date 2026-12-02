@@ -66,6 +66,11 @@ in-place mutated Makefile copies, reverted after each run:
   inserted inside the build chain → C3 fails: comment lines are not
   allowed inside the build chain (a recipe comment splits the logical
   line and can break fail-fast); comments belong in the pre-build block.
+- **M6** (CodeRabbit PR #124 round 1) `set -- …; true && \` — a
+  within-line `;` before a trailing `&& \` continuation, which the
+  suffix check alone accepted while the `;` re-opened execution after a
+  failed earlier step → C3 fails: within-line `;` separators are not
+  allowed in depth-0 chain lines (if-openers' `; then` remain exempt).
 
 ## Probe receipts (scratch, session temp dir, never committed)
 

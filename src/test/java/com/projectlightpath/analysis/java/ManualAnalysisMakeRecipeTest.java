@@ -90,6 +90,13 @@ class ManualAnalysisMakeRecipeTest {
                 violations.add("line " + (i + 1) + ": '" + raw.strip()
                         + "' must end with '" + AND_CHAIN + "'");
             }
+            if (depth == 0 && i != javaLine && raw.contains(";")) {
+                violations.add("line " + (i + 1) + ": '" + raw.strip()
+                        + "' — within-line ';' separators are not allowed in"
+                        + " depth-0 chain lines: the ';' ends the chain so a"
+                        + " failed earlier step still lets the commands after"
+                        + " it run (CodeRabbit PR #124 round 1)");
+            }
         }
         assertTrue(violations.isEmpty(),
                 "manual-analysis build chain must be fail-fast through to the java"
