@@ -498,5 +498,92 @@ class CoverageFloorTest(unittest.TestCase):
             self.assertEqual(1, self.run_floor(directory, report, config, directory / "c.json"))
 
 
+class CoverageLaneWiringTest(unittest.TestCase):
+    """The coverage lane must stay wired: pinned JDK, agent, report, floor (#75)."""
+
+    REPOSITORY_ROOT = ROOT.parent.parent
+
+    @staticmethod
+    def recipe(makefile: str, target: str) -> str:
+        recipes: dict[str, list[str]] = {}
+        current = None
+        for line in makefile.splitlines():
+            if (
+                line
+                and not line.startswith(("\t", " "))
+                and ":" in line
+                and "=" not in line.split(":", 1)[0]
+            ):
+                current = line.split(":", 1)[0].strip()
+            elif line.startswith("\t") and current:
+                recipes.setdefault(current, []).append(line)
+        return "\n".join(recipes.get(target, []))
+
+    def test_makefile_coverage_recipe_is_fully_wired_in_order(self):
+        makefile = (self.REPOSITORY_ROOT / "Makefile").read_text(encoding="utf-8")
+        body = self.recipe(makefile, "adapter-coverage")
+        anchors = [
+            'JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home '
+            '"$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")"',
+            'export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH"',
+            "org.jacoco:org.jacoco.agent:$(JACOCO_VERSION)",
+            "-Djacoco.agent=",
+            "org.jacoco:jacoco-maven-plugin:$(JACOCO_VERSION):report",
+            "spike/scripts/check_coverage_floor.py",
+        ]
+        positions = []
+        for anchor in anchors:
+            self.assertIn(anchor, body, f"adapter-coverage recipe lost wiring: {anchor}")
+            positions.append(body.index(anchor))
+        self.assertEqual(
+            positions,
+            sorted(positions),
+            "adapter-coverage recipe wiring is out of order: "
+            "pin JDK -> export -> agent copy -> instrumented run -> report -> floor check",
+        )
+
+    def test_makefile_pins_the_jacoco_version(self):
+        makefile = (self.REPOSITORY_ROOT / "Makefile").read_text(encoding="utf-8")
+        match = re.search(r'^JACOCO_VERSION \?= ([0-9.]+)$', makefile, re.MULTILINE)
+        self.assertIsNotNone(match, "Makefile must define JACOCO_VERSION")
+        config = json.loads(
+            (self.REPOSITORY_ROOT / "config" / "coverage-floor.json").read_text(
+                encoding="utf-8"))
+        self.assertEqual(
+            match.group(1),
+            config["jacocoVersion"],
+            "Makefile JACOCO_VERSION and coverage-floor.json jacocoVersion disagree",
+        )
+
+    def test_floor_config_is_valid_and_derived_from_measurement(self):
+        config = json.loads(
+            (self.REPOSITORY_ROOT / "config" / "coverage-floor.json").read_text(
+                encoding="utf-8"))
+        self.assertEqual(1, config["schemaVersion"])
+        self.assertEqual("line", config["metric"])
+        self.assertGreaterEqual(config["floorPercent"], config["minimumFloor"])
+        baseline = config["baseline"]
+        self.assertGreater(baseline["executable"], 0)
+        self.assertEqual(
+            round(baseline["covered"] * 100.0 / baseline["executable"], 2),
+            baseline["percent"],
+            "baseline percent must match its own counts",
+        )
+        self.assertGreaterEqual(
+            baseline["percent"],
+            config["floorPercent"],
+            "floor must be derived from (not above) the measured baseline",
+        )
+        for entry in config["exclusions"]:
+            self.assertTrue(entry.get("rationale", "").strip(), "exclusions need rationale")
+
+    def test_ci_has_a_coverage_job_running_the_lane(self):
+        workflow = (
+            self.REPOSITORY_ROOT / ".github" / "workflows" / "ci.yml").read_text(
+                encoding="utf-8")
+        self.assertIn("adapter-coverage:", workflow)
+        self.assertIn("make adapter-coverage", workflow)
+
+
 if __name__ == "__main__":
     unittest.main()
