@@ -255,6 +255,48 @@ class Jdk17LintPinConsistencyTest(unittest.TestCase):
             )
 
 
+class CoverageReportOnFailureWiringTest(unittest.TestCase):
+    """A failed test run must still produce the report AND fail the gate (#75)."""
+
+    REPOSITORY_ROOT = ROOT.parent.parent
+
+    def test_recipe_reports_on_failure_and_fails_regardless(self):
+        makefile = (self.REPOSITORY_ROOT / "Makefile").read_text(encoding="utf-8")
+        recipes: dict[str, list[str]] = {}
+        current = None
+        for line in makefile.splitlines():
+            if (
+                line
+                and not line.startswith(("\t", " "))
+                and ":" in line
+                and "=" not in line.split(":", 1)[0]
+            ):
+                current = line.split(":", 1)[0].strip()
+            elif line.startswith("\t") and current:
+                recipes.setdefault(current, []).append(line)
+        body = "\n".join(recipes.get("adapter-coverage", []))
+        anchors = [
+            'PREP="ok"',                                     # prep failures exit 2
+            "-B -ntp test -f pom.xml -Dtest.heap",
+            "TEST_STATUS=$$?",                    # test failure captured, not chained away
+            "generating the coverage report anyway for diagnosis",
+            "org.jacoco:jacoco-maven-plugin:$(JACOCO_VERSION):report",
+            "spike/scripts/check_coverage_floor.py",
+            "GATE_STATUS=$$?",
+            'if [ "$$TEST_STATUS" -ne 0 ] || [ "$$GATE_STATUS" -ne 0 ]',
+            "exit 1",
+        ]
+        positions = []
+        for anchor in anchors:
+            self.assertIn(
+                anchor, body, f"adapter-coverage lost fail-run reporting: {anchor}")
+            positions.append(body.index(anchor))
+        self.assertEqual(
+            positions, sorted(positions),
+            "adapter-coverage must capture test status, report, floor-check, "
+            "then fail on either failure")
+
+
 class CoverageFloorTest(unittest.TestCase):
     """Regression tests for the business-logic coverage floor check (#75)."""
 

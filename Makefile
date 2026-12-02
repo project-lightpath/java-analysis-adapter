@@ -40,12 +40,22 @@ adapter-coverage:
 	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
 	"$${MAVEN_BIN}" -B -ntp clean dependency:copy -Dartifact=org.jacoco:org.jacoco.agent:$(JACOCO_VERSION):jar:runtime -DoutputDirectory=target/jacoco -f pom.xml && \
-	rm -f target/jacoco.exec && \
+	rm -f target/jacoco.exec && PREP="ok"; \
+	if [ "$$PREP" != "ok" ]; then echo "adapter-coverage: preparation failed (bootstrap, agent copy, or clean)" >&2; exit 2; fi; \
 	JAVA_TOOL_OPTIONS="$${JAVA_TOOL_OPTIONS:-} -Djunit.jupiter.execution.parallel.config.fixed.parallelism=$(ADAPTER_TEST_PARALLELISM)" \
 	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Dtest.heap=-Xmx$$(($(ADAPTER_TEST_PARALLELISM) * 1536))m \
-	-Djacoco.agent="-javaagent:target/jacoco/org.jacoco.agent-$(JACOCO_VERSION)-runtime.jar=destfile=target/jacoco.exec" && \
+	-Djacoco.agent="-javaagent:target/jacoco/org.jacoco.agent-$(JACOCO_VERSION)-runtime.jar=destfile=target/jacoco.exec"; \
+	TEST_STATUS=$$?; \
+	if [ "$$TEST_STATUS" -ne 0 ]; then \
+	  echo "adapter-coverage: test run failed (exit $$TEST_STATUS); generating the coverage report anyway for diagnosis" >&2; \
+	fi; \
 	"$${MAVEN_BIN}" -B -ntp org.jacoco:jacoco-maven-plugin:$(JACOCO_VERSION):report -f pom.xml && \
-	python3 spike/scripts/check_coverage_floor.py --report target/site/jacoco/jacoco.xml --floor-config config/coverage-floor.json --evidence target/coverage-floor.json --repo-root .
+	python3 spike/scripts/check_coverage_floor.py --report target/site/jacoco/jacoco.xml --floor-config config/coverage-floor.json --evidence target/coverage-floor.json --repo-root .; \
+	GATE_STATUS=$$?; \
+	if [ "$$TEST_STATUS" -ne 0 ] || [ "$$GATE_STATUS" -ne 0 ]; then \
+	  echo "adapter-coverage: FAIL (test exit $$TEST_STATUS, report/floor exit $$GATE_STATUS)" >&2; \
+	  exit 1; \
+	fi
 
 validator-test:
 	python3 -m unittest spike/scripts/test_validators.py

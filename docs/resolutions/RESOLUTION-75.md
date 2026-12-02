@@ -119,15 +119,18 @@ Branch-protection settings are admin actions outside this repository's files:
 **the maintainer must add `adapter-coverage` to the required status checks**
 when merging this PR (flagged in the PR description; not silently assumed).
 
-## Coverage report on failed test runs (documented behavior)
+## Coverage report on failed test runs (implemented behavior)
 
-When an instrumented test run fails, the `&&` chain stops at `mvn test`: the
-JaCoCo report and floor check do not run, and the artifact upload retains only
-files that already exist (surefire reports; the SBOM-less lane has no
-`jacoco.xml` to upload). This is intentional: the gate fails (correct), and a
-coverage percentage over a partially-executed failed run would be a misleading
-diagnostic — the failure itself is diagnosed from the surefire output. A green
-run always uploads the full report set.
+When an instrumented test run fails, the recipe captures the test exit status
+(`TEST_STATUS`) instead of stopping the `&&` chain: the JaCoCo report and the
+floor check still run, the artifact upload then carries `jacoco.xml` and the
+floor receipt for diagnosis, and the gate FAILS regardless of the floor result
+(`exit 1` when either `TEST_STATUS` or `GATE_STATUS` is non-zero; preparation
+failures — bootstrap, agent copy, clean — exit 2 before any test runs). A
+wiring regression (`CoverageReportOnFailureWiringTest`) pins the
+capture → report → floor → fail-on-either structure. Mutation receipt: a
+scratch worktree with a newly-added failing test produces the report and the
+gate failure together (below).
 
 ## Parallel-work conflicts
 
