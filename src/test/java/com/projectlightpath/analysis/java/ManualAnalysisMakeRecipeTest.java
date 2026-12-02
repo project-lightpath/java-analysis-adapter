@@ -72,6 +72,10 @@ class ManualAnalysisMakeRecipeTest {
         for (int i = buildStart; i <= javaLine; i++) {
             String raw = recipe.get(i);
             if (isComment(raw)) {
+                violations.add("line " + (i + 1) + ": '" + raw.strip()
+                        + "' — comment lines are not allowed inside the build chain"
+                        + " (a recipe comment splits the logical line and can break"
+                        + " fail-fast; place comments in the pre-build block)");
                 continue;
             }
             String firstToken = firstToken(raw);

@@ -61,6 +61,10 @@ in-place mutated Makefile copies, reverted after each run:
   with the ordering message (C3 also flags the misplaced guard).
 - **M4** one pairing guard's brace group wrapped in `( … )` → C2 fails,
   quoting the mutated line.
+- **M5** (implementation-review round 1, F1) a `@#` comment line
+  inserted inside the build chain → C3 fails: comment lines are not
+  allowed inside the build chain (a recipe comment splits the logical
+  line and can break fail-fast); comments belong in the pre-build block.
 
 ## Probe receipts (scratch, session temp dir, never committed)
 
@@ -105,4 +109,9 @@ Post-fix it aborts correctly.
 - The lock test constrains recipe text: a future legitimate top-level
   `; \` separator in the build chain fails C3 by design (that is the
   contract); a future fifth guard line is unconstrained until the test
-  is updated.
+  is updated; C1's guard lookup resolves the first matching line, so a
+  copy-pasted duplicate guard below the build would not be flagged
+  directly (the pairing guards are protected by the exactly-two anchor
+  count); `firstToken` normalizes only trailing `;`/`\`, so hypothetical
+  `else`/`elif` lines would be treated as ordinary body lines (none
+  exist; the balanced-if assertion still applies).
