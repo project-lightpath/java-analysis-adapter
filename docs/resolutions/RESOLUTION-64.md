@@ -100,7 +100,9 @@ CI's java-lint job now downloads the ~180 MB JDK archive on every cold run
 extraction ~2.4 s from a cached archive, download bounded at `--max-time 600`.
 `JDK_BOOTSTRAP` remains the opt-out if CI later wants `setup-java` pinning.
 
-## Independent implementation review round 1 — dispositions
+## Independent implementation review round 1 — dispositions (the marker
+   design in finding 1 was SUPERSEDED by round 2's `${mojoExecution.goal}` +
+   `Runtime.version()` mechanism, documented in the round-2 section below)
 
 1. **MAJOR (Maven-CLI bypass via `-DjavaLint.analysisJavaVersion`):** fixed.
    The `@Parameter` lost its `property =` attribute, so the value cannot be set

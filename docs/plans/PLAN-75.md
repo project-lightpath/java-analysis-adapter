@@ -64,8 +64,9 @@ report).
    denominator of zero (unattached agent / vacuous report), sourcefile not
    mapping to `src/main/java`, unknown exclusion path (typo guard).
 2. **`config/coverage-floor.json`** (new, committed): schemaVersion, metric
-   (`line`), scope description, `floorPercent: 85.0` (measured 85.94 — floor
-   set just under with a 0.94-point margin for measurement variance; ratchet
+   (`line`), scope description, `floorPercent: 85.0` (SUPERSEDED reading:
+   measured 86.07 on the clean build — floor set just under with a 1.07-point
+   margin for measurement variance; ratchet
    by editing this file in a reviewed change), exclusion list with rationale,
    and the measured baseline receipt (counts, JaCoCo version, JDK).
 3. **`Makefile`** — new `adapter-coverage` target (one `&&`-continued logical
@@ -103,7 +104,9 @@ should pressure-test this choice.)
   running `make adapter-coverage`; the floor config exists and parses.
 - **GREEN_75_2**: Makefile target + CI job + floor config (floor 85.0 from the
   measured 85.94) + AGENTS.md note.
-- **EVIDENCE_75**: full `make adapter-coverage` receipt on this host (85.94%
+- **EVIDENCE_75**: full `make adapter-coverage` receipt on this host (85.94%,
+  the superseded first reading — the corrected clean-build receipt is in
+  RESOLUTION-75)
   measured, floor 85.0 passes); red-first proof per the issue's acceptance —
   scratch floor raised above measured (`floorPercent: 99` copy) fails the gate,
   and a de-tested scratch change (comment out one @Test in a scratch checkout)

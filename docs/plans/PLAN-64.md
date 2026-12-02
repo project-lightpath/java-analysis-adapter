@@ -130,7 +130,8 @@ explicitly non-authoritative.
 - R5: Parallel-work collision: #112 session touches Makefile manual-analysis only;
   rebase if it lands mid-flight.
 
-## Adversarial plan review round 1 — dispositions (all findings addressed)
+## Adversarial plan review round 1 — dispositions (all findings addressed;
+round 2 SUPERSEDED the marker design in disposition 1 — see RESOLUTION-64)
 
 1. **BLOCKER (Mojo wiring vs existing tests / CI java-lint-test):** adopted. The
    Mojo gains `@Parameter(property = "javaLint.analysisJavaVersion",
