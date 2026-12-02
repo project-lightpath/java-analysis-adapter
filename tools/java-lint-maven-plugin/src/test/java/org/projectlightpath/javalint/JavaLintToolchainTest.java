@@ -110,32 +110,12 @@ class JavaLintToolchainTest {
     boolean hostIsPinned =
         JavaLintValidator.ENFORCED_JAVA_VERSION.equals(JavaLintValidator.runtimeJavaVersion());
     if (hostIsPinned) {
-      assertDoesNotThrow(() -> configure(temp, true, "injected-by-maven").execute());
+      assertDoesNotThrow(() -> configure(temp, true, "validate").execute());
     } else {
       MojoFailureException failure = assertThrows(
           MojoFailureException.class,
-          () -> configure(temp, true, "injected-by-maven").execute());
+          () -> configure(temp, true, "validate").execute());
       assertTrue(failure.getMessage().contains("report/configuration error"));
-    }
-  }
-
-  /**
-   * A spoofed {@code -Djava.version} cannot change the compared value: the
-   * marker is injected (non-null) but the comparison still uses the running
-   * JVM, so a non-pinned host fails even with the pinned string "injected".
-   */
-  @Test
-  void mojoIgnoresInjectedVersionStrings() throws Exception {
-    writeProject(temp);
-
-    boolean hostIsPinned =
-        JavaLintValidator.ENFORCED_JAVA_VERSION.equals(JavaLintValidator.runtimeJavaVersion());
-    if (hostIsPinned) {
-      assertDoesNotThrow(() -> configure(temp, true, "17.0.21.1").execute());
-    } else {
-      assertThrows(
-          MojoFailureException.class,
-          () -> configure(temp, true, "17.0.21.1").execute());
     }
   }
 
@@ -147,6 +127,19 @@ class JavaLintToolchainTest {
         JavaLintValidator.runtimeJavaVersion(),
         "Runtime.version()-derived form must equal the java.version form on an "
             + "unspoofed JVM (host: " + System.getProperty("java.version") + ")");
+  }
+
+  /** The production marker is the literal goal name; a version string is not a marker. */
+  @Test
+  void mojoTreatsOnlyTheGoalMarkerAsProduction() throws Exception {
+    writeProject(temp);
+
+    // A version-looking string is NOT the production marker: record-only, so a
+    // spoofed ${java.version} value can neither enable nor disable enforcement,
+    // and an unresolved -Djava.version expression cannot null the marker in a
+    // real run (Maven injects the goal name from the object graph, which no
+    // -D user property can supply).
+    assertDoesNotThrow(() -> configure(temp, true, "17.0.21.1").execute());
   }
 
   private static ValidateJavaLintMojo configure(

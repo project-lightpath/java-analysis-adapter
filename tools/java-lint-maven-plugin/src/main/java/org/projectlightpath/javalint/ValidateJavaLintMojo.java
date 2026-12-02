@@ -19,27 +19,29 @@ public final class ValidateJavaLintMojo extends AbstractMojo {
   private boolean enforce;
 
   /**
-   * Maven-injected marker ({@code ${java.version}}), used ONLY to distinguish a
-   * real Maven run (always injected, never {@code null}) from direct
-   * instantiation in tests ({@code null} → record-only). It is deliberately
-   * never the compared value: CLI {@code -D} values (including
-   * {@code -Djava.version=…}) propagate into the Maven JVM's system properties,
-   * so any property-derived string is spoofable. The version actually compared
-   * is derived from {@link Runtime#version()}, which no Maven property can
-   * override. Not user-settable: the parameter has no {@code property}
-   * attribute.
+   * Production marker: Maven injects the literal goal name {@code "validate"}
+   * via the {@code ${mojoExecution.goal}} object-graph expression, which no
+   * {@code -D} user property can supply, override, or blank — unlike
+   * {@code ${java.version}}, which {@code mvn -Djava.version=…} (including an
+   * unresolved expression that resolves to null) can manipulate. When the
+   * marker equals the goal name, the compared value is derived from
+   * {@link Runtime#version()}, which no Maven property can override. Any other
+   * value (including a version-looking string) means direct instantiation in
+   * tests: record-only. The field value is never the compared version.
    */
-  @Parameter(defaultValue = "${java.version}")
+  @Parameter(defaultValue = "${mojoExecution.goal}", readonly = true)
   private String analysisJavaVersion;
 
   /** Loads the generated reports and fails when the reviewed lint contract is violated. */
   @Override
   public void execute() throws MojoExecutionException, MojoFailureException {
     try {
+      String analysisJvm =
+          "validate".equals(analysisJavaVersion)
+              ? JavaLintValidator.runtimeJavaVersion()
+              : null;
       JavaLintValidator.ValidationReport report =
-          new JavaLintValidator(baseDirectory.toPath()).validate(
-              enforce,
-              analysisJavaVersion == null ? null : JavaLintValidator.runtimeJavaVersion());
+          new JavaLintValidator(baseDirectory.toPath()).validate(enforce, analysisJvm);
       report.messages().forEach(message -> getLog().info(message));
       if (!report.passed()) {
         throw new MojoFailureException(report.failureMessage());

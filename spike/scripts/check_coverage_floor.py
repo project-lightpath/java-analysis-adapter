@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -40,8 +41,8 @@ def load_floor_config(path: Path) -> dict:
             raise CoverageFloorError(f"coverage floor config missing field: {key}")
     if raw["metric"] != "line":
         raise CoverageFloorError(f"unsupported coverage metric: {raw['metric']}")
-    floor = parse_number(raw["floorPercent"], "floorPercent")
-    minimum = parse_number(raw["minimumFloor"], "minimumFloor")
+    floor = parse_percent(raw["floorPercent"], "floorPercent")
+    minimum = parse_percent(raw["minimumFloor"], "minimumFloor")
     if floor < minimum:
         raise CoverageFloorError(
             f"floorPercent {floor} is below the recorded minimumFloor {minimum}; "
@@ -71,6 +72,17 @@ def parse_number(value, field: str) -> float:
         return float(value)
     except (TypeError, ValueError) as error:
         raise CoverageFloorError(f"coverage floor config field {field} must be numeric") from error
+
+
+def parse_percent(value, field: str) -> float:
+    number = parse_number(value, field)
+    # NaN passes every comparison in the safe direction and would silently
+    # disable both the minimum-floor guard and the floor itself.
+    if not math.isfinite(number) or not 0.0 <= number <= 100.0:
+        raise CoverageFloorError(
+            f"coverage floor config field {field} must be a finite percentage in [0, 100]"
+        )
+    return number
 
 
 def scoped_line_coverage(
