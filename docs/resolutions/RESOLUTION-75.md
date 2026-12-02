@@ -68,9 +68,12 @@ disk read by ASM/SootUp tests are untouched).
   - scratch floor raised above measurement (99.0): gate FAILS (exit 1).
   - exclusion-growth mutation (recorded 10 < actual 72): gate FAILS with the
     re-derivation diagnostic (exit 1).
-  - de-tested scratch change: in a scratch worktree, `AttestationManifestTest`
-    `@Disabled` and the floor set to exactly the measured baseline — the gate
-    FAILED (receipt below).
+  - de-tested scratch change: in a scratch worktree (clean compile), 
+    `AttestationManifestTest` `@Disabled` and the floor set to exactly the 
+    measured baseline (86.07) — the gate FAILED: `business-logic line 
+    coverage: 12702/14814 (85.74%), floor 86.07`. The denominator is unchanged 
+    from the full run (14814), confirming report membership is classfile-driven; 
+    the disabled test removed 48 covered lines.
 - Gates: `make adapter-test` floor 1132 (default=1009 large=1 sootup=122,
       recorded baseline 1132 — unchanged), `make java-lint` PASS under the
       pinned JDK (`analysis JVM: 17.0.21.1 (pinned: 17.0.21.1)` — authoritative
