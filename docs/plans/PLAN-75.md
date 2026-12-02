@@ -64,9 +64,9 @@ report).
    denominator of zero (unattached agent / vacuous report), sourcefile not
    mapping to `src/main/java`, unknown exclusion path (typo guard).
 2. **`config/coverage-floor.json`** (new, committed): schemaVersion, metric
-   (`line`), scope description, `floorPercent: 85.0` (SUPERSEDED reading:
-   measured 86.07 on the clean build — floor set just under with a 1.07-point
-   margin for measurement variance; ratchet
+   (`line`), scope description, `floorPercent: 85.0` (measured 86.07 on the
+   clean build — floor set just under with a 1.07-point margin for
+   measurement variance; ratchet
    by editing this file in a reviewed change), exclusion list with rationale,
    and the measured baseline receipt (counts, JaCoCo version, JDK).
 3. **`Makefile`** — new `adapter-coverage` target (one `&&`-continued logical
@@ -103,7 +103,8 @@ should pressure-test this choice.)
   floor-check invocation in order; `ci.yml` has an `adapter-coverage` job
   running `make adapter-coverage`; the floor config exists and parses.
 - **GREEN_75_2**: Makefile target + CI job + floor config (floor 85.0 from the
-  measured 85.94) + AGENTS.md note.
+  measured 85.94, the SUPERSEDED first reading — the corrected baseline is
+  86.07, above) + AGENTS.md note.
 - **EVIDENCE_75**: full `make adapter-coverage` receipt on this host (85.94%,
   the superseded first reading — the corrected clean-build receipt is in
   RESOLUTION-75)
@@ -121,7 +122,7 @@ should pressure-test this choice.)
   inside test JVMs, classes are release-17.
 - R2: Coverage variance across runs (test ordering) — JaCoCo line counters are
   additive exec-data unions; deterministic under the pinned JDK. Floor margin
-  0.94 points absorbs residue.
+  1.07 points (86.07 measured — 85.0 floor) absorbs residue.
 - R3: CI wall time +~6 min in a separate job — acceptable; does not extend the
   existing lanes.
 - R4: Stacking on #64 — rebase if #123 merges first; ci.yml conflict risk with
@@ -163,7 +164,9 @@ should pressure-test this choice.)
 5. **MINOR (floor lowering):** adopted. The config records
    `minimumFloor: 85.0` (floor at introduction); the script fails if
    `floorPercent` drops below `minimumFloor`. Raising both together is
-   diff-visible; lowering is impossible without editing the guard.
+   diff-visible, not impossible — lowering BOTH values in one reviewed
+   change passes the checker, so a reviewer must reject such a change
+   (same wording as RESOLUTION-75).
 6. **MINOR (artifact upload):** adopted — `if: always()` on the coverage
    artifact upload (matches the lint-report pattern), so a below-floor failure
    still uploads the report for diagnosis.
