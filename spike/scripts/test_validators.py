@@ -220,22 +220,38 @@ class Jdk17LintPinConsistencyTest(unittest.TestCase):
                 current = line.split(":", 1)[0].strip()
             elif line.startswith("\t") and current:
                 recipes.setdefault(current, []).append(line)
+        # Exact required binding: JDK_HOME comes from verification (the
+        # JDK_BOOTSTRAP fallback is resolved and verified by the same call),
+        # and both JAVA_HOME and PATH are derived from that verified home.
+        verify_assignment = (
+            'JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home '
+            '"$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")"'
+        )
+        jdk_export = 'export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH"'
         for target in ("java-lint", "java-lint-report"):
             body = "\n".join(recipes.get(target, []))
             self.assertIn(
-                "bash spike/scripts/bootstrap-jdk17.sh",
+                verify_assignment,
                 body,
-                f"{target} recipe must pin the JDK via bootstrap-jdk17.sh",
+                f"{target} recipe must bind JDK_HOME from verified bootstrap output",
             )
             self.assertIn(
-                "bootstrap-jdk17.sh --verify-home",
+                jdk_export,
                 body,
-                f"{target} recipe must verify the pinned JDK home",
+                f"{target} recipe must derive JAVA_HOME and PATH from the verified JDK_HOME",
             )
-            self.assertIn(
-                'export JAVA_HOME="',
-                body,
-                f"{target} recipe must export the pinned JAVA_HOME",
+            # Exact required order: verification, then the pinned export, then
+            # Maven — a recipe that runs Maven before verification, or exports
+            # an unverified home first, must fail this regression.
+            self.assertLess(
+                body.index(verify_assignment),
+                body.index(jdk_export),
+                f"{target} recipe must verify the JDK before exporting it",
+            )
+            self.assertLess(
+                body.index(jdk_export),
+                body.index('"$${MAVEN_BIN}"'),
+                f"{target} recipe must export the pinned JAVA_HOME before running Maven",
             )
 
 
