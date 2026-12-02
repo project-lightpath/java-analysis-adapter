@@ -126,10 +126,54 @@ should pressure-test this choice.)
   SHA-1-verified repo metadata (same trust chain as every other dependency;
   #74's supply-chain lane will cover it).
 
+## Adversarial plan review round 1 — dispositions (all findings addressed)
+
+1. **MAJOR (exclusions gameable):** adopted. `config/coverage-floor.json`
+   records, per exclusion, its baseline executable-line count. The script
+   fails if an excluded file's current executable count EXCEEDS its recorded
+   count (growing an exclusion shrinks the denominator silently — now a gate
+   failure requiring re-derivation), and fails on an exclusion path that is
+   neither in the report nor a repo file (typo guard). Baseline counts:
+   ManualAnalysisMain 80, SurefireTestCounter 57 executable lines. New RED_75_1
+   cell: "exclusion whose executable count grew beyond the recorded baseline
+   fails."
+2. **MAJOR (wiring test omitted the JDK pin):** adopted. RED_75_2 asserts the
+   `bootstrap-jdk17.sh --verify-home` resolution and the
+   `export JAVA_HOME="$$JDK_HOME"` pattern in the `adapter-coverage` recipe
+   (the #64 lesson: measurement gates run on the pinned JVM). Cross-surface
+   version consistency: the config records `jacocoVersion: 0.8.13` and the
+   wiring test asserts it equals the Makefile's `JACOCO_VERSION`.
+3. **MAJOR (CI-only enforcement needs a required check):** adopted. The
+   `adapter-coverage` job is a merge-blocking required check, stated in the
+   plan, the AGENTS.md note, and the PR description. The branch-protection
+   toggle itself is an admin action outside this repo's files: EVIDENCE_75
+   records the requirement and the PR asks the maintainer to add the job to
+   the required checks (flagged to the user; not silently assumed).
+4. **MINOR (LINE vs INSTRUCTION):** kept LINE (human diff-reviewability,
+   consistency with `validate_changed_coverage.py`); the baseline receipt also
+   records INSTRUCTION (62793/73417) and BRANCH (6452/9597) so a later metric
+   switch needs no re-measurement run.
+5. **MINOR (floor lowering):** adopted. The config records
+   `minimumFloor: 85.0` (floor at introduction); the script fails if
+   `floorPercent` drops below `minimumFloor`. Raising both together is
+   diff-visible; lowering is impossible without editing the guard.
+6. **MINOR (artifact upload):** adopted — `if: always()` on the coverage
+   artifact upload (matches the lint-report pattern), so a below-floor failure
+   still uploads the report for diagnosis.
+7. **MINOR (conflict surfaces understated):** adopted — the plan names the
+   three textual conflict points with the parallel sessions (`.PHONY` line in
+   the Makefile, the ci.yml job append point, the AGENTS.md gates paragraph)
+   and states they rebase textually.
+8. **NIT (test (c) phrasing):** reworded — "an excluded file contributes to
+   neither numerator nor denominator, and the percentage changes accordingly."
+9. **NIT (CI timeout):** adopted — job timeout 30 min; expected CI wall time
+   ~10–12 min (4-core runner → parallelism 4, roughly double the 4:51
+   parallelism-8 spike, plus pinned-JDK download and dependency fetch).
+
 ## Confidence
 
-**0.85.** The measurement mechanism is spike-proven end-to-end with a recorded
-baseline (85.94%); the floor and scoping are derived from observation. Deductions:
-coverage-jVM determinism assumed stable (R2), the "not a per-item gate" decision
-(R5-adjacent) is a judgment call for review, and the de-tested red-first proof
-requires scratch-checkout mechanics that could surprise.
+**0.88** (was 0.85; majors addressed). Mechanism spike-proven with recorded
+baseline; exclusions and floor now structurally guarded against gaming and
+lowering; the lane runs on the pinned JDK; enforcement is a required CI check
+(admin toggle flagged, not assumed). Residual: branch-protection toggle is
+outside the repo; de-tested red-first proof uses scratch-checkout mechanics.
