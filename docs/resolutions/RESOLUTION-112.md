@@ -42,8 +42,9 @@ base origin/main @ 3d69434 (PR #122 merge). Closes #112.
     placement, which C1 forbids.
   - **C3** `buildChainIsFailFastThroughToJava` — depth-0 recipe lines
     from MAVEN_BIN through the `ManualAnalysisMain` invocation all end
-    `&& \` (if-openers, if-bodies, and comments exempt; a `fi`
-    decrements depth first and is then evaluated). Loud anchor failures
+    `&& \` (if-openers and if-bodies exempt; a `fi`
+    decrements depth first and is then evaluated; comment lines inside
+    the chain are violations — M5). Loud anchor failures
     throughout (target header, build line, java line, all four guards,
     Makefile path) — no vacuous pass.
 - The recipe is text, not executed behavior, and running `make` from
