@@ -50,7 +50,7 @@ adapter-coverage:
 	  echo "adapter-coverage: test run failed (exit $$TEST_STATUS); generating the coverage report anyway for diagnosis" >&2; \
 	fi; \
 	"$${MAVEN_BIN}" -B -ntp org.jacoco:jacoco-maven-plugin:$(JACOCO_VERSION):report -f pom.xml && \
-	python3 spike/scripts/check_coverage_floor.py --report target/site/jacoco/jacoco.xml --floor-config config/coverage-floor.json --evidence target/coverage-floor.json --repo-root .; \
+	python3 spike/scripts/check_coverage_floor.py --report target/site/jacoco/jacoco.xml --floor-config config/coverage-floor.json --evidence target/coverage-floor.json --repo-root . --jacoco-version $(JACOCO_VERSION); \
 	GATE_STATUS=$$?; \
 	if [ "$$TEST_STATUS" -ne 0 ] || [ "$$GATE_STATUS" -ne 0 ]; then \
 	  echo "adapter-coverage: FAIL (test exit $$TEST_STATUS, report/floor exit $$GATE_STATUS)" >&2; \

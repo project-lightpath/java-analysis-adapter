@@ -165,11 +165,20 @@ def main() -> int:
     parser.add_argument("--floor-config", type=Path, required=True)
     parser.add_argument("--evidence", type=Path, required=True)
     parser.add_argument("--repo-root", type=Path, default=Path("."))
+    parser.add_argument(
+        "--jacoco-version", default=None,
+        help="JaCoCo version the lane actually used; must match the config")
     args = parser.parse_args()
     try:
         if not args.report.is_file():
             raise CoverageFloorError(f"missing JaCoCo report: {args.report}")
         config = load_floor_config(args.floor_config)
+        if args.jacoco_version and args.jacoco_version != config["jacocoVersion"]:
+            raise CoverageFloorError(
+                f"lane JaCoCo version {args.jacoco_version} differs from the "
+                f"reviewed config {config['jacocoVersion']}; regenerate the "
+                "baseline or drop the JACOCO_VERSION override"
+            )
         scoped = scoped_line_coverage(args.report, args.repo_root, config["exclusions"])
     except CoverageFloorError as error:
         print(f"coverage floor gate: {error}", file=sys.stderr)
