@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Enforce the business-logic unit-test coverage floor (issue #75).
+
+Reads a JaCoCo XML report, applies the business-logic scoping rule recorded in
+``config/coverage-floor.json`` (all ``src/main/java`` production sources minus
+the reviewed exclusion list), computes scoped LINE coverage, and fails when it
+drops below the floor. The floor is derived from a measured baseline — never an
+aspirational number — and ratchets by editing the config in a reviewed change.
+
+Fails closed on: missing/unparseable report, a report sourcefile that does not
+map to a repo source (scope drift, e.g. test classes entering the report), an
+exclusion whose executable-line count grew beyond its reviewed baseline, an
+exclusion path that is neither in the report nor a repo file, a vacuous report
+(zero scoped executable lines — an unattached agent cannot pass), and a
+``floorPercent`` below the recorded ``minimumFloor``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+
+class CoverageFloorError(Exception):
+    """A fail-closed condition of the coverage floor gate."""
+
+
+def load_floor_config(path: Path) -> dict:
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise CoverageFloorError(f"cannot read coverage floor config {path}: {error}") from error
+    if not isinstance(raw, dict) or raw.get("schemaVersion") != 1:
+        raise CoverageFloorError("unsupported coverage floor schemaVersion")
+    for key in ("metric", "floorPercent", "minimumFloor", "exclusions", "jacocoVersion"):
+        if key not in raw:
+            raise CoverageFloorError(f"coverage floor config missing field: {key}")
+    if raw["metric"] != "line":
+        raise CoverageFloorError(f"unsupported coverage metric: {raw['metric']}")
+    floor = float(raw["floorPercent"])
+    minimum = float(raw["minimumFloor"])
+    if floor < minimum:
+        raise CoverageFloorError(
+            f"floorPercent {floor} is below the recorded minimumFloor {minimum}; "
+            "lowering the floor requires re-deriving the baseline in a reviewed change"
+        )
+    exclusions: dict[str, int] = {}
+    for entry in raw["exclusions"]:
+        for key in ("path", "executableLines", "rationale"):
+            if key not in entry or not str(entry.get(key, "")).strip():
+                raise CoverageFloorError(f"malformed exclusion entry (missing {key}): {entry}")
+        exclusions[entry["path"]] = int(entry["executableLines"])
+    return {
+        "floorPercent": floor,
+        "minimumFloor": minimum,
+        "exclusions": exclusions,
+        "jacocoVersion": raw["jacocoVersion"],
+    }
+
+
+def scoped_line_coverage(
+    report: Path, repo_root: Path, exclusions: dict[str, int]
+) -> dict[str, int]:
+    try:
+        root = ET.parse(report).getroot()
+    except (OSError, ET.ParseError) as error:
+        raise CoverageFloorError(f"cannot parse JaCoCo report {report}: {error}") from error
+    covered = 0
+    missed = 0
+    seen: set[str] = set()
+    for package in root.findall(".//package"):
+        package_name = package.attrib.get("name", "").strip("/")
+        for sourcefile in package.findall("sourcefile"):
+            name = sourcefile.attrib.get("name", "")
+            source_path = "/".join(part for part in ("src/main/java", package_name, name) if part)
+            counter = sourcefile.find('counter[@type="LINE"]')
+            file_missed = int(counter.attrib.get("missed", "0")) if counter is not None else 0
+            file_covered = int(counter.attrib.get("covered", "0")) if counter is not None else 0
+            seen.add(source_path)
+            if source_path in exclusions:
+                executable = file_missed + file_covered
+                if executable > exclusions[source_path]:
+                    raise CoverageFloorError(
+                        f"exclusion grew: {source_path} now reports {executable} executable "
+                        f"lines, reviewed baseline {exclusions[source_path]}; re-derive the "
+                        "exclusion in a reviewed change"
+                    )
+                continue
+            if not (repo_root / source_path).is_file():
+                raise CoverageFloorError(
+                    "report sourcefile does not map to a repo source (scope drift): "
+                    + source_path
+                )
+            covered += file_covered
+            missed += file_missed
+    for path in exclusions:
+        if path not in seen and not (repo_root / path).is_file():
+            raise CoverageFloorError(
+                f"exclusion path is neither in the report nor a repo file: {path}"
+            )
+    executable = covered + missed
+    if executable == 0:
+        raise CoverageFloorError(
+            "scoped executable-line denominator is zero (unattached agent or wrong report)"
+        )
+    return {"covered": covered, "missed": missed, "executable": executable}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--floor-config", type=Path, required=True)
+    parser.add_argument("--evidence", type=Path, required=True)
+    parser.add_argument("--repo-root", type=Path, default=Path("."))
+    args = parser.parse_args()
+    try:
+        if not args.report.is_file():
+            raise CoverageFloorError(f"missing JaCoCo report: {args.report}")
+        config = load_floor_config(args.floor_config)
+        scoped = scoped_line_coverage(args.report, args.repo_root, config["exclusions"])
+    except CoverageFloorError as error:
+        print(f"coverage floor gate: {error}", file=sys.stderr)
+        return 1
+    percentage = scoped["covered"] * 100.0 / scoped["executable"]
+    result = {
+        "schemaVersion": 1,
+        "metric": "line",
+        "report": str(args.report),
+        "covered": scoped["covered"],
+        "missed": scoped["missed"],
+        "executable": scoped["executable"],
+        "percentage": round(percentage, 2),
+        "floorPercent": config["floorPercent"],
+        "minimumFloor": config["minimumFloor"],
+        "exclusions": sorted(config["exclusions"]),
+        "jacocoVersion": config["jacocoVersion"],
+        "passed": percentage >= config["floorPercent"],
+    }
+    args.evidence.parent.mkdir(parents=True, exist_ok=True)
+    args.evidence.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(
+        f"business-logic line coverage: {scoped['covered']}/{scoped['executable']} "
+        f"({percentage:.2f}%), floor {config['floorPercent']}"
+    )
+    if percentage < config["floorPercent"]:
+        print(
+            f"coverage below required floor: {config['floorPercent']}", file=sys.stderr
+        )
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
