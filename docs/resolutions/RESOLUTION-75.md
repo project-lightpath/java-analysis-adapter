@@ -128,9 +128,13 @@ floor receipt for diagnosis, and the gate FAILS regardless of the floor result
 (`exit 1` when either `TEST_STATUS` or `GATE_STATUS` is non-zero; preparation
 failures — bootstrap, agent copy, clean — exit 2 before any test runs). A
 wiring regression (`CoverageReportOnFailureWiringTest`) pins the
-capture → report → floor → fail-on-either structure. Mutation receipt: a
-scratch worktree with a newly-added failing test produces the report and the
-gate failure together (below).
+capture → report → floor → fail-on-either structure. Mutation receipt (scratch worktree,
+newly-added failing test, never committed): `adapter-coverage: test run
+failed (exit 1); generating the coverage report anyway for diagnosis` →
+`business-logic line coverage: 12728/14814 (85.92%), floor 85.0` →
+`adapter-coverage: FAIL (test exit 1, report/floor exit 0)` — the report and
+floor receipt exist on the failed run, and a passing floor does NOT rescue a
+failed test run.
 
 ## Parallel-work conflicts
 
