@@ -497,6 +497,110 @@ class CoverageFloorTest(unittest.TestCase):
 
             self.assertEqual(1, self.run_floor(directory, report, config, directory / "c.json"))
 
+    def test_repo_file_absent_from_report_fails(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            self.write_repo(directory, {
+                "src/main/java/com/example/A.java": "class A {}\n",
+                "src/main/java/com/example/C.java": "class C {}\n",
+            })
+            report = directory / "jacoco.xml"
+            report.write_text(self.jacoco_report({
+                "com/example": {"A.java": self.line_counter(1, 1)},
+            }), encoding="utf-8")
+            config = directory / "floor.json"
+            config.write_text(self.floor_config(), encoding="utf-8")
+
+            self.assertEqual(1, self.run_floor(directory, report, config, directory / "c.json"))
+
+    def test_default_package_sourcefile_is_scoped(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            self.write_repo(directory, {"src/main/java/Root.java": "class Root {}\n"})
+            report = directory / "jacoco.xml"
+            report.write_text(self.jacoco_report({
+                "": {"Root.java": self.line_counter(1, 1)},
+            }), encoding="utf-8")
+            config = directory / "floor.json"
+            config.write_text(self.floor_config(), encoding="utf-8")
+            evidence = directory / "c.json"
+
+            self.assertEqual(0, self.run_floor(directory, report, config, evidence))
+            result = json.loads(evidence.read_text(encoding="utf-8"))
+            self.assertEqual(2, result["executable"])
+
+    def test_exclusion_shrink_is_allowed(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            self.write_repo(directory, {
+                "src/main/java/com/example/A.java": "class A {}\n",
+                "src/main/java/com/example/B.java": "class B {}\n",
+            })
+            report = directory / "jacoco.xml"
+            report.write_text(self.jacoco_report({
+                "com/example": {
+                    "A.java": self.line_counter(1, 1),
+                    "B.java": self.line_counter(4, 0),
+                },
+            }), encoding="utf-8")
+            config = directory / "floor.json"
+            config.write_text(self.floor_config(exclusions=[{
+                "path": "src/main/java/com/example/B.java",
+                "executableLines": 10,
+                "rationale": "shrank since review",
+            }]), encoding="utf-8")
+
+            self.assertEqual(0, self.run_floor(directory, report, config, directory / "c.json"))
+
+    def test_strictly_above_floor_passes(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            self.write_repo(directory, {"src/main/java/com/example/A.java": "class A {}\n"})
+            report = directory / "jacoco.xml"
+            report.write_text(self.jacoco_report({
+                "com/example": {"A.java": self.line_counter(0, 2)},
+            }), encoding="utf-8")
+            config = directory / "floor.json"
+            config.write_text(self.floor_config(floor=50.0), encoding="utf-8")
+            evidence = directory / "c.json"
+
+            self.assertEqual(0, self.run_floor(directory, report, config, evidence))
+            result = json.loads(evidence.read_text(encoding="utf-8"))
+            self.assertEqual(100.0, result["percentage"])
+
+    def test_stale_exclusion_in_report_but_not_repo_fails(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            self.write_repo(directory, {"src/main/java/com/example/A.java": "class A {}\n"})
+            report = directory / "jacoco.xml"
+            report.write_text(self.jacoco_report({
+                "com/example": {
+                    "A.java": self.line_counter(1, 1),
+                    "Deleted.java": self.line_counter(2, 0),
+                },
+            }), encoding="utf-8")
+            config = directory / "floor.json"
+            config.write_text(self.floor_config(exclusions=[{
+                "path": "src/main/java/com/example/Deleted.java",
+                "executableLines": 2,
+                "rationale": "stale",
+            }]), encoding="utf-8")
+
+            self.assertEqual(1, self.run_floor(directory, report, config, directory / "c.json"))
+
+    def test_non_numeric_floor_fails_cleanly(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            self.write_repo(directory, {"src/main/java/com/example/A.java": "class A {}\n"})
+            report = directory / "jacoco.xml"
+            report.write_text(self.jacoco_report({
+                "com/example": {"A.java": self.line_counter(1, 1)},
+            }), encoding="utf-8")
+            config = directory / "floor.json"
+            config.write_text(self.floor_config().replace("50.0", '"high"'), encoding="utf-8")
+
+            self.assertEqual(1, self.run_floor(directory, report, config, directory / "c.json"))
+
 
 class CoverageLaneWiringTest(unittest.TestCase):
     """The coverage lane must stay wired: pinned JDK, agent, report, floor (#75)."""
