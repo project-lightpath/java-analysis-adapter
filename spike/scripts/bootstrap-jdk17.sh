@@ -16,42 +16,6 @@ CACHE_ROOT="${SPIKE_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/project-lightpath
 INSTALL_ROOT="$CACHE_ROOT/$JDK17_TAG"
 BASE_URL="https://github.com/adoptium/temurin17-binaries/releases/download/${JDK17_TAG}"
 
-# Keep the default distribution independently authenticated. Repinning the JDK
-# means editing this case block's digests in the same reviewed change; a stale
-# digest fails closed at download time.
-case "$(uname -s):$(uname -m)" in
-  Darwin:arm64)
-    JDK17_PLATFORM="aarch64_mac"
-    EXPECTED_SHA256_DEFAULT="2a88ccb044a8fb00957be93245da6357c11b55717511509d147cbcc5d93b2109"
-    ;;
-  Darwin:x86_64)
-    JDK17_PLATFORM="x64_mac"
-    EXPECTED_SHA256_DEFAULT="63a1469b52a8063a9f70e539f815093f3a33ef71e6f901b5f43545dbe4e72858"
-    ;;
-  Linux:x86_64)
-    JDK17_PLATFORM="x64_linux"
-    EXPECTED_SHA256_DEFAULT="0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4"
-    ;;
-  Linux:aarch64)
-    JDK17_PLATFORM="aarch64_linux"
-    EXPECTED_SHA256_DEFAULT="1d808f4b558e9de63d8ba3ead21ffc8b9de204894eff3c19d52c1480aa17cc58"
-    ;;
-  *)
-    echo "bootstrap-jdk17: unsupported platform $(uname -s)/$(uname -m); the lint gate" \
-      "requires Temurin ${JDK17_JAVA_VERSION} — install it and pass JDK_BOOTSTRAP=<home>" >&2
-    exit 1
-    ;;
-esac
-if [[ "$JDK17_JAVA_VERSION" != "17.0.21.1" ]]; then
-  echo "bootstrap-jdk17: JDK17_JAVA_VERSION was edited without updating the pinned digests; refusing to run" >&2
-  exit 1
-fi
-EXPECTED_SHA256="$EXPECTED_SHA256_DEFAULT"
-EXPECTED_SHA256="$(printf '%s' "$EXPECTED_SHA256" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
-
-ARCHIVE="$CACHE_ROOT/OpenJDK17U-jdk_${JDK17_PLATFORM}_hotspot_${JDK17_JAVA_VERSION}_${JDK17_BUILD}.tar.gz"
-ARCHIVE_URL="$BASE_URL/OpenJDK17U-jdk_${JDK17_PLATFORM}_hotspot_${JDK17_JAVA_VERSION}_${JDK17_BUILD}.tar.gz"
-
 java_home() {
   local home="$1"
   if [[ "$(uname -s)" == "Darwin" && -x "$home/Contents/Home/bin/java" ]]; then
@@ -61,24 +25,16 @@ java_home() {
   fi
 }
 
-archive_digest() {
-  if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$1" | awk '{print $1}'
-  else
-    shasum -a 256 "$1" | awk '{print $1}'
-  fi
-}
-
 # A valid install must report the pinned java.version AND the Temurin vendor
-# line (java -version writes to stderr — redirect before matching), so a
-# same-version foreign JVM cannot satisfy the pin.
+# line with build (java -version writes to stderr — redirect before matching),
+# so a same-version foreign JVM cannot satisfy the pin.
 jdk_reports_pinned_version() {
   local java_bin output
   java_bin="$(java_home "$1")/bin/java"
   [[ -x "$java_bin" ]] || return 1
   output="$("$java_bin" -version 2>&1)"
   printf '%s' "$output" | grep -F "openjdk version \"$JDK17_JAVA_VERSION\"" >/dev/null \
-    && printf '%s' "$output" | grep -F "Temurin-$JDK17_JAVA_VERSION" >/dev/null
+    && printf '%s' "$output" | grep -F "Temurin-${JDK17_JAVA_VERSION}+${JDK17_BUILD}" >/dev/null
 }
 
 jdk_verified() {
@@ -87,6 +43,8 @@ jdk_verified() {
   [[ -x "$home/bin/java" ]] && jdk_reports_pinned_version "$1"
 }
 
+# Supplied-home verification runs BEFORE platform selection so the JDK_BOOTSTRAP
+# recovery path also works on platforms this script cannot download for.
 if [[ "${1:-}" == "--verify-home" ]]; then
   if [[ $# -ne 2 || ! -d "$2" ]]; then
     echo "usage: bootstrap-jdk17.sh --verify-home <jdk-home>" >&2
@@ -101,6 +59,49 @@ if [[ "${1:-}" == "--verify-home" ]]; then
   exit 0
 fi
 
+# Keep the default distribution independently authenticated. Repinning the JDK
+# means editing this case block's digests in the same reviewed change; a stale
+# digest fails closed at download time.
+case "$(uname -s):$(uname -m)" in
+  Darwin:arm64)
+    JDK17_PLATFORM="aarch64_mac"
+    EXPECTED_SHA256="2a88ccb044a8fb00957be93245da6357c11b55717511509d147cbcc5d93b2109"
+    ;;
+  Darwin:x86_64)
+    JDK17_PLATFORM="x64_mac"
+    EXPECTED_SHA256="63a1469b52a8063a9f70e539f815093f3a33ef71e6f901b5f43545dbe4e72858"
+    ;;
+  Linux:x86_64)
+    JDK17_PLATFORM="x64_linux"
+    EXPECTED_SHA256="0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4"
+    ;;
+  Linux:aarch64)
+    JDK17_PLATFORM="aarch64_linux"
+    EXPECTED_SHA256="1d808f4b558e9de63d8ba3ead21ffc8b9de204894eff3c19d52c1480aa17cc58"
+    ;;
+  *)
+    echo "bootstrap-jdk17: unsupported platform $(uname -s)/$(uname -m); the lint gate" \
+      "requires Temurin ${JDK17_JAVA_VERSION} — install it and pass JDK_BOOTSTRAP=<home>" >&2
+    exit 1
+    ;;
+esac
+if [[ "$JDK17_JAVA_VERSION" != "17.0.21.1" ]]; then
+  echo "bootstrap-jdk17: JDK17_JAVA_VERSION was edited without updating the pinned digests; refusing to run" >&2
+  exit 1
+fi
+EXPECTED_SHA256="$(printf '%s' "$EXPECTED_SHA256" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+
+ARCHIVE="$CACHE_ROOT/OpenJDK17U-jdk_${JDK17_PLATFORM}_hotspot_${JDK17_JAVA_VERSION}_${JDK17_BUILD}.tar.gz"
+ARCHIVE_URL="$BASE_URL/OpenJDK17U-jdk_${JDK17_PLATFORM}_hotspot_${JDK17_JAVA_VERSION}_${JDK17_BUILD}.tar.gz"
+
+archive_digest() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{print $1}'
+  else
+    shasum -a 256 "$1" | awk '{print $1}'
+  fi
+}
+
 mkdir -p "$CACHE_ROOT"
 LOCK_DIR="$CACHE_ROOT/$JDK17_TAG.lock"
 LOCK_WAIT_SECONDS="${JDK17_LOCK_TIMEOUT_SECONDS:-120}"
@@ -112,6 +113,7 @@ LOCK_ACQUIRED=false
 PENDING_SIGNAL=""
 PENDING_STATUS=0
 EXTRACTING=false
+PARTIAL_FILE=""
 handle_signal() {
   PENDING_SIGNAL="$1"
   PENDING_STATUS="$2"
@@ -128,6 +130,9 @@ release_lock() {
 cleanup() {
   if [[ "$EXTRACTING" == true ]]; then
     rm -rf "$INSTALL_ROOT" || true
+  fi
+  if [[ -n "$PARTIAL_FILE" ]]; then
+    rm -f "$PARTIAL_FILE" || true
   fi
   release_lock
 }
@@ -161,22 +166,25 @@ if [[ -f "$ARCHIVE" ]] && [[ "$(archive_digest "$ARCHIVE")" != "$EXPECTED_SHA256
   rm -f "$ARCHIVE"
 fi
 if [[ ! -f "$ARCHIVE" ]]; then
-  temporary="$ARCHIVE.part.$$"
+  PARTIAL_FILE="$ARCHIVE.part.$$"
   if ! curl --fail --location --silent --show-error \
       --proto '=https' --proto-redir '=https' \
       --retry 4 --retry-all-errors --retry-delay 2 \
       --connect-timeout 20 --max-time 600 \
-      "$ARCHIVE_URL" --output "$temporary"; then
-    rm -f "$temporary"
+      "$ARCHIVE_URL" --output "$PARTIAL_FILE"; then
+    rm -f "$PARTIAL_FILE"
+    PARTIAL_FILE=""
     echo "unable to download Temurin $JDK17_TAG for $JDK17_PLATFORM" >&2
     exit 1
   fi
-  if [[ "$(archive_digest "$temporary")" != "$EXPECTED_SHA256" ]]; then
-    rm -f "$temporary"
+  if [[ "$(archive_digest "$PARTIAL_FILE")" != "$EXPECTED_SHA256" ]]; then
+    rm -f "$PARTIAL_FILE"
+    PARTIAL_FILE=""
     echo "downloaded Temurin $JDK17_TAG archive failed SHA-256 verification" >&2
     exit 1
   fi
-  mv "$temporary" "$ARCHIVE"
+  mv "$PARTIAL_FILE" "$ARCHIVE"
+  PARTIAL_FILE=""
 fi
 EXTRACTING=true
 tar -xzf "$ARCHIVE" -C "$CACHE_ROOT"

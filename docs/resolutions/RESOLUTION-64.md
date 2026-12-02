@@ -33,13 +33,17 @@ ci.yml changes**:
    so the exports cannot be lost across per-line shells. Only the java-lint
    surface changed (the parallel #112 session owns manual-analysis).
 3. `JavaLintValidator` — new `ENFORCED_JAVA_VERSION = "17.0.21.1"` (verified
-   empirically: the JDK reports exactly this `java.version`); the Mojo injects
-   `java.version` via
-   `@Parameter(property = "javaLint.analysisJavaVersion", defaultValue =
-   "${java.version}")`, and a mismatch is a configuration error in BOTH enforced
-   and report-only modes (a wrong-JVM report must never feed a baseline
-   refresh). The legacy `validate(boolean)` overload is test-only (null version
-   = record-only) and has zero production callers after this change.
+   empirically: the JDK reports exactly this `java.version`); the Mojo passes a
+   `Runtime.version()`-derived string (normalized to `java.version` form) as
+   the compared value whenever Maven injected its `${java.version}` marker
+   parameter, so a mismatch is a configuration error in both enforced and
+   report-only modes (a wrong-JVM report must never feed a baseline refresh).
+   No Maven property supplies the compared value: the marker parameter has no
+   `property` attribute (not `-D`-settable), and `Runtime.version()` cannot be
+   overridden from the command line, unlike `System.getProperty("java.version")`
+   (Maven propagates CLI `-D` values into the Maven JVM's system properties).
+   The legacy `validate(boolean)` overload is test-only (null version =
+   record-only) and has zero production callers after this change.
 4. `spike/scripts/test_validators.py` — `Jdk17LintPinConsistencyTest` fails if
    the pin drifts between `bootstrap-jdk17.sh` (`JDK17_JAVA_VERSION`),
    `JavaLintValidator` (`ENFORCED_JAVA_VERSION`), or the Makefile recipes.
@@ -120,3 +124,46 @@ extraction ~2.4 s from a cached archive, download bounded at `--max-time 600`.
 
 Post-fix gates: plugin suite 24/24, validator-test lane 6/6, `make java-lint`
 PASS under the pinned JDK, spoof mutation fails as above.
+
+## Independent implementation review round 2 + CodeRabbit — dispositions
+
+Round 2 (fresh subagent) found the round-1 fix incomplete: Maven propagates CLI
+`-D` values into the Maven JVM's system properties, so `-Djava.version=17.0.21.1`
+spoofs both the `${java.version}` expression AND `System.getProperty` (verified
+empirically with `mvn -Djava.version=… help:system` under JDK 27). CodeRabbit's
+review independently flagged the same enforcement surface (its Major). Fixes:
+
+1. **MAJOR (`-Djava.version` spoof / property-supplied comparison value):**
+   fixed. The Mojo's `@Parameter(defaultValue = "${java.version}")` marker is
+   now used ONLY as a production-vs-test discriminator (Maven always injects it
+   in real runs; it is `null` under direct test instantiation, preserving the
+   record-only path the existing tests rely on). The compared value is
+   `JavaLintValidator.runtimeJavaVersion()` — derived from
+   `Runtime.version()` (feature.interim.update[.patch]), which no Maven
+   property can override. The parameter keeps no `property` attribute, so
+   `-DjavaLint.analysisJavaVersion=…` remains inert. New regression tests
+   cover: injected-marker + non-pinned host fails; injected pinned STRING is
+   ignored (running JVM decides); `runtimeJavaVersion()` equals the unspoofed
+   `java.version` form. Mutation receipt: the validate goal under host JDK 27
+   with `-Djava.version=17.0.21.1` fails with
+   `analysis JVM: 27.0.1.0.3 (pinned: 17.0.21.1)`.
+2. **MINOR (docs described the removed `property =` wiring):** fixed here —
+   the mechanism section and plan now describe the shipped wiring.
+3. **MINOR (Makefile discarded `--verify-home`'s canonicalized home; a macOS
+   bundle-root `JDK_BOOTSTRAP` would pass verification then break Maven):**
+   fixed — both recipes now capture `--verify-home`'s stdout (the canonical
+   `Contents/Home` path) into `JDK_HOME` and export that.
+4. **NIT (vendor-line grep lacked a terminator, matching `Temurin-17.0.21.12`):**
+   fixed — the check now greps the full `Temurin-jdk-17.0.21.1+2` tag
+   (`Temurin-$JDK17_TAG`).
+5. **NIT (Makefile pin test order-blind):** accepted residual — the recipe is
+   one `&&`-continued line and human-reviewed; the test asserts the three
+   literal anchors (`bash spike/scripts/bootstrap-jdk17.sh`, `--verify-home`,
+   `export JAVA_HOME="`).
+6. **CodeRabbit (5 comments):** the Major is item 1 above; the unsupported-
+   platform recovery instruction is now usable because `--verify-home` runs
+   BEFORE platform selection; partial downloads are tracked
+   (`PARTIAL_FILE`) and removed by the EXIT trap (signal-safe); the plan's
+   unsupported custom-version override text (`JDK17_VERSION` /
+   `JDK17_SHA256_<platform>`) was removed in favor of the coordinated-pin
+   documentation; the Makefile canonical-home fix is item 3.

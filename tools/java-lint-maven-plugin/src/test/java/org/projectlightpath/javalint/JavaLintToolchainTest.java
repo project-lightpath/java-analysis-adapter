@@ -96,24 +96,57 @@ class JavaLintToolchainTest {
         message.contains("analysis JVM version is blank")));
   }
 
-  /** The Maven goal fails when its injected analysis JVM differs from the pin. */
+  /**
+   * The Maven goal compares the RUNNING JVM (Runtime.version-derived, not
+   * spoofable via -D) whenever Maven injected the marker parameter. On a host
+   * that is not the pinned JDK this must fail; on the pinned JDK it must pass.
+   * Both branches assert the same property: injection switches the goal from
+   * record-only to enforcing the running JVM.
+   */
   @Test
-  void mojoFailsWhenAnalysisJvmDiffersFromPin() throws Exception {
+  void mojoEnforcesTheRunningJvmWhenMavenInjects() throws Exception {
     writeProject(temp);
 
-    MojoFailureException failure = assertThrows(
-        MojoFailureException.class,
-        () -> configure(temp, true, "27.0.1").execute());
-
-    assertTrue(failure.getMessage().contains("report/configuration error"));
+    boolean hostIsPinned =
+        JavaLintValidator.ENFORCED_JAVA_VERSION.equals(JavaLintValidator.runtimeJavaVersion());
+    if (hostIsPinned) {
+      assertDoesNotThrow(() -> configure(temp, true, "injected-by-maven").execute());
+    } else {
+      MojoFailureException failure = assertThrows(
+          MojoFailureException.class,
+          () -> configure(temp, true, "injected-by-maven").execute());
+      assertTrue(failure.getMessage().contains("report/configuration error"));
+    }
   }
 
-  /** The Maven goal passes when its injected analysis JVM matches the pin. */
+  /**
+   * A spoofed {@code -Djava.version} cannot change the compared value: the
+   * marker is injected (non-null) but the comparison still uses the running
+   * JVM, so a non-pinned host fails even with the pinned string "injected".
+   */
   @Test
-  void mojoPassesWhenAnalysisJvmMatchesPin() throws Exception {
+  void mojoIgnoresInjectedVersionStrings() throws Exception {
     writeProject(temp);
 
-    assertDoesNotThrow(() -> configure(temp, true, "17.0.21.1").execute());
+    boolean hostIsPinned =
+        JavaLintValidator.ENFORCED_JAVA_VERSION.equals(JavaLintValidator.runtimeJavaVersion());
+    if (hostIsPinned) {
+      assertDoesNotThrow(() -> configure(temp, true, "17.0.21.1").execute());
+    } else {
+      assertThrows(
+          MojoFailureException.class,
+          () -> configure(temp, true, "17.0.21.1").execute());
+    }
+  }
+
+  /** The runtime-version derivation strips the build suffix and optional patch. */
+  @Test
+  void runtimeJavaVersionMatchesJavaVersionForm() {
+    assertEquals(
+        System.getProperty("java.version").split("\\+")[0],
+        JavaLintValidator.runtimeJavaVersion(),
+        "Runtime.version()-derived form must equal the java.version form on an "
+            + "unspoofed JVM (host: " + System.getProperty("java.version") + ")");
   }
 
   private static ValidateJavaLintMojo configure(

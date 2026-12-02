@@ -50,8 +50,12 @@ batch, and with the #112 session's Makefile surface).
    - Pins Temurin `jdk-17.0.21.1+2` (the 17 line CI currently resolves to; latest
      GA). Per-platform (darwin-aarch64, darwin-x64, linux-x64, linux-aarch64)
      SHA-256 digests published by the adoptium17-binaries release, hard-coded.
-   - Custom version override via `JDK17_VERSION` + `JDK17_SHA256_<platform>` for
-     forward moves, mirroring MAVEN_SHA512.
+   - Pinning is coordinated across three surfaces in one reviewed change: the
+     script's version constants and per-platform digests, the validator's
+     `ENFORCED_JAVA_VERSION`, and (if the build number moves) the
+     `jdk-<version>+<build>` tag. The `Jdk17LintPinConsistencyTest` regression
+     fails if the script and validator drift apart, and a stale digest fails
+     closed at download time.
    - Cache under `SPIKE_CACHE_DIR` (same root as Maven), lock dir + signal-safe
      cleanup, layout validation (`bin/java` executable and reports the pinned
      `java.version`), https-only curl with retries, archive re-verification.

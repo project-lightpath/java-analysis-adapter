@@ -69,8 +69,7 @@ java-lint-test:
 	"$${MAVEN_BIN}" -B -ntp test -f tools/java-lint-maven-plugin/pom.xml
 
 java-lint: java-lint-test
-	JDK_HOME="$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}" && \
-	bash spike/scripts/bootstrap-jdk17.sh --verify-home "$$JDK_HOME" && \
+	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
 	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
 	"$${MAVEN_BIN}" -B -ntp install -DskipTests -f tools/java-lint-maven-plugin/pom.xml && \
@@ -79,8 +78,7 @@ java-lint: java-lint-test
 	"$${MAVEN_BIN}" -B -ntp org.projectlightpath:java-lint-maven-plugin:0.1.0:validate -DjavaLint.enforce=true -f pom.xml
 
 java-lint-report:
-	JDK_HOME="$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}" && \
-	bash spike/scripts/bootstrap-jdk17.sh --verify-home "$$JDK_HOME" && \
+	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
 	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
 	"$${MAVEN_BIN}" -B -ntp install -DskipTests -f tools/java-lint-maven-plugin/pom.xml && \

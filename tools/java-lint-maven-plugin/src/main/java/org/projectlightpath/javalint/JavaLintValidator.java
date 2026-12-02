@@ -84,6 +84,21 @@ public final class JavaLintValidator {
   }
 
   /**
+   * Returns the running JVM's version in {@code java.version} form, derived
+   * from {@link Runtime#version()} (build suffix stripped; the full numeric
+   * form is preserved — e.g. Homebrew's {@code 27.0.1.0.3}). Unlike
+   * {@code System.getProperty("java.version")}, this cannot be overridden from
+   * the Maven command line ({@code mvn -Djava.version=…} propagates CLI
+   * {@code -D} values into the Maven JVM's system properties), so it is the
+   * only trustworthy statement of which JVM produced the PMD measurement.
+   */
+  static String runtimeJavaVersion() {
+    String version = Runtime.version().toString();
+    int buildSeparator = version.indexOf('+');
+    return buildSeparator >= 0 ? version.substring(0, buildSeparator) : version;
+  }
+
+  /**
    * Validates generated reports against the checked-in baseline, when present.
    * Test-only overload: toolchain enforcement is skipped ({@code null} version);
    * production callers must use {@link #validate(boolean, String)}.

@@ -19,12 +19,15 @@ public final class ValidateJavaLintMojo extends AbstractMojo {
   private boolean enforce;
 
   /**
-   * {@code java.version} of the JVM that produced the PMD measurement. Injected
-   * by Maven on every real run, so toolchain enforcement always fires;
-   * {@code null} under direct instantiation (tests) skips enforcement.
-   * Deliberately NOT user-settable from the command line: without
-   * {@code property =}, {@code -DjavaLint.analysisJavaVersion=…} cannot spoof
-   * or blank the pin (review finding 1, PR #123 round 1).
+   * Maven-injected marker ({@code ${java.version}}), used ONLY to distinguish a
+   * real Maven run (always injected, never {@code null}) from direct
+   * instantiation in tests ({@code null} → record-only). It is deliberately
+   * never the compared value: CLI {@code -D} values (including
+   * {@code -Djava.version=…}) propagate into the Maven JVM's system properties,
+   * so any property-derived string is spoofable. The version actually compared
+   * is derived from {@link Runtime#version()}, which no Maven property can
+   * override. Not user-settable: the parameter has no {@code property}
+   * attribute.
    */
   @Parameter(defaultValue = "${java.version}")
   private String analysisJavaVersion;
@@ -34,7 +37,9 @@ public final class ValidateJavaLintMojo extends AbstractMojo {
   public void execute() throws MojoExecutionException, MojoFailureException {
     try {
       JavaLintValidator.ValidationReport report =
-          new JavaLintValidator(baseDirectory.toPath()).validate(enforce, analysisJavaVersion);
+          new JavaLintValidator(baseDirectory.toPath()).validate(
+              enforce,
+              analysisJavaVersion == null ? null : JavaLintValidator.runtimeJavaVersion());
       report.messages().forEach(message -> getLog().info(message));
       if (!report.passed()) {
         throw new MojoFailureException(report.failureMessage());
