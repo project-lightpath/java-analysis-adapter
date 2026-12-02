@@ -76,6 +76,13 @@ green in isolation do not prove their composition.
   the gates run, floor raise, and evidence receipts.
 - Gates after every item, mandatory: `make adapter-test` (execution count
   must not decrease), `make java-lint` (zero findings), `make evidence-validate`.
+  `make java-lint` runs Maven — and therefore the in-process PMD analysis —
+  under a digest-verified Temurin 17.0.21.1
+  (`spike/scripts/bootstrap-jdk17.sh`); the validator rejects measurements from
+  any other JVM, because the GodClass metric empirically diverges across JVM
+  majors (#64). A pre-installed JDK can be supplied via
+  `JDK_BOOTSTRAP=<java-home> make java-lint`; it is version-verified, not
+  trusted.
   `make adapter-test` is the only test target: JUnit schedules the test methods
   in parallel (`src/test/resources/junit-platform.properties`) and the target
   derives the pool from CPU count (capped at 8, 1.5 GB heap per slot — the
