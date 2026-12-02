@@ -21,7 +21,7 @@ adapter-test:
 	JAVA_TOOL_OPTIONS="$${JAVA_TOOL_OPTIONS:-} -Djunit.jupiter.execution.parallel.config.fixed.parallelism=$(ADAPTER_TEST_PARALLELISM)" \
 	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Dtest.heap=-Xmx$$(($(ADAPTER_TEST_PARALLELISM) * 1536))m
 	JAVA_BIN="$${JAVA_BIN:-$${JAVA:-$${JAVA_HOME:+$${JAVA_HOME}/bin/}java}}" && \
-	"$${JAVA_BIN:-$${JAVA:-$${JAVA_HOME:+$${JAVA_HOME}/bin/}java}}" -cp target/classes com.projectlightpath.analysis.java.SurefireTestCounter 1132
+	"$${JAVA_BIN:-$${JAVA:-$${JAVA_HOME:+$${JAVA_HOME}/bin/}java}}" -cp target/classes com.projectlightpath.analysis.java.SurefireTestCounter 1135
 e2e-test:
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && "$${MAVEN_BIN}" -B -ntp -Dtest=ServiceLoaderEndToEndTest test -f pom.xml
 
@@ -48,17 +48,23 @@ manual-analysis:
 	@# covered (#118): the recipe below only forwards
 	@# --attestation-output inside the ATTESTATION branch, so an orphan
 	@# ATTESTATION_OUTPUT would otherwise be silently dropped.
+	@# The build chain is fail-fast through to the java invocation
+	@# (#112): every depth-0 separator below is '&&', so a failed
+	@# bootstrap, package, or classpath step aborts the recipe BEFORE
+	@# the if/java tail can run (pre-#112 a ';' after the classpath
+	@# chain let java run against stale target/classes and make exited
+	@# 0). Locked by ManualAnalysisMakeRecipeTest.
 	MAVEN_BIN="$${MAVEN_BIN:-$$(bash spike/scripts/bootstrap-maven.sh)}" && \
 	JAVA_BIN="$${JAVA_BIN:-$${JAVA:-$${JAVA_HOME:+$${JAVA_HOME}/bin/}java}}" && \
 	"$${MAVEN_BIN}" -B -ntp package -DskipTests -f pom.xml && \
 	"$${MAVEN_BIN}" -B -ntp -q dependency:build-classpath -Dmdep.outputFile=target/manual-analysis-classpath.txt -DincludeScope=runtime -f pom.xml && \
-	set -- --context="$(CONTEXT)" --output="$(OUTPUT)"; \
+	set -- --context="$(CONTEXT)" --output="$(OUTPUT)" && \
 	if [ -n "$(ATTESTATION)" ]; then \
 	  set -- "$$@" "--attestation=$(ATTESTATION)" "--attestation-output=$(ATTESTATION_OUTPUT)"; \
-	fi; \
+	fi && \
 	if [ -n "$$ADVISORY" ]; then \
 	  set -- "$$@" "--advisory=$$ADVISORY"; \
-	fi; \
+	fi && \
 	"$${JAVA_BIN}" -cp "target/classes:$$(cat target/manual-analysis-classpath.txt)" com.projectlightpath.analysis.java.ManualAnalysisMain "$$@"
 
 adapter-package package:
