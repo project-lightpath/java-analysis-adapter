@@ -643,6 +643,27 @@ class CoverageFloorTest(unittest.TestCase):
 
             self.assertEqual(1, self.run_floor(directory, report, config, directory / "c.json"))
 
+    def test_jacoco_version_mismatch_fails(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            self.write_repo(directory, {"src/main/java/com/example/A.java": "class A {}\n"})
+            report = directory / "jacoco.xml"
+            report.write_text(self.jacoco_report({
+                "com/example": {"A.java": self.line_counter(1, 1)},
+            }), encoding="utf-8")
+            config = directory / "floor.json"
+            config.write_text(self.floor_config(), encoding="utf-8")
+            argv = [
+                "check_coverage_floor.py",
+                "--report", str(report),
+                "--floor-config", str(config),
+                "--evidence", str(directory / "c.json"),
+                "--repo-root", str(directory),
+                "--jacoco-version", "0.8.12",
+            ]
+            with patch.object(sys, "argv", argv):
+                self.assertEqual(1, self.floor.main())
+
     def test_non_finite_floor_is_rejected(self):
         for poison in ("NaN", "Infinity", "-Infinity", "101.0", "-1.0"):
             with self.subTest(poison=poison):

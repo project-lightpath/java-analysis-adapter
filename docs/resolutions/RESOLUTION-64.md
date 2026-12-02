@@ -141,7 +141,9 @@ empirically with `mvn -Djava.version=… help:system` under JDK 27). CodeRabbit'
 review independently flagged the same enforcement surface (its Major). Fixes:
 
 1. **MAJOR (`-Djava.version` spoof / property-supplied comparison value):**
-   fixed. The Mojo's `@Parameter(defaultValue = "${java.version}")` marker is
+   fixed — INTERIM DESIGN, later SUPERSEDED by the `${mojoExecution.goal}`
+   marker (see the mechanism section above). The Mojo's
+   then-`@Parameter(defaultValue = "${java.version}")` marker is
    now used ONLY as a production-vs-test discriminator (Maven always injects it
    in real runs; it is `null` under direct test instantiation, preserving the
    record-only path the existing tests rely on). The compared value is

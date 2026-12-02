@@ -80,7 +80,10 @@ batch, and with the #112 session's Makefile surface).
    - New overload `validate(boolean enforce, String analysisJavaVersion)`; the
      existing `validate(boolean)` keeps its contract (existing tests untouched) and
      only *records* the JVM in messages. The Mojo passes
-     `System.getProperty("java.version")`, so the enforcing path fails loudly on a
+     property-derived strings (the SHIPPED marker is the
+     `${mojoExecution.goal}` object-graph expression with a
+     `Runtime.version()`-derived comparison — see the round-2 disposition
+     and RESOLUTION-64), so the enforcing path fails loudly on a
      wrong-JVM run with an actionable message ("run make java-lint").
    - Mismatch produces a metadata/configuration error (fails both enforce and
      report-only modes — a report from the wrong JVM is misleading by definition).
