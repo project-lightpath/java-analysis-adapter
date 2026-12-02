@@ -21,7 +21,7 @@ points, wording, timeout).
    requires editing the guard in the same reviewed diff).
 2. **`config/coverage-floor.json`** — floor **85.0** derived from the measured
    baseline **86.07%** (12750/14814 scoped executable lines, clean compile), plus INSTRUCTION
-   (62827/73497) and BRANCH (6457/9619) receipts so a later metric switch needs
+   (62827 covered / 10667 missed) and BRANCH (6457 covered / 3162 missed) receipts so a later metric switch needs
    no re-measurement. Exclusions with per-file executable-line caps and
    rationale: `ManualAnalysisMain` (CLI entry, 72 lines), `SurefireTestCounter`
    (build-gate utility, 57 lines). No generated sources exist; fixtures never

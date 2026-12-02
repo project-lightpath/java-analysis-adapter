@@ -94,7 +94,8 @@ green in isolation do not prove their composition.
   `minimumFloor` together in a reviewed change; exclusions are guarded
   against growth, the floor against lowering, and the report against missing
   production sources by `spike/scripts/check_coverage_floor.py`.
-  `make adapter-test` is the only test target: JUnit schedules the test methods
+  `make adapter-test` is the only gate test target (adapter-coverage runs the
+  same suite for measurement, not as an extra gate): JUnit schedules the test methods
   in parallel (`src/test/resources/junit-platform.properties`) and the target
   derives the pool from CPU count (capped at 8, 1.5 GB heap per slot — the
   lane runs in-JVM javac compilations, and 1 GB per slot OOMs

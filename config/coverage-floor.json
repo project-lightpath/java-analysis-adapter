@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "metric": "line",
-  "scope": "src/main/java production sources minus the reviewed exclusions below; the sootup-tagged scene execution is deliberately not instrumented (its argLine omits the agent to protect the 6 GB scene lane); the lane compiles clean under the pinned JDK so report classfiles have one provenance",
+  "scope": "src/main/java production sources minus the reviewed exclusions below; the sootup-tagged scene execution is deliberately not instrumented (its argLine omits the agent to protect the 6 GB scene lane); the lane compiles clean under the pinned JDK so report classfiles have one provenance; an exclusion that is a repo file but absent from the report is allowed (it contributes nothing to the denominator either way)",
   "floorPercent": 85.0,
   "minimumFloor": 85.0,
   "jacocoVersion": "0.8.13",

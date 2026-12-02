@@ -89,8 +89,13 @@ def scoped_line_coverage(
             name = sourcefile.attrib.get("name", "")
             source_path = "/".join(part for part in ("src/main/java", package_name, name) if part)
             counter = sourcefile.find('counter[@type="LINE"]')
-            file_missed = int(counter.attrib.get("missed", "0")) if counter is not None else 0
-            file_covered = int(counter.attrib.get("covered", "0")) if counter is not None else 0
+            try:
+                file_missed = int(counter.attrib.get("missed", "0")) if counter is not None else 0
+                file_covered = int(counter.attrib.get("covered", "0")) if counter is not None else 0
+            except ValueError as error:
+                raise CoverageFloorError(
+                    f"malformed LINE counter in report for {source_path}: {error}"
+                ) from error
             seen.add(source_path)
             if source_path in exclusions:
                 executable = file_missed + file_covered
@@ -120,10 +125,13 @@ def scoped_line_coverage(
     # Completeness (repo -> report): every production source must appear in the
     # report, otherwise its lines silently vanish from the denominator — the
     # exact silently-skipped-input defect class this gate exists to prevent.
+    # Residual: rglob does not traverse symlinked directories under
+    # src/main/java (none exist; the report->repo direction still follows
+    # symlinks, so ghost entries fail closed).
     source_root = repo_root / "src" / "main" / "java"
     repo_sources = {
         "/".join(("src/main/java", *path.relative_to(source_root).parts))
-        for path in sorted(source_root.rglob("*.java"))
+        for path in source_root.rglob("*.java")
     } if source_root.is_dir() else set()
     missing = sorted(repo_sources - seen - set(exclusions))
     if missing:
