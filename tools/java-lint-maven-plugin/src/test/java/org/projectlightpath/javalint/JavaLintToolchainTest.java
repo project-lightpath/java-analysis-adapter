@@ -82,6 +82,20 @@ class JavaLintToolchainTest {
     assertEquals(0, report.configurationErrorCount());
   }
 
+  /** A blank injected version cannot spoof the "not injected" test-only path. */
+  @Test
+  void blankAnalysisJvmIsRejected() throws Exception {
+    writeProject(temp);
+
+    JavaLintValidator.ValidationReport report =
+        new JavaLintValidator(temp).validate(true, " ");
+
+    assertTrue(!report.passed());
+    assertEquals(1, report.configurationErrorCount());
+    assertTrue(report.messages().stream().anyMatch(message ->
+        message.contains("analysis JVM version is blank")));
+  }
+
   /** The Maven goal fails when its injected analysis JVM differs from the pin. */
   @Test
   void mojoFailsWhenAnalysisJvmDiffersFromPin() throws Exception {

@@ -14,11 +14,11 @@ JDK17_BUILD="2"
 JDK17_TAG="jdk-${JDK17_JAVA_VERSION}+${JDK17_BUILD}"
 CACHE_ROOT="${SPIKE_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/project-lightpath}"
 INSTALL_ROOT="$CACHE_ROOT/$JDK17_TAG"
-ARCHIVE="$CACHE_ROOT/OpenJDK17U-jdk_PIN_hotspot_${JDK17_JAVA_VERSION}_${JDK17_BUILD}.tar.gz"
 BASE_URL="https://github.com/adoptium/temurin17-binaries/releases/download/${JDK17_TAG}"
 
-# Keep the default distribution independently authenticated. Custom versions
-# remain supported when the caller supplies trusted digests explicitly.
+# Keep the default distribution independently authenticated. Repinning the JDK
+# means editing this case block's digests in the same reviewed change; a stale
+# digest fails closed at download time.
 case "$(uname -s):$(uname -m)" in
   Darwin:arm64)
     JDK17_PLATFORM="aarch64_mac"
@@ -42,16 +42,12 @@ case "$(uname -s):$(uname -m)" in
     exit 1
     ;;
 esac
-if [[ "$JDK17_JAVA_VERSION" == "17.0.21.1" ]]; then
-  EXPECTED_SHA256="$EXPECTED_SHA256_DEFAULT"
-else
-  EXPECTED_SHA256="${JDK17_SHA256:-}"
-fi
-EXPECTED_SHA256="$(printf '%s' "$EXPECTED_SHA256" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
-if [[ ! "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
-  echo "Temurin $JDK17_JAVA_VERSION has no trusted SHA-256 digest; set JDK17_SHA256 for a custom version" >&2
+if [[ "$JDK17_JAVA_VERSION" != "17.0.21.1" ]]; then
+  echo "bootstrap-jdk17: JDK17_JAVA_VERSION was edited without updating the pinned digests; refusing to run" >&2
   exit 1
 fi
+EXPECTED_SHA256="$EXPECTED_SHA256_DEFAULT"
+EXPECTED_SHA256="$(printf '%s' "$EXPECTED_SHA256" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
 
 ARCHIVE="$CACHE_ROOT/OpenJDK17U-jdk_${JDK17_PLATFORM}_hotspot_${JDK17_JAVA_VERSION}_${JDK17_BUILD}.tar.gz"
 ARCHIVE_URL="$BASE_URL/OpenJDK17U-jdk_${JDK17_PLATFORM}_hotspot_${JDK17_JAVA_VERSION}_${JDK17_BUILD}.tar.gz"
@@ -73,12 +69,16 @@ archive_digest() {
   fi
 }
 
-# A valid install must report the pinned java.version (java -version writes to
-# stderr — redirect before matching).
+# A valid install must report the pinned java.version AND the Temurin vendor
+# line (java -version writes to stderr — redirect before matching), so a
+# same-version foreign JVM cannot satisfy the pin.
 jdk_reports_pinned_version() {
-  local java_bin
+  local java_bin output
   java_bin="$(java_home "$1")/bin/java"
-  [[ -x "$java_bin" ]] && "$java_bin" -version 2>&1 | grep -F "openjdk version \"$JDK17_JAVA_VERSION\"" >/dev/null
+  [[ -x "$java_bin" ]] || return 1
+  output="$("$java_bin" -version 2>&1)"
+  printf '%s' "$output" | grep -F "openjdk version \"$JDK17_JAVA_VERSION\"" >/dev/null \
+    && printf '%s' "$output" | grep -F "Temurin-$JDK17_JAVA_VERSION" >/dev/null
 }
 
 jdk_verified() {

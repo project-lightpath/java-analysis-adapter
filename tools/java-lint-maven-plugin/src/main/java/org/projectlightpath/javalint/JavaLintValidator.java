@@ -140,9 +140,13 @@ public final class JavaLintValidator {
     reportErrors.addAll(reportProcessingErrors(cpd, "CPD"));
 
     List<String> messages = new ArrayList<>();
-    if (analysisJavaVersion == null || analysisJavaVersion.isBlank()) {
+    if (analysisJavaVersion == null) {
       messages.add("analysis JVM not injected; toolchain enforcement skipped "
           + "(test-only path; production runs always inject java.version)");
+    } else if (analysisJavaVersion.isBlank()) {
+      metadataErrors.add("analysis JVM version is blank; refusing to trust the "
+          + "PMD measurement — run 'make java-lint'");
+      messages.add("analysis JVM: <blank> (pinned: " + ENFORCED_JAVA_VERSION + ")");
     } else {
       messages.add("analysis JVM: " + analysisJavaVersion
           + " (pinned: " + ENFORCED_JAVA_VERSION + ")");

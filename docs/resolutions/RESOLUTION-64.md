@@ -90,3 +90,33 @@ CI's java-lint job now downloads the ~180 MB JDK archive on every cold run
 (`setup-java`'s maven cache does not cover `SPIKE_CACHE_DIR`); measured local
 extraction ~2.4 s from a cached archive, download bounded at `--max-time 600`.
 `JDK_BOOTSTRAP` remains the opt-out if CI later wants `setup-java` pinning.
+
+## Independent implementation review round 1 — dispositions
+
+1. **MAJOR (Maven-CLI bypass via `-DjavaLint.analysisJavaVersion`):** fixed.
+   The `@Parameter` lost its `property =` attribute, so the value cannot be set
+   or blanked from the command line; a blank non-null version is now a
+   configuration error in the validator ("analysis JVM version is blank"),
+   covered by a new regression test. Mutation receipt: running the validate
+   goal under the host JDK 27 with `-DjavaLint.analysisJavaVersion=17.0.21.1`
+   still reports `analysis JVM: 27.0.1.0.3` and FAILS.
+2. **MINOR (`--verify-home`/cache fast-path check is version-string only):**
+   tightened — the check now also requires the `Temurin-17.0.21.1` vendor line
+   from `java -version`. A same-version foreign JVM no longer satisfies it.
+   Residual (accepted): a deliberately crafted fake `java` binary could still
+   spoof both strings; local-cache trust is the boundary, same as
+   `bootstrap-maven.sh`.
+3. **MINOR (stale lock after SIGKILL blocks for 120 s then fails safely):**
+   accepted — identical behavior and message shape to `bootstrap-maven.sh`;
+   changing lock semantics in only one of the two bootstrap scripts would
+   diverge the patterns.
+4. **NIT (dead placeholder `ARCHIVE` assignment):** removed.
+5. **NIT (unreachable custom-version branch):** removed; repinning now means
+   editing the digest case block in the same reviewed change, and a stale
+   constant fails closed with an explicit diagnostic.
+6. **NIT (Makefile pin test substring-weak):** strengthened — the test now
+   asserts `bash spike/scripts/bootstrap-jdk17.sh`, `--verify-home`, and
+   `export JAVA_HOME="` literally.
+
+Post-fix gates: plugin suite 24/24, validator-test lane 6/6, `make java-lint`
+PASS under the pinned JDK, spoof mutation fails as above.

@@ -223,14 +223,19 @@ class Jdk17LintPinConsistencyTest(unittest.TestCase):
         for target in ("java-lint", "java-lint-report"):
             body = "\n".join(recipes.get(target, []))
             self.assertIn(
-                "bootstrap-jdk17.sh",
+                "bash spike/scripts/bootstrap-jdk17.sh",
                 body,
                 f"{target} recipe must pin the JDK via bootstrap-jdk17.sh",
             )
             self.assertIn(
-                "JAVA_HOME",
+                "bootstrap-jdk17.sh --verify-home",
                 body,
-                f"{target} recipe must run Maven under the pinned JAVA_HOME",
+                f"{target} recipe must verify the pinned JDK home",
+            )
+            self.assertIn(
+                'export JAVA_HOME="',
+                body,
+                f"{target} recipe must export the pinned JAVA_HOME",
             )
 
 
