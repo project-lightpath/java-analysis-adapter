@@ -82,7 +82,10 @@ green in isolation do not prove their composition.
   any other JVM, because the GodClass metric empirically diverges across JVM
   majors (#64). A pre-installed JDK can be supplied via
   `JDK_BOOTSTRAP=<java-home> make java-lint`; it is version-verified, not
-  trusted.
+  trusted. The validator's runtime check compares the normalized
+  `java.version` only (a same-version foreign-vendor JVM would pass a direct
+  `mvn` invocation); the Temurin vendor/build is verified by the bootstrap
+  script on the `make java-lint` path, which is the authoritative gate.
 - `make adapter-coverage` (#75) is the coverage lane: it runs the same suite
   as adapter-test under the pinned JDK with the JaCoCo agent attached (clean
   compile — the report is classfile-driven, so stale classfiles from another

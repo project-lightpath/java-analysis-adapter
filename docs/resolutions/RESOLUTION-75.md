@@ -119,6 +119,16 @@ Branch-protection settings are admin actions outside this repository's files:
 **the maintainer must add `adapter-coverage` to the required status checks**
 when merging this PR (flagged in the PR description; not silently assumed).
 
+## Coverage report on failed test runs (documented behavior)
+
+When an instrumented test run fails, the `&&` chain stops at `mvn test`: the
+JaCoCo report and floor check do not run, and the artifact upload retains only
+files that already exist (surefire reports; the SBOM-less lane has no
+`jacoco.xml` to upload). This is intentional: the gate fails (correct), and a
+coverage percentage over a partially-executed failed run would be a misleading
+diagnostic — the failure itself is diagnosed from the surefire output. A green
+run always uploads the full report set.
+
 ## Parallel-work conflicts
 
 Textual conflict points with the concurrent #112 session (manual-analysis

@@ -31,6 +31,10 @@ deterministic measurement, the #64 lesson applied):
   classes are not in the report).
 - **Measured scoped business-logic LINE coverage: 13535/15750 = 85.94%**,
   excluding the two reviewed entry classes below. Overall (unscoped) 85.91%.
+  **SUPERSEDED (review round 1):** this reading was taken on a JDK-27-polluted
+  `target/`; the corrected clean pinned-JDK baseline is 12750/14814 = 86.07%
+  (see RESOLUTION-75 "Implementation review round 1" and
+  `config/coverage-floor.json`).
 
 ## Scoping rule (business logic)
 

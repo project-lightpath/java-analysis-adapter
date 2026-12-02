@@ -33,11 +33,16 @@ ci.yml changes**:
    so the exports cannot be lost across per-line shells. Only the java-lint
    surface changed (the parallel #112 session owns manual-analysis).
 3. `JavaLintValidator` — new `ENFORCED_JAVA_VERSION = "17.0.21.1"` (verified
-   empirically: the JDK reports exactly this `java.version`); the Mojo passes a
-   `Runtime.version()`-derived string (normalized to `java.version` form) as
-   the compared value whenever Maven injected its `${java.version}` marker
-   parameter, so a mismatch is a configuration error in both enforced and
-   report-only modes (a wrong-JVM report must never feed a baseline refresh).
+   empirically: the JDK reports exactly this `java.version`); the Mojo's
+   production marker is `@Parameter(defaultValue = "${mojoExecution.goal}")`
+   — Maven injects the literal goal name `validate` from the object graph
+   (no `-D` user property can supply, override, or blank it, closing the
+   `-Djava.version='${unresolved}'` null-marker skip) — and when the marker
+   equals `validate`, the compared value is a `Runtime.version()`-derived
+   string (normalized to `java.version` form), so a mismatch is a
+   configuration error in both enforced and report-only modes (a wrong-JVM
+   report must never feed a baseline refresh). Any other marker value means
+   direct test instantiation: record-only.
    No Maven property supplies the compared value: the marker parameter has no
    `property` attribute (not `-D`-settable), and `Runtime.version()` cannot be
    overridden from the command line, unlike `System.getProperty("java.version")`

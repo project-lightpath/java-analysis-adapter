@@ -50,10 +50,12 @@ archive_verified() {
 mkdir -p "$CACHE_ROOT"
 LOCK_DIR="$CACHE_ROOT/apache-maven-$MAVEN_VERSION.lock"
 LOCK_WAIT_SECONDS="${MAVEN_LOCK_TIMEOUT_SECONDS:-120}"
-if [[ ! "$LOCK_WAIT_SECONDS" =~ ^[0-9]+$ ]]; then
+if ! [[ "$LOCK_WAIT_SECONDS" =~ ^[0-9]+$ ]] || (( 10#$LOCK_WAIT_SECONDS < 0 )); then
   echo "MAVEN_LOCK_TIMEOUT_SECONDS must be a non-negative integer: $LOCK_WAIT_SECONDS" >&2
   exit 1
 fi
+# 10# forces base-10 (a value like 08 is invalid octal and would otherwise
+# make the lock-wait comparison error while the regex still accepts it).
 LOCK_ACQUIRED=false
 PENDING_SIGNAL=""
 PENDING_STATUS=0
