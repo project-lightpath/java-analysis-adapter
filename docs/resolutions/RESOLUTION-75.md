@@ -10,7 +10,7 @@ points, wording, timeout).
 
 ## What was delivered
 
-1. **`spike/scripts/check_coverage_floor.py`** — parses the JaCoCo XML report,
+1. **`tools/gates/check_coverage_floor.py`** — parses the JaCoCo XML report,
    applies the business-logic scoping rule, computes scoped LINE coverage,
    enforces the floor, and writes an evidence JSON receipt. Fail-closed guards:
    missing/unparseable report; report sourcefile not mapping to a `src/main/java`

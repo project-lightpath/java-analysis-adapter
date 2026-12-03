@@ -3,7 +3,7 @@
 # explicitly. Schema is Trivy-native (id / expired_at / statement). Trivy
 # 0.72.0 HONORS expired_at (probe-verified with a live vulnerable dependency:
 # an entry dated 2020-01-01 does not suppress), and
-# spike/scripts/check_trivyignore.py additionally enforces schema
+# tools/gates/check_trivyignore.py additionally enforces schema
 # completeness (statement/expired_at present) so entries cannot rot silently.
 #
 # There is currently nothing triaged: every known MEDIUM/HIGH/CRITICAL finding

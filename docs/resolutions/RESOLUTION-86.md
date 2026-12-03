@@ -11,7 +11,7 @@ nondeterminism, never on real drift).
 
 ## What was delivered
 
-1. **`spike/scripts/generate_license_inventory.py`** — renders a deterministic
+1. **`tools/gates/generate_license_inventory.py`** — renders a deterministic
    Markdown attribution inventory from the CycloneDX SBOMs of BOTH
    redistributed trees (the adapter artifact and the java-lint gate tool,
    which is coordinate-addressable and `mvn install`-ed for downstream

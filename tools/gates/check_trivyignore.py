@@ -22,9 +22,9 @@ from pathlib import Path
 
 try:
     import yaml
+    _PYYAML_AVAILABLE = True
 except ImportError:  # pragma: no cover - exercised only on hosts without PyYAML
-    print("check_trivyignore: PyYAML is required (python3 -m pip install pyyaml)", file=sys.stderr)
-    raise SystemExit(1)
+    _PYYAML_AVAILABLE = False
 
 
 class TriageError(Exception):
@@ -35,6 +35,14 @@ def validate_ignorefile(path: Path, today: dt.date | None = None) -> list[str]:
     """Returns a list of violation messages; empty means valid."""
     if not path.is_file():
         return []
+    if not _PYYAML_AVAILABLE:
+        # Only fatal when the file exists and needs parsing; an absent file
+        # is valid (nothing to triage) and must not block the scan lane.
+        return [
+            f"PyYAML is required to parse the triage file {path} "
+            "(python3 -m pip install pyyaml)"
+        ]
+
     class UniqueKeyLoader(yaml.SafeLoader):
         """SafeLoader that rejects duplicate mapping keys instead of silently
         keeping only the last occurrence."""
@@ -51,7 +59,6 @@ def validate_ignorefile(path: Path, today: dt.date | None = None) -> list[str]:
 
     UniqueKeyLoader.add_constructor(
         yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, no_duplicates)
-
     try:
         raw = yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueKeyLoader)
     except (OSError, yaml.YAMLError) as error:

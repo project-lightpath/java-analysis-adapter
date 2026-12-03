@@ -15,9 +15,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+# Far-future expiry for clock-independent test fixtures.
+FUTURE = "2099-01-01"
 
-ROOT = Path(__file__).parent  # tools/gates/ (same depth as the old spike/scripts/)
-GATES = ROOT  # alias for clarity
+
+ROOT = Path(__file__).parent  # tools/gates/
 
 
 def load_module(name: str, filename: str):
@@ -175,7 +177,7 @@ class CoverageFloorTest(unittest.TestCase):
     def setUpClass(cls):
         # Lazy load: before GREEN_75_1 the module is absent, and only this
         # test class may go red (the rest of the lane must stay green).
-        cls.floor = load_module("check_coverage_floor", str(GATES / "check_coverage_floor.py"))
+        cls.floor = load_module("check_coverage_floor", str(ROOT / "check_coverage_floor.py"))
 
     @staticmethod
     def write_repo(directory: Path, sources: dict[str, str]) -> None:
@@ -278,7 +280,14 @@ class CoverageFloorTest(unittest.TestCase):
             config = directory / "floor.json"
             config.write_text(self.floor_config(floor=80.0, minimum_floor=50.0), encoding="utf-8")
 
-            self.assertEqual(1, self.run_floor(directory, report, config, directory / "c.json"))
+            import contextlib
+            import io as _io
+            stdout = _io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                status = self.run_floor(directory, report, config, directory / "c.json")
+            self.assertEqual(1, status)
+            self.assertIn("50.0000%", stdout.getvalue(),
+                          "the diagnostic must show the measured percentage")
 
     def test_exclusion_leaves_numerator_and_denominator(self):
         with tempfile.TemporaryDirectory() as name:
@@ -536,7 +545,7 @@ class CoverageFloorTest(unittest.TestCase):
                 self.assertEqual(1, self.floor.main())
 
     def test_out_of_range_floor_rejected_isolated_from_other_guards(self):
-        # floor=101 with minimumFloor=0 and a 100%-covered report: the
+        # floor=100.5 with minimumFloor=100 and a 100%-covered report: both
         # minimum-floor comparison and the coverage comparison both pass, so
         # ONLY the [0, 100] range check can fail this configuration.
         with tempfile.TemporaryDirectory() as name:
@@ -547,10 +556,19 @@ class CoverageFloorTest(unittest.TestCase):
                 "com/example": {"A.java": self.line_counter(0, 2)},
             }), encoding="utf-8")
             config = directory / "floor.json"
-            config.write_text(self.floor_config(floor=101.0, minimum_floor=0.0), encoding="utf-8")
+            config.write_text(
+                self.floor_config(floor=100.5, minimum_floor=100.0), encoding="utf-8")
 
-            self.assertEqual(1, self.run_floor(directory, report, config, directory / "c.json"))
-
+            import contextlib
+            import io as _io
+            stderr = _io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                status = self.run_floor(directory, report, config, directory / "c.json")
+            self.assertEqual(1, status)
+            # Range rejection isolated: minimumFloor=100 with a 100%-covered
+            # report means both other guards pass; ONLY the [0,100] range
+            # check can fail this configuration.
+            self.assertIn("[0, 100]", stderr.getvalue())
 
     def test_parse_percent_directly_rejects_out_of_range(self):
         for value in (-1.0, 101.0):
@@ -587,7 +605,7 @@ class TrivyignoreValidatorTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.trivyignore = load_module("check_trivyignore", str(GATES / "check_trivyignore.py"))
+        cls.trivyignore = load_module("check_trivyignore", str(ROOT / "check_trivyignore.py"))
 
     def run_validator(self, text: str | None) -> int:
         with tempfile.TemporaryDirectory() as name:
@@ -602,7 +620,7 @@ class TrivyignoreValidatorTest(unittest.TestCase):
         self.assertEqual(0, self.run_validator(
             "vulnerabilities:\n"
             "  - id: CVE-2026-0001\n"
-            "    expired_at: 2030-01-01\n"
+            f"    expired_at: {FUTURE}\n"
             "    statement: \"triaged: not reachable from the adapter\"\n"
         ))
 
@@ -617,7 +635,7 @@ class TrivyignoreValidatorTest(unittest.TestCase):
         self.assertEqual(1, self.run_validator(
             "vulnerabilities:\n"
             "  - id: CVE-2026-0001\n"
-            "    expired_at: 2030-01-01\n"
+            f"    expired_at: {FUTURE}\n"
         ))
 
     def test_expired_entry_fails(self):
@@ -629,7 +647,7 @@ class TrivyignoreValidatorTest(unittest.TestCase):
         ))
 
     def test_non_string_top_level_key_fails_cleanly(self):
-        # RED_74_CR6: a YAML integer key must produce a violation, not a
+        # RED_74_CR5/CR6: a YAML integer key must produce a violation, not a
         # TypeError from sorting mixed-type keys (CodeRabbit 4786570418).
         self.assertEqual(1, self.run_validator(
             "vulnerabilities: []\n"
@@ -638,11 +656,11 @@ class TrivyignoreValidatorTest(unittest.TestCase):
         ))
 
     def test_non_string_entry_key_fails_cleanly(self):
-        # RED_74_CR6: same contract inside a triage entry.
+        # RED_74_CR5/CR6: same contract inside a triage entry.
         self.assertEqual(1, self.run_validator(
             "vulnerabilities:\n"
             "  - id: CVE-2026-0001\n"
-            "    expired_at: 2030-01-01\n"
+            f"    expired_at: {FUTURE}\n"
             "    statement: \"ok\"\n"
             "    1: unexpected\n"
             "    unexpected: 1\n"
@@ -692,7 +710,7 @@ class TrivyignoreValidatorTest(unittest.TestCase):
     def test_missing_id_fails(self):
         self.assertEqual(1, self.run_validator(
             "vulnerabilities:\n"
-            "  - expired_at: 2030-01-01\n"
+            f"  - expired_at: {FUTURE}\n"
             "    statement: \"no id\"\n"
         ))
 
@@ -700,7 +718,7 @@ class TrivyignoreValidatorTest(unittest.TestCase):
         self.assertEqual(1, self.run_validator(
             "vulnerabilities:\n"
             "  - id: null\n"
-            "    expired_at: 2030-01-01\n"
+            f"    expired_at: {FUTURE}\n"
             "    statement: \"null id\"\n"
         ))
 
@@ -708,7 +726,7 @@ class TrivyignoreValidatorTest(unittest.TestCase):
         self.assertEqual(1, self.run_validator(
             "vulnerabilities:\n"
             "  - id: CVE-2026-0001\n"
-            "    expired_at: 2030-01-01\n"
+            f"    expired_at: {FUTURE}\n"
             "    statement: null\n"
         ))
 
@@ -755,6 +773,412 @@ class SupplyChainScanFailClosedTest(unittest.TestCase):
             "install", (result.stdout + result.stderr).lower(),
             "the failure must carry an actionable install hint, not a silent skip",
         )
+
+
+class LicenseInventoryGeneratorTest(unittest.TestCase):
+    """Regression tests for the SBOM-derived attribution inventory (#86)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.inventory = load_module(
+            "generate_license_inventory", "generate_license_inventory.py")
+
+    @staticmethod
+    def bom(components: list, timestamp: str = "2026-12-02T13:20:20Z") -> str:
+        return json.dumps({
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "metadata": {"timestamp": timestamp},
+            "components": components,
+        })
+
+    def test_component_renders_with_version_purl_and_license(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            bom_path = directory / "bom.json"
+            bom_path.write_text(self.bom([{
+                "name": "guava", "version": "33.8.0-jre",
+                "purl": "pkg:maven/com.google.guava/guava@33.8.0-jre?type=jar",
+                "licenses": [{"license": {"id": "Apache-2.0"}}],
+            }]), encoding="utf-8")
+            status = None
+            with patch.object(
+                    sys, "argv",
+                    ["generate_license_inventory.py", str(bom_path)]):
+                status = self.inventory.main()
+            output = self.inventory.render_inventory([bom_path])
+        self.assertEqual(0, status)
+        self.assertIn("guava", output)
+        self.assertIn("33.8.0-jre", output)
+        self.assertIn("Apache-2.0", output)
+        self.assertIn("pkg:maven/com.google.guava/guava@33.8.0-jre", output)
+
+    def test_output_is_pure_function_of_components(self):
+        first = self.bom([
+            {"name": "a", "version": "1", "purl": "pkg:maven/a@1",
+             "licenses": [{"license": {"id": "MIT"}}]},
+            {"name": "b", "version": "2", "purl": "pkg:maven/b@2",
+             "licenses": [{"license": {"id": "Apache-2.0"}}]},
+        ], timestamp="2026-12-02T13:20:20Z")
+        second = self.bom([
+            {"name": "b", "version": "2", "purl": "pkg:maven/b@2",
+             "licenses": [{"license": {"id": "Apache-2.0"}}]},
+            {"name": "a", "version": "1", "purl": "pkg:maven/a@1",
+             "licenses": [{"license": {"id": "MIT"}}]},
+        ], timestamp="2027-01-01T00:00:00Z")
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            one = directory / "one.json"
+            two = directory / "two.json"
+            one.write_text(first, encoding="utf-8")
+            two.write_text(second, encoding="utf-8")
+            self.assertEqual(
+                self.inventory.render_inventory([one]),
+                self.inventory.render_inventory([two]),
+                "metadata.timestamp and component order must not affect output")
+
+    def test_missing_license_fails_unless_annotated(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            bom_path = directory / "bom.json"
+            bom_path.write_text(self.bom([{
+                "name": "mystery", "version": "1", "purl": "pkg:maven/mystery@1",
+                "licenses": [],
+            }]), encoding="utf-8")
+            with patch.object(
+                    sys, "argv",
+                    ["generate_license_inventory.py", str(bom_path)]):
+                self.assertEqual(1, self.inventory.main())
+
+    def test_annotation_resolves_missing_license(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            bom_path = directory / "bom.json"
+            bom_path.write_text(self.bom([{
+                "name": "mystery", "version": "1", "purl": "pkg:maven/mystery@1",
+                "licenses": [],
+            }]), encoding="utf-8")
+            annotations = directory / "annotations.json"
+            annotations.write_text(json.dumps({
+                "pkg:maven/mystery@1": {
+                    "license": "Apache-2.0",
+                    "rationale": "upstream POM omits it",
+                    "expired_at": FUTURE},
+            }), encoding="utf-8")
+            with patch.object(sys, "argv", [
+                    "generate_license_inventory.py", str(bom_path),
+                    "--annotations", str(annotations)]):
+                self.assertEqual(0, self.inventory.main())
+            output = self.inventory.render_inventory(
+                [bom_path], annotations_path=annotations)
+            self.assertIn("Apache-2.0", output)
+            self.assertIn("upstream POM omits it", output)
+
+    def test_expired_annotation_fails(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            bom_path = directory / "bom.json"
+            bom_path.write_text(self.bom([{
+                "name": "mystery", "version": "1", "purl": "pkg:maven/mystery@1",
+                "licenses": [],
+            }]), encoding="utf-8")
+            annotations = directory / "annotations.json"
+            annotations.write_text(json.dumps({
+                "pkg:maven/mystery@1": {
+                    "license": "Apache-2.0", "rationale": "stale",
+                    "expired_at": "2020-01-01"},
+            }), encoding="utf-8")
+            with patch.object(sys, "argv", [
+                    "generate_license_inventory.py", str(bom_path),
+                    "--annotations", str(annotations)]):
+                self.assertEqual(1, self.inventory.main())
+
+    def test_multiple_license_entries_render_without_or_claim(self):
+        # RED_86_CR2: a CycloneDX licenses list does not state how its
+        # entries relate; rendering them as "OR (dual-licensed)" fabricates
+        # an alternative relationship (CodeRabbit 4786570473). Replaces
+        # test_dual_license_renders_or_marker, which encoded that claim.
+        output = self.inventory.render_from_components([{
+            "name": "jgrapht", "version": "1.5.3", "purl": "pkg:maven/jgrapht@1.5.3",
+            "licenses": [
+                {"license": {"id": "LGPL-2.1-only"}},
+                {"license": {"name": "Eclipse Public License (EPL) 2.0",
+                             "url": "http://www.eclipse.org/legal/epl-v20.html"}},
+            ],
+        }])
+        self.assertIn("LGPL-2.1-only", output)
+        self.assertIn("Eclipse Public License (EPL) 2.0", output)
+        self.assertNotIn("dual-licensed", output)
+        self.assertNotIn(" OR ", output)
+        self.assertIn("LGPL-2.1-only;", output)
+
+    def test_multiline_annotation_rationale_stays_on_one_row(self):
+        # RED_86_CR2: line breaks in a rationale must not break the table
+        # row (CodeRabbit 4786570427).
+        output = self.inventory.render_cell("Reviewed upstream\nConfirmed declaration")
+        self.assertNotIn("\n", output)
+
+    def test_annotation_non_spdx_license_is_flagged(self):
+        # RED_86_CR2: annotation licenses get the same not-normalized
+        # marker as POM licenses (CodeRabbit 4786570462).
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            bom_path = directory / "bom.json"
+            bom_path.write_text(self.bom([{
+                "name": "mystery", "version": "1", "purl": "pkg:maven/mystery@1",
+                "licenses": [],
+            }]), encoding="utf-8")
+            annotations = directory / "annotations.json"
+            annotations.write_text(json.dumps({
+                "pkg:maven/mystery@1": {
+                    "license": "GNU General Public License",
+                    "rationale": "upstream POM omits it",
+                    "expired_at": FUTURE},
+            }), encoding="utf-8")
+            output = self.inventory.render_inventory(
+                [bom_path], annotations_path=annotations)
+            self.assertIn("GNU General Public License", output)
+            self.assertIn("name not SPDX-normalized", output)
+
+    def test_annotation_spdx_license_renders_bare(self):
+        # RED_86_CR2: bare identifiers stay bare (counter-cell of the flag).
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            bom_path = directory / "bom.json"
+            bom_path.write_text(self.bom([{
+                "name": "mystery", "version": "1", "purl": "pkg:maven/mystery@1",
+                "licenses": [],
+            }]), encoding="utf-8")
+            annotations = directory / "annotations.json"
+            annotations.write_text(json.dumps({
+                "pkg:maven/mystery@1": {
+                    "license": "MIT",
+                    "rationale": "upstream POM omits it",
+                    "expired_at": FUTURE},
+            }), encoding="utf-8")
+            output = self.inventory.render_inventory(
+                [bom_path], annotations_path=annotations)
+            self.assertIn("MIT", output)
+            self.assertNotIn("MIT (name not SPDX-normalized)", output)
+
+    def test_invalid_spdx_name_gets_version_marker(self):
+        output = self.inventory.render_from_components([{
+            "name": "graph4j", "version": "1.0.8", "purl": "pkg:maven/graph4j@1.0.8",
+            "licenses": [{"license": {
+                "name": "GNU General Public License",
+                "url": "http://www.gnu.org/licenses/"}}],
+        }])
+        self.assertIn("name not SPDX-normalized", output)
+
+    def test_spdx_lookalike_name_is_flagged(self):
+        output = self.inventory.render_from_components([{
+            "name": "x", "version": "1", "purl": "pkg:maven/x@1",
+            "licenses": [{"license": {"name": "Apache-2.0-like"}}],
+        }])
+        self.assertIn("name not SPDX-normalized", output)
+
+    def test_known_spdx_name_form_renders_bare(self):
+        output = self.inventory.render_from_components([{
+            "name": "x", "version": "1", "purl": "pkg:maven/x@1",
+            "licenses": [{"license": {"name": "Apache-2.0"}}],
+        }])
+        self.assertIn("Apache-2.0", output)
+        self.assertNotIn("not SPDX-normalized", output)
+
+    def test_malformed_expression_not_marked_spdx(self):
+        # RED_86_CR3: "MIT OR" passes the token whitelist but is not a valid
+        # SPDX expression (operand required on both sides of OR); it must not
+        # carry the (SPDX expression) marker (CodeRabbit 4788880247).
+        output = self.inventory.render_from_components([{
+            "name": "x", "version": "1", "purl": "pkg:maven/x@1",
+            "licenses": [{"expression": "MIT OR"}],
+        }])
+        self.assertNotIn("(SPDX expression)", output)
+        self.assertIn("MIT OR", output)
+
+    def test_null_license_name_fails_closed(self):
+        # RED_86_CR3: {"license": {"name": null}} must not render as a
+        # "None (...)" row that passes the gate (CodeRabbit 4788880256).
+        with self.assertRaises(self.inventory.InventoryError):
+            self.inventory.component_licenses({
+                "name": "x", "purl": "pkg:maven/x@1",
+                "licenses": [{"license": {"name": None}}],
+            })
+
+    def test_expression_license_renders(self):
+        output = self.inventory.render_from_components([{
+            "name": "x", "version": "1", "purl": "pkg:maven/x@1",
+            "licenses": [{"expression": "MIT OR Apache-2.0"}],
+        }])
+        self.assertIn("MIT OR Apache-2.0", output)
+        self.assertIn("SPDX expression", output)
+
+    def test_expression_with_unknown_token_is_flagged(self):
+        output = self.inventory.render_from_components([{
+            "name": "x", "version": "1", "purl": "pkg:maven/x@1",
+            "licenses": [{"expression": "MIT OR Some-Fake-License"}],
+        }])
+        self.assertIn("name not SPDX-normalized", output)
+        self.assertNotIn("(SPDX expression)", output)
+
+    def test_empty_expression_fails(self):
+        with self.assertRaises(self.inventory.InventoryError):
+            self.inventory.render_from_components([{
+                "name": "x", "version": "1", "purl": "pkg:maven/x@1",
+                "licenses": [{"expression": "  "}],
+            }])
+
+    def test_check_and_write_are_mutually_exclusive(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            bom_path = directory / "bom.json"
+            bom_path.write_text(self.bom([{
+                "name": "g", "version": "1", "purl": "pkg:maven/g@1",
+                "licenses": [{"license": {"id": "MIT"}}],
+            }]), encoding="utf-8")
+            with patch.object(sys, "argv", [
+                    "generate_license_inventory.py", str(bom_path),
+                    "--check", str(directory / "a.md"),
+                    "--write", str(directory / "b.md")]):
+                with self.assertRaises(SystemExit):
+                    self.inventory.main()
+
+    def test_write_mode_produces_the_rendered_content(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            bom_path = directory / "bom.json"
+            bom_path.write_text(self.bom([{
+                "name": "guava", "version": "1", "purl": "pkg:maven/g@1",
+                "licenses": [{"license": {"id": "Apache-2.0"}}],
+            }]), encoding="utf-8")
+            target = directory / "out.md"
+            with patch.object(sys, "argv", [
+                    "generate_license_inventory.py", str(bom_path),
+                    "--write", str(target)]):
+                self.assertEqual(0, self.inventory.main())
+            self.assertEqual(
+                self.inventory.render_inventory([bom_path]),
+                target.read_text(encoding="utf-8"))
+
+    def test_license_without_url_renders(self):
+        output = self.inventory.render_from_components([{
+            "name": "x", "version": "1", "purl": "pkg:maven/x@1",
+            "licenses": [{"license": {"name": "Custom License"}}],
+        }])
+        self.assertIn("Custom License", output)
+
+    def test_check_mode_detects_drift(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            bom_path = directory / "bom.json"
+            bom_path.write_text(self.bom([{
+                "name": "guava", "version": "33.8.0-jre",
+                "purl": "pkg:maven/com.google.guava/guava@33.8.0-jre?type=jar",
+                "licenses": [{"license": {"id": "Apache-2.0"}}],
+            }]), encoding="utf-8")
+            expected = self.inventory.render_inventory([bom_path])
+            committed = directory / "THIRD-PARTY-NOTICES.md"
+            committed.write_text(expected + "\nhand-edited\n", encoding="utf-8")
+            argv = ["generate_license_inventory.py", str(bom_path),
+                    "--check", str(committed)]
+            with patch.object(sys, "argv", argv):
+                self.assertEqual(1, self.inventory.main())
+            committed.write_text(expected, encoding="utf-8")
+            with patch.object(sys, "argv", argv):
+                self.assertEqual(0, self.inventory.main())
+
+    def test_check_mode_with_absent_file_fails(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            bom_path = directory / "bom.json"
+            bom_path.write_text(self.bom([{
+                "name": "guava", "version": "1", "purl": "pkg:maven/g@1",
+                "licenses": [{"license": {"id": "MIT"}}],
+            }]), encoding="utf-8")
+            with patch.object(sys, "argv", [
+                    "generate_license_inventory.py", str(bom_path),
+                    "--check", str(directory / "absent.md")]):
+                self.assertEqual(1, self.inventory.main())
+
+    def test_empty_components_bom_fails(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            bom_path = directory / "bom.json"
+            bom_path.write_text(self.bom([]), encoding="utf-8")
+            with patch.object(
+                    sys, "argv",
+                    ["generate_license_inventory.py", str(bom_path)]):
+                self.assertEqual(1, self.inventory.main())
+
+    def test_malformed_bom_fails_cleanly(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            bom_path = directory / "bom.json"
+            bom_path.write_text("{not json", encoding="utf-8")
+            with patch.object(
+                    sys, "argv",
+                    ["generate_license_inventory.py", str(bom_path)]):
+                self.assertEqual(1, self.inventory.main())
+
+
+class LicenseInventoryWiringTest(unittest.TestCase):
+    """The license-inventory lane must stay wired (#86)."""
+
+    REPOSITORY_ROOT = ROOT.parent.parent
+
+    @staticmethod
+    def recipe(makefile: str, target: str) -> str:
+        recipes: dict[str, list[str]] = {}
+        current = None
+        for line in makefile.splitlines():
+            if (
+                line
+                and not line.startswith(("\t", " "))
+                and ":" in line
+                and "=" not in line.split(":", 1)[0]
+            ):
+                current = line.split(":", 1)[0].strip()
+            elif line.startswith("\t") and current:
+                recipes.setdefault(current, []).append(line)
+        return "\n".join(recipes.get(target, []))
+
+    def test_check_target_never_writes_and_covers_both_boms(self):
+        makefile = (self.REPOSITORY_ROOT / "Makefile").read_text(encoding="utf-8")
+        body = self.recipe(makefile, "license-inventory")
+        self.assertIn("target/bom.json tools/java-lint-maven-plugin/target/bom.json", body)
+        self.assertIn("--annotations config/license-annotations.json", body)
+        self.assertIn("--check THIRD-PARTY-NOTICES.md", body)
+        self.assertNotIn("--write", body, "the drift gate must never write the repo file")
+        # The check and write targets share one BOM-generation prerequisite so
+        # they can never diverge on how the BOMs are produced.
+        header = [
+            line for line in makefile.splitlines()
+            if line.startswith("license-inventory:")
+        ][0]
+        self.assertIn("license-inventory-boms", header)
+        shared = self.recipe(makefile, "license-inventory-boms")
+        self.assertIn("bootstrap-jdk17.sh --verify-home", shared)
+        self.assertEqual(2, shared.count("makeAggregateBom"), "both poms")
+
+    def test_write_target_is_separate(self):
+        makefile = (self.REPOSITORY_ROOT / "Makefile").read_text(encoding="utf-8")
+        body = self.recipe(makefile, "license-inventory-write")
+        self.assertIn("--write THIRD-PARTY-NOTICES.md", body)
+        header = [
+            line for line in makefile.splitlines()
+            if line.startswith("license-inventory-write:")
+        ][0]
+        self.assertIn("license-inventory-boms", header)
+
+    def test_ci_checks_drift_and_committed_file_is_generated(self):
+        workflow = (
+            self.REPOSITORY_ROOT / ".github" / "workflows" / "ci.yml").read_text(
+                encoding="utf-8")
+        self.assertIn("make license-inventory", workflow)
+        committed = (self.REPOSITORY_ROOT / "THIRD-PARTY-NOTICES.md")
+        self.assertTrue(committed.is_file(), "the inventory must be committed")
+        header = committed.read_text(encoding="utf-8")[:200]
+        self.assertIn("GENERATED by tools/gates/generate_license_inventory.py", header)
 
 
 class SupplyChainWiringTest(unittest.TestCase):
@@ -945,10 +1369,11 @@ class CoverageLaneWiringTest(unittest.TestCase):
             baseline["percent"],
             "baseline percent must match its own counts",
         )
+        unrounded = baseline["covered"] * 100.0 / baseline["executable"]
         self.assertGreaterEqual(
-            baseline["percent"],
+            unrounded,
             config["floorPercent"],
-            "floor must be derived from (not above) the measured baseline",
+            "floor must be derived from (not above) the unrounded measured baseline",
         )
         for entry in config["exclusions"]:
             self.assertTrue(entry.get("rationale", "").strip(), "exclusions need rationale")
@@ -960,338 +1385,6 @@ class CoverageLaneWiringTest(unittest.TestCase):
         self.assertIn("adapter-coverage:", workflow)
         self.assertIn("make adapter-coverage", workflow)
 
-
-
-
-class LicenseInventoryGeneratorTest(unittest.TestCase):
-    """Regression tests for the SBOM-derived attribution inventory (#86)."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.inventory = load_module(
-            "generate_license_inventory", "generate_license_inventory.py")
-
-    @staticmethod
-    def bom(components: list, timestamp: str = "2026-12-02T13:20:20Z") -> str:
-        return json.dumps({
-            "bomFormat": "CycloneDX",
-            "specVersion": "1.6",
-            "metadata": {"timestamp": timestamp},
-            "components": components,
-        })
-
-    def test_component_renders_with_version_purl_and_license(self):
-        with tempfile.TemporaryDirectory() as name:
-            directory = Path(name)
-            bom_path = directory / "bom.json"
-            bom_path.write_text(self.bom([{
-                "name": "guava", "version": "33.8.0-jre",
-                "purl": "pkg:maven/com.google.guava/guava@33.8.0-jre?type=jar",
-                "licenses": [{"license": {"id": "Apache-2.0"}}],
-            }]), encoding="utf-8")
-            status = None
-            with patch.object(
-                    sys, "argv",
-                    ["generate_license_inventory.py", str(bom_path)]):
-                status = self.inventory.main()
-            output = self.inventory.render_inventory([bom_path])
-        self.assertEqual(0, status)
-        self.assertIn("guava", output)
-        self.assertIn("33.8.0-jre", output)
-        self.assertIn("Apache-2.0", output)
-        self.assertIn("pkg:maven/com.google.guava/guava@33.8.0-jre", output)
-
-    def test_output_is_pure_function_of_components(self):
-        first = self.bom([
-            {"name": "a", "version": "1", "purl": "pkg:maven/a@1",
-             "licenses": [{"license": {"id": "MIT"}}]},
-            {"name": "b", "version": "2", "purl": "pkg:maven/b@2",
-             "licenses": [{"license": {"id": "Apache-2.0"}}]},
-        ], timestamp="2026-12-02T13:20:20Z")
-        second = self.bom([
-            {"name": "b", "version": "2", "purl": "pkg:maven/b@2",
-             "licenses": [{"license": {"id": "Apache-2.0"}}]},
-            {"name": "a", "version": "1", "purl": "pkg:maven/a@1",
-             "licenses": [{"license": {"id": "MIT"}}]},
-        ], timestamp="2027-01-01T00:00:00Z")
-        with tempfile.TemporaryDirectory() as name:
-            directory = Path(name)
-            one = directory / "one.json"
-            two = directory / "two.json"
-            one.write_text(first, encoding="utf-8")
-            two.write_text(second, encoding="utf-8")
-            self.assertEqual(
-                self.inventory.render_inventory([one]),
-                self.inventory.render_inventory([two]),
-                "metadata.timestamp and component order must not affect output")
-
-    def test_missing_license_fails_unless_annotated(self):
-        with tempfile.TemporaryDirectory() as name:
-            directory = Path(name)
-            bom_path = directory / "bom.json"
-            bom_path.write_text(self.bom([{
-                "name": "mystery", "version": "1", "purl": "pkg:maven/mystery@1",
-                "licenses": [],
-            }]), encoding="utf-8")
-            with patch.object(
-                    sys, "argv",
-                    ["generate_license_inventory.py", str(bom_path)]):
-                self.assertEqual(1, self.inventory.main())
-
-    def test_annotation_resolves_missing_license(self):
-        with tempfile.TemporaryDirectory() as name:
-            directory = Path(name)
-            bom_path = directory / "bom.json"
-            bom_path.write_text(self.bom([{
-                "name": "mystery", "version": "1", "purl": "pkg:maven/mystery@1",
-                "licenses": [],
-            }]), encoding="utf-8")
-            annotations = directory / "annotations.json"
-            annotations.write_text(json.dumps({
-                "pkg:maven/mystery@1": {
-                    "license": "Apache-2.0",
-                    "rationale": "upstream POM omits it",
-                    "expired_at": "2030-01-01"},
-            }), encoding="utf-8")
-            with patch.object(sys, "argv", [
-                    "generate_license_inventory.py", str(bom_path),
-                    "--annotations", str(annotations)]):
-                self.assertEqual(0, self.inventory.main())
-            output = self.inventory.render_inventory(
-                [bom_path], annotations_path=annotations)
-            self.assertIn("Apache-2.0", output)
-            self.assertIn("upstream POM omits it", output)
-
-    def test_expired_annotation_fails(self):
-        with tempfile.TemporaryDirectory() as name:
-            directory = Path(name)
-            bom_path = directory / "bom.json"
-            bom_path.write_text(self.bom([{
-                "name": "mystery", "version": "1", "purl": "pkg:maven/mystery@1",
-                "licenses": [],
-            }]), encoding="utf-8")
-            annotations = directory / "annotations.json"
-            annotations.write_text(json.dumps({
-                "pkg:maven/mystery@1": {
-                    "license": "Apache-2.0", "rationale": "stale",
-                    "expired_at": "2020-01-01"},
-            }), encoding="utf-8")
-            with patch.object(sys, "argv", [
-                    "generate_license_inventory.py", str(bom_path),
-                    "--annotations", str(annotations)]):
-                self.assertEqual(1, self.inventory.main())
-
-    def test_dual_license_renders_or_marker(self):
-        output = self.inventory.render_from_components([{
-            "name": "jgrapht", "version": "1.5.3", "purl": "pkg:maven/jgrapht@1.5.3",
-            "licenses": [
-                {"license": {"id": "LGPL-2.1-only"}},
-                {"license": {"name": "Eclipse Public License (EPL) 2.0",
-                             "url": "http://www.eclipse.org/legal/epl-v20.html"}},
-            ],
-        }])
-        self.assertIn("OR", output)
-        self.assertIn("dual", output)
-        self.assertIn("LGPL-2.1-only", output)
-        self.assertIn("Eclipse Public License (EPL) 2.0", output)
-
-    def test_invalid_spdx_name_gets_version_marker(self):
-        output = self.inventory.render_from_components([{
-            "name": "graph4j", "version": "1.0.8", "purl": "pkg:maven/graph4j@1.0.8",
-            "licenses": [{"license": {
-                "name": "GNU General Public License",
-                "url": "http://www.gnu.org/licenses/"}}],
-        }])
-        self.assertIn("name not SPDX-normalized", output)
-
-    def test_spdx_lookalike_name_is_flagged(self):
-        output = self.inventory.render_from_components([{
-            "name": "x", "version": "1", "purl": "pkg:maven/x@1",
-            "licenses": [{"license": {"name": "Apache-2.0-like"}}],
-        }])
-        self.assertIn("name not SPDX-normalized", output)
-
-    def test_known_spdx_name_form_renders_bare(self):
-        output = self.inventory.render_from_components([{
-            "name": "x", "version": "1", "purl": "pkg:maven/x@1",
-            "licenses": [{"license": {"name": "Apache-2.0"}}],
-        }])
-        self.assertIn("Apache-2.0", output)
-        self.assertNotIn("not SPDX-normalized", output)
-
-    def test_expression_license_renders(self):
-        output = self.inventory.render_from_components([{
-            "name": "x", "version": "1", "purl": "pkg:maven/x@1",
-            "licenses": [{"expression": "MIT OR Apache-2.0"}],
-        }])
-        self.assertIn("MIT OR Apache-2.0", output)
-        self.assertIn("SPDX expression", output)
-
-    def test_expression_with_unknown_token_is_flagged(self):
-        output = self.inventory.render_from_components([{
-            "name": "x", "version": "1", "purl": "pkg:maven/x@1",
-            "licenses": [{"expression": "MIT OR Some-Fake-License"}],
-        }])
-        self.assertIn("name not SPDX-normalized", output)
-        self.assertNotIn("(SPDX expression)", output)
-
-    def test_empty_expression_fails(self):
-        with self.assertRaises(self.inventory.InventoryError):
-            self.inventory.render_from_components([{
-                "name": "x", "version": "1", "purl": "pkg:maven/x@1",
-                "licenses": [{"expression": "  "}],
-            }])
-
-    def test_check_and_write_are_mutually_exclusive(self):
-        with tempfile.TemporaryDirectory() as name:
-            directory = Path(name)
-            bom_path = directory / "bom.json"
-            bom_path.write_text(self.bom([{
-                "name": "g", "version": "1", "purl": "pkg:maven/g@1",
-                "licenses": [{"license": {"id": "MIT"}}],
-            }]), encoding="utf-8")
-            with patch.object(sys, "argv", [
-                    "generate_license_inventory.py", str(bom_path),
-                    "--check", str(directory / "a.md"),
-                    "--write", str(directory / "b.md")]):
-                with self.assertRaises(SystemExit):
-                    self.inventory.main()
-
-    def test_write_mode_produces_the_rendered_content(self):
-        with tempfile.TemporaryDirectory() as name:
-            directory = Path(name)
-            bom_path = directory / "bom.json"
-            bom_path.write_text(self.bom([{
-                "name": "guava", "version": "1", "purl": "pkg:maven/g@1",
-                "licenses": [{"license": {"id": "Apache-2.0"}}],
-            }]), encoding="utf-8")
-            target = directory / "out.md"
-            with patch.object(sys, "argv", [
-                    "generate_license_inventory.py", str(bom_path),
-                    "--write", str(target)]):
-                self.assertEqual(0, self.inventory.main())
-            self.assertEqual(
-                self.inventory.render_inventory([bom_path]),
-                target.read_text(encoding="utf-8"))
-
-    def test_license_without_url_renders(self):
-        output = self.inventory.render_from_components([{
-            "name": "x", "version": "1", "purl": "pkg:maven/x@1",
-            "licenses": [{"license": {"name": "Custom License"}}],
-        }])
-        self.assertIn("Custom License", output)
-
-    def test_check_mode_detects_drift(self):
-        with tempfile.TemporaryDirectory() as name:
-            directory = Path(name)
-            bom_path = directory / "bom.json"
-            bom_path.write_text(self.bom([{
-                "name": "guava", "version": "33.8.0-jre",
-                "purl": "pkg:maven/com.google.guava/guava@33.8.0-jre?type=jar",
-                "licenses": [{"license": {"id": "Apache-2.0"}}],
-            }]), encoding="utf-8")
-            expected = self.inventory.render_inventory([bom_path])
-            committed = directory / "THIRD-PARTY-NOTICES.md"
-            committed.write_text(expected + "\nhand-edited\n", encoding="utf-8")
-            argv = ["generate_license_inventory.py", str(bom_path),
-                    "--check", str(committed)]
-            with patch.object(sys, "argv", argv):
-                self.assertEqual(1, self.inventory.main())
-            committed.write_text(expected, encoding="utf-8")
-            with patch.object(sys, "argv", argv):
-                self.assertEqual(0, self.inventory.main())
-
-    def test_check_mode_with_absent_file_fails(self):
-        with tempfile.TemporaryDirectory() as name:
-            directory = Path(name)
-            bom_path = directory / "bom.json"
-            bom_path.write_text(self.bom([{
-                "name": "guava", "version": "1", "purl": "pkg:maven/g@1",
-                "licenses": [{"license": {"id": "MIT"}}],
-            }]), encoding="utf-8")
-            with patch.object(sys, "argv", [
-                    "generate_license_inventory.py", str(bom_path),
-                    "--check", str(directory / "absent.md")]):
-                self.assertEqual(1, self.inventory.main())
-
-    def test_empty_components_bom_fails(self):
-        with tempfile.TemporaryDirectory() as name:
-            directory = Path(name)
-            bom_path = directory / "bom.json"
-            bom_path.write_text(self.bom([]), encoding="utf-8")
-            with patch.object(
-                    sys, "argv",
-                    ["generate_license_inventory.py", str(bom_path)]):
-                self.assertEqual(1, self.inventory.main())
-
-    def test_malformed_bom_fails_cleanly(self):
-        with tempfile.TemporaryDirectory() as name:
-            directory = Path(name)
-            bom_path = directory / "bom.json"
-            bom_path.write_text("{not json", encoding="utf-8")
-            with patch.object(
-                    sys, "argv",
-                    ["generate_license_inventory.py", str(bom_path)]):
-                self.assertEqual(1, self.inventory.main())
-
-class LicenseInventoryWiringTest(unittest.TestCase):
-    """The license-inventory lane must stay wired (#86)."""
-
-    REPOSITORY_ROOT = ROOT.parent.parent
-
-    @staticmethod
-    def recipe(makefile: str, target: str) -> str:
-        recipes: dict[str, list[str]] = {}
-        current = None
-        for line in makefile.splitlines():
-            if (
-                line
-                and not line.startswith(("\t", " "))
-                and ":" in line
-                and "=" not in line.split(":", 1)[0]
-            ):
-                current = line.split(":", 1)[0].strip()
-            elif line.startswith("\t") and current:
-                recipes.setdefault(current, []).append(line)
-        return "\n".join(recipes.get(target, []))
-
-    def test_check_target_never_writes_and_covers_both_boms(self):
-        makefile = (self.REPOSITORY_ROOT / "Makefile").read_text(encoding="utf-8")
-        body = self.recipe(makefile, "license-inventory")
-        self.assertIn("target/bom.json tools/java-lint-maven-plugin/target/bom.json", body)
-        self.assertIn("--annotations config/license-annotations.json", body)
-        self.assertIn("--check THIRD-PARTY-NOTICES.md", body)
-        self.assertNotIn("--write", body, "the drift gate must never write the repo file")
-        # The check and write targets share one BOM-generation prerequisite so
-        # they can never diverge on how the BOMs are produced.
-        header = [
-            line for line in makefile.splitlines()
-            if line.startswith("license-inventory:")
-        ][0]
-        self.assertIn("license-inventory-boms", header)
-        shared = self.recipe(makefile, "license-inventory-boms")
-        self.assertIn("bootstrap-jdk17.sh --verify-home", shared)
-        self.assertEqual(2, shared.count("makeAggregateBom"), "both poms")
-
-    def test_write_target_is_separate(self):
-        makefile = (self.REPOSITORY_ROOT / "Makefile").read_text(encoding="utf-8")
-        body = self.recipe(makefile, "license-inventory-write")
-        self.assertIn("--write THIRD-PARTY-NOTICES.md", body)
-        header = [
-            line for line in makefile.splitlines()
-            if line.startswith("license-inventory-write:")
-        ][0]
-        self.assertIn("license-inventory-boms", header)
-
-    def test_ci_checks_drift_and_committed_file_is_generated(self):
-        workflow = (
-            self.REPOSITORY_ROOT / ".github" / "workflows" / "ci.yml").read_text(
-                encoding="utf-8")
-        self.assertIn("make license-inventory", workflow)
-        committed = (self.REPOSITORY_ROOT / "THIRD-PARTY-NOTICES.md")
-        self.assertTrue(committed.is_file(), "the inventory must be committed")
-        header = committed.read_text(encoding="utf-8")[:200]
-        self.assertIn("GENERATED by spike/scripts/generate_license_inventory.py", header)
 
 if __name__ == "__main__":
     unittest.main()

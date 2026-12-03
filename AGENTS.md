@@ -119,14 +119,6 @@ green in isolation do not prove their composition.
   (`tools/gates/test_validators.py`) covering the coverage floor checker,
   the supply-chain triage validator, and their wiring regressions.
 
-- The former `make adapter-coverage` coverage lane (#75) was removed with
-  the rest of the spike Python (#56, maintainer direction 2026-12-02): the
-  lane's floor enforcer was `spike/scripts/check_coverage_floor.py`, and no
-  Python remains in the repo. The recorded floor decision stays as frozen
-  documentation in `config/coverage-floor.json` (floor 85.0, derived from
-  the measured 86.07% baseline); if coverage-floor enforcement is required
-  again, it is reimplemented from that record and the #75 documentation as
-  product code, per the #56 principle.
   `make adapter-test` is the only gate test target: JUnit schedules the test methods
   in parallel (`src/test/resources/junit-platform.properties`) and the target
   derives the pool from CPU count (capped at 8, 1.5 GB heap per slot — the

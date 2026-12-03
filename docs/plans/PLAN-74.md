@@ -59,7 +59,7 @@ CycloneDX SBOM via `cyclonedx-maven-plugin:2.9.1`: works (3.5 s, spec 1.6,
   vulnerability DB cached.
 - **Triage/allow-list path**: `.trivyignore.yaml` entries must carry an
   `expire-date` and a rationale comment. A new validator
-  (`spike/scripts/check_trivyignore.py`, run in the validator-test lane and
+  (`tools/gates/check_trivyignore.py`, run in the validator-test lane and
   the CI job) fails the gate on entries that are expired (forcing re-triage),
   missing expire-dates, or missing rationale — the allow-list cannot silently
   rot. Triage workflow documented in AGENTS.md + RESOLUTION-74.
@@ -96,7 +96,7 @@ Timeout 15 min (SBOM 4 s, scan ~1 min).
   (stale triage re-surfaces); (e) unparsable YAML fails; (f) absent file
   passes only when there is nothing to triage (file optional, validity
   mandatory).
-- **GREEN_74_1**: `spike/scripts/check_trivyignore.py`.
+- **GREEN_74_1**: `tools/gates/check_trivyignore.py`.
 - **RED_74_2** (wiring): Makefile `supply-chain-sbom`/`supply-chain-scan`
   recipes (pinned JDK, cyclonedx version, trivy exit-code/severity flags,
   fail-closed trivy-missing path); `ci.yml` supply-chain job; dependabot.yml

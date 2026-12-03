@@ -13,35 +13,35 @@ self-reported by upstream POMs; license texts live at the recorded URLs.
 
 | Component | Version | License | Source |
 |---|---|---|---|
-| apfloat | 1.14.0 | MIT | pkg:maven/org.apfloat/apfloat@1.14.0?type=jar |
-| asm | 9.10.1 | BSD-3-Clause | pkg:maven/org.ow2.asm/asm@9.10.1?type=jar |
-| asm-analysis | 9.10.1 | BSD-3-Clause | pkg:maven/org.ow2.asm/asm-analysis@9.10.1?type=jar |
-| asm-commons | 9.10.1 | BSD-3-Clause | pkg:maven/org.ow2.asm/asm-commons@9.10.1?type=jar |
-| asm-tree | 9.10.1 | BSD-3-Clause | pkg:maven/org.ow2.asm/asm-tree@9.10.1?type=jar |
-| asm-util | 9.10.1 | BSD-3-Clause | pkg:maven/org.ow2.asm/asm-util@9.10.1?type=jar |
-| commons-io | 2.22.0 | Apache-2.0 | pkg:maven/commons-io/commons-io@2.22.0?type=jar |
-| commons-lang3 | 3.20.0 | Apache-2.0 | pkg:maven/org.apache.commons/commons-lang3@3.20.0?type=jar |
-| commons-text | 1.15.0 | Apache-2.0 | pkg:maven/org.apache.commons/commons-text@1.15.0?type=jar |
+| apfloat | 1.14.0 | MIT (https://opensource.org/license/mit/) | pkg:maven/org.apfloat/apfloat@1.14.0?type=jar |
+| asm | 9.10.1 | BSD-3-Clause (https://opensource.org/licenses/BSD-3-Clause) | pkg:maven/org.ow2.asm/asm@9.10.1?type=jar |
+| asm-analysis | 9.10.1 | BSD-3-Clause (https://opensource.org/licenses/BSD-3-Clause) | pkg:maven/org.ow2.asm/asm-analysis@9.10.1?type=jar |
+| asm-commons | 9.10.1 | BSD-3-Clause (https://opensource.org/licenses/BSD-3-Clause) | pkg:maven/org.ow2.asm/asm-commons@9.10.1?type=jar |
+| asm-tree | 9.10.1 | BSD-3-Clause (https://opensource.org/licenses/BSD-3-Clause) | pkg:maven/org.ow2.asm/asm-tree@9.10.1?type=jar |
+| asm-util | 9.10.1 | BSD-3-Clause (https://opensource.org/licenses/BSD-3-Clause) | pkg:maven/org.ow2.asm/asm-util@9.10.1?type=jar |
+| commons-io | 2.22.0 | Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0) | pkg:maven/commons-io/commons-io@2.22.0?type=jar |
+| commons-lang3 | 3.20.0 | Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0) | pkg:maven/org.apache.commons/commons-lang3@3.20.0?type=jar |
+| commons-text | 1.15.0 | Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0) | pkg:maven/org.apache.commons/commons-text@1.15.0?type=jar |
 | error_prone_annotations | 2.52.0 | Apache-2.0 | pkg:maven/com.google.errorprone/error_prone_annotations@2.52.0?type=jar |
 | failureaccess | 1.0.3 | Apache-2.0 | pkg:maven/com.google.guava/failureaccess@1.0.3?type=jar |
-| graph4j | 1.0.8 | GNU General Public License (name not SPDX-normalized) | pkg:maven/org.graph4j/graph4j@1.0.8?type=jar |
-| gson | 2.14.0 | Apache-2.0 | pkg:maven/com.google.code.gson/gson@2.14.0?type=jar |
+| graph4j | 1.0.8 | GNU General Public License (name not SPDX-normalized) (http://www.gnu.org/licenses/) | pkg:maven/org.graph4j/graph4j@1.0.8?type=jar |
+| gson | 2.14.0 | Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0) | pkg:maven/com.google.code.gson/gson@2.14.0?type=jar |
 | guava | 33.8.0-jre | Apache-2.0 | pkg:maven/com.google.guava/guava@33.8.0-jre?type=jar |
 | j2objc-annotations | 3.1 | Apache-2.0 | pkg:maven/com.google.j2objc/j2objc-annotations@3.1?type=jar |
 | jackson-annotations | 2.23 | Apache-2.0 | pkg:maven/com.fasterxml.jackson.core/jackson-annotations@2.23?type=jar |
 | jackson-core | 2.23.0 | Apache-2.0 | pkg:maven/com.fasterxml.jackson.core/jackson-core@2.23.0?type=jar |
 | jackson-databind | 2.23.0 | Apache-2.0 | pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.23.0?type=jar |
-| jgrapht-core | 1.5.3 | LGPL-2.1-only OR Eclipse Public License (EPL) 2.0 (name not SPDX-normalized) (dual-licensed) | pkg:maven/org.jgrapht/jgrapht-core@1.5.3?type=jar |
+| jgrapht-core | 1.5.3 | LGPL-2.1-only; Eclipse Public License (EPL) 2.0 (name not SPDX-normalized) (http://www.eclipse.org/legal/epl-v20.html) | pkg:maven/org.jgrapht/jgrapht-core@1.5.3?type=jar |
 | jheaps | 0.14 | Apache-2.0 | pkg:maven/org.jheaps/jheaps@0.14?type=jar |
 | jspecify | 1.0.0 | Apache-2.0 | pkg:maven/org.jspecify/jspecify@1.0.0?type=jar |
 | listenablefuture | 9999.0-empty-to-avoid-conflict-with-guava | Apache-2.0 | pkg:maven/com.google.guava/listenablefuture@9999.0-empty-to-avoid-conflict-with-guava?type=jar |
-| slf4j-api | 2.0.18 | MIT | pkg:maven/org.slf4j/slf4j-api@2.0.18?type=jar |
-| sootup.analysis.intraprocedural | 3.0.1 | GNU LESSER GENERAL PUBLIC LICENSE 2.1 (name not SPDX-normalized) | pkg:maven/org.soot-oss/sootup.analysis.intraprocedural@3.0.1?type=jar |
-| sootup.callgraph | 3.0.1 | GNU LESSER GENERAL PUBLIC LICENSE 2.1 (name not SPDX-normalized) | pkg:maven/org.soot-oss/sootup.callgraph@3.0.1?type=jar |
-| sootup.core | 3.0.1 | GNU LESSER GENERAL PUBLIC LICENSE 2.1 (name not SPDX-normalized) | pkg:maven/org.soot-oss/sootup.core@3.0.1?type=jar |
-| sootup.interceptors | 3.0.1 | GNU LESSER GENERAL PUBLIC LICENSE 2.1 (name not SPDX-normalized) | pkg:maven/org.soot-oss/sootup.interceptors@3.0.1?type=jar |
-| sootup.java.bytecode.frontend | 3.0.1 | GNU LESSER GENERAL PUBLIC LICENSE 2.1 (name not SPDX-normalized) | pkg:maven/org.soot-oss/sootup.java.bytecode.frontend@3.0.1?type=jar |
-| sootup.java.core | 3.0.1 | GNU LESSER GENERAL PUBLIC LICENSE 2.1 (name not SPDX-normalized) | pkg:maven/org.soot-oss/sootup.java.core@3.0.1?type=jar |
+| slf4j-api | 2.0.18 | MIT (https://opensource.org/license/mit/) | pkg:maven/org.slf4j/slf4j-api@2.0.18?type=jar |
+| sootup.analysis.intraprocedural | 3.0.1 | GNU LESSER GENERAL PUBLIC LICENSE 2.1 (name not SPDX-normalized) (https://www.gnu.org/licenses/lgpl-2.1.txt) | pkg:maven/org.soot-oss/sootup.analysis.intraprocedural@3.0.1?type=jar |
+| sootup.callgraph | 3.0.1 | GNU LESSER GENERAL PUBLIC LICENSE 2.1 (name not SPDX-normalized) (https://www.gnu.org/licenses/lgpl-2.1.txt) | pkg:maven/org.soot-oss/sootup.callgraph@3.0.1?type=jar |
+| sootup.core | 3.0.1 | GNU LESSER GENERAL PUBLIC LICENSE 2.1 (name not SPDX-normalized) (https://www.gnu.org/licenses/lgpl-2.1.txt) | pkg:maven/org.soot-oss/sootup.core@3.0.1?type=jar |
+| sootup.interceptors | 3.0.1 | GNU LESSER GENERAL PUBLIC LICENSE 2.1 (name not SPDX-normalized) (https://www.gnu.org/licenses/lgpl-2.1.txt) | pkg:maven/org.soot-oss/sootup.interceptors@3.0.1?type=jar |
+| sootup.java.bytecode.frontend | 3.0.1 | GNU LESSER GENERAL PUBLIC LICENSE 2.1 (name not SPDX-normalized) (https://www.gnu.org/licenses/lgpl-2.1.txt) | pkg:maven/org.soot-oss/sootup.java.bytecode.frontend@3.0.1?type=jar |
+| sootup.java.core | 3.0.1 | GNU LESSER GENERAL PUBLIC LICENSE 2.1 (name not SPDX-normalized) (https://www.gnu.org/licenses/lgpl-2.1.txt) | pkg:maven/org.soot-oss/sootup.java.core@3.0.1?type=jar |
 
 ## java-lint gate tool
 
@@ -50,15 +50,15 @@ self-reported by upstream POMs; license texts live at the recorded URLs.
 | jackson-annotations | 2.23 | Apache-2.0 | pkg:maven/com.fasterxml.jackson.core/jackson-annotations@2.23?type=jar |
 | jackson-core | 2.23.0 | Apache-2.0 | pkg:maven/com.fasterxml.jackson.core/jackson-core@2.23.0?type=jar |
 | jackson-databind | 2.23.0 | Apache-2.0 | pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.23.0?type=jar |
-| maven-artifact | 3.9.11 | Apache-2.0 | pkg:maven/org.apache.maven/maven-artifact@3.9.11?type=jar |
-| maven-model | 3.9.11 | Apache-2.0 | pkg:maven/org.apache.maven/maven-model@3.9.11?type=jar |
-| maven-plugin-annotations | 3.15.1 | Apache-2.0 | pkg:maven/org.apache.maven.plugin-tools/maven-plugin-annotations@3.15.1?type=jar |
-| maven-plugin-api | 3.9.11 | Apache-2.0 | pkg:maven/org.apache.maven/maven-plugin-api@3.9.11?type=jar |
+| maven-artifact | 3.9.11 | Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0) | pkg:maven/org.apache.maven/maven-artifact@3.9.11?type=jar |
+| maven-model | 3.9.11 | Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0) | pkg:maven/org.apache.maven/maven-model@3.9.11?type=jar |
+| maven-plugin-annotations | 3.15.1 | Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0) | pkg:maven/org.apache.maven.plugin-tools/maven-plugin-annotations@3.15.1?type=jar |
+| maven-plugin-api | 3.9.11 | Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0) | pkg:maven/org.apache.maven/maven-plugin-api@3.9.11?type=jar |
 | org.eclipse.sisu.plexus | 0.9.0.M4 | EPL-2.0 | pkg:maven/org.eclipse.sisu/org.eclipse.sisu.plexus@0.9.0.M4?type=jar |
-| plexus-classworlds | 2.9.0 | Apache-2.0 | pkg:maven/org.codehaus.plexus/plexus-classworlds@2.9.0?type=jar |
+| plexus-classworlds | 2.9.0 | Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0) | pkg:maven/org.codehaus.plexus/plexus-classworlds@2.9.0?type=jar |
 | plexus-component-annotations | 2.1.0 | Apache-2.0 | pkg:maven/org.codehaus.plexus/plexus-component-annotations@2.1.0?type=jar |
-| plexus-utils | 3.6.1 | Apache-2.0 | pkg:maven/org.codehaus.plexus/plexus-utils@3.6.1?type=jar |
+| plexus-utils | 3.6.1 | Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0) | pkg:maven/org.codehaus.plexus/plexus-utils@3.6.1?type=jar |
 
 ---
 
-40 components across 2 SBOMs; content digest `ab096e0d8004d2d15dfd5ecb6909b70ec6d77fd7fd3609482923da0fb239bf9b`.
+40 components across 2 SBOMs; content digest `9525adf85e5ce8ca147cdfe344041955333c90fd041e54a5ea0e3604264add41`.

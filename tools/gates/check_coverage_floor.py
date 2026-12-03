@@ -48,17 +48,22 @@ def load_floor_config(path: Path) -> dict:
             f"floorPercent {floor} is below the recorded minimumFloor {minimum}; "
             "lowering the floor requires re-deriving the baseline in a reviewed change"
         )
+    if not isinstance(raw["exclusions"], list):
+        raise CoverageFloorError("exclusions must be a list")
     exclusions: dict[str, int] = {}
     for entry in raw["exclusions"]:
+        if not isinstance(entry, dict):
+            raise CoverageFloorError(f"exclusion entry must be an object: {entry}")
         for key in ("path", "executableLines", "rationale"):
             if key not in entry or not str(entry.get(key, "")).strip():
                 raise CoverageFloorError(f"malformed exclusion entry (missing {key}): {entry}")
-        try:
-            exclusions[entry["path"]] = int(entry["executableLines"])
-        except (TypeError, ValueError) as error:
+        # Strict integer: reject floats (72.9), booleans (true -> 1), and strings
+        value = entry["executableLines"]
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise CoverageFloorError(
-                f"exclusion executableLines must be numeric: {entry}"
-            ) from error
+                f"exclusion executableLines must be a non-negative integer: {entry}"
+            )
+        exclusions[entry["path"]] = value
     return {
         "floorPercent": floor,
         "minimumFloor": minimum,
@@ -101,13 +106,31 @@ def scoped_line_coverage(
             name = sourcefile.attrib.get("name", "")
             source_path = "/".join(part for part in ("src/main/java", package_name, name) if part)
             counter = sourcefile.find('counter[@type="LINE"]')
-            try:
-                file_missed = int(counter.attrib.get("missed", "0")) if counter is not None else 0
-                file_covered = int(counter.attrib.get("covered", "0")) if counter is not None else 0
-            except ValueError as error:
-                raise CoverageFloorError(
-                    f"malformed LINE counter in report for {source_path}: {error}"
-                ) from error
+            file_missed = 0
+            file_covered = 0
+            if counter is not None:
+                # Both attributes must be present non-negative integers: a
+                # counter with covered but no missed (or vice versa) silently
+                # under-reports, and negative values corrupt the sums.
+                raw_missed = counter.attrib.get("missed")
+                raw_covered = counter.attrib.get("covered")
+                if raw_missed is None or raw_covered is None:
+                    raise CoverageFloorError(
+                        f"incomplete LINE counter for {source_path}: "
+                        f"missed={raw_missed!r} covered={raw_covered!r}"
+                    )
+                try:
+                    file_missed = int(raw_missed)
+                    file_covered = int(raw_covered)
+                except ValueError as error:
+                    raise CoverageFloorError(
+                        f"malformed LINE counter in report for {source_path}: {error}"
+                    ) from error
+                if file_missed < 0 or file_covered < 0:
+                    raise CoverageFloorError(
+                        f"negative LINE counter for {source_path}: "
+                        f"missed={file_missed} covered={file_covered}"
+                    )
             seen.add(source_path)
             if source_path in exclusions:
                 executable = file_missed + file_covered
@@ -192,6 +215,7 @@ def main() -> int:
         "missed": scoped["missed"],
         "executable": scoped["executable"],
         "percentage": round(percentage, 2),
+        "percentageUnrounded": percentage,
         "floorPercent": config["floorPercent"],
         "minimumFloor": config["minimumFloor"],
         "exclusions": sorted(config["exclusions"]),
@@ -202,7 +226,7 @@ def main() -> int:
     args.evidence.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(
         f"business-logic line coverage: {scoped['covered']}/{scoped['executable']} "
-        f"({percentage:.2f}%), floor {config['floorPercent']}"
+        f"({percentage:.4f}%), floor {config['floorPercent']}"
     )
     if percentage < config["floorPercent"]:
         print(

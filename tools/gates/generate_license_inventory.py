@@ -83,8 +83,12 @@ def load_bom_components(path: Path) -> list[dict]:
 
 
 def load_annotations(path: Path | None) -> dict:
-    if path is None or not path.is_file():
+    if path is None:
         return {}
+    if not path.is_file():
+        raise InventoryError(
+            f"annotations file explicitly supplied but absent: {path}"
+        )
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
@@ -98,8 +102,11 @@ def load_annotations(path: Path | None) -> dict:
         if not isinstance(entry, dict):
             raise InventoryError(f"annotation for {purl} must be a mapping")
         for key in ("license", "rationale", "expired_at"):
-            if not str(entry.get(key, "")).strip():
-                raise InventoryError(f"annotation for {purl} missing '{key}'")
+            value = entry.get(key)
+            if not isinstance(value, str) or not value.strip():
+                raise InventoryError(
+                    f"annotation for {purl} missing non-empty string '{key}'"
+                )
         try:
             expired = dt.date.fromisoformat(str(entry["expired_at"]))
         except ValueError as error:
@@ -114,16 +121,40 @@ def load_annotations(path: Path | None) -> dict:
 
 
 def render_cell(text: str) -> str:
-    """Escape pipe characters so free text cannot break the Markdown table."""
-    return text.replace("|", "\\|")
+    """Escape pipes and flatten line breaks so free text cannot break the row."""
+    flattened = " ".join(str(text).splitlines())
+    return flattened.replace("|", "\\|")
+
+
+def _valid_spdx_grammar(tokens: list[str]) -> bool:
+    """Alternating operand/operator check over a paren-stripped token stream.
+
+    Every operator (AND/OR/WITH) must have an operand on both sides;
+    leading/trailing/doubled operators fail. WITH's exception argument
+    (a license-exception id) occupies the operand slot.
+    """
+    if not tokens:
+        return False
+    expect_operand = True
+    for token in tokens:
+        if expect_operand:
+            if token in {"AND", "OR", "WITH"}:
+                return False
+        else:
+            if token not in {"AND", "OR", "WITH"}:
+                return False
+        expect_operand = not expect_operand
+    # A trailing operator leaves the stream waiting for an operand.
+    return not expect_operand
 
 
 def expression_display(expression: str, component_name: str) -> str:
     """Validate an SPDX expression's license tokens against the known set.
 
     Untrusted expression strings must not be laundered into SPDX-labeled rows:
-    every license token must be a known SPDX id; anything else renders with
-    the not-normalized marker instead.
+    every license token must be a known SPDX id AND the grammar must be a
+    valid operand/operator alternation; anything else renders with a
+    not-normalized or not-valid marker instead.
     """
     tokens = expression.replace("(", " ").replace(")", " ").split()
     unknown = [
@@ -134,20 +165,29 @@ def expression_display(expression: str, component_name: str) -> str:
     ]
     if unknown:
         return f"{expression} (name not SPDX-normalized)"
+    if not _valid_spdx_grammar(tokens):
+        return f"{expression} (not a valid SPDX expression)"
     return f"{expression} (SPDX expression)"
 
 
 def license_display(entry: dict) -> str:
-    """One license entry -> display string, flagging non-normalized names."""
+    """One license entry -> display string with URL, flagging non-normalized names."""
+    url = str(entry.get("url", "")).strip()
     license_id = entry.get("id")
-    if license_id:
-        return str(license_id)
-    name = str(entry.get("name", "")).strip()
-    if not name:
-        raise InventoryError(f"license entry has neither id nor name: {entry}")
+    if isinstance(license_id, str) and license_id.strip():
+        return f"{license_id} ({url})" if url else license_id
+    if license_id is not None:
+        # A non-string id (number, mapping, ...) is unusable license data.
+        raise InventoryError(f"license entry has unusable 'id': {entry}")
+    name = entry.get("name")
+    if not isinstance(name, str) or not name.strip():
+        # Includes {"name": null} and {"name": ""}: converting these to a
+        # display string would fabricate license data and pass the gate.
+        raise InventoryError(f"license entry has neither usable id nor name: {entry}")
     if name in KNOWN_SPDX_IDS:
-        return name
-    return f"{name} (name not SPDX-normalized)"
+        return f"{name} ({url})" if url else name
+    flagged = f"{name} (name not SPDX-normalized)"
+    return f"{flagged} ({url})" if url else flagged
 
 
 def component_licenses(component: dict) -> list[str]:
@@ -190,7 +230,14 @@ def render_from_components(
     lines = [f"## {section}", ""]
     lines.append("| Component | Version | License | Source |")
     lines.append("|---|---|---|---|")
-    for component in sorted(components, key=lambda c: str(c.get("name", ""))):
+    for component in sorted(
+        components,
+        key=lambda c: (
+            str(c.get("name", "")),
+            str(c.get("purl", "")),
+            str(c.get("version", "")),
+        ),
+    ):
         name = str(component.get("name", ""))
         version = str(component.get("version", ""))
         purl = str(component.get("purl", ""))
@@ -198,7 +245,10 @@ def render_from_components(
         note = ""
         if not displays and purl in annotations:
             entry = annotations[purl]
-            displays = [str(entry["license"])]
+            annotation_license = str(entry["license"])
+            if annotation_license not in KNOWN_SPDX_IDS:
+                annotation_license = f"{annotation_license} (name not SPDX-normalized)"
+            displays = [annotation_license]
             note = f" — {entry['rationale']} (annotated)"
         if not displays:
             # Unreachable via the public path (validate_inventory raises);
@@ -207,7 +257,11 @@ def render_from_components(
                 f"component without license data reached the renderer: {name} {purl}"
             )
         if len(displays) > 1:
-            license_text = " OR ".join(displays) + " (dual-licensed)"
+            # A CycloneDX licenses list does not state how its entries
+            # relate; render them neutrally rather than fabricating an
+            # OR/dual-license relationship. Expressions (which DO state
+            # their operator) are rendered by expression_display above.
+            license_text = "; ".join(displays)
         else:
             license_text = displays[0]
         lines.append(f"| {render_cell(name)} | {render_cell(version)} | {render_cell(license_text)} | {render_cell(purl + note)} |")
