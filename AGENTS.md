@@ -93,8 +93,10 @@ green in isolation do not prove their composition.
   script on the `make java-lint` path, which is the authoritative gate.
 
 - `make adapter-coverage` (#75) is the coverage lane: it runs the same suite
-  as adapter-test under the pinned JDK with the JaCoCo agent attached and
-  enforces the business-logic line floor in `config/coverage-floor.json`
+  as adapter-test under the pinned JDK with the JaCoCo agent attached (the
+  agent reaches only the default and large-archive surefire executions;
+  the sootup scene execution deliberately omits it — scene code is outside
+  the measured denominator) and enforces the business-logic line floor in `config/coverage-floor.json`
   (floor 85.0, derived from the measured 86.07% baseline). The CI
   `adapter-coverage` job is a merge-blocking required check. The Python
   gate scripts live in `tools/gates/` (not `spike/scripts/` — #56 removed

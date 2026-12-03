@@ -36,24 +36,19 @@ def validate_ignorefile(path: Path, today: dt.date | None = None) -> list[str]:
     if not path.is_file():
         return []
     if not _PYYAML_AVAILABLE:
-        # A trivially empty triage file (no entries to validate) passes
-        # without PyYAML; only a file with actual content requires it.
+        # Strict allowlist of trivially-empty forms; anything else — including
+        # compact flow-style entries like "vulnerabilities: [{id: ...}]" —
+        # requires PyYAML (fail-closed). This prevents a one-line suppression
+        # from bypassing schema validation entirely.
         try:
-            text = path.read_text(encoding="utf-8").strip()
-            # Strip comment lines and check if what remains is just an empty
-            # vulnerabilities list (or nothing at all)
-            content_lines = [
-                line for line in text.splitlines()
-                if line.strip() and not line.strip().startswith("#")
-            ]
-            non_vuln = [
-                line for line in content_lines
-                if "vulnerabilities" not in line and line.strip() not in ("[]", "")
-            ]
-            if not non_vuln:
-                return []  # trivially empty: no entries, no PyYAML needed
+            text = path.read_text(encoding="utf-8")
         except OSError:
-            pass  # fall through to the PyYAML requirement
+            text = None
+        if text is not None:
+            stripped = re.sub(r"(?m)^\s*#.*$", "", text)  # full-line comments
+            compact = "".join(stripped.split())             # drop ALL whitespace
+            if compact in ("", "vulnerabilities:[]", "vulnerabilities:[]"):
+                return []  # trivially empty: no entries, no PyYAML needed
         return [
             f"PyYAML is required to parse the triage file {path} "
             "(python3 -m pip install pyyaml)"

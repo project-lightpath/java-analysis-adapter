@@ -26,6 +26,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -76,6 +77,9 @@ def load_bom_components(path: Path) -> list[dict]:
         bom = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         raise InventoryError(f"cannot parse SBOM {path}: {error}") from error
+    if not isinstance(bom, dict):
+        raise InventoryError(
+            f"SBOM {path} must be a JSON object, was {type(bom).__name__}")
     components = bom.get("components")
     if not isinstance(components, list) or not components:
         raise InventoryError(f"SBOM {path} has no components")
@@ -148,6 +152,21 @@ def _valid_spdx_grammar(tokens: list[str]) -> bool:
     return not expect_operand
 
 
+def _valid_parens(expression: str) -> bool:
+    """Balanced, non-empty parentheses (no '()' groups)."""
+    depth = 0
+    for ch in expression:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        if depth < 0:
+            return False
+    if depth != 0:
+        return False
+    return not re.search(r"\(\s*\)", expression)
+
+
 def expression_display(expression: str, component_name: str) -> str:
     """Validate an SPDX expression's license tokens against the known set.
 
@@ -163,7 +182,7 @@ def expression_display(expression: str, component_name: str) -> str:
         and token not in KNOWN_SPDX_IDS
         and not token.isdigit()  # WITH's license exception arguments
     ]
-    if unknown:
+    if unknown or not _valid_parens(expression):
         return f"{expression} (name not SPDX-normalized)"
     if not _valid_spdx_grammar(tokens):
         return f"{expression} (not a valid SPDX expression)"

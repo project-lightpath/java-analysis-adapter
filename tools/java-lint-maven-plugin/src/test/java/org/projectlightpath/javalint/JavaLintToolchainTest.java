@@ -134,12 +134,14 @@ class JavaLintToolchainTest {
   void mojoTreatsOnlyTheGoalMarkerAsProduction() throws Exception {
     writeProject(temp);
 
-    // A version-looking string is NOT the production marker: record-only, so a
-    // spoofed ${java.version} value can neither enable nor disable enforcement,
-    // and an unresolved -Djava.version expression cannot null the marker in a
-    // real run (Maven injects the goal name from the object graph, which no
-    // -D user property can supply).
-    assertDoesNotThrow(() -> configure(temp, true, "17.0.21.1").execute());
+    // A non-"validate" marker value is POM tampering (Maven 3 does not
+    // enforce readonly, MNG-5001): the Mojo must refuse to run rather than
+    // silently falling to the record-only path. Only null (direct test
+    // instantiation) selects record-only.
+    MojoFailureException failure = assertThrows(
+        MojoFailureException.class,
+        () -> configure(temp, true, "17.0.21.1").execute());
+    assertTrue(failure.getMessage().contains("tampered with"));
   }
 
   private static ValidateJavaLintMojo configure(

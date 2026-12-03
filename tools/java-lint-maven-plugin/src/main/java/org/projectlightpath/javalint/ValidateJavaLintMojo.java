@@ -36,10 +36,22 @@ public final class ValidateJavaLintMojo extends AbstractMojo {
   @Override
   public void execute() throws MojoExecutionException, MojoFailureException {
     try {
-      String analysisJvm =
-          "validate".equals(analysisJavaVersion)
-              ? JavaLintValidator.runtimeJavaVersion()
-              : null;
+      String analysisJvm;
+      if (analysisJavaVersion == null) {
+        // Direct instantiation in tests — record-only (unchanged behavior).
+        analysisJvm = null;
+      } else if (!"validate".equals(analysisJavaVersion)) {
+        // Maven 3 does not enforce readonly parameters (MNG-5001): a POM
+        // <configuration> block can override the marker. Any non-"validate"
+        // value is tampering — refuse to run without toolchain enforcement
+        // rather than silently falling to the record-only path.
+        throw new MojoFailureException(
+            "java lint gate: production marker parameter was tampered with "
+            + "(POM configuration can override readonly parameters in Maven 3, "
+            + "MNG-5001); refusing to run without toolchain enforcement");
+      } else {
+        analysisJvm = JavaLintValidator.runtimeJavaVersion();
+      }
       JavaLintValidator.ValidationReport report =
           new JavaLintValidator(baseDirectory.toPath()).validate(enforce, analysisJvm);
       report.messages().forEach(message -> getLog().info(message));

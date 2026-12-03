@@ -19,7 +19,7 @@ Branch: `issue-86-license-inventory`.
 
 ## Design
 
-1. **`spike/scripts/generate_license_inventory.py`** (new): reads
+1. **`tools/gates/generate_license_inventory.py`** (new): reads
    `target/bom.json` (the ROOT pom's SBOM — the shipped adapter artifact; the
    java-lint plugin is build tooling, not shipped, and is documented as out of
    scope) and emits a deterministic Markdown attribution inventory:

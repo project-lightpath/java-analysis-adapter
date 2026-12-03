@@ -600,6 +600,21 @@ class CoverageFloorTest(unittest.TestCase):
                         1, self.run_floor(directory, report, config, directory / "c.json"))
 
 
+    def test_missing_line_counter_with_code_fails(self):
+        """#12: sourcefile with INSTRUCTION counter but no LINE counter fails."""
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            self.write_repo(directory, {"src/main/java/com/example/A.java": "class A {}\n"})
+            report = directory / "jacoco.xml"
+            report.write_text(
+                '<report><package name="com/example">'
+                '<sourcefile name="A.java">'
+                '<counter type="INSTRUCTION" missed="5" covered="10"/>'
+                '</sourcefile></package></report>', encoding="utf-8")
+            config = directory / "floor.json"
+            config.write_text(self.floor_config(), encoding="utf-8")
+            self.assertEqual(1, self.run_floor(directory, report, config, directory / "c.json"))
+
 class TrivyignoreValidatorTest(unittest.TestCase):
     """Regression tests for the supply-chain triage file contract (#74)."""
 
@@ -755,6 +770,39 @@ class TrivyignoreValidatorTest(unittest.TestCase):
             "    statement: \"datetime not a date\"\n"
         ))
 
+
+    def test_pyyaml_fallback_rejects_flow_style_suppression(self):
+        """#13 SECURITY: compact flow-style entries must not pass without PyYAML."""
+        import tools.gates.check_trivyignore as mod
+        # Simulate: PyYAML unavailable, file has a compact suppression entry
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / ".trivyignore.yaml"
+            path.write_text(
+                "vulnerabilities: [{id: CVE-2026-54512, expired_at: 2030-01-01, "
+                "statement: accepted}]\n", encoding="utf-8")
+            # Temporarily disable PyYAML
+            original = mod._PYYAML_AVAILABLE
+            mod._PYYAML_AVAILABLE = False
+            try:
+                violations = mod.validate_ignorefile(path)
+                self.assertTrue(len(violations) > 0,
+                    "compact flow-style suppression must not pass without PyYAML")
+            finally:
+                mod._PYYAML_AVAILABLE = original
+
+    def test_pyyaml_fallback_allows_two_line_empty(self):
+        """#13: block-style empty list on separate lines passes without PyYAML."""
+        import tools.gates.check_trivyignore as mod
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / ".trivyignore.yaml"
+            path.write_text("vulnerabilities:\n[]\n", encoding="utf-8")
+            original = mod._PYYAML_AVAILABLE
+            mod._PYYAML_AVAILABLE = False
+            try:
+                violations = mod.validate_ignorefile(path)
+                self.assertEqual([], violations)
+            finally:
+                mod._PYYAML_AVAILABLE = original
 
 class SupplyChainScanFailClosedTest(unittest.TestCase):
     """The local scan target must fail closed when trivy is absent (#74)."""
@@ -1121,10 +1169,48 @@ class LicenseInventoryGeneratorTest(unittest.TestCase):
                 self.assertEqual(1, self.inventory.main())
 
 
+    def test_bom_null_json_fails_cleanly(self):
+        """#14: BOM containing JSON null fails with clean diagnostic, not traceback."""
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            bom = directory / "bom.json"
+            bom.write_text("null", encoding="utf-8")
+            with patch.object(sys, "argv", [
+                    "generate_license_inventory.py", str(bom)]):
+                try:
+                    status = self.inventory.main()
+                except Exception as error:
+                    self.fail(f"must not raise uncaught {type(error).__name__}; "
+                              "should return 1 with clean diagnostic")
+                self.assertEqual(1, status)
+
+    def test_expression_unbalanced_parens_flagged(self):
+        """#15: unbalanced or empty-group parentheses are flagged, not SPDX-labeled."""
+        for expr in ("(Apache-2.0 OR MIT", "Apache-2.0 ()", ")MIT("):
+            with self.subTest(expr=expr):
+                output = self.inventory.render_from_components([{
+                    "name": "x", "version": "1", "purl": "pkg:maven/x@1",
+                    "licenses": [{"expression": expr}],
+                }])
+                self.assertNotIn("(SPDX expression)", output,
+                    f"unbalanced parens must not get SPDX label: {expr}")
+
 class LicenseInventoryWiringTest(unittest.TestCase):
     """The license-inventory lane must stay wired (#86)."""
 
     REPOSITORY_ROOT = ROOT.parent.parent
+
+    @staticmethod
+    def _recipe(makefile: str, target: str) -> str:
+        recipes = {}
+        current = None
+        for line in makefile.splitlines():
+            if line and not line.startswith(("\t", " ")) and ":" in line \
+                    and "=" not in line.split(":", 1)[0]:
+                current = line.split(":", 1)[0].strip()
+            elif line.startswith("\t") and current:
+                recipes.setdefault(current, []).append(line)
+        return "\n".join(recipes.get(target, []))
 
     @staticmethod
     def recipe(makefile: str, target: str) -> str:
@@ -1180,6 +1266,15 @@ class LicenseInventoryWiringTest(unittest.TestCase):
         header = committed.read_text(encoding="utf-8")[:200]
         self.assertIn("GENERATED by tools/gates/generate_license_inventory.py", header)
 
+
+    def test_license_boms_exclude_provided_scope(self):
+        """#9: license-inventory-boms recipe excludes provided/system scope."""
+        makefile = (self.REPOSITORY_ROOT / "Makefile").read_text(encoding="utf-8")
+        body = self._recipe(makefile, "license-inventory-boms")
+        self.assertIn("-DincludeProvidedScope=false", body,
+            "license BOMs must exclude provided scope")
+        self.assertIn("-DincludeSystemScope=false", body,
+            "license BOMs must exclude system scope")
 
 class SupplyChainWiringTest(unittest.TestCase):
     """The supply-chain lane must stay wired: SBOMs, scan flags, CI, Dependabot (#74)."""

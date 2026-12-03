@@ -50,15 +50,7 @@ self-reported by upstream POMs; license texts live at the recorded URLs.
 | jackson-annotations | 2.23 | Apache-2.0 | pkg:maven/com.fasterxml.jackson.core/jackson-annotations@2.23?type=jar |
 | jackson-core | 2.23.0 | Apache-2.0 | pkg:maven/com.fasterxml.jackson.core/jackson-core@2.23.0?type=jar |
 | jackson-databind | 2.23.0 | Apache-2.0 | pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.23.0?type=jar |
-| maven-artifact | 3.9.11 | Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0) | pkg:maven/org.apache.maven/maven-artifact@3.9.11?type=jar |
-| maven-model | 3.9.11 | Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0) | pkg:maven/org.apache.maven/maven-model@3.9.11?type=jar |
-| maven-plugin-annotations | 3.15.1 | Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0) | pkg:maven/org.apache.maven.plugin-tools/maven-plugin-annotations@3.15.1?type=jar |
-| maven-plugin-api | 3.9.11 | Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0) | pkg:maven/org.apache.maven/maven-plugin-api@3.9.11?type=jar |
-| org.eclipse.sisu.plexus | 0.9.0.M4 | EPL-2.0 | pkg:maven/org.eclipse.sisu/org.eclipse.sisu.plexus@0.9.0.M4?type=jar |
-| plexus-classworlds | 2.9.0 | Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0) | pkg:maven/org.codehaus.plexus/plexus-classworlds@2.9.0?type=jar |
-| plexus-component-annotations | 2.1.0 | Apache-2.0 | pkg:maven/org.codehaus.plexus/plexus-component-annotations@2.1.0?type=jar |
-| plexus-utils | 3.6.1 | Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0) | pkg:maven/org.codehaus.plexus/plexus-utils@3.6.1?type=jar |
 
 ---
 
-40 components across 2 SBOMs; content digest `9525adf85e5ce8ca147cdfe344041955333c90fd041e54a5ea0e3604264add41`.
+32 components across 2 SBOMs; content digest `81cf20356655400ef1c6d19a38586ac247693c7359ed7e0afa4f9c7cb87184f3`.

@@ -108,6 +108,24 @@ def scoped_line_coverage(
             counter = sourcefile.find('counter[@type="LINE"]')
             file_missed = 0
             file_covered = 0
+            if counter is None:
+                # A sourcefile with executable code but no LINE counter
+                # silently contributes 0/0 to the denominator (inflating
+                # coverage). Fail closed when a sibling INSTRUCTION counter
+                # shows the file has code (e.g., compiled without line
+                # numbers). Marker interfaces with no counters at all stay 0/0.
+                instruction = sourcefile.find('counter[@type="INSTRUCTION"]')
+                if instruction is not None:
+                    try:
+                        im = int(instruction.attrib.get("missed", "0"))
+                        ic = int(instruction.attrib.get("covered", "0"))
+                        has_code = (im + ic) > 0
+                    except ValueError:
+                        has_code = True  # malformed sibling: fail closed
+                    if has_code:
+                        raise CoverageFloorError(
+                            f"missing LINE counter for sourcefile with executable "
+                            f"code: {source_path}")
             if counter is not None:
                 # Both attributes must be present non-negative integers: a
                 # counter with covered but no missed (or vice versa) silently

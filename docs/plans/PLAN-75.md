@@ -55,7 +55,7 @@ report).
 
 ## Mechanism
 
-1. **`spike/scripts/check_coverage_floor.py`** (new): parses the JaCoCo XML
+1. **`tools/gates/check_coverage_floor.py`** (new): parses the JaCoCo XML
    (reusing the line-extraction approach proven in
    `validate_changed_coverage.py`), applies the scoping rule from a floor
    config, computes scoped LINE coverage percentage, compares against the

@@ -20,8 +20,8 @@ nondeterminism, never on real drift).
    version, purl, licenses) — never `metadata.*`, whose timestamp churns
    every build (RED-proven: BOMs differing only in timestamp and component
    order render byte-identically).
-   - Dual-licensed components render with an explicit "OR (dual-licensed)"
-     marker (jgrapht: LGPL-2.1-only OR EPL-2.0).
+   - Multi-license components render as a semicolon-joined neutral list
+     marker (jgrapht: LGPL-2.1-only; Eclipse Public License (EPL) 2.0).
    - A license name that is not a valid SPDX expression renders with an
      explicit marker instead of passing as a normal row — live example:
      graph4j's "GNU General Public License" (version unspecified), the first
