@@ -36,8 +36,24 @@ def validate_ignorefile(path: Path, today: dt.date | None = None) -> list[str]:
     if not path.is_file():
         return []
     if not _PYYAML_AVAILABLE:
-        # Only fatal when the file exists and needs parsing; an absent file
-        # is valid (nothing to triage) and must not block the scan lane.
+        # A trivially empty triage file (no entries to validate) passes
+        # without PyYAML; only a file with actual content requires it.
+        try:
+            text = path.read_text(encoding="utf-8").strip()
+            # Strip comment lines and check if what remains is just an empty
+            # vulnerabilities list (or nothing at all)
+            content_lines = [
+                line for line in text.splitlines()
+                if line.strip() and not line.strip().startswith("#")
+            ]
+            non_vuln = [
+                line for line in content_lines
+                if "vulnerabilities" not in line and line.strip() not in ("[]", "")
+            ]
+            if not non_vuln:
+                return []  # trivially empty: no entries, no PyYAML needed
+        except OSError:
+            pass  # fall through to the PyYAML requirement
         return [
             f"PyYAML is required to parse the triage file {path} "
             "(python3 -m pip install pyyaml)"
