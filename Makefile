@@ -1,4 +1,6 @@
-.PHONY: package adapter-test adapter-package validator-test java-lint java-lint-report java-lint-test manual-analysis evidence-validate framework-enrichment semantic-facts-spike fixture-test fixture-package spring-test download-jdtls jdtls-probe sootup-quarkus sootup-quarkus-full sootup-spring sootup-fsi codeql-quarkus codeql-spring codeql-fsi normalize-static-analysis e2e-test
+JACOCO_VERSION ?= 0.8.13
+
+.PHONY: package adapter-test adapter-package validator-test java-lint java-lint-report java-lint-test manual-analysis evidence-validate framework-enrichment semantic-facts-spike fixture-test fixture-package spring-test download-jdtls jdtls-probe sootup-quarkus sootup-quarkus-full sootup-spring sootup-fsi codeql-quarkus codeql-spring codeql-fsi normalize-static-analysis e2e-test adapter-coverage
 
 # JUnit runs the tests; this target only sizes the pool and heap from the host.
 # The default lane is lightweight: SootUp scene tests are tagged 'sootup' and
@@ -24,6 +26,36 @@ adapter-test:
 	"$${JAVA_BIN:-$${JAVA:-$${JAVA_HOME:+$${JAVA_HOME}/bin/}java}}" -cp target/classes com.projectlightpath.analysis.java.SurefireTestCounter 1135
 e2e-test:
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && "$${MAVEN_BIN}" -B -ntp -Dtest=ServiceLoaderEndToEndTest test -f pom.xml
+
+# Coverage lane (#75): runs the same test suite as adapter-test, under the
+# pinned JDK 17, with the JaCoCo agent injected through the normative
+# jacoco.agent CLI property (PLAN-5124 form — reaches the default and
+# large-archive executions; the sootup execution deliberately omits it).
+# `clean` matters: the report is classfile-driven, so stale classfiles from
+# builds under a different JVM silently corrupt the denominator (measured:
+# a JDK-27-polluted target/ inflated the executable total by 936 lines).
+# Enforces the business-logic line floor in config/coverage-floor.json.
+adapter-coverage:
+	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
+	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
+	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
+	"$${MAVEN_BIN}" -B -ntp clean dependency:copy -Dartifact=org.jacoco:org.jacoco.agent:$(JACOCO_VERSION):jar:runtime -DoutputDirectory=target/jacoco -f pom.xml && \
+	rm -f target/jacoco.exec && PREP="ok"; \
+	if [ "$$PREP" != "ok" ]; then echo "adapter-coverage: preparation failed (bootstrap, agent copy, or clean)" >&2; exit 2; fi; \
+	JAVA_TOOL_OPTIONS="$${JAVA_TOOL_OPTIONS:-} -Djunit.jupiter.execution.parallel.config.fixed.parallelism=$(ADAPTER_TEST_PARALLELISM)" \
+	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Dtest.heap=-Xmx$$(($(ADAPTER_TEST_PARALLELISM) * 1536))m \
+	-Djacoco.agent="-javaagent:target/jacoco/org.jacoco.agent-$(JACOCO_VERSION)-runtime.jar=destfile=target/jacoco.exec"; \
+	TEST_STATUS=$$?; \
+	if [ "$$TEST_STATUS" -ne 0 ]; then \
+	  echo "adapter-coverage: test run failed (exit $$TEST_STATUS); generating the coverage report anyway for diagnosis" >&2; \
+	fi; \
+	"$${MAVEN_BIN}" -B -ntp org.jacoco:jacoco-maven-plugin:$(JACOCO_VERSION):report -f pom.xml && \
+	python3 spike/scripts/check_coverage_floor.py --report target/site/jacoco/jacoco.xml --floor-config config/coverage-floor.json --evidence target/coverage-floor.json --repo-root . --jacoco-version $(JACOCO_VERSION); \
+	GATE_STATUS=$$?; \
+	if [ "$$TEST_STATUS" -ne 0 ] || [ "$$GATE_STATUS" -ne 0 ]; then \
+	  echo "adapter-coverage: FAIL (test exit $$TEST_STATUS, report/floor exit $$GATE_STATUS)" >&2; \
+	  exit 1; \
+	fi
 
 validator-test:
 	python3 -m unittest spike/scripts/test_validators.py

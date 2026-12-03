@@ -33,11 +33,16 @@ ci.yml changes**:
    so the exports cannot be lost across per-line shells. Only the java-lint
    surface changed (the parallel #112 session owns manual-analysis).
 3. `JavaLintValidator` — new `ENFORCED_JAVA_VERSION = "17.0.21.1"` (verified
-   empirically: the JDK reports exactly this `java.version`); the Mojo passes a
-   `Runtime.version()`-derived string (normalized to `java.version` form) as
-   the compared value whenever Maven injected its `${java.version}` marker
-   parameter, so a mismatch is a configuration error in both enforced and
-   report-only modes (a wrong-JVM report must never feed a baseline refresh).
+   empirically: the JDK reports exactly this `java.version`); the Mojo's
+   production marker is `@Parameter(defaultValue = "${mojoExecution.goal}")`
+   — Maven injects the literal goal name `validate` from the object graph
+   (no `-D` user property can supply, override, or blank it, closing the
+   `-Djava.version='${unresolved}'` null-marker skip) — and when the marker
+   equals `validate`, the compared value is a `Runtime.version()`-derived
+   string (normalized to `java.version` form), so a mismatch is a
+   configuration error in both enforced and report-only modes (a wrong-JVM
+   report must never feed a baseline refresh). Any other marker value means
+   direct test instantiation: record-only.
    No Maven property supplies the compared value: the marker parameter has no
    `property` attribute (not `-D`-settable), and `Runtime.version()` cannot be
    overridden from the command line, unlike `System.getProperty("java.version")`
@@ -95,7 +100,9 @@ CI's java-lint job now downloads the ~180 MB JDK archive on every cold run
 extraction ~2.4 s from a cached archive, download bounded at `--max-time 600`.
 `JDK_BOOTSTRAP` remains the opt-out if CI later wants `setup-java` pinning.
 
-## Independent implementation review round 1 — dispositions
+## Independent implementation review round 1 — dispositions (the marker
+   design in finding 1 was SUPERSEDED by round 2's `${mojoExecution.goal}` +
+   `Runtime.version()` mechanism, documented in the round-2 section below)
 
 1. **MAJOR (Maven-CLI bypass via `-DjavaLint.analysisJavaVersion`):** fixed.
    The `@Parameter` lost its `property =` attribute, so the value cannot be set
@@ -134,7 +141,9 @@ empirically with `mvn -Djava.version=… help:system` under JDK 27). CodeRabbit'
 review independently flagged the same enforcement surface (its Major). Fixes:
 
 1. **MAJOR (`-Djava.version` spoof / property-supplied comparison value):**
-   fixed. The Mojo's `@Parameter(defaultValue = "${java.version}")` marker is
+   fixed — INTERIM DESIGN, later SUPERSEDED by the `${mojoExecution.goal}`
+   marker (see the mechanism section above). The Mojo's
+   then-`@Parameter(defaultValue = "${java.version}")` marker is
    now used ONLY as a production-vs-test discriminator (Maven always injects it
    in real runs; it is `null` under direct test instantiation, preserving the
    record-only path the existing tests rely on). The compared value is
