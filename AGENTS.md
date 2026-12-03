@@ -109,6 +109,12 @@ green in isolation do not prove their composition.
   `id`, `expired_at`, and a `statement`; Trivy 0.72.0 itself honors
   `expired_at`, and the validator additionally fails on stale, unrationaled,
   or malformed entries.
+
+- `make license-inventory` (#86) is the license attribution drift gate: it
+  regenerates `THIRD-PARTY-NOTICES.md` in memory from the CycloneDX SBOMs
+  and fails if the committed file has drifted; `make license-inventory-write`
+  updates it deliberately. The generator is
+  `tools/gates/generate_license_inventory.py`.
 - `make validator-test` runs the Python gate test suite
   (`tools/gates/test_validators.py`) covering the coverage floor checker,
   the supply-chain triage validator, and their wiring regressions.

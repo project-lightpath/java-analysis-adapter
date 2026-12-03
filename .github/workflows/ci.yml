@@ -138,6 +138,11 @@ jobs:
       - name: Run supply-chain lane
         run: make supply-chain-scan
 
+
+      - name: Check license inventory drift
+        if: ${{ !cancelled() }}
+        run: make license-inventory
+
       - name: Upload SBOMs and vulnerability reports
         if: always()
         uses: actions/upload-artifact@v4
