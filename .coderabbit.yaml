@@ -1,0 +1,31 @@
+# CodeRabbit review configuration for the infra-hardening batch (#74, #86).
+# Bound the review to the PR's stated scope: supply-chain lane, license
+# inventory, and their gate tooling. General code-style improvements,
+# speculative robustness hardening beyond the gates' contracts, and
+# refactoring suggestions outside the changed files are out of scope.
+
+reviews:
+  profile: CHILL
+  instructions: >-
+    Review scope is bounded by the PR description and linked issues (#74
+    supply-chain lane, #86 license inventory). Findings must be:
+    (1) functional correctness bugs in the gate tooling that could cause
+    a false pass or false fail of a gate;
+    (2) security issues in the supply-chain surface;
+    (3) data-integrity issues in the license inventory or coverage floor.
+    Do NOT flag: general Python style preferences, speculative edge cases
+    in YAML/XML parsing beyond the documented schemas, docstring wording
+    that doesn't misstate behavior, or improvements to files not changed
+    by this PR. If a finding would not block a careful human reviewer
+    from merging, mark it as advisory rather than actionable.
+
+    Scope-creep guard: do not expand the issues' scope. Issue #74 is a
+    CI supply-chain lane (vulnerability scanning, SBOM, Dependabot) —
+    findings about the coverage floor, license inventory, or lint tooling
+    belong to their own issues/PRs and should not block this one. Issue
+    #86 is a license attribution inventory — findings about supply-chain
+    scanning belong to #74. Cross-issue findings are advisory only.
+  path_filters:
+    - "!spike/**"
+    - "!src/**"
+    - "!tools/java-lint-maven-plugin/src/**"
