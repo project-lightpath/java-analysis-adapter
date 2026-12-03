@@ -16,7 +16,7 @@
     <maven.version>3.9.11</maven.version>
     <maven.plugin.annotations.version>3.15.1</maven.plugin.annotations.version>
     <maven.plugin.tools.version>3.15.1</maven.plugin.tools.version>
-    <jackson.version>2.17.2</jackson.version>
+    <jackson.version>2.23.0</jackson.version>
     <junit.version>5.11.0</junit.version>
   </properties>
 
@@ -45,6 +45,20 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <!-- Supply-chain remediation (#74): plexus-utils 3.6.0 arrives transitively
+       via the plugin build at a version with CVE-2025-67030 (HIGH, directory
+       traversal in extractFile — build-time only, not shipped, remediated
+       anyway); managed to the 3.x fixed release. -->
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.codehaus.plexus</groupId>
+        <artifactId>plexus-utils</artifactId>
+        <version>3.6.1</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
 
   <build>
     <plugins>

@@ -1,0 +1,16 @@
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+  # The java-lint gate tool is a separate Maven project (the root pom has no
+  # <modules>); without its own entry its jackson/plexus pins get no ratchet.
+  - package-ecosystem: maven
+    directory: /tools/java-lint-maven-plugin
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

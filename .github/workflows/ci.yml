@@ -77,3 +77,80 @@ jobs:
             target/java-lint-effective-pom.xml
           if-no-files-found: warn
           retention-days: 7
+
+  adapter-coverage:
+    name: adapter-coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Run coverage lane
+        run: make adapter-coverage
+
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adapter-coverage-reports
+          path: |
+            target/site/jacoco
+            target/coverage-floor.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  supply-chain:
+    name: supply-chain
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      # Installer only (trivy-action has no install-only mode — it would run
+      # `trivy image .`): setup-trivy puts the pinned binary on PATH. The scan
+      # definition (severities, exit-code, ignorefile) lives solely in the make
+      # recipe. Both actions pinned by peeled commit SHA with version comments.
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.2.6
+        with:
+          version: v0.72.0
+
+      - name: Run supply-chain lane
+        run: make supply-chain-scan
+
+      - name: Upload SBOMs and vulnerability reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: supply-chain-reports
+          path: |
+            target/bom.json
+            target/bom.xml
+            target/bom-with-tests.json
+            tools/java-lint-maven-plugin/target/bom.json
+            tools/java-lint-maven-plugin/target/bom.xml
+            tools/java-lint-maven-plugin/target/bom-with-tests.json
+            target/trivy-report.json
+            target/trivy-report-lint-plugin.json
+          if-no-files-found: warn
+          retention-days: 90
