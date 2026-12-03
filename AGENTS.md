@@ -91,19 +91,15 @@ green in isolation do not prove their composition.
   `java.version` only (a same-version foreign-vendor JVM would pass a direct
   `mvn` invocation); the Temurin vendor/build is verified by the bootstrap
   script on the `make java-lint` path, which is the authoritative gate.
-- `make adapter-coverage` (#75) is the coverage lane: it runs the same suite
-  as adapter-test under the pinned JDK with the JaCoCo agent attached (clean
-  compile — the report is classfile-driven, so stale classfiles from another
-  JVM corrupt the denominator) and enforces the business-logic line floor in
-  `config/coverage-floor.json` (floor 85.0, derived from the measured 86.07%
-  baseline — never aspirational). The CI `adapter-coverage` job is intended
-  as a merge-blocking required check; the maintainer adds it to branch
-  protection when merging. Ratchet by raising `floorPercent` and
-  `minimumFloor` together in a reviewed change; exclusions are guarded
-  against growth, the floor against lowering, and the report against missing
-  production sources by `spike/scripts/check_coverage_floor.py`.
-  `make adapter-test` is the only gate test target (adapter-coverage runs the
-  same suite for measurement, not as an extra gate): JUnit schedules the test methods
+- The former `make adapter-coverage` coverage lane (#75) was removed with
+  the rest of the spike Python (#56, maintainer direction 2026-12-02): the
+  lane's floor enforcer was `spike/scripts/check_coverage_floor.py`, and no
+  Python remains in the repo. The recorded floor decision stays as frozen
+  documentation in `config/coverage-floor.json` (floor 85.0, derived from
+  the measured 86.07% baseline); if coverage-floor enforcement is required
+  again, it is reimplemented from that record and the #75 documentation as
+  product code, per the #56 principle.
+  `make adapter-test` is the only gate test target: JUnit schedules the test methods
   in parallel (`src/test/resources/junit-platform.properties`) and the target
   derives the pool from CPU count (capped at 8, 1.5 GB heap per slot — the
   lane runs in-JVM javac compilations, and 1 GB per slot OOMs
