@@ -67,7 +67,7 @@ jobs:
 
       - name: Upload Java lint reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: java-lint-reports
           path: |
@@ -100,7 +100,7 @@ jobs:
 
       - name: Upload coverage reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: adapter-coverage-reports
           path: |
@@ -140,7 +140,7 @@ jobs:
 
       - name: Upload SBOMs and vulnerability reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: supply-chain-reports
           path: |
