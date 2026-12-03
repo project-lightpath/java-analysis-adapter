@@ -51,10 +51,15 @@ def validate_ignorefile(path: Path, today: dt.date | None = None) -> list[str]:
         mapping = {}
         for key_node, value_node in node.value:
             key = loader.construct_object(key_node, deep=deep)
-            if key in mapping:
+            try:
+                if key in mapping:
+                    raise yaml.constructor.ConstructorError(
+                        None, None, f"duplicate key {key!r} in triage file", key_node.start_mark)
+                mapping[key] = loader.construct_object(value_node, deep=deep)
+            except TypeError as error:
                 raise yaml.constructor.ConstructorError(
-                    None, None, f"duplicate key {key!r} in triage file", key_node.start_mark)
-            mapping[key] = loader.construct_object(value_node, deep=deep)
+                    None, None, f"unhashable or invalid key {key!r} in triage file",
+                    key_node.start_mark) from error
         return mapping
 
     UniqueKeyLoader.add_constructor(
