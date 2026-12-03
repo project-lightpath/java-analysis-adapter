@@ -25,16 +25,17 @@ java_home() {
   fi
 }
 
-# A valid install must report the pinned java.version AND the Temurin vendor
-# line with build (java -version writes to stderr — redirect before matching),
-# so a same-version foreign JVM cannot satisfy the pin.
+# A valid install must report the pinned java.version AND the exact Temurin
+# vendor token with build (java -version writes to stderr — redirect and
+# fail on a nonzero probe exit), so a same-version foreign JVM cannot satisfy
+# the pin and a different build number (+20 vs +2) does not prefix-match.
 jdk_reports_pinned_version() {
   local java_bin output
   java_bin="$(java_home "$1")/bin/java"
   [[ -x "$java_bin" ]] || return 1
-  output="$("$java_bin" -version 2>&1)"
+  output="$("$java_bin" -version 2>&1)" || return 1
   printf '%s' "$output" | grep -F "openjdk version \"$JDK17_JAVA_VERSION\"" >/dev/null \
-    && printf '%s' "$output" | grep -F "Temurin-${JDK17_JAVA_VERSION}+${JDK17_BUILD}" >/dev/null
+    && printf '%s' "$output" | grep -F "Temurin-${JDK17_JAVA_VERSION}+${JDK17_BUILD} " >/dev/null
 }
 
 jdk_verified() {

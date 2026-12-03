@@ -91,6 +91,28 @@ green in isolation do not prove their composition.
   `java.version` only (a same-version foreign-vendor JVM would pass a direct
   `mvn` invocation); the Temurin vendor/build is verified by the bootstrap
   script on the `make java-lint` path, which is the authoritative gate.
+
+- `make adapter-coverage` (#75) is the coverage lane: it runs the same suite
+  as adapter-test under the pinned JDK with the JaCoCo agent attached and
+  enforces the business-logic line floor in `config/coverage-floor.json`
+  (floor 85.0, derived from the measured 86.07% baseline). The CI
+  `adapter-coverage` job is a merge-blocking required check. The Python
+  gate scripts live in `tools/gates/` (not `spike/scripts/` — #56 removed
+  Python from the spike; these are product build gates, re-introduced at
+  the maintainer's direction).
+- `make supply-chain-scan` (#74) is the supply-chain lane: it generates
+  CycloneDX SBOMs for BOTH poms, validates the triage file
+  (`tools/gates/check_trivyignore.py`), and runs Trivy against the
+  with-tests SBOMs, failing on MEDIUM/HIGH/CRITICAL. The scan definition
+  lives only in the make recipe; CI's digest-pinned setup-trivy action is
+  purely the installer. Triage entries in `.trivyignore.yaml` require
+  `id`, `expired_at`, and a `statement`; Trivy 0.72.0 itself honors
+  `expired_at`, and the validator additionally fails on stale, unrationaled,
+  or malformed entries.
+- `make validator-test` runs the Python gate test suite
+  (`tools/gates/test_validators.py`) covering the coverage floor checker,
+  the supply-chain triage validator, and their wiring regressions.
+
 - The former `make adapter-coverage` coverage lane (#75) was removed with
   the rest of the spike Python (#56, maintainer direction 2026-12-02): the
   lane's floor enforcer was `spike/scripts/check_coverage_floor.py`, and no

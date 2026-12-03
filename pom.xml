@@ -13,7 +13,7 @@
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <sootup.version>3.0.1</sootup.version>
-    <jackson.version>2.17.2</jackson.version>
+    <jackson.version>2.23.0</jackson.version>
     <junit.version>5.11.0</junit.version>
     <test.heap>-Xmx10g</test.heap>
     <pmd.version>7.17.0</pmd.version>
@@ -49,6 +49,20 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <!-- Supply-chain remediation (#74): guava arrives transitively via sootup at
+       a version with CVE-2026-102554 (HIGH); managed to the fixed release.
+       Dependabot owns this ratchet (its maven updater maintains
+       dependencyManagement versions). -->
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>com.google.guava</groupId>
+        <artifactId>guava</artifactId>
+        <version>33.8.0-jre</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
 
   <build>
     <plugins>
