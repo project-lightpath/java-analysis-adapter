@@ -119,7 +119,8 @@ green in isolation do not prove their composition.
   (`tools/gates/test_validators.py`) covering the coverage floor checker,
   the supply-chain triage validator, and their wiring regressions.
 
-  `make adapter-test` is the only gate test target: JUnit schedules the test methods
+  `make adapter-test` is the only JUnit gate target (adapter-coverage runs the
+  same suite for measurement, not as an extra gate): JUnit schedules the test methods
   in parallel (`src/test/resources/junit-platform.properties`) and the target
   derives the pool from CPU count (capped at 8, 1.5 GB heap per slot — the
   lane runs in-JVM javac compilations, and 1 GB per slot OOMs
