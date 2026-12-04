@@ -76,7 +76,7 @@ boundary caps certainty, pinned as a positive fact plus negative assertions.
 
 | Scenario | Shows |
 |---|---|
-| [`diagnostics/blast-radius`](../src/test/resources/e2e/diagnostics/blast-radius) | one malformed services entry emits a scan-global `descriptor_read_error` and downgrades a CLEAN `service_loader` fact in another file to POSSIBLE — while a plain `invokes` fact in that file stays DEFINITE. A control leg (no malformed entry) isolates the diagnostic as the sole cause |
+| [`diagnostics/blast-radius`](../src/test/resources/e2e/diagnostics/blast-radius) | a services-directory entry that is a directory named like a binary class emits a scan-global `descriptor_read_error` and downgrades a CLEAN `service_loader` fact in another file to POSSIBLE — while a plain `invokes` fact in that file stays DEFINITE. A control leg (no malformed entry) isolates the diagnostic as the sole cause |
 
 ## Adding a scenario
 

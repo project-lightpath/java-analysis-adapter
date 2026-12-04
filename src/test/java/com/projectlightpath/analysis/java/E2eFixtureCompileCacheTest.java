@@ -77,8 +77,8 @@ class E2eFixtureCompileCacheTest {
     Files.writeString(sourceRoot.resolve("App.java"),
         "package demo; class App { int value() { return 1; } }");
     E2eFixtureCompileCache cache = new E2eFixtureCompileCache(temp.resolve("cache"));
-    Path first = cache.compiledClasses(sourceRoot, List.of("--release", "17"));
-    Path second = cache.compiledClasses(sourceRoot, List.of("--release", "17"));
+    Path first = cache.compiledClasses(sourceRoot, E2eFixtureSupport.fixtureCompilerOptions());
+    Path second = cache.compiledClasses(sourceRoot, E2eFixtureSupport.fixtureCompilerOptions());
     assertEquals(first, second, "a repeat compile of the same source set is a cache hit");
     assertTrue(Files.exists(first.resolve("demo/App.class")), "compiled output must be present");
   }

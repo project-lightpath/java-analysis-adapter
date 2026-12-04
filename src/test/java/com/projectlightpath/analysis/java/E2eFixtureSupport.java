@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.tools.JavaCompiler;
@@ -56,6 +57,19 @@ final class E2eFixtureSupport {
     return destination;
   }
 
+  /** The fixture release every e2e context declares (javaRelease 17). */
+  static final String FIXTURE_RELEASE = "17";
+
+  /**
+   * The compiler options every fixture compile uses, minus the per-invocation
+   * output directory. The compile cache keys on exactly these options, so
+   * they must come from one place (PLAN-153: key = source-set contents +
+   * compiler options).
+   */
+  static List<String> fixtureCompilerOptions() {
+    return List.of("--release", FIXTURE_RELEASE);
+  }
+
   /** Compiles every {@code .java} under {@code sourceRoot} into {@code classes}. */
   static void compileFixture(Path sourceRoot, Path classes) throws IOException {
     compileFixture(List.of(sourceRoot), classes);
@@ -79,11 +93,14 @@ final class E2eFixtureSupport {
       })) {
         sources = paths.filter(path -> path.toString().endsWith(".java")).sorted().toList();
       }
+      List<String> options = new ArrayList<>(fixtureCompilerOptions());
+      options.add("-d");
+      options.add(classes.toString());
       boolean compiled = compiler.getTask(
           null,
           manager,
           null,
-          List.of("--release", "17", "-d", classes.toString()),
+          options,
           null,
           manager.getJavaFileObjectsFromPaths(sources)).call();
       assertTrue(compiled, "e2e fixture compilation failed: " + sourceRoots);

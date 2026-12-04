@@ -22,13 +22,11 @@ import org.junit.jupiter.api.TestFactory;
  * sidecar/directory pairing (the orphan check), and asserts each scenario's
  * pinned facts from its {@code expected-facts.json} sidecar.
  *
- * <p>The ServiceLoader migration is count-neutral by construction: the four
- * legacy {@code ServiceLoaderEndToEndTest} methods are registered through a
- * temporary method-to-fixture map ({@code static-import-owner} listed twice
- * for its two legacy methods), so the sootup lane keeps four scenario
- * executions plus this runner's orphan check. Pure directory-keyed discovery
- * becomes the sole registration source when the duplicate map entry is
- * dropped alongside the first new scenario group (PLAN-153 step 4).
+ * <p>Every group — including service-loader — registers through directory
+ * discovery; the temporary legacy method-to-fixture map used for the
+ * count-neutral migration was removed once its duplicate entry was dropped
+ * (PLAN-153 steps 3-4), so no group is exempt and a new scenario directory
+ * can never be silently skipped.
  *
  * <p>SootUp scene lane: bounded heap and reduced parallelism in its own
  * surefire execution.
@@ -36,46 +34,14 @@ import org.junit.jupiter.api.TestFactory;
 @Tag("sootup")
 class E2eScenarioSuiteTest {
 
-  /**
-   * Temporary method-to-fixture map for the count-neutral migration
-   * (PLAN-153 step 1): one dynamic test per legacy @Test method, replacing
-   * the methods of ServiceLoaderEndToEndTest one-for-one. The
-   * defaultResolverModeUsesJavac duplicate (static-import-owner listed
-   * twice) was dropped with the first new-scenario commit (step 4): no
-   * production code reads flpath.java.resolver (#152), so there is no
-   * resolver mode to assert and every scenario's facts already resolve
-   * through the compiler-bound path.
-   */
-  private static final List<LegacyServiceLoaderMethod> LEGACY_SERVICE_LOADER_METHODS =
-      List.of(
-          new LegacyServiceLoaderMethod(
-              "emitsTheProviderCallbackForAValidWildcardImport", "valid-wildcard"),
-          new LegacyServiceLoaderMethod(
-              "resolvesTheOwnerOfAStaticOnDemandImport", "static-import-owner"),
-          new LegacyServiceLoaderMethod(
-              "doesNotAttributeASamePackageLookalike", "shadowed-same-package"));
-
-  private record LegacyServiceLoaderMethod(String legacyMethod, String fixture) {}
-
   private static final String SIDECAR = "expected-facts.json";
 
   @TestFactory
   Stream<DynamicTest> scenarios() throws IOException {
     Path e2eRoot = e2eRoot();
     List<DynamicTest> tests = new ArrayList<>();
-    for (LegacyServiceLoaderMethod legacy : LEGACY_SERVICE_LOADER_METHODS) {
-      tests.add(DynamicTest.dynamicTest(
-          "service-loader/" + legacy.fixture() + "[" + legacy.legacyMethod() + "]",
-          () -> runScenario("service-loader", legacy.fixture())));
-    }
-    // Directory-keyed discovery for every group beyond the migrated
-    // service-loader group (which is still registered through the legacy
-    // method map for count neutrality; PLAN-153 step 4 drops the duplicate).
     try (Stream<Path> groups = Files.list(e2eRoot)) {
       for (Path group : groups.filter(Files::isDirectory).sorted().toList()) {
-        if (group.getFileName().toString().equals("service-loader")) {
-          continue;
-        }
         try (Stream<Path> scenarios = Files.list(group)) {
           for (Path scenario : scenarios.filter(Files::isDirectory)
               .sorted(Comparator.comparing(Path::getFileName)).toList()) {
@@ -99,7 +65,7 @@ class E2eScenarioSuiteTest {
     Path sourceRoot = fixtureRoot.resolve("src/main/java");
     E2eFixtureCompileCache cache =
         new E2eFixtureCompileCache(Path.of("target", "e2e-compile-cache"));
-    List<String> compilerOptions = List.of("--release", "17");
+    List<String> compilerOptions = E2eFixtureSupport.fixtureCompilerOptions();
     E2eScenarioSidecar sidecar =
         E2eScenarioSidecar.load(e2eScenarioDirectory(group, scenario));
     String scenarioId = group + "-" + scenario;
@@ -188,8 +154,7 @@ class E2eScenarioSuiteTest {
           .sorted().toList()) {
         Path scenario = sidecar.getParent();
         Path group = scenario.getParent();
-        if (!scenario.getRoot().equals(e2eRoot.getRoot())
-            || group == null || !group.getParent().equals(e2eRoot)) {
+        if (group == null || !group.getParent().equals(e2eRoot)) {
           orphans.add(SIDECAR + " outside a group/scenario directory: " + sidecar);
         }
       }

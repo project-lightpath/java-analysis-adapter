@@ -64,6 +64,11 @@ final class E2eScenarioSidecar {
     for (Iterator<JsonNode> it = root.path("expectedAbsent").elements(); it.hasNext();) {
       absent.add(ExpectedAbsent.parse(it.next(), scenarioDirectory));
     }
+    if (facts.isEmpty() && absent.isEmpty()) {
+      throw new IllegalStateException("sidecar asserts nothing (expectedFacts and"
+          + " expectedAbsent are both empty — a mistyped key would otherwise pass"
+          + " green): " + scenarioDirectory);
+    }
     return new E2eScenarioSidecar(
         root.path("scenarioId").asText(scenarioDirectory.getFileName().toString()),
         root.path("analysisContext").path("kind").asText("plain"),
