@@ -3641,6 +3641,44 @@ final class FrameworkEntrypointFactsTest {
         """);
     assertTrue(quartzEntrypoints(analyze(
         AnalysisContext.Framework.SPRING_BOOT, memberTypeShadowRoot, QUARTZ_JOB)).isEmpty());
+
+    Path unicodeSuffixRoot = springRoot("z23c9/src/main/java");
+    writeQuartzPair(unicodeSuffixRoot, "return \u03c0JobBuilder.newJob(MyJob.class);");
+    assertTrue(quartzEntrypoints(analyze(
+        AnalysisContext.Framework.SPRING_BOOT, unicodeSuffixRoot, QUARTZ_JOB)).isEmpty());
+
+    Path memberScopeRoot = springRoot("z23c10/src/main/java");
+    write(memberScopeRoot, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(memberScopeRoot, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        class Other {
+          static class JobBuilder {
+            static Object newJob(Class<?> type) { return null; }
+          }
+        }
+        """);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(analyze(AnalysisContext.Framework.SPRING_BOOT, memberScopeRoot, QUARTZ_JOB),
+            "demo.MyJob#execute").certainty());
   }
 
   /** Z24: cross-file registrar/job, simple and import-qualified spellings. */

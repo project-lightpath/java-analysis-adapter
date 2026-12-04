@@ -19,22 +19,24 @@ final class QuartzRegistrarSiteScanning {
   private static final String QUARTZ_JOB_BUILDER = "org.quartz.JobBuilder";
 
   /**
-   * Qualified registrar receiver. The left guard rejects word characters,
-   * dots, and {@code $} (a legal Java identifier part), so user-package
-   * tails like {@code xorg.quartz.JobBuilder} and suffix overlaps like
-   * {@code MyJobBuilder} never match.
+   * Qualified registrar receiver. The left guard rejects Java
+   * identifier-part characters — including Unicode letters, since
+   * unflagged {@code \w} is ASCII-only — and dots, so user-package tails
+   * like {@code xorg.quartz.JobBuilder}, suffix overlaps like
+   * {@code MyJobBuilder} and {@code πJobBuilder} never match.
    */
   private static final Pattern QUALIFIED_REGISTRAR = Pattern.compile(
-      "(?<![\\w$.])org\\.quartz\\.JobBuilder\\s*\\.\\s*newJob\\s*\\(");
+      "(?<![\\p{javaJavaIdentifierPart}.])org\\.quartz\\.JobBuilder\\s*\\.\\s*newJob\\s*\\(");
 
   /**
    * Simple registrar receiver; requires the canonical explicit import and
    * no qualification dot even when whitespace separates it (an optional
    * captured dot means a user-qualified tail like {@code demo .
-   * JobBuilder} and the occurrence is declined).
+   * JobBuilder} and the occurrence is declined). The left guard rejects
+   * Java identifier-part characters, Unicode included.
    */
   private static final Pattern SIMPLE_REGISTRAR = Pattern.compile(
-      "(?<![\\w$.])(?:(\\.)\\s*)?JobBuilder\\s*\\.\\s*newJob\\s*\\(");
+      "(?<![\\p{javaJavaIdentifierPart}.])(?:(\\.)\\s*)?JobBuilder\\s*\\.\\s*newJob\\s*\\(");
 
   /** First-argument class literal: the complete argument, then the paren. */
   private static final Pattern CLASS_LITERAL_ARGUMENT = Pattern.compile(
@@ -45,13 +47,9 @@ final class QuartzRegistrarSiteScanning {
       SourceMetadataScanner scanner) {
     List<SourceMetadataScannerState.RegistrarSite> result = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
-      // A member type named JobBuilder in the file shadows the canonical
-      // import at the call (JLS 6.4.1) — the simple arm declines for the
-      // whole file; the qualified org.quartz.JobBuilder path stays.
       boolean canonicalBuilderImport =
           SourceMetadataScanner.importedTypes("JobBuilder", file)
-              .contains(QUARTZ_JOB_BUILDER)
-          && !declaresMemberJobBuilder(file);
+              .contains(QUARTZ_JOB_BUILDER);
       String masked =
           SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
       for (SourceMetadataScannerState.MethodInfo method
@@ -88,27 +86,55 @@ final class QuartzRegistrarSiteScanning {
     if (bodyEnd < 0) {
       return;
     }
+    // A member type named JobBuilder in the DECLARING TYPE's scope
+    // shadows the canonical import at the call (JLS 6.4.1) — the simple
+    // arm declines for this seam only; a member of an unrelated type in
+    // the same file does not shadow it, and the qualified
+    // org.quartz.JobBuilder path always stays.
+    boolean simpleArmAllowed =
+        !memberJobBuilderShadows(scanner, file, declaringType);
     collect(scanner, file, masked, method.end(), bodyEnd,
         QUALIFIED_REGISTRAR.matcher(masked), result);
-    if (canonicalBuilderImport) {
+    if (canonicalBuilderImport && simpleArmAllowed) {
       collect(scanner, file, masked, method.end(), bodyEnd,
           SIMPLE_REGISTRAR.matcher(masked), result);
     }
   }
 
   /**
-   * True when the file declares a NESTED type named JobBuilder — a member
-   * type that shadows the canonical import in the enclosing scopes (JLS
-   * 6.4.1). Bounded to the file's own declarations: an inherited member
-   * type from a superclass is the documented house inheritance residual.
+   * True when a member type named JobBuilder is IN SCOPE for the
+   * declaring type — declared by the declaring type itself, by one of its
+   * enclosing types, or locally inside one of its method bodies (the
+   * local case folds in through the innermost enclosing type). Such a
+   * member shadows the canonical single-type import (JLS 6.4.1). A member
+   * of an unrelated type in the same file does not shadow. Deliberately
+   * bounded to the file's own declarations: an inherited member type from
+   * a superclass is the documented house inheritance residual.
    */
-  private static boolean declaresMemberJobBuilder(
-      SourceMetadataScannerState.SourceFile file) {
-    return SourceMetadataScanner.typeDeclarations(file).stream()
-        .anyMatch(type -> "JobBuilder".equals(type.name())
-            && SourceMetadataScanner.typeDeclarations(file).stream()
-                .anyMatch(outer ->
-                    outer.start() < type.start() && type.start() < outer.end()));
+  private static boolean memberJobBuilderShadows(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String declaringType) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (!"JobBuilder".equals(type.name())) {
+        continue;
+      }
+      String enclosing = SourceMetadataScanner.typeDeclarations(file).stream()
+          .filter(outer -> outer.start() < type.start() && type.start() < outer.end())
+          .max(java.util.Comparator.comparingInt(
+              SourceMetadataScannerState.TypeInfo::start))
+          .map(outer -> scanner.typeContaining(file, outer.start()))
+          .orElse(null);
+      if (enclosing == null) {
+        continue;
+      }
+      if (declaringType.equals(enclosing)
+          || declaringType.startsWith(enclosing + "$")) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

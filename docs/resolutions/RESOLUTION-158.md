@@ -227,6 +227,24 @@ a false positive, receipts on the thread: the local run prints
 green at 1267). RESOLUTION-94's pointer entry and this record now
 state the final floor.
 
+## CodeRabbit round 3 (2 refined findings, both fixed red-first)
+
+- **Unicode identifier boundaries on both receiver lookbehinds**: the
+  unflagged ASCII `\w` let `πJobBuilder.newJob(...)` match the simple
+  arm (π is a Java identifier part but not ASCII). Both arms now use
+  `(?<![\p{javaJavaIdentifierPart}.])`. Red-first fixture z23c9.
+- **Member-type shadowing limited to the call's scope**: the earlier
+  file-wide `declaresMemberJobBuilder` over-declined — a nested
+  `JobBuilder` belonging to an unrelated type in the same file
+  disabled valid calls elsewhere. Replaced by
+  `memberJobBuilderShadows(scanner, file, declaringType)`, which
+  declines only when the member is in the declaring type's scope
+  (its own body, an enclosing type, or a local declaration inside
+  one of its methods — the local case folds in through the innermost
+  enclosing type). Red-first fixture z23c10 (unrelated member ⇒
+  emits) alongside the kept in-scope decline pin z23c8. Gates after:
+  adapter-test 1267/1267, java-lint PASS, coverage 86.66%.
+
 ## Residuals (documented declines — safe direction)
 
 - `import static org.quartz.JobBuilder.newJob;` + bare `newJob(X.class)`
