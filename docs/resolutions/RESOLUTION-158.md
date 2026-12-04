@@ -1,0 +1,164 @@
+# RESOLUTION-158 — Quartz job registration model (§2 item 2, carved from #94)
+
+Issue: project-lightpath/java-analysis-adapter#158 (carved out of #94 §2).
+Branch: `issue-94-registration-models`. Plan:
+`docs/plans/PLAN-94-quartz.md` (seven adversarial review rounds, 46
+findings, all addressed pre-implementation; confidence 0.90).
+
+## What landed
+
+The §2 registration-model-first principle, implemented for Quartz: **a
+fact is emitted only when BOTH gates hold** — the entry gate (arm A:
+`implements org.quartz.Job`, entry method `execute`; arm B: `extends
+org.springframework.scheduling.quartz.QuartzJobBean`, entry method
+`executeInternal`, arm B wins when both match; concrete non-local class
+with static-member evidence when nested; entry method declared by the
+type itself with exactly one parameter resolving canonically to
+`org.quartz.JobExecutionContext`) AND the registrar gate (a canonical
+Spring `@Bean` method, in a Spring component, returning
+`org.quartz.JobDetail`, whose BODY contains a canonically-resolved
+`JobBuilder.newJob(X.class)`). `implements Job` alone never emits — an
+unregistered Job implementation is unreachable dead code.
+
+- `QuartzJobRegistrationScanning` (new): entry gate + dialect-normalized
+  join (dotted literal vs `$`-joined declaration, both compared).
+- `QuartzRegistrarSiteScanning` (new, the PMD-forced REFACTOR split):
+  registrar-site extraction — the `(?<![\w$.])JobBuilder\s*\.\s*newJob\s*\(`
+  receiver matchers on the offset-preserving literal-masked source
+  (qualified arm always; simple arm only with the canonical explicit
+  import), the `\(\s*name\s*\.class\b` first-argument shape, and the
+  method-body containment anchored at `method.end() - 1`.
+- `RegistrarSite` / `QuartzJobEntrypoint` records carry the registrar
+  file/line/spelling/resolved-type across the scanning→emission boundary.
+- Emission (`BoundedFrameworkModelEntrypointFacts.quartzFacts`): built
+  through `Fact.framework` directly — N `registrar_call_site` evidences
+  (one per registrar file, the first carrying mechanism/kind/
+  `registrationMetadata`/`registrationMetadataObserved`) plus one
+  `job_entry_method` evidence on the job's file. Rule
+  `spring-quartz-job`, caller "Quartz scheduler (Spring
+  SchedulerFactoryBean)", kind `quartz_job`, mechanisms `QuartzJob` /
+  `QuartzJobBean`. Ladder: new family `spring-quartz-job-registrations`
+  (own id — the r2a/E15 lesson); family observed ⇒ POSSIBLE
+  (`registrationMetadataObserved=true`, the route-fact tracking
+  precedent), absent ⇒ UNRESOLVED (fact retained, abstained); never
+  DEFINITE (bean conditions/@Profile and scheduler startup are runtime
+  state). Spring Boot scan only; the framework guard sits in the
+  scanning wrapper (the Z26 cell pins the Quarkus decline).
+
+## Test evidence
+
+- 41 cells (Z1–Z33 + Z1b/Z3b/Z19b/Z19c/Z19d/Z23b/Z23c/Z30b), one @Test
+  each. RED_94Q: 18 failed against unchanged production code (17
+  emitting + Z28); 23 decline cells passed as regression pins.
+- GREEN-time corrections (all fixture-shape or assertion-strength
+  fixes, the E1b precedent; each documented in its commit):
+  - Z19c: the fixture's `import org.quartz.JobDetail;` per JLS 6.4.1
+    SHADOWS the same-package `demo.JobDetail` lookalike, so the return
+    type legitimately resolved canonically; the import was removed so
+    same-package resolution selects the lookalike. The cell also
+    exposed a real bug: the registrar spelling anchor used
+    `receiver.start() + literal.group().length()` instead of
+    `literal.end()` — fixed.
+  - Z14: `BaseJob` was written `abstract` (it implements
+    `executeInternal`, so concrete is legal); the abstract filter —
+    not the registrar gate — would have declined it, making the m2/m11
+    receipts unkillable. Made concrete.
+  - Z20: the fixture lacked `import demo.MyJob;`, so under the m4
+    mutation the class literal itself failed to resolve and the cell
+    declined at the wrong gate (isolation bug, the Z19d class); import
+    added.
+  - Z13/Z23b/Z27/Z31: strengthened to assert certainty POSSIBLE (the
+    plan's §4 assertion standard) — without it, m8 could not redden
+    them.
+  - Z31: the overload cell could not detect a wrong-overload selection
+    (one fact per type; the callee spelling is identical for both
+    overloads). Fixture order swapped (execute(String) declared first)
+    and a `job_entry_method` line anchor added (line 7); the
+    parameter-shape gate now selects the JobExecutionContext overload
+    regardless of declaration order.
+- Mutation receipts m1–m13, each executed red under exactly its own
+  mutation, then reverted (production restored and re-verified green):
+  - m1 parent check removed ⇒ Z5/Z6/Z7/Z12/Z16/Z33.
+  - m2 registrar requirement removed ⇒ Z2/Z4/Z14/Z17/Z18/Z19/Z19c/
+    Z19d/Z20/Z21/Z23(decline probes)/Z23b/Z23c(decline fixtures) — 13
+    cells. Execution note: the mutation needed an emission-side
+    attribute fallback on the `job_entry_method` evidence (with no
+    registrar site the attributes ride on nothing and the fact is
+    undetectable by the kind-attribute helper); the receipt tests the
+    gate, not the detector.
+  - m3 @Bean+JobDetail-return requirement dropped (component check and
+    body containment stay) ⇒ Z18/Z19/Z19c/Z19d/Z23b; Z17 green.
+  - m4 canonical receiver import resolution dropped (regex untouched)
+    ⇒ Z20/Z21; Z23/Z23c green.
+  - m5 kind+abstract filters dropped (local and static-member stay) ⇒
+    Z8/Z9/Z15.
+  - m6 arm-selection swap ⇒ all 17 emitting cells red, and Z28 (its
+    fact vanishes — mechanically required; the plan stated the 17).
+  - m7 metadata-family gate removed ⇒ Z28.
+  - m8 family collapsed onto `spring-listener-annotations` ⇒ Z28 + all
+    17 emitting cells; Z29 green.
+  - m9 name-only parent match, both arms ⇒ Z5/Z6/Z16. Execution note:
+    the arm-B mutation had to match the SPELLING (a canonical
+    resolution that returns empty for a lookalike never reaches the
+    name check).
+  - m10 local-class filter dropped ⇒ DEVIATION: a local class can never
+    carry static-member evidence (JLS 14.3), so the local filter alone
+    cannot redden Z11. Executed as local+static-member drop ⇒ Z30 red;
+    Z11 remained green under a THIRD independent gate — the local
+    class's literal does not resolve through `resolveReferenceType`
+    (declared-type candidates exclude method-local declarations). Z11
+    is a triple-gated pin (local filter, static-member evidence,
+    literal resolution); no single-gate mutation inside the quartz
+    model can kill it. Recorded, not fixed — the safe direction holds
+    under all three gates.
+  - m11 inherited entry methods accepted (a subclass registrar credits
+    the declared superclass's entry) ⇒ Z14.
+  - m12 whole-file search instead of method body ⇒ Z23b, and Z27 (the
+    same whole-file search double-collects its two registrars — an
+    additional correct manifestation of the same mutation).
+  - m13 parameter-shape check dropped ⇒ Z31 + Z16.
+- Gates: `make adapter-test` 1234 executions (floor raised 1193→1234,
+  +41, zero failures); `make java-lint` PASS (zero findings) under the
+  pinned Temurin 17.0.21.1 — one PMD-forced REFACTOR: registrar-site
+  extraction split into QuartzRegistrarSiteScanning (GodClass +
+  CognitiveComplexity), behavior identical, 142/142 green under it;
+  `make adapter-coverage` business-logic line coverage 86.58% (floor
+  85.0 holds).
+
+## Residuals (documented declines — safe direction)
+
+- `import static org.quartz.JobBuilder.newJob;` + bare `newJob(X.class)`
+  declines (the bounded receiver-spelling shape).
+- `JobBuilder.newJob().ofType(X.class)` chained binding declines.
+- `JobDetailFactoryBean.setJobClass(X.class)` at the same seam declines.
+- `MethodInvokingJobDetailFactoryBean` registrar arm declines (string
+  method-name and bean-name binding — item-3 shapelessness).
+- On-demand `import org.quartz.*;` for the JobDetail return type, the
+  Job parent, the receiver, and the JobExecutionContext parameter
+  declines (on-demand never canonical for a library type; Z16/Z19d/Z21).
+- Inherited `execute`/`executeInternal` from user superclasses (Z12/
+  Z14; the house multi-level-inheritance residual).
+- A concrete job class without a no-arg constructor still emits
+  (over-approximation, weakness-disposition record — Quartz would fail
+  at runtime with InstantiateException).
+- JLS 6.5 variable shadowing of the receiver: a local/field named
+  `JobBuilder` whose type exposes a static `newJob`, alongside an
+  unused canonical import, would emit for a call dispatching to the
+  user type (over-approximation; requires a deliberate same-name
+  collision).
+- Whitespace inside `.class` (`X . class`) declines (safe-direction
+  false decline; legal but stylistically vanishing).
+- No bounded contract declares `spring-quartz-job-registrations` today;
+  production quartz facts stay UNRESOLVED until one does (the ladder's
+  contract-level visibility rule). Declaration surface: a metadata
+  declaration with that id, kind `source_annotations`, attesting that
+  the contract's source annotation metadata (rooted at `src/main/java`)
+  covers the Quartz registrar call sites.
+
+## Items 1 and 3 (unchanged dispositions)
+
+- EJB `@MessageDriven` / JCA activation specs: still blocked on a third
+  contract (#158 item 2) — registration is app-server deployment,
+  unobservable in the bounded model. Do not force.
+- Programmatic listener/scheduler registration: still shapeless (#158
+  item 3) — re-probe only when an #71 estate uses one; abstention.

@@ -134,14 +134,16 @@ already covered), `@S3EventNotification` (a payload type, not an annotation).
   extracted to FrameworkMainMethodScanning, behavior identical, and
   listenerCaller switch → map; commit 36a9fd6).
 
-## §2 design passes (not implemented — registration-model-first)
+## §2 design passes (registration-model-first)
 
 1. EJB @MessageDriven: blocked on a third contract that exercises EJB.
-2. Quartz: bounded registrar shape exists (JobBuilder.newJob(X.class) /
-   MethodInvokingJobDetailFactoryBean) but unproven and undriven; the
-   issue's "@Scheduled evidence never implies Quartz registration" note
-   is upheld with one correction — org.quartz HAS class-level annotations
-   but NO registration annotation.
+2. Quartz: **DELIVERED** — the registration model landed on branch
+   `issue-94-registration-models` (issue #158): the bounded
+   `JobBuilder.newJob(X.class)` @Bean-JobDetail registrar seam with the
+   two-gate entry/registrar model, 41 equivalence cells, 13 mutation
+   receipts, floor 1193→1234. Full record:
+   `docs/resolutions/RESOLUTION-158.md` (plan:
+   `docs/plans/PLAN-94-quartz.md`).
 3. Programmatic registration (KafkaListenerEndpointRegistrar,
    ScheduledTaskRegistrar): no single bounded shape — polymorphic binding
    surfaces (string method names, lambdas, class literals). Abstention.

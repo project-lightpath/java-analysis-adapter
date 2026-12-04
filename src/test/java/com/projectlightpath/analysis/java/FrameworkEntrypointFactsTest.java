@@ -3075,6 +3075,7 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, quartz.size(), facts.frameworkFacts().toString());
     assertEquals("demo.BothJob#executeInternal", quartz.get(0).callee());
     assertEquals("QuartzJobBean", quartz.get(0).evidence().get(0).attributes().get("mechanism"));
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, quartz.get(0).certainty());
   }
 
   /** Z14: arm B subclass inheriting executeInternal ⇒ no fact (residual pin). */
@@ -3086,7 +3087,7 @@ final class FrameworkEntrypointFactsTest {
         import org.springframework.scheduling.quartz.QuartzJobBean;
         import org.quartz.JobExecutionContext;
         import org.quartz.JobExecutionException;
-        public abstract class BaseJob extends QuartzJobBean {
+        public class BaseJob extends QuartzJobBean {
           protected void executeInternal(JobExecutionContext context) throws JobExecutionException { }
         }
         """);
@@ -3422,6 +3423,7 @@ final class FrameworkEntrypointFactsTest {
         import org.springframework.context.annotation.Bean;
         import org.springframework.context.annotation.Configuration;
         import demo.JobBuilder;
+        import demo.MyJob;
         import org.quartz.JobDetail;
         @Configuration
         public class Config {
@@ -3568,6 +3570,7 @@ final class FrameworkEntrypointFactsTest {
     List<SemanticCallFacts.Fact> quartz = quartzEntrypoints(facts);
     assertEquals(1, quartz.size(), facts.frameworkFacts().toString());
     assertEquals("demo.MyJob#execute", quartz.get(0).callee());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, quartz.get(0).certainty());
   }
 
   /** Z23c: receiver left-boundary probes ($, user-package, whitespace). */
@@ -3767,6 +3770,7 @@ final class FrameworkEntrypointFactsTest {
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
     SemanticCallFacts.Fact fact = entrypoint(facts, "demo.MyJob#execute");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
     List<String> registrarSymbols = fact.evidence().stream()
         .filter(evidence -> evidence.kind().equals("registrar_call_site"))
         .flatMap(evidence -> evidence.symbols().stream())
@@ -3906,8 +3910,8 @@ final class FrameworkEntrypointFactsTest {
         import org.quartz.JobExecutionContext;
         import org.quartz.JobExecutionException;
         public class MyJob implements Job {
-          public void execute(JobExecutionContext context) throws JobExecutionException { }
           public void execute(String other) { }
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
         }
         """);
     write(root, "demo/Config.java", """
@@ -3929,6 +3933,13 @@ final class FrameworkEntrypointFactsTest {
     List<SemanticCallFacts.Fact> quartz = quartzEntrypoints(facts);
     assertEquals(1, quartz.size(), facts.frameworkFacts().toString());
     assertEquals("demo.MyJob#execute", quartz.get(0).callee());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, quartz.get(0).certainty());
+    // The entry-method evidence must anchor on the JobExecutionContext
+    // overload (line 7), not the first-declared execute(String) (line 6)
+    // — the parameter-shape gate selects the overload Quartz invokes.
+    quartz.get(0).evidence().stream()
+        .filter(evidence -> evidence.kind().equals("job_entry_method"))
+        .forEach(evidence -> assertEquals(7, evidence.line()));
   }
 
   /** Z32: cross-file nested jobs, dotted literal and multi-level depth. */
