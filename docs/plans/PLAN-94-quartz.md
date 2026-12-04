@@ -254,8 +254,12 @@ fact is emitted only when BOTH gates hold:
   lines plus one `job_entry_method` evidence — the shared
   `entrypointFact`/`EntrypointEmission` builder hardcodes exactly one
   evidence from `entrypoint.file()`/`method().line()` and cannot express
-  that, round-5 finding 4), reusing the `entrypointFactId`/
-  attribute-map helpers; the `EntrypointEmission` record and the
+  that, round-5 finding 4), reusing `entrypointFactId` (and the
+  `slug`/`digest` primitives); the quartz attribute map
+  (`registrationMetadata` + ladder-tracked `registrationMetadataObserved`)
+  is built NEW — the inline annotation-semantics map in `entrypointFact`
+  (annotationMetadata + registrationMetadataObserved:"false") is not
+  reusable (round-6 finding 3); the `EntrypointEmission` record and the
   annotation-mechanism paths are unchanged. If PMD forces extraction,
   the emission moves to a sibling layer class behavior-identically
   (documented in the commit message).
@@ -346,10 +350,13 @@ Entry gate:
   `execute(JobExecutionContext)` and `execute(String)` + registrar ⇒
   exactly ONE fact, for the `JobExecutionContext` overload only
   (parameter-shape match, round-2 finding 4).
-- Z32 cross-file nested job: static-nested `Outer.Inner` job in another
-  file, registered as `Outer.Inner.class` (and the
-  `import demo.Outer.Inner` variant) ⇒ emits, pinned through the
-  dotted-to-`$` dialect normalization (round-2 finding 5).
+- Z32 cross-file nested job (THREE fixtures, one @Test method —
+  round-6 finding 4 adds the multi-level depth probe): (a) static-nested
+  `Outer.Inner` job in another file, registered as `Outer.Inner.class` ⇒
+  emits; (b) the `import demo.Outer.Inner` spelling variant ⇒ emits;
+  (c) MULTI-LEVEL: `Outer.Middle.Inner.class` (two levels) ⇒ emits with
+  callee `demo.Outer$Middle$Inner#execute` (the dialect normalization is
+  name arithmetic and is probed at depth > 1, the E17f precedent).
 - Z33 arm-B interface shape: `class T implements demo.QuartzJobBean`
   (user INTERFACE, no extends clause) + registrar ⇒ no fact (the
   extends-clause arm has no candidate; round-2 finding 8).
@@ -368,6 +375,10 @@ Registration gate:
   JobDetail import, no qualified spelling) + otherwise-valid seam +
   arm-A job ⇒ no fact (the third canonical-resolution surface pinned —
   round-5 finding 5 closes the matrix's own declared dimension).
+  Isolation pin (round-6 finding 1): the fixture keeps the receiver
+  canonical — fully-qualified `org.quartz.JobBuilder.newJob(...)` or an
+  explicit `import org.quartz.JobBuilder;` — so the return type is the
+  ONLY on-demand surface; under m3 the cell reddens.
 - Z20 lookalike registrar: `import demo.JobBuilder;` user class with
   static `newJob` at an otherwise valid seam ⇒ no fact.
 - Z21 on-demand import `import org.quartz.*;` receiver ⇒ no fact
@@ -405,9 +416,12 @@ Registration gate:
   one fact, both spellings in symbols.
 
 Ladder:
-- Z28 Z1 shape without the `spring-quartz-job-registrations` family ⇒
-  UNRESOLVED, fact retained (ABSTAINED), registrationMetadataObserved=
-  false.
+- Z28 Z1 shape with `spring-listener-annotations` OBSERVED and the
+  quartz family ABSENT ⇒ UNRESOLVED, fact retained (ABSTAINED),
+  registrationMetadataObserved=false (the observed-unrelated-family pin,
+  the E15/r2a precedent — round-6 finding 2; an unrelated observed
+  family must not promote the quartz fact, and this is what makes m8's
+  Z28-red receipt hold).
 - Z29 family observed, no quartz shapes in the source ⇒ no fact
   (vacuity).
 
@@ -547,14 +561,23 @@ gate).
 
 0.90 — all library facts artifact-verified (§0), all scanner primitives
 exist with precedent callers (verified against the code by the round-2
-through round-5 reviewers), the emission surface is a small extension of
-a proven pattern, and five adversarial review rounds (10 + 11 + 10 + 6 +
-5 findings, 1 MAJOR each) are fully addressed above. Residual risk is PMD
+through round-6 reviewers), the emission surface is a small extension of
+a proven pattern, and six adversarial review rounds (10 + 11 + 10 + 6 +
+5 + 4 findings, 1 MAJOR each in rounds 1-5, none in round 6) are fully
+addressed above. Residual risk is PMD
 placement pressure on BoundedFrameworkModelEntrypointFacts and
 implementation-review findings on the registrar matcher boundaries.
 
 ## 9. Review record
 
+- Round 6 (full adversarial plan review, fresh subagent): 4 findings
+  (2 MINOR, 2 NIT), all addressed — Z19d receiver-canonical isolation
+  pin (m3 receipt), Z28 observed-unrelated-family pin (m8 receipt,
+  E15/r2a precedent), §3 attribute-map wording corrected (quartz map
+  built new), Z32 multi-level depth probe added (third fixture, same
+  @Test method, floor unchanged). Everything else verified clean: the
+  registration model's fabrication safety, Fact.framework reuse,
+  41-cell enumeration, all blast sets recomputed, §2–§9 consistency.
 - Round 5 (full adversarial plan review, fresh subagent): 5 findings
   (1 MAJOR, 4 MINOR), all addressed in this revision — (1) MAJOR m6
   blast set restated (all 17 emitting cells); (2) m13 gains Z16;
