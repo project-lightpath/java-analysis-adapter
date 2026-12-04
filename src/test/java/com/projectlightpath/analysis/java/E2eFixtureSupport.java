@@ -58,6 +58,11 @@ final class E2eFixtureSupport {
 
   /** Compiles every {@code .java} under {@code sourceRoot} into {@code classes}. */
   static void compileFixture(Path sourceRoot, Path classes) throws IOException {
+    compileFixture(List.of(sourceRoot), classes);
+  }
+
+  /** Compiles every {@code .java} under every {@code sourceRoots} into {@code classes}. */
+  static void compileFixture(List<Path> sourceRoots, Path classes) throws IOException {
     Files.createDirectories(classes);
     JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
     if (compiler == null) {
@@ -65,7 +70,13 @@ final class E2eFixtureSupport {
     }
     try (StandardJavaFileManager manager = compiler.getStandardFileManager(null, null, null)) {
       List<Path> sources;
-      try (Stream<Path> paths = Files.walk(sourceRoot)) {
+      try (Stream<Path> paths = sourceRoots.stream().flatMap(root -> {
+        try {
+          return Files.walk(root);
+        } catch (IOException error) {
+          throw new IllegalStateException("cannot walk fixture source root: " + root, error);
+        }
+      })) {
         sources = paths.filter(path -> path.toString().endsWith(".java")).sorted().toList();
       }
       boolean compiled = compiler.getTask(
@@ -75,7 +86,7 @@ final class E2eFixtureSupport {
           List.of("--release", "17", "-d", classes.toString()),
           null,
           manager.getJavaFileObjectsFromPaths(sources)).call();
-      assertTrue(compiled, "e2e fixture compilation failed: " + sourceRoot);
+      assertTrue(compiled, "e2e fixture compilation failed: " + sourceRoots);
     }
   }
 
@@ -97,6 +108,75 @@ final class E2eFixtureSupport {
         .selectedProfile("production")
         .analysisScope(AnalysisContext.Scope.PRODUCTION)
         .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
+   * Builds the generated-source e2e {@link AnalysisContext} (PLAN-153 step 7
+   * paired legs): plain context plus, when {@code includeGeneratedRoot} is
+   * set, the {@code src/generated/java} generated source root declared and
+   * the {@code quarkus-generated-source-root} metadata observed — the state
+   * a real build hands off when generated sources are part of the analyzed
+   * set. The excluded leg omits both, so the generated root is neither
+   * compiled (different source set, different cache key by construction)
+   * nor scanned.
+   */
+  static AnalysisContext generatedContext(String scenarioId, Path fixtureRoot, Path classes,
+      boolean includeGeneratedRoot) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", fixtureRoot.resolve("src/main/java"),
+            AnalysisContext.Scope.PRODUCTION, true);
+    if (includeGeneratedRoot) {
+      builder
+          .generatedSourceRoot("src/generated/java", fixtureRoot.resolve("src/generated/java"),
+              AnalysisContext.Scope.PRODUCTION, true, true)
+          .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+              "quarkus-generated-source-root",
+              "generated_source_root",
+              AnalysisContext.MetadataStatus.OBSERVED,
+              "src/generated/java"));
+    }
+    return builder
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
+   * Builds the build-profile e2e {@link AnalysisContext} (PLAN-153 step 8
+   * paired legs): both a PRODUCTION-scoped root ({@code src/main/java}) and
+   * a TEST-scoped root ({@code src/test/java}) are declared, and the leg's
+   * {@code analysisScope} selects which one strict-equality root filtering
+   * includes. {@code selectedProfile} rides along as metadata only
+   * (SemanticCallFacts records it; no model code filters on it).
+   */
+  static AnalysisContext scopedContext(String scenarioId, Path fixtureRoot, Path classes,
+      AnalysisContext.Scope scope) {
+    return AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile(scope == AnalysisContext.Scope.TEST ? "test" : "production")
+        .analysisScope(scope)
+        .sourceRoot("src/main/java", fixtureRoot.resolve("src/main/java"),
+            AnalysisContext.Scope.PRODUCTION, true)
+        .sourceRoot("src/test/java", fixtureRoot.resolve("src/test/java"),
+            AnalysisContext.Scope.TEST, true)
         .dependencyClasspathRequired(false)
         .provenance(AnalysisContext.Provenance.forTesting())
         .build();

@@ -1,0 +1,48 @@
+{
+  "scenarioId": "dynamic/dynamic-proxy",
+  "matrixProvenance": {
+    "caseId": "dynamic-proxy",
+    "expectedRelationship": "possible_or_unresolved",
+    "note": "Emitted exactly the abstention half of possible_or_unresolved: every proxy_dispatch fact stays UNRESOLVED/ABSTAINED. The source-defined interface (demo.Work) is observed, but the open-world policy (DynamicCertaintyPolicy, modelRule quarkus-unbounded-proxy) never promotes a proxy target without registration evidence. Promotion path, not exercised here (abstention is the safe direction): a proxyTargets row in FrameworkBindingMetadata with active=selected=true would let BoundedFrameworkModel.ProxyScanning emit DEFINITE when the annotation metadata family is observed."
+  },
+  "analysisContext": {
+    "kind": "plain",
+    "note": "java.lang.reflect.Proxy.newProxyInstance against a fixture-declared interface; no proxyTargets binding metadata, so the bounded model abstains."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "proxy_dispatch",
+      "caller": "demo.App#run",
+      "callee": "demo.Work#value",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "dynamic_proxy_call",
+          "attributes": {
+            "basis": "SootUp graph does not contain a unique dynamic target"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "proxy_dispatch",
+      "caller": "quarkus:dynamic-proxy:demo.Work",
+      "callee": "demo.Work#value",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "dynamic_proxy_call",
+          "attributes": { "caller": "demo.App#run" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    {
+      "relationshipType": "proxy_dispatch",
+      "certainty": "DEFINITE"
+    }
+  ]
+}

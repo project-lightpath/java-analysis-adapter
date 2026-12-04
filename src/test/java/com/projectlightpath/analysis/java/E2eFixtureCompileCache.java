@@ -40,7 +40,18 @@ final class E2eFixtureCompileCache {
    * callers must treat it as read-only.
    */
   Path compiledClasses(Path sourceRoot, List<String> compilerOptions) throws IOException {
-    String key = cacheKey(sourceRoot, compilerOptions);
+    return compiledClasses(List.of(sourceRoot), compilerOptions);
+  }
+
+  /**
+   * Returns the compiled classes for the union of {@code sourceRoots},
+   * compiling and publishing on a miss. Paired legs that select different
+   * source sets (generated-source included vs excluded) hash different keys
+   * by construction and never share an entry; legs that compile the same
+   * set share one — harmless for a content-addressed cache.
+   */
+  Path compiledClasses(List<Path> sourceRoots, List<String> compilerOptions) throws IOException {
+    String key = cacheKey(sourceRoots, compilerOptions);
     Path target = root.resolve(key);
     Path hit = publishedTarget(target);
     if (hit != null) {
@@ -48,7 +59,7 @@ final class E2eFixtureCompileCache {
     }
     Path staging = Files.createTempDirectory(root, "staging-" + key + "-");
     try {
-      E2eFixtureSupport.compileFixture(sourceRoot, staging);
+      E2eFixtureSupport.compileFixture(sourceRoots, staging);
       return publish(staging, target);
     } catch (IOException | RuntimeException error) {
       deleteRecursively(staging);
@@ -90,23 +101,34 @@ final class E2eFixtureCompileCache {
   }
 
   /**
-   * Cache key: SHA-256 over the compiler options and every source file's
-   * relative path and content, so any change to the compiled source set or
-   * the compilation options produces a different key.
+   * Cache key: SHA-256 over the compiler options and, per source root, the
+   * root's declared position and every source file's relative path and
+   * content, so any change to the compiled source set (a different root
+   * list, a different file, different options) produces a different key.
+   * Package-visible so paired-leg scenarios can assert that legs selecting
+   * different source sets never share a cache entry.
    */
-  private static String cacheKey(Path sourceRoot, List<String> compilerOptions)
+  static String cacheKey(List<Path> sourceRoots, List<String> compilerOptions)
       throws IOException {
     MessageDigest digest = newDigest();
     digest.update(String.join("\u0000", compilerOptions).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-    try (Stream<Path> paths = Files.walk(sourceRoot)) {
-      for (Path source : paths.filter(path -> path.toString().endsWith(".java"))
-          .sorted().toList()) {
-        digest.update(sourceRoot.relativize(source).toString()
-            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        try {
-          digest.update(Files.readAllBytes(source));
-        } catch (IOException error) {
-          throw new IOException("cannot read fixture source for cache key: " + source, error);
+    for (int i = 0; i < sourceRoots.size(); i++) {
+      Path sourceRoot = sourceRoots.get(i);
+      // Root label stays run-stable (index + directory name, never the
+      // absolute temp path) so entries survive across runs; the file list
+      // and contents carry the actual distinction between source sets.
+      digest.update(("root=" + i + ":" + sourceRoot.getFileName() + "\n")
+          .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      try (Stream<Path> paths = Files.walk(sourceRoot)) {
+        for (Path source : paths.filter(path -> path.toString().endsWith(".java"))
+            .sorted().toList()) {
+          digest.update(sourceRoot.relativize(source).toString()
+              .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+          try {
+            digest.update(Files.readAllBytes(source));
+          } catch (IOException error) {
+            throw new IOException("cannot read fixture source for cache key: " + source, error);
+          }
         }
       }
     }

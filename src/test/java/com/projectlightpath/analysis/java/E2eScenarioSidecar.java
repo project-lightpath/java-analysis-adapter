@@ -35,14 +35,19 @@ final class E2eScenarioSidecar {
 
   private final String scenarioId;
   private final String contextKind;
+  private final boolean includeGeneratedRoot;
+  private final String contextScope;
   private final JsonNode provenance;
   private final List<ExpectedFact> expectedFacts;
   private final List<ExpectedAbsent> expectedAbsent;
 
-  private E2eScenarioSidecar(String scenarioId, String contextKind, JsonNode provenance,
-      List<ExpectedFact> expectedFacts, List<ExpectedAbsent> expectedAbsent) {
+  private E2eScenarioSidecar(String scenarioId, String contextKind, boolean includeGeneratedRoot,
+      String contextScope, JsonNode provenance, List<ExpectedFact> expectedFacts,
+      List<ExpectedAbsent> expectedAbsent) {
     this.scenarioId = scenarioId;
     this.contextKind = contextKind;
+    this.includeGeneratedRoot = includeGeneratedRoot;
+    this.contextScope = contextScope;
     this.provenance = provenance;
     this.expectedFacts = expectedFacts;
     this.expectedAbsent = expectedAbsent;
@@ -62,16 +67,38 @@ final class E2eScenarioSidecar {
     return new E2eScenarioSidecar(
         root.path("scenarioId").asText(scenarioDirectory.getFileName().toString()),
         root.path("analysisContext").path("kind").asText("plain"),
+        root.path("analysisContext").path("includeGeneratedRoot").asBoolean(false),
+        root.path("analysisContext").path("scope").asText("PRODUCTION"),
         root.path("matrixProvenance"), facts, absent);
   }
 
   /**
    * The context kind this scenario's {@link AnalysisContext} is built from:
    * {@code service-loader} adds the services framework metadata; {@code
-   * plain} (the default) builds the minimal production-scope context.
+   * plain} (the default) builds the minimal production-scope context;
+   * {@code generated} adds (or omits) the generated source root per
+   * {@link #includeGeneratedRoot}; {@code scoped} selects the analysis
+   * scope per {@link #contextScope}.
    */
   String contextKind() {
     return contextKind;
+  }
+
+  /**
+   * Whether the {@code generated} context kind declares the generated
+   * source root (the included leg) or omits it (the excluded leg).
+   */
+  boolean includeGeneratedRoot() {
+    return includeGeneratedRoot;
+  }
+
+  /**
+   * The {@code scoped} context kind's analysis scope ({@code PRODUCTION} or
+   * {@code TEST}); the paired legs filter the declared source roots by
+   * strict scope equality.
+   */
+  AnalysisContext.Scope contextScope() {
+    return AnalysisContext.Scope.valueOf(contextScope);
   }
 
   /** Asserts the emitted facts satisfy every pinned expectation. */
@@ -123,11 +150,7 @@ final class E2eScenarioSidecar {
     static ExpectedFact parse(JsonNode node) {
       List<ExpectedEvidence> evidence = new ArrayList<>();
       for (Iterator<JsonNode> it = node.path("evidence").elements(); it.hasNext();) {
-        JsonNode item = it.next();
-        Map<String, String> attributes = new java.util.LinkedHashMap<>();
-        item.path("attributes").fields()
-            .forEachRemaining(entry -> attributes.put(entry.getKey(), entry.getValue().asText()));
-        evidence.add(new ExpectedEvidence(item.path("kind").asText(), attributes));
+        evidence.add(ExpectedEvidence.parse(it.next()));
       }
       return new ExpectedFact(
           requiredText(node, "relationshipType"),
@@ -167,15 +190,28 @@ final class E2eScenarioSidecar {
 
   private static final class ExpectedEvidence {
     private final String kind;
+    private final String path;
     private final Map<String, String> attributes;
 
-    private ExpectedEvidence(String kind, Map<String, String> attributes) {
+    private ExpectedEvidence(String kind, String path, Map<String, String> attributes) {
       this.kind = kind;
+      this.path = path;
       this.attributes = attributes;
+    }
+
+    static ExpectedEvidence parse(JsonNode node) {
+      Map<String, String> attributes = new java.util.LinkedHashMap<>();
+      node.path("attributes").fields()
+          .forEachRemaining(entry -> attributes.put(entry.getKey(), entry.getValue().asText()));
+      return new ExpectedEvidence(
+          requiredText(node, "kind"), optionalText(node, "path"), attributes);
     }
 
     boolean matches(SemanticCallFacts.Evidence item) {
       if (!item.kind().equals(kind)) {
+        return false;
+      }
+      if (path != null && !path.equals(item.path())) {
         return false;
       }
       for (Map.Entry<String, String> pinned : attributes.entrySet()) {

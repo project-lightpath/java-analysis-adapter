@@ -1,0 +1,48 @@
+{
+  "scenarioId": "dynamic/generated-source-included",
+  "matrixProvenance": {
+    "caseId": "generated-source",
+    "expectedRelationship": "definite_when_included",
+    "note": "Matches the matrix exactly: with the generated source root declared and quarkus-generated-source-root observed, the generated_implementation fact is DEFINITE/EMITTED. The CHA dispatch from main code to the generated implementor also rides along as interface_dispatch POSSIBLE (bounded candidate, runtime selection not unique)."
+  },
+  "analysisContext": {
+    "kind": "generated",
+    "includeGeneratedRoot": true,
+    "note": "The included leg: src/generated/java is declared as a generated source root and the quarkus-generated-source-root metadata is observed; the source set compiled is main + generated."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "generated_implementation",
+      "caller": "quarkus:generated-source:demo.GeneratedRepository",
+      "callee": "demo.GeneratedRepository#save",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "generated_source",
+          "path": "src/generated/java/demo/GeneratedRepository.java",
+          "attributes": {
+            "sourceRoot": "src/generated/java",
+            "sourceRootIncluded": "true",
+            "sourceRootScope": "production",
+            "sourceRootRequired": "true"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "interface_dispatch",
+      "caller": "demo.App#persist",
+      "callee": "demo.GeneratedRepository#save",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}

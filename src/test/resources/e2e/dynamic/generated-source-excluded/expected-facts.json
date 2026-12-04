@@ -1,0 +1,24 @@
+{
+  "scenarioId": "dynamic/generated-source-excluded",
+  "matrixProvenance": {
+    "caseId": "generated-source",
+    "expectedRelationship": "definite_when_included",
+    "note": "The excluded half of the pairing: the generated root is omitted from the AnalysisContext, so no generated_implementation fact exists at any certainty and the compiled source set is main-only (the generated class is neither compiled nor analyzed — a different cache key from the included leg by construction)."
+  },
+  "analysisContext": {
+    "kind": "generated",
+    "includeGeneratedRoot": false,
+    "note": "The excluded leg: src/generated/java is neither declared nor compiled; the runner additionally asserts the paired legs' compile-cache keys differ and that no generated class file is present."
+  },
+  "expectedFacts": [],
+  "expectedAbsent": [
+    {
+      "relationshipType": "generated_implementation",
+      "callee": "demo.GeneratedRepository#save"
+    },
+    {
+      "relationshipType": "interface_dispatch",
+      "callee": "demo.GeneratedRepository#save"
+    }
+  ]
+}

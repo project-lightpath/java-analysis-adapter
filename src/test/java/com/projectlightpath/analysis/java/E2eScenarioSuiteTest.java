@@ -1,5 +1,7 @@
 package com.projectlightpath.analysis.java;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.net.URL;
@@ -97,10 +99,27 @@ class E2eScenarioSuiteTest {
     Path sourceRoot = fixtureRoot.resolve("src/main/java");
     E2eFixtureCompileCache cache =
         new E2eFixtureCompileCache(Path.of("target", "e2e-compile-cache"));
-    Path classes = cache.compiledClasses(sourceRoot, List.of("--release", "17"));
+    List<String> compilerOptions = List.of("--release", "17");
     E2eScenarioSidecar sidecar =
         E2eScenarioSidecar.load(e2eScenarioDirectory(group, scenario));
     String scenarioId = group + "-" + scenario;
+    // The sidecar selects the source-root configuration: the included
+    // generated-source leg compiles main + generated (a different source
+    // set, so a different cache key by construction); the excluded leg
+    // compiles main only; scoped legs compile main + test and differ only
+    // in the AnalysisContext's scope filtering.
+    List<Path> sourceSet = switch (sidecar.contextKind()) {
+      case "generated" -> sidecar.includeGeneratedRoot()
+          ? List.of(sourceRoot, fixtureRoot.resolve("src/generated/java"))
+          : List.of(sourceRoot);
+      case "scoped" -> List.of(sourceRoot, fixtureRoot.resolve("src/test/java"));
+      default -> List.of(sourceRoot);
+    };
+    Path classes = cache.compiledClasses(sourceSet, compilerOptions);
+    if ("generated".equals(sidecar.contextKind()) && !sidecar.includeGeneratedRoot()) {
+      assertExcludedLegNeverSharesTheIncludedCacheEntry(
+          cache, sourceRoot, fixtureRoot, classes, compilerOptions);
+    }
     AnalysisContext context = switch (sidecar.contextKind()) {
       case "service-loader" ->
           E2eFixtureSupport.serviceLoaderContext(scenarioId, fixtureRoot, classes);
@@ -108,9 +127,39 @@ class E2eScenarioSuiteTest {
       case "quarkus-rest" ->
           E2eFixtureSupport.quarkusRestContext(scenarioId, fixtureRoot, classes);
       case "spring" -> E2eFixtureSupport.springContext(scenarioId, fixtureRoot, classes);
+      case "generated" ->
+          E2eFixtureSupport.generatedContext(scenarioId, fixtureRoot, classes,
+              sidecar.includeGeneratedRoot());
+      case "scoped" ->
+          E2eFixtureSupport.scopedContext(scenarioId, fixtureRoot, classes,
+              sidecar.contextScope());
       default -> E2eFixtureSupport.plainContext(scenarioId, fixtureRoot, classes);
     };
     sidecar.assertMatches(new JavaAnalysisAdapter().analyze(context));
+  }
+
+  /**
+   * Cache-collision guard for the excluded generated-source leg (PLAN-153
+   * step 7): the paired legs compile different source sets, so their cache
+   * keys differ by construction — asserted directly — and the excluded
+   * leg's compiled classes must not contain the generated class (it is not
+   * the included leg's shared entry).
+   */
+  private static void assertExcludedLegNeverSharesTheIncludedCacheEntry(
+      E2eFixtureCompileCache cache,
+      Path sourceRoot,
+      Path fixtureRoot,
+      Path classes,
+      List<String> compilerOptions) throws IOException {
+    String excludedKey =
+        E2eFixtureCompileCache.cacheKey(List.of(sourceRoot), compilerOptions);
+    String includedKey = E2eFixtureCompileCache.cacheKey(
+        List.of(sourceRoot, fixtureRoot.resolve("src/generated/java")), compilerOptions);
+    assertFalse(excludedKey.equals(includedKey),
+        "paired generated-source legs must never share a compile-cache entry: "
+            + excludedKey + " == " + includedKey);
+    assertFalse(Files.exists(classes.resolve("demo/GeneratedRepository.class")),
+        "the excluded leg's compiled classes must not contain the generated class: " + classes);
   }
 
   /**
