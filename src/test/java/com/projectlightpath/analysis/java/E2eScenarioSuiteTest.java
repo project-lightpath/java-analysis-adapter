@@ -105,6 +105,9 @@ class E2eScenarioSuiteTest {
       case "service-loader" ->
           E2eFixtureSupport.serviceLoaderContext(scenarioId, fixtureRoot, classes);
       case "cdi" -> E2eFixtureSupport.cdiContext(scenarioId, fixtureRoot, classes);
+      case "quarkus-rest" ->
+          E2eFixtureSupport.quarkusRestContext(scenarioId, fixtureRoot, classes);
+      case "spring" -> E2eFixtureSupport.springContext(scenarioId, fixtureRoot, classes);
       default -> E2eFixtureSupport.plainContext(scenarioId, fixtureRoot, classes);
     };
     sidecar.assertMatches(new JavaAnalysisAdapter().analyze(context));

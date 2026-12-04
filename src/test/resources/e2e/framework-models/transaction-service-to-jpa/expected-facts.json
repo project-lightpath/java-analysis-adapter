@@ -1,0 +1,75 @@
+{
+  "scenarioId": "framework-models/transaction-service-to-jpa",
+  "matrixProvenance": {
+    "caseId": "transaction-service-to-jpa",
+    "expectedRelationship": null,
+    "note": "matrix: no expectedRelationship (coverage-listed only); pinned fully empirically. The adapter EXCEEDS a naive expectation here: with the repository contract family observed and no configured repository base class, every contract-guaranteed CRUD method's delegation to SimpleJpaRepository promotes to DEFINITE (BoundedFrameworkModelSpringFacts crudBacking ladder), while the repository proxy itself stays POSSIBLE/generated. The provider edge to the interface method is declared_invokes at POSSIBLE (no application implementor exists — the implementation is generated)."
+  },
+  "analysisContext": {
+    "kind": "spring",
+    "note": "Spring Boot 2.7.18 with spring-data-repository-contract observed. The CrudRepository stub is fixture-declared at the canonical Spring Data FQN and deliberately does NOT extend Repository, so the stub itself is not a repository candidate (no stub-leakage facts)."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "declared_invokes",
+      "caller": "demo.TransferService#transfer",
+      "callee": "demo.TransferRepository#save",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    },
+    {
+      "relationshipType": "generated_implementation",
+      "caller": "spring-data-proxy:demo.TransferRepository",
+      "callee": "demo.TransferRepository#save",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "repository_interface",
+          "attributes": {
+            "repositoryContract": "CrudRepository",
+            "repositoryMethod": "save",
+            "generatedImplementation": "outside application source"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "delegated_implementation",
+      "caller": "demo.TransferRepository#save",
+      "callee": "org.springframework.data.jpa.repository.support.SimpleJpaRepository#save",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "spring_data_backing_selection",
+          "attributes": {
+            "repositoryContract": "CrudRepository",
+            "repositoryMethod": "save",
+            "backingTarget": "org.springframework.data.jpa.repository.support.SimpleJpaRepository#save"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "dependency_injection",
+      "caller": "spring:injection:demo.TransferService#<init>(TransferRepository)",
+      "callee": "demo.TransferRepository#<init>",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "constructor_injection",
+          "attributes": { "parameter": "TransferRepository", "injectionKind": "constructor", "parameterIndex": "0" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}

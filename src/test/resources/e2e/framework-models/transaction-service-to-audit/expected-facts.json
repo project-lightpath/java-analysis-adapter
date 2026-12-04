@@ -1,0 +1,68 @@
+{
+  "scenarioId": "framework-models/transaction-service-to-audit",
+  "matrixProvenance": {
+    "caseId": "transaction-service-to-audit",
+    "expectedRelationship": null,
+    "note": "matrix: no expectedRelationship (coverage-listed only); pinned fully empirically. The @Transactional service method gets a bounded proxy_dispatch fact at POSSIBLE (advisor metadata is runtime state, no AOP advisor rows captured); the service-to-audit call inside it is a plain DEFINITE invokes edge."
+  },
+  "analysisContext": {
+    "kind": "spring",
+    "note": "Spring Boot 2.7.18, source annotation families observed. Spring annotations are fixture-declared stubs at canonical framework FQNs (no runtime vendored)."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.TransferService#transfer",
+      "callee": "demo.AuditLog#record",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    },
+    {
+      "relationshipType": "proxy_dispatch",
+      "caller": "spring:aop-proxy:demo.TransferService",
+      "callee": "demo.TransferService#transfer",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "advisor_annotation",
+          "attributes": {
+            "proxyKind": "spring-boot",
+            "targetType": "demo.TransferService",
+            "method": "transfer",
+            "metadata": "spring-aop-advisor-metadata"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "dependency_injection",
+      "caller": "spring:injection:demo.TransferService#<init>(AuditLog)",
+      "callee": "demo.AuditLog#<init>",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "constructor_injection",
+          "attributes": { "parameter": "AuditLog", "injectionKind": "constructor", "parameterIndex": "0" }
+        },
+        {
+          "kind": "bean_candidate",
+          "attributes": {
+            "candidateId": "demo.AuditLog",
+            "candidateType": "demo.AuditLog",
+            "candidateCount": "1",
+            "registryMetadata": "spring-bean-definition-registry"
+          }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}

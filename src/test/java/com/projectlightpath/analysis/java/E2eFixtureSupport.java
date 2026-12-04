@@ -155,6 +155,90 @@ final class E2eFixtureSupport {
   }
 
   /**
+   * Builds the Quarkus REST e2e {@link AnalysisContext}: plain context plus
+   * the observed REST source-annotation family. The registration metadata
+   * ({@code quarkus-rest-registration}) is deliberately NOT captured — a
+   * real deployment's route registry is runtime state — so route facts stay
+   * POSSIBLE with {@code registrationMetadataObserved=false}.
+   */
+  static AnalysisContext quarkusRestContext(String scenarioId, Path fixtureRoot,
+      Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-registration",
+            "runtime_or_build_metadata",
+            AnalysisContext.MetadataStatus.NOT_CAPTURED,
+            null))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
+   * Builds the Spring e2e {@link AnalysisContext}: Spring Boot 2.7.18 (the
+   * matrix framework baseline) with the source-level annotation families
+   * observed — bean, web, and the Spring Data repository contract — while
+   * the MVC handler-mapping registration metadata is deliberately NOT
+   * captured (runtime container state), so route facts stay POSSIBLE with
+   * {@code registrationMetadataObserved=false}. Mirrors {@link #cdiContext}
+   * for the annotation-metadata half; binding metadata is added per
+   * scenario only if promotion requires it.
+   */
+  static AnalysisContext springContext(String scenarioId, Path fixtureRoot, Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "spring-bean-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "spring-web-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "spring-data-repository-contract",
+            "source_interface_metadata",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "spring-mvc-handler-mappings",
+            "runtime_or_build_metadata",
+            AnalysisContext.MetadataStatus.NOT_CAPTURED,
+            null))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
    * Builds the ServiceLoader e2e {@link AnalysisContext} for a prepared
    * fixture root (copied, compiled), matching the context the lane has
    * always used.

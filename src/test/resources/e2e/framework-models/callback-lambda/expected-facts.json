@@ -1,0 +1,34 @@
+{
+  "scenarioId": "framework-models/callback-lambda",
+  "matrixProvenance": {
+    "caseId": "callback-lambda",
+    "expectedRelationship": "possible_or_definite",
+    "note": "DIVERGENCE (weaker than matrix, documented not forced): the caller-side edge into the callback API is DEFINITE, but the adapter emits NO dispatch edge across the lambda/invokedynamic boundary — SootUp CHA does not link the synthetic lambda method to the callback interface call, so demo.AuthCallback#onAuthenticated has no incoming fact at any certainty. That is the matrix's own mvpImpact ('must record invokedynamic/callback limits') realized as abstention-by-absence rather than a guessed edge. Pinned per PLAN-153's empirical rule."
+  },
+  "analysisContext": { "kind": "plain" },
+  "expectedFacts": [
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.App#run",
+      "callee": "demo.AuthGateway#complete",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    {
+      "relationshipType": "invokes",
+      "callee": "demo.AuthCallback#onAuthenticated"
+    },
+    {
+      "relationshipType": "interface_dispatch",
+      "callee": "demo.AuthCallback#onAuthenticated"
+    }
+  ]
+}
