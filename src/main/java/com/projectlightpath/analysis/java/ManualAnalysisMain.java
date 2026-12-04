@@ -61,9 +61,9 @@ public final class ManualAnalysisMain {
     if (attestationPath != null && !attestationPath.isBlank()) {
       // The manifest triggers the attestation analysis over the same scan.
       String attestationOutput = required(options, "attestation-output");
-      AttestationManifest manifest = AttestationManifest.load(Path.of(attestationPath));
+      AnalysisManifest manifest = AnalysisManifest.load(Path.of(attestationPath));
       AttestationReverseChainJsonWriter.write(
-          AttestationManifestAnalysis.analyze(facts, manifest),
+          AnalysisManifestAnalysis.analyze(facts, manifest),
           Path.of(attestationOutput));
       System.err.printf(
           "attestation analysis passed: symbols=%d output=%s%n",

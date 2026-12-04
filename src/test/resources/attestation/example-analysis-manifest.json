@@ -1,6 +1,6 @@
 {
   "schemaVersion" : "0.1.0",
-  "artifact" : "AttestationManifest",
+  "artifact" : "AnalysisManifest",
   "note" : "Adapter-owned dialect, RFE R1-shaped. Subject binding, signing, and coverageStatus are producer-side and intentionally absent; when the RFE's Java profile is approved, the alignment surface is the manifest loader alone.",
   "symbols" : [ {
     "kind" : "method",

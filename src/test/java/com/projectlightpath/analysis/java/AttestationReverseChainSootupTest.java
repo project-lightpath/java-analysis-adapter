@@ -87,12 +87,12 @@ class AttestationReverseChainSootupTest {
   /** S17: the checked-in example manifest is ingested and triggers the analysis. */
   @Test
   void exampleManifestIsIngestedAndTriggersTheAnalysis() throws IOException {
-    AttestationManifest manifest = AttestationManifest.load(
-        resource("attestation/example-attestation-manifest.json"));
+    AnalysisManifest manifest = AnalysisManifest.load(
+        resource("attestation/example-analysis-manifest.json"));
     assertEquals(2, manifest.symbols().size());
 
     String actual = AttestationReverseChainJsonWriter.toJson(
-        AttestationManifestAnalysis.analyze(chainFacts(), manifest));
+        AnalysisManifestAnalysis.analyze(chainFacts(), manifest));
     String expected = resourceText("attestation/expected-attestation-analysis.json");
     assertEquals(expected.strip(), actual.strip(),
         "the golden attestation analysis output changed");

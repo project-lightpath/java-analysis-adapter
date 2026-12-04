@@ -11,7 +11,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * The adapter-owned attestation manifest dialect (issue #83 scope
+ * The adapter-owned analysis manifest dialect (issue #83 scope
  * extension): RFE-shaped R1 symbol records, ingested from a
  * file. The dialect is ours until the RFE is approved; when the Java
  * profile pins field names and envelope, the alignment surface is this
@@ -23,7 +23,7 @@ import java.util.Set;
  * as "nothing affected".
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record AttestationManifest(List<Symbol> symbols) {
+public record AnalysisManifest(List<Symbol> symbols) {
 
   private static final ObjectMapper MAPPER = new ObjectMapper()
       .enable(SerializationFeature.INDENT_OUTPUT)
@@ -33,7 +33,7 @@ public record AttestationManifest(List<Symbol> symbols) {
   private static final Set<String> RELATIONSHIPS = Set.of(
       "directly_affected_public_api", "public_entry_point");
 
-  public AttestationManifest {
+  public AnalysisManifest {
     Objects.requireNonNull(symbols, "symbols");
     symbols = List.copyOf(symbols);
   }
@@ -54,19 +54,19 @@ public record AttestationManifest(List<Symbol> symbols) {
   }
 
   /** Loads and validates one manifest document. */
-  public static AttestationManifest load(Path path) throws IOException {
+  public static AnalysisManifest load(Path path) throws IOException {
     Objects.requireNonNull(path, "path");
-    AttestationManifest manifest =
-        MAPPER.readValue(path.toFile(), AttestationManifest.class);
+    AnalysisManifest manifest =
+        MAPPER.readValue(path.toFile(), AnalysisManifest.class);
     validate(manifest);
     return manifest;
   }
 
   /** Validates the dialect: non-empty, method symbols, Java, known relationships. */
-  private static void validate(AttestationManifest manifest) {
+  private static void validate(AnalysisManifest manifest) {
     if (manifest.symbols.isEmpty()) {
       throw new IllegalArgumentException(
-          "attestation manifest must carry at least one symbol"
+          "analysis manifest must carry at least one symbol"
               + " — an empty set is never 'nothing affected'");
     }
     for (Symbol symbol : manifest.symbols()) {
