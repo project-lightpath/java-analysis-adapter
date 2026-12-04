@@ -46,6 +46,23 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
     return List.copyOf(facts);
   }
 
+  /** Framework caller identity per Spring listener mechanism. */
+  private static final Map<String, String> LISTENER_CALLERS = Map.ofEntries(
+      Map.entry("KafkaListener", "external Kafka listener"),
+      Map.entry("RabbitListener", "external RabbitMQ listener"),
+      Map.entry("JmsListener", "external JMS listener"),
+      Map.entry("EventListener", "Spring ApplicationContext event"),
+      Map.entry("StreamListener", "Spring Cloud Stream input binding"),
+      Map.entry("ServiceActivator", "Spring Integration message channel"),
+      Map.entry("RabbitHandler", "external RabbitMQ listener"),
+      Map.entry("KafkaHandler", "external Kafka listener"),
+      Map.entry("TransactionalEventListener", "Spring transaction event dispatcher"),
+      Map.entry("MessageMapping", "Spring message channel (WebSocket/RSocket)"),
+      Map.entry("SqsListener", "external SQS listener"),
+      Map.entry("NotificationMessageMapping", "SNS HTTP endpoint"),
+      Map.entry("NotificationSubscriptionMapping", "SNS subscription endpoint"),
+      Map.entry("NotificationUnsubscribeConfirmationMapping", "SNS unsubscribe endpoint"));
+
   /** Emits message-listener entrypoint facts with the metadata-gated ladder. */
   private List<SemanticCallFacts.Fact> listenerFacts(
       AnalysisContext context, SourceMetadataScanner scanner) {
@@ -78,23 +95,8 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
 
   /** Maps one Spring listener mechanism to its framework caller identity. */
   private static String listenerCaller(String mechanism) {
-    return switch (mechanism) {
-      case "KafkaListener" -> "external Kafka listener";
-      case "RabbitListener" -> "external RabbitMQ listener";
-      case "JmsListener" -> "external JMS listener";
-      case "EventListener" -> "Spring ApplicationContext event";
-      case "StreamListener" -> "Spring Cloud Stream input binding";
-      case "ServiceActivator" -> "Spring Integration message channel";
-      case "RabbitHandler" -> "external RabbitMQ listener";
-      case "KafkaHandler" -> "external Kafka listener";
-      case "TransactionalEventListener" -> "Spring transaction event dispatcher";
-      case "MessageMapping" -> "Spring message channel (WebSocket/RSocket)";
-      case "SqsListener" -> "external SQS listener";
-      case "NotificationMessageMapping" -> "SNS HTTP endpoint";
-      case "NotificationSubscriptionMapping" -> "SNS subscription endpoint";
-      case "NotificationUnsubscribeConfirmationMapping" -> "SNS unsubscribe endpoint";
-      default -> "Spring message listener container";
-    };
+    return LISTENER_CALLERS.getOrDefault(mechanism,
+        "Spring message listener container");
   }
 
   /** Emits scheduled-task entrypoint facts with the metadata-gated ladder. */
