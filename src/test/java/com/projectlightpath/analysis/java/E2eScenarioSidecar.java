@@ -73,6 +73,17 @@ final class E2eScenarioSidecar {
         Set.of("scenarioId", "analysisContext", "matrixProvenance", "expectedFacts",
             "expectedAbsent"));
     JsonNode analysis = root.path("analysisContext");
+    if (!analysis.isMissingNode() && !analysis.isObject()) {
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": analysisContext must be an object, got " + analysis.getNodeType());
+    }
+    for (String listField : new String[] {"expectedFacts", "expectedAbsent"}) {
+      JsonNode list = root.path(listField);
+      if (!list.isMissingNode() && !list.isArray()) {
+        throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+            + ": " + listField + " must be an array, got " + list.getNodeType());
+      }
+    }
     if (analysis.isObject()) {
       rejectUnknownFields(analysis, scenarioDirectory, "analysisContext",
           Set.of("kind", "scope", "includeGeneratedRoot", "note"));
@@ -81,6 +92,14 @@ final class E2eScenarioSidecar {
     if (!KNOWN_CONTEXT_KINDS.contains(kind)) {
       throw new IllegalStateException("invalid sidecar " + scenarioDirectory
           + ": unknown analysisContext kind '" + kind + "' (known: " + KNOWN_CONTEXT_KINDS + ")");
+    }
+    if (!"scoped".equals(kind) && analysis.hasNonNull("scope")) {
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": 'scope' applies only to kind 'scoped', not '" + kind + "'");
+    }
+    if (!"generated".equals(kind) && analysis.hasNonNull("includeGeneratedRoot")) {
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": 'includeGeneratedRoot' applies only to kind 'generated', not '" + kind + "'");
     }
     if (facts.isEmpty() && absent.isEmpty()) {
       throw new IllegalStateException("sidecar asserts nothing (expectedFacts and"
