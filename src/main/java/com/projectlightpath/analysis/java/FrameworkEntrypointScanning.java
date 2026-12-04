@@ -48,8 +48,8 @@ final class FrameworkEntrypointScanning {
   private enum Gate {
     /** A bean-defining annotation or Spring @Bean registration is required. */
     BEAN,
-    /** Bean-declared OR any declared non-local type (Quarkus @Scheduled). */
-    BEAN_OR_DECLARED,
+    /** Bean-declared OR top-level/static-nested declared (Quarkus @Scheduled). */
+    BEAN_OR_DECLARED_STATIC,
     /** Top-level or static-nested declared type, no bean requirement. */
     DECLARED_STATIC
   }
@@ -152,11 +152,12 @@ final class FrameworkEntrypointScanning {
       SourceMetadataScanner scanner, AnalysisContext.Framework framework) {
     Map<String, AnnotationMechanism> annotations = framework == AnalysisContext.Framework.SPRING_BOOT
         ? SPRING_SCHEDULED_ANNOTATIONS : QUARKUS_SCHEDULED_ANNOTATIONS;
-    // Quarkus SchedulerProcessor schedules @Scheduled methods both on
-    // beans (auto-add-scope arm) and on any declared non-local type
-    // (the raw-index static arm) — so the Quarkus gate is the union.
+    // Quarkus SchedulerProcessor schedules @Scheduled methods on beans
+    // (auto-add-scope arm) and on top-level/static-nested declared types
+    // (the raw-index static arm; non-static member classes are Arc-rejected
+    // and never scheduled) — so the Quarkus gate is the union.
     Gate gate = framework == AnalysisContext.Framework.SPRING_BOOT
-        ? Gate.BEAN : Gate.BEAN_OR_DECLARED;
+        ? Gate.BEAN : Gate.BEAN_OR_DECLARED_STATIC;
     return entrypointMethods(scanner, framework, annotations, false,
         "scheduled_task", gate);
   }
@@ -266,21 +267,20 @@ final class FrameworkEntrypointScanning {
     if (gate == Gate.BEAN) {
       return isBeanDeclared(scanner, framework, file, declaringType, registeredBeanTypes);
     }
-    if (gate == Gate.BEAN_OR_DECLARED) {
+    if (gate == Gate.BEAN_OR_DECLARED_STATIC) {
       return isBeanDeclared(scanner, framework, file, declaringType, registeredBeanTypes)
-          || isDeclaredNonLocal(scanner, file, declaringType);
+          || isDeclaredStaticNestedOrTopLevel(scanner, file, declaringType);
     }
     return isDeclaredStaticNestedOrTopLevel(scanner, file, declaringType);
   }
 
-  /** Declared non-local type (top-level or any nested non-local type). */
-  private static boolean isDeclaredNonLocal(
+  /** Declared concrete type (see {@link #isConcreteType}). */
+  private static boolean isConcreteDeclaredType(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String declaringType) {
     return scanner.typeDeclaration(file, declaringType)
         .filter(FrameworkEntrypointScanning::isConcreteType)
-        .filter(type -> !scanner.isLocalType(file, type))
         .isPresent();
   }
 
@@ -300,10 +300,11 @@ final class FrameworkEntrypointScanning {
 
   /**
    * Concrete (non-interface) type kind. Arc never registers interfaces as
-   * bean classes, and VertxProcessor/SchedulerProcessor auto-add-scope
-   * targets classes — an interface-declared annotation method must not
-   * fabricate a root. A source-level {@code @interface} parses with kind
-   * "interface" here and declines the same way.
+   * bean classes, Spring stereotypes on interfaces are never registered,
+   * and VertxProcessor/SchedulerProcessor auto-add-scope targets classes —
+   * an interface-declared annotation method must not fabricate a root. A
+   * source-level {@code @interface} parses with kind "interface" here and
+   * declines the same way.
    */
   private static boolean isConcreteType(SourceMetadataScannerState.TypeInfo type) {
     return !"interface".equals(type.kind());
@@ -324,6 +325,12 @@ final class FrameworkEntrypointScanning {
       SourceMetadataScannerState.SourceFile file,
       String declaringType,
       Set<String> registeredBeanTypes) {
+    // Bean evidence never applies to interfaces: CDI manages classes only
+    // and Spring stereotypes on interfaces are not registered (round 4,
+    // finding 1 — the kind gate audited onto every bean-evidence path).
+    if (!isConcreteDeclaredType(scanner, file, declaringType)) {
+      return false;
+    }
     if (framework == AnalysisContext.Framework.SPRING_BOOT) {
       return scanner.springComponent(file, declaringType)
           || registeredBeanTypes.contains(declaringType);

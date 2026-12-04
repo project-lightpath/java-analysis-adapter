@@ -44,7 +44,14 @@ already covered), `@S3EventNotification` (a payload type, not an annotation).
 
 ## Test evidence
 
-- 38 new cells (E1–E24: E1–E22b incl. E17c/E21b, E6 intentionally unused —
+- Round-4 verification review: 5 findings (2 MAJOR), all addressed — the
+  kind gate audited onto the bean-evidence gates (isConcreteDeclaredType
+  in isBeanDeclared: a bean-annotated interface no longer emits for
+  @Observes/@EventListener, E25/E26), the Quarkus @Scheduled declared arm
+  tightened to top-level/static-nested (non-static member classes are
+  Arc-rejected and never scheduled, E27), E28 pins secondary-top-level
+  emission, E29 pins the nested-record intentional abstention.
+- 43 new cells (E1–E29: E1–E22b incl. E17c/E21b, E6 intentionally unused —
   reserved for the falsified @SnsListener; round-3 review cells E17d/E17e/
   E17f/E23/E24). RED_94: 17 failed against unchanged production code
   (new-mechanism positives); decline cells and container parity cells
@@ -70,8 +77,8 @@ already covered), `@S3EventNotification` (a payload type, not an annotation).
   rewrite also fixed a latent misclassification: the file.typeName() fast
   path treated a secondary top-level class in a multi-class file as
   nested (requiring static); nesting is now detected positionally.
-- Gates: `make adapter-test` 1173 executions (floor raised 1135→1173,
-  +38, zero failures); `make java-lint` zero findings under the pinned
+- Gates: `make adapter-test` 1178 executions (floor raised 1135→1178,
+  +43, zero failures); `make java-lint` zero findings under the pinned
   Temurin 17.0.21.1 (one PMD-forced refactor: main-method scanning
   extracted to FrameworkMainMethodScanning, behavior identical, and
   listenerCaller switch → map; commit 36a9fd6).
@@ -94,8 +101,14 @@ JEP 512 and company — re-evaluate only when the blocking condition changes.
 
 ## Residuals (documented over-approximations and gaps)
 
+- Implicitly-static nested shapes without a static token (nested records
+  and enums, classes nested in interfaces) decline under the
+  declaration-shape gates — a deliberate abstention pinned by E29.
+- Methods in enum-constant bodies attribute to the enum type (the
+  constant subclass is not modeled); characterization cell left open.
 - Interfaces (and source-level @interface declarations, which parse with
-  kind "interface") are declined by both declaration-shape gates — Arc
+  kind "interface") are declined by both declaration-shape gates and by
+  the bean-evidence gates — Arc
   never registers them as bean classes and the auto-add-scope build steps
   target classes. The Quarkus raw-index static arm plausibly collects
   static @Scheduled interface methods; abstention is the safe direction
