@@ -1,6 +1,7 @@
 package com.projectlightpath.analysis.java;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -177,8 +178,10 @@ final class FrameworkEntrypointScanning {
           : SourceMetadataScanner.methods(file)) {
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
+        boolean staticMethod = SourceMetadataScanner.hasModifier(
+            method.annotationBlock(), "static");
         if (!gateAllows(scanner, framework, gate, file, declaringType,
-            registeredBeanTypes)) {
+            registeredBeanTypes, staticMethod)) {
           continue;
         }
         String block = parameterPosition ? method.parameters() : method.annotationBlock();
@@ -263,15 +266,24 @@ final class FrameworkEntrypointScanning {
       Gate gate,
       SourceMetadataScannerState.SourceFile file,
       String declaringType,
-      Set<String> registeredBeanTypes) {
+      Set<String> registeredBeanTypes,
+      boolean staticMethod) {
     if (gate == Gate.BEAN) {
       return isBeanDeclared(scanner, framework, file, declaringType, registeredBeanTypes);
     }
     if (gate == Gate.BEAN_OR_DECLARED_STATIC) {
+      // Quarkus SchedulerProcessor collects STATIC @Scheduled methods from
+      // the raw bean-archive annotation index with no declaring-type filter
+      // at all (CodeRabbit round 6, fix A): a static method is a root for
+      // ANY declared type — interface, abstract, enum, inner, local.
+      if (staticMethod
+          && scanner.typeDeclaration(file, declaringType).isPresent()) {
+        return true;
+      }
       return isBeanDeclared(scanner, framework, file, declaringType, registeredBeanTypes)
-          || isDeclaredStaticNestedOrTopLevel(scanner, file, declaringType);
+          || isArcBeanClassShape(scanner, file, declaringType);
     }
-    return isDeclaredStaticNestedOrTopLevel(scanner, file, declaringType);
+    return isArcBeanClassShape(scanner, file, declaringType);
   }
 
   /**
@@ -290,18 +302,53 @@ final class FrameworkEntrypointScanning {
         .isPresent();
   }
 
-  /** Top-level or static-nested declared type (Arc bean-class shape). */
-  private static boolean isDeclaredStaticNestedOrTopLevel(
+  /**
+   * Declared type in Arc bean-class shape (CodeRabbit round 6, fixes B/C):
+   * a class or record (interfaces and enums are excluded by Arc bean
+   * discovery), not abstract, not local, and either top-level or carrying
+   * static-member evidence (an explicit static token, an immediately
+   * enclosing interface, or record kind — JLS 9.5/8.10 implicit
+   * staticness).
+   */
+  private static boolean isArcBeanClassShape(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String declaringType) {
     return scanner.typeDeclaration(file, declaringType)
-        .filter(FrameworkEntrypointScanning::isConcreteType)
+        .filter(type -> "class".equals(type.kind()) || "record".equals(type.kind()))
         .filter(type -> !scanner.isLocalType(file, type))
-        .filter(type -> !isNestedDeclaration(file, type)
-            || SourceMetadataScanner.hasModifier(
-                scanner.typeAnnotationBlock(file, type.start()), "static"))
+        .filter(type -> !SourceMetadataScanner.hasModifier(
+            scanner.typeAnnotationBlock(file, type.start()), "abstract"))
+        .filter(type -> hasStaticMemberEvidence(scanner, file, type))
         .isPresent();
+  }
+
+  /** True when a nested declaration is effectively static. */
+  private static boolean hasStaticMemberEvidence(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type) {
+    return "record".equals(type.kind())
+        || !isNestedDeclaration(file, type)
+        || SourceMetadataScanner.hasModifier(
+            scanner.typeAnnotationBlock(file, type.start()), "static")
+        || isImmediatelyEnclosedByInterface(file, type);
+  }
+
+  /**
+   * True when the innermost enclosing declaration is an interface (JLS 9.5:
+   * member types of interfaces are implicitly static). A member class of a
+   * source-level @interface would over-match here, but that shape is not
+   * legal Java.
+   */
+  private static boolean isImmediatelyEnclosedByInterface(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type) {
+    return SourceMetadataScanner.typeDeclarations(file).stream()
+        .filter(outer -> outer.start() < type.start() && type.start() < outer.end())
+        .max(Comparator.comparingInt(SourceMetadataScannerState.TypeInfo::start))
+        .map(outer -> "interface".equals(outer.kind()))
+        .orElse(false);
   }
 
   /**

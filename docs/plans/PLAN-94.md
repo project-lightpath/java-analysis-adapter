@@ -121,7 +121,14 @@ producing ScheduledBusinessMethodItem(null, method) with an invokeStatic
 invoker — static @Scheduled on a scope-less non-bean class IS a real
 reachability root; the !static predicate in autoAddScope only governs
 scope promotion, not scheduling). Static and non-static are both emitted
-on both arms. Private/abstract @Scheduled methods are build-time rejected
+on both arms. [CodeRabbit round 6 amendment: the static arm carries NO
+declaring-type filter at all — static @Scheduled methods emit for any
+declared type (interface, abstract, enum, inner, local; JEP 395 makes
+static members legal there and the raw index has no nesting/kind check).
+Instance methods require the Arc bean-class shape: class or record,
+non-abstract, non-enum, non-local, top-level or effectively static —
+non-static @Scheduled on an interface or abstract class is a Quarkus
+build error, so those decline.] Private/abstract @Scheduled methods are build-time rejected
 by validateScheduledBusinessMethods but still emit from the adapter —
 the L9 over-approximation class (round 2, finding 6).
 
@@ -208,7 +215,7 @@ pins). §1 asks for "parity" cells, i.e. pins that the parity holds — see
 |---|---|---|---|
 | Spring listeners (incl. all new mechanisms) | `spring-listener-annotations` not observed | observed + canonical + bean-declared | never |
 | CDI observers | `quarkus-cdi-observer-annotations` not observed | observed + canonical + bean-declared | never |
-| Quarkus event consumers | `quarkus-consume-event-annotations` not observed | observed + canonical + bean-declared | never |
+| Quarkus event consumers | `quarkus-consume-event-annotations` not observed | observed + canonical + Arc bean-class shape (class/record, non-abstract, top-level or effectively static — NOT bean-declared; E17) | never |
 
 No new family reaches DEFINITE (the contract-level ladder ceiling,
 RESOLUTION-84 §"certainty ladder", unchanged).

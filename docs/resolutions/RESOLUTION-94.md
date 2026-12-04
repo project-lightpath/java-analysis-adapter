@@ -44,6 +44,23 @@ already covered), `@S3EventNotification` (a payload type, not an annotation).
 
 ## Test evidence
 
+- CodeRabbit PR review (6 findings, all addressed): 3 doc corrections
+  (PLAN-94 scheduled-gate wording and ladder row; the r2a receipt wording
+  in this file) and 3 behavioral fixes verified against the Quarkus 3.40.1
+  sources and Arc bytecode — static @Scheduled methods emit for ANY
+  declared type (the raw-index arm has no declaring-type filter; E24
+  split, E34, E37), implicitly-static nested shapes emit (E29 converted,
+  E31, E33), and abstract classes and enums are excluded from the
+  @ConsumeEvent gate (Arc bean-discovery eligibility; E32, E35, E36
+  boundary pin). Adjudicated by a fix-plan review subagent before
+  implementation. RESIDUAL (flagged, not changed — pre-existing #84
+  behavior outside CodeRabbit's scoped ask): an abstract class or enum
+  with a bean-defining annotation and an instance @Scheduled/@Observes
+  method still emits through the bean arm; for @Scheduled that shape is a
+  Quarkus build error ("Non-static @Scheduled methods may not be declared
+  on abstract classes and interfaces"), so the fact describes a method in
+  an application that cannot deploy — a follow-up candidate, not a
+  benign over-approximation.
 - Round-5 verification review: 5 findings (1 MAJOR), all addressed — the
   kind guard scoped so the @Bean-registration arm stays registration
   evidence (a @Bean-registered interface's annotated methods are real
@@ -59,7 +76,7 @@ already covered), `@S3EventNotification` (a payload type, not an annotation).
   tightened to top-level/static-nested (non-static member classes are
   Arc-rejected and never scheduled, E27), E28 pins secondary-top-level
   emission, E29 pins the nested-record intentional abstention.
-- 44 new cells (E1–E30: E1–E22b incl. E17c/E21b, E6 intentionally unused —
+- 51 new cells (E1–E37: E1–E22b incl. E17c/E21b, E6 intentionally unused —
   reserved for the falsified @SnsListener; round-3 review cells E17d/E17e/
   E17f/E23/E24). RED_94: 17 failed against unchanged production code
   (new-mechanism positives); decline cells and container parity cells
@@ -72,10 +89,16 @@ already covered), `@S3EventNotification` (a payload type, not an annotation).
   reddens E1c while E1b stays green) is the post-hoc RED-equivalent proof
   the cell exercises the gate.
 - GREEN_94: 76/76 FrameworkEntrypointFactsTest.
-- Mutation receipts r1–r9 (plus r2 split into both collapse directions):
-  each killed exactly its own cells — r1 E2+E4; r2a E15, r2b E15b; r3
-  E14+E18; r4 E7; r5 E10+E11; r6 E12; r7 E17 (E14 green); r8 E21+E22
-  (Q6 green); r9 E1c (E1b green).
+- Mutation receipts r1–r9 (plus r2 split into both collapse directions),
+  r10–r12 from the CodeRabbit round: r1 E2+E4; r2a E15 AND E14 (both are
+  correct manifestations of the metadata collapse — collapsing the
+  ConsumeEvent id onto the observer id makes every ConsumeEvent fact gate
+  on the observer family, so E14's UNRESOLVED is the expected additional
+  red, not an isolation failure; the receipt log's FAIL marker records
+  exactly this); r2b E15b; r3 E14+E18; r4 E7; r5 E10+E11; r6 E12; r7 E17
+  (E14 green); r8 E21+E22 (Q6 green); r9 E1c (E1b green); r10 static
+  bypass (E24-static/E34/E37); r11 abstract/enum exclusion (E32/E35);
+  r12 implicit-static credit (E29/E31/E33, E17c green).
 - Round-3 adversarial implementation review: 5 findings (2 MAJOR), all
   addressed — interface-declared @ConsumeEvent/@Scheduled now decline
   (isConcreteType kind gate in both declaration-shape gates; E23/E24),
@@ -85,8 +108,8 @@ already covered), `@S3EventNotification` (a payload type, not an annotation).
   rewrite also fixed a latent misclassification: the file.typeName() fast
   path treated a secondary top-level class in a multi-class file as
   nested (requiring static); nesting is now detected positionally.
-- Gates: `make adapter-test` 1179 executions (floor raised 1135→1179,
-  +44, zero failures); `make java-lint` zero findings under the pinned
+- Gates: `make adapter-test` 1186 executions (floor raised 1135→1186,
+  +51, zero failures); `make java-lint` zero findings under the pinned
   Temurin 17.0.21.1 (one PMD-forced refactor: main-method scanning
   extracted to FrameworkMainMethodScanning, behavior identical, and
   listenerCaller switch → map; commit 36a9fd6).
@@ -109,9 +132,11 @@ JEP 512 and company — re-evaluate only when the blocking condition changes.
 
 ## Residuals (documented over-approximations and gaps)
 
-- Implicitly-static nested shapes without a static token (nested records
-  and enums, classes nested in interfaces) decline under the
-  declaration-shape gates — a deliberate abstention pinned by E29.
+- Implicitly-static nested shapes are now EMITTED (CodeRabbit round 6,
+  fix B): nested records (JLS 8.10) and classes nested in interfaces
+  (JLS 9.5) carry implicit static-member evidence; E29 was converted to a
+  positive and E31/E33 pin the shapes. Nested enums remain declined —
+  Arc excludes enums from bean candidates entirely (E35).
 - Methods in enum-constant bodies attribute to the enum type (the
   constant subclass is not modeled); characterization cell left open.
 - Interfaces (and source-level @interface declarations, which parse with
