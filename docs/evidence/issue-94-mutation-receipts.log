@@ -54,3 +54,9 @@ PASS r9: red-killed=['e1cRabbitHandlerWithoutClassLevelListenerDeclined'] wrongl
 PASS r10: static-bypass removed => E24-static/E34/E37 red, E22 green
 PASS r11: abstract/enum exclusion removed => E32/E35 red, E17 green
 PASS r12: implicit-static credit removed => E29/E31/E33 red, E17c green
+
+=== CodeRabbit round 7 receipts (added) ===
+PASS r13: auto-add-scope Observes evidence removed => E38/E38d/E38e red, E18 green
+PASS r14: shape filter on the auto-add evidence removed => E38b/E38c red, E38 green
+PASS r15: SqsListener middle-era FQN removed => E39 red, E7/E10 green
+PASS r15b: NotificationMessageMapping middle-era FQN removed => E40 red, E10 green
