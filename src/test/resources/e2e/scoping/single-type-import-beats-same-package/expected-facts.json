@@ -1,0 +1,30 @@
+{
+  "scenarioId": "scoping/single-type-import-beats-same-package",
+  "analysisContext": { "kind": "plain" },
+  "matrixProvenance": {
+    "jls": "6.5",
+    "cell": "same-package type in another compilation unit < single-type import (import x declaration interaction)",
+    "precedent": "JavacResolverFixtureCatalog cell N5"
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.App#run",
+      "callee": "other.Helper#work",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    {
+      "relationshipType": "invokes",
+      "callee": "demo.Helper#work"
+    }
+  ]
+}

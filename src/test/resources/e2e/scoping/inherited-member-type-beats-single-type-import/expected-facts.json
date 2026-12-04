@@ -1,0 +1,30 @@
+{
+  "scenarioId": "scoping/inherited-member-type-beats-single-type-import",
+  "analysisContext": { "kind": "plain" },
+  "matrixProvenance": {
+    "jls": "6.5",
+    "cell": "single-type import < same-compilation-unit type and inherited member types (cross-file, single level: the extends-clause reference resolves by 6.4.1 precedence against the selected files)",
+    "precedent": "JavacResolverFixtureCatalog cell N16"
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.App#run",
+      "callee": "demo.Base$Helper#work",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    {
+      "relationshipType": "invokes",
+      "callee": "other.Helper#work"
+    }
+  ]
+}

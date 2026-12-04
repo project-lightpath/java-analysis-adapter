@@ -1,0 +1,43 @@
+{
+  "scenarioId": "scoping/lambda-body-local-class-shadows-import",
+  "analysisContext": { "kind": "plain" },
+  "matrixProvenance": {
+    "jls": "6.5 + 6.3",
+    "cell": "lambda x local class interaction: a local class declared inside the lambda body shadows the single-type import there (and only there) — the same compilation unit's outer call still binds the import (JavacResolverFixtureCatalog cell N20's dual-site shape); the in-body edge is emitted as a callback fact at POSSIBLE, never as a DEFINITE invokes fact across the invokedynamic boundary",
+    "precedent": "JavacResolverFixtureCatalog cell N20"
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "callback",
+      "caller": "demo.App#lambda$run$0",
+      "callee": "demo.App$1Helper#work",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    },
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.App#run",
+      "callee": "other.Helper#work",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    {
+      "relationshipType": "invokes",
+      "callee": "demo.App$1Helper#work"
+    }
+  ]
+}
