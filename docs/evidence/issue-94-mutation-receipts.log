@@ -1,0 +1,62 @@
+[r1] red=['e2TransactionalEventListenerOnBean', 'e4BothEventListenerAndTransactionalEventListenerEmit'] green=['e1StreamListenerAndServiceActivatorOnBeans']
+  mutated: r1
+  OK killed=['e2TransactionalEventListenerOnBean', 'e4BothEventListenerAndTransactionalEventListenerEmit']
+  restored src/main/java/com/projectlightpath/analysis/java/FrameworkEntrypointScanning.java
+[r2a] red=['e15ConsumeEventWithObserverMetadataOnlyUnresolved'] green=['e14ConsumeEventOnCdiBean']
+  mutated: r2a
+  FAIL killed=['e14ConsumeEventOnCdiBean', 'e15ConsumeEventWithObserverMetadataOnlyUnresolved']
+  restored src/main/java/com/projectlightpath/analysis/java/BoundedFrameworkModelEntrypointFacts.java
+[r2b] red=['e15bObservesWithConsumeEventMetadataOnlyUnresolved'] green=['e14ConsumeEventOnCdiBean']
+  mutated: r2b
+  OK killed=['e15bObservesWithConsumeEventMetadataOnlyUnresolved']
+  restored src/main/java/com/projectlightpath/analysis/java/BoundedFrameworkModelEntrypointFacts.java
+[r3] red=['e14ConsumeEventOnCdiBean', 'e18ObservesAndConsumeEventOnSameMethod'] green=['e1StreamListenerAndServiceActivatorOnBeans']
+  mutated: r3
+  OK killed=['e14ConsumeEventOnCdiBean', 'e18ObservesAndConsumeEventOnSameMethod']
+  restored src/main/java/com/projectlightpath/analysis/java/FrameworkEntrypointScanning.java
+[r4] red=['e7SqsListener2xFqnEmits'] green=['e8SqsListener3xFqnEmits']
+  mutated: r4
+  OK killed=['e7SqsListener2xFqnEmits']
+  restored src/main/java/com/projectlightpath/analysis/java/FrameworkEntrypointScanning.java
+[r5] red=['e10NotificationMappingFamilyOnController', 'e11NotificationMapping3xFqnEmits'] green=['e1StreamListenerAndServiceActivatorOnBeans']
+  mutated: r5
+  OK killed=['e10NotificationMappingFamilyOnController', 'e11NotificationMapping3xFqnEmits']
+  restored src/main/java/com/projectlightpath/analysis/java/FrameworkEntrypointScanning.java
+[r6] red=['e12JmsListenersContainerParityEmitsOneFact'] green=['e1StreamListenerAndServiceActivatorOnBeans']
+  mutated: r6
+  OK killed=['e12JmsListenersContainerParityEmitsOneFact']
+  restored src/main/java/com/projectlightpath/analysis/java/FrameworkEntrypointScanning.java
+[r7] red=['e17ConsumeEventOnNonBeanClassEmits'] green=['e14ConsumeEventOnCdiBean']
+  mutated: r7
+  OK killed=['e17ConsumeEventOnNonBeanClassEmits']
+  restored src/main/java/com/projectlightpath/analysis/java/FrameworkEntrypointScanning.java
+[r8] red=['e21QuarkusScheduledOnNonBeanNonStaticEmits', 'e22QuarkusScheduledStaticOnNonBeanEmits'] green=['quarkusScheduledIsPossibleWithSchedulerMetadata']
+  mutated: r8
+  OK killed=['e21QuarkusScheduledOnNonBeanNonStaticEmits', 'e22QuarkusScheduledStaticOnNonBeanEmits']
+  restored src/main/java/com/projectlightpath/analysis/java/FrameworkEntrypointScanning.java
+[r9] red=['e1cRabbitHandlerWithoutClassLevelListenerDeclined'] green=['e1bRabbitAndKafkaHandlerWithClassLevelListeners']
+  mutated: r9
+  OK killed=['e1cRabbitHandlerWithoutClassLevelListenerDeclined']
+  restored src/main/java/com/projectlightpath/analysis/java/FrameworkEntrypointScanning.java
+
+PASS r1: red-killed=['e2TransactionalEventListenerOnBean', 'e4BothEventListenerAndTransactionalEventListenerEmit'] wrongly-red=[] missed-red=[]
+FAIL r2a: red-killed=['e15ConsumeEventWithObserverMetadataOnlyUnresolved'] wrongly-red=['e14ConsumeEventOnCdiBean'] missed-red=[]
+PASS r2b: red-killed=['e15bObservesWithConsumeEventMetadataOnlyUnresolved'] wrongly-red=[] missed-red=[]
+PASS r3: red-killed=['e14ConsumeEventOnCdiBean', 'e18ObservesAndConsumeEventOnSameMethod'] wrongly-red=[] missed-red=[]
+PASS r4: red-killed=['e7SqsListener2xFqnEmits'] wrongly-red=[] missed-red=[]
+PASS r5: red-killed=['e10NotificationMappingFamilyOnController', 'e11NotificationMapping3xFqnEmits'] wrongly-red=[] missed-red=[]
+PASS r6: red-killed=['e12JmsListenersContainerParityEmitsOneFact'] wrongly-red=[] missed-red=[]
+PASS r7: red-killed=['e17ConsumeEventOnNonBeanClassEmits'] wrongly-red=[] missed-red=[]
+PASS r8: red-killed=['e21QuarkusScheduledOnNonBeanNonStaticEmits', 'e22QuarkusScheduledStaticOnNonBeanEmits'] wrongly-red=[] missed-red=[]
+PASS r9: red-killed=['e1cRabbitHandlerWithoutClassLevelListenerDeclined'] wrongly-red=[] missed-red=[]
+
+=== CodeRabbit round 6 receipts (added) ===
+PASS r10: static-bypass removed => E24-static/E34/E37 red, E22 green
+PASS r11: abstract/enum exclusion removed => E32/E35 red, E17 green
+PASS r12: implicit-static credit removed => E29/E31/E33 red, E17c green
+
+=== CodeRabbit round 7 receipts (added) ===
+PASS r13: auto-add-scope Observes evidence removed => E38/E38d/E38e red, E18 green
+PASS r14: shape filter on the auto-add evidence removed => E38b/E38c red, E38 green
+PASS r15: SqsListener middle-era FQN removed => E39 red, E7/E10 green
+PASS r15b: NotificationMessageMapping middle-era FQN removed => E40 red, E10 green
