@@ -1404,6 +1404,7 @@ final class FrameworkEntrypointFactsTest {
     SemanticCallFacts.Fact fact = entrypoint(facts, "demo.SqsHandler#onSqs");
     assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
     assertEquals("external SQS listener", fact.caller());
+    assertEquals("SqsListener", fact.evidence().get(0).attributes().get("mechanism"));
   }
 
   /** E9: lookalike SqsListener → no fact. */
@@ -1690,8 +1691,12 @@ final class FrameworkEntrypointFactsTest {
     List<AnalysisContext.FrameworkMetadata> metadata = List.of(
         metadata("quarkus-consume-event-annotations"));
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
-    assertTrue(entrypoints(facts, "demo.OuterWithLocal$1LocalConsumer#onEvent").isEmpty(),
-        "local classes are never discoverable bean classes");
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("LocalConsumer"))
+        .toList().isEmpty(),
+        "local classes are never discoverable bean classes; facts: "
+            + facts.frameworkFacts());
   }
 
   /** E17c: ConsumeEvent in a static nested class → POSSIBLE. */
@@ -1715,6 +1720,140 @@ final class FrameworkEntrypointFactsTest {
     SemanticCallFacts.Fact fact = entrypoint(facts, "demo.NestedConsumer$InnerConsumer#onEvent");
     assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
         "static nested classes are eligible for auto-add-scope");
+  }
+
+  /** E17d: ConsumeEvent in a NON-STATIC member (inner) class ⇒ no fact (review r3). */
+  @Test
+  void e17dConsumeEventInInnerMemberClassDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/InnerMemberConsumer.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class InnerMemberConsumer {
+          public class InnerConsumer {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("InnerConsumer"))
+        .toList().isEmpty(),
+        "non-static member classes are Arc-rejected as bean classes; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * E17e: the word "static" inside an annotation argument is not a modifier —
+   * a static nested class with such an argument still emits, and a non-static
+   * nested class with such an argument still declines (boundary probe,
+   * review r3 finding 2).
+   */
+  @Test
+  void e17eAnnotationArgumentStaticIsNotAModifier() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/AnnotatedNesting.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class AnnotatedNesting {
+          @SuppressWarnings("static access")
+          public static class StaticInner {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          }
+          @SuppressWarnings("static-method")
+          public class NonStaticInner {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(entrypoints(facts, "demo.AnnotatedNesting$StaticInner#onEvent").size() == 1,
+        "static nested class with a 'static'-containing annotation argument must emit");
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("NonStaticInner"))
+        .toList().isEmpty(),
+        "non-static nested class must still decline despite the argument");
+  }
+
+  /** E17f: multi-level static nesting emits (review r3 finding 2). */
+  @Test
+  void e17fMultiLevelStaticNestingEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/MultiLevelNesting.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class MultiLevelNesting {
+          public static class Middle {
+            public static class Inner {
+              @ConsumeEvent("orders")
+              public void onEvent(String message) { }
+            }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(entrypoints(facts, "demo.MultiLevelNesting$Middle$Inner#onEvent").size() == 1,
+        "multi-level static nesting is eligible for auto-add-scope");
+  }
+
+  /** E23: ConsumeEvent on an interface method ⇒ no fact (review r3 finding 1). */
+  @Test
+  void e23ConsumeEventOnInterfaceDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/ConsumerContract.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public interface ConsumerContract {
+          @ConsumeEvent("orders")
+          void onEvent(String message);
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("ConsumerContract"))
+        .toList().isEmpty(),
+        "interfaces are never Arc bean classes; facts: " + facts.frameworkFacts());
+  }
+
+  /** E24: Quarkus @Scheduled on an interface ⇒ no fact (review r3 finding 1). */
+  @Test
+  void e24QuarkusScheduledOnInterfaceDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/ScheduledContract.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public interface ScheduledContract {
+          @Scheduled(every = "5s")
+          default void tick() { }
+          @Scheduled(every = "10s")
+          static void tock() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("ScheduledContract"))
+        .toList().isEmpty(),
+        "interfaces are never scheduled roots; facts: " + facts.frameworkFacts());
   }
 
   /** E18: one method with @Observes parameter and @ConsumeEvent annotation → two facts. */
@@ -1871,8 +2010,12 @@ final class FrameworkEntrypointFactsTest {
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
-    assertTrue(entrypoints(facts, "demo.OuterWithLocalScheduled$1LocalScheduled#tick").isEmpty(),
-        "local classes are never bean classes");
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("LocalScheduled"))
+        .toList().isEmpty(),
+        "local classes are never bean classes; facts: "
+            + facts.frameworkFacts());
   }
 
 
