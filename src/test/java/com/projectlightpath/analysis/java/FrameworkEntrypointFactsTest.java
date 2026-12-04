@@ -1089,6 +1089,177 @@ final class FrameworkEntrypointFactsTest {
   // ------------------------------------------------------------------
 
 
+  // === CodeRabbit PR-151 review cells (round 6) ===
+
+  /** E31: @ConsumeEvent on a class nested in an interface ⇒ POSSIBLE (JLS 9.5 implicit static). */
+  @Test
+  void e31ConsumeEventInInterfaceNestedClassEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/Holder.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public interface Holder {
+          class Consumer {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(entrypoints(facts, "demo.Holder$Consumer#onEvent").size() == 1,
+        "member classes of interfaces are implicitly static (JLS 9.5); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** E32: @ConsumeEvent on an abstract class ⇒ no fact (Arc excludes abstract classes). */
+  @Test
+  void e32ConsumeEventOnAbstractClassDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/AbstractConsumer.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public abstract class AbstractConsumer {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("AbstractConsumer"))
+        .toList().isEmpty(),
+        "Arc excludes abstract classes from bean discovery; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** E33: instance @Scheduled in an interface-nested class ⇒ POSSIBLE (implicit static, auto-add-scope). */
+  @Test
+  void e33QuarkusScheduledInInterfaceNestedClassEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/HolderScheduled.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public interface HolderScheduled {
+          class Inner {
+            @Scheduled(every = "5s")
+            public void tick() { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertTrue(entrypoints(facts, "demo.HolderScheduled$Inner#tick").size() == 1,
+        "interface-nested classes are auto-add-scope eligible; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** E34: static @Scheduled on an abstract class ⇒ POSSIBLE (raw-index arm, no type filter). */
+  @Test
+  void e34QuarkusScheduledStaticOnAbstractClassEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/AbstractScheduled.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public abstract class AbstractScheduled {
+          @Scheduled(every = "5s")
+          public static void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertTrue(entrypoints(facts, "demo.AbstractScheduled#tick").size() == 1,
+        "static methods are raw-index collected regardless of declaring type; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** E35: @ConsumeEvent on a top-level enum ⇒ no fact (Arc excludes enums from bean candidates). */
+  @Test
+  void e35ConsumeEventOnEnumDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/EnumConsumer.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public enum EnumConsumer {
+          SINGLETON;
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("EnumConsumer"))
+        .toList().isEmpty(),
+        "Arc excludes enums from bean candidates; facts: " + facts.frameworkFacts());
+  }
+
+  /** E36: abstract METHOD in a concrete @ConsumeEvent class does not trip the abstract filter. */
+  @Test
+  void e36ConsumeEventOnConcreteClassWithAbstractMethodEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/ConcreteWithAbstractMethod.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class ConcreteWithAbstractMethod {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+          public abstract void otherHook();
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(entrypoints(facts, "demo.ConcreteWithAbstractMethod#onEvent").size() == 1,
+        "the abstract filter reads the type declaration prefix, not the body; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * E37: static @Scheduled in an inner member class and in a local class ⇒ POSSIBLE
+   * (JEP 395 allows static members there; the raw-index arm has no nesting filter).
+   */
+  @Test
+  void e37QuarkusScheduledStaticInInnerAndLocalClassesEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/StaticInInner.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public class StaticInInner {
+          public class Inner {
+            @Scheduled(every = "5s")
+            public static void innerTick() { }
+          }
+          public void run() {
+            class Local {
+              @Scheduled(every = "10s")
+              public static void localTick() { }
+            }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertTrue(entrypoints(facts, "demo.StaticInInner$Inner#innerTick").size() == 1,
+        "static members are legal in inner classes since JEP 395; facts: "
+            + facts.frameworkFacts());
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("localTick"))
+        .toList().size() == 1,
+        "static members are legal in local classes since JEP 395; facts: "
+            + facts.frameworkFacts());
+  }
+
   // === REVIEW_94 round 5 cells ===
 
   /**
@@ -1230,12 +1401,12 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * E29: a nested record (implicitly static, JLS 8) has no static token, so the
-   * DECLARED_STATIC gate declines — an intentional abstention, pinned so the
-   * decline stays deliberate (r4 finding 4).
+   * E29 (converted, CodeRabbit r6 fix B): a nested record is implicitly static
+   * (JLS 8.10) and Arc accepts it as a member bean class — a real consumer.
+   * The original decline was a false decline.
    */
   @Test
-  void e29ConsumeEventInNestedRecordDeclinedIntentionally() throws IOException {
+  void e29ConsumeEventInNestedRecordEmits() throws IOException {
     Path root = quarkusRoot("quarkus-vertx/src/main/java");
     write(root, "demo/RecordNesting.java", """
         package demo;
@@ -1251,11 +1422,8 @@ final class FrameworkEntrypointFactsTest {
     List<AnalysisContext.FrameworkMetadata> metadata = List.of(
         metadata("quarkus-consume-event-annotations"));
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
-    assertTrue(facts.frameworkFacts().stream()
-        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
-        .filter(f -> f.callee().contains("InnerRecord"))
-        .toList().isEmpty(),
-        "implicitly-static nested shapes decline (documented abstention); facts: "
+    assertTrue(entrypoints(facts, "demo.RecordNesting$InnerRecord#onEvent").size() == 1,
+        "nested records are implicitly static Arc bean classes; facts: "
             + facts.frameworkFacts());
   }
 
@@ -2019,11 +2187,18 @@ final class FrameworkEntrypointFactsTest {
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    // Instance (default) methods on interfaces are a Quarkus build error — decline.
     assertTrue(facts.frameworkFacts().stream()
         .filter(f -> f.relationshipType().equals("framework_entrypoint"))
-        .filter(f -> f.callee().contains("ScheduledContract"))
+        .filter(f -> f.callee().contains("ScheduledContract#tick"))
         .toList().isEmpty(),
-        "interfaces are never scheduled roots; facts: " + facts.frameworkFacts());
+        "non-static @Scheduled on an interface is a build error, no fact; facts: "
+            + facts.frameworkFacts());
+    // Static methods are collected from the raw bean-archive index regardless
+    // of the declaring type — a real scheduler root (CodeRabbit r6, fix A).
+    assertTrue(entrypoints(facts, "demo.ScheduledContract#tock").size() == 1,
+        "static @Scheduled on an interface is raw-index collected; facts: "
+            + facts.frameworkFacts());
   }
 
   /** E18: one method with @Observes parameter and @ConsumeEvent annotation → two facts. */
