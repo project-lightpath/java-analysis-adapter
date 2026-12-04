@@ -4,19 +4,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Issue #94 §2: the Quartz job registration model. A job implementation is
  * a framework entrypoint only when its registration is OBSERVED at a
  * bounded registrar seam — a canonical Spring {@code @Bean} method,
  * declared in a Spring component, returning {@code org.quartz.JobDetail},
- * whose body contains {@code JobBuilder.newJob(X.class)}. The annotation
- * or implements clause alone is never entrypoint evidence: an unregistered
- * {@code Job} implementation is unreachable dead code, and a fact emitted
- * without proven registration would fabricate a reachability root (the
- * primary bug class; abstention is always the safe direction).
+ * whose body contains {@code JobBuilder.newJob(X.class)} (extracted by
+ * {@link QuartzRegistrarSiteScanning}). The annotation or implements
+ * clause alone is never entrypoint evidence: an unregistered {@code Job}
+ * implementation is unreachable dead code, and a fact emitted without
+ * proven registration would fabricate a reachability root (the primary
+ * bug class; abstention is always the safe direction).
  *
  * <p>Entry gate (arm A: {@code implements org.quartz.Job}, entry method
  * {@code execute}; arm B: {@code extends QuartzJobBean}, entry method
@@ -37,27 +36,8 @@ final class QuartzJobRegistrationScanning {
   private static final String QUARTZ_JOB = "org.quartz.Job";
   private static final String QUARTZ_JOB_BEAN =
       "org.springframework.scheduling.quartz.QuartzJobBean";
-  private static final String QUARTZ_JOB_DETAIL = "org.quartz.JobDetail";
-  private static final String QUARTZ_JOB_BUILDER = "org.quartz.JobBuilder";
   private static final String QUARTZ_JOB_EXECUTION_CONTEXT =
       "org.quartz.JobExecutionContext";
-
-  /**
-   * Qualified registrar receiver. The left guard rejects word characters,
-   * dots, and {@code $} (a legal Java identifier part), so user-package
-   * tails like {@code xorg.quartz.JobBuilder} and suffix overlaps like
-   * {@code MyJobBuilder} never match.
-   */
-  private static final Pattern QUALIFIED_REGISTRAR = Pattern.compile(
-      "(?<![\\w$.])org\\.quartz\\.JobBuilder\\s*\\.\\s*newJob\\s*\\(");
-
-  /** Simple registrar receiver; requires the canonical explicit import. */
-  private static final Pattern SIMPLE_REGISTRAR = Pattern.compile(
-      "(?<![\\w$.])JobBuilder\\s*\\.\\s*newJob\\s*\\(");
-
-  /** First-argument class literal inside the call's parentheses. */
-  private static final Pattern CLASS_LITERAL_ARGUMENT = Pattern.compile(
-      "\\(\\s*([A-Za-z_][\\w.$]*)\\s*\\.class\\b");
 
   /** Extracts the Quartz job entrypoints with their registrar sites. */
   static List<SourceMetadataScannerState.QuartzJobEntrypoint> quartzJobEntrypoints(
@@ -65,7 +45,8 @@ final class QuartzJobRegistrationScanning {
     if (framework != AnalysisContext.Framework.SPRING_BOOT) {
       return List.of();
     }
-    List<SourceMetadataScannerState.RegistrarSite> sites = registrarSites(scanner);
+    List<SourceMetadataScannerState.RegistrarSite> sites =
+        QuartzRegistrarSiteScanning.registrarSites(scanner);
     if (sites.isEmpty()) {
       return List.of();
     }
@@ -78,8 +59,6 @@ final class QuartzJobRegistrationScanning {
         if (entryMethodName == null) {
           continue;
         }
-        String mechanism = entryMethodName.equals("execute")
-            ? "QuartzJob" : "QuartzJobBean";
         List<SourceMetadataScannerState.RegistrarSite> matched = sites.stream()
             .filter(site -> jobNameMatches(site.jobType(), typeName))
             .toList();
@@ -88,6 +67,8 @@ final class QuartzJobRegistrationScanning {
         }
         SourceMetadataScannerState.MethodInfo entryMethod =
             entryMethod(scanner, file, typeName, entryMethodName).orElseThrow();
+        String mechanism = entryMethodName.equals("execute")
+            ? "QuartzJob" : "QuartzJobBean";
         result.add(new SourceMetadataScannerState.QuartzJobEntrypoint(
             new SourceMetadataScannerState.FrameworkEntrypointMethod(
                 file, entryMethod, typeName, "quartz_job", mechanism,
@@ -96,89 +77,6 @@ final class QuartzJobRegistrationScanning {
       }
     }
     return List.copyOf(result);
-  }
-
-  /** Collects the canonical {@code JobBuilder.newJob(X.class)} registrar sites. */
-  private static List<SourceMetadataScannerState.RegistrarSite> registrarSites(
-      SourceMetadataScanner scanner) {
-    List<SourceMetadataScannerState.RegistrarSite> result = new ArrayList<>();
-    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
-      boolean canonicalBuilderImport =
-          SourceMetadataScanner.importedTypes("JobBuilder", file)
-              .contains(QUARTZ_JOB_BUILDER);
-      String masked =
-          SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
-      for (SourceMetadataScannerState.MethodInfo method
-          : SourceMetadataScanner.methods(file)) {
-        if (!scanner.springBeanAnnotation(file, method.annotationBlock())
-            || method.returnType().isBlank()) {
-          continue;
-        }
-        int declarationStart =
-            SourceMetadataScanner.declarationStart(file, method.start());
-        String declaringType = scanner.typeContaining(file, declarationStart);
-        if (!scanner.springComponent(file, declaringType)) {
-          continue;
-        }
-        if (!QUARTZ_JOB_DETAIL.equals(
-            scanner.resolveReferenceType(
-                    method.returnType(), file, declarationStart)
-                .orElse(""))) {
-          continue;
-        }
-        String source = file.source();
-        if (method.end() < 1
-            || method.end() - 1 >= source.length()
-            || source.charAt(method.end() - 1) != '{') {
-          continue;
-        }
-        int bodyEnd = SourceMetadataScanner.matchingDelimiter(
-            source, method.end() - 1, '{', '}');
-        if (bodyEnd < 0) {
-          continue;
-        }
-        collect(scanner, file, masked, method.end(), bodyEnd,
-            QUALIFIED_REGISTRAR.matcher(masked), result);
-        if (canonicalBuilderImport) {
-          collect(scanner, file, masked, method.end(), bodyEnd,
-              SIMPLE_REGISTRAR.matcher(masked), result);
-        }
-      }
-    }
-    return List.copyOf(result);
-  }
-
-  /** Adds one site per canonical receiver match with a class-literal argument. */
-  private static void collect(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String masked,
-      int bodyStart,
-      int bodyEnd,
-      Matcher receiver,
-      List<SourceMetadataScannerState.RegistrarSite> result) {
-    while (receiver.find()) {
-      if (receiver.start() < bodyStart || receiver.start() > bodyEnd) {
-        continue;
-      }
-      Matcher literal = CLASS_LITERAL_ARGUMENT.matcher(masked);
-      literal.region(receiver.end() - 1, bodyEnd);
-      if (!literal.find() || literal.start() != receiver.end() - 1) {
-        continue;
-      }
-      String jobType = scanner
-          .resolveReferenceType(literal.group(1), file, receiver.end())
-          .orElse(null);
-      if (jobType == null) {
-        continue;
-      }
-      int spellingEnd = literal.end();
-      result.add(new SourceMetadataScannerState.RegistrarSite(
-          file,
-          file.lineAt(receiver.start()),
-          file.source().substring(receiver.start(), spellingEnd),
-          jobType));
-    }
   }
 
   /**
@@ -260,28 +158,30 @@ final class QuartzJobRegistrationScanning {
       String entryMethodName) {
     for (SourceMetadataScannerState.MethodInfo method
         : SourceMetadataScanner.methods(file)) {
-      if (!method.name().equals(entryMethodName)) {
-        continue;
-      }
-      String declaringType = scanner.typeContaining(
-          file, SourceMetadataScanner.declarationStart(file, method.start()));
-      if (!declaringType.equals(typeName)) {
+      if (!method.name().equals(entryMethodName)
+          || !declaringTypeOf(scanner, file, method).equals(typeName)) {
         continue;
       }
       List<SourceMetadataScannerState.Parameter> parameters =
           SourceMetadataScanner.parameters(file, method.parameters());
-      if (parameters.size() != 1) {
-        continue;
+      if (parameters.size() == 1
+          && QUARTZ_JOB_EXECUTION_CONTEXT.equals(
+              scanner.resolveReferenceType(
+                      parameters.get(0).type(), file, method.start())
+                  .orElse(""))) {
+        return Optional.of(method);
       }
-      if (!QUARTZ_JOB_EXECUTION_CONTEXT.equals(
-          scanner.resolveReferenceType(
-                  parameters.get(0).type(), file, method.start())
-              .orElse(""))) {
-        continue;
-      }
-      return Optional.of(method);
     }
     return Optional.empty();
+  }
+
+  /** The method's declaring type, with the declarationStart normalization. */
+  private static String declaringTypeOf(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method) {
+    return scanner.typeContaining(
+        file, SourceMetadataScanner.declarationStart(file, method.start()));
   }
 
   /**
