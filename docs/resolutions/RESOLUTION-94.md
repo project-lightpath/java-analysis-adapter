@@ -1,0 +1,95 @@
+# RESOLUTION-94 — Entrypoint mechanism backlog: §1 delivered, §2 designed, §3 unchanged
+
+Issue: project-lightpath/java-analysis-adapter#94 (backlog from #84's triage).
+Branch: `issue-94-entrypoint-mechanisms`. Plan: `docs/plans/PLAN-94.md`
+(two adversarial review rounds, 16 findings, all addressed pre-implementation).
+
+## What landed (§1, one PR)
+
+**Spring listener table** (`FrameworkEntrypointScanning`): 10 new mechanisms
+alongside the existing 4, all artifact-verified FQNs (PLAN-94 §0):
+
+- StreamListener, ServiceActivator (bean gate only)
+- RabbitHandler, KafkaHandler (any-of class-level co-annotation gate:
+  canonical @RabbitListener / @KafkaListener on the declaring type)
+- TransactionalEventListener (suffix-overlap safe, both directions pinned)
+- MessageMapping + the Notification*Mapping family (Controller|RestController
+  class-level gate; both 2.x and 3.x era FQNs for the AWS family)
+- SqsListener (both 2.x spring-cloud-aws and 3.x io.awspring.cloud FQNs)
+
+**Quarkus**: @ConsumeEvent (io.quarkus.vertx) as a second, method-position
+listener scan with a declaration-shape gate (top-level or static-nested
+declared type, no bean-defining-annotation requirement) modeling
+`VertxProcessor.autoAddScope`; the Quarkus listener scan is now the union
+of @Observes (bean-gated, parameter-position, unchanged) and @ConsumeEvent.
+The Quarkus @Scheduled gate became bean-declared OR declared-non-local,
+modeling both `SchedulerProcessor` arms (auto-add-scope for non-static
+methods on scope-less classes; the raw-annotation-index static arm that
+schedules static methods with a null bean).
+
+**Emission** (`BoundedFrameworkModelEntrypointFacts`): mechanism-aware
+Quarkus listener facts — @ConsumeEvent emits rule `quarkus-event-consumer`,
+caller "Quarkus Vert.x event bus", evidence kind `listener_annotation`,
+metadata family `quarkus-consume-event-annotations` (own id: gating it on
+the observer family would fabricate POSSIBLE from an unrelated family).
+All new Spring mechanisms share `spring-listener-annotations` (family
+describes Spring-platform listener annotations; keeps the contract
+declaration surface stable — the reviewed judgment call, PLAN-94 §7).
+
+**Falsified by preflight and declined** (recorded so the next triage does
+not re-chase them): `@SnsListener` (does not exist in any spring-cloud-aws
+release; the real SNS surface is the Notification*Mapping family, added),
+`@KinesisListener` (Spring Cloud Stream Kinesis binder uses @StreamListener,
+already covered), `@S3EventNotification` (a payload type, not an annotation).
+
+## Test evidence
+
+- 33 new cells (E1–E22b incl. E17c/E21b; E6 intentionally unused — reserved
+  for the falsified @SnsListener). RED_94: 17 failed against unchanged
+  production code (new-mechanism positives); decline cells and container
+  parity cells (E12/E13) passed as regression pins.
+- GREEN_94: 76/76 FrameworkEntrypointFactsTest.
+- Mutation receipts r1–r9 (plus r2 split into both collapse directions):
+  each killed exactly its own cells — r1 E2+E4; r2a E15, r2b E15b; r3
+  E14+E18; r4 E7; r5 E10+E11; r6 E12; r7 E17 (E14 green); r8 E21+E22
+  (Q6 green); r9 E1c (E1b green).
+- Gates: `make adapter-test` 1168 executions (floor raised 1135→1168,
+  +33, zero failures); `make java-lint` zero findings under the pinned
+  Temurin 17.0.21.1 (one PMD-forced refactor: main-method scanning
+  extracted to FrameworkMainMethodScanning, behavior identical, and
+  listenerCaller switch → map; commit 36a9fd6).
+
+## §2 design passes (not implemented — registration-model-first)
+
+1. EJB @MessageDriven: blocked on a third contract that exercises EJB.
+2. Quartz: bounded registrar shape exists (JobBuilder.newJob(X.class) /
+   MethodInvokingJobDetailFactoryBean) but unproven and undriven; the
+   issue's "@Scheduled evidence never implies Quartz registration" note
+   is upheld with one correction — org.quartz HAS class-level annotations
+   but NO registration annotation.
+3. Programmatic registration (KafkaListenerEndpointRegistrar,
+   ScheduledTaskRegistrar): no single bounded shape — polymorphic binding
+   surfaces (string method names, lambdas, class literals). Abstention.
+
+## §3 (technically blocked): unchanged
+
+JEP 512 and company — re-evaluate only when the blocking condition changes.
+
+## Residuals (documented over-approximations and gaps)
+
+- Non-static member classes with @ConsumeEvent are declined (Arc rejects
+  them as bean classes — emitting would fabricate). The pre-existing
+  @Observes cdiBeanDeclared gate has the same non-static-member shape
+  unhandled on the decline side (N3 pins static-nested only): a
+  non-static member class with a bean-defining annotation and @Observes
+  still emits — pre-existing, recorded here per the weakness-disposition
+  rule.
+- Private/abstract Quarkus @Scheduled methods are build-time rejected by
+  validateScheduledBusinessMethods but still emit from the adapter (L9
+  class).
+- Class-level co-annotation gates are single-level (inherited class-level
+  listeners are not followed — the #84 nested-type/inheritance residual).
+- Composed user meta-annotations on the controller/co-listener side
+  decline (safe abstention).
+- The auto-add-scope arms model Quarkus 3.40.1 build steps; a Quarkus
+  major changing them needs a re-probe.
