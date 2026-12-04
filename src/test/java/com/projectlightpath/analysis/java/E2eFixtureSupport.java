@@ -1,0 +1,110 @@
+package com.projectlightpath.analysis.java;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.List;
+import java.util.stream.Stream;
+import javax.tools.JavaCompiler;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
+
+/**
+ * Shared machinery for e2e fixture scenarios: copies a fixture directory out
+ * of the classpath (fixtures must be extracted directories, never jarred),
+ * compiles its sources in-JVM, and builds the scenario's {@link
+ * AnalysisContext}. Extracted verbatim from {@code ServiceLoaderEndToEndTest}
+ * so the generalized scenario runner and the legacy class share one
+ * implementation; behavior is identical (REFACTOR, issue #153 step 3).
+ */
+final class E2eFixtureSupport {
+
+  private E2eFixtureSupport() {}
+
+  /** Copies the classpath fixture {@code /e2e/<group>/<fixture>} to {@code destination}. */
+  static Path copyFixture(String group, String fixture, Path destination) throws IOException {
+    URL resource = E2eFixtureSupport.class.getResource("/e2e/" + group + "/" + fixture);
+    assertFalse(resource == null, "missing e2e fixture: " + group + "/" + fixture);
+    assertEquals("file", resource.getProtocol(),
+        "e2e fixtures must be extracted classpath directories: " + resource);
+    Path root;
+    try {
+      root = Path.of(resource.toURI()).toAbsolutePath().normalize();
+    } catch (URISyntaxException error) {
+      throw new IOException("cannot locate e2e fixture " + group + "/" + fixture, error);
+    }
+    try (Stream<Path> paths = Files.walk(root)) {
+      for (Path source : paths.sorted().toList()) {
+        Path target = destination.resolve(root.relativize(source).toString());
+        if (Files.isDirectory(source, LinkOption.NOFOLLOW_LINKS)) {
+          Files.createDirectories(target);
+        } else {
+          Files.createDirectories(target.getParent());
+          Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING,
+              LinkOption.NOFOLLOW_LINKS);
+        }
+      }
+    }
+    return destination;
+  }
+
+  /** Compiles every {@code .java} under {@code sourceRoot} into {@code classes}. */
+  static void compileFixture(Path sourceRoot, Path classes) throws IOException {
+    Files.createDirectories(classes);
+    JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+    if (compiler == null) {
+      throw new IllegalStateException("a JDK compiler is required for the e2e fixture");
+    }
+    try (StandardJavaFileManager manager = compiler.getStandardFileManager(null, null, null)) {
+      List<Path> sources;
+      try (Stream<Path> paths = Files.walk(sourceRoot)) {
+        sources = paths.filter(path -> path.toString().endsWith(".java")).sorted().toList();
+      }
+      boolean compiled = compiler.getTask(
+          null,
+          manager,
+          null,
+          List.of("--release", "17", "-d", classes.toString()),
+          null,
+          manager.getJavaFileObjectsFromPaths(sources)).call();
+      assertTrue(compiled, "e2e fixture compilation failed: " + sourceRoot);
+    }
+  }
+
+  /**
+   * Builds the ServiceLoader e2e {@link AnalysisContext} for a prepared
+   * fixture root (copied, compiled), matching the context the lane has
+   * always used.
+   */
+  static AnalysisContext serviceLoaderContext(String scenarioId, Path fixtureRoot,
+      Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("service-loader-e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("service-loader-e2e")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "service-loader-resources",
+            "service_loader_descriptor",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/resources/META-INF/services"))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+}
