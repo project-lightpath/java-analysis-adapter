@@ -152,8 +152,11 @@ class AttestationManifestTest {
   /** M6: an empty symbol set is rejected — never read as "nothing affected". */
   @Test
   void emptySymbolSetsAreRejected() throws IOException {
-    assertThrows(IllegalArgumentException.class,
+    IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
         () -> AttestationManifest.load(write("{ \"symbols\": [] }")));
+    assertTrue(
+        error.getMessage().contains("analysis manifest must carry at least one symbol"),
+        error.getMessage());
   }
 
   /** M7: symbol identity validation mirrors AttestationSymbol's grammar guards. */
