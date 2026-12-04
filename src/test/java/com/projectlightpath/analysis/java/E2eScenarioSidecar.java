@@ -101,6 +101,17 @@ final class E2eScenarioSidecar {
       throw new IllegalStateException("invalid sidecar " + scenarioDirectory
           + ": 'includeGeneratedRoot' applies only to kind 'generated', not '" + kind + "'");
     }
+    JsonNode generatedFlag = analysis.path("includeGeneratedRoot");
+    if (!generatedFlag.isMissingNode() && !generatedFlag.isBoolean()) {
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": includeGeneratedRoot must be a boolean, got " + generatedFlag.getNodeType());
+    }
+    JsonNode scope = analysis.path("scope");
+    if (!scope.isMissingNode()
+        && !Set.of("PRODUCTION", "TEST").contains(scope.asText())) {
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": scope must be PRODUCTION or TEST, got '" + scope.asText() + "'");
+    }
     if (facts.isEmpty() && absent.isEmpty()) {
       throw new IllegalStateException("sidecar asserts nothing (expectedFacts and"
           + " expectedAbsent are both empty — a mistyped key would otherwise pass"
