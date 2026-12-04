@@ -141,11 +141,12 @@ fact is emitted only when BOTH gates hold:
 - The call-site matcher regex shape (round-2 finding 11; the boundary
   cells have this as their target): searched on the offset-preserving
   literal/comment-masked source, the qualified arm is
-  `org\.quartz\.JobBuilder\s*\.\s*newJob\s*\(` and the simple arm is
-  `JobBuilder\s*\.\s*newJob\s*\(` where the character preceding
-  `JobBuilder` is neither a word character nor a dot (rejects the
-  `MyJobBuilder.newJob(` suffix overlap and the user-qualified
-  `demo.JobBuilder.newJob(` tail; pinned Z23c) and the file carries the
+  `(?<![\w$.])org\.quartz\.JobBuilder\s*\.\s*newJob\s*\(` and the simple
+  arm is `(?<![\w$.])JobBuilder\s*\.\s*newJob\s*\(` — the left guard
+  rejects word characters, dots, AND `$` (a legal Java identifier part —
+  `My$JobBuilder.newJob(` and the user-package tail
+  `xorg.quartz.JobBuilder.newJob(` both decline; round-3 finding 5) —
+  and the simple arm additionally requires the file to carry the
   canonical explicit `import org.quartz.JobBuilder;`. Whitespace around
   the dot and before the paren is tolerated (legal Java — `JobBuilder
   . newJob ( X.class )` emits). The first-argument shape is
@@ -158,10 +159,19 @@ fact is emitted only when BOTH gates hold:
 **Emission** (POSSIBLE ceiling, registration-observed):
 - Fact: `framework_entrypoint`, callee `T#execute` / `T#executeInternal`,
   mechanism `QuartzJob` / `QuartzJobBean`, kind `quartz_job`, rule
-  `spring-quartz-job`, caller `Quartz scheduler (Spring SchedulerFactoryBean)`,
-  evidence kind `registrar_call_site` (new), symbols = the exact
-  `JobBuilder.newJob(X.class)` source spellings (all occurrences), evidence
-  path/line anchored on the entry method declaration.
+  `spring-quartz-job`, caller `Quartz scheduler (Spring SchedulerFactoryBean)`.
+- TWO evidences (round-3 finding 7 — the registrar's file and the job's
+  file are different files by construction in Z24/Z27/Z32, so one
+  evidence cannot be anchored correctly on both): (1)
+  `registrar_call_site` (new kind) — path/line of the @Bean registrar
+  method's FILE at the `newJob` occurrence, symbols = the exact
+  `JobBuilder.newJob(X.class)` source spellings (all occurrences), and
+  the fact attributes (mechanism/kind/registrationMetadata/
+  registrationMetadataObserved) ride on THIS evidence; (2)
+  `job_entry_method` (new kind) — path/line anchored on the entry method
+  declaration in the JOB's file, symbols = the entry member spelling
+  (`T#execute` / `T#executeInternal`). `SemanticCallFacts.Fact.framework`
+  already takes a list of evidences (the listener emission passes one).
 - Certainty ladder: new metadata family `spring-quartz-job-registrations`
   (own family — the r2a E15 lesson: never gate on an unrelated family).
   Family observed ⇒ POSSIBLE; not observed ⇒ UNRESOLVED (fact retained,
@@ -208,7 +218,15 @@ fact is emitted only when BOTH gates hold:
   FrameworkEntrypointScanning under the PMD GodClass ceiling) — entry-gate
   and registrar-shape extraction, returning a list of
   `FrameworkEntrypointMethod` (kind `quartz_job`) built from the job's own
-  file/method plus the registrar occurrence symbols.
+  file/method plus the registrar occurrence symbols. The
+  static-member-evidence predicate is RE-EXPRESSED here as a
+  package-private helper (the `hasStaticMemberEvidence` treatment —
+  static modifier, record kind, immediately-enclosing interface — is
+  private to FrameworkEntrypointScanning with a TypeInfo signature;
+  duplicating the three-arm check is behavior-identical and keeps
+  FrameworkEntrypointScanning untouched, round-3 finding 10. The record
+  arm is unreachable under the class-only entry gate and is kept for
+  parity with the Arc shape helper).
 - `SourceMetadataScanner.java` — one delegating wrapper
   `quartzJobEntrypoints(framework)` (mirror of `messageListenerMethods`).
 - `BoundedFrameworkModelEntrypointFacts.java` — `quartzFacts` emission
@@ -234,7 +252,11 @@ Matrix dimensions: entry arm × canonical resolution (job side, registrar
 receiver, seam return type) × registration gate × declaration shape ×
 ladder. New cells use the **Z prefix** (the Q prefix is taken by the
 Quarkus cells at FrameworkEntrypointFactsTest:302-595); zero edits to
-existing cells:
+existing cells. Assertion standard (round-3 finding 4): every EMITTING
+cell asserts the full fact shape — callee, mechanism, kind, rule, caller,
+certainty POSSIBLE, and registrationMetadataObserved=true — never
+presence-only; every decline cell asserts the absence of any
+`quartz_job`-kind fact (not just of one id).
 
 Entry gate:
 - Z1 arm A positive: explicit `import org.quartz.Job;`, `implements Job` +
@@ -269,9 +291,14 @@ Entry gate:
   fact for the subclass; the base declares it but has no registrar ⇒ no
   fact for the base either (residual pin).
 - Z15 enum job (`enum X implements Job`) + registrar ⇒ no fact.
-- Z16 job-side on-demand import: `import org.quartz.*;` + `implements
-  Job` + registrar ⇒ no fact (on-demand never canonical for a library
-  type — mirror of the annotation convention).
+- Z16 job-side on-demand import (TWO fixtures, one @Test method —
+  round-3 finding 6): (a) `import org.quartz.*;` + `implements Job` +
+  registrar ⇒ no fact (on-demand never canonical for a library type —
+  mirror of the annotation convention); (b) MIXED: explicit
+  `import org.quartz.Job;` (parent canonical) with the
+  `JobExecutionContext` parameter type available only through
+  `import org.quartz.*;` ⇒ no fact (the parameter-shape gate declines —
+  its own open cell, now closed).
 - Z30 non-static member class job (`public class Outer { public class
   InnerJob implements Job ... }`) + registrar ⇒ no fact (the synthetic
   enclosing-instance constructor makes Quartz instantiation impossible —
@@ -316,12 +343,16 @@ Registration gate:
   the same component (OtherJob implements Job) ⇒ exactly one fact, for
   `MyJob` only — pins that the search is method-body-bounded, not
   file-bounded (round-1 review, finding 2).
-- Z23c receiver-boundary probes (round-2 finding 11; one @Test method,
-  four fixtures): user-qualified receiver `demo.JobBuilder.newJob(X.class)`
-  with NO import ⇒ no fact; suffix-overlap receiver `MyJobBuilder.newJob(
-  X.class)` with canonical JobBuilder import ⇒ no fact; whitespace
-  receiver `JobBuilder . newJob ( X.class )` with canonical import ⇒
-  emits; `JobBuilder .newJob("x")` string argument ⇒ no fact.
+- Z23c receiver-boundary probes (round-2 finding 11 + round-3 finding 5;
+  one @Test method, six fixtures): user-qualified receiver
+  `demo.JobBuilder.newJob(X.class)` with NO import ⇒ no fact;
+  suffix-overlap receiver `MyJobBuilder.newJob(X.class)` with canonical
+  JobBuilder import ⇒ no fact; `$`-overlap receiver
+  `My$JobBuilder.newJob(X.class)` with canonical import ⇒ no fact;
+  user-package qualified receiver `xorg.quartz.JobBuilder.newJob(
+  X.class)` ⇒ no fact; whitespace receiver `JobBuilder . newJob (
+  X.class )` with canonical import ⇒ emits; `JobBuilder .newJob("x")`
+  string argument ⇒ no fact.
 - Z24 cross-file resolution: registrar in `Config.java`, job in
   `MyJob.java` — same-package simple spelling AND import-qualified
   spelling variants ⇒ emits.
@@ -348,10 +379,11 @@ actual count at EVIDENCE; the count assertion is the gate).
 ## 5. TDD methodology
 
 - RED_94Q: all Z-cells committed against unchanged production code.
-  Expected red: positives Z1/Z1b/Z3/Z3b/Z10/Z13/Z22/Z23(whitespace
-  variant)/Z24/Z25/Z27/Z30b/Z32 (no quartz mechanism exists) and Z28 (no
-  fact at all today, so the UNRESOLVED retention fails). Decline cells
-  (Z2/Z4/Z5/...) pass as regression pins.
+  Expected red: every emitting cell (Z1/Z1b/Z3/Z3b/Z10/Z13/Z19b/Z22/
+  Z23(whitespace variant)/Z24/Z25/Z27/Z30b/Z32/Z23c(whitespace fixture)
+  — no quartz mechanism exists) and Z28 (no fact at all today, so the
+  UNRESOLVED retention fails). Decline cells (Z2/Z4/Z5/...) pass as
+  regression pins.
 - GREEN_94Q: minimal change — the scanning class, scanner wrapper,
   emission wiring, floor raise.
 - REFACTOR_94Q: only if PMD forces placement changes; behavior identical,
@@ -361,32 +393,46 @@ actual count at EVIDENCE; the count assertion is the gate).
   receipts, each executed red under exactly its own mutation, with the
   mutation boundary stated precisely:
   - m1 remove the entry gate (the Job/QuartzJobBean parent check,
-    everything else unchanged) ⇒ Z5/Z6/Z7/Z12/Z16 red.
+    everything else unchanged) ⇒ Z5/Z6/Z7/Z12/Z16 red, and Z33 red (its
+    fixture is a concrete class with an own correctly-shaped
+    `executeInternal` plus a registrar — with the parent check gone it
+    emits; round-3 finding 2).
   - m2 remove the registrar requirement (entry gate alone emits) ⇒ Z2/Z4
-    red.
+    red AND every registrar-gate decline cell whose fixture carries a
+    canonical job type: Z14 (base), Z17, Z18, Z19, Z19c, Z20, Z21, Z23's
+    no-fact probes, Z23b (OtherJob also emits), Z23c's no-fact fixtures
+    (round-3 finding 1 — the same blast-set defect class round 2
+    corrected on m8).
   - m3 remove ONLY the @Bean + JobDetail-return requirement (the
     springComponent check on the declaring type and the method-body
-    containment STAY) ⇒ Z18/Z19/Z19c red; Z17 stays green (the component
-    check still declines it).
+    containment STAY) ⇒ Z18/Z19/Z19c red, and Z23b red (the decoy sits
+    in a plain method of the same component, which then qualifies;
+    round-3 finding 3); Z17 stays green (the component check still
+    declines it).
   - m4 drop canonical receiver resolution (any `newJob` receiver counts) ⇒
     Z20/Z21 red.
   - m9 drop canonical JOB-PARENT resolution (name-only parent match) ⇒
     Z5/Z16 red (and Z6 — one receipt, its own cells).
-  - m5 drop the concrete-class shape gate ⇒ Z8/Z9/Z15 red.
+  - m5 drop the kind and abstract filters (the local and
+    static-member-evidence filters STAY — round-3 finding 9) ⇒ Z8/Z9/Z15
+    red.
   - m6 arm-selection swap (execute ↔ executeInternal) ⇒ Z1/Z3/Z13 red.
   - m7 remove the metadata-family gate (always POSSIBLE) ⇒ Z28 red.
   - m8 collapse the family id onto `spring-listener-annotations` ⇒
-    Z28 red AND every positive cell red (Z1/Z1b/Z3/Z3b/Z10/Z13/Z22/Z24/
-    Z25/Z27/Z30b/Z32 — their fixtures declare only the quartz family, so
-    the collapsed gate sees the listener family unobserved and every
-    fact abstains to UNRESOLVED; the r2a lesson restated with the true
-    blast set, round-2 finding 2). Z29 stays green (shapes drive
-    emission, the family gates certainty).
+    Z28 red AND every emitting cell red (Z1/Z1b/Z3/Z3b/Z10/Z13/Z19b/Z22/
+    Z23(whitespace)/Z24/Z25/Z27/Z30b/Z32/Z23c(whitespace fixture) —
+    every emitting cell asserts certainty POSSIBLE and
+    registrationMetadataObserved=true, not presence-only (round-3
+    finding 4); their fixtures declare only the quartz family, so the
+    collapsed gate sees the listener family unobserved and every fact
+    abstains to UNRESOLVED; the r2a lesson restated with the true blast
+    set, round-2 finding 2). Z29 stays green (shapes drive emission, the
+    family gates certainty).
   - m10 drop the local-class filter ⇒ Z11 red (round-2 finding 6).
   - m11 accept inherited entry methods (drop the declaring-type
     equality) ⇒ Z14 red.
   - m12 search the whole file instead of the @Bean method body ⇒ Z23b
-    red (and Z23's decoy half).
+    red.
   - m13 drop the parameter-shape check (name-only match) ⇒ Z31 red
     (the bogus `execute(String)` overload emits).
 
@@ -432,14 +478,29 @@ actual count at EVIDENCE; the count assertion is the gate).
 
 0.90 — all library facts artifact-verified (§0), all scanner primitives
 exist with precedent callers (verified against the code by the round-2
-reviewer), the emission surface is a small extension of a proven
-pattern, and two adversarial review rounds (10 + 11 findings, 1 MAJOR
-each) are fully addressed above. Residual risk is PMD placement pressure
-on BoundedFrameworkModelEntrypointFacts and implementation-review
-findings on the registrar matcher boundaries.
+and round-3 reviewers), the emission surface is a small extension of a
+proven pattern, and three adversarial review rounds (10 + 11 + 10
+findings, 1 MAJOR each) are fully addressed above. Residual risk is PMD
+placement pressure on BoundedFrameworkModelEntrypointFacts and
+implementation-review findings on the registrar matcher boundaries.
 
 ## 9. Review record
 
+- Round 3 (full adversarial plan review, fresh subagent): 10 findings
+  (1 MAJOR, 6 MINOR, 3 NIT), all addressed in this revision — (1) MAJOR
+  m2 blast set restated (every job-carrying decline cell); (2) Z33 added
+  to m1; (3) Z23b added to m3; (4) per-cell assertion standard stated
+  (emitting cells assert certainty, not presence-only), RED list and m8
+  extended with Z19b/Z23/Z23c; (5) `(?<![\w$.])` left guard on both
+  receiver arms + two new Z23c fixtures (`My$JobBuilder`, `xorg.quartz`);
+  (6) Z16 mixed on-demand parameter cell; (7) two-evidence emission
+  (`registrar_call_site` on the registrar file + `job_entry_method` on
+  the job file); (8) m12 parenthetical struck; (9) m5 boundary
+  restated (kind+abstract only); (10) static-member-evidence predicate
+  re-expression sanctioned in §3. The reviewer verified the round-2
+  amendment claims hold (parameter parsing, masking, dialect mismatch,
+  addClassParents arm order, duplicate-id throw) and stated the plan is
+  ready after these fixes.
 - Round 2 (full adversarial plan review, fresh subagent): 11 findings
   (1 MAJOR, 7 MINOR, 3 NIT), all addressed in this revision — (1) MAJOR
   non-static nested job fabrication: static-member-evidence gate + Z30/
@@ -456,9 +517,9 @@ findings on the registrar matcher boundaries.
   Z25 writability, zero-churn on attribute keys, duplicate-id THROW.
 - Round 1 (full adversarial plan review): 10 findings — Z-prefix rename
   (Quarkus Q-cells collide), body-containment primitive pinned + Z23b
-  co-location cell, m3/m8 receipt boundaries corrected (m8 reddens Z28
-  only), job-side/seam-side canonical-resolution cells added (Z1b/Z16/
-  Z19b/Z19c), static-import and on-demand-return residuals, attribute
+  co-location cell, m3/m8 receipt boundaries corrected, job-side/
+  seam-side canonical-resolution cells added (Z1b/Z16/Z19b/Z19c),
+  static-import and on-demand-return residuals, attribute
   ladder-tracking, framework guard location pinned, own-declaration
   method-match pinned, multi-registrar merge responsibility pinned, floor
-  recomputed (31 cells → 1224). All addressed in this revision.
+  recomputed. All addressed in that revision.
