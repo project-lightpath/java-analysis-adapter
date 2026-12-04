@@ -44,17 +44,34 @@ already covered), `@S3EventNotification` (a payload type, not an annotation).
 
 ## Test evidence
 
-- 33 new cells (E1–E22b incl. E17c/E21b; E6 intentionally unused — reserved
-  for the falsified @SnsListener). RED_94: 17 failed against unchanged
-  production code (new-mechanism positives); decline cells and container
-  parity cells (E12/E13) passed as regression pins.
+- 38 new cells (E1–E24: E1–E22b incl. E17c/E21b, E6 intentionally unused —
+  reserved for the falsified @SnsListener; round-3 review cells E17d/E17e/
+  E17f/E23/E24). RED_94: 17 failed against unchanged production code
+  (new-mechanism positives); decline cells and container parity cells
+  (E12/E13) passed as regression pins. REVIEW_94 round 3: E23/E24 (the
+  interface fabrication) failed red-first before the kind gate landed;
+  E17d/E17e/E17f passed as pins. The E1b fixture was corrected during
+  GREEN (missing @Component — class-level @RabbitListener alone does not
+  register a Spring bean, so the RED failure ran through the pre-existing
+  bean gate, not the new co-annotation gate); receipt r9 (gate removal
+  reddens E1c while E1b stays green) is the post-hoc RED-equivalent proof
+  the cell exercises the gate.
 - GREEN_94: 76/76 FrameworkEntrypointFactsTest.
 - Mutation receipts r1–r9 (plus r2 split into both collapse directions):
   each killed exactly its own cells — r1 E2+E4; r2a E15, r2b E15b; r3
   E14+E18; r4 E7; r5 E10+E11; r6 E12; r7 E17 (E14 green); r8 E21+E22
   (Q6 green); r9 E1c (E1b green).
-- Gates: `make adapter-test` 1168 executions (floor raised 1135→1168,
-  +33, zero failures); `make java-lint` zero findings under the pinned
+- Round-3 adversarial implementation review: 5 findings (2 MAJOR), all
+  addressed — interface-declared @ConsumeEvent/@Scheduled now decline
+  (isConcreteType kind gate in both declaration-shape gates; E23/E24),
+  documented declines pinned (E17d inner-member, E17e annotation-argument
+  "static" boundary both directions, E17f multi-level static nesting),
+  E17b/E22b made non-vacuous, E8 mechanism assertion added. The kind gate
+  rewrite also fixed a latent misclassification: the file.typeName() fast
+  path treated a secondary top-level class in a multi-class file as
+  nested (requiring static); nesting is now detected positionally.
+- Gates: `make adapter-test` 1173 executions (floor raised 1135→1173,
+  +38, zero failures); `make java-lint` zero findings under the pinned
   Temurin 17.0.21.1 (one PMD-forced refactor: main-method scanning
   extracted to FrameworkMainMethodScanning, behavior identical, and
   listenerCaller switch → map; commit 36a9fd6).
@@ -77,6 +94,12 @@ JEP 512 and company — re-evaluate only when the blocking condition changes.
 
 ## Residuals (documented over-approximations and gaps)
 
+- Interfaces (and source-level @interface declarations, which parse with
+  kind "interface") are declined by both declaration-shape gates — Arc
+  never registers them as bean classes and the auto-add-scope build steps
+  target classes. The Quarkus raw-index static arm plausibly collects
+  static @Scheduled interface methods; abstention is the safe direction
+  (pinned E24, Quarkus 3.40.1 note).
 - Non-static member classes with @ConsumeEvent are declined (Arc rejects
   them as bean classes — emitting would fabricate). The pre-existing
   @Observes cdiBeanDeclared gate has the same non-static-member shape

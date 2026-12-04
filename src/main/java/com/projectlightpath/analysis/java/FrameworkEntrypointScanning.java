@@ -278,10 +278,8 @@ final class FrameworkEntrypointScanning {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String declaringType) {
-    if (file.typeName().equals(declaringType)) {
-      return true;
-    }
     return scanner.typeDeclaration(file, declaringType)
+        .filter(FrameworkEntrypointScanning::isConcreteType)
         .filter(type -> !scanner.isLocalType(file, type))
         .isPresent();
   }
@@ -291,14 +289,32 @@ final class FrameworkEntrypointScanning {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String declaringType) {
-    if (file.typeName().equals(declaringType)) {
-      return true;
-    }
     return scanner.typeDeclaration(file, declaringType)
+        .filter(FrameworkEntrypointScanning::isConcreteType)
         .filter(type -> !scanner.isLocalType(file, type))
-        .filter(type -> SourceMetadataScanner.hasModifier(
-            scanner.typeAnnotationBlock(file, type.start()), "static"))
+        .filter(type -> !isNestedDeclaration(file, type)
+            || SourceMetadataScanner.hasModifier(
+                scanner.typeAnnotationBlock(file, type.start()), "static"))
         .isPresent();
+  }
+
+  /**
+   * Concrete (non-interface) type kind. Arc never registers interfaces as
+   * bean classes, and VertxProcessor/SchedulerProcessor auto-add-scope
+   * targets classes — an interface-declared annotation method must not
+   * fabricate a root. A source-level {@code @interface} parses with kind
+   * "interface" here and declines the same way.
+   */
+  private static boolean isConcreteType(SourceMetadataScannerState.TypeInfo type) {
+    return !"interface".equals(type.kind());
+  }
+
+  /** True when the declaration sits inside another type's body. */
+  private static boolean isNestedDeclaration(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type) {
+    return SourceMetadataScanner.typeDeclarations(file).stream()
+        .anyMatch(outer -> outer.start() < type.start() && type.start() < outer.end());
   }
 
   /** Bean registration evidence for the declaring type, per framework. */
