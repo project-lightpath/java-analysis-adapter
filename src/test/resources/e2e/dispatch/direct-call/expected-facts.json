@@ -1,0 +1,24 @@
+{
+  "scenarioId": "dispatch/direct-call",
+  "matrixProvenance": {
+    "caseId": "direct-call",
+    "expectedRelationship": "definite"
+  },
+  "analysisContext": { "kind": "plain" },
+  "expectedFacts": [
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.App#run",
+      "callee": "demo.Worker#work",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}

@@ -1,5 +1,8 @@
 {
   "scenarioId": "service-loader/static-import-owner",
+  "analysisContext": {
+    "kind": "service-loader"
+  },
   "matrixProvenance": {
     "caseId": "service-loader",
     "expectedRelationship": "possible_or_unresolved",
@@ -12,7 +15,9 @@
       "certainty": "DEFINITE",
       "status": "EMITTED",
       "evidence": [
-        { "kind": "service_loader_descriptor" },
+        {
+          "kind": "service_loader_descriptor"
+        },
         {
           "kind": "service_loader_resolution",
           "attributes": {

@@ -80,6 +80,29 @@ final class E2eFixtureSupport {
   }
 
   /**
+   * Builds the minimal plain e2e {@link AnalysisContext}: production scope,
+   * no framework metadata. Scenario kinds that need metadata (service-loader)
+   * use {@link #serviceLoaderContext}.
+   */
+  static AnalysisContext plainContext(String scenarioId, Path fixtureRoot, Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
    * Builds the ServiceLoader e2e {@link AnalysisContext} for a prepared
    * fixture root (copied, compiled), matching the context the lane has
    * always used.

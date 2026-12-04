@@ -1,5 +1,8 @@
 {
   "scenarioId": "service-loader/shadowed-same-package",
+  "analysisContext": {
+    "kind": "service-loader"
+  },
   "matrixProvenance": {
     "caseId": "service-loader",
     "expectedRelationship": "possible_or_unresolved",
@@ -13,6 +16,8 @@
     }
   ],
   "expectedAbsent": [
-    { "relationshipType": "service_loader" }
+    {
+      "relationshipType": "service_loader"
+    }
   ]
 }

@@ -34,13 +34,15 @@ final class E2eScenarioSidecar {
   private static final ObjectMapper JSON = new ObjectMapper();
 
   private final String scenarioId;
+  private final String contextKind;
   private final JsonNode provenance;
   private final List<ExpectedFact> expectedFacts;
   private final List<ExpectedAbsent> expectedAbsent;
 
-  private E2eScenarioSidecar(String scenarioId, JsonNode provenance,
+  private E2eScenarioSidecar(String scenarioId, String contextKind, JsonNode provenance,
       List<ExpectedFact> expectedFacts, List<ExpectedAbsent> expectedAbsent) {
     this.scenarioId = scenarioId;
+    this.contextKind = contextKind;
     this.provenance = provenance;
     this.expectedFacts = expectedFacts;
     this.expectedAbsent = expectedAbsent;
@@ -59,7 +61,17 @@ final class E2eScenarioSidecar {
     }
     return new E2eScenarioSidecar(
         root.path("scenarioId").asText(scenarioDirectory.getFileName().toString()),
+        root.path("analysisContext").path("kind").asText("plain"),
         root.path("matrixProvenance"), facts, absent);
+  }
+
+  /**
+   * The context kind this scenario's {@link AnalysisContext} is built from:
+   * {@code service-loader} adds the services framework metadata; {@code
+   * plain} (the default) builds the minimal production-scope context.
+   */
+  String contextKind() {
+    return contextKind;
   }
 
   /** Asserts the emitted facts satisfy every pinned expectation. */

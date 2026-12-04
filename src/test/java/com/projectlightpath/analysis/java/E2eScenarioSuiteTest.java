@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
+
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.TestFactory;
@@ -36,8 +37,12 @@ class E2eScenarioSuiteTest {
   /**
    * Temporary method-to-fixture map for the count-neutral migration
    * (PLAN-153 step 1): one dynamic test per legacy @Test method, replacing
-   * the four methods of ServiceLoaderEndToEndTest one-for-one. Dropped in
-   * the first new-scenario commit.
+   * the methods of ServiceLoaderEndToEndTest one-for-one. The
+   * defaultResolverModeUsesJavac duplicate (static-import-owner listed
+   * twice) was dropped with the first new-scenario commit (step 4): no
+   * production code reads flpath.java.resolver (#152), so there is no
+   * resolver mode to assert and every scenario's facts already resolve
+   * through the compiler-bound path.
    */
   private static final List<LegacyServiceLoaderMethod> LEGACY_SERVICE_LOADER_METHODS =
       List.of(
@@ -45,8 +50,6 @@ class E2eScenarioSuiteTest {
               "emitsTheProviderCallbackForAValidWildcardImport", "valid-wildcard"),
           new LegacyServiceLoaderMethod(
               "resolvesTheOwnerOfAStaticOnDemandImport", "static-import-owner"),
-          new LegacyServiceLoaderMethod(
-              "defaultResolverModeUsesJavac", "static-import-owner"),
           new LegacyServiceLoaderMethod(
               "doesNotAttributeASamePackageLookalike", "shadowed-same-package"));
 
@@ -63,6 +66,25 @@ class E2eScenarioSuiteTest {
           "service-loader/" + legacy.fixture() + "[" + legacy.legacyMethod() + "]",
           () -> runScenario("service-loader", legacy.fixture())));
     }
+    // Directory-keyed discovery for every group beyond the migrated
+    // service-loader group (which is still registered through the legacy
+    // method map for count neutrality; PLAN-153 step 4 drops the duplicate).
+    try (Stream<Path> groups = Files.list(e2eRoot)) {
+      for (Path group : groups.filter(Files::isDirectory).sorted().toList()) {
+        if (group.getFileName().toString().equals("service-loader")) {
+          continue;
+        }
+        try (Stream<Path> scenarios = Files.list(group)) {
+          for (Path scenario : scenarios.filter(Files::isDirectory)
+              .sorted(Comparator.comparing(Path::getFileName)).toList()) {
+            String groupName = group.getFileName().toString();
+            String scenarioName = scenario.getFileName().toString();
+            tests.add(DynamicTest.dynamicTest(groupName + "/" + scenarioName,
+                () -> runScenario(groupName, scenarioName)));
+          }
+        }
+      }
+    }
     tests.add(DynamicTest.dynamicTest("e2e/orphan-check",
         () -> assertNoOrphanScenarios(e2eRoot)));
     return tests.stream();
@@ -78,8 +100,10 @@ class E2eScenarioSuiteTest {
     Path classes = cache.compiledClasses(sourceRoot, List.of("--release", "17"));
     E2eScenarioSidecar sidecar =
         E2eScenarioSidecar.load(e2eScenarioDirectory(group, scenario));
-    AnalysisContext context =
-        E2eFixtureSupport.serviceLoaderContext(group + "-" + scenario, fixtureRoot, classes);
+    String scenarioId = group + "-" + scenario;
+    AnalysisContext context = "service-loader".equals(sidecar.contextKind())
+        ? E2eFixtureSupport.serviceLoaderContext(scenarioId, fixtureRoot, classes)
+        : E2eFixtureSupport.plainContext(scenarioId, fixtureRoot, classes);
     sidecar.assertMatches(new JavaAnalysisAdapter().analyze(context));
   }
 
