@@ -215,6 +215,18 @@ Gates after the CodeRabbit fixes: `make adapter-test` 1236/1236
 existing @Test methods), `make java-lint` PASS,
 `make adapter-coverage` 86.66% (floor 85.0).
 
+## Post-merge floor note (#157 e2e suite merged mid-PR)
+
+PR #157 (the #153 e2e scenario suite) merged to main after this
+branch's EVIDENCE: its 31 new tests raised main's floor 1193→1224, and
+the merge commit on this branch raised the combined floor to
+**1267** (1224 + this PR's 43 cells; the CodeRabbit round-2 review
+flagged the 1267 gate as failing against the stale 1236 expectation —
+a false positive, receipts on the thread: the local run prints
+`total=1267 (recorded baseline 1267)` and CI's Adapter-tests check is
+green at 1267). RESOLUTION-94's pointer entry and this record now
+state the final floor.
+
 ## Residuals (documented declines — safe direction)
 
 - `import static org.quartz.JobBuilder.newJob;` + bare `newJob(X.class)`

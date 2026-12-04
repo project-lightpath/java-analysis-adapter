@@ -140,8 +140,9 @@ already covered), `@S3EventNotification` (a payload type, not an annotation).
 2. Quartz: **DELIVERED** — the registration model landed on branch
    `issue-94-registration-models` (issue #158): the bounded
    `JobBuilder.newJob(X.class)` @Bean-JobDetail registrar seam with the
-   two-gate entry/registrar model, 41 equivalence cells, 13 mutation
-   receipts, floor 1193→1234. Full record:
+   two-gate entry/registrar model, 43 equivalence cells, 13 mutation
+   receipts, floor 1193→1236 on the branch (1267 after the #157 e2e
+   merge). Full record:
    `docs/resolutions/RESOLUTION-158.md` (plan:
    `docs/plans/PLAN-94-quartz.md`).
 3. Programmatic registration (KafkaListenerEndpointRegistrar,
