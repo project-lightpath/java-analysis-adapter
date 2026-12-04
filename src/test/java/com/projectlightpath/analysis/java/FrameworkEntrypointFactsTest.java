@@ -1088,6 +1088,1497 @@ final class FrameworkEntrypointFactsTest {
   // Helpers
   // ------------------------------------------------------------------
 
+
+  // === CodeRabbit PR-151 review cells (round 7) ===
+
+  private static final List<AnalysisContext.FrameworkMetadata> BOTH_QUARKUS_LISTENER_METADATA = List.of(
+      metadata("quarkus-cdi-observer-annotations"),
+      metadata("quarkus-consume-event-annotations"));
+
+  /** E38: unscoped class, @ConsumeEvent + @Observes ⇒ auto-add-scope is bean evidence for BOTH roots. */
+  @Test
+  void e38ConsumeEventAutoAddScopePromotesObserverToo() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/DualUnscoped.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class DualUnscoped {
+          @ConsumeEvent("orders")
+          public void onConsume(String message) { }
+          public void onObserve(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, BOTH_QUARKUS_LISTENER_METADATA);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.DualUnscoped#onConsume").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.DualUnscoped#onObserve").certainty(),
+        "auto-add-scope promotes the whole class: the observer is a real root");
+  }
+
+  /** E38b: abstract class, same dual shape ⇒ zero facts (Arc rejects abstract; the auto-add evidence is shape-gated). */
+  @Test
+  void e38bAutoAddScopeEvidenceShapeGatedAbstractDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/DualAbstract.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        public abstract class DualAbstract {
+          @ConsumeEvent("orders")
+          public void onConsume(String message) { }
+          public void onObserve(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, BOTH_QUARKUS_LISTENER_METADATA);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("DualAbstract"))
+        .toList().isEmpty(),
+        "the transformer adds the scope unconditionally but Arc rejects abstract classes; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** E38c: enum / local / non-static-inner dual shapes ⇒ zero facts (shape gate holds on all Arc-rejected shapes). */
+  @Test
+  void e38cAutoAddScopeEvidenceShapeGatedOtherShapesDecline() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/DualEnum.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        public enum DualEnum {
+          SINGLETON;
+          @ConsumeEvent("orders")
+          public void onConsume(String message) { }
+          public void onObserve(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/DualInner.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class DualInner {
+          public class Inner {
+            @ConsumeEvent("orders")
+            public void onConsume(String message) { }
+            public void onObserve(@Observes String event) { }
+          }
+        }
+        """);
+    write(root, "demo/DualLocal.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class DualLocal {
+          public void run() {
+            class Local {
+              @ConsumeEvent("orders")
+              public void onConsume(String message) { }
+              public void onObserve(@Observes String event) { }
+            }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, BOTH_QUARKUS_LISTENER_METADATA);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("DualEnum") || f.callee().contains("Inner")
+            || f.callee().contains("Local"))
+        .toList().isEmpty(),
+        "enum/inner/local shapes are Arc-rejected; facts: " + facts.frameworkFacts());
+  }
+
+  /** E38d: interface-nested class, dual shape ⇒ two facts (JLS 9.5 implicit static). */
+  @Test
+  void e38dAutoAddScopeEvidenceInterfaceNestedEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/DualHolder.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        public interface DualHolder {
+          class Inner {
+            @ConsumeEvent("orders")
+            public void onConsume(String message) { }
+            public void onObserve(@Observes String event) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, BOTH_QUARKUS_LISTENER_METADATA);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.DualHolder$Inner#onConsume").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.DualHolder$Inner#onObserve").certainty());
+  }
+
+  /**
+   * E38e: metadata-family interaction — bean-ness is a build fact, caller metadata is not:
+   * with only observer metadata the Observes root is POSSIBLE and the ConsumeEvent fact
+   * UNRESOLVED; the mirror holds with only consume-event metadata.
+   */
+  @Test
+  void e38eAutoAddScopeEvidenceIsIndependentOfCallerMetadata() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/DualUnscoped.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class DualUnscoped {
+          @ConsumeEvent("orders")
+          public void onConsume(String message) { }
+          public void onObserve(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts observerOnly = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-observer-annotations")));
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(observerOnly, "demo.DualUnscoped#onObserve").certainty(),
+        "bean-ness from auto-add-scope does not depend on the observer family being declared");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED,
+        entrypoint(observerOnly, "demo.DualUnscoped#onConsume").certainty(),
+        "the consume-event family is not observed");
+
+    SemanticCallFacts consumeOnly = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-consume-event-annotations")));
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(consumeOnly, "demo.DualUnscoped#onConsume").certainty());
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED,
+        entrypoint(consumeOnly, "demo.DualUnscoped#onObserve").certainty());
+  }
+
+  /** E39: SqsListener via the 2.3/2.4-era FQN (io.awspring.cloud.messaging) ⇒ POSSIBLE. */
+  @Test
+  void e39SqsListenerMiddleEraFqnEmits() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/SqsHandler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import io.awspring.cloud.messaging.listener.annotation.SqsListener;
+        @Component
+        public class SqsHandler {
+          @SqsListener("orders")
+          public void onSqs(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.SqsHandler#onSqs");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("SqsListener", fact.evidence().get(0).attributes().get("mechanism"));
+  }
+
+  /** E40: Notification*Mapping family via the 2.3/2.4-era FQNs on a @Controller ⇒ POSSIBLE. */
+  @Test
+  void e40NotificationMappingMiddleEraFqnsEmits() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/SnsController.java", """
+        package demo;
+        import org.springframework.stereotype.Controller;
+        import io.awspring.cloud.messaging.endpoint.annotation.NotificationMessageMapping;
+        import io.awspring.cloud.messaging.endpoint.annotation.NotificationSubscriptionMapping;
+        import io.awspring.cloud.messaging.endpoint.annotation.NotificationUnsubscribeConfirmationMapping;
+        @Controller
+        public class SnsController {
+          @NotificationMessageMapping
+          public void onMessage(String message) { }
+          @NotificationSubscriptionMapping
+          public void onSubscribe() { }
+          @NotificationUnsubscribeConfirmationMapping
+          public void onUnsubscribe() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.SnsController#onMessage").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.SnsController#onSubscribe").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.SnsController#onUnsubscribe").certainty());
+  }
+
+  // === CodeRabbit PR-151 review cells (round 6) ===
+
+  /** E31: @ConsumeEvent on a class nested in an interface ⇒ POSSIBLE (JLS 9.5 implicit static). */
+  @Test
+  void e31ConsumeEventInInterfaceNestedClassEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/Holder.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public interface Holder {
+          class Consumer {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(entrypoints(facts, "demo.Holder$Consumer#onEvent").size() == 1,
+        "member classes of interfaces are implicitly static (JLS 9.5); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** E32: @ConsumeEvent on an abstract class ⇒ no fact (Arc excludes abstract classes). */
+  @Test
+  void e32ConsumeEventOnAbstractClassDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/AbstractConsumer.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public abstract class AbstractConsumer {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("AbstractConsumer"))
+        .toList().isEmpty(),
+        "Arc excludes abstract classes from bean discovery; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** E33: instance @Scheduled in an interface-nested class ⇒ POSSIBLE (implicit static, auto-add-scope). */
+  @Test
+  void e33QuarkusScheduledInInterfaceNestedClassEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/HolderScheduled.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public interface HolderScheduled {
+          class Inner {
+            @Scheduled(every = "5s")
+            public void tick() { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertTrue(entrypoints(facts, "demo.HolderScheduled$Inner#tick").size() == 1,
+        "interface-nested classes are auto-add-scope eligible; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** E34: static @Scheduled on an abstract class ⇒ POSSIBLE (raw-index arm, no type filter). */
+  @Test
+  void e34QuarkusScheduledStaticOnAbstractClassEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/AbstractScheduled.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public abstract class AbstractScheduled {
+          @Scheduled(every = "5s")
+          public static void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertTrue(entrypoints(facts, "demo.AbstractScheduled#tick").size() == 1,
+        "static methods are raw-index collected regardless of declaring type; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** E35: @ConsumeEvent on a top-level enum ⇒ no fact (Arc excludes enums from bean candidates). */
+  @Test
+  void e35ConsumeEventOnEnumDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/EnumConsumer.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public enum EnumConsumer {
+          SINGLETON;
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("EnumConsumer"))
+        .toList().isEmpty(),
+        "Arc excludes enums from bean candidates; facts: " + facts.frameworkFacts());
+  }
+
+  /** E36: abstract METHOD in a concrete @ConsumeEvent class does not trip the abstract filter. */
+  @Test
+  void e36ConsumeEventOnConcreteClassWithAbstractMethodEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/ConcreteWithAbstractMethod.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class ConcreteWithAbstractMethod {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+          public abstract void otherHook();
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(entrypoints(facts, "demo.ConcreteWithAbstractMethod#onEvent").size() == 1,
+        "the abstract filter reads the type declaration prefix, not the body; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * E37: static @Scheduled in an inner member class and in a local class ⇒ POSSIBLE
+   * (JEP 395 allows static members there; the raw-index arm has no nesting filter).
+   */
+  @Test
+  void e37QuarkusScheduledStaticInInnerAndLocalClassesEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/StaticInInner.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public class StaticInInner {
+          public class Inner {
+            @Scheduled(every = "5s")
+            public static void innerTick() { }
+          }
+          public void run() {
+            class Local {
+              @Scheduled(every = "10s")
+              public static void localTick() { }
+            }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertTrue(entrypoints(facts, "demo.StaticInInner$Inner#innerTick").size() == 1,
+        "static members are legal in inner classes since JEP 395; facts: "
+            + facts.frameworkFacts());
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("localTick"))
+        .toList().size() == 1,
+        "static members are legal in local classes since JEP 395; facts: "
+            + facts.frameworkFacts());
+  }
+
+  // === REVIEW_94 round 5 cells ===
+
+  /**
+   * E30: @EventListener on a @Bean-registered interface ⇒ emits (r5 finding 1).
+   * Spring's listener post-processors select methods via MethodIntrospector,
+   * which traverses interfaces — the annotated interface method on a
+   * @Bean-registered bean is a real framework-invoked root.
+   */
+  @Test
+  void e30EventListenerOnBeanRegisteredInterfaceEmits() throws IOException {
+    Path root = springRoot("spring-events/src/main/java");
+    write(root, "demo/Contract.java", """
+        package demo;
+        import org.springframework.context.event.EventListener;
+        public interface Contract {
+          @EventListener
+          void onEvent(Object event);
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        @Configuration
+        public class Config {
+          @Bean
+          Contract contract() { return new ContractImpl(); }
+        }
+        """);
+    write(root, "demo/ContractImpl.java", """
+        package demo;
+        public class ContractImpl implements Contract {
+          @Override
+          public void onEvent(Object event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.Contract#onEvent").size() == 1,
+        "a @Bean-registered interface's annotated methods are real roots; facts: "
+            + facts.frameworkFacts());
+  }
+
+  // === REVIEW_94 round 4 cells ===
+
+  /** E25: @Observes on a bean-annotated interface ⇒ no fact (r4 finding 1, CDI arm). */
+  @Test
+  void e25ObservesOnBeanAnnotatedInterfaceDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-cdi/src/main/java");
+    write(root, "demo/ObserverContract.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public interface ObserverContract {
+          void onEvent(@Observes String event);
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("ObserverContract"))
+        .toList().isEmpty(),
+        "CDI never makes an interface a managed bean; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** E26: @EventListener on a @Component interface ⇒ no fact (r4 finding 1, Spring arm). */
+  @Test
+  void e26EventListenerOnComponentInterfaceDeclined() throws IOException {
+    Path root = springRoot("spring-events/src/main/java");
+    write(root, "demo/ListenerContract.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.context.event.EventListener;
+        @Component
+        public interface ListenerContract {
+          @EventListener
+          void onEvent(Object event);
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("ListenerContract"))
+        .toList().isEmpty(),
+        "Spring stereotypes on interfaces are never registered; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** E27: Quarkus @Scheduled in a non-static member class ⇒ no fact (r4 finding 2). */
+  @Test
+  void e27QuarkusScheduledInInnerMemberClassDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/InnerScheduled.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public class InnerScheduled {
+          public class Inner {
+            @Scheduled(every = "5s")
+            public void tick() { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("InnerScheduled"))
+        .toList().isEmpty(),
+        "Arc rejects non-static member classes; the auto-add arm cannot promote them; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /** E28: @ConsumeEvent on a SECOND top-level class in one file ⇒ emits (r4 finding 3 pin). */
+  @Test
+  void e28ConsumeEventOnSecondaryTopLevelClassEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/Primary.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class Primary { }
+        class Secondary {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(entrypoints(facts, "demo.Secondary#onEvent").size() == 1,
+        "a second top-level class must not be misclassified as nested; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * E29 (converted, CodeRabbit r6 fix B): a nested record is implicitly static
+   * (JLS 8.10) and Arc accepts it as a member bean class — a real consumer.
+   * The original decline was a false decline.
+   */
+  @Test
+  void e29ConsumeEventInNestedRecordEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/RecordNesting.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class RecordNesting {
+          public record InnerRecord(String id) {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(entrypoints(facts, "demo.RecordNesting$InnerRecord#onEvent").size() == 1,
+        "nested records are implicitly static Arc bean classes; facts: "
+            + facts.frameworkFacts());
+  }
+
+  // === RED_94: E-cells for issue #94 entrypoint mechanism extensions ===
+
+  /** E1: Spring messaging positives — StreamListener, ServiceActivator. */
+  @Test
+  void e1StreamListenerAndServiceActivatorOnBeans() throws IOException {
+    Path root = springRoot("spring-messaging/src/main/java");
+    write(root, "demo/OrderHandler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.cloud.stream.annotation.StreamListener;
+        import org.springframework.integration.annotation.ServiceActivator;
+        @Component
+        public class OrderHandler {
+          @StreamListener("orders")
+          public void onStream(String message) { }
+          @ServiceActivator(inputChannel = "input")
+          public void onChannel(String payload) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact stream = entrypoint(facts, "demo.OrderHandler#onStream");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, stream.certainty());
+    assertEquals("Spring Cloud Stream input binding", stream.caller());
+    assertEquals("StreamListener", stream.evidence().get(0).attributes().get("mechanism"));
+
+    SemanticCallFacts.Fact channel = entrypoint(facts, "demo.OrderHandler#onChannel");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, channel.certainty());
+    assertEquals("Spring Integration message channel", channel.caller());
+    assertEquals("ServiceActivator", channel.evidence().get(0).attributes().get("mechanism"));
+  }
+
+  /** E1b: RabbitHandler + KafkaHandler with canonical class-level listeners. */
+  @Test
+  void e1bRabbitAndKafkaHandlerWithClassLevelListeners() throws IOException {
+    Path root = springRoot("spring-messaging/src/main/java");
+    write(root, "demo/MultiMethodListener.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.amqp.rabbit.annotation.RabbitListener;
+        import org.springframework.amqp.rabbit.annotation.RabbitHandler;
+        import org.springframework.kafka.annotation.KafkaListener;
+        import org.springframework.kafka.annotation.KafkaHandler;
+        @Component
+        @RabbitListener(queues = "orders")
+        @KafkaListener(topics = "orders", groupId = "g")
+        public class MultiMethodListener {
+          @RabbitHandler
+          public void onRabbit(String message) { }
+          @KafkaHandler
+          public void onKafka(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact rabbit = entrypoint(facts, "demo.MultiMethodListener#onRabbit");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, rabbit.certainty());
+    assertEquals("external RabbitMQ listener", rabbit.caller());
+    assertEquals("RabbitHandler", rabbit.evidence().get(0).attributes().get("mechanism"));
+
+    SemanticCallFacts.Fact kafka = entrypoint(facts, "demo.MultiMethodListener#onKafka");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, kafka.certainty());
+    assertEquals("external Kafka listener", kafka.caller());
+    assertEquals("KafkaHandler", kafka.evidence().get(0).attributes().get("mechanism"));
+  }
+
+  /** E1c: RabbitHandler WITHOUT class-level @RabbitListener → no fact. */
+  @Test
+  void e1cRabbitHandlerWithoutClassLevelListenerDeclined() throws IOException {
+    Path root = springRoot("spring-messaging/src/main/java");
+    write(root, "demo/NoClassListener.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.amqp.rabbit.annotation.RabbitHandler;
+        @Component
+        public class NoClassListener {
+          @RabbitHandler
+          public void onRabbit(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.NoClassListener#onRabbit").isEmpty(),
+        "RabbitHandler without class-level @RabbitListener must not emit");
+  }
+
+  /** E1d: KafkaHandler WITHOUT class-level @KafkaListener → no fact. */
+  @Test
+  void e1dKafkaHandlerWithoutClassLevelListenerDeclined() throws IOException {
+    Path root = springRoot("spring-messaging/src/main/java");
+    write(root, "demo/NoClassListener.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.kafka.annotation.KafkaHandler;
+        @Component
+        public class NoClassListener {
+          @KafkaHandler
+          public void onKafka(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.NoClassListener#onKafka").isEmpty(),
+        "KafkaHandler without class-level @KafkaListener must not emit");
+  }
+
+  /** E1e: lookalike class-level listener with canonical @RabbitHandler → no fact. */
+  @Test
+  void e1eLookalikeClassLevelListenerDeclined() throws IOException {
+    Path root = springRoot("spring-messaging/src/main/java");
+    write(root, "demo/RabbitListener.java", """
+        package demo;
+        public @interface RabbitListener { String[] queues(); }
+        """);
+    write(root, "demo/LookalikeClassListener.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.amqp.rabbit.annotation.RabbitHandler;
+        @demo.RabbitListener(queues = "orders")
+        @Component
+        public class LookalikeClassListener {
+          @RabbitHandler
+          public void onRabbit(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.LookalikeClassListener#onRabbit").isEmpty(),
+        "lookalike class-level RabbitListener must not satisfy the co-annotation gate");
+  }
+
+  /** E2: TransactionalEventListener on a bean → POSSIBLE, exactly one fact. */
+  @Test
+  void e2TransactionalEventListenerOnBean() throws IOException {
+    Path root = springRoot("spring-events/src/main/java");
+    write(root, "demo/TransactionalHandler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.transaction.event.TransactionalEventListener;
+        @Component
+        public class TransactionalHandler {
+          @TransactionalEventListener
+          public void onTransaction(Object event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.TransactionalHandler#onTransaction");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("Spring transaction event dispatcher", fact.caller());
+    assertEquals("TransactionalEventListener", fact.evidence().get(0).attributes().get("mechanism"));
+    // exactly ONE fact for this method — no EventListener fabrication
+    long count = facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("onTransaction"))
+        .count();
+    assertEquals(1, count, "suffix overlap must not produce an EventListener fact");
+  }
+
+  /** E3: lookalike TransactionalEventListener → no fact. */
+  @Test
+  void e3LookalikeTransactionalEventListenerSuppressed() throws IOException {
+    Path root = springRoot("spring-events/src/main/java");
+    write(root, "demo/TransactionalEventListener.java", """
+        package demo;
+        public @interface TransactionalEventListener { }
+        """);
+    write(root, "demo/LookalikeHandler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        @Component
+        public class LookalikeHandler {
+          @demo.TransactionalEventListener
+          public void onTransaction(Object event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.LookalikeHandler#onTransaction").isEmpty(),
+        "lookalike TransactionalEventListener must not emit");
+  }
+
+  /** E4: both @EventListener and @TransactionalEventListener → two facts. */
+  @Test
+  void e4BothEventListenerAndTransactionalEventListenerEmit() throws IOException {
+    Path root = springRoot("spring-events/src/main/java");
+    write(root, "demo/DualHandler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.context.event.EventListener;
+        import org.springframework.transaction.event.TransactionalEventListener;
+        @Component
+        public class DualHandler {
+          @EventListener
+          @TransactionalEventListener
+          public void onEvent(Object event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    long count = facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("onEvent"))
+        .count();
+    assertEquals(2, count, "both mechanisms must emit for the same method");
+  }
+
+  /** E5: MessageMapping on a @Controller bean → POSSIBLE. */
+  @Test
+  void e5MessageMappingOnController() throws IOException {
+    Path root = springRoot("spring-websocket/src/main/java");
+    write(root, "demo/WsController.java", """
+        package demo;
+        import org.springframework.stereotype.Controller;
+        import org.springframework.messaging.handler.annotation.MessageMapping;
+        @Controller
+        public class WsController {
+          @MessageMapping("/orders")
+          public void onMessage(String payload) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.WsController#onMessage");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("Spring message channel (WebSocket/RSocket)", fact.caller());
+    assertEquals("MessageMapping", fact.evidence().get(0).attributes().get("mechanism"));
+  }
+
+  /** E5b: MessageMapping on a plain @Component → no fact (controller gate). */
+  @Test
+  void e5bMessageMappingOnPlainComponentDeclined() throws IOException {
+    Path root = springRoot("spring-websocket/src/main/java");
+    write(root, "demo/PlainHandler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.messaging.handler.annotation.MessageMapping;
+        @Component
+        public class PlainHandler {
+          @MessageMapping("/orders")
+          public void onMessage(String payload) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.PlainHandler#onMessage").isEmpty(),
+        "MessageMapping without @Controller must not emit");
+  }
+
+  /** E5c: lookalike MessageMapping → no fact. */
+  @Test
+  void e5cLookalikeMessageMappingSuppressed() throws IOException {
+    Path root = springRoot("spring-websocket/src/main/java");
+    write(root, "demo/MessageMapping.java", """
+        package demo;
+        public @interface MessageMapping { String value(); }
+        """);
+    write(root, "demo/LookalikeWs.java", """
+        package demo;
+        import org.springframework.stereotype.Controller;
+        @Controller
+        public class LookalikeWs {
+          @demo.MessageMapping("/orders")
+          public void onMessage(String payload) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.LookalikeWs#onMessage").isEmpty(),
+        "lookalike MessageMapping must not emit");
+  }
+
+  /** E6: intentionally unused (falsified @SnsListener; see PLAN-94). */
+
+  /** E7: SqsListener via 2.x FQN import → POSSIBLE. */
+  @Test
+  void e7SqsListener2xFqnEmits() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/SqsHandler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.cloud.aws.messaging.listener.annotation.SqsListener;
+        @Component
+        public class SqsHandler {
+          @SqsListener("orders")
+          public void onSqs(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.SqsHandler#onSqs");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("external SQS listener", fact.caller());
+    assertEquals("SqsListener", fact.evidence().get(0).attributes().get("mechanism"));
+  }
+
+  /** E8: SqsListener via 3.x FQN import → POSSIBLE. */
+  @Test
+  void e8SqsListener3xFqnEmits() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/SqsHandler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import io.awspring.cloud.sqs.annotation.SqsListener;
+        @Component
+        public class SqsHandler {
+          @SqsListener("orders")
+          public void onSqs(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.SqsHandler#onSqs");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("external SQS listener", fact.caller());
+    assertEquals("SqsListener", fact.evidence().get(0).attributes().get("mechanism"));
+  }
+
+  /** E9: lookalike SqsListener → no fact. */
+  @Test
+  void e9LookalikeSqsListenerSuppressed() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/SqsListener.java", """
+        package demo;
+        public @interface SqsListener { String value(); }
+        """);
+    write(root, "demo/LookalikeSqs.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        @Component
+        public class LookalikeSqs {
+          @demo.SqsListener("orders")
+          public void onSqs(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.LookalikeSqs#onSqs").isEmpty(),
+        "lookalike SqsListener must not emit");
+  }
+
+  /** E10: Notification*Mapping family on a @Controller (2.x FQNs). */
+  @Test
+  void e10NotificationMappingFamilyOnController() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/SnsController.java", """
+        package demo;
+        import org.springframework.stereotype.Controller;
+        import org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationMessageMapping;
+        import org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationSubscriptionMapping;
+        import org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationUnsubscribeConfirmationMapping;
+        @Controller
+        public class SnsController {
+          @NotificationMessageMapping
+          public void onMessage(String message) { }
+          @NotificationSubscriptionMapping
+          public void onSubscribe() { }
+          @NotificationUnsubscribeConfirmationMapping
+          public void onUnsubscribe() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact msg = entrypoint(facts, "demo.SnsController#onMessage");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, msg.certainty());
+    assertEquals("SNS HTTP endpoint", msg.caller());
+    SemanticCallFacts.Fact sub = entrypoint(facts, "demo.SnsController#onSubscribe");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, sub.certainty());
+    assertEquals("SNS subscription endpoint", sub.caller());
+    SemanticCallFacts.Fact unsub = entrypoint(facts, "demo.SnsController#onUnsubscribe");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, unsub.certainty());
+    assertEquals("SNS unsubscribe endpoint", unsub.caller());
+  }
+
+  /** E10b: NotificationMessageMapping on a plain @Component → no fact. */
+  @Test
+  void e10bNotificationMappingOnPlainComponentDeclined() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/PlainSns.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationMessageMapping;
+        @Component
+        public class PlainSns {
+          @NotificationMessageMapping
+          public void onMessage(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.PlainSns#onMessage").isEmpty(),
+        "NotificationMessageMapping without @Controller must not emit");
+  }
+
+  /** E11: NotificationMessageMapping via 3.x FQN on a @Controller. */
+  @Test
+  void e11NotificationMapping3xFqnEmits() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/SnsController.java", """
+        package demo;
+        import org.springframework.stereotype.Controller;
+        import io.awspring.cloud.sns.annotation.endpoint.NotificationMessageMapping;
+        @Controller
+        public class SnsController {
+          @NotificationMessageMapping
+          public void onMessage(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.SnsController#onMessage");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("SNS HTTP endpoint", fact.caller());
+  }
+
+  /** E12: JmsListeners container parity → one fact, mechanism JmsListener. */
+  @Test
+  void e12JmsListenersContainerParityEmitsOneFact() throws IOException {
+    Path root = springRoot("spring-messaging/src/main/java");
+    write(root, "demo/ContainerJmsListener.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.jms.annotation.JmsListeners;
+        import org.springframework.jms.annotation.JmsListener;
+        @Component
+        public class ContainerJmsListener {
+          @JmsListeners({
+            @JmsListener(destination = "orders"),
+            @JmsListener(destination = "payments")
+          })
+          public void onJms(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.ContainerJmsListener#onJms");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("JmsListener", fact.evidence().get(0).attributes().get("mechanism"),
+        "container must resolve through inner repeated annotations");
+  }
+
+  /** E13: Spring @Schedules container parity → one fact, mechanism Scheduled. */
+  @Test
+  void e13SpringSchedulesContainerParityEmitsOneFact() throws IOException {
+    Path root = springRoot("spring-scheduling/src/main/java");
+    write(root, "demo/ContainerScheduled.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.scheduling.annotation.Schedules;
+        import org.springframework.scheduling.annotation.Scheduled;
+        @Component
+        public class ContainerScheduled {
+          @Schedules({
+            @Scheduled(fixedRate = 5000),
+            @Scheduled(cron = "0 0 * * * *")
+          })
+          public void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_SCHEDULING);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.ContainerScheduled#tick");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("Scheduled", fact.evidence().get(0).attributes().get("mechanism"));
+  }
+
+  /** E14: ConsumeEvent on a CDI bean → POSSIBLE, quarkus-event-consumer. */
+  @Test
+  void e14ConsumeEventOnCdiBean() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/EventConsumer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.vertx.ConsumeEvent;
+        @ApplicationScoped
+        public class EventConsumer {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.EventConsumer#onEvent");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("Quarkus Vert.x event bus", fact.caller());
+    assertEquals("listener_annotation", fact.evidence().get(0).kind());
+    assertEquals("ConsumeEvent", fact.evidence().get(0).attributes().get("mechanism"));
+  }
+
+  /** E15: ConsumeEvent with only observer metadata → UNRESOLVED (family separation). */
+  @Test
+  void e15ConsumeEventWithObserverMetadataOnlyUnresolved() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/EventConsumer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.vertx.ConsumeEvent;
+        @ApplicationScoped
+        public class EventConsumer {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.EventConsumer#onEvent");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(),
+        "observer metadata must not vouch for ConsumeEvent");
+  }
+
+  /** E15b: @Observes with only consume-event metadata → UNRESOLVED (mirror). */
+  @Test
+  void e15bObservesWithConsumeEventMetadataOnlyUnresolved() throws IOException {
+    Path root = quarkusRoot("quarkus-cdi/src/main/java");
+    write(root, "demo/ObserverBean.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class ObserverBean {
+          public void onEvent(@Observes String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.ObserverBean#onEvent");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(),
+        "consume-event metadata must not vouch for @Observes");
+  }
+
+  /** E16: lookalike ConsumeEvent → no fact. */
+  @Test
+  void e16LookalikeConsumeEventSuppressed() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/ConsumeEvent.java", """
+        package demo;
+        public @interface ConsumeEvent { String value(); }
+        """);
+    write(root, "demo/LookalikeConsumer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class LookalikeConsumer {
+          @demo.ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(entrypoints(facts, "demo.LookalikeConsumer#onEvent").isEmpty(),
+        "lookalike ConsumeEvent must not emit");
+  }
+
+  /** E17: ConsumeEvent on a class with NO bean-defining annotation → POSSIBLE (auto-add-scope). */
+  @Test
+  void e17ConsumeEventOnNonBeanClassEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/PlainConsumer.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class PlainConsumer {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.PlainConsumer#onEvent");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+        "auto-add-scope promotes ConsumeEvent classes to beans");
+  }
+
+  /** E17b: ConsumeEvent in a method-local class → no fact. */
+  @Test
+  void e17bConsumeEventInLocalClassDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/OuterWithLocal.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class OuterWithLocal {
+          public void run() {
+            class LocalConsumer {
+              @ConsumeEvent("orders")
+              public void onEvent(String message) { }
+            }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("LocalConsumer"))
+        .toList().isEmpty(),
+        "local classes are never discoverable bean classes; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** E17c: ConsumeEvent in a static nested class → POSSIBLE. */
+  @Test
+  void e17cConsumeEventInStaticNestedClassEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/NestedConsumer.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class NestedConsumer {
+          public static class InnerConsumer {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.NestedConsumer$InnerConsumer#onEvent");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+        "static nested classes are eligible for auto-add-scope");
+  }
+
+  /** E17d: ConsumeEvent in a NON-STATIC member (inner) class ⇒ no fact (review r3). */
+  @Test
+  void e17dConsumeEventInInnerMemberClassDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/InnerMemberConsumer.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class InnerMemberConsumer {
+          public class InnerConsumer {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("InnerConsumer"))
+        .toList().isEmpty(),
+        "non-static member classes are Arc-rejected as bean classes; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * E17e: the word "static" inside an annotation argument is not a modifier —
+   * a static nested class with such an argument still emits, and a non-static
+   * nested class with such an argument still declines (boundary probe,
+   * review r3 finding 2).
+   */
+  @Test
+  void e17eAnnotationArgumentStaticIsNotAModifier() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/AnnotatedNesting.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class AnnotatedNesting {
+          @SuppressWarnings("static access")
+          public static class StaticInner {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          }
+          @SuppressWarnings("static-method")
+          public class NonStaticInner {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(entrypoints(facts, "demo.AnnotatedNesting$StaticInner#onEvent").size() == 1,
+        "static nested class with a 'static'-containing annotation argument must emit");
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("NonStaticInner"))
+        .toList().isEmpty(),
+        "non-static nested class must still decline despite the argument");
+  }
+
+  /** E17f: multi-level static nesting emits (review r3 finding 2). */
+  @Test
+  void e17fMultiLevelStaticNestingEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/MultiLevelNesting.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class MultiLevelNesting {
+          public static class Middle {
+            public static class Inner {
+              @ConsumeEvent("orders")
+              public void onEvent(String message) { }
+            }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(entrypoints(facts, "demo.MultiLevelNesting$Middle$Inner#onEvent").size() == 1,
+        "multi-level static nesting is eligible for auto-add-scope");
+  }
+
+  /** E23: ConsumeEvent on an interface method ⇒ no fact (review r3 finding 1). */
+  @Test
+  void e23ConsumeEventOnInterfaceDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/ConsumerContract.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public interface ConsumerContract {
+          @ConsumeEvent("orders")
+          void onEvent(String message);
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("ConsumerContract"))
+        .toList().isEmpty(),
+        "interfaces are never Arc bean classes; facts: " + facts.frameworkFacts());
+  }
+
+  /** E24: Quarkus @Scheduled on an interface ⇒ no fact (review r3 finding 1). */
+  @Test
+  void e24QuarkusScheduledOnInterfaceDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/ScheduledContract.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public interface ScheduledContract {
+          @Scheduled(every = "5s")
+          default void tick() { }
+          @Scheduled(every = "10s")
+          static void tock() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    // Instance (default) methods on interfaces are a Quarkus build error — decline.
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("ScheduledContract#tick"))
+        .toList().isEmpty(),
+        "non-static @Scheduled on an interface is a build error, no fact; facts: "
+            + facts.frameworkFacts());
+    // Static methods are collected from the raw bean-archive index regardless
+    // of the declaring type — a real scheduler root (CodeRabbit r6, fix A).
+    assertTrue(entrypoints(facts, "demo.ScheduledContract#tock").size() == 1,
+        "static @Scheduled on an interface is raw-index collected; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** E18: one method with @Observes parameter and @ConsumeEvent annotation → two facts. */
+  @Test
+  void e18ObservesAndConsumeEventOnSameMethod() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/DualMechanism.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        @ApplicationScoped
+        public class DualMechanism {
+          @ConsumeEvent("orders")
+          public void onEvent(@Observes String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-cdi-observer-annotations"),
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    long count = facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("onEvent"))
+        .count();
+    assertEquals(2, count, "both mechanisms must emit for the same method");
+  }
+
+  /** E19: cross-framework decline. */
+  @Test
+  void e19CrossFrameworkDecline() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/SqsInQuarkus.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.awspring.cloud.sqs.annotation.SqsListener;
+        @ApplicationScoped
+        public class SqsInQuarkus {
+          @SqsListener("orders")
+          public void onSqs(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(entrypoints(facts, "demo.SqsInQuarkus#onSqs").isEmpty(),
+        "@SqsListener must not emit under a Quarkus scan");
+  }
+
+  /** E20: AWS annotations on a @Bean-registered type → POSSIBLE. */
+  @Test
+  void e20SqsListenerOnBeanRegisteredTypeEmits() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        @Configuration
+        public class Config {
+          @Bean
+          public SqsHandler sqsHandler() { return new SqsHandler(); }
+        }
+        """);
+    write(root, "demo/SqsHandler.java", """
+        package demo;
+        import io.awspring.cloud.sqs.annotation.SqsListener;
+        public class SqsHandler {
+          @SqsListener("orders")
+          public void onSqs(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.SqsHandler#onSqs");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+  }
+
+  /** E21: Quarkus @Scheduled on a non-bean class, non-static → POSSIBLE. */
+  @Test
+  void e21QuarkusScheduledOnNonBeanNonStaticEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/PlainScheduled.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public class PlainScheduled {
+          @Scheduled(every = "5s")
+          public void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.PlainScheduled#tick");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+        "SchedulerProcessor auto-add-scope promotes non-static @Scheduled classes");
+  }
+
+  /** E21b: Quarkus @Scheduled static method on a bean-declared type → POSSIBLE. */
+  @Test
+  void e21bQuarkusScheduledStaticOnBeanEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/StaticScheduled.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.scheduler.Scheduled;
+        @ApplicationScoped
+        public class StaticScheduled {
+          @Scheduled(every = "5s")
+          public static void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.StaticScheduled#tick");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+        "static @Scheduled on a bean-declared type keeps emitting");
+  }
+
+  /** E22: Quarkus @Scheduled static method on a non-bean class → POSSIBLE (round 2 inversion). */
+  @Test
+  void e22QuarkusScheduledStaticOnNonBeanEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/PlainStaticScheduled.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public class PlainStaticScheduled {
+          @Scheduled(every = "5s")
+          public static void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.PlainStaticScheduled#tick");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+        "static collection arm schedules static methods on non-bean classes");
+  }
+
+  /** E22b: Quarkus @Scheduled in a method-local class → no fact. */
+  @Test
+  void e22bQuarkusScheduledInLocalClassDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/OuterWithLocalScheduled.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public class OuterWithLocalScheduled {
+          public void run() {
+            class LocalScheduled {
+              @Scheduled(every = "5s")
+              public void tick() { }
+            }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("LocalScheduled"))
+        .toList().isEmpty(),
+        "local classes are never bean classes; facts: "
+            + facts.frameworkFacts());
+  }
+
+
   private Path springRoot(String relative) {
     return temp.resolve(relative);
   }
