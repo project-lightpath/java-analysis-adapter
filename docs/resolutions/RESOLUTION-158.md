@@ -125,6 +125,43 @@ unregistered Job implementation is unreachable dead code.
   `make adapter-coverage` business-logic line coverage 86.58% (floor
   85.0 holds).
 
+## Implementation review (round 1, adversarial subagent — 6 findings)
+
+- (1) MAJOR, fixed red-first (Z34): the method-body delimiter ran on
+  the RAW source, so a brace inside a comment shifted the body end —
+  a `// todo {` comment let a decoy `newJob` in a sibling plain method
+  be attributed to the @Bean seam (fabrication), and a `// }` comment
+  truncated the body (silent decline). Fix: `methodBodyEnd` matches on
+  the offset-preserving masked source; the brace at `method.end()-1`
+  is identical in both views. Z34 pins both directions.
+- (2) MINOR, fixed red-first (Z35): `extendsQuartzJobBean` used the
+  plain `keywordIndex`, so a type-parameter bound's `extends`
+  (`X<T extends Bound>`) shadowed the superclass clause and arm B
+  silently declined a genuine QuartzJobBean subclass. Fix:
+  `topLevelKeywordIndex` (the `parentSpellings`/`addClassParents` arm
+  the plan pinned).
+- (3) NIT, fixed in the same change (behavior-identical, documented
+  here per the placement rule): `entryMethod` was computed twice per
+  type (isPresent probe + orElseThrow); now returned once as a
+  nullable MethodInfo.
+- (4) NIT, recorded: the per-registrar-file evidence carries the FIRST
+  site's line; later same-file occurrences contribute symbols only
+  (the plan's "path/line at its newJob occurrence(s)" was ambiguous).
+- (5) NIT, recorded: `RegistrarSite` carries a fourth field
+  (`jobType`, the resolved class literal) beyond the plan's three —
+  required by the dialect-normalized join; this record amends the plan
+  shape.
+- (6) NIT, fixed: Z23's probe fixture directories renamed
+  (`z23-lowercase`/`z23-whitespace`) so they no longer shadow the
+  Z23b/Z23c cell labels.
+- Reviewer-verified clean: the full fabrication sweep (lookalikes,
+  on-demand imports, seam shapes, receiver boundaries, declaration
+  shapes, cross-framework guard, dialect join at depth 2, duplicate-id
+  merge), the masked-source matcher arithmetic, every evidence
+  consumer (all iterate; no get(0) attribute assumption), 41 cells
+  with zero deletions, and the gates arithmetic. Post-review floor:
+  1236 (41 + Z34/Z35).
+
 ## Residuals (documented declines — safe direction)
 
 - `import static org.quartz.JobBuilder.newJob;` + bare `newJob(X.class)`

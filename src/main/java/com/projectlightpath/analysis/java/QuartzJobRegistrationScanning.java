@@ -2,7 +2,6 @@ package com.projectlightpath.analysis.java;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -55,8 +54,9 @@ final class QuartzJobRegistrationScanning {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(file)) {
         String typeName = scanner.typeContaining(file, type.start());
-        String entryMethodName = entryMethodName(scanner, file, type, typeName);
-        if (entryMethodName == null) {
+        SourceMetadataScannerState.MethodInfo entryMethod =
+            entryMethod(scanner, file, type, typeName);
+        if (entryMethod == null) {
           continue;
         }
         List<SourceMetadataScannerState.RegistrarSite> matched = sites.stream()
@@ -65,8 +65,7 @@ final class QuartzJobRegistrationScanning {
         if (matched.isEmpty()) {
           continue;
         }
-        SourceMetadataScannerState.MethodInfo entryMethod =
-            entryMethod(scanner, file, typeName, entryMethodName).orElseThrow();
+        String entryMethodName = entryMethod.name();
         String mechanism = entryMethodName.equals("execute")
             ? "QuartzJob" : "QuartzJobBean";
         result.add(new SourceMetadataScannerState.QuartzJobEntrypoint(
@@ -80,12 +79,12 @@ final class QuartzJobRegistrationScanning {
   }
 
   /**
-   * Returns the entry method name for one declared type, or null when the
+   * Returns the entry method for one declared type, or null when the
    * entry gate declines: not a concrete non-local class, no static-member
    * evidence when nested, no canonical arm, or no own entry method with
    * the JobExecutionContext parameter shape. Arm B wins when both match.
    */
-  private static String entryMethodName(
+  private static SourceMetadataScannerState.MethodInfo entryMethod(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo type,
@@ -104,10 +103,8 @@ final class QuartzJobRegistrationScanning {
     if (!armA && !armB) {
       return null;
     }
-    String entryMethodName = armB ? "executeInternal" : "execute";
-    return entryMethod(scanner, file, typeName, entryMethodName).isPresent()
-        ? entryMethodName
-        : null;
+    return entryMethod(scanner, file, typeName,
+        armB ? "executeInternal" : "execute");
   }
 
   /**
@@ -123,7 +120,11 @@ final class QuartzJobRegistrationScanning {
       String typeName) {
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.typeHeader(file, typeName));
-    int extendsIndex = SourceMetadataScanner.keywordIndex(header, "extends");
+    // The extends index must be depth-aware (topLevelKeywordIndex): a
+    // type-parameter bound's `extends` precedes the superclass clause and
+    // would shadow it — implementation-review round 1, finding 2.
+    int extendsIndex =
+        SourceMetadataScanner.topLevelKeywordIndex(header, "extends");
     if (extendsIndex < 0) {
       return false;
     }
@@ -151,7 +152,7 @@ final class QuartzJobRegistrationScanning {
    * parameter resolving canonically to JobExecutionContext. An inherited
    * or differently-shaped overload is not followed.
    */
-  private static Optional<SourceMetadataScannerState.MethodInfo> entryMethod(
+  private static SourceMetadataScannerState.MethodInfo entryMethod(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String typeName,
@@ -169,10 +170,10 @@ final class QuartzJobRegistrationScanning {
               scanner.resolveReferenceType(
                       parameters.get(0).type(), file, method.start())
                   .orElse(""))) {
-        return Optional.of(method);
+        return method;
       }
     }
-    return Optional.empty();
+    return null;
   }
 
   /** The method's declaring type, with the declarationStart normalization. */

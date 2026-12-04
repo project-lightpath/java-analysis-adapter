@@ -75,7 +75,7 @@ final class QuartzRegistrarSiteScanning {
                 .orElse(""))) {
       return;
     }
-    int bodyEnd = methodBodyEnd(file, method);
+    int bodyEnd = methodBodyEnd(masked, method);
     if (bodyEnd < 0) {
       return;
     }
@@ -87,18 +87,24 @@ final class QuartzRegistrarSiteScanning {
     }
   }
 
-  /** Returns the method body's closing-brace offset, or -1 (no body). */
+  /**
+   * Returns the method body's closing-brace offset in the MASKED source,
+   * or -1 (no body). The delimiter match must run on the comment-masked
+   * view: a brace inside a comment shifts the raw-source match, which
+   * both fabricates (a decoy in a sibling method falls inside the
+   * widened body) and silently declines (a truncated body drops a real
+   * registration) — implementation-review round 1, finding 1. The brace
+   * at {@code method.end() - 1} is identical in both views.
+   */
   private static int methodBodyEnd(
-      SourceMetadataScannerState.SourceFile file,
-      SourceMetadataScannerState.MethodInfo method) {
-    String source = file.source();
+      String masked, SourceMetadataScannerState.MethodInfo method) {
     if (method.end() < 1
-        || method.end() - 1 >= source.length()
-        || source.charAt(method.end() - 1) != '{') {
+        || method.end() - 1 >= masked.length()
+        || masked.charAt(method.end() - 1) != '{') {
       return -1;
     }
     return SourceMetadataScanner.matchingDelimiter(
-        source, method.end() - 1, '{', '}');
+        masked, method.end() - 1, '{', '}');
   }
 
   /** Adds one site per canonical receiver match with a class-literal argument. */
