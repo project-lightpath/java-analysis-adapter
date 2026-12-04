@@ -1,0 +1,364 @@
+package com.projectlightpath.analysis.java;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
+import javax.tools.JavaCompiler;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
+
+/**
+ * Shared machinery for e2e fixture scenarios: copies a fixture directory out
+ * of the classpath (fixtures must be extracted directories, never jarred),
+ * compiles its sources in-JVM, and builds the scenario's {@link
+ * AnalysisContext}. Originally extracted verbatim from the former
+ * {@code ServiceLoaderEndToEndTest} (REFACTOR, issue #153 step 3); the
+ * scenario runner is now the sole consumer.
+ */
+final class E2eFixtureSupport {
+
+  private E2eFixtureSupport() {}
+
+  /** Copies the classpath fixture {@code /e2e/<group>/<fixture>} to {@code destination}. */
+  static Path copyFixture(String group, String fixture, Path destination) throws IOException {
+    URL resource = E2eFixtureSupport.class.getResource("/e2e/" + group + "/" + fixture);
+    assertFalse(resource == null, "missing e2e fixture: " + group + "/" + fixture);
+    assertEquals("file", resource.getProtocol(),
+        "e2e fixtures must be extracted classpath directories: " + resource);
+    Path root;
+    try {
+      root = Path.of(resource.toURI()).toAbsolutePath().normalize();
+    } catch (URISyntaxException error) {
+      throw new IOException("cannot locate e2e fixture " + group + "/" + fixture, error);
+    }
+    try (Stream<Path> paths = Files.walk(root)) {
+      for (Path source : paths.sorted().toList()) {
+        Path target = destination.resolve(root.relativize(source).toString());
+        if (Files.isDirectory(source, LinkOption.NOFOLLOW_LINKS)) {
+          Files.createDirectories(target);
+        } else {
+          Files.createDirectories(target.getParent());
+          Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING,
+              LinkOption.NOFOLLOW_LINKS);
+        }
+      }
+    }
+    return destination;
+  }
+
+  /** The fixture release every e2e context declares (javaRelease 17). */
+  static final String FIXTURE_RELEASE = "17";
+
+  /**
+   * The compiler options every fixture compile uses, minus the per-invocation
+   * output directory. The compile cache keys on exactly these options, so
+   * they must come from one place (PLAN-153: key = source-set contents +
+   * compiler options).
+   */
+  static List<String> fixtureCompilerOptions() {
+    return List.of("--release", FIXTURE_RELEASE);
+  }
+
+  /** Compiles every {@code .java} under every {@code sourceRoots} into {@code classes}. */
+  static void compileFixture(List<Path> sourceRoots, Path classes) throws IOException {
+    Files.createDirectories(classes);
+    JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+    if (compiler == null) {
+      throw new IllegalStateException("a JDK compiler is required for the e2e fixture");
+    }
+    try (StandardJavaFileManager manager = compiler.getStandardFileManager(null, null, null)) {
+      List<Path> sources;
+      try (Stream<Path> paths = sourceRoots.stream().flatMap(root -> {
+        try {
+          return Files.walk(root);
+        } catch (IOException error) {
+          throw new IllegalStateException("cannot walk fixture source root: " + root, error);
+        }
+      })) {
+        sources = paths.filter(path -> path.toString().endsWith(".java")).sorted().toList();
+      }
+      List<String> options = new ArrayList<>(fixtureCompilerOptions());
+      options.add("-d");
+      options.add(classes.toString());
+      javax.tools.DiagnosticCollector<javax.tools.JavaFileObject> diagnostics =
+          new javax.tools.DiagnosticCollector<>();
+      boolean compiled = compiler.getTask(
+          null,
+          manager,
+          diagnostics,
+          options,
+          null,
+          manager.getJavaFileObjectsFromPaths(sources)).call();
+      assertTrue(compiled, "e2e fixture compilation failed: " + sourceRoots
+          + " — javac diagnostics: " + diagnostics.getDiagnostics());
+    }
+  }
+
+  /**
+   * Builds the minimal plain e2e {@link AnalysisContext}: production scope,
+   * no framework metadata. Scenario kinds that need metadata (service-loader)
+   * use {@link #serviceLoaderContext}.
+   */
+  static AnalysisContext plainContext(String scenarioId, Path fixtureRoot, Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
+   * Builds the generated-source e2e {@link AnalysisContext} (PLAN-153 step 7
+   * paired legs): plain context plus, when {@code includeGeneratedRoot} is
+   * set, the {@code src/generated/java} generated source root declared and
+   * the {@code quarkus-generated-source-root} metadata observed — the state
+   * a real build hands off when generated sources are part of the analyzed
+   * set. The excluded leg omits both, so the generated root is neither
+   * compiled (different source set, different cache key by construction)
+   * nor scanned.
+   */
+  static AnalysisContext generatedContext(String scenarioId, Path fixtureRoot, Path classes,
+      boolean includeGeneratedRoot) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", fixtureRoot.resolve("src/main/java"),
+            AnalysisContext.Scope.PRODUCTION, true);
+    if (includeGeneratedRoot) {
+      builder
+          .generatedSourceRoot("src/generated/java", fixtureRoot.resolve("src/generated/java"),
+              AnalysisContext.Scope.PRODUCTION, true, true)
+          .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+              "quarkus-generated-source-root",
+              "generated_source_root",
+              AnalysisContext.MetadataStatus.OBSERVED,
+              "src/generated/java"));
+    }
+    return builder
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
+   * Builds the build-profile e2e {@link AnalysisContext} (PLAN-153 step 8
+   * paired legs): both a PRODUCTION-scoped root ({@code src/main/java}) and
+   * a TEST-scoped root ({@code src/test/java}) are declared, and the leg's
+   * {@code analysisScope} selects which one strict-equality root filtering
+   * includes. {@code selectedProfile} rides along as metadata only
+   * (SemanticCallFacts records it; no model code filters on it).
+   */
+  static AnalysisContext scopedContext(String scenarioId, Path fixtureRoot, Path classes,
+      AnalysisContext.Scope scope) {
+    return AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile(scope == AnalysisContext.Scope.TEST ? "test" : "production")
+        .analysisScope(scope)
+        .sourceRoot("src/main/java", fixtureRoot.resolve("src/main/java"),
+            AnalysisContext.Scope.PRODUCTION, true)
+        .sourceRoot("src/test/java", fixtureRoot.resolve("src/test/java"),
+            AnalysisContext.Scope.TEST, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
+   * Builds the CDI injection e2e {@link AnalysisContext}: plain context plus
+   * the observed Quarkus Arc bean registry declaration and a versioned
+   * binding payload selecting the unique bean for the fixture's constructor
+   * injection point (the framework metadata a real Arc deployment supplies).
+   */
+  static AnalysisContext cdiContext(String scenarioId, Path fixtureRoot, Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-cdi-annotations",
+            "quarkus_cdi_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-arc-bean-index",
+            "quarkus_arc_bean_index",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/resources/META-INF/arc-beans"))
+        .frameworkBindingMetadata(new AnalysisContext.FrameworkBindingMetadata(
+            "0.1.0",
+            List.of(new AnalysisContext.BindingCandidateMetadata(
+                "demo.DefaultGreeter",
+                "demo.DefaultGreeter",
+                List.of("demo.Greeter"),
+                List.of(),
+                "class",
+                Boolean.TRUE,
+                false,
+                false)),
+            List.of(new AnalysisContext.ResolvedBindingMetadata(
+                "binding-demo-greeter",
+                "demo.App",
+                "Greeter",
+                0,
+                "demo.DefaultGreeter")),
+            List.of()))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
+   * Builds the Quarkus REST e2e {@link AnalysisContext}: plain context plus
+   * the observed REST source-annotation family. The registration metadata
+   * ({@code quarkus-rest-registration}) is deliberately NOT captured — a
+   * real deployment's route registry is runtime state — so route facts stay
+   * POSSIBLE with {@code registrationMetadataObserved=false}.
+   */
+  static AnalysisContext quarkusRestContext(String scenarioId, Path fixtureRoot,
+      Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-registration",
+            "runtime_or_build_metadata",
+            AnalysisContext.MetadataStatus.NOT_CAPTURED,
+            null))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
+   * Builds the Spring e2e {@link AnalysisContext}: Spring Boot 2.7.18 (the
+   * matrix framework baseline) with the source-level annotation families
+   * observed — bean, web, and the Spring Data repository contract — while
+   * the MVC handler-mapping registration metadata is deliberately NOT
+   * captured (runtime container state), so route facts stay POSSIBLE with
+   * {@code registrationMetadataObserved=false}. Mirrors {@link #cdiContext}
+   * for the annotation-metadata half; binding metadata is added per
+   * scenario only if promotion requires it.
+   */
+  static AnalysisContext springContext(String scenarioId, Path fixtureRoot, Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "spring-bean-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "spring-web-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "spring-data-repository-contract",
+            "source_interface_metadata",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "spring-mvc-handler-mappings",
+            "runtime_or_build_metadata",
+            AnalysisContext.MetadataStatus.NOT_CAPTURED,
+            null))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
+   * Builds the ServiceLoader e2e {@link AnalysisContext} for a prepared
+   * fixture root (copied, compiled), matching the context the lane has
+   * always used.
+   */
+  static AnalysisContext serviceLoaderContext(String scenarioId, Path fixtureRoot,
+      Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("service-loader-e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("service-loader-e2e")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "service-loader-resources",
+            "service_loader_descriptor",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/resources/META-INF/services"))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+}

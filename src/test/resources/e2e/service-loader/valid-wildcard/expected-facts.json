@@ -1,0 +1,33 @@
+{
+  "scenarioId": "service-loader/valid-wildcard",
+  "analysisContext": {
+    "kind": "service-loader"
+  },
+  "matrixProvenance": {
+    "caseId": "service-loader",
+    "expectedRelationship": "possible_or_unresolved",
+    "note": "Adapter exceeds the JDT-era matrix expectation: the unique provider promotes to DEFINITE/EMITTED with descriptor evidence; pinned emitted certainty per PLAN-153."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "service_loader",
+      "callee": "demo.DefaultProvider#record",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "service_loader_descriptor"
+        },
+        {
+          "kind": "service_loader_resolution",
+          "attributes": {
+            "serviceType": "demo.Provider",
+            "providerCandidates": "demo.DefaultProvider",
+            "callSiteBound": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}

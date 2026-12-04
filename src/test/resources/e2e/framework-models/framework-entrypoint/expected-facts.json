@@ -1,0 +1,34 @@
+{
+  "scenarioId": "framework-models/framework-entrypoint",
+  "matrixProvenance": {
+    "caseId": "framework-entrypoint",
+    "expectedRelationship": "framework_owned",
+    "note": "framework_owned pins the fact kind (framework_entrypoint), not a certainty; the adapter's bounded route model emits POSSIBLE because route-level registration metadata (quarkus-rest-registration) is runtime state and deliberately NOT captured — registrationMetadataObserved=false. Matches the bounded-contract ladder in BoundedFrameworkModelRouteFacts."
+  },
+  "analysisContext": {
+    "kind": "quarkus-rest",
+    "note": "Quarkus 3.40.1 with the quarkus-rest-annotations source family observed and quarkus-rest-registration NOT captured. JAX-RS annotations are fixture-declared stubs at canonical FQNs (no runtime vendored)."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "external HTTP POST /transfers",
+      "callee": "demo.TransferResource#transfer",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "route_annotations",
+          "attributes": {
+            "annotationMetadata": "quarkus-rest-annotations",
+            "registrationMetadata": "quarkus-rest-registration",
+            "registrationMetadataObserved": "false",
+            "registeredRouteMapping": "false",
+            "routeCandidate": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}

@@ -1,0 +1,43 @@
+{
+  "scenarioId": "scoping/switch-case-local-shadows-field",
+  "analysisContext": { "kind": "plain" },
+  "matrixProvenance": {
+    "jls": "6.3",
+    "cell": "lambda x switch interaction: a local declared in one switch case block spans that block only — inside it (and inside a lambda body nested there) the receiver binds the case-local type, in the default arm and after the switch statement it binds the field",
+    "precedent": "JavacResolverFixtureCatalog cells N15/N20 composed"
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "callback",
+      "caller": "demo.App#lambda$run$0",
+      "callee": "demo.Beta#work",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    },
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.App#run",
+      "callee": "demo.Alpha#work",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    {
+      "relationshipType": "invokes",
+      "callee": "demo.Beta#work"
+    }
+  ]
+}

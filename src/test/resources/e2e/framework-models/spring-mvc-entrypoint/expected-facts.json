@@ -1,0 +1,34 @@
+{
+  "scenarioId": "framework-models/spring-mvc-entrypoint",
+  "matrixProvenance": {
+    "caseId": "spring-mvc-entrypoint",
+    "expectedRelationship": null,
+    "note": "matrix: no expectedRelationship (coverage-listed only, frameworkCoverage spring-boot list); pinned fully empirically. The route stays POSSIBLE because the handler-mapping registration metadata (spring-mvc-handler-mappings) is deliberately NOT captured — runtime container state — so registrationMetadataObserved=false."
+  },
+  "analysisContext": {
+    "kind": "spring",
+    "note": "Spring Boot 2.7.18 with spring-bean-annotations, spring-web-annotations, and spring-data-repository-contract observed; spring-mvc-handler-mappings NOT captured. Spring annotations are fixture-declared stubs at canonical framework FQNs (no runtime vendored)."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "external HTTP GET /transfers",
+      "callee": "demo.TransferController#transfers",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "route_annotations",
+          "attributes": {
+            "annotationMetadata": "spring-web-annotations",
+            "registrationMetadata": "spring-mvc-handler-mappings",
+            "registrationMetadataObserved": "false",
+            "registeredRouteMapping": "false",
+            "routeCandidate": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}

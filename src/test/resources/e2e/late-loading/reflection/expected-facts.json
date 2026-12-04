@@ -1,0 +1,42 @@
+{
+  "scenarioId": "late-loading/reflection",
+  "matrixProvenance": {
+    "caseId": "reflection",
+    "expectedRelationship": "possible_or_unresolved",
+    "note": "Mixed certainty by design: the source-defined reflection target is proven by the javac source-symbol index (DEFINITE for the target's shape, not its dispatch), while the graph-level dynamic target stays UNRESOLVED/ABSTAINED — abstention, never a guess."
+  },
+  "analysisContext": { "kind": "plain" },
+  "expectedFacts": [
+    {
+      "relationshipType": "reflection",
+      "caller": "demo.App#load",
+      "callee": "demo.LateBound",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "reflection_api",
+          "attributes": {
+            "javacSymbol": "demo.LateBound",
+            "sourceBound": "true",
+            "reflectionTargetKind": "class"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "reflection",
+      "caller": "demo.App#load",
+      "callee": "unknown#unknown",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "reflection_api",
+          "attributes": { "basis": "SootUp graph does not contain a unique dynamic target" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}

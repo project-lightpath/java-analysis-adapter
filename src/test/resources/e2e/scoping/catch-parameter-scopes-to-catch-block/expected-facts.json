@@ -1,0 +1,38 @@
+{
+  "scenarioId": "scoping/catch-parameter-scopes-to-catch-block",
+  "analysisContext": { "kind": "plain" },
+  "matrixProvenance": {
+    "jls": "6.3",
+    "cell": "catch parameters span the catch block only (catch x nested type interaction: the shadowing exception type is a nested type of the caller's own class); after the catch block the receiver binds back to the field",
+    "precedent": "JavacResolverFixtureCatalog cell N12"
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.App#run",
+      "callee": "demo.App$WorkException#work",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    },
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.App#run",
+      "callee": "demo.Alpha#work",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}
