@@ -34,6 +34,10 @@ final class E2eScenarioSidecar {
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
+  /** Context kinds the runner's switch can build; must stay in sync with it. */
+  private static final Set<String> KNOWN_CONTEXT_KINDS =
+      Set.of("plain", "service-loader", "cdi", "quarkus-rest", "spring", "generated", "scoped");
+
   private final String scenarioId;
   private final String contextKind;
   private final boolean includeGeneratedRoot;
@@ -64,6 +68,19 @@ final class E2eScenarioSidecar {
     List<ExpectedAbsent> absent = new ArrayList<>();
     for (Iterator<JsonNode> it = root.path("expectedAbsent").elements(); it.hasNext();) {
       absent.add(ExpectedAbsent.parse(it.next(), scenarioDirectory));
+    }
+    rejectUnknownFields(root, scenarioDirectory, "sidecar",
+        Set.of("scenarioId", "analysisContext", "matrixProvenance", "expectedFacts",
+            "expectedAbsent"));
+    JsonNode analysis = root.path("analysisContext");
+    if (analysis.isObject()) {
+      rejectUnknownFields(analysis, scenarioDirectory, "analysisContext",
+          Set.of("kind", "scope", "includeGeneratedRoot", "note"));
+    }
+    String kind = analysis.path("kind").asText("plain");
+    if (!KNOWN_CONTEXT_KINDS.contains(kind)) {
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": unknown analysisContext kind '" + kind + "' (known: " + KNOWN_CONTEXT_KINDS + ")");
     }
     if (facts.isEmpty() && absent.isEmpty()) {
       throw new IllegalStateException("sidecar asserts nothing (expectedFacts and"
