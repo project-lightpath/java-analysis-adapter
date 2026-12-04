@@ -88,7 +88,7 @@ batch, and with the #112 session's Makefile surface).
    - Mismatch produces a metadata/configuration error (fails both enforce and
      report-only modes — a report from the wrong JVM is misleading by definition).
 
-4. **Cross-component consistency regression** (`spike/scripts/test_validators.py`,
+4. **Cross-component consistency regression** (`tools/gates/test_validators.py`,
    validator-test lane): a test asserting the pinned JDK version string is identical
    in `bootstrap-jdk17.sh` (script variable) and `JavaLintValidator`
    (`ENFORCED_JAVA_VERSION`), and that the Makefile java-lint recipes reference the

@@ -22,9 +22,9 @@ from pathlib import Path
 
 try:
     import yaml
+    _PYYAML_AVAILABLE = True
 except ImportError:  # pragma: no cover - exercised only on hosts without PyYAML
-    print("check_trivyignore: PyYAML is required (python3 -m pip install pyyaml)", file=sys.stderr)
-    raise SystemExit(1)
+    _PYYAML_AVAILABLE = False
 
 
 class TriageError(Exception):
@@ -35,6 +35,25 @@ def validate_ignorefile(path: Path, today: dt.date | None = None) -> list[str]:
     """Returns a list of violation messages; empty means valid."""
     if not path.is_file():
         return []
+    if not _PYYAML_AVAILABLE:
+        # Strict allowlist of trivially-empty forms; anything else — including
+        # compact flow-style entries like "vulnerabilities: [{id: ...}]" —
+        # requires PyYAML (fail-closed). This prevents a one-line suppression
+        # from bypassing schema validation entirely.
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            text = None
+        if text is not None:
+            stripped = re.sub(r"(?m)^\s*#.*$", "", text)  # full-line comments
+            compact = "".join(stripped.split())             # drop ALL whitespace
+            if compact in ("", "vulnerabilities:[]", "vulnerabilities:[]"):
+                return []  # trivially empty: no entries, no PyYAML needed
+        return [
+            f"PyYAML is required to parse the triage file {path} "
+            "(python3 -m pip install pyyaml)"
+        ]
+
     class UniqueKeyLoader(yaml.SafeLoader):
         """SafeLoader that rejects duplicate mapping keys instead of silently
         keeping only the last occurrence."""
@@ -43,15 +62,19 @@ def validate_ignorefile(path: Path, today: dt.date | None = None) -> list[str]:
         mapping = {}
         for key_node, value_node in node.value:
             key = loader.construct_object(key_node, deep=deep)
-            if key in mapping:
+            try:
+                if key in mapping:
+                    raise yaml.constructor.ConstructorError(
+                        None, None, f"duplicate key {key!r} in triage file", key_node.start_mark)
+                mapping[key] = loader.construct_object(value_node, deep=deep)
+            except TypeError as error:
                 raise yaml.constructor.ConstructorError(
-                    None, None, f"duplicate key {key!r} in triage file", key_node.start_mark)
-            mapping[key] = loader.construct_object(value_node, deep=deep)
+                    None, None, f"unhashable or invalid key {key!r} in triage file",
+                    key_node.start_mark) from error
         return mapping
 
     UniqueKeyLoader.add_constructor(
         yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, no_duplicates)
-
     try:
         raw = yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueKeyLoader)
     except (OSError, yaml.YAMLError) as error:

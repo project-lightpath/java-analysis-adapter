@@ -1,4 +1,4 @@
-.PHONY: package adapter-test adapter-package java-lint java-lint-report java-lint-test manual-analysis spring-test e2e-test adapter-coverage supply-chain-sbom supply-chain-scan validator-test
+.PHONY: package adapter-test adapter-package java-lint java-lint-report java-lint-test manual-analysis spring-test e2e-test adapter-coverage supply-chain-sbom supply-chain-scan validator-test license-inventory license-inventory-write license-inventory-boms
 
 # JUnit runs the tests; this target only sizes the pool and heap from the host.
 # The default lane is lightweight: SootUp scene tests are tagged 'sootup' and
@@ -153,8 +153,18 @@ adapter-coverage:
 	unset PREP && \
 	LOCK_DIR="$$(mktemp -d "$${TMPDIR:-/tmp}/adapter-build.XXXXXX")" && \
 	rmdir "$$LOCK_DIR" && \
-	until mkdir "$$LOCK_DIR" 2>/dev/null; do sleep 1; done && \
-	trap 'rmdir "$$LOCK_DIR" 2>/dev/null || true' EXIT && \
+	until mkdir "$$LOCK_DIR" 2>/dev/null; do \
+	  if [ -f "$$LOCK_DIR/pid" ]; then \
+	    LOCK_PID=$$(cat "$$LOCK_DIR/pid" 2>/dev/null || true); \
+	    if [ -n "$$LOCK_PID" ] && ! kill -0 "$$LOCK_PID" 2>/dev/null; then \
+	      echo "adapter-coverage: removing stale lock $$LOCK_DIR (holder $$LOCK_PID dead)" >&2; \
+	      rm -rf "$$LOCK_DIR"; \
+	    fi; \
+	  fi; \
+	  sleep 1; \
+	done && \
+	printf '%s\n' "$$$$" > "$$LOCK_DIR/pid" && \
+	trap 'rm -rf "$$LOCK_DIR" 2>/dev/null || true' EXIT INT TERM HUP && \
 	"$${MAVEN_BIN}" -B -ntp clean dependency:copy -Dartifact=org.jacoco:org.jacoco.agent:$(JACOCO_VERSION):jar:runtime -DoutputDirectory=target/jacoco -f pom.xml && \
 	rm -f target/jacoco.exec && PREP="ok"; \
 	if [ "$$PREP" != "ok" ]; then echo "adapter-coverage: preparation failed (bootstrap, agent copy, or clean)" >&2; exit 2; fi; \
@@ -172,3 +182,20 @@ adapter-coverage:
 	  echo "adapter-coverage: FAIL (test exit $$TEST_STATUS, report/floor exit $$GATE_STATUS)" >&2; \
 	  exit 1; \
 	fi
+
+# License attribution inventory (#86): drift gate — regenerates in memory and
+# compares against the COMMITTED THIRD-PARTY-NOTICES.md; never writes it.
+license-inventory-boms:
+	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
+	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
+	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
+	"$${MAVEN_BIN}" -B -ntp org.cyclonedx:cyclonedx-maven-plugin:$(CYCLONEDX_VERSION):makeAggregateBom -f pom.xml -DskipTests -DincludeProvidedScope=false -DincludeSystemScope=false && \
+	"$${MAVEN_BIN}" -B -ntp org.cyclonedx:cyclonedx-maven-plugin:$(CYCLONEDX_VERSION):makeAggregateBom -f tools/java-lint-maven-plugin/pom.xml -DskipTests -DincludeProvidedScope=false -DincludeSystemScope=false
+
+license-inventory: license-inventory-boms
+	python3 tools/gates/generate_license_inventory.py target/bom.json tools/java-lint-maven-plugin/target/bom.json \
+	  --annotations config/license-annotations.json --check THIRD-PARTY-NOTICES.md
+
+license-inventory-write: license-inventory-boms
+	python3 tools/gates/generate_license_inventory.py target/bom.json tools/java-lint-maven-plugin/target/bom.json \
+	  --annotations config/license-annotations.json --write THIRD-PARTY-NOTICES.md

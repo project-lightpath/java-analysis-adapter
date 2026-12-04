@@ -93,8 +93,10 @@ green in isolation do not prove their composition.
   script on the `make java-lint` path, which is the authoritative gate.
 
 - `make adapter-coverage` (#75) is the coverage lane: it runs the same suite
-  as adapter-test under the pinned JDK with the JaCoCo agent attached and
-  enforces the business-logic line floor in `config/coverage-floor.json`
+  as adapter-test under the pinned JDK with the JaCoCo agent attached (the
+  agent reaches only the default and large-archive surefire executions;
+  the sootup scene execution deliberately omits it — scene code is outside
+  the measured denominator) and enforces the business-logic line floor in `config/coverage-floor.json`
   (floor 85.0, derived from the measured 86.07% baseline). The CI
   `adapter-coverage` job is a merge-blocking required check. The Python
   gate scripts live in `tools/gates/` (not `spike/scripts/` — #56 removed
@@ -109,19 +111,18 @@ green in isolation do not prove their composition.
   `id`, `expired_at`, and a `statement`; Trivy 0.72.0 itself honors
   `expired_at`, and the validator additionally fails on stale, unrationaled,
   or malformed entries.
+
+- `make license-inventory` (#86) is the license attribution drift gate: it
+  regenerates `THIRD-PARTY-NOTICES.md` in memory from the CycloneDX SBOMs
+  and fails if the committed file has drifted; `make license-inventory-write`
+  updates it deliberately. The generator is
+  `tools/gates/generate_license_inventory.py`.
 - `make validator-test` runs the Python gate test suite
   (`tools/gates/test_validators.py`) covering the coverage floor checker,
   the supply-chain triage validator, and their wiring regressions.
 
-- The former `make adapter-coverage` coverage lane (#75) was removed with
-  the rest of the spike Python (#56, maintainer direction 2026-12-02): the
-  lane's floor enforcer was `spike/scripts/check_coverage_floor.py`, and no
-  Python remains in the repo. The recorded floor decision stays as frozen
-  documentation in `config/coverage-floor.json` (floor 85.0, derived from
-  the measured 86.07% baseline); if coverage-floor enforcement is required
-  again, it is reimplemented from that record and the #75 documentation as
-  product code, per the #56 principle.
-  `make adapter-test` is the only gate test target: JUnit schedules the test methods
+  `make adapter-test` is the only JUnit gate target (adapter-coverage runs the
+  same suite for measurement, not as an extra gate): JUnit schedules the test methods
   in parallel (`src/test/resources/junit-platform.properties`) and the target
   derives the pool from CPU count (capped at 8, 1.5 GB heap per slot — the
   lane runs in-JVM javac compilations, and 1 GB per slot OOMs
