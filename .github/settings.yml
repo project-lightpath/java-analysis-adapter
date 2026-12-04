@@ -1,0 +1,12 @@
+# Repository settings applied by the GitHub Settings app
+# (https://github.com/apps/settings) from this file on every merge to main.
+# Until the app is installed, this file is documentation of intent only.
+repository:
+  # Squash is the only allowed merge method, so it is the default.
+  allow_squash_merge: true
+  allow_merge_commit: false
+  allow_rebase_merge: false
+  # Enable the auto-merge button: once required reviews and checks pass,
+  # an approved PR merges itself without a human clicking Merge.
+  enable_automatic_merge: true
+  delete_branch_on_merge: true
