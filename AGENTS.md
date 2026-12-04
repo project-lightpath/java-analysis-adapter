@@ -109,9 +109,17 @@ green in isolation do not prove their composition.
   `id`, `expired_at`, and a `statement`; Trivy 0.72.0 itself honors
   `expired_at`, and the validator additionally fails on stale, unrationaled,
   or malformed entries.
+
+- `make license-inventory` (#86) is the license attribution drift gate: it
+  regenerates `THIRD-PARTY-NOTICES.md` in memory from the CycloneDX SBOMs
+  and fails if the committed file has drifted; `make license-inventory-write`
+  updates it deliberately (and must run in the same commit as any dependency
+  or BOM-scope change). The generator is
+  `tools/gates/generate_license_inventory.py`.
 - `make validator-test` runs the Python gate test suite
   (`tools/gates/test_validators.py`) covering the coverage floor checker,
-  the supply-chain triage validator, and their wiring regressions.
+  the supply-chain triage validator, the license inventory generator, and
+  their wiring regressions.
 
 - The former `make adapter-coverage` coverage lane (#75) was removed with
   the rest of the spike Python (#56, maintainer direction 2026-12-02): the
@@ -150,7 +158,8 @@ review) instead of paying one public review cycle per batch.
 - Implementation plans live in `docs/plans/PLAN-<issue>.md` and resolution
   records in `docs/resolutions/RESOLUTION-<issue>.md`. Commit them there
   from the start; the repository root is for permanent files only (README,
-  AGENTS, build config).
+  AGENTS, build config, and the generated `THIRD-PARTY-NOTICES.md`
+  attribution inventory — generated, never hand-maintained).
 - Documents worth keeping — plans, resolutions, evidence receipts — are
   committed under `docs/`. Ephemeral working documents (scratch probes,
   drafts, throwaway notes) are not captured in git: keep them outside the

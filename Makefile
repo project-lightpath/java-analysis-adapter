@@ -1,4 +1,4 @@
-.PHONY: package adapter-test adapter-package java-lint java-lint-report java-lint-test manual-analysis spring-test e2e-test adapter-coverage supply-chain-sbom supply-chain-scan validator-test
+.PHONY: package adapter-test adapter-package java-lint java-lint-report java-lint-test manual-analysis spring-test e2e-test adapter-coverage supply-chain-sbom supply-chain-scan validator-test license-inventory license-inventory-write license-inventory-boms
 
 # JUnit runs the tests; this target only sizes the pool and heap from the host.
 # The default lane is lightweight: SootUp scene tests are tagged 'sootup' and
@@ -169,6 +169,22 @@ adapter-coverage:
 	python3 tools/gates/check_coverage_floor.py --report target/site/jacoco/jacoco.xml --floor-config config/coverage-floor.json --evidence target/coverage-floor.json --repo-root . --jacoco-version $(JACOCO_VERSION); \
 	GATE_STATUS=$$?; \
 	if [ "$$TEST_STATUS" -ne 0 ] || [ "$$GATE_STATUS" -ne 0 ]; then \
-	  echo "adapter-coverage: FAIL (test exit $$TEST_STATUS, report/floor exit $$GATE_STATUS)" >&2; \
 	  exit 1; \
 	fi
+
+# License attribution inventory (#86): drift gate — regenerates in memory and
+# compares against the COMMITTED THIRD-PARTY-NOTICES.md; never writes it.
+license-inventory-boms:
+	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
+	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
+	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
+	"$${MAVEN_BIN}" -B -ntp org.cyclonedx:cyclonedx-maven-plugin:$(CYCLONEDX_VERSION):makeAggregateBom -f pom.xml -DskipTests -DincludeProvidedScope=false -DincludeSystemScope=false && \
+	"$${MAVEN_BIN}" -B -ntp org.cyclonedx:cyclonedx-maven-plugin:$(CYCLONEDX_VERSION):makeAggregateBom -f tools/java-lint-maven-plugin/pom.xml -DskipTests -DincludeProvidedScope=false -DincludeSystemScope=false
+
+license-inventory: license-inventory-boms
+	python3 tools/gates/generate_license_inventory.py target/bom.json tools/java-lint-maven-plugin/target/bom.json \
+	  --annotations config/license-annotations.json --check THIRD-PARTY-NOTICES.md
+
+license-inventory-write: license-inventory-boms
+	python3 tools/gates/generate_license_inventory.py target/bom.json tools/java-lint-maven-plugin/target/bom.json \
+	  --annotations config/license-annotations.json --write THIRD-PARTY-NOTICES.md
