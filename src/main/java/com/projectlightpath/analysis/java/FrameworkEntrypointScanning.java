@@ -2,6 +2,7 @@ package com.projectlightpath.analysis.java;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -92,20 +93,24 @@ final class FrameworkEntrypointScanning {
               CONTROLLER_GATE)),
           Map.entry("SqsListener", AnnotationMechanism.of(
               "org.springframework.cloud.aws.messaging.listener.annotation.SqsListener",
+              "io.awspring.cloud.messaging.listener.annotation.SqsListener",
               "io.awspring.cloud.sqs.annotation.SqsListener")),
           Map.entry("NotificationMessageMapping", new AnnotationMechanism(
               List.of(
                   "org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationMessageMapping",
+                  "io.awspring.cloud.messaging.endpoint.annotation.NotificationMessageMapping",
                   "io.awspring.cloud.sns.annotation.endpoint.NotificationMessageMapping"),
               CONTROLLER_GATE)),
           Map.entry("NotificationSubscriptionMapping", new AnnotationMechanism(
               List.of(
                   "org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationSubscriptionMapping",
+                  "io.awspring.cloud.messaging.endpoint.annotation.NotificationSubscriptionMapping",
                   "io.awspring.cloud.sns.annotation.endpoint.NotificationSubscriptionMapping"),
               CONTROLLER_GATE)),
           Map.entry("NotificationUnsubscribeConfirmationMapping", new AnnotationMechanism(
               List.of(
                   "org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationUnsubscribeConfirmationMapping",
+                  "io.awspring.cloud.messaging.endpoint.annotation.NotificationUnsubscribeConfirmationMapping",
                   "io.awspring.cloud.sns.annotation.endpoint.NotificationUnsubscribeConfirmationMapping"),
               CONTROLLER_GATE)));
 
@@ -134,17 +139,24 @@ final class FrameworkEntrypointScanning {
       SourceMetadataScanner scanner, AnalysisContext.Framework framework) {
     if (framework == AnalysisContext.Framework.SPRING_BOOT) {
       return entrypointMethods(scanner, framework, SPRING_LISTENER_ANNOTATIONS,
-          false, "message_listener", Gate.BEAN);
+          false, "message_listener", Gate.BEAN, Set.of());
     }
     // Quarkus is the union of two scans with different gates and
     // annotation positions: @Observes (parameter, bean-gated) and
     // @ConsumeEvent (method position, auto-add-scope build step modeled
     // by the declaration-shape gate).
     List<SourceMetadataScannerState.FrameworkEntrypointMethod> result = new ArrayList<>();
+    // VertxProcessor auto-add-scope promotes a class with a canonical
+    // @ConsumeEvent method to a @Singleton bean (CodeRabbit round 7): that
+    // is bean evidence for the OTHER mechanisms on the same class too
+    // (@Observes). Shape-gated: the transformer adds the scope
+    // unconditionally, but Arc still rejects abstract/enum/local/inner
+    // classes as bean candidates.
+    Set<String> autoAddScopeTypes = consumeEventAutoAddScopeTypes(scanner);
     result.addAll(entrypointMethods(scanner, framework, CDI_OBSERVES_ANNOTATIONS,
-        true, "message_listener", Gate.BEAN));
+        true, "message_listener", Gate.BEAN, autoAddScopeTypes));
     result.addAll(entrypointMethods(scanner, framework, QUARKUS_CONSUME_EVENT_ANNOTATIONS,
-        false, "message_listener", Gate.DECLARED_STATIC));
+        false, "message_listener", Gate.DECLARED_STATIC, Set.of()));
     return List.copyOf(result);
   }
 
@@ -160,7 +172,7 @@ final class FrameworkEntrypointScanning {
     Gate gate = framework == AnalysisContext.Framework.SPRING_BOOT
         ? Gate.BEAN : Gate.BEAN_OR_DECLARED_STATIC;
     return entrypointMethods(scanner, framework, annotations, false,
-        "scheduled_task", gate);
+        "scheduled_task", gate, Set.of());
   }
 
   /** Shared gated scan over annotated methods for one kind. */
@@ -170,7 +182,8 @@ final class FrameworkEntrypointScanning {
       Map<String, AnnotationMechanism> annotations,
       boolean parameterPosition,
       String kind,
-      Gate gate) {
+      Gate gate,
+      Set<String> quarkusAutoAddScopeTypes) {
     List<SourceMetadataScannerState.FrameworkEntrypointMethod> result = new ArrayList<>();
     Set<String> registeredBeanTypes = registeredBeanTypes(scanner, framework);
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
@@ -181,7 +194,7 @@ final class FrameworkEntrypointScanning {
         boolean staticMethod = SourceMetadataScanner.hasModifier(
             method.annotationBlock(), "static");
         if (!gateAllows(scanner, framework, gate, file, declaringType,
-            registeredBeanTypes, staticMethod)) {
+            registeredBeanTypes, staticMethod, quarkusAutoAddScopeTypes)) {
           continue;
         }
         String block = parameterPosition ? method.parameters() : method.annotationBlock();
@@ -267,9 +280,11 @@ final class FrameworkEntrypointScanning {
       SourceMetadataScannerState.SourceFile file,
       String declaringType,
       Set<String> registeredBeanTypes,
-      boolean staticMethod) {
+      boolean staticMethod,
+      Set<String> quarkusAutoAddScopeTypes) {
     if (gate == Gate.BEAN) {
-      return isBeanDeclared(scanner, framework, file, declaringType, registeredBeanTypes);
+      return isBeanDeclared(scanner, framework, file, declaringType,
+          registeredBeanTypes, quarkusAutoAddScopeTypes);
     }
     if (gate == Gate.BEAN_OR_DECLARED_STATIC) {
       // Quarkus SchedulerProcessor collects STATIC @Scheduled methods from
@@ -280,7 +295,8 @@ final class FrameworkEntrypointScanning {
           && scanner.typeDeclaration(file, declaringType).isPresent()) {
         return true;
       }
-      return isBeanDeclared(scanner, framework, file, declaringType, registeredBeanTypes)
+      return isBeanDeclared(scanner, framework, file, declaringType,
+              registeredBeanTypes, quarkusAutoAddScopeTypes)
           || isArcBeanClassShape(scanner, file, declaringType);
     }
     return isArcBeanClassShape(scanner, file, declaringType);
@@ -377,7 +393,8 @@ final class FrameworkEntrypointScanning {
       AnalysisContext.Framework framework,
       SourceMetadataScannerState.SourceFile file,
       String declaringType,
-      Set<String> registeredBeanTypes) {
+      Set<String> registeredBeanTypes,
+      Set<String> quarkusAutoAddScopeTypes) {
     // Bean evidence never applies to interfaces through stereotypes or CDI
     // scopes (round 4, finding 1). The @Bean-registration arm is EXEMPT
     // (round 5, finding 1): a @Bean method's resolved return type is
@@ -389,8 +406,35 @@ final class FrameworkEntrypointScanning {
           || (isConcreteDeclaredType(scanner, file, declaringType)
               && scanner.springComponent(file, declaringType));
     }
-    return isConcreteDeclaredType(scanner, file, declaringType)
-        && cdiBeanDeclared(scanner, file, declaringType);
+    return quarkusAutoAddScopeTypes.contains(declaringType)
+        || (isConcreteDeclaredType(scanner, file, declaringType)
+            && cdiBeanDeclared(scanner, file, declaringType));
+  }
+
+  /**
+   * Declaring types promoted to beans by VertxProcessor auto-add-scope: a
+   * canonical @ConsumeEvent method on an Arc bean-class shape (the shape
+   * gate mirrors Arc candidate filtering — the transformer itself has no
+   * shape filter, but Arc rejects the promoted abstract/enum/local/inner
+   * classes anyway).
+   */
+  private static Set<String> consumeEventAutoAddScopeTypes(
+      SourceMetadataScanner scanner) {
+    Set<String> result = new HashSet<>();
+    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
+      for (SourceMetadataScannerState.MethodInfo method
+          : SourceMetadataScanner.methods(file)) {
+        String declaringType = scanner.typeContaining(
+            file, SourceMetadataScanner.declarationStart(file, method.start()));
+        if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
+                file, method.annotationBlock(), "ConsumeEvent",
+                Set.of("io.quarkus.vertx.ConsumeEvent")).isEmpty()
+            && isArcBeanClassShape(scanner, file, declaringType)) {
+          result.add(declaringType);
+        }
+      }
+    }
+    return Set.copyOf(result);
   }
 
   /**

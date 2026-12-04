@@ -105,8 +105,11 @@ root loss — the primary bug class). Gate for ConsumeEvent: the declaring
   sees them — so emitting for them would fabricate a root). NO
   bean-defining-annotation requirement. The @Observes cdiBeanDeclared gate
   has the same non-static-member residual (N3 pins static-nested only);
-  recorded as a pre-existing residual. @Observes keeps `cdiBeanDeclared` unchanged (no Quarkus
-build step auto-adds scope for observer methods).
+  recorded as a pre-existing residual. [CodeRabbit round 7 amendment:
+  @Observes keeps `cdiBeanDeclared` as its base gate, EXTENDED by the
+  VertxProcessor auto-add-scope build step — a canonical @ConsumeEvent
+  method on an Arc bean-class shape is bean evidence for the whole class,
+  so an unscoped class with both mechanisms emits both roots (E38).]
 
 **Same weakness, existing mechanism (audit per AGENTS.md):**
 `SchedulerProcessor.autoAddScope()` (Quarkus 3.40.1) adds @Singleton to
@@ -115,7 +118,10 @@ so the existing Quarkus @Scheduled bean gate over-declines the same way.
 No existing cell pins the non-bean Quarkus @Scheduled decline (verified:
 Q6/Q7/Q8/Q10 all use beans or lookalikes), so the fix causes zero
 existing-test churn. Quarkus @Scheduled gate becomes: bean-declared OR
-declared non-local (round 2, finding 1: SchedulerProcessor's static-method
+Arc bean-class shape [final form after the review rounds: class or
+record, non-abstract, non-enum, non-local, top-level or effectively
+static; a STATIC @Scheduled method emits for any declared type — the
+raw-index arm has no declaring-type filter] (round 2, finding 1: SchedulerProcessor's static-method
 collection arm iterates the raw annotation index BEFORE the bean stream,
 producing ScheduledBusinessMethodItem(null, method) with an invokeStatic
 invoker — static @Scheduled on a scope-less non-bean class IS a real

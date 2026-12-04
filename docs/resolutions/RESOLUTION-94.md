@@ -44,6 +44,21 @@ already covered), `@S3EventNotification` (a payload type, not an annotation).
 
 ## Test evidence
 
+- CodeRabbit second review (5 findings, all addressed): 3 doc
+  corrections plus two behavioral fixes verified against primary sources
+  by a fix-plan review subagent — (F4) the Spring Cloud AWS middle era:
+  SqsListener and the Notification*Mapping family also exist under
+  io.awspring.cloud.messaging.* in 2.3/2.4 (2.4.4 apidocs verified; the
+  2.2→2.3 rename boundary itself was not probed — the FQN set covers
+  both lines either way), all four table entries gained the middle-era
+  FQN (E39/E40); (F5) VertxProcessor auto-add-scope is bean evidence for
+  @Observes on the same class (the transformer promotes the whole class;
+  E38/E38d/E38e), shape-gated by isArcBeanClassShape because the
+  transformer has no shape filter but Arc rejects abstract/enum/local/
+  inner classes (E38b/E38c pins). RESIDUAL: @Vetoed on an unscoped
+  @ConsumeEvent class — the transformer still adds @Singleton but Arc
+  honors the veto, so the class is not a bean; same pre-existing shape
+  as the scope arm of cdiBeanDeclared, recorded not fixed.
 - CodeRabbit PR review (6 findings, all addressed): 3 doc corrections
   (PLAN-94 scheduled-gate wording and ladder row; the r2a receipt wording
   in this file) and 3 behavioral fixes verified against the Quarkus 3.40.1
@@ -76,7 +91,7 @@ already covered), `@S3EventNotification` (a payload type, not an annotation).
   tightened to top-level/static-nested (non-static member classes are
   Arc-rejected and never scheduled, E27), E28 pins secondary-top-level
   emission, E29 pins the nested-record intentional abstention.
-- 51 new cells (E1–E37: E1–E22b incl. E17c/E21b, E6 intentionally unused —
+- 58 new cells (E1–E40: E1–E22b incl. E17c/E21b, E6 intentionally unused —
   reserved for the falsified @SnsListener; round-3 review cells E17d/E17e/
   E17f/E23/E24). RED_94: 17 failed against unchanged production code
   (new-mechanism positives); decline cells and container parity cells
@@ -108,8 +123,8 @@ already covered), `@S3EventNotification` (a payload type, not an annotation).
   rewrite also fixed a latent misclassification: the file.typeName() fast
   path treated a secondary top-level class in a multi-class file as
   nested (requiring static); nesting is now detected positionally.
-- Gates: `make adapter-test` 1186 executions (floor raised 1135→1186,
-  +51, zero failures); `make java-lint` zero findings under the pinned
+- Gates: `make adapter-test` 1193 executions (floor raised 1135→1193,
+  +58, zero failures); `make java-lint` zero findings under the pinned
   Temurin 17.0.21.1 (one PMD-forced refactor: main-method scanning
   extracted to FrameworkMainMethodScanning, behavior identical, and
   listenerCaller switch → map; commit 36a9fd6).
@@ -141,7 +156,9 @@ JEP 512 and company — re-evaluate only when the blocking condition changes.
   constant subclass is not modeled); characterization cell left open.
 - Interfaces (and source-level @interface declarations, which parse with
   kind "interface") are declined by both declaration-shape gates and by
-  the bean-evidence gates — Arc
+  the bean-evidence gates — EXCEPT the Spring @Bean-registration arm,
+  which is registration evidence even for an interface (round 5, E30:
+  Spring's listener post-processors select methods through interfaces) — Arc
   never registers them as bean classes and the auto-add-scope build steps
   target classes. The Quarkus raw-index static arm plausibly collects
   static @Scheduled interface methods; abstention is the safe direction
