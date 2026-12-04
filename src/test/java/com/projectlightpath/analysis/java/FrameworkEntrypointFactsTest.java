@@ -1088,6 +1088,792 @@ final class FrameworkEntrypointFactsTest {
   // Helpers
   // ------------------------------------------------------------------
 
+
+  // === RED_94: E-cells for issue #94 entrypoint mechanism extensions ===
+
+  /** E1: Spring messaging positives — StreamListener, ServiceActivator. */
+  @Test
+  void e1StreamListenerAndServiceActivatorOnBeans() throws IOException {
+    Path root = springRoot("spring-messaging/src/main/java");
+    write(root, "demo/OrderHandler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.cloud.stream.annotation.StreamListener;
+        import org.springframework.integration.annotation.ServiceActivator;
+        @Component
+        public class OrderHandler {
+          @StreamListener("orders")
+          public void onStream(String message) { }
+          @ServiceActivator(inputChannel = "input")
+          public void onChannel(String payload) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact stream = entrypoint(facts, "demo.OrderHandler#onStream");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, stream.certainty());
+    assertEquals("Spring Cloud Stream input binding", stream.caller());
+    assertEquals("StreamListener", stream.evidence().get(0).attributes().get("mechanism"));
+
+    SemanticCallFacts.Fact channel = entrypoint(facts, "demo.OrderHandler#onChannel");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, channel.certainty());
+    assertEquals("Spring Integration message channel", channel.caller());
+    assertEquals("ServiceActivator", channel.evidence().get(0).attributes().get("mechanism"));
+  }
+
+  /** E1b: RabbitHandler + KafkaHandler with canonical class-level listeners. */
+  @Test
+  void e1bRabbitAndKafkaHandlerWithClassLevelListeners() throws IOException {
+    Path root = springRoot("spring-messaging/src/main/java");
+    write(root, "demo/MultiMethodListener.java", """
+        package demo;
+        import org.springframework.amqp.rabbit.annotation.RabbitListener;
+        import org.springframework.amqp.rabbit.annotation.RabbitHandler;
+        import org.springframework.kafka.annotation.KafkaListener;
+        import org.springframework.kafka.annotation.KafkaHandler;
+        @RabbitListener(queues = "orders")
+        @KafkaListener(topics = "orders", groupId = "g")
+        public class MultiMethodListener {
+          @RabbitHandler
+          public void onRabbit(String message) { }
+          @KafkaHandler
+          public void onKafka(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact rabbit = entrypoint(facts, "demo.MultiMethodListener#onRabbit");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, rabbit.certainty());
+    assertEquals("external RabbitMQ listener", rabbit.caller());
+    assertEquals("RabbitHandler", rabbit.evidence().get(0).attributes().get("mechanism"));
+
+    SemanticCallFacts.Fact kafka = entrypoint(facts, "demo.MultiMethodListener#onKafka");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, kafka.certainty());
+    assertEquals("external Kafka listener", kafka.caller());
+    assertEquals("KafkaHandler", kafka.evidence().get(0).attributes().get("mechanism"));
+  }
+
+  /** E1c: RabbitHandler WITHOUT class-level @RabbitListener → no fact. */
+  @Test
+  void e1cRabbitHandlerWithoutClassLevelListenerDeclined() throws IOException {
+    Path root = springRoot("spring-messaging/src/main/java");
+    write(root, "demo/NoClassListener.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.amqp.rabbit.annotation.RabbitHandler;
+        @Component
+        public class NoClassListener {
+          @RabbitHandler
+          public void onRabbit(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.NoClassListener#onRabbit").isEmpty(),
+        "RabbitHandler without class-level @RabbitListener must not emit");
+  }
+
+  /** E1d: KafkaHandler WITHOUT class-level @KafkaListener → no fact. */
+  @Test
+  void e1dKafkaHandlerWithoutClassLevelListenerDeclined() throws IOException {
+    Path root = springRoot("spring-messaging/src/main/java");
+    write(root, "demo/NoClassListener.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.kafka.annotation.KafkaHandler;
+        @Component
+        public class NoClassListener {
+          @KafkaHandler
+          public void onKafka(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.NoClassListener#onKafka").isEmpty(),
+        "KafkaHandler without class-level @KafkaListener must not emit");
+  }
+
+  /** E1e: lookalike class-level listener with canonical @RabbitHandler → no fact. */
+  @Test
+  void e1eLookalikeClassLevelListenerDeclined() throws IOException {
+    Path root = springRoot("spring-messaging/src/main/java");
+    write(root, "demo/RabbitListener.java", """
+        package demo;
+        public @interface RabbitListener { String[] queues(); }
+        """);
+    write(root, "demo/LookalikeClassListener.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.amqp.rabbit.annotation.RabbitHandler;
+        @demo.RabbitListener(queues = "orders")
+        @Component
+        public class LookalikeClassListener {
+          @RabbitHandler
+          public void onRabbit(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.LookalikeClassListener#onRabbit").isEmpty(),
+        "lookalike class-level RabbitListener must not satisfy the co-annotation gate");
+  }
+
+  /** E2: TransactionalEventListener on a bean → POSSIBLE, exactly one fact. */
+  @Test
+  void e2TransactionalEventListenerOnBean() throws IOException {
+    Path root = springRoot("spring-events/src/main/java");
+    write(root, "demo/TransactionalHandler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.transaction.event.TransactionalEventListener;
+        @Component
+        public class TransactionalHandler {
+          @TransactionalEventListener
+          public void onTransaction(Object event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.TransactionalHandler#onTransaction");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("Spring transaction event dispatcher", fact.caller());
+    assertEquals("TransactionalEventListener", fact.evidence().get(0).attributes().get("mechanism"));
+    // exactly ONE fact for this method — no EventListener fabrication
+    long count = facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("onTransaction"))
+        .count();
+    assertEquals(1, count, "suffix overlap must not produce an EventListener fact");
+  }
+
+  /** E3: lookalike TransactionalEventListener → no fact. */
+  @Test
+  void e3LookalikeTransactionalEventListenerSuppressed() throws IOException {
+    Path root = springRoot("spring-events/src/main/java");
+    write(root, "demo/TransactionalEventListener.java", """
+        package demo;
+        public @interface TransactionalEventListener { }
+        """);
+    write(root, "demo/LookalikeHandler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        @Component
+        public class LookalikeHandler {
+          @demo.TransactionalEventListener
+          public void onTransaction(Object event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.LookalikeHandler#onTransaction").isEmpty(),
+        "lookalike TransactionalEventListener must not emit");
+  }
+
+  /** E4: both @EventListener and @TransactionalEventListener → two facts. */
+  @Test
+  void e4BothEventListenerAndTransactionalEventListenerEmit() throws IOException {
+    Path root = springRoot("spring-events/src/main/java");
+    write(root, "demo/DualHandler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.context.event.EventListener;
+        import org.springframework.transaction.event.TransactionalEventListener;
+        @Component
+        public class DualHandler {
+          @EventListener
+          @TransactionalEventListener
+          public void onEvent(Object event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    long count = facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("onEvent"))
+        .count();
+    assertEquals(2, count, "both mechanisms must emit for the same method");
+  }
+
+  /** E5: MessageMapping on a @Controller bean → POSSIBLE. */
+  @Test
+  void e5MessageMappingOnController() throws IOException {
+    Path root = springRoot("spring-websocket/src/main/java");
+    write(root, "demo/WsController.java", """
+        package demo;
+        import org.springframework.stereotype.Controller;
+        import org.springframework.messaging.handler.annotation.MessageMapping;
+        @Controller
+        public class WsController {
+          @MessageMapping("/orders")
+          public void onMessage(String payload) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.WsController#onMessage");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("Spring message channel (WebSocket/RSocket)", fact.caller());
+    assertEquals("MessageMapping", fact.evidence().get(0).attributes().get("mechanism"));
+  }
+
+  /** E5b: MessageMapping on a plain @Component → no fact (controller gate). */
+  @Test
+  void e5bMessageMappingOnPlainComponentDeclined() throws IOException {
+    Path root = springRoot("spring-websocket/src/main/java");
+    write(root, "demo/PlainHandler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.messaging.handler.annotation.MessageMapping;
+        @Component
+        public class PlainHandler {
+          @MessageMapping("/orders")
+          public void onMessage(String payload) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.PlainHandler#onMessage").isEmpty(),
+        "MessageMapping without @Controller must not emit");
+  }
+
+  /** E5c: lookalike MessageMapping → no fact. */
+  @Test
+  void e5cLookalikeMessageMappingSuppressed() throws IOException {
+    Path root = springRoot("spring-websocket/src/main/java");
+    write(root, "demo/MessageMapping.java", """
+        package demo;
+        public @interface MessageMapping { String value(); }
+        """);
+    write(root, "demo/LookalikeWs.java", """
+        package demo;
+        import org.springframework.stereotype.Controller;
+        @Controller
+        public class LookalikeWs {
+          @demo.MessageMapping("/orders")
+          public void onMessage(String payload) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.LookalikeWs#onMessage").isEmpty(),
+        "lookalike MessageMapping must not emit");
+  }
+
+  /** E6: intentionally unused (falsified @SnsListener; see PLAN-94). */
+
+  /** E7: SqsListener via 2.x FQN import → POSSIBLE. */
+  @Test
+  void e7SqsListener2xFqnEmits() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/SqsHandler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.cloud.aws.messaging.listener.annotation.SqsListener;
+        @Component
+        public class SqsHandler {
+          @SqsListener("orders")
+          public void onSqs(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.SqsHandler#onSqs");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("external SQS listener", fact.caller());
+    assertEquals("SqsListener", fact.evidence().get(0).attributes().get("mechanism"));
+  }
+
+  /** E8: SqsListener via 3.x FQN import → POSSIBLE. */
+  @Test
+  void e8SqsListener3xFqnEmits() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/SqsHandler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import io.awspring.cloud.sqs.annotation.SqsListener;
+        @Component
+        public class SqsHandler {
+          @SqsListener("orders")
+          public void onSqs(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.SqsHandler#onSqs");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("external SQS listener", fact.caller());
+  }
+
+  /** E9: lookalike SqsListener → no fact. */
+  @Test
+  void e9LookalikeSqsListenerSuppressed() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/SqsListener.java", """
+        package demo;
+        public @interface SqsListener { String value(); }
+        """);
+    write(root, "demo/LookalikeSqs.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        @Component
+        public class LookalikeSqs {
+          @demo.SqsListener("orders")
+          public void onSqs(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.LookalikeSqs#onSqs").isEmpty(),
+        "lookalike SqsListener must not emit");
+  }
+
+  /** E10: Notification*Mapping family on a @Controller (2.x FQNs). */
+  @Test
+  void e10NotificationMappingFamilyOnController() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/SnsController.java", """
+        package demo;
+        import org.springframework.stereotype.Controller;
+        import org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationMessageMapping;
+        import org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationSubscriptionMapping;
+        import org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationUnsubscribeConfirmationMapping;
+        @Controller
+        public class SnsController {
+          @NotificationMessageMapping
+          public void onMessage(String message) { }
+          @NotificationSubscriptionMapping
+          public void onSubscribe() { }
+          @NotificationUnsubscribeConfirmationMapping
+          public void onUnsubscribe() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact msg = entrypoint(facts, "demo.SnsController#onMessage");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, msg.certainty());
+    assertEquals("SNS HTTP endpoint", msg.caller());
+    SemanticCallFacts.Fact sub = entrypoint(facts, "demo.SnsController#onSubscribe");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, sub.certainty());
+    assertEquals("SNS subscription endpoint", sub.caller());
+    SemanticCallFacts.Fact unsub = entrypoint(facts, "demo.SnsController#onUnsubscribe");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, unsub.certainty());
+    assertEquals("SNS unsubscribe endpoint", unsub.caller());
+  }
+
+  /** E10b: NotificationMessageMapping on a plain @Component → no fact. */
+  @Test
+  void e10bNotificationMappingOnPlainComponentDeclined() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/PlainSns.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationMessageMapping;
+        @Component
+        public class PlainSns {
+          @NotificationMessageMapping
+          public void onMessage(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.PlainSns#onMessage").isEmpty(),
+        "NotificationMessageMapping without @Controller must not emit");
+  }
+
+  /** E11: NotificationMessageMapping via 3.x FQN on a @Controller. */
+  @Test
+  void e11NotificationMapping3xFqnEmits() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/SnsController.java", """
+        package demo;
+        import org.springframework.stereotype.Controller;
+        import io.awspring.cloud.sns.annotation.endpoint.NotificationMessageMapping;
+        @Controller
+        public class SnsController {
+          @NotificationMessageMapping
+          public void onMessage(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.SnsController#onMessage");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("SNS HTTP endpoint", fact.caller());
+  }
+
+  /** E12: JmsListeners container parity → one fact, mechanism JmsListener. */
+  @Test
+  void e12JmsListenersContainerParityEmitsOneFact() throws IOException {
+    Path root = springRoot("spring-messaging/src/main/java");
+    write(root, "demo/ContainerJmsListener.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.jms.annotation.JmsListeners;
+        import org.springframework.jms.annotation.JmsListener;
+        @Component
+        public class ContainerJmsListener {
+          @JmsListeners({
+            @JmsListener(destination = "orders"),
+            @JmsListener(destination = "payments")
+          })
+          public void onJms(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.ContainerJmsListener#onJms");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("JmsListener", fact.evidence().get(0).attributes().get("mechanism"),
+        "container must resolve through inner repeated annotations");
+  }
+
+  /** E13: Spring @Schedules container parity → one fact, mechanism Scheduled. */
+  @Test
+  void e13SpringSchedulesContainerParityEmitsOneFact() throws IOException {
+    Path root = springRoot("spring-scheduling/src/main/java");
+    write(root, "demo/ContainerScheduled.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.scheduling.annotation.Schedules;
+        import org.springframework.scheduling.annotation.Scheduled;
+        @Component
+        public class ContainerScheduled {
+          @Schedules({
+            @Scheduled(fixedRate = 5000),
+            @Scheduled(cron = "0 0 * * * *")
+          })
+          public void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_SCHEDULING);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.ContainerScheduled#tick");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("Scheduled", fact.evidence().get(0).attributes().get("mechanism"));
+  }
+
+  /** E14: ConsumeEvent on a CDI bean → POSSIBLE, quarkus-event-consumer. */
+  @Test
+  void e14ConsumeEventOnCdiBean() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/EventConsumer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.vertx.ConsumeEvent;
+        @ApplicationScoped
+        public class EventConsumer {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.EventConsumer#onEvent");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("Quarkus Vert.x event bus", fact.caller());
+    assertEquals("listener_annotation", fact.evidence().get(0).kind());
+    assertEquals("ConsumeEvent", fact.evidence().get(0).attributes().get("mechanism"));
+  }
+
+  /** E15: ConsumeEvent with only observer metadata → UNRESOLVED (family separation). */
+  @Test
+  void e15ConsumeEventWithObserverMetadataOnlyUnresolved() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/EventConsumer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.vertx.ConsumeEvent;
+        @ApplicationScoped
+        public class EventConsumer {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.EventConsumer#onEvent");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(),
+        "observer metadata must not vouch for ConsumeEvent");
+  }
+
+  /** E15b: @Observes with only consume-event metadata → UNRESOLVED (mirror). */
+  @Test
+  void e15bObservesWithConsumeEventMetadataOnlyUnresolved() throws IOException {
+    Path root = quarkusRoot("quarkus-cdi/src/main/java");
+    write(root, "demo/ObserverBean.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class ObserverBean {
+          public void onEvent(@Observes String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.ObserverBean#onEvent");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(),
+        "consume-event metadata must not vouch for @Observes");
+  }
+
+  /** E16: lookalike ConsumeEvent → no fact. */
+  @Test
+  void e16LookalikeConsumeEventSuppressed() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/ConsumeEvent.java", """
+        package demo;
+        public @interface ConsumeEvent { String value(); }
+        """);
+    write(root, "demo/LookalikeConsumer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class LookalikeConsumer {
+          @demo.ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(entrypoints(facts, "demo.LookalikeConsumer#onEvent").isEmpty(),
+        "lookalike ConsumeEvent must not emit");
+  }
+
+  /** E17: ConsumeEvent on a class with NO bean-defining annotation → POSSIBLE (auto-add-scope). */
+  @Test
+  void e17ConsumeEventOnNonBeanClassEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/PlainConsumer.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class PlainConsumer {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.PlainConsumer#onEvent");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+        "auto-add-scope promotes ConsumeEvent classes to beans");
+  }
+
+  /** E17b: ConsumeEvent in a method-local class → no fact. */
+  @Test
+  void e17bConsumeEventInLocalClassDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/OuterWithLocal.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class OuterWithLocal {
+          public void run() {
+            class LocalConsumer {
+              @ConsumeEvent("orders")
+              public void onEvent(String message) { }
+            }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(entrypoints(facts, "demo.OuterWithLocal$1LocalConsumer#onEvent").isEmpty(),
+        "local classes are never discoverable bean classes");
+  }
+
+  /** E17c: ConsumeEvent in a static nested class → POSSIBLE. */
+  @Test
+  void e17cConsumeEventInStaticNestedClassEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/NestedConsumer.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class NestedConsumer {
+          public static class InnerConsumer {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.NestedConsumer$InnerConsumer#onEvent");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+        "static nested classes are eligible for auto-add-scope");
+  }
+
+  /** E18: one method with @Observes parameter and @ConsumeEvent annotation → two facts. */
+  @Test
+  void e18ObservesAndConsumeEventOnSameMethod() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/DualMechanism.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        @ApplicationScoped
+        public class DualMechanism {
+          @ConsumeEvent("orders")
+          public void onEvent(@Observes String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-cdi-observer-annotations"),
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    long count = facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("onEvent"))
+        .count();
+    assertEquals(2, count, "both mechanisms must emit for the same method");
+  }
+
+  /** E19: cross-framework decline. */
+  @Test
+  void e19CrossFrameworkDecline() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/SqsInQuarkus.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.awspring.cloud.sqs.annotation.SqsListener;
+        @ApplicationScoped
+        public class SqsInQuarkus {
+          @SqsListener("orders")
+          public void onSqs(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(entrypoints(facts, "demo.SqsInQuarkus#onSqs").isEmpty(),
+        "@SqsListener must not emit under a Quarkus scan");
+  }
+
+  /** E20: AWS annotations on a @Bean-registered type → POSSIBLE. */
+  @Test
+  void e20SqsListenerOnBeanRegisteredTypeEmits() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        @Configuration
+        public class Config {
+          @Bean
+          public SqsHandler sqsHandler() { return new SqsHandler(); }
+        }
+        """);
+    write(root, "demo/SqsHandler.java", """
+        package demo;
+        import io.awspring.cloud.sqs.annotation.SqsListener;
+        public class SqsHandler {
+          @SqsListener("orders")
+          public void onSqs(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.SqsHandler#onSqs");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+  }
+
+  /** E21: Quarkus @Scheduled on a non-bean class, non-static → POSSIBLE. */
+  @Test
+  void e21QuarkusScheduledOnNonBeanNonStaticEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/PlainScheduled.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public class PlainScheduled {
+          @Scheduled(every = "5s")
+          public void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.PlainScheduled#tick");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+        "SchedulerProcessor auto-add-scope promotes non-static @Scheduled classes");
+  }
+
+  /** E21b: Quarkus @Scheduled static method on a bean-declared type → POSSIBLE. */
+  @Test
+  void e21bQuarkusScheduledStaticOnBeanEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/StaticScheduled.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.scheduler.Scheduled;
+        @ApplicationScoped
+        public class StaticScheduled {
+          @Scheduled(every = "5s")
+          public static void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.StaticScheduled#tick");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+        "static @Scheduled on a bean-declared type keeps emitting");
+  }
+
+  /** E22: Quarkus @Scheduled static method on a non-bean class → POSSIBLE (round 2 inversion). */
+  @Test
+  void e22QuarkusScheduledStaticOnNonBeanEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/PlainStaticScheduled.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public class PlainStaticScheduled {
+          @Scheduled(every = "5s")
+          public static void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.PlainStaticScheduled#tick");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+        "static collection arm schedules static methods on non-bean classes");
+  }
+
+  /** E22b: Quarkus @Scheduled in a method-local class → no fact. */
+  @Test
+  void e22bQuarkusScheduledInLocalClassDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/OuterWithLocalScheduled.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public class OuterWithLocalScheduled {
+          public void run() {
+            class LocalScheduled {
+              @Scheduled(every = "5s")
+              public void tick() { }
+            }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertTrue(entrypoints(facts, "demo.OuterWithLocalScheduled$1LocalScheduled#tick").isEmpty(),
+        "local classes are never bean classes");
+  }
+
+
   private Path springRoot(String relative) {
     return temp.resolve(relative);
   }
