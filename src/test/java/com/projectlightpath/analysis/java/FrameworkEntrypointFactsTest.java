@@ -2966,33 +2966,26 @@ final class FrameworkEntrypointFactsTest {
         entrypoint(facts, "demo.Jobs$NestedJob#execute").certainty());
   }
 
-  /** Z11: local class job inside a method + registrar ⇒ no fact. */
+  /** Z11: local class job declared in the @Bean method itself ⇒ no fact. */
   @Test
   void quartzLocalClassJobIsSuppressed() throws IOException {
     Path root = springRoot("z11/src/main/java");
-    write(root, "demo/Host.java", """
-        package demo;
-        import org.quartz.Job;
-        import org.quartz.JobExecutionContext;
-        import org.quartz.JobExecutionException;
-        public class Host {
-          void m() {
-            class LocalJob implements Job {
-              public void execute(JobExecutionContext context) throws JobExecutionException { }
-            }
-          }
-        }
-        """);
     write(root, "demo/Config.java", """
         package demo;
         import org.springframework.context.annotation.Bean;
         import org.springframework.context.annotation.Configuration;
+        import org.quartz.Job;
         import org.quartz.JobBuilder;
         import org.quartz.JobDetail;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
         @Configuration
         public class Config {
           @Bean
           public JobDetail myJobDetail() {
+            class LocalJob implements Job {
+              public void execute(JobExecutionContext context) throws JobExecutionException { }
+            }
             return JobBuilder.newJob(LocalJob.class).build();
           }
         }
@@ -3524,6 +3517,12 @@ final class FrameworkEntrypointFactsTest {
     writeQuartzPair(stringRoot, "return JobBuilder.newJob(\"x\").build();");
     assertTrue(quartzEntrypoints(analyze(
         AnalysisContext.Framework.SPRING_BOOT, stringRoot, QUARTZ_JOB)).isEmpty());
+
+    Path continuedArgumentRoot = springRoot("z23e/src/main/java");
+    writeQuartzPair(continuedArgumentRoot,
+        "return JobBuilder.newJob(MyJob.class.getName()).build();");
+    assertTrue(quartzEntrypoints(analyze(
+        AnalysisContext.Framework.SPRING_BOOT, continuedArgumentRoot, QUARTZ_JOB)).isEmpty());
   }
 
   /** Z23b: decoy newJob in a sibling plain method is not registration. */
@@ -3606,6 +3605,42 @@ final class FrameworkEntrypointFactsTest {
     writeQuartzPair(stringRoot, "return JobBuilder .newJob(\"x\").build();");
     assertTrue(quartzEntrypoints(analyze(
         AnalysisContext.Framework.SPRING_BOOT, stringRoot, QUARTZ_JOB)).isEmpty());
+
+    Path whitespaceQualifiedRoot = springRoot("z23c7/src/main/java");
+    writeQuartzPair(whitespaceQualifiedRoot,
+        "return demo . JobBuilder.newJob(MyJob.class);");
+    assertTrue(quartzEntrypoints(analyze(
+        AnalysisContext.Framework.SPRING_BOOT, whitespaceQualifiedRoot, QUARTZ_JOB)).isEmpty());
+
+    Path memberTypeShadowRoot = springRoot("z23c8/src/main/java");
+    write(memberTypeShadowRoot, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(memberTypeShadowRoot, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          static class JobBuilder {
+            static Object newJob(Class<?> type) { return null; }
+          }
+          @Bean
+          public JobDetail myJobDetail() {
+            return (JobDetail) JobBuilder.newJob(MyJob.class);
+          }
+        }
+        """);
+    assertTrue(quartzEntrypoints(analyze(
+        AnalysisContext.Framework.SPRING_BOOT, memberTypeShadowRoot, QUARTZ_JOB)).isEmpty());
   }
 
   /** Z24: cross-file registrar/job, simple and import-qualified spellings. */
@@ -3763,7 +3798,7 @@ final class FrameworkEntrypointFactsTest {
           }
           @Bean
           public JobDetail secondDetail() {
-            return JobBuilder.newJob(MyJob.class).build();
+            return org.quartz.JobBuilder.newJob(MyJob.class).build();
           }
         }
         """);
@@ -3776,6 +3811,10 @@ final class FrameworkEntrypointFactsTest {
         .flatMap(evidence -> evidence.symbols().stream())
         .toList();
     assertEquals(2, registrarSymbols.size(), fact.evidence().toString());
+    assertTrue(registrarSymbols.contains("JobBuilder.newJob(MyJob.class)"),
+        registrarSymbols.toString());
+    assertTrue(registrarSymbols.contains("org.quartz.JobBuilder.newJob(MyJob.class)"),
+        registrarSymbols.toString());
   }
 
   /** Z28: registrar present, unrelated family observed, quartz family absent ⇒ UNRESOLVED. */
@@ -3937,9 +3976,11 @@ final class FrameworkEntrypointFactsTest {
     // The entry-method evidence must anchor on the JobExecutionContext
     // overload (line 7), not the first-declared execute(String) (line 6)
     // — the parameter-shape gate selects the overload Quartz invokes.
-    quartz.get(0).evidence().stream()
-        .filter(evidence -> evidence.kind().equals("job_entry_method"))
-        .forEach(evidence -> assertEquals(7, evidence.line()));
+    List<SemanticCallFacts.Evidence> entryEvidences = quartz.get(0).evidence()
+        .stream().filter(evidence -> evidence.kind().equals("job_entry_method"))
+        .toList();
+    assertEquals(1, entryEvidences.size(), quartz.get(0).evidence().toString());
+    assertEquals(7, entryEvidences.get(0).line());
   }
 
   /** Z32: cross-file nested jobs, dotted literal and multi-level depth. */
@@ -4272,12 +4313,11 @@ final class FrameworkEntrypointFactsTest {
     return temp.resolve(relative);
   }
 
-  /** Returns the quartz_job-kind entrypoint facts (issue #94 §2). */
+  /** Returns the Quartz entrypoint facts (issue #94 §2), identified by rule. */
   private static List<SemanticCallFacts.Fact> quartzEntrypoints(SemanticCallFacts facts) {
     return facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("framework_entrypoint"))
-        .filter(item -> item.evidence().stream()
-            .anyMatch(evidence -> "quartz_job".equals(evidence.attributes().get("kind"))))
+        .filter(item -> "spring-quartz-job".equals(item.modelRule()))
         .toList();
   }
 

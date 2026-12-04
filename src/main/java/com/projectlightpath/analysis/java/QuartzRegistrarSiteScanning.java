@@ -27,22 +27,31 @@ final class QuartzRegistrarSiteScanning {
   private static final Pattern QUALIFIED_REGISTRAR = Pattern.compile(
       "(?<![\\w$.])org\\.quartz\\.JobBuilder\\s*\\.\\s*newJob\\s*\\(");
 
-  /** Simple registrar receiver; requires the canonical explicit import. */
+  /**
+   * Simple registrar receiver; requires the canonical explicit import and
+   * no qualification dot even when whitespace separates it (an optional
+   * captured dot means a user-qualified tail like {@code demo .
+   * JobBuilder} and the occurrence is declined).
+   */
   private static final Pattern SIMPLE_REGISTRAR = Pattern.compile(
-      "(?<![\\w$.])JobBuilder\\s*\\.\\s*newJob\\s*\\(");
+      "(?<![\\w$.])(?:(\\.)\\s*)?JobBuilder\\s*\\.\\s*newJob\\s*\\(");
 
-  /** First-argument class literal inside the call's parentheses. */
+  /** First-argument class literal: the complete argument, then the paren. */
   private static final Pattern CLASS_LITERAL_ARGUMENT = Pattern.compile(
-      "\\(\\s*([A-Za-z_][\\w.$]*)\\s*\\.class\\b");
+      "\\(\\s*([A-Za-z_][\\w.$]*)\\s*\\.class\\s*\\)");
 
   /** Collects the canonical {@code JobBuilder.newJob(X.class)} registrar sites. */
   static List<SourceMetadataScannerState.RegistrarSite> registrarSites(
       SourceMetadataScanner scanner) {
     List<SourceMetadataScannerState.RegistrarSite> result = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
+      // A member type named JobBuilder in the file shadows the canonical
+      // import at the call (JLS 6.4.1) — the simple arm declines for the
+      // whole file; the qualified org.quartz.JobBuilder path stays.
       boolean canonicalBuilderImport =
           SourceMetadataScanner.importedTypes("JobBuilder", file)
-              .contains(QUARTZ_JOB_BUILDER);
+              .contains(QUARTZ_JOB_BUILDER)
+          && !declaresMemberJobBuilder(file);
       String masked =
           SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
       for (SourceMetadataScannerState.MethodInfo method
@@ -88,6 +97,21 @@ final class QuartzRegistrarSiteScanning {
   }
 
   /**
+   * True when the file declares a NESTED type named JobBuilder — a member
+   * type that shadows the canonical import in the enclosing scopes (JLS
+   * 6.4.1). Bounded to the file's own declarations: an inherited member
+   * type from a superclass is the documented house inheritance residual.
+   */
+  private static boolean declaresMemberJobBuilder(
+      SourceMetadataScannerState.SourceFile file) {
+    return SourceMetadataScanner.typeDeclarations(file).stream()
+        .anyMatch(type -> "JobBuilder".equals(type.name())
+            && SourceMetadataScanner.typeDeclarations(file).stream()
+                .anyMatch(outer ->
+                    outer.start() < type.start() && type.start() < outer.end()));
+  }
+
+  /**
    * Returns the method body's closing-brace offset in the MASKED source,
    * or -1 (no body). The delimiter match must run on the comment-masked
    * view: a brace inside a comment shifts the raw-source match, which
@@ -118,6 +142,12 @@ final class QuartzRegistrarSiteScanning {
       List<SourceMetadataScannerState.RegistrarSite> result) {
     while (receiver.find()) {
       if (receiver.start() < bodyStart || receiver.start() > bodyEnd) {
+        continue;
+      }
+      // A captured qualification dot (simple arm only — the qualified
+      // arm has no group) means a whitespace-separated user-qualified
+      // tail (demo . JobBuilder) — declined.
+      if (receiver.groupCount() > 0 && receiver.group(1) != null) {
         continue;
       }
       Matcher literal = CLASS_LITERAL_ARGUMENT.matcher(masked);

@@ -172,6 +172,49 @@ unregistered Job implementation is unreachable dead code.
   (the masked/raw brace identity argument, HeaderDepth angle-tracking,
   the nullable rewrite's single call site).
 
+## CodeRabbit PR review (8 MINOR findings, all addressed)
+
+- (1) Package-aware dialect join: `jobNameMatches` builds the dotted
+  form from the file's `packageName()` instead of a blind
+  `replace('$','.')`, so literal dollar signs in package identifiers
+  are preserved (a `demo$x` package can no longer be conflated with
+  `demo.x`). The exotic cross-package fabrication direction of
+  implementation-review round 2 finding 1 is closed by the same
+  change.
+- (2) Whitespace-separated qualified receiver tails (`demo .
+  JobBuilder.newJob(...)`) now decline: the simple-arm pattern captures
+  an optional qualification dot and the occurrence is rejected when it
+  matched (red-first fixture z23c7; the qualified arm has no group).
+- (3) The class-literal argument must now be the COMPLETE argument:
+  `\.class\s*\)` — `newJob(MyJob.class.getName())` (a String argument)
+  declines (red-first fixture z23e).
+- (4) A member type named `JobBuilder` declared in the registrar file
+  shadows the canonical import (JLS 6.4.1) — the simple arm now
+  declines for such files (`declaresMemberJobBuilder`; red-first
+  fixture z23c8). The qualified `org.quartz.JobBuilder` path stays.
+  Inherited member types from superclasses remain the house
+  inheritance residual.
+- (5) Z31 now requires exactly ONE `job_entry_method` evidence before
+  asserting its line (an empty filtered stream can no longer pass).
+- (6) Z27's two registrars now use distinct spellings (simple +
+  fully-qualified) and both exact symbol strings are asserted.
+- (7) The decline helper identifies quartz facts by `modelRule()`
+  (`spring-quartz-job`) instead of the evidence-kind attribute, so a
+  fact with job-entry evidence but no registrar evidence is still
+  detected; Z1 keeps the separate kind-attribute assertion.
+- (8) Z11's local class moved INTO the @Bean method (the class literal
+  now sits in the same scope, exercising local-class detection at the
+  actual seam instead of an unrelated scanner gate). Receipt effect:
+  the m10 mutation (local + static-member-evidence drop) now kills Z11
+  (`demo.Config$1LocalJob` — the same-file literal resolves) alongside
+  Z30 — Z11 is no longer triple-gated, and the earlier m10 deviation
+  note is superseded by this fixture.
+
+Gates after the CodeRabbit fixes: `make adapter-test` 1236/1236
+(execution count unchanged — the new probes are fixtures inside
+existing @Test methods), `make java-lint` PASS,
+`make adapter-coverage` 86.66% (floor 85.0).
+
 ## Residuals (documented declines — safe direction)
 
 - `import static org.quartz.JobBuilder.newJob;` + bare `newJob(X.class)`
