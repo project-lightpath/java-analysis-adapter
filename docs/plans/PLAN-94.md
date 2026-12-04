@@ -99,9 +99,13 @@ registered (`collectEventConsumers` iterates class beans). So the
 canonical @ConsumeEvent is itself bean-registration evidence; gating on
 `cdiBeanDeclared` would silently drop real consumers (a reachability
 root loss — the primary bug class). Gate for ConsumeEvent: the declaring
-type must be a declared, non-local type (local classes are never
-discoverable bean classes, the N4 filter) — NO bean-defining-annotation
-requirement. @Observes keeps `cdiBeanDeclared` unchanged (no Quarkus
+  type must be a declared, non-local, static-nested-or-top-level type
+  (round 2, finding 3: non-static member classes are rejected by Arc as
+  bean classes — collectEventConsumers iterates classBeans() and never
+  sees them — so emitting for them would fabricate a root). NO
+  bean-defining-annotation requirement. The @Observes cdiBeanDeclared gate
+  has the same non-static-member residual (N3 pins static-nested only);
+  recorded as a pre-existing residual. @Observes keeps `cdiBeanDeclared` unchanged (no Quarkus
 build step auto-adds scope for observer methods).
 
 **Same weakness, existing mechanism (audit per AGENTS.md):**
@@ -111,10 +115,15 @@ so the existing Quarkus @Scheduled bean gate over-declines the same way.
 No existing cell pins the non-bean Quarkus @Scheduled decline (verified:
 Q6/Q7/Q8/Q10 all use beans or lookalikes), so the fix causes zero
 existing-test churn. Quarkus @Scheduled gate becomes: bean-declared OR
-(declared non-local type AND the method itself is non-static — mirroring
-the build step's `anyMethodMatches(!static && @Scheduled)` shape).
-Static @Scheduled on a bean-declared type keeps emitting (the existing
-private-method over-approximation class, L9; recorded as residual).
+declared non-local (round 2, finding 1: SchedulerProcessor's static-method
+collection arm iterates the raw annotation index BEFORE the bean stream,
+producing ScheduledBusinessMethodItem(null, method) with an invokeStatic
+invoker — static @Scheduled on a scope-less non-bean class IS a real
+reachability root; the !static predicate in autoAddScope only governs
+scope promotion, not scheduling). Static and non-static are both emitted
+on both arms. Private/abstract @Scheduled methods are build-time rejected
+by validateScheduledBusinessMethods but still emit from the adapter —
+the L9 over-approximation class (round 2, finding 6).
 
 **Per-mechanism class-level co-annotation gates (review round 1,
 finding 4):** three of the new mechanisms are runtime-inert without a
@@ -151,7 +160,10 @@ round 1, finding 7).
 
 **Map construction (review round 1, finding 2):** 14 Spring entries
 exceed `Map.of`'s 10-pair ceiling — the table moves to `Map.ofEntries`
-(behavior-identical).
+(behavior-identical). Implementation guard (round 2, finding 7):
+  `Map.entry` rejects null values — the co-annotation record's "optional
+  requirements" is always `List.of()` for mechanisms without co-annotation
+  gates, never null.
 
 Containers (@JmsListeners, Spring @Schedules, @ServiceActivators): no table
 entries. The container spelling already resolves through the inner
@@ -229,10 +241,14 @@ RESOLUTION-84 §"certainty ladder", unchanged).
   import does not end with `.MessageMapping`-as-simple-name in a way that
   satisfies the MessageMapping canonical arm — safe in both directions;
   pinned by E5/E10 fixture distinctness.
-- `Controller` ⊂ `RestController` is not a substring relation, but the
-  @Controller co-annotation gate must accept both spellings
-  (@RestController is meta-annotated @Controller); the gate checks
-  canonical occurrences of either simple name.
+- `Controller` is a SUFFIX of `RestController` (round 2, finding 2: the
+  original claim "not a substring relation" was false). The gate is safe
+  for the real reason: the occurrence matcher's optional prefix must end
+  in a dot, so `@RestController` cannot match name `Controller`, and
+  `importedTypes("Controller")` matches only imports ending `.Controller`
+  — never `.RestController`. The co-annotation gate accepts both spellings
+  (@RestController is meta-annotated @Controller) by checking canonical
+  occurrences of either simple name.
 
 ### 2.5 §2 design passes (no implementation in this PR)
 
@@ -307,6 +323,8 @@ New cells (FrameworkEntrypointFactsTest, prefixed E for extension):
 - E5 MessageMapping on a @Controller bean ⇒ POSSIBLE, caller, mechanism.
 - E5b MessageMapping on a plain @Component ⇒ no fact (controller gate).
 - E5c lookalike MessageMapping ⇒ no fact.
+- E6 (intentionally unused — the original numbering reserved it for the
+  falsified @SnsListener; the Notification*Mapping family occupies E10+).
 - E7 SqsListener via the 2.x FQN import ⇒ POSSIBLE.
 - E8 SqsListener via the 3.x FQN import ⇒ POSSIBLE.
 - E9 lookalike SqsListener ⇒ no fact.
@@ -331,6 +349,8 @@ New cells (FrameworkEntrypointFactsTest, prefixed E for extension):
   the original design).
 - E17b ConsumeEvent in a method-local class ⇒ no fact (local classes are
   never bean classes).
+- E17c ConsumeEvent in a static nested class with no scope ⇒ POSSIBLE
+  (auto-add-scope applies to static nested classes; round 2, finding 8).
 - E18 one method with @Observes parameter and @ConsumeEvent annotation ⇒
   two facts (interaction).
 - E19 cross-framework decline: @SqsListener under a Quarkus scan ⇒ no fact;
@@ -339,10 +359,15 @@ New cells (FrameworkEntrypointFactsTest, prefixed E for extension):
   the new family).
 - E21 Quarkus @Scheduled on a class with NO bean-defining annotation,
   non-static method ⇒ POSSIBLE (SchedulerProcessor auto-add-scope).
-- E22 Quarkus @Scheduled static method on a non-bean class ⇒ no fact (the
-  build step requires non-static).
+- E21b Quarkus @Scheduled static method on a bean-declared type ⇒ POSSIBLE
+  (static parity pin — round 2, finding 4).
+- E22 Quarkus @Scheduled static method on a non-bean class ⇒ POSSIBLE
+  (round 2, finding 1: the static collection arm schedules it; the original
+  plan incorrectly asserted no-fact based on the autoAddScope !static
+  predicate, which only governs scope promotion).
 - E22b Quarkus @Scheduled in a method-local class ⇒ no fact (local filter
-  keeps applying on the auto-add arm).
+  applies on the auto-add arm; the raw-index arm is bounded by the N4
+  local-class filter, same as ConsumeEvent)
 
 Existing cells are not edited (zero churn gate). Verified: no existing
 cell pins the Quarkus non-bean @Scheduled decline or any behavior this
@@ -362,7 +387,7 @@ plan changes (Q5 pins Observes non-bean, which keeps its gate).
 - (r6) JmsListener entry dropped ⇒ E12 red (container parity pin).
 - (r7) ConsumeEvent auto-add arm removed (bean-defining gate restored) ⇒
   E17 red, E14 green.
-- (r8) Quarkus @Scheduled auto-add arm removed ⇒ E21 red, Q6 green.
+- (r8) Quarkus @Scheduled auto-add arm removed ⇒ E21+E22 red, Q6 green.
 - (r9) class-level co-annotation gate dropped (RabbitHandler arm) ⇒
   E1c red, E1b green.
 
@@ -382,6 +407,19 @@ own mutation. Review rounds: REVIEW_94_n commits, red-first fixes.
 
 ## 6. Review record
 
+- Round 2 (Engram-grounded adversarial subagent): 8 findings (1 MAJOR, 3
+  MINOR, 4 NIT), all addressed in this amendment: (1) MAJOR — Quarkus
+  @Scheduled static methods ARE scheduled on non-bean classes
+  (SchedulerProcessor's static collection arm precedes the bean stream);
+  gate simplified to bean-declared OR declared-non-local (static dropped
+  from emission entirely), E22 inverted to positive, E21b added, r8
+  updated; (2) Controller/RestController boundary corrected to suffix
+  relation with the real matcher-safety reason; (3) ConsumeEvent gate
+  tightened to static-nested-or-top-level (non-static member classes are
+  Arc-rejected, emitting would fabricate); @Observes residual recorded;
+  (4) E21b static-parity pin added; (5) E6 numbering gap documented;
+  (6) private/abstract @Scheduled residual recorded; (7) Map.entry null
+  guard stated; (8) E17c static-nested ConsumeEvent cell added.
 - Round 1 (Engram-grounded adversarial subagent): 8 findings (1 MAJOR, 4
   MINOR, 3 NIT), all addressed in this amendment: (1) MAJOR — the
   ConsumeEvent bean-gate premise was false (Quarkus VertxProcessor
@@ -420,7 +458,9 @@ own mutation. Review rounds: REVIEW_94_n commits, red-first fixes.
   followed — the documented nested-type/inheritance residual from #84
   applies unchanged).
 
-Confidence score: **0.90** — every FQN is artifact-verified, both
+Confidence score: **0.91** (round 2 raised it: the @Scheduled static
+falsification was caught BEFORE implementation, not after — the plan
+review is doing its job) — every FQN is artifact-verified, both
 Quarkus build-step facts are verified against the 3.40.1 sources, the
 seam and ladder are #84-proven, the boundary risks are enumerated with
 pinned cells, and round 1's MAJOR is closed with its weakness audited
