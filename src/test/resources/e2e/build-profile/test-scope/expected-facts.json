@@ -1,0 +1,44 @@
+{
+  "scenarioId": "build-profile/test-scope",
+  "matrixProvenance": {
+    "caseId": "build-profile",
+    "expectedRelationship": "context_dependent",
+    "note": "Empirical pin: the graph edge set is scope-invariant — every call edge over the compiled classes is emitted at DEFINITE in BOTH legs, because applicationClasses contains main + test regardless of scope. The observable analysisScope effect (strict-equality source-root filtering, AnalysisContextAccessors) is source attribution: facts whose caller sits in an in-scope root carry a real source path, out-of-scope callers carry path=unknown. selectedProfile is metadata-only (SemanticCallFacts records it; no model code filters on it). The zero-roots SOURCE_TREE diagnostic gap (analysisScope with no matching root) is follow-up #154; this fixture deliberately declares mixed-scope roots so that path is never exercised."
+  },
+  "analysisContext": {
+    "kind": "scoped",
+    "scope": "TEST",
+    "note": "The TEST leg: src/main/java is PRODUCTION-scoped, src/test/java is TEST-scoped, analysisScope=TEST, selectedProfile=test. The main-scoped caller's evidence path is 'unknown'; the test-scoped caller's is resolved."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.App#run",
+      "callee": "demo.Service#work",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "path": "unknown",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    },
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.AppTest#check",
+      "callee": "demo.App#run",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "path": "src/test/java/demo/AppTest.java",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}

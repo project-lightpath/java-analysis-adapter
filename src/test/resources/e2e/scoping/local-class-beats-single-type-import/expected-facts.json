@@ -1,0 +1,30 @@
+{
+  "scenarioId": "scoping/local-class-beats-single-type-import",
+  "analysisContext": { "kind": "plain" },
+  "matrixProvenance": {
+    "jls": "6.5",
+    "cell": "same-compilation-unit type and inherited member types < local class",
+    "precedent": "JavacResolverFixtureCatalog cell N8"
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.App#run",
+      "callee": "demo.App$1Helper#work",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    {
+      "relationshipType": "invokes",
+      "callee": "other.Helper#work"
+    }
+  ]
+}

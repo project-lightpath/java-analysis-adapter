@@ -1,0 +1,67 @@
+{
+  "scenarioId": "framework-models/transfer-controller-to-service",
+  "matrixProvenance": {
+    "caseId": "transfer-controller-to-service",
+    "expectedRelationship": null,
+    "note": "matrix: no expectedRelationship (coverage-listed only); pinned fully empirically. The controller-to-service invokes edge is DEFINITE; the constructor injection stays POSSIBLE because the spring-bean-definition-registry binding payload is deliberately not captured in this context (the cdi-injection scenario in late-loading/ already pins the DEFINITE promotion path with binding metadata)."
+  },
+  "analysisContext": {
+    "kind": "spring",
+    "note": "Spring Boot 2.7.18, source annotation families observed, handler-mapping registration NOT captured. Spring annotations are fixture-declared stubs at canonical framework FQNs (no runtime vendored)."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.TransferController#transfer",
+      "callee": "demo.TransferService#transfer",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    },
+    {
+      "relationshipType": "dependency_injection",
+      "caller": "spring:injection:demo.TransferController#<init>(TransferService)",
+      "callee": "demo.TransferService#<init>",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "constructor_injection",
+          "attributes": { "parameter": "TransferService", "injectionKind": "constructor", "parameterIndex": "0" }
+        },
+        {
+          "kind": "bean_candidate",
+          "attributes": {
+            "candidateId": "demo.TransferService",
+            "candidateType": "demo.TransferService",
+            "candidateCount": "1",
+            "registryMetadata": "spring-bean-definition-registry"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "external HTTP GET /transfers",
+      "callee": "demo.TransferController#transfer",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "route_annotations",
+          "attributes": {
+            "annotationMetadata": "spring-web-annotations",
+            "registrationMetadata": "spring-mvc-handler-mappings",
+            "registrationMetadataObserved": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}

@@ -1,0 +1,28 @@
+{
+  "scenarioId": "framework-models/startup-callback",
+  "matrixProvenance": {
+    "caseId": "startup-callback",
+    "expectedRelationship": null,
+    "note": "matrix: no expectedRelationship (coverage-listed only); pinned fully empirically. The CommandLineRunner run method emits a lifecycle_callback at POSSIBLE: startup ordering and conditional bean activation are runtime state (bounded-contract ladder in BoundedFrameworkModelSpringFacts.springLifecycleFacts)."
+  },
+  "analysisContext": {
+    "kind": "spring",
+    "note": "Spring Boot 2.7.18 with spring-bean-annotations observed. CommandLineRunner and @Component are fixture-declared stubs at canonical framework FQNs (no runtime vendored)."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "lifecycle_callback",
+      "caller": "Spring Boot application lifecycle",
+      "callee": "demo.StartupTasks#run",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "lifecycle_interface",
+          "attributes": {}
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}

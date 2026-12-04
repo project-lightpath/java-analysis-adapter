@@ -1,0 +1,1 @@
+Placeholder keeping the demo.Broken directory in git: the directory itself is the fixture's malformed services entry (a non-regular file named like a binary class). Its contents are never scanned — only direct entries of META-INF/services are enumerated.

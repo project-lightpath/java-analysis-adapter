@@ -1,0 +1,30 @@
+{
+  "scenarioId": "scoping/same-cu-type-beats-single-type-import",
+  "analysisContext": { "kind": "plain" },
+  "matrixProvenance": {
+    "jls": "6.5",
+    "cell": "single-type import < same-compilation-unit type (import x declaration interaction)",
+    "precedent": "JavacResolverFixtureCatalog cell N7"
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.App#run",
+      "callee": "demo.App$Helper#work",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    {
+      "relationshipType": "invokes",
+      "callee": "other.Helper#work"
+    }
+  ]
+}

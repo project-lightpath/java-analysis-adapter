@@ -1,0 +1,43 @@
+{
+  "scenarioId": "scoping/lambda-parameter-shadows-field",
+  "analysisContext": { "kind": "plain" },
+  "matrixProvenance": {
+    "jls": "6.3",
+    "cell": "lambda parameters span the lambda body ONLY — inside the body the receiver binds the lambda parameter's type, outside it binds the field; the in-body edge crosses the invokedynamic boundary and is emitted as a callback fact at POSSIBLE with the synthetic lambda method as caller (the invokedynamic/callback limit already pinned by framework-models/callback-lambda)",
+    "precedent": "JavacResolverFixtureCatalog cell N11"
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "callback",
+      "caller": "demo.App#lambda$run$0",
+      "callee": "demo.Beta#work",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    },
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.App#run",
+      "callee": "demo.Alpha#work",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    {
+      "relationshipType": "invokes",
+      "callee": "demo.Beta#work"
+    }
+  ]
+}

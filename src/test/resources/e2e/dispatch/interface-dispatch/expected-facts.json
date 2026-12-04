@@ -1,0 +1,24 @@
+{
+  "scenarioId": "dispatch/interface-dispatch",
+  "matrixProvenance": {
+    "caseId": "interface-dispatch",
+    "expectedRelationship": "possible"
+  },
+  "analysisContext": { "kind": "plain" },
+  "expectedFacts": [
+    {
+      "relationshipType": "interface_dispatch",
+      "caller": "demo.App#run",
+      "callee": "demo.Impl#compute",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}

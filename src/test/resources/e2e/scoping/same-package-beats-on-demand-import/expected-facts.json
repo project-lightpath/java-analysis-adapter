@@ -1,0 +1,30 @@
+{
+  "scenarioId": "scoping/same-package-beats-on-demand-import",
+  "analysisContext": { "kind": "plain" },
+  "matrixProvenance": {
+    "jls": "6.5",
+    "cell": "on-demand import < same-package type declared in another compilation unit (JLS 6.4.1: a type-import-on-demand never shadows any declaration)",
+    "precedent": "JavacResolverFixtureCatalog cells N2/N19"
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.App#run",
+      "callee": "demo.Helper#work",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    {
+      "relationshipType": "invokes",
+      "callee": "other.Helper#work"
+    }
+  ]
+}

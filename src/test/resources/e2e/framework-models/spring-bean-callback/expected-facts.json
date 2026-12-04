@@ -1,0 +1,28 @@
+{
+  "scenarioId": "framework-models/spring-bean-callback",
+  "matrixProvenance": {
+    "caseId": "spring-bean-callback",
+    "expectedRelationship": null,
+    "note": "matrix: no expectedRelationship (coverage-listed only); pinned fully empirically. The @Bean factory method emits a lifecycle_callback at POSSIBLE: conditional configuration and exact ApplicationContext construction are runtime state (bounded-contract ladder in BoundedFrameworkModelSpringFacts.springLifecycleFacts)."
+  },
+  "analysisContext": {
+    "kind": "spring",
+    "note": "Spring Boot 2.7.18 with spring-bean-annotations observed. Spring annotations are fixture-declared stubs at canonical framework FQNs (no runtime vendored)."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "lifecycle_callback",
+      "caller": "Spring ApplicationContext",
+      "callee": "demo.AuditConfig#auditSink",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "bean_factory_annotation",
+          "attributes": {}
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}

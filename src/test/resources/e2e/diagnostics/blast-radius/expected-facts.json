@@ -1,0 +1,56 @@
+{
+  "scenarioId": "diagnostics/blast-radius",
+  "analysisContext": { "kind": "service-loader" },
+  "matrixProvenance": {
+    "caseId": "service-loader",
+    "expectedRelationship": "possible_or_unresolved",
+    "note": "PLAN-153 step 10 diagnostic blast-radius probe (PASSED): a plain directory named like a binary class (META-INF/services/demo.Broken) inside the fixture's services directory deterministically emits the scan-global diagnostic descriptor_read_error via ServiceLoaderDescriptorAuthorization.serviceFileCandidate from fixture-only inputs. Blast radius pinned intra-fixture: the clean service_loader fact whose call site (demo/App.java) differs from no broken input is downgraded DEFINITE -> POSSIBLE (selection ambiguous) because ServiceLoaderDescriptorScanner.isUnique requires scan.diagnostics().isEmpty(); the plain invokes facts in demo/Other.java are NOT downgraded (isUnique gates only ServiceLoader-edge promotion). The diagnostic does not surface in SemanticCallFacts.diagnostics() (that list carries the Spring Data scan-globals only) — it is observable as service_loader_scan_diagnostic evidence on the downgraded fact, pinned below. Control leg verified empirically (scratch dump with demo.Broken removed): the identical fixture promotes to DEFINITE/EMITTED with selection=unique, so the downgrade is caused by the diagnostic alone."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "service_loader",
+      "callee": "demo.DefaultProvider#record",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "service_loader_resolution",
+          "attributes": {
+            "serviceType": "demo.Provider",
+            "providerCandidates": "demo.DefaultProvider",
+            "callSiteBound": "true",
+            "selection": "ambiguous"
+          }
+        },
+        {
+          "kind": "service_loader_scan_diagnostic",
+          "attributes": {
+            "diagnosticCode": "descriptor_read_error",
+            "detail": "service descriptor is not a non-symbolic regular file",
+            "scanStatus": "incomplete"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.Other#call",
+      "callee": "demo.DefaultProvider#record",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    {
+      "relationshipType": "service_loader",
+      "callee": "demo.DefaultProvider#record",
+      "certainty": "DEFINITE"
+    }
+  ]
+}

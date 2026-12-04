@@ -1,0 +1,38 @@
+{
+  "scenarioId": "scoping/local-variable-shadows-field",
+  "analysisContext": { "kind": "plain" },
+  "matrixProvenance": {
+    "jls": "6.3",
+    "cell": "fields span the type body; locals span declaration-to-block-end — the same receiver name binds the field type before the local declaration and the local type after it",
+    "precedent": "JavacResolverFixtureCatalog cells N6/N9 (type/variable boundary)"
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.App#run",
+      "callee": "demo.Alpha#work",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    },
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.App#run",
+      "callee": "demo.Beta#work",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}
