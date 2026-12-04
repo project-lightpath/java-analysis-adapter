@@ -34,6 +34,8 @@ final class FrameworkEntrypointFactsTest {
       List.of(metadata("quarkus-cdi-observer-annotations"));
   private static final List<AnalysisContext.FrameworkMetadata> QUARKUS_SCHEDULER =
       List.of(metadata("quarkus-scheduler-annotations"));
+  private static final List<AnalysisContext.FrameworkMetadata> QUARTZ_JOB =
+      List.of(metadata("spring-quartz-job-registrations"));
 
   private static AnalysisContext.FrameworkMetadata metadata(String id) {
     return new AnalysisContext.FrameworkMetadata(
@@ -2579,8 +2581,1527 @@ final class FrameworkEntrypointFactsTest {
   }
 
 
+  // ------------------------------------------------------------------
+  // Quartz job registration model (Z1-Z33, PLAN-94-quartz): a fact is
+  // emitted only when the Job/QuartzJobBean entry gate AND the
+  // @Bean-JobDetail JobBuilder.newJob registrar seam both hold.
+  // ------------------------------------------------------------------
+
+  /** Z1: arm A (implements Job) + registrar ⇒ POSSIBLE, full shape. */
+  @Test
+  void quartzJobArmAIsPossibleWithRegistrar() throws IOException {
+    Path root = springRoot("z1/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.MyJob#execute");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("Quartz scheduler (Spring SchedulerFactoryBean)", fact.caller());
+    assertEquals("spring-quartz-job", fact.modelRule());
+    assertEquals(2, fact.evidence().size());
+    assertEquals("registrar_call_site", fact.evidence().get(0).kind());
+    assertEquals("QuartzJob", fact.evidence().get(0).attributes().get("mechanism"));
+    assertEquals("quartz_job", fact.evidence().get(0).attributes().get("kind"));
+    assertEquals("spring-quartz-job-registrations",
+        fact.evidence().get(0).attributes().get("registrationMetadata"));
+    assertEquals("true",
+        fact.evidence().get(0).attributes().get("registrationMetadataObserved"));
+    assertEquals("job_entry_method", fact.evidence().get(1).kind());
+    assertTrue(fact.limitation() != null && !fact.limitation().isBlank());
+  }
+
+  /** Z1b: arm A with qualified parent spelling ⇒ emits. */
+  @Test
+  void quartzJobArmAQualifiedParentEmits() throws IOException {
+    Path root = springRoot("z1b/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements org.quartz.Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.MyJob#execute").certainty());
+  }
+
+  /** Z2: arm A without registrar ⇒ no fact (unregistered dead code). */
+  @Test
+  void quartzJobWithoutRegistrarIsSuppressed() throws IOException {
+    Path root = springRoot("z2/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z3: arm B (extends QuartzJobBean) + registrar ⇒ executeInternal. */
+  @Test
+  void quartzJobBeanArmBIsPossibleWithRegistrar() throws IOException {
+    Path root = springRoot("z3/src/main/java");
+    write(root, "demo/MyBeanJob.java", """
+        package demo;
+        import org.springframework.scheduling.quartz.QuartzJobBean;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyBeanJob extends QuartzJobBean {
+          protected void executeInternal(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyBeanJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.MyBeanJob#executeInternal");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("QuartzJobBean", fact.evidence().get(0).attributes().get("mechanism"));
+  }
+
+  /** Z3b: arm B with qualified superclass spelling ⇒ emits. */
+  @Test
+  void quartzJobBeanArmBQualifiedSuperclassEmits() throws IOException {
+    Path root = springRoot("z3b/src/main/java");
+    write(root, "demo/MyBeanJob.java", """
+        package demo;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyBeanJob extends org.springframework.scheduling.quartz.QuartzJobBean {
+          protected void executeInternal(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyBeanJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.MyBeanJob#executeInternal").certainty());
+  }
+
+  /** Z4: arm B without registrar ⇒ no fact. */
+  @Test
+  void quartzJobBeanWithoutRegistrarIsSuppressed() throws IOException {
+    Path root = springRoot("z4/src/main/java");
+    write(root, "demo/MyBeanJob.java", """
+        package demo;
+        import org.springframework.scheduling.quartz.QuartzJobBean;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyBeanJob extends QuartzJobBean {
+          protected void executeInternal(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z5: user lookalike Job interface (with the entry method) ⇒ no fact. */
+  @Test
+  void quartzLookalikeJobInterfaceIsSuppressed() throws IOException {
+    Path root = springRoot("z5/src/main/java");
+    write(root, "demo/Job.java", """
+        package demo;
+        public interface Job {
+          void execute(org.quartz.JobExecutionContext context) throws org.quartz.JobExecutionException;
+        }
+        """);
+    write(root, "demo/MyJob.java", """
+        package demo;
+        public class MyJob implements Job {
+          public void execute(org.quartz.JobExecutionContext context) throws org.quartz.JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z6: user lookalike QuartzJobBean abstract superclass ⇒ no fact. */
+  @Test
+  void quartzLookalikeJobBeanSuperclassIsSuppressed() throws IOException {
+    Path root = springRoot("z6/src/main/java");
+    write(root, "demo/QuartzJobBean.java", """
+        package demo;
+        public abstract class QuartzJobBean {
+          protected abstract void executeInternal(org.quartz.JobExecutionContext context)
+              throws org.quartz.JobExecutionException;
+        }
+        """);
+    write(root, "demo/MyBeanJob.java", """
+        package demo;
+        public class MyBeanJob extends QuartzJobBean {
+          protected void executeInternal(org.quartz.JobExecutionContext context)
+              throws org.quartz.JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyBeanJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z7: registrar targets a non-job type with an own execute ⇒ no fact. */
+  @Test
+  void quartzRegistrarTargetingPlainTypeIsSuppressed() throws IOException {
+    Path root = springRoot("z7/src/main/java");
+    write(root, "demo/Plain.java", """
+        package demo;
+        public class Plain {
+          public void execute(org.quartz.JobExecutionContext context) throws org.quartz.JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(Plain.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z8: abstract job class + registrar ⇒ no fact (instantiate failure). */
+  @Test
+  void quartzAbstractJobIsSuppressed() throws IOException {
+    Path root = springRoot("z8/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public abstract class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z9: record job + registrar ⇒ no fact (no no-arg constructor). */
+  @Test
+  void quartzRecordJobIsSuppressed() throws IOException {
+    Path root = springRoot("z9/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public record MyJob(String name) implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z10: static-nested job + registrar ⇒ emits with $ callee naming. */
+  @Test
+  void quartzStaticNestedJobEmitsWithDollarCallee() throws IOException {
+    Path root = springRoot("z10/src/main/java");
+    write(root, "demo/Jobs.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class Jobs {
+          public static class NestedJob implements Job {
+            public void execute(JobExecutionContext context) throws JobExecutionException { }
+          }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(Jobs.NestedJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Jobs$NestedJob#execute").certainty());
+  }
+
+  /** Z11: local class job inside a method + registrar ⇒ no fact. */
+  @Test
+  void quartzLocalClassJobIsSuppressed() throws IOException {
+    Path root = springRoot("z11/src/main/java");
+    write(root, "demo/Host.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class Host {
+          void m() {
+            class LocalJob implements Job {
+              public void execute(JobExecutionContext context) throws JobExecutionException { }
+            }
+          }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(LocalJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z12: multi-level (user interface extends Job) ⇒ no fact. */
+  @Test
+  void quartzMultiLevelInterfaceIsSuppressed() throws IOException {
+    Path root = springRoot("z12/src/main/java");
+    write(root, "demo/UserJobInterface.java", """
+        package demo;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public interface UserJobInterface extends org.quartz.Job {
+          void execute(JobExecutionContext context) throws JobExecutionException;
+        }
+        """);
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements UserJobInterface {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z13: both arms ⇒ exactly one fact, executeInternal (arm B wins). */
+  @Test
+  void quartzBothArmsEmitExactlyOneExecuteInternal() throws IOException {
+    Path root = springRoot("z13/src/main/java");
+    write(root, "demo/BothJob.java", """
+        package demo;
+        import org.springframework.scheduling.quartz.QuartzJobBean;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class BothJob extends QuartzJobBean implements Job {
+          protected void executeInternal(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(BothJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    List<SemanticCallFacts.Fact> quartz = quartzEntrypoints(facts);
+    assertEquals(1, quartz.size(), facts.frameworkFacts().toString());
+    assertEquals("demo.BothJob#executeInternal", quartz.get(0).callee());
+    assertEquals("QuartzJobBean", quartz.get(0).evidence().get(0).attributes().get("mechanism"));
+  }
+
+  /** Z14: arm B subclass inheriting executeInternal ⇒ no fact (residual pin). */
+  @Test
+  void quartzInheritedExecuteInternalIsSuppressed() throws IOException {
+    Path root = springRoot("z14/src/main/java");
+    write(root, "demo/BaseJob.java", """
+        package demo;
+        import org.springframework.scheduling.quartz.QuartzJobBean;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public abstract class BaseJob extends QuartzJobBean {
+          protected void executeInternal(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/SubJob.java", """
+        package demo;
+        public class SubJob extends BaseJob { }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(SubJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z15: enum job + registrar ⇒ no fact. */
+  @Test
+  void quartzEnumJobIsSuppressed() throws IOException {
+    Path root = springRoot("z15/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public enum MyJob implements Job {
+          INSTANCE;
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z16: on-demand job-side imports (parent-only, and parameter) ⇒ no fact. */
+  @Test
+  void quartzOnDemandJobSideImportsAreSuppressed() throws IOException {
+    Path root = springRoot("z16a/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.*;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts parentOnly =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(parentOnly).isEmpty(),
+        parentOnly.frameworkFacts().toString());
+
+    Path mixedRoot = springRoot("z16b/src/main/java");
+    write(mixedRoot, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.*;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(mixedRoot, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts mixed =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, mixedRoot, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(mixed).isEmpty(), mixed.frameworkFacts().toString());
+  }
+
+  /** Z17: registrar in a @Bean method of a NON-component class ⇒ no fact. */
+  @Test
+  void quartzRegistrarInNonComponentIsSuppressed() throws IOException {
+    Path root = springRoot("z17/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z18: newJob in a plain (non-@Bean) method of a component ⇒ no fact. */
+  @Test
+  void quartzRegistrarInPlainMethodIsSuppressed() throws IOException {
+    Path root = springRoot("z18/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z19: @Bean method with non-JobDetail return type ⇒ no fact. */
+  @Test
+  void quartzRegistrarWithWrongReturnTypeIsSuppressed() throws IOException {
+    Path root = springRoot("z19/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        @Configuration
+        public class Config {
+          @Bean
+          public String myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build().toString();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z19b: @Bean return type fully-qualified org.quartz.JobDetail ⇒ emits. */
+  @Test
+  void quartzQualifiedJobDetailReturnTypeEmits() throws IOException {
+    Path root = springRoot("z19b/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        @Configuration
+        public class Config {
+          @Bean
+          public org.quartz.JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.MyJob#execute").certainty());
+  }
+
+  /** Z19c: @Bean return type lookalike demo.JobDetail ⇒ no fact. */
+  @Test
+  void quartzLookalikeJobDetailReturnTypeIsSuppressed() throws IOException {
+    Path root = springRoot("z19c/src/main/java");
+    write(root, "demo/JobDetail.java", """
+        package demo;
+        public interface JobDetail { }
+        """);
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z19d: on-demand JobDetail return type (receiver canonical) ⇒ no fact. */
+  @Test
+  void quartzOnDemandJobDetailReturnTypeIsSuppressed() throws IOException {
+    Path root = springRoot("z19d/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.*;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return org.quartz.JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z20: lookalike JobBuilder import (demo.JobBuilder) ⇒ no fact. */
+  @Test
+  void quartzLookalikeJobBuilderImportIsSuppressed() throws IOException {
+    Path root = springRoot("z20/src/main/java");
+    write(root, "demo/JobBuilder.java", """
+        package demo;
+        public class JobBuilder {
+          public static Object newJob(Class<?> type) { return null; }
+        }
+        """);
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "app/Config.java", """
+        package app;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import demo.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return (JobDetail) JobBuilder.newJob(MyJob.class);
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z21: on-demand JobBuilder receiver (return type qualified) ⇒ no fact. */
+  @Test
+  void quartzOnDemandJobBuilderReceiverIsSuppressed() throws IOException {
+    Path root = springRoot("z21/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.*;
+        @Configuration
+        public class Config {
+          @Bean
+          public org.quartz.JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z22: fully-qualified org.quartz.JobBuilder receiver ⇒ emits. */
+  @Test
+  void quartzQualifiedJobBuilderReceiverEmits() throws IOException {
+    Path root = springRoot("z22/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return org.quartz.JobBuilder.newJob(demo.MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.MyJob#execute").certainty());
+  }
+
+  /** Z23: call-site matcher boundary probes (prefix, case, whitespace, string). */
+  @Test
+  void quartzCallSiteMatcherBoundaries() throws IOException {
+    Path prefixRoot = springRoot("z23a/src/main/java");
+    writeQuartzPair(prefixRoot, "return JobBuilder.newJobX(MyJob.class);");
+    assertTrue(quartzEntrypoints(analyze(
+        AnalysisContext.Framework.SPRING_BOOT, prefixRoot, QUARTZ_JOB)).isEmpty());
+
+    Path lowercaseRoot = springRoot("z23b-probe/src/main/java");
+    writeQuartzPair(lowercaseRoot, "return jobBuilder.newJob(MyJob.class);");
+    assertTrue(quartzEntrypoints(analyze(
+        AnalysisContext.Framework.SPRING_BOOT, lowercaseRoot, QUARTZ_JOB)).isEmpty());
+
+    Path whitespaceRoot = springRoot("z23c-probe/src/main/java");
+    writeQuartzPair(whitespaceRoot, "return JobBuilder . newJob ( MyJob.class ) .build();");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(analyze(AnalysisContext.Framework.SPRING_BOOT, whitespaceRoot, QUARTZ_JOB),
+            "demo.MyJob#execute").certainty());
+
+    Path stringRoot = springRoot("z23d/src/main/java");
+    writeQuartzPair(stringRoot, "return JobBuilder.newJob(\"x\").build();");
+    assertTrue(quartzEntrypoints(analyze(
+        AnalysisContext.Framework.SPRING_BOOT, stringRoot, QUARTZ_JOB)).isEmpty());
+  }
+
+  /** Z23b: decoy newJob in a sibling plain method is not registration. */
+  @Test
+  void quartzRegistrarBodyContainmentExcludesSiblingMethods() throws IOException {
+    Path root = springRoot("z23b/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/OtherJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class OtherJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+          public JobDetail decoy() {
+            return JobBuilder.newJob(OtherJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    List<SemanticCallFacts.Fact> quartz = quartzEntrypoints(facts);
+    assertEquals(1, quartz.size(), facts.frameworkFacts().toString());
+    assertEquals("demo.MyJob#execute", quartz.get(0).callee());
+  }
+
+  /** Z23c: receiver left-boundary probes ($, user-package, whitespace). */
+  @Test
+  void quartzReceiverLeftBoundaries() throws IOException {
+    Path qualifiedUserRoot = springRoot("z23c1/src/main/java");
+    writeQuartzPair(qualifiedUserRoot, "return demo.JobBuilder.newJob(MyJob.class);");
+    assertTrue(quartzEntrypoints(analyze(
+        AnalysisContext.Framework.SPRING_BOOT, qualifiedUserRoot, QUARTZ_JOB)).isEmpty());
+
+    Path suffixRoot = springRoot("z23c2/src/main/java");
+    writeQuartzPair(suffixRoot, "return MyJobBuilder.newJob(MyJob.class);");
+    assertTrue(quartzEntrypoints(analyze(
+        AnalysisContext.Framework.SPRING_BOOT, suffixRoot, QUARTZ_JOB)).isEmpty());
+
+    Path dollarRoot = springRoot("z23c3/src/main/java");
+    writeQuartzPair(dollarRoot, "return My$JobBuilder.newJob(MyJob.class);");
+    assertTrue(quartzEntrypoints(analyze(
+        AnalysisContext.Framework.SPRING_BOOT, dollarRoot, QUARTZ_JOB)).isEmpty());
+
+    Path userPackageRoot = springRoot("z23c4/src/main/java");
+    writeQuartzPair(userPackageRoot, "return xorg.quartz.JobBuilder.newJob(MyJob.class);");
+    assertTrue(quartzEntrypoints(analyze(
+        AnalysisContext.Framework.SPRING_BOOT, userPackageRoot, QUARTZ_JOB)).isEmpty());
+
+    Path whitespaceRoot = springRoot("z23c5/src/main/java");
+    writeQuartzPair(whitespaceRoot, "return JobBuilder . newJob ( MyJob.class ) .build();");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(analyze(AnalysisContext.Framework.SPRING_BOOT, whitespaceRoot, QUARTZ_JOB),
+            "demo.MyJob#execute").certainty());
+
+    Path stringRoot = springRoot("z23c6/src/main/java");
+    writeQuartzPair(stringRoot, "return JobBuilder .newJob(\"x\").build();");
+    assertTrue(quartzEntrypoints(analyze(
+        AnalysisContext.Framework.SPRING_BOOT, stringRoot, QUARTZ_JOB)).isEmpty());
+  }
+
+  /** Z24: cross-file registrar/job, simple and import-qualified spellings. */
+  @Test
+  void quartzCrossFileRegistrarEmits() throws IOException {
+    Path samePackageRoot = springRoot("z24a/src/main/java");
+    write(samePackageRoot, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(samePackageRoot, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(analyze(AnalysisContext.Framework.SPRING_BOOT, samePackageRoot, QUARTZ_JOB),
+            "demo.MyJob#execute").certainty());
+
+    Path importRoot = springRoot("z24b/src/main/java");
+    write(importRoot, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(importRoot, "app/Config.java", """
+        package app;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        import demo.MyJob;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(analyze(AnalysisContext.Framework.SPRING_BOOT, importRoot, QUARTZ_JOB),
+            "demo.MyJob#execute").certainty());
+  }
+
+  /** Z25: nested registrar seam (static-nested @Configuration) ⇒ emits. */
+  @Test
+  void quartzNestedConfigurationRegistrarEmits() throws IOException {
+    Path root = springRoot("z25/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/AppConfigs.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        public class AppConfigs {
+          @Configuration
+          public static class QuartzConfig {
+            @Bean
+            public JobDetail myJobDetail() {
+              return JobBuilder.newJob(MyJob.class).build();
+            }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.MyJob#execute").certainty());
+  }
+
+  /** Z26: the Z1 shape under a QUARKUS scan ⇒ no fact. */
+  @Test
+  void quartzShapeUnderQuarkusScanIsSuppressed() throws IOException {
+    Path root = springRoot("z26/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, List.of());
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z27: two registrars for one job ⇒ one fact, both spellings. */
+  @Test
+  void quartzTwoRegistrarsEmitOneFactWithBothSymbols() throws IOException {
+    Path root = springRoot("z27/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail firstDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+          @Bean
+          public JobDetail secondDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.MyJob#execute");
+    List<String> registrarSymbols = fact.evidence().stream()
+        .filter(evidence -> evidence.kind().equals("registrar_call_site"))
+        .flatMap(evidence -> evidence.symbols().stream())
+        .toList();
+    assertEquals(2, registrarSymbols.size(), fact.evidence().toString());
+  }
+
+  /** Z28: registrar present, unrelated family observed, quartz family absent ⇒ UNRESOLVED. */
+  @Test
+  void quartzJobStaysUnresolvedWithUnrelatedFamilyObserved() throws IOException {
+    Path root = springRoot("z28/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.MyJob#execute");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty());
+    assertEquals(SemanticCallFacts.Status.ABSTAINED, fact.status());
+    assertEquals("false",
+        fact.evidence().get(0).attributes().get("registrationMetadataObserved"));
+  }
+
+  /** Z29: family observed, no quartz shapes in source ⇒ no fact (vacuity). */
+  @Test
+  void quartzFamilyWithoutShapesEmitsNothing() throws IOException {
+    Path root = springRoot("z29/src/main/java");
+    write(root, "demo/PlainComponent.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        @Component
+        public class PlainComponent {
+          public void run() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z30: non-static member class job ⇒ no fact (fabrication guard). */
+  @Test
+  void quartzNonStaticNestedJobIsSuppressed() throws IOException {
+    Path root = springRoot("z30/src/main/java");
+    write(root, "demo/Outer.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class Outer {
+          public class InnerJob implements Job {
+            public void execute(JobExecutionContext context) throws JobExecutionException { }
+          }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(Outer.InnerJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z30b: job nested directly in an interface (implicit static) ⇒ emits. */
+  @Test
+  void quartzInterfaceNestedJobEmits() throws IOException {
+    Path root = springRoot("z30b/src/main/java");
+    write(root, "demo/Host.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public interface Host {
+          class NestedJob implements Job {
+            public void execute(JobExecutionContext context) throws JobExecutionException { }
+          }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(Host.NestedJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Host$NestedJob#execute").certainty());
+  }
+
+  /** Z31: extra execute(String) overload ⇒ exactly one fact (parameter shape). */
+  @Test
+  void quartzExtraExecuteOverloadIsSuppressed() throws IOException {
+    Path root = springRoot("z31/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+          public void execute(String other) { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    List<SemanticCallFacts.Fact> quartz = quartzEntrypoints(facts);
+    assertEquals(1, quartz.size(), facts.frameworkFacts().toString());
+    assertEquals("demo.MyJob#execute", quartz.get(0).callee());
+  }
+
+  /** Z32: cross-file nested jobs, dotted literal and multi-level depth. */
+  @Test
+  void quartzCrossFileNestedJobsEmit() throws IOException {
+    Path dottedRoot = springRoot("z32a/src/main/java");
+    write(dottedRoot, "demo/Outer.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class Outer {
+          public static class Inner implements Job {
+            public void execute(JobExecutionContext context) throws JobExecutionException { }
+          }
+        }
+        """);
+    write(dottedRoot, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(Outer.Inner.class).build();
+          }
+        }
+        """);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(analyze(AnalysisContext.Framework.SPRING_BOOT, dottedRoot, QUARTZ_JOB),
+            "demo.Outer$Inner#execute").certainty());
+
+    Path importRoot = springRoot("z32b/src/main/java");
+    write(importRoot, "demo/Outer.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class Outer {
+          public static class Inner implements Job {
+            public void execute(JobExecutionContext context) throws JobExecutionException { }
+          }
+        }
+        """);
+    write(importRoot, "app/Config.java", """
+        package app;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        import demo.Outer.Inner;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(Inner.class).build();
+          }
+        }
+        """);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(analyze(AnalysisContext.Framework.SPRING_BOOT, importRoot, QUARTZ_JOB),
+            "demo.Outer$Inner#execute").certainty());
+
+    Path multiLevelRoot = springRoot("z32c/src/main/java");
+    write(multiLevelRoot, "demo/Outer.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class Outer {
+          public static class Middle {
+            public static class Inner implements Job {
+              public void execute(JobExecutionContext context) throws JobExecutionException { }
+            }
+          }
+        }
+        """);
+    write(multiLevelRoot, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(Outer.Middle.Inner.class).build();
+          }
+        }
+        """);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(analyze(AnalysisContext.Framework.SPRING_BOOT, multiLevelRoot, QUARTZ_JOB),
+            "demo.Outer$Middle$Inner#execute").certainty());
+  }
+
+  /** Z33: implements (not extends) a lookalike QuartzJobBean interface ⇒ no fact. */
+  @Test
+  void quartzImplementsLookalikeJobBeanInterfaceIsSuppressed() throws IOException {
+    Path root = springRoot("z33/src/main/java");
+    write(root, "demo/QuartzJobBean.java", """
+        package demo;
+        public interface QuartzJobBean {
+          void executeInternal(org.quartz.JobExecutionContext context);
+        }
+        """);
+    write(root, "demo/MyJob.java", """
+        package demo;
+        public class MyJob implements QuartzJobBean {
+          public void executeInternal(org.quartz.JobExecutionContext context) { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Writes the canonical arm-A job + registrar pair with a custom call. */
+  private void writeQuartzPair(Path root, String registrarCall) throws IOException {
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            %s
+          }
+        }
+        """.formatted(registrarCall));
+  }
+
   private Path springRoot(String relative) {
     return temp.resolve(relative);
+  }
+
+  /** Returns the quartz_job-kind entrypoint facts (issue #94 §2). */
+  private static List<SemanticCallFacts.Fact> quartzEntrypoints(SemanticCallFacts facts) {
+    return facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.evidence().stream()
+            .anyMatch(evidence -> "quartz_job".equals(evidence.attributes().get("kind"))))
+        .toList();
   }
 
   private Path quarkusRoot(String relative) {
