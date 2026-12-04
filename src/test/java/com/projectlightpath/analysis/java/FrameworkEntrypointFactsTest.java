@@ -1089,6 +1089,221 @@ final class FrameworkEntrypointFactsTest {
   // ------------------------------------------------------------------
 
 
+  // === CodeRabbit PR-151 review cells (round 7) ===
+
+  private static final List<AnalysisContext.FrameworkMetadata> BOTH_QUARKUS_LISTENER_METADATA = List.of(
+      metadata("quarkus-cdi-observer-annotations"),
+      metadata("quarkus-consume-event-annotations"));
+
+  /** E38: unscoped class, @ConsumeEvent + @Observes ⇒ auto-add-scope is bean evidence for BOTH roots. */
+  @Test
+  void e38ConsumeEventAutoAddScopePromotesObserverToo() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/DualUnscoped.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class DualUnscoped {
+          @ConsumeEvent("orders")
+          public void onConsume(String message) { }
+          public void onObserve(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, BOTH_QUARKUS_LISTENER_METADATA);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.DualUnscoped#onConsume").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.DualUnscoped#onObserve").certainty(),
+        "auto-add-scope promotes the whole class: the observer is a real root");
+  }
+
+  /** E38b: abstract class, same dual shape ⇒ zero facts (Arc rejects abstract; the auto-add evidence is shape-gated). */
+  @Test
+  void e38bAutoAddScopeEvidenceShapeGatedAbstractDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/DualAbstract.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        public abstract class DualAbstract {
+          @ConsumeEvent("orders")
+          public void onConsume(String message) { }
+          public void onObserve(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, BOTH_QUARKUS_LISTENER_METADATA);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("DualAbstract"))
+        .toList().isEmpty(),
+        "the transformer adds the scope unconditionally but Arc rejects abstract classes; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** E38c: enum / local / non-static-inner dual shapes ⇒ zero facts (shape gate holds on all Arc-rejected shapes). */
+  @Test
+  void e38cAutoAddScopeEvidenceShapeGatedOtherShapesDecline() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/DualEnum.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        public enum DualEnum {
+          SINGLETON;
+          @ConsumeEvent("orders")
+          public void onConsume(String message) { }
+          public void onObserve(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/DualInner.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class DualInner {
+          public class Inner {
+            @ConsumeEvent("orders")
+            public void onConsume(String message) { }
+            public void onObserve(@Observes String event) { }
+          }
+        }
+        """);
+    write(root, "demo/DualLocal.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class DualLocal {
+          public void run() {
+            class Local {
+              @ConsumeEvent("orders")
+              public void onConsume(String message) { }
+              public void onObserve(@Observes String event) { }
+            }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, BOTH_QUARKUS_LISTENER_METADATA);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("DualEnum") || f.callee().contains("Inner")
+            || f.callee().contains("Local"))
+        .toList().isEmpty(),
+        "enum/inner/local shapes are Arc-rejected; facts: " + facts.frameworkFacts());
+  }
+
+  /** E38d: interface-nested class, dual shape ⇒ two facts (JLS 9.5 implicit static). */
+  @Test
+  void e38dAutoAddScopeEvidenceInterfaceNestedEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/DualHolder.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        public interface DualHolder {
+          class Inner {
+            @ConsumeEvent("orders")
+            public void onConsume(String message) { }
+            public void onObserve(@Observes String event) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, BOTH_QUARKUS_LISTENER_METADATA);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.DualHolder$Inner#onConsume").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.DualHolder$Inner#onObserve").certainty());
+  }
+
+  /**
+   * E38e: metadata-family interaction — bean-ness is a build fact, caller metadata is not:
+   * with only observer metadata the Observes root is POSSIBLE and the ConsumeEvent fact
+   * UNRESOLVED; the mirror holds with only consume-event metadata.
+   */
+  @Test
+  void e38eAutoAddScopeEvidenceIsIndependentOfCallerMetadata() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/DualUnscoped.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class DualUnscoped {
+          @ConsumeEvent("orders")
+          public void onConsume(String message) { }
+          public void onObserve(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts observerOnly = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-observer-annotations")));
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(observerOnly, "demo.DualUnscoped#onObserve").certainty(),
+        "bean-ness from auto-add-scope does not depend on the observer family being declared");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED,
+        entrypoint(observerOnly, "demo.DualUnscoped#onConsume").certainty(),
+        "the consume-event family is not observed");
+
+    SemanticCallFacts consumeOnly = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-consume-event-annotations")));
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(consumeOnly, "demo.DualUnscoped#onConsume").certainty());
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED,
+        entrypoint(consumeOnly, "demo.DualUnscoped#onObserve").certainty());
+  }
+
+  /** E39: SqsListener via the 2.3/2.4-era FQN (io.awspring.cloud.messaging) ⇒ POSSIBLE. */
+  @Test
+  void e39SqsListenerMiddleEraFqnEmits() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/SqsHandler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import io.awspring.cloud.messaging.listener.annotation.SqsListener;
+        @Component
+        public class SqsHandler {
+          @SqsListener("orders")
+          public void onSqs(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.SqsHandler#onSqs");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("SqsListener", fact.evidence().get(0).attributes().get("mechanism"));
+  }
+
+  /** E40: Notification*Mapping family via the 2.3/2.4-era FQNs on a @Controller ⇒ POSSIBLE. */
+  @Test
+  void e40NotificationMappingMiddleEraFqnsEmits() throws IOException {
+    Path root = springRoot("spring-aws/src/main/java");
+    write(root, "demo/SnsController.java", """
+        package demo;
+        import org.springframework.stereotype.Controller;
+        import io.awspring.cloud.messaging.endpoint.annotation.NotificationMessageMapping;
+        import io.awspring.cloud.messaging.endpoint.annotation.NotificationSubscriptionMapping;
+        import io.awspring.cloud.messaging.endpoint.annotation.NotificationUnsubscribeConfirmationMapping;
+        @Controller
+        public class SnsController {
+          @NotificationMessageMapping
+          public void onMessage(String message) { }
+          @NotificationSubscriptionMapping
+          public void onSubscribe() { }
+          @NotificationUnsubscribeConfirmationMapping
+          public void onUnsubscribe() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.SnsController#onMessage").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.SnsController#onSubscribe").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.SnsController#onUnsubscribe").certainty());
+  }
+
   // === CodeRabbit PR-151 review cells (round 6) ===
 
   /** E31: @ConsumeEvent on a class nested in an interface ⇒ POSSIBLE (JLS 9.5 implicit static). */
