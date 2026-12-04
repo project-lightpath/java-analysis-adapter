@@ -161,6 +161,16 @@ unregistered Job implementation is unreachable dead code.
   consumer (all iterate; no get(0) attribute assumption), 41 cells
   with zero deletions, and the gates arithmetic. Post-review floor:
   1236 (41 + Z34/Z35).
+- Round 2 (fresh reviewer): verdict CLEAN, 4 findings, all closed —
+  (1) the dialect-join package/class-name collision residual recorded
+  above; (2) Z35 extended with the nested-bound
+  (`Map<String, ? extends Number>`) and wildcard
+  (`Comparable<? extends MyBeanJob<T>>`) shapes (same @Test method,
+  floor unchanged); (3) the accidentally mangled `mainFacts` signature
+  whitespace restored; (4) the implements/permits `keywordIndexAfter`
+  divergence recorded above. The round-1 fixes were verified sound
+  (the masked/raw brace identity argument, HeaderDepth angle-tracking,
+  the nullable rewrite's single call site).
 
 ## Residuals (documented declines — safe direction)
 
@@ -183,6 +193,18 @@ unregistered Job implementation is unreachable dead code.
   unused canonical import, would emit for a call dispatching to the
   user type (over-approximation; requires a deliberate same-name
   collision).
+- Dialect-join package/class-name collision (implementation-review
+  round 2, finding 1): when a package and a class share a name (legal
+  Java), a registrar literal resolving to the top-level
+  `demo.Outer.MyJob` also credits the nested `demo.Outer$MyJob` through
+  the `replace('$','.')` arm — a fact for the nested type without its
+  own registration. Exotic precondition (deliberate collision), same
+  rarity class as the JLS 6.5 receiver residual; recorded, not gated.
+- The implements/permits end-lookup in `extendsQuartzJobBean` uses the
+  plain `keywordIndexAfter` while the configuration layer uses
+  `topLevelKeywordIndex` — behaviorally equivalent in legal headers (no
+  keyword can occur inside extends-clause generics); divergence
+  recorded (implementation-review round 2, finding 4).
 - Whitespace inside `.class` (`X . class`) declines (safe-direction
   false decline; legal but stylistically vanishing).
 - No bounded contract declares `spring-quartz-job-registrations` today;

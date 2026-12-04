@@ -125,7 +125,8 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
   }
 
   /** Emits main-method entrypoint facts (always POSSIBLE bounded candidates). */
-  private List<SemanticCallFacts.Fact> mainFacts(      AnalysisContext context, SourceMetadataScanner scanner) {
+  private List<SemanticCallFacts.Fact> mainFacts(
+      AnalysisContext context, SourceMetadataScanner scanner) {
     List<SemanticCallFacts.Fact> facts = new ArrayList<>();
     for (SourceMetadataScannerState.FrameworkEntrypointMethod main
         : scanner.mainMethods()) {

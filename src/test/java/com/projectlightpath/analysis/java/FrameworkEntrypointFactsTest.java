@@ -4184,6 +4184,61 @@ final class FrameworkEntrypointFactsTest {
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
     assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
         entrypoint(facts, "demo.MyBeanJob#executeInternal").certainty());
+    Path nestedBoundRoot = springRoot("z35b/src/main/java");
+    write(nestedBoundRoot, "demo/MyBeanJob.java", """
+        package demo;
+        import org.springframework.scheduling.quartz.QuartzJobBean;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyBeanJob<T extends Map<String, ? extends Number>> extends QuartzJobBean {
+          protected void executeInternal(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(nestedBoundRoot, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyBeanJob.class).build();
+          }
+        }
+        """);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(analyze(AnalysisContext.Framework.SPRING_BOOT, nestedBoundRoot, QUARTZ_JOB),
+            "demo.MyBeanJob#executeInternal").certainty());
+
+    Path wildcardRoot = springRoot("z35c/src/main/java");
+    write(wildcardRoot, "demo/MyBeanJob.java", """
+        package demo;
+        import org.springframework.scheduling.quartz.QuartzJobBean;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyBeanJob<T extends Comparable<? extends MyBeanJob<T>>> extends QuartzJobBean {
+          protected void executeInternal(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(wildcardRoot, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyBeanJob.class).build();
+          }
+        }
+        """);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(analyze(AnalysisContext.Framework.SPRING_BOOT, wildcardRoot, QUARTZ_JOB),
+            "demo.MyBeanJob#executeInternal").certainty());
   }
 
   /** Writes the canonical arm-A job + registrar pair with a custom call. */
