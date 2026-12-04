@@ -12,13 +12,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The adapter-owned attestation manifest dialect (issue #83 scope
+ * The adapter-owned analysis manifest dialect (issue #83 scope
  * extension): RFE-shaped R1 symbol records, ingested from a
  * file, mapped onto the join's AttestationSymbol triple. The dialect is
  * ours until the RFE is approved; the alignment surface is this loader
  * alone.
  */
-class AttestationManifestTest {
+class AnalysisManifestTest {
   @TempDir Path temp;
 
   private static final String DESC_SAVE = "(Ljava/lang/Object;)Ljava/lang/Object;";
@@ -30,7 +30,7 @@ class AttestationManifestTest {
   /** M1: a full R1-shaped record loads and maps onto the join triple. */
   @Test
   void r1RecordLoadsAndMapsOntoTheJoinTriple() throws IOException {
-    AttestationManifest manifest = AttestationManifest.load(write("""
+    AnalysisManifest manifest = AnalysisManifest.load(write("""
         {
           "schemaVersion": "0.1.0",
           "symbols": [
@@ -47,7 +47,7 @@ class AttestationManifestTest {
         """));
 
     assertEquals(1, manifest.symbols().size());
-    AttestationManifest.Symbol symbol = manifest.symbols().get(0);
+    AnalysisManifest.Symbol symbol = manifest.symbols().get(0);
     assertEquals("method", symbol.kind());
     assertEquals("directly_affected_public_api", symbol.relationship());
     AttestationSymbol triple = symbol.toAttestationSymbol();
@@ -60,7 +60,7 @@ class AttestationManifestTest {
   /** M2: language and descriptor are optional (Java-profile-inferable / conditional). */
   @Test
   void languageAndDescriptorAreOptional() throws IOException {
-    AttestationManifest manifest = AttestationManifest.load(write("""
+    AnalysisManifest manifest = AnalysisManifest.load(write("""
         {
           "symbols": [
             {
@@ -81,7 +81,7 @@ class AttestationManifestTest {
   /** M3: both R1 relationships are accepted; anything else — including absent — is rejected. */
   @Test
   void bothR1RelationshipsAreAcceptedOthersRejected() throws IOException {
-    AttestationManifest.load(write("""
+    AnalysisManifest.load(write("""
         {
           "symbols": [
             { "kind": "method", "className": "demo.A", "methodName": "m",
@@ -92,7 +92,7 @@ class AttestationManifestTest {
         }
         """));
 
-    assertThrows(IllegalArgumentException.class, () -> AttestationManifest.load(write("""
+    assertThrows(IllegalArgumentException.class, () -> AnalysisManifest.load(write("""
         {
           "symbols": [
             { "kind": "method", "className": "demo.A", "methodName": "m",
@@ -102,14 +102,14 @@ class AttestationManifestTest {
         """)));
     // A missing or explicit-null relationship must produce the validation
     // error, never an NPE from the Set.of lookup (CodeRabbit round 2).
-    assertThrows(IllegalArgumentException.class, () -> AttestationManifest.load(write("""
+    assertThrows(IllegalArgumentException.class, () -> AnalysisManifest.load(write("""
         {
           "symbols": [
             { "kind": "method", "className": "demo.A", "methodName": "m" }
           ]
         }
         """)));
-    assertThrows(IllegalArgumentException.class, () -> AttestationManifest.load(write("""
+    assertThrows(IllegalArgumentException.class, () -> AnalysisManifest.load(write("""
         {
           "symbols": [
             { "kind": "method", "className": "demo.A", "methodName": "m",
@@ -123,7 +123,7 @@ class AttestationManifestTest {
   @Test
   void nonMethodKindsAreRejected() throws IOException {
     IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-        () -> AttestationManifest.load(write("""
+        () -> AnalysisManifest.load(write("""
             {
               "symbols": [
                 { "kind": "class", "className": "demo.A", "methodName": "m",
@@ -138,7 +138,7 @@ class AttestationManifestTest {
   @Test
   void nonJavaLanguagesAreRejected() throws IOException {
     IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-        () -> AttestationManifest.load(write("""
+        () -> AnalysisManifest.load(write("""
             {
               "symbols": [
                 { "kind": "method", "className": "demo.A", "methodName": "m",
@@ -153,7 +153,7 @@ class AttestationManifestTest {
   @Test
   void emptySymbolSetsAreRejected() throws IOException {
     IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-        () -> AttestationManifest.load(write("{ \"symbols\": [] }")));
+        () -> AnalysisManifest.load(write("{ \"symbols\": [] }")));
     assertTrue(
         error.getMessage().contains("analysis manifest must carry at least one symbol"),
         error.getMessage());
@@ -162,7 +162,7 @@ class AttestationManifestTest {
   /** M7: symbol identity validation mirrors AttestationSymbol's grammar guards. */
   @Test
   void symbolIdentityValidationIsShared() throws IOException {
-    assertThrows(IllegalArgumentException.class, () -> AttestationManifest.load(write("""
+    assertThrows(IllegalArgumentException.class, () -> AnalysisManifest.load(write("""
         {
           "symbols": [
             { "kind": "method", "className": "demo#A", "methodName": "m",
@@ -175,7 +175,7 @@ class AttestationManifestTest {
   /** M8: the manifest-level analysis is deterministic across equal facts. */
   @Test
   void manifestAnalysisIsDeterministic() throws IOException {
-    AttestationManifest manifest = AttestationManifest.load(write("""
+    AnalysisManifest manifest = AnalysisManifest.load(write("""
         {
           "symbols": [
             { "kind": "method", "className": "demo.X", "methodName": "save",
@@ -193,9 +193,9 @@ class AttestationManifestTest {
         List.of());
 
     String first = AttestationReverseChainJsonWriter.toJson(
-        AttestationManifestAnalysis.analyze(facts, manifest));
+        AnalysisManifestAnalysis.analyze(facts, manifest));
     String second = AttestationReverseChainJsonWriter.toJson(
-        AttestationManifestAnalysis.analyze(facts, manifest));
+        AnalysisManifestAnalysis.analyze(facts, manifest));
     assertEquals(first, second);
     assertTrue(first.contains("results"), first);
   }

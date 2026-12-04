@@ -3,7 +3,7 @@ package com.projectlightpath.analysis.java;
 import java.util.List;
 
 /**
- * Result of the attestation-manifest to start-node join (issue #83): the
+ * Result of the analysis-manifest to start-node join (issue #83): the
  * reverse-chain answer for one attested public symbol, with per-edge
  * certainty, root-bounded definiteness, and abstention on no-match or
  * ambiguous match. A definite-only chain, a chain containing possible

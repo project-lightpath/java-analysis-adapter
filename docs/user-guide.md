@@ -9,7 +9,7 @@ The adapter produces a `SemanticCallFacts` JSON document: framework facts
 marking your entry points, call facts between your methods (with
 `definite` / `possible` / `unresolved` certainty), diagnostics for
 anything it could not prove, and — optionally — reverse chains from an
-attestation manifest to your entry points, and lookups of types you
+analysis manifest to your entry points, and lookups of types you
 care about.
 
 ## What you need before you start
@@ -47,7 +47,7 @@ three inputs this guide describes:
 - [`context.template.json`](https://github.com/project-lightpath/java-analysis-adapter-demo/blob/main/context.template.json)
   — the complete, loader-validated `analysis-context.json` shape;
 - [`attestation-manifest.json`](https://github.com/project-lightpath/java-analysis-adapter-demo/blob/main/attestation-manifest.json)
-  — an optional attestation manifest;
+  — an optional analysis manifest;
 - [`run-demo.sh`](https://github.com/project-lightpath/java-analysis-adapter-demo/blob/main/run-demo.sh)
   — renders the context placeholders and runs the analysis.
 
@@ -98,7 +98,7 @@ That builds the adapter, runs the scan, and writes your results. Two
 optional analyses run in the same invocation:
 
 ```sh
-# which entry points can reach the methods in an attestation manifest:
+# which entry points can reach the methods in an analysis manifest:
 make manual-analysis CONTEXT=analysis-context.json OUTPUT=semantic-call-facts.json \
   ATTESTATION=attestation-manifest.json ATTESTATION_OUTPUT=chain.json
 
