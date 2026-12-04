@@ -1127,10 +1127,12 @@ final class FrameworkEntrypointFactsTest {
     Path root = springRoot("spring-messaging/src/main/java");
     write(root, "demo/MultiMethodListener.java", """
         package demo;
+        import org.springframework.stereotype.Component;
         import org.springframework.amqp.rabbit.annotation.RabbitListener;
         import org.springframework.amqp.rabbit.annotation.RabbitHandler;
         import org.springframework.kafka.annotation.KafkaListener;
         import org.springframework.kafka.annotation.KafkaHandler;
+        @Component
         @RabbitListener(queues = "orders")
         @KafkaListener(topics = "orders", groupId = "g")
         public class MultiMethodListener {

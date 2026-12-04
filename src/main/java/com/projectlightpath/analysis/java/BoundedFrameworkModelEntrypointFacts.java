@@ -26,14 +26,15 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
   }
 
   /** Metadata family that gates each entrypoint kind, per framework. */
-  private static final Map<String, List<String>> LISTENER_METADATA =
-      Map.of(
-          "spring-boot", List.of("spring-listener-annotations"),
-          "quarkus", List.of("quarkus-cdi-observer-annotations"));
   private static final Map<String, List<String>> SCHEDULED_METADATA =
       Map.of(
           "spring-boot", List.of("spring-scheduling-annotations"),
           "quarkus", List.of("quarkus-scheduler-annotations"));
+
+  /** Metadata family that gates each listener mechanism, per framework. */
+  private static final String SPRING_LISTENER_METADATA = "spring-listener-annotations";
+  private static final String CDI_OBSERVER_METADATA = "quarkus-cdi-observer-annotations";
+  private static final String CONSUME_EVENT_METADATA = "quarkus-consume-event-annotations";
 
   /** Emits listener, scheduled, and main entrypoint facts for the framework. */
   List<SemanticCallFacts.Fact> entrypointFacts(
@@ -49,24 +50,25 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
   private List<SemanticCallFacts.Fact> listenerFacts(
       AnalysisContext context, SourceMetadataScanner scanner) {
     List<SemanticCallFacts.Fact> facts = new ArrayList<>();
-    String metadataId = LISTENER_METADATA.get(framework.id()).get(0);
-    boolean metadataAvailable = context.metadataObserved(metadataId);
     for (SourceMetadataScannerState.FrameworkEntrypointMethod listener
         : scanner.messageListenerMethods(framework)) {
-      String rule = framework == AnalysisContext.Framework.QUARKUS
-          ? "cdi-observer-method"
-          : "spring-message-listener";
-      String caller = listener.mechanism().equals("Observes")
-          ? "CDI event dispatcher"
-          : listenerCaller(listener.mechanism());
+      boolean quarkus = framework == AnalysisContext.Framework.QUARKUS;
+      boolean observer = quarkus && listener.mechanism().equals("Observes");
+      String metadataId = quarkus
+          ? (observer ? CDI_OBSERVER_METADATA : CONSUME_EVENT_METADATA)
+          : SPRING_LISTENER_METADATA;
       facts.add(entrypointFact(context, new EntrypointEmission(
           listener,
-          metadataAvailable,
-          rule,
-          caller,
-          framework == AnalysisContext.Framework.QUARKUS
-              ? "observer_parameter_annotation"
-              : "listener_annotation",
+          context.metadataObserved(metadataId),
+          quarkus
+              ? (observer ? "cdi-observer-method" : "quarkus-event-consumer")
+              : "spring-message-listener",
+          observer
+              ? "CDI event dispatcher"
+              : (quarkus
+                  ? "Quarkus Vert.x event bus"
+                  : listenerCaller(listener.mechanism())),
+          observer ? "observer_parameter_annotation" : "listener_annotation",
           metadataId,
           "Message listener registration is runtime container state;"
               + " no build-time registry is captured for this mechanism.")));
@@ -81,6 +83,16 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
       case "RabbitListener" -> "external RabbitMQ listener";
       case "JmsListener" -> "external JMS listener";
       case "EventListener" -> "Spring ApplicationContext event";
+      case "StreamListener" -> "Spring Cloud Stream input binding";
+      case "ServiceActivator" -> "Spring Integration message channel";
+      case "RabbitHandler" -> "external RabbitMQ listener";
+      case "KafkaHandler" -> "external Kafka listener";
+      case "TransactionalEventListener" -> "Spring transaction event dispatcher";
+      case "MessageMapping" -> "Spring message channel (WebSocket/RSocket)";
+      case "SqsListener" -> "external SQS listener";
+      case "NotificationMessageMapping" -> "SNS HTTP endpoint";
+      case "NotificationSubscriptionMapping" -> "SNS subscription endpoint";
+      case "NotificationUnsubscribeConfirmationMapping" -> "SNS unsubscribe endpoint";
       default -> "Spring message listener container";
     };
   }
