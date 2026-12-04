@@ -89,19 +89,69 @@ method-position, existing Spring bean gate):
   NotificationUnsubscribeConfirmationMapping (both era FQNs each)
 
 `QUARKUS_LISTENER_ANNOTATIONS` (new map): ConsumeEvent →
-io.quarkus.vertx.ConsumeEvent, method-position, kind `message_listener`,
-gated by the existing `cdiBeanDeclared` gate. Bean-gate applicability
-(the issue's open question): @ConsumeEvent methods must be business
-methods of CDI bean classes in Quarkus (the reactive-messaging/Vert.x
-event-bus consumer is registered by the container via CDI discovery);
-a @ConsumeEvent on a non-bean class is silently inert at runtime, so the
-decline is correct. The gate applies as-is.
+io.quarkus.vertx.ConsumeEvent, method-position, kind `message_listener`.
+Bean-gate applicability (the issue's open question, answered from the
+Quarkus 3.40.1 sources): `VertxProcessor.autoAddScope()` registers an
+`AutoAddScopeBuildItem` with `containsAnnotations(ConsumeEvent)` and
+default scope `@Singleton` — a class with no bean-defining annotation
+but a @ConsumeEvent method is auto-promoted to a bean and its consumer
+registered (`collectEventConsumers` iterates class beans). So the
+canonical @ConsumeEvent is itself bean-registration evidence; gating on
+`cdiBeanDeclared` would silently drop real consumers (a reachability
+root loss — the primary bug class). Gate for ConsumeEvent: the declaring
+type must be a declared, non-local type (local classes are never
+discoverable bean classes, the N4 filter) — NO bean-defining-annotation
+requirement. @Observes keeps `cdiBeanDeclared` unchanged (no Quarkus
+build step auto-adds scope for observer methods).
 
-`messageListenerMethods` for QUARKUS becomes the union of two scans:
-@Observes (parameter-position, existing) and @ConsumeEvent
-(method-position, new). The scan function itself is unchanged — it is
-called twice with different (map, parameterPosition) inputs, the same
-structure `scheduledTaskMethods` already has per framework.
+**Same weakness, existing mechanism (audit per AGENTS.md):**
+`SchedulerProcessor.autoAddScope()` (Quarkus 3.40.1) adds @Singleton to
+any class with a NON-STATIC @Scheduled/@Schedules method and no scope —
+so the existing Quarkus @Scheduled bean gate over-declines the same way.
+No existing cell pins the non-bean Quarkus @Scheduled decline (verified:
+Q6/Q7/Q8/Q10 all use beans or lookalikes), so the fix causes zero
+existing-test churn. Quarkus @Scheduled gate becomes: bean-declared OR
+(declared non-local type AND the method itself is non-static — mirroring
+the build step's `anyMethodMatches(!static && @Scheduled)` shape).
+Static @Scheduled on a bean-declared type keeps emitting (the existing
+private-method over-approximation class, L9; recorded as residual).
+
+**Per-mechanism class-level co-annotation gates (review round 1,
+finding 4):** three of the new mechanisms are runtime-inert without a
+class-level co-annotation, and emitting for them on any bean would
+fabricate reachability roots:
+- @RabbitHandler dispatches only inside a class-level @RabbitListener
+  (spring-amqp multi-method listener model) → require canonical
+  class-level @RabbitListener on the declaring type.
+- @KafkaHandler likewise → require canonical class-level @KafkaListener.
+- @MessageMapping dispatches only in @Controller-annotated handler
+  classes (SimpAnnotationMethodMessageHandler.isHandler /
+  RSocketMessageHandler both check @Controller; @RestController is
+  meta-annotated @Controller and qualifies) → require canonical
+  @Controller or @RestController on the declaring type.
+- The @Notification*Mapping family maps via the SNS controller-mapping
+  infrastructure (a RequestMappingHandlerMapping variant; handler
+  detection requires @Controller) → same @Controller/@RestController
+  gate.
+@StreamListener, @ServiceActivator, @TransactionalEventListener and
+@SqsListener register via BeanPostProcessors on any bean — the existing
+bean gate is sufficient for them. Table representation: the map value
+becomes a small record (canonical FQNs + optional list of
+(simpleName, canonicalSet) class-level co-annotation requirements),
+checked at the same `isBeanDeclared` seam via `typeAnnotationBlock`.
+
+`messageListenerMethods` for QUARKUS becomes the union of two
+`entrypointMethods` scans for ONE framework — @Observes
+(parameter-position, existing) and @ConsumeEvent (method-position, new)
+— concatenated inside `FrameworkEntrypointScanning.messageListenerMethods`;
+the `SourceMetadataScanner.messageListenerMethods` facade is a
+pass-through and needs no change (this is a new union structure, not the
+one-map-per-framework selection `scheduledTaskMethods` uses — review
+round 1, finding 7).
+
+**Map construction (review round 1, finding 2):** 14 Spring entries
+exceed `Map.of`'s 10-pair ceiling — the table moves to `Map.ofEntries`
+(behavior-identical).
 
 Containers (@JmsListeners, Spring @Schedules, @ServiceActivators): no table
 entries. The container spelling already resolves through the inner
@@ -171,6 +221,18 @@ RESOLUTION-84 §"certainty ladder", unchanged).
   an io.awspring-cloud import of MessageMapping does not exist as a public
   API surface (verified: awspring jars expose no such annotation), so no
   ambiguity cell is needed beyond the standard lookalike cell.
+- New pair introduced by this PR (review round 1, finding 6):
+  `MessageMapping` ⊂ `NotificationMessageMapping`. Probed against the
+  occurrence matcher and `importedTypes`: `@NotificationMessageMapping`
+  cannot match name "MessageMapping" (the optional qualified prefix
+  requires a trailing dot), and an awspring NotificationMessageMapping
+  import does not end with `.MessageMapping`-as-simple-name in a way that
+  satisfies the MessageMapping canonical arm — safe in both directions;
+  pinned by E5/E10 fixture distinctness.
+- `Controller` ⊂ `RestController` is not a substring relation, but the
+  @Controller co-annotation gate must accept both spellings
+  (@RestController is meta-annotated @Controller); the gate checks
+  canonical occurrences of either simple name.
 
 ### 2.5 §2 design passes (no implementation in this PR)
 
@@ -192,8 +254,11 @@ RESOLUTION-84 §"certainty ladder", unchanged).
    no bounded contract exercises Quartz. Classification: **bounded shape
    exists (class-literal registrar arm) but unproven and undriven —
    deferred**; the @Scheduled-shaped Quartz confusion note from the issue
-   is upheld (org.quartz has no annotations; @Scheduled evidence never
-   implies a Quartz registration).
+   is upheld with one correction (review round 1, finding 5): org.quartz
+   DOES have class-level annotations (@DisallowConcurrentExecution,
+   @PersistJobDataAfterExecution, since 2.0) but NO registration or
+   scheduling annotation — so @Scheduled evidence never implies a Quartz
+   registration; the accurate phrasing is "no registration annotation."
 3. **Programmatic listener/scheduler registration.** Probed the registrar
    seams conceptually: `KafkaListenerEndpointRegistrar.registerEndpoint`
    takes endpoints whose bean/method binding is setter-chained
@@ -224,23 +289,33 @@ No fixture/contract changes (the cells are synthetic temp-dir fixtures, the
 
 New cells (FrameworkEntrypointFactsTest, prefixed E for extension):
 
-- E1 Spring messaging/integration positives: StreamListener, ServiceActivator,
-  RabbitHandler, KafkaHandler on beans ⇒ POSSIBLE, distinct mechanisms and
-  callers (L5 precedent: one cell, four mechanisms).
+- E1 Spring messaging positives: StreamListener, ServiceActivator on
+  beans ⇒ POSSIBLE, distinct mechanisms and callers (bean gate only).
+- E1b RabbitHandler + KafkaHandler on beans WITH canonical class-level
+  @RabbitListener/@KafkaListener ⇒ POSSIBLE with their callers.
+- E1c RabbitHandler on a @Component WITHOUT class-level @RabbitListener
+  ⇒ no fact (co-annotation gate).
+- E1d KafkaHandler likewise without class-level @KafkaListener ⇒ no fact.
+- E1e lookalike class-level listener (user-defined RabbitListener) with
+  canonical @RabbitHandler ⇒ no fact (lookalike at the co-annotation).
 - E2 TransactionalEventListener on a bean ⇒ POSSIBLE, its own caller;
   exactly ONE fact (no EventListener fabrication).
 - E3 lookalike TransactionalEventListener (user-defined same-simple-name)
   ⇒ no fact.
 - E4 both @EventListener and @TransactionalEventListener on one method ⇒
   two facts (suffix-overlap coexistence, I1b precedent).
-- E5 MessageMapping on a bean ⇒ POSSIBLE, caller, mechanism.
-- E6 lookalike MessageMapping ⇒ no fact.
+- E5 MessageMapping on a @Controller bean ⇒ POSSIBLE, caller, mechanism.
+- E5b MessageMapping on a plain @Component ⇒ no fact (controller gate).
+- E5c lookalike MessageMapping ⇒ no fact.
 - E7 SqsListener via the 2.x FQN import ⇒ POSSIBLE.
 - E8 SqsListener via the 3.x FQN import ⇒ POSSIBLE.
 - E9 lookalike SqsListener ⇒ no fact.
 - E10 Notification*Mapping family on a @Controller (2.x FQNs) ⇒ three
   mechanisms emit with their callers.
-- E11 NotificationMessageMapping via the 3.x FQN ⇒ POSSIBLE.
+- E10b NotificationMessageMapping on a plain @Component ⇒ no fact
+  (controller gate).
+- E11 NotificationMessageMapping via the 3.x FQN on a @Controller ⇒
+  POSSIBLE.
 - E12 JmsListeners container parity ⇒ exactly one fact, mechanism JmsListener.
 - E13 Spring @Schedules container parity ⇒ exactly one fact, mechanism
   Scheduled (characterization; parity already holds via inner occurrences).
@@ -248,43 +323,80 @@ New cells (FrameworkEntrypointFactsTest, prefixed E for extension):
   rule quarkus-event-consumer, caller, evidence kind listener_annotation.
 - E15 ConsumeEvent with only the observer metadata family observed ⇒
   UNRESOLVED (family separation).
+- E15b @Observes with only the consume-event metadata family observed ⇒
+  UNRESOLVED (mirror of E15 — review round 1, finding 3).
 - E16 lookalike ConsumeEvent ⇒ no fact.
-- E17 ConsumeEvent on a non-bean ⇒ no fact (bean gate applies as-is).
+- E17 ConsumeEvent on a class with NO bean-defining annotation ⇒ POSSIBLE
+  (auto-add-scope promotion; review round 1, finding 1 — inverted from
+  the original design).
+- E17b ConsumeEvent in a method-local class ⇒ no fact (local classes are
+  never bean classes).
 - E18 one method with @Observes parameter and @ConsumeEvent annotation ⇒
   two facts (interaction).
 - E19 cross-framework decline: @SqsListener under a Quarkus scan ⇒ no fact;
   @ConsumeEvent under a Spring scan ⇒ no fact (Q8 precedent).
 - E20 AWS annotations on a @Bean-registered type ⇒ POSSIBLE (L6 parity for
   the new family).
+- E21 Quarkus @Scheduled on a class with NO bean-defining annotation,
+  non-static method ⇒ POSSIBLE (SchedulerProcessor auto-add-scope).
+- E22 Quarkus @Scheduled static method on a non-bean class ⇒ no fact (the
+  build step requires non-static).
+- E22b Quarkus @Scheduled in a method-local class ⇒ no fact (local filter
+  keeps applying on the auto-add arm).
 
-Existing cells are not edited (zero churn gate).
+Existing cells are not edited (zero churn gate). Verified: no existing
+cell pins the Quarkus non-bean @Scheduled decline or any behavior this
+plan changes (Q5 pins Observes non-bean, which keeps its gate).
 
 ## 4. Mutation receipts (planned; executed red under exactly their own mutation)
 
 - (r1) TransactionalEventListener removed from the table ⇒ E2+E4 red, E1
   green (killable manifestation of the suffix-overlap risk).
-- (r2) Quarkus listener metadata collapsed to observer-only ⇒ E15 red,
-  E14 green (family separation).
+- (r2) Quarkus listener metadata collapsed to a single id (either
+  direction: observer-only or consume-event-only) ⇒ E15 and E15b each red
+  under their own half (review round 1, finding 3).
 - (r3) ConsumeEvent scanned at parameter position (or Observes at method
   position — the union wiring swapped) ⇒ E14+E18 red.
 - (r4) SqsListener canonical list collapsed to one era FQN ⇒ E7 or E8 red.
 - (r5) Notification family entry dropped ⇒ E10/E11 red.
 - (r6) JmsListener entry dropped ⇒ E12 red (container parity pin).
+- (r7) ConsumeEvent auto-add arm removed (bean-defining gate restored) ⇒
+  E17 red, E14 green.
+- (r8) Quarkus @Scheduled auto-add arm removed ⇒ E21 red, Q6 green.
+- (r9) class-level co-annotation gate dropped (RabbitHandler arm) ⇒
+  E1c red, E1b green.
 
 ## 5. Gates and TDD
 
 RED_94: all E-cells failing against unchanged production code (they must
 fail for the right reason — no fact / wrong mechanism — not for a fixture
 syntax error). GREEN_94: minimal table + emission changes. EVIDENCE_94:
-`make adapter-test` (execution count floor raised by the E-cell count,
-zero failures, zero churn), `make java-lint` (zero findings),
-`make adapter-coverage` (floor check; the lane exists on this branch —
-if removed by a later main state, the recorded floor decision stands and
-the adapter-test count is the gate), mutation receipts (r1)-(r6) each red
-under exactly its own mutation. Review rounds: REVIEW_94_n commits,
-red-first fixes.
+`make adapter-test` (execution count floor raised from 1135 — the
+hard-coded `SurefireTestCounter 1135` argument, Makefile line 28 — by the
+E-cell count, zero failures, zero churn), `make java-lint` (zero
+findings), `make adapter-coverage` (the lane exists on this branch:
+Makefile lines 149-174, floor 85.0 in config/coverage-floor.json — the
+E-cells exercise the new table and gate arms directly, so the new code
+lands covered), mutation receipts (r1)-(r9) each red under exactly its
+own mutation. Review rounds: REVIEW_94_n commits, red-first fixes.
 
-## 6. Risks
+## 6. Review record
+
+- Round 1 (Engram-grounded adversarial subagent): 8 findings (1 MAJOR, 4
+  MINOR, 3 NIT), all addressed in this amendment: (1) MAJOR — the
+  ConsumeEvent bean-gate premise was false (Quarkus VertxProcessor
+  auto-add-scope; independently re-verified against the 3.40.1 sources),
+  gate inverted to declared-non-local-only, E17 inverted, E17b added, the
+  same weakness audited onto the existing Quarkus @Scheduled gate (E21/
+  E22/E22b, zero existing-cell churn verified); (2) Map.of ceiling →
+  Map.ofEntries; (3) E15b mirror cell + r2 both halves; (4) class-level
+  co-annotation gates for RabbitHandler/KafkaHandler/MessageMapping/
+  Notification* (E1b-E1e, E5b, E10b); (5) Quartz sentence corrected;
+  (6) MessageMapping ⊂ NotificationMessageMapping pair recorded; (7)
+  union-wiring wording corrected (facade is a pass-through, no change);
+  (8) floor stated exactly (1135) and the coverage lane made definite.
+
+## 7. Risks
 
 - The metadata-family sharing decision (§2.2) is a judgment call: a
   contract declaring `spring-listener-annotations` observed now vouches
@@ -298,10 +410,21 @@ red-first fixes.
   cells are synthetic (the #84 precedent — every listener cell is
   synthetic), and the ladder keeps the fact UNRESOLVED unless a contract
   declares the new metadata id.
+- The auto-add-scope arms model the Quarkus 3.40.1 build steps
+  (VertxProcessor, SchedulerProcessor); a Quarkus major that changes
+  those build steps would need a re-probe. The static-@Scheduled-on-bean
+  and static-@ConsumeEvent over-approximations stay in the L9
+  private-method residual class.
+- The class-level co-annotation gates are single-level (the declaring
+  type's own annotation block; inherited class-level listeners are not
+  followed — the documented nested-type/inheritance residual from #84
+  applies unchanged).
 
-Confidence score: **0.86** — every FQN is artifact-verified, the seam and
-ladder are #84-proven, and the boundary risks are enumerated with pinned
-cells; the residual 0.14 is the metadata-family judgment call, the §2
-design passes being unprobed-in-code (no fixtures exercise them), and the
-scope substitution on the SNS/AWS items which the issue owner has not
-ratified.
+Confidence score: **0.90** — every FQN is artifact-verified, both
+Quarkus build-step facts are verified against the 3.40.1 sources, the
+seam and ladder are #84-proven, the boundary risks are enumerated with
+pinned cells, and round 1's MAJOR is closed with its weakness audited
+across every manifestation. The residual 0.10: the metadata-family
+judgment call, §2 design passes remaining unprobed-in-code, the scope
+substitution awaiting owner ratification, and the single-level
+co-annotation gate.
