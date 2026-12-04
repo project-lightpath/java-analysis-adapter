@@ -103,6 +103,58 @@ final class E2eFixtureSupport {
   }
 
   /**
+   * Builds the CDI injection e2e {@link AnalysisContext}: plain context plus
+   * the observed Quarkus Arc bean registry declaration and a versioned
+   * binding payload selecting the unique bean for the fixture's constructor
+   * injection point (the framework metadata a real Arc deployment supplies).
+   */
+  static AnalysisContext cdiContext(String scenarioId, Path fixtureRoot, Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-cdi-annotations",
+            "quarkus_cdi_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-arc-bean-index",
+            "quarkus_arc_bean_index",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/resources/META-INF/arc-beans"))
+        .frameworkBindingMetadata(new AnalysisContext.FrameworkBindingMetadata(
+            "0.1.0",
+            List.of(new AnalysisContext.BindingCandidateMetadata(
+                "demo.DefaultGreeter",
+                "demo.DefaultGreeter",
+                List.of("demo.Greeter"),
+                List.of(),
+                "class",
+                Boolean.TRUE,
+                false,
+                false)),
+            List.of(new AnalysisContext.ResolvedBindingMetadata(
+                "binding-demo-greeter",
+                "demo.App",
+                "Greeter",
+                0,
+                "demo.DefaultGreeter")),
+            List.of()))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
    * Builds the ServiceLoader e2e {@link AnalysisContext} for a prepared
    * fixture root (copied, compiled), matching the context the lane has
    * always used.

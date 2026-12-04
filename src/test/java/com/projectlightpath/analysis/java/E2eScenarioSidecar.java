@@ -76,19 +76,20 @@ final class E2eScenarioSidecar {
 
   /** Asserts the emitted facts satisfy every pinned expectation. */
   void assertMatches(SemanticCallFacts facts) {
-    List<SemanticCallFacts.Fact> providerFacts = facts.providerFacts();
+    List<SemanticCallFacts.Fact> emitted = new ArrayList<>(facts.providerFacts());
+    emitted.addAll(facts.frameworkFacts());
     for (ExpectedFact expected : expectedFacts) {
-      List<SemanticCallFacts.Fact> candidates = providerFacts.stream()
+      List<SemanticCallFacts.Fact> candidates = emitted.stream()
           .filter(expected::matchesFact)
           .toList();
       assertFalse(candidates.isEmpty(), () -> scenarioId + ": no emitted fact matches "
-          + expected + " — emitted: " + providerFacts);
+          + expected + " — emitted: " + emitted);
       assertTrue(candidates.stream().allMatch(expected::matchesEvidence), () ->
           scenarioId + ": fact matching " + expected
-              + " lacks the pinned evidence — emitted: " + providerFacts);
+              + " lacks the pinned evidence — emitted: " + emitted);
     }
     for (ExpectedAbsent absent : expectedAbsent) {
-      List<SemanticCallFacts.Fact> violations = providerFacts.stream()
+      List<SemanticCallFacts.Fact> violations = emitted.stream()
           .filter(absent::violates)
           .toList();
       assertTrue(violations.isEmpty(), () -> scenarioId + ": expected-absent fact is emitted: "

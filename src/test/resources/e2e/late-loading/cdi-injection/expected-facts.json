@@ -1,0 +1,45 @@
+{
+  "scenarioId": "late-loading/cdi-injection",
+  "matrixProvenance": {
+    "caseId": "cdi-injection",
+    "expectedRelationship": "possible",
+    "note": "Adapter exceeds the JDT-era matrix expectation: with the Arc bean registry observed and an exact binding row selecting the unique bean, the injection promotes to DEFINITE/container_selected_candidate (BoundedFrameworkModel quarkus-unique-cdi-bean); pinned emitted certainty per PLAN-153."
+  },
+  "analysisContext": {
+    "kind": "cdi",
+    "note": "Declares the quarkus-cdi-annotations and quarkus-arc-bean-index metadata observed, plus a versioned binding payload with one active candidate and one selected constructor binding — the metadata a real Arc deployment supplies."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "dependency_injection",
+      "caller": "quarkus:injection:demo.App#<init>(Greeter)",
+      "callee": "demo.DefaultGreeter#<init>",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "injection_point",
+          "attributes": { "parameter": "Greeter", "injectionKind": "constructor" }
+        },
+        {
+          "kind": "bean_candidate",
+          "attributes": {
+            "candidateId": "demo.DefaultGreeter",
+            "candidateType": "demo.DefaultGreeter",
+            "candidateCount": "1",
+            "registryMetadata": "quarkus-arc-bean-index",
+            "bindingSelected": "true"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "interface_dispatch",
+      "caller": "demo.App#greet",
+      "callee": "demo.DefaultGreeter#greet",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED"
+    }
+  ],
+  "expectedAbsent": []
+}

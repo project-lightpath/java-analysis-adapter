@@ -101,9 +101,12 @@ class E2eScenarioSuiteTest {
     E2eScenarioSidecar sidecar =
         E2eScenarioSidecar.load(e2eScenarioDirectory(group, scenario));
     String scenarioId = group + "-" + scenario;
-    AnalysisContext context = "service-loader".equals(sidecar.contextKind())
-        ? E2eFixtureSupport.serviceLoaderContext(scenarioId, fixtureRoot, classes)
-        : E2eFixtureSupport.plainContext(scenarioId, fixtureRoot, classes);
+    AnalysisContext context = switch (sidecar.contextKind()) {
+      case "service-loader" ->
+          E2eFixtureSupport.serviceLoaderContext(scenarioId, fixtureRoot, classes);
+      case "cdi" -> E2eFixtureSupport.cdiContext(scenarioId, fixtureRoot, classes);
+      default -> E2eFixtureSupport.plainContext(scenarioId, fixtureRoot, classes);
+    };
     sidecar.assertMatches(new JavaAnalysisAdapter().analyze(context));
   }
 
