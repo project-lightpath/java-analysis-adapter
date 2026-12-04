@@ -1,0 +1,233 @@
+package com.projectlightpath.analysis.java;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Expected-facts sidecar for an e2e scenario (PLAN-153 step 2).
+ *
+ * <p>Assertions pin certainty, relationship, caller/callee, status, and
+ * evidence entries (kind and attribute values) for expected facts — never a
+ * full-output snapshot, never incidental ordering. Negative expectations
+ * ({@code expectedAbsent}) match relationshipType and callee: an entry
+ * WITHOUT certainty requires that no matching fact exists at any certainty
+ * (full absence); an entry WITH certainty must use DEFINITE only — it
+ * asserts "not promoted to DEFINITE" — and a matching fact emitted at
+ * DEFINITE fails the entry while a weaker certainty passes.
+ *
+ * <p>The capability-matrix {@code expectedRelationship} is recorded as
+ * provenance metadata only; the pinned certainties are what the adapter
+ * actually emits (empirical rule, PLAN-153).
+ */
+final class E2eScenarioSidecar {
+
+  private static final ObjectMapper JSON = new ObjectMapper();
+
+  private final String scenarioId;
+  private final JsonNode provenance;
+  private final List<ExpectedFact> expectedFacts;
+  private final List<ExpectedAbsent> expectedAbsent;
+
+  private E2eScenarioSidecar(String scenarioId, JsonNode provenance,
+      List<ExpectedFact> expectedFacts, List<ExpectedAbsent> expectedAbsent) {
+    this.scenarioId = scenarioId;
+    this.provenance = provenance;
+    this.expectedFacts = expectedFacts;
+    this.expectedAbsent = expectedAbsent;
+  }
+
+  static E2eScenarioSidecar load(Path scenarioDirectory) throws IOException {
+    Path sidecar = scenarioDirectory.resolve("expected-facts.json");
+    JsonNode root = JSON.readTree(Files.readString(sidecar));
+    List<ExpectedFact> facts = new ArrayList<>();
+    for (Iterator<JsonNode> it = root.path("expectedFacts").elements(); it.hasNext();) {
+      facts.add(ExpectedFact.parse(it.next()));
+    }
+    List<ExpectedAbsent> absent = new ArrayList<>();
+    for (Iterator<JsonNode> it = root.path("expectedAbsent").elements(); it.hasNext();) {
+      absent.add(ExpectedAbsent.parse(it.next(), scenarioDirectory));
+    }
+    return new E2eScenarioSidecar(
+        root.path("scenarioId").asText(scenarioDirectory.getFileName().toString()),
+        root.path("matrixProvenance"), facts, absent);
+  }
+
+  /** Asserts the emitted facts satisfy every pinned expectation. */
+  void assertMatches(SemanticCallFacts facts) {
+    List<SemanticCallFacts.Fact> providerFacts = facts.providerFacts();
+    for (ExpectedFact expected : expectedFacts) {
+      List<SemanticCallFacts.Fact> candidates = providerFacts.stream()
+          .filter(expected::matchesFact)
+          .toList();
+      assertFalse(candidates.isEmpty(), () -> scenarioId + ": no emitted fact matches "
+          + expected + " — emitted: " + providerFacts);
+      assertTrue(candidates.stream().allMatch(expected::matchesEvidence), () ->
+          scenarioId + ": fact matching " + expected
+              + " lacks the pinned evidence — emitted: " + providerFacts);
+    }
+    for (ExpectedAbsent absent : expectedAbsent) {
+      List<SemanticCallFacts.Fact> violations = providerFacts.stream()
+          .filter(absent::violates)
+          .toList();
+      assertTrue(violations.isEmpty(), () -> scenarioId + ": expected-absent fact is emitted: "
+          + violations);
+    }
+  }
+
+  JsonNode provenance() {
+    return provenance;
+  }
+
+  private static final class ExpectedFact {
+    private final String relationshipType;
+    private final String caller;
+    private final String callee;
+    private final SemanticCallFacts.Certainty certainty;
+    private final SemanticCallFacts.Status status;
+    private final List<ExpectedEvidence> evidence;
+
+    private ExpectedFact(String relationshipType, String caller, String callee,
+        SemanticCallFacts.Certainty certainty, SemanticCallFacts.Status status,
+        List<ExpectedEvidence> evidence) {
+      this.relationshipType = relationshipType;
+      this.caller = caller;
+      this.callee = callee;
+      this.certainty = certainty;
+      this.status = status;
+      this.evidence = evidence;
+    }
+
+    static ExpectedFact parse(JsonNode node) {
+      List<ExpectedEvidence> evidence = new ArrayList<>();
+      for (Iterator<JsonNode> it = node.path("evidence").elements(); it.hasNext();) {
+        JsonNode item = it.next();
+        Map<String, String> attributes = new java.util.LinkedHashMap<>();
+        item.path("attributes").fields()
+            .forEachRemaining(entry -> attributes.put(entry.getKey(), entry.getValue().asText()));
+        evidence.add(new ExpectedEvidence(item.path("kind").asText(), attributes));
+      }
+      return new ExpectedFact(
+          requiredText(node, "relationshipType"),
+          optionalText(node, "caller"),
+          optionalText(node, "callee"),
+          node.hasNonNull("certainty")
+              ? SemanticCallFacts.Certainty.valueOf(node.path("certainty").asText()) : null,
+          node.hasNonNull("status")
+              ? SemanticCallFacts.Status.valueOf(node.path("status").asText()) : null,
+          evidence);
+    }
+
+    boolean matchesFact(SemanticCallFacts.Fact fact) {
+      return fact.relationshipType().equals(relationshipType)
+          && (caller == null || caller.equals(fact.caller()))
+          && (callee == null || callee.equals(fact.callee()))
+          && (certainty == null || certainty == fact.certainty())
+          && (status == null || status == fact.status());
+    }
+
+    boolean matchesEvidence(SemanticCallFacts.Fact fact) {
+      for (ExpectedEvidence expected : evidence) {
+        if (!fact.evidence().stream().anyMatch(expected::matches)) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    @Override
+    public String toString() {
+      return "expectedFact{" + relationshipType + " " + caller + " -> " + callee
+          + (certainty == null ? "" : " " + certainty)
+          + (status == null ? "" : "/" + status) + "}";
+    }
+  }
+
+  private static final class ExpectedEvidence {
+    private final String kind;
+    private final Map<String, String> attributes;
+
+    private ExpectedEvidence(String kind, Map<String, String> attributes) {
+      this.kind = kind;
+      this.attributes = attributes;
+    }
+
+    boolean matches(SemanticCallFacts.Evidence item) {
+      if (!item.kind().equals(kind)) {
+        return false;
+      }
+      for (Map.Entry<String, String> pinned : attributes.entrySet()) {
+        if (!pinned.getValue().equals(item.attributes().get(pinned.getKey()))) {
+          return false;
+        }
+      }
+      return true;
+    }
+  }
+
+  private static final class ExpectedAbsent {
+    private final String relationshipType;
+    private final String callee;
+    private final SemanticCallFacts.Certainty certaintyOrNull;
+
+    private ExpectedAbsent(String relationshipType, String callee,
+        SemanticCallFacts.Certainty certaintyOrNull) {
+      this.relationshipType = relationshipType;
+      this.callee = callee;
+      this.certaintyOrNull = certaintyOrNull;
+    }
+
+    static ExpectedAbsent parse(JsonNode node, Path scenarioDirectory) {
+      SemanticCallFacts.Certainty certainty = null;
+      if (node.hasNonNull("certainty")) {
+        certainty = SemanticCallFacts.Certainty.valueOf(node.path("certainty").asText());
+        if (certainty != SemanticCallFacts.Certainty.DEFINITE) {
+          throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+              + ": expectedAbsent certainty must be DEFINITE only (the false-DEFINITE guard);"
+              + " omit certainty for full absence — got " + certainty);
+        }
+      }
+      return new ExpectedAbsent(
+          requiredText(node, "relationshipType"),
+          optionalText(node, "callee"),
+          certainty);
+    }
+
+    /** True when the emitted fact violates the absence expectation. */
+    boolean violates(SemanticCallFacts.Fact fact) {
+      boolean matchesShape = fact.relationshipType().equals(relationshipType)
+          && (callee == null || callee.equals(fact.callee()));
+      if (!matchesShape) {
+        return false;
+      }
+      // Without certainty: full absence — any matching fact violates.
+      // With DEFINITE: only a DEFINITE fact violates (weaker certainty passes).
+      return certaintyOrNull == null || fact.certainty() == certaintyOrNull;
+    }
+
+    @Override
+    public String toString() {
+      return "expectedAbsent{" + relationshipType + " " + callee + "}";
+    }
+  }
+
+  private static String requiredText(JsonNode node, String field) {
+    if (!node.hasNonNull(field)) {
+      throw new IllegalStateException("sidecar field is required: " + field);
+    }
+    return node.path(field).asText();
+  }
+
+  private static String optionalText(JsonNode node, String field) {
+    return node.hasNonNull(field) ? node.path(field).asText() : null;
+  }
+}

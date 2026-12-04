@@ -1,0 +1,18 @@
+{
+  "scenarioId": "service-loader/shadowed-same-package",
+  "matrixProvenance": {
+    "caseId": "service-loader",
+    "expectedRelationship": "possible_or_unresolved",
+    "note": "A same-package ServiceLoader lookalike is not attributed: the invokes fact is emitted for the direct call, and no service_loader fact exists at any certainty (full-absence negative assertion)."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.App#audit",
+      "callee": "demo.ServiceLoader#load"
+    }
+  ],
+  "expectedAbsent": [
+    { "relationshipType": "service_loader" }
+  ]
+}
