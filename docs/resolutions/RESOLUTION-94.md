@@ -22,10 +22,15 @@ listener scan with a declaration-shape gate (top-level or static-nested
 declared type, no bean-defining-annotation requirement) modeling
 `VertxProcessor.autoAddScope`; the Quarkus listener scan is now the union
 of @Observes (bean-gated, parameter-position, unchanged) and @ConsumeEvent.
-The Quarkus @Scheduled gate became bean-declared OR declared-non-local,
-modeling both `SchedulerProcessor` arms (auto-add-scope for non-static
-methods on scope-less classes; the raw-annotation-index static arm that
-schedules static methods with a null bean).
+The Quarkus @Scheduled gate became bean-declared OR Arc bean-class shape
+(a concrete — class or record, non-abstract, non-enum — top-level or
+static-nested declaration; non-bean non-static member classes are
+Arc-rejected and never scheduled), modeling both `SchedulerProcessor`
+arms: a STATIC @Scheduled method emits for any declared type (the
+raw-annotation-index arm has no declaring-type filter), while instance
+methods require the bean arm or the shape above (auto-add-scope for
+non-static methods on scope-less classes). The bean arm keeps its
+documented residual (abstract/enum + bean annotation shapes).
 
 **Emission** (`BoundedFrameworkModelEntrypointFacts`): mechanism-aware
 Quarkus listener facts — @ConsumeEvent emits rule `quarkus-event-consumer`,
