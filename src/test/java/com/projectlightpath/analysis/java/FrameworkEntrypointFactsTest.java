@@ -1089,6 +1089,136 @@ final class FrameworkEntrypointFactsTest {
   // ------------------------------------------------------------------
 
 
+  // === REVIEW_94 round 4 cells ===
+
+  /** E25: @Observes on a bean-annotated interface ⇒ no fact (r4 finding 1, CDI arm). */
+  @Test
+  void e25ObservesOnBeanAnnotatedInterfaceDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-cdi/src/main/java");
+    write(root, "demo/ObserverContract.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public interface ObserverContract {
+          void onEvent(@Observes String event);
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("ObserverContract"))
+        .toList().isEmpty(),
+        "CDI never makes an interface a managed bean; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** E26: @EventListener on a @Component interface ⇒ no fact (r4 finding 1, Spring arm). */
+  @Test
+  void e26EventListenerOnComponentInterfaceDeclined() throws IOException {
+    Path root = springRoot("spring-events/src/main/java");
+    write(root, "demo/ListenerContract.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.context.event.EventListener;
+        @Component
+        public interface ListenerContract {
+          @EventListener
+          void onEvent(Object event);
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("ListenerContract"))
+        .toList().isEmpty(),
+        "Spring stereotypes on interfaces are never registered; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** E27: Quarkus @Scheduled in a non-static member class ⇒ no fact (r4 finding 2). */
+  @Test
+  void e27QuarkusScheduledInInnerMemberClassDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-scheduler/src/main/java");
+    write(root, "demo/InnerScheduled.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public class InnerScheduled {
+          public class Inner {
+            @Scheduled(every = "5s")
+            public void tick() { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("InnerScheduled"))
+        .toList().isEmpty(),
+        "Arc rejects non-static member classes; the auto-add arm cannot promote them; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /** E28: @ConsumeEvent on a SECOND top-level class in one file ⇒ emits (r4 finding 3 pin). */
+  @Test
+  void e28ConsumeEventOnSecondaryTopLevelClassEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/Primary.java", """
+        package demo;
+        public class Primary { }
+        """);
+    write(root, "demo/Secondary.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class Secondary {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(entrypoints(facts, "demo.Secondary#onEvent").size() == 1,
+        "a second top-level class must not be misclassified as nested; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * E29: a nested record (implicitly static, JLS 8) has no static token, so the
+   * DECLARED_STATIC gate declines — an intentional abstention, pinned so the
+   * decline stays deliberate (r4 finding 4).
+   */
+  @Test
+  void e29ConsumeEventInNestedRecordDeclinedIntentionally() throws IOException {
+    Path root = quarkusRoot("quarkus-vertx/src/main/java");
+    write(root, "demo/RecordNesting.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class RecordNesting {
+          public record InnerRecord(String id) {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("InnerRecord"))
+        .toList().isEmpty(),
+        "implicitly-static nested shapes decline (documented abstention); facts: "
+            + facts.frameworkFacts());
+  }
+
   // === RED_94: E-cells for issue #94 entrypoint mechanism extensions ===
 
   /** E1: Spring messaging positives — StreamListener, ServiceActivator. */
