@@ -49,3 +49,8 @@ PASS r6: red-killed=['e12JmsListenersContainerParityEmitsOneFact'] wrongly-red=[
 PASS r7: red-killed=['e17ConsumeEventOnNonBeanClassEmits'] wrongly-red=[] missed-red=[]
 PASS r8: red-killed=['e21QuarkusScheduledOnNonBeanNonStaticEmits', 'e22QuarkusScheduledStaticOnNonBeanEmits'] wrongly-red=[] missed-red=[]
 PASS r9: red-killed=['e1cRabbitHandlerWithoutClassLevelListenerDeclined'] wrongly-red=[] missed-red=[]
+
+=== CodeRabbit round 6 receipts (added) ===
+PASS r10: static-bypass removed => E24-static/E34/E37 red, E22 green
+PASS r11: abstract/enum exclusion removed => E32/E35 red, E17 green
+PASS r12: implicit-static credit removed => E29/E31/E33 red, E17c green
