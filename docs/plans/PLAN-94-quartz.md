@@ -111,7 +111,7 @@ fact is emitted only when BOTH gates hold:
   the search text is the literal/comment-masked source. Searching only
   `start()..end()` would silently decline every positive (header-only);
   searching the whole file would fabricate from a decoy `newJob` in a
-  sibling method — both directions are pinned by cells (Q23b). The
+  sibling method — both directions are pinned by cells (Z23b). The
   receiver spelling
   resolves canonically to `org.quartz.JobBuilder` — fully-qualified
   spelling, or simple name with a canonical explicit import
@@ -148,7 +148,7 @@ fact is emitted only when BOTH gates hold:
 - Spring Boot scan only. The framework guard sits in the scanning wrapper
   (`quartzJobEntrypoints(framework)` mirrors `messageListenerMethods`,
   which dispatches on framework at `FrameworkEntrypointScanning:140`), so
-  the Q24 cross-framework cell declines at extraction and the emission
+  the Z26 cross-framework cell declines at extraction and the emission
   layer stays framework-agnostic.
 - Multiple registrars for one job ⇒ exactly ONE fact: merging is the
   scanning class's responsibility (one `FrameworkEntrypointMethod` per job
@@ -174,7 +174,7 @@ fact is emitted only when BOTH gates hold:
   the emission moves to a sibling layer class behavior-identically
   (documented in the commit message).
 - `src/test/java/com/projectlightpath/analysis/java/
-  FrameworkEntrypointFactsTest.java` — new Q-cells only, zero edits to
+  FrameworkEntrypointFactsTest.java` — new Z-cells only, zero edits to
   existing cells.
 - `Makefile` — floor raise 1193 → 1193 + cell count.
 - `docs/plans/PLAN-94-quartz.md`, `docs/resolutions/RESOLUTION-94.md`
@@ -311,7 +311,7 @@ EVIDENCE; the count assertion is the gate).
 ## 6. Gates (after every item)
 
 - `make adapter-test` — execution count must not decrease; floor raised
-  by the Q-cell count.
+  by the Z-cell count.
 - `make java-lint` — zero findings under the pinned Temurin 17.0.21.1.
 
 ## 7. Residuals (documented declines — safe direction)
