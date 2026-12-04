@@ -274,7 +274,13 @@ final class FrameworkEntrypointScanning {
     return isDeclaredStaticNestedOrTopLevel(scanner, file, declaringType);
   }
 
-  /** Declared concrete type (see {@link #isConcreteType}). */
+  /**
+   * Declared concrete type (see {@link #isConcreteType}). The local-type
+   * filter is deliberately deferred: every downstream arm
+   * (springComponent, cdiBeanDeclared) re-filters local types itself, and
+   * the registeredBeanTypes arm cannot collide with a local class's
+   * rendered name.
+   */
   private static boolean isConcreteDeclaredType(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
@@ -325,17 +331,19 @@ final class FrameworkEntrypointScanning {
       SourceMetadataScannerState.SourceFile file,
       String declaringType,
       Set<String> registeredBeanTypes) {
-    // Bean evidence never applies to interfaces: CDI manages classes only
-    // and Spring stereotypes on interfaces are not registered (round 4,
-    // finding 1 — the kind gate audited onto every bean-evidence path).
-    if (!isConcreteDeclaredType(scanner, file, declaringType)) {
-      return false;
-    }
+    // Bean evidence never applies to interfaces through stereotypes or CDI
+    // scopes (round 4, finding 1). The @Bean-registration arm is EXEMPT
+    // (round 5, finding 1): a @Bean method's resolved return type is
+    // registration evidence even for an interface, and Spring's listener
+    // post-processors select methods through interfaces — declining there
+    // would lose a real reachability root.
     if (framework == AnalysisContext.Framework.SPRING_BOOT) {
-      return scanner.springComponent(file, declaringType)
-          || registeredBeanTypes.contains(declaringType);
+      return registeredBeanTypes.contains(declaringType)
+          || (isConcreteDeclaredType(scanner, file, declaringType)
+              && scanner.springComponent(file, declaringType));
     }
-    return cdiBeanDeclared(scanner, file, declaringType);
+    return isConcreteDeclaredType(scanner, file, declaringType)
+        && cdiBeanDeclared(scanner, file, declaringType);
   }
 
   /**

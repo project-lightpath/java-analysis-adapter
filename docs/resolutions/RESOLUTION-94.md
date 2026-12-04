@@ -44,6 +44,14 @@ already covered), `@S3EventNotification` (a payload type, not an annotation).
 
 ## Test evidence
 
+- Round-5 verification review: 5 findings (1 MAJOR), all addressed — the
+  kind guard scoped so the @Bean-registration arm stays registration
+  evidence (a @Bean-registered interface's annotated methods are real
+  roots: Spring's listener post-processors traverse interfaces; E30),
+  E28's fixture corrected to a single multi-class file, stale gate
+  description fixed, isConcreteDeclaredType local-filter deferral
+  documented, the non-static-member residual extended to the @Scheduled
+  bean arm.
 - Round-4 verification review: 5 findings (2 MAJOR), all addressed — the
   kind gate audited onto the bean-evidence gates (isConcreteDeclaredType
   in isBeanDeclared: a bean-annotated interface no longer emits for
@@ -51,7 +59,7 @@ already covered), `@S3EventNotification` (a payload type, not an annotation).
   tightened to top-level/static-nested (non-static member classes are
   Arc-rejected and never scheduled, E27), E28 pins secondary-top-level
   emission, E29 pins the nested-record intentional abstention.
-- 43 new cells (E1–E29: E1–E22b incl. E17c/E21b, E6 intentionally unused —
+- 44 new cells (E1–E30: E1–E22b incl. E17c/E21b, E6 intentionally unused —
   reserved for the falsified @SnsListener; round-3 review cells E17d/E17e/
   E17f/E23/E24). RED_94: 17 failed against unchanged production code
   (new-mechanism positives); decline cells and container parity cells
@@ -77,8 +85,8 @@ already covered), `@S3EventNotification` (a payload type, not an annotation).
   rewrite also fixed a latent misclassification: the file.typeName() fast
   path treated a secondary top-level class in a multi-class file as
   nested (requiring static); nesting is now detected positionally.
-- Gates: `make adapter-test` 1178 executions (floor raised 1135→1178,
-  +43, zero failures); `make java-lint` zero findings under the pinned
+- Gates: `make adapter-test` 1179 executions (floor raised 1135→1179,
+  +44, zero failures); `make java-lint` zero findings under the pinned
   Temurin 17.0.21.1 (one PMD-forced refactor: main-method scanning
   extracted to FrameworkMainMethodScanning, behavior identical, and
   listenerCaller switch → map; commit 36a9fd6).
@@ -115,9 +123,11 @@ JEP 512 and company — re-evaluate only when the blocking condition changes.
   (pinned E24, Quarkus 3.40.1 note).
 - Non-static member classes with @ConsumeEvent are declined (Arc rejects
   them as bean classes — emitting would fabricate). The pre-existing
-  @Observes cdiBeanDeclared gate has the same non-static-member shape
-  unhandled on the decline side (N3 pins static-nested only): a
-  non-static member class with a bean-defining annotation and @Observes
+  @Observes cdiBeanDeclared gate — and the Quarkus @Scheduled bean arm,
+  which routes through the same cdiBeanDeclared — has the same
+  non-static-member shape unhandled on the decline side (N3 pins
+  static-nested only): a non-static member class with a bean-defining
+  annotation and @Observes (or @Scheduled)
   still emits — pre-existing, recorded here per the weakness-disposition
   rule.
 - Private/abstract Quarkus @Scheduled methods are build-time rejected by
