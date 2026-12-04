@@ -533,6 +533,23 @@ static final List<String> SUPPORTED_HTTP_METHODS =
     }
   }
 
+  /** Issue #94 §2: one Quartz registrar call site (the @Bean-JobDetail seam). */
+  record RegistrarSite(
+      SourceFile file,
+      int line,
+      String spelling,
+      String jobType) {}
+
+  /** Issue #94 §2: one Quartz job entrypoint with all its registrar sites. */
+  record QuartzJobEntrypoint(
+      FrameworkEntrypointMethod entry,
+      List<RegistrarSite> registrarSites) {
+    QuartzJobEntrypoint {
+      registrarSites =
+          List.copyOf(registrarSites == null ? List.of() : registrarSites);
+    }
+  }
+
   record RepositoryMethod(
       String name, String signature, boolean guaranteed,
       JavacAbstentionEvidence abstention) {

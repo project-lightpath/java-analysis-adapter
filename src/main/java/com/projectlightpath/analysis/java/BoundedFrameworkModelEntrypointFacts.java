@@ -35,14 +35,16 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
   private static final String SPRING_LISTENER_METADATA = "spring-listener-annotations";
   private static final String CDI_OBSERVER_METADATA = "quarkus-cdi-observer-annotations";
   private static final String CONSUME_EVENT_METADATA = "quarkus-consume-event-annotations";
+  private static final String QUARTZ_JOB_METADATA = "spring-quartz-job-registrations";
 
-  /** Emits listener, scheduled, and main entrypoint facts for the framework. */
+  /** Emits listener, scheduled, main, and Quartz job entrypoint facts. */
   List<SemanticCallFacts.Fact> entrypointFacts(
       AnalysisContext context, SourceMetadataScanner scanner) {
     List<SemanticCallFacts.Fact> facts = new ArrayList<>();
     facts.addAll(listenerFacts(context, scanner));
     facts.addAll(scheduledFacts(context, scanner));
     facts.addAll(mainFacts(context, scanner));
+    facts.addAll(quartzFacts(context, scanner));
     return List.copyOf(facts);
   }
 
@@ -123,8 +125,7 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
   }
 
   /** Emits main-method entrypoint facts (always POSSIBLE bounded candidates). */
-  private List<SemanticCallFacts.Fact> mainFacts(
-      AnalysisContext context, SourceMetadataScanner scanner) {
+  private List<SemanticCallFacts.Fact> mainFacts(      AnalysisContext context, SourceMetadataScanner scanner) {
     List<SemanticCallFacts.Fact> facts = new ArrayList<>();
     for (SourceMetadataScannerState.FrameworkEntrypointMethod main
         : scanner.mainMethods()) {
@@ -138,6 +139,80 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
           null,
           "A declared main method does not prove the deployed launcher;"
               + " the runtime entry class selection is not captured.")));
+    }
+    return facts;
+  }
+
+  /**
+   * Emits Quartz job entrypoint facts (issue #94 §2 registration model).
+   * The fact is built through {@link SemanticCallFacts.Fact#framework}
+   * directly because the quartz evidence shape is richer than the shared
+   * one-evidence builder: N {@code registrar_call_site} evidences (one per
+   * registrar file, the first carrying the fact attributes) plus one
+   * {@code job_entry_method} evidence anchored on the job's own file.
+   * The quartz attribute map is built new — the annotation-semantics map
+   * in {@code entrypointFact} is not reusable (registrationMetadata with
+   * ladder-tracked registrationMetadataObserved, the route-fact
+   * precedent, instead of annotationMetadata).
+   */
+  private List<SemanticCallFacts.Fact> quartzFacts(
+      AnalysisContext context, SourceMetadataScanner scanner) {
+    List<SemanticCallFacts.Fact> facts = new ArrayList<>();
+    boolean metadataAvailable = context.metadataObserved(QUARTZ_JOB_METADATA);
+    for (SourceMetadataScannerState.QuartzJobEntrypoint quartz
+        : scanner.quartzJobEntrypoints(framework)) {
+      SourceMetadataScannerState.FrameworkEntrypointMethod entry = quartz.entry();
+      String callee = entry.declaringType() + "#" + entry.method().name();
+      SemanticCallFacts.Certainty certainty = metadataAvailable
+          ? SemanticCallFacts.Certainty.POSSIBLE
+          : SemanticCallFacts.Certainty.UNRESOLVED;
+      List<SemanticCallFacts.Evidence> evidences = new ArrayList<>();
+      Map<SourceMetadataScannerState.SourceFile,
+          List<SourceMetadataScannerState.RegistrarSite>> byFile = new LinkedHashMap<>();
+      for (SourceMetadataScannerState.RegistrarSite site : quartz.registrarSites()) {
+        byFile.computeIfAbsent(site.file(), file -> new ArrayList<>()).add(site);
+      }
+      boolean first = true;
+      for (List<SourceMetadataScannerState.RegistrarSite> sites : byFile.values()) {
+        Map<String, String> attributes = new LinkedHashMap<>();
+        if (first) {
+          attributes.put("mechanism", entry.mechanism());
+          attributes.put("kind", entry.kind());
+          attributes.put("registrationMetadata", QUARTZ_JOB_METADATA);
+          attributes.put("registrationMetadataObserved",
+              Boolean.toString(metadataAvailable));
+          first = false;
+        }
+        evidences.add(new SemanticCallFacts.Evidence(
+            "registrar_call_site",
+            sites.get(0).file().displayPath(),
+            sites.stream().map(
+                SourceMetadataScannerState.RegistrarSite::spelling).toList(),
+            sites.get(0).line(),
+            attributes));
+      }
+      evidences.add(new SemanticCallFacts.Evidence(
+          "job_entry_method",
+          entry.file().displayPath(),
+          entry.symbols(),
+          entry.method().line(),
+          Map.of()));
+      facts.add(SemanticCallFacts.Fact.framework(
+          entrypointFactId(entry),
+          context,
+          new SemanticCallFacts.Fact.FrameworkInput(
+              "Quartz scheduler (Spring SchedulerFactoryBean)",
+              callee,
+              "framework_entrypoint",
+              certainty,
+              "spring-quartz-job",
+              evidences,
+              certainty == SemanticCallFacts.Certainty.UNRESOLVED
+                  ? "Entrypoint declarations were found, but the selected"
+                      + " source/framework metadata is incomplete."
+                  : "Quartz job registration is bounded to the"
+                      + " JobBuilder.newJob @Bean seam; bean conditions and"
+                      + " scheduler startup remain runtime container state.")));
     }
     return facts;
   }
