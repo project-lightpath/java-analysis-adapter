@@ -84,18 +84,35 @@ fact is emitted only when BOTH gates hold:
   `execute` is final and dispatches to `executeInternal`).
 - If both arms match (legal: `extends QuartzJobBean implements Job` is
   redundant but compiles), arm B wins — exactly one fact, `executeInternal`.
-- The entry method must be declared by T's own declaration; an
-  `executeInternal`/`execute` inherited from a user superclass is NOT
-  followed (documented residual, the house multi-level-inheritance
-  residual).
+- The entry method must be declared by T's own declaration: the
+  `MethodInfo`'s declaring type (`typeContaining(file,
+  declarationStart(file, method.start()))`, the `registeredSpringBeanTypes`
+  precedent) must equal T, and the match is by METHOD NAME ONLY — arity is
+  not checked (a Job implementor must declare `execute(JobExecutionContext)`
+  to compile; the parent + registrar gates bound the risk). Constructors
+  cannot collide with `execute`/`executeInternal` names in practice; the
+  lookup still filters constructor-shaped `MethodInfo`s by name, the
+  `springProxyMethod` precedent. An `executeInternal`/`execute` inherited
+  from a user superclass is NOT followed (documented residual, the house
+  multi-level-inheritance residual).
 
 **Registration gate** (registrar call-site shape):
 - A canonical Spring `@Bean` method M, in a class that is a Spring
   component (`springComponent`, @Configuration/@Component — lite-mode @Bean
   included, mirroring `registeredSpringBeanTypes`), whose return type
-  resolves to `org.quartz.JobDetail`, AND
-- M's body (literal/comment-masked text) contains
-  `JobBuilder.newJob(<Literal>.class)` where the receiver spelling
+  resolves to `org.quartz.JobDetail` (any spelling that
+  `resolveReferenceType` resolves to that FQN: simple + explicit import,
+  or fully-qualified `org.quartz.JobDetail`; on-demand imports never
+  resolve a library type — residual), AND
+- M's BODY contains `JobBuilder.newJob(<Literal>.class)`. The body is
+  delimited by the `MethodInfo` containment primitive
+  (`methodContains`/`matchingDelimiter` anchored at `method.end() - 1`,
+  which is the opening brace — `MethodInfo.end()` is NOT the body end);
+  the search text is the literal/comment-masked source. Searching only
+  `start()..end()` would silently decline every positive (header-only);
+  searching the whole file would fabricate from a decoy `newJob` in a
+  sibling method — both directions are pinned by cells (Q23b). The
+  receiver spelling
   resolves canonically to `org.quartz.JobBuilder` — fully-qualified
   spelling, or simple name with a canonical explicit import
   (`import org.quartz.JobBuilder;`), the `canonicalAnnotationOccurrences`
@@ -117,16 +134,27 @@ fact is emitted only when BOTH gates hold:
 - Certainty ladder: new metadata family `spring-quartz-job-registrations`
   (own family — the r2a E15 lesson: never gate on an unrelated family).
   Family observed ⇒ POSSIBLE; not observed ⇒ UNRESOLVED (fact retained,
-  abstained — scan-incomplete visibility). Never DEFINITE: bean
+  abstained — scan-incomplete visibility; the `registrar_call_site`
+  evidence kind and symbols are kept, only certainty abstains, the
+  existing UNRESOLVED message path). Never DEFINITE: bean
   conditions/@Profile and scheduler startup remain runtime container state.
-- Attributes: `registrationMetadata` = family id and
-  `registrationMetadataObserved` = `true` (the first mechanism whose facts
-  carry observed registration evidence; the annotation mechanisms keep
-  `annotationMetadata` + `registrationMetadataObserved: false`).
-- Spring Boot scan only; the identical source shape under a Quarkus scan
-  declines (E19 precedent).
-- Multiple registrars for one job ⇒ exactly ONE fact, all occurrence
-  spellings collected in the symbols.
+- Attributes: `registrationMetadata` = family id; and
+  `registrationMetadataObserved` TRACKS THE LADDER — `true` when the family
+  is observed (POSSIBLE), `false` when not (UNRESOLVED), mirroring how
+  `annotationMetadata`/`registrationMetadataObserved` behave today. This is
+  the first mechanism whose facts carry observed registration evidence;
+  the annotation mechanisms keep `annotationMetadata` +
+  `registrationMetadataObserved: false`.
+- Spring Boot scan only. The framework guard sits in the scanning wrapper
+  (`quartzJobEntrypoints(framework)` mirrors `messageListenerMethods`,
+  which dispatches on framework at `FrameworkEntrypointScanning:140`), so
+  the Q24 cross-framework cell declines at extraction and the emission
+  layer stays framework-agnostic.
+- Multiple registrars for one job ⇒ exactly ONE fact: merging is the
+  scanning class's responsibility (one `FrameworkEntrypointMethod` per job
+  entry method, symbols = the union of all `JobBuilder.newJob(X.class)`
+  occurrence spellings — `entrypointFactId` does not include symbols, so
+  unmerged duplicates would collide on one id).
 
 ## 3. Files touched
 
@@ -157,95 +185,128 @@ pattern). No `spike/` inputs.
 
 ## 4. Equivalence-class cells (derived from the spec, not examples)
 
-Matrix dimensions: entry arm × canonical resolution × registration gate ×
-declaration shape × ladder. New cells (Q prefix, FrameworkEntrypointFactsTest):
+Matrix dimensions: entry arm × canonical resolution (job side, registrar
+receiver, seam return type) × registration gate × declaration shape ×
+ladder. New cells use the **Z prefix** (the Q prefix is taken by the
+Quarkus cells at FrameworkEntrypointFactsTest:302-595); zero edits to
+existing cells:
 
 Entry gate:
-- Q1 arm A positive: `implements org.quartz.Job` + registrar ⇒ POSSIBLE,
-  `X#execute`, mechanism QuartzJob, rule/caller/kind/evidence-kind
-  asserted, registrationMetadataObserved=true.
-- Q2 arm A without registrar ⇒ no fact (dead code — THE §2 principle).
-- Q3 arm B positive: `extends QuartzJobBean` + registrar ⇒ POSSIBLE,
-  `X#executeInternal`, mechanism QuartzJobBean.
-- Q4 arm B without registrar ⇒ no fact.
-- Q5 lookalike Job: user-defined `demo.Job`, `implements Job` + registrar
+- Z1 arm A positive: explicit `import org.quartz.Job;`, `implements Job` +
+  registrar ⇒ POSSIBLE, `X#execute`, mechanism QuartzJob, rule/caller/
+  kind/evidence-kind asserted, registrationMetadataObserved=true.
+- Z1b arm A positive, QUALIFIED parent spelling `implements org.quartz.Job`
+  (no import) ⇒ emits.
+- Z2 arm A without registrar ⇒ no fact (dead code — THE §2 principle).
+- Z3 arm B positive: explicit
+  `import org.springframework.scheduling.quartz.QuartzJobBean;`,
+  `extends QuartzJobBean` + registrar ⇒ POSSIBLE, `X#executeInternal`,
+  mechanism QuartzJobBean.
+- Z3b arm B positive, qualified superclass spelling ⇒ emits.
+- Z4 arm B without registrar ⇒ no fact.
+- Z5 lookalike Job: user-defined `demo.Job`, `implements Job` + registrar
   ⇒ no fact.
-- Q6 lookalike QuartzJobBean: user `demo.QuartzJobBean` superclass +
+- Z6 lookalike QuartzJobBean: user `demo.QuartzJobBean` superclass +
   registrar ⇒ no fact.
-- Q7 registrar targets a non-job type (`newJob(Plain.class)` where Plain
+- Z7 registrar targets a non-job type (`newJob(Plain.class)` where Plain
   has no Job parent) ⇒ no fact for Plain.
-- Q8 abstract job class + registrar ⇒ no fact (instantiate failure).
-- Q9 record job (`record X(...) implements Job`) + registrar ⇒ no fact
+- Z8 abstract job class + registrar ⇒ no fact (instantiate failure).
+- Z9 record job (`record X(...) implements Job`) + registrar ⇒ no fact
   (no no-arg constructor).
-- Q10 static-nested job class + registrar ⇒ emits, nested callee naming
+- Z10 static-nested job class + registrar ⇒ emits, nested callee naming
   (the `$` convention, E17f precedent).
-- Q11 local class job inside a method + registrar ⇒ no fact.
-- Q12 multi-level: `X implements UserJobInterface`, `UserJobInterface
+- Z11 local class job inside a method + registrar ⇒ no fact.
+- Z12 multi-level: `X implements UserJobInterface`, `UserJobInterface
   extends org.quartz.Job` ⇒ no fact (own-declaration bound; residual).
-- Q13 both arms: `extends QuartzJobBean implements Job` ⇒ exactly ONE
+- Z13 both arms: `extends QuartzJobBean implements Job` ⇒ exactly ONE
   fact, `executeInternal` (QuartzJobBean.execute is final — verified).
-- Q14 arm B without own `executeInternal` (inherits from user base) ⇒ no
+- Z14 arm B without own `executeInternal` (inherits from user base) ⇒ no
   fact for the subclass; the base declares it but has no registrar ⇒ no
   fact for the base either (residual pin).
-- Q15 enum job (`enum X implements Job`) + registrar ⇒ no fact.
+- Z15 enum job (`enum X implements Job`) + registrar ⇒ no fact.
+- Z16 job-side on-demand import: `import org.quartz.*;` + `implements
+  Job` + registrar ⇒ no fact (on-demand never canonical for a library
+  type — mirror of the annotation convention).
 
 Registration gate:
-- Q16 `newJob` in a @Bean-JobDetail method of a NON-component class ⇒ no
+- Z17 `newJob` in a @Bean-JobDetail method of a NON-component class ⇒ no
   fact.
-- Q17 `newJob(X.class)` in a plain (non-@Bean) method of a component ⇒ no
+- Z18 `newJob(X.class)` in a plain (non-@Bean) method of a component ⇒ no
   fact.
-- Q18 @Bean method with non-JobDetail return type (e.g. String) containing
+- Z19 @Bean method with non-JobDetail return type (e.g. String) containing
   `newJob(X.class)` ⇒ no fact.
-- Q19 lookalike registrar: `import demo.JobBuilder;` user class with
-  static `newJob` at an otherwise valid seam ⇒ no fact.
-- Q20 on-demand import `import org.quartz.*;` receiver ⇒ no fact
-  (on-demand never canonical — annotation-convention mirror).
-- Q21 fully-qualified `org.quartz.JobBuilder.newJob(demo.MyJob.class)` ⇒
+- Z19b @Bean return type spelled fully-qualified `org.quartz.JobDetail` ⇒
   emits.
-- Q22 boundary probes on the call-site matcher: `newJobX(` (prefix
+- Z19c @Bean return type lookalike `demo.JobDetail` ⇒ no fact.
+- Z20 lookalike registrar: `import demo.JobBuilder;` user class with
+  static `newJob` at an otherwise valid seam ⇒ no fact.
+- Z21 on-demand import `import org.quartz.*;` receiver ⇒ no fact
+  (on-demand never canonical — annotation-convention mirror).
+- Z22 fully-qualified `org.quartz.JobBuilder.newJob(demo.MyJob.class)` ⇒
+  emits.
+- Z23 boundary probes on the call-site matcher: `newJobX(` (prefix
   overlap), `jobBuilder.newJob(` lowercase receiver, `newJob( X.class )`
   with whitespace (emits — legal Java), `newJob("x")` string argument ⇒
   no fact.
-- Q23 cross-file resolution: registrar in `Config.java`, job in
+- Z23b body-containment co-location: a valid @Bean-JobDetail seam
+  registering `MyJob`, plus `newJob(OtherJob.class)` in a PLAIN method of
+  the same component (OtherJob implements Job) ⇒ exactly one fact, for
+  `MyJob` only — pins that the search is method-body-bounded, not
+  file-bounded (round-1 review, finding 2).
+- Z24 cross-file resolution: registrar in `Config.java`, job in
   `MyJob.java` — same-package simple spelling AND import-qualified
   spelling variants ⇒ emits.
-- Q24 cross-framework decline: the Q1 shape under a QUARKUS scan ⇒ no
+- Z25 nested registrar seam: static-nested `@Configuration` class holding
+  the @Bean-JobDetail method ⇒ emits (springComponent handles nested
+  types; previously untested at this seam).
+- Z26 cross-framework decline: the Z1 shape under a QUARKUS scan ⇒ no
   fact.
-- Q25 two registrars for one job (two @Bean JobDetail methods) ⇒ exactly
+- Z27 two registrars for one job (two @Bean JobDetail methods) ⇒ exactly
   one fact, both spellings in symbols.
 
 Ladder:
-- Q26 Q1 shape without the `spring-quartz-job-registrations` family ⇒
-  UNRESOLVED, fact retained (ABSTAINED).
-- Q27 family observed, no quartz shapes in the source ⇒ no fact
+- Z28 Z1 shape without the `spring-quartz-job-registrations` family ⇒
+  UNRESOLVED, fact retained (ABSTAINED), registrationMetadataObserved=
+  false.
+- Z29 family observed, no quartz shapes in the source ⇒ no fact
   (vacuity).
 
-Estimated 27 cells ⇒ floor 1193 → 1220 (adjusted to the actual count at
+31 cells ⇒ floor 1193 → 1224 (adjusted to the actual count at
 EVIDENCE; the count assertion is the gate).
 
 ## 5. TDD methodology
 
-- RED_94Q: all Q-cells committed against unchanged production code.
-  Expected red: positives Q1/Q3/Q10/Q13/Q21/Q23/Q25 (no quartz mechanism
-  exists) and Q26 (no fact at all today, so the UNRESOLVED retention
-  fails). Decline cells (Q2/Q4/Q5/...) pass as regression pins.
+- RED_94Q: all Z-cells committed against unchanged production code.
+  Expected red: positives Z1/Z1b/Z3/Z3b/Z10/Z13/Z22/Z23(whitespace
+  variant)/Z24/Z25/Z27 (no quartz mechanism exists) and Z28 (no fact at
+  all today, so the UNRESOLVED retention fails). Decline cells (Z2/Z4/
+  Z5/...) pass as regression pins.
 - GREEN_94Q: minimal change — the scanning class, scanner wrapper,
   emission wiring, floor raise.
 - REFACTOR_94Q: only if PMD forces placement changes; behavior identical,
   documented in the commit message.
 - EVIDENCE_94Q: `make adapter-test` (floor raised, zero failures) +
   `make java-lint` (zero findings, pinned Temurin 17.0.21.1) + mutation
-  receipts, each executed red under exactly its own mutation:
-  - m1 remove the entry gate (Job/QuartzJobBean parent check) ⇒ Q5/Q6/
-    Q7/Q12 red.
-  - m2 remove the registrar requirement ⇒ Q2/Q4 red.
-  - m3 drop the @Bean-JobDetail seam (scan all methods) ⇒ Q17/Q18 red.
-  - m4 drop canonical receiver resolution ⇒ Q19/Q20 red.
-  - m5 drop the concrete-class shape gate ⇒ Q8/Q9/Q15 red.
-  - m6 arm-selection swap (execute ↔ executeInternal) ⇒ Q1/Q3/Q13 red.
-  - m7 remove the metadata-family gate (always POSSIBLE) ⇒ Q26 red.
-  - m8 collapse the family onto `spring-listener-annotations` ⇒ Q26/Q27
-    red (family separation, the r2a lesson).
+  receipts, each executed red under exactly its own mutation, with the
+  mutation boundary stated precisely:
+  - m1 remove the entry gate (the Job/QuartzJobBean parent check,
+    everything else unchanged) ⇒ Z5/Z6/Z7/Z12/Z16 red.
+  - m2 remove the registrar requirement (entry gate alone emits) ⇒ Z2/Z4
+    red.
+  - m3 remove ONLY the @Bean + JobDetail-return requirement (the
+    springComponent check on the declaring type and the method-body
+    containment STAY) ⇒ Z18/Z19/Z19c red; Z17 stays green (the component
+    check still declines it).
+  - m4 drop canonical receiver resolution (any `newJob` receiver counts) ⇒
+    Z20/Z21 red.
+  - m9 drop canonical JOB-PARENT resolution (name-only parent match) ⇒
+    Z5/Z16 red (and Z6 — one receipt, its own cells).
+  - m5 drop the concrete-class shape gate ⇒ Z8/Z9/Z15 red.
+  - m6 arm-selection swap (execute ↔ executeInternal) ⇒ Z1/Z3/Z13 red.
+  - m7 remove the metadata-family gate (always POSSIBLE) ⇒ Z28 red.
+  - m8 collapse the family id onto `spring-listener-annotations` ⇒ Z28
+    red ONLY (Z29 stays green: shapes drive emission, the family gates
+    certainty — round-1 review, finding 3).
 
 ## 6. Gates (after every item)
 
@@ -255,6 +316,9 @@ EVIDENCE; the count assertion is the gate).
 
 ## 7. Residuals (documented declines — safe direction)
 
+- `import static org.quartz.JobBuilder.newJob;` + bare `newJob(X.class)`
+  — legal, idiomatic Quartz; the bounded receiver-spelling shape declines
+  it (round-1 review, finding 5).
 - `JobBuilder.newJob().ofType(X.class)` chained binding arm (false
   decline; the no-arg + ofType spelling).
 - `JobDetailFactoryBean.setJobClass(X.class)` at the same @Bean seam
@@ -262,7 +326,11 @@ EVIDENCE; the count assertion is the gate).
 - `MethodInvokingJobDetailFactoryBean` registrar arm (string method-name
   and bean-name binding — item-3 shapelessness; the reason this arm is
   deferred with item 3).
-- Inherited `execute`/`executeInternal` from user superclasses (Q12/Q14;
+- On-demand `import org.quartz.*;` for the @Bean method's `JobDetail`
+  return type: `onDemandImportedTypes` resolves only scanned source
+  types, so the seam declines (same for the job-side parent and the
+  receiver — pinned Z16/Z21).
+- Inherited `execute`/`executeInternal` from user superclasses (Z12/Z14;
   the house multi-level-inheritance residual).
 - Trigger wiring (`CronTriggerFactoryBean` etc.) — a JobDetail without a
   live trigger is still a registered bean; Boot's
@@ -275,8 +343,20 @@ EVIDENCE; the count assertion is the gate).
 
 ## 8. Confidence
 
-0.87 — all library facts artifact-verified (§0), all scanner primitives
+0.88 — all library facts artifact-verified (§0), all scanner primitives
 exist with precedent callers, the emission surface is a small extension of
-a proven pattern; residual risk is PMD placement pressure on
-BoundedFrameworkModelEntrypointFacts and review-loop findings on the
-registrar matcher boundaries.
+a proven pattern, and round-1 plan review (10 findings: 3 MAJOR, 4 MINOR,
+3 INFO) is fully addressed above. Residual risk is PMD placement pressure
+on BoundedFrameworkModelEntrypointFacts and implementation-review
+findings on the registrar matcher boundaries.
+
+## 9. Review record
+
+- Round 1 (full adversarial plan review): 10 findings — Z-prefix rename
+  (Quarkus Q-cells collide), body-containment primitive pinned + Z23b
+  co-location cell, m3/m8 receipt boundaries corrected (m8 reddens Z28
+  only), job-side/seam-side canonical-resolution cells added (Z1b/Z16/
+  Z19b/Z19c), static-import and on-demand-return residuals, attribute
+  ladder-tracking, framework guard location pinned, own-declaration
+  method-match pinned, multi-registrar merge responsibility pinned, floor
+  recomputed (31 cells → 1224). All addressed in this revision.
