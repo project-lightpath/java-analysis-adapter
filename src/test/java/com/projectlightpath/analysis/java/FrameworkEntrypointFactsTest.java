@@ -1089,6 +1089,49 @@ final class FrameworkEntrypointFactsTest {
   // ------------------------------------------------------------------
 
 
+  // === REVIEW_94 round 5 cells ===
+
+  /**
+   * E30: @EventListener on a @Bean-registered interface ⇒ emits (r5 finding 1).
+   * Spring's listener post-processors select methods via MethodIntrospector,
+   * which traverses interfaces — the annotated interface method on a
+   * @Bean-registered bean is a real framework-invoked root.
+   */
+  @Test
+  void e30EventListenerOnBeanRegisteredInterfaceEmits() throws IOException {
+    Path root = springRoot("spring-events/src/main/java");
+    write(root, "demo/Contract.java", """
+        package demo;
+        import org.springframework.context.event.EventListener;
+        public interface Contract {
+          @EventListener
+          void onEvent(Object event);
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        @Configuration
+        public class Config {
+          @Bean
+          Contract contract() { return new ContractImpl(); }
+        }
+        """);
+    write(root, "demo/ContractImpl.java", """
+        package demo;
+        public class ContractImpl implements Contract {
+          @Override
+          public void onEvent(Object event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.Contract#onEvent").size() == 1,
+        "a @Bean-registered interface's annotated methods are real roots; facts: "
+            + facts.frameworkFacts());
+  }
+
   // === REVIEW_94 round 4 cells ===
 
   /** E25: @Observes on a bean-annotated interface ⇒ no fact (r4 finding 1, CDI arm). */
@@ -1170,12 +1213,9 @@ final class FrameworkEntrypointFactsTest {
     Path root = quarkusRoot("quarkus-vertx/src/main/java");
     write(root, "demo/Primary.java", """
         package demo;
-        public class Primary { }
-        """);
-    write(root, "demo/Secondary.java", """
-        package demo;
         import io.quarkus.vertx.ConsumeEvent;
-        public class Secondary {
+        public class Primary { }
+        class Secondary {
           @ConsumeEvent("orders")
           public void onEvent(String message) { }
         }
