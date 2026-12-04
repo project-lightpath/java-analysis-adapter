@@ -22,9 +22,9 @@ import javax.tools.ToolProvider;
  * Shared machinery for e2e fixture scenarios: copies a fixture directory out
  * of the classpath (fixtures must be extracted directories, never jarred),
  * compiles its sources in-JVM, and builds the scenario's {@link
- * AnalysisContext}. Extracted verbatim from {@code ServiceLoaderEndToEndTest}
- * so the generalized scenario runner and the legacy class share one
- * implementation; behavior is identical (REFACTOR, issue #153 step 3).
+ * AnalysisContext}. Originally extracted verbatim from the former
+ * {@code ServiceLoaderEndToEndTest} (REFACTOR, issue #153 step 3); the
+ * scenario runner is now the sole consumer.
  */
 final class E2eFixtureSupport {
 
@@ -70,11 +70,6 @@ final class E2eFixtureSupport {
     return List.of("--release", FIXTURE_RELEASE);
   }
 
-  /** Compiles every {@code .java} under {@code sourceRoot} into {@code classes}. */
-  static void compileFixture(Path sourceRoot, Path classes) throws IOException {
-    compileFixture(List.of(sourceRoot), classes);
-  }
-
   /** Compiles every {@code .java} under every {@code sourceRoots} into {@code classes}. */
   static void compileFixture(List<Path> sourceRoots, Path classes) throws IOException {
     Files.createDirectories(classes);
@@ -96,14 +91,17 @@ final class E2eFixtureSupport {
       List<String> options = new ArrayList<>(fixtureCompilerOptions());
       options.add("-d");
       options.add(classes.toString());
+      javax.tools.DiagnosticCollector<javax.tools.JavaFileObject> diagnostics =
+          new javax.tools.DiagnosticCollector<>();
       boolean compiled = compiler.getTask(
           null,
           manager,
-          null,
+          diagnostics,
           options,
           null,
           manager.getJavaFileObjectsFromPaths(sources)).call();
-      assertTrue(compiled, "e2e fixture compilation failed: " + sourceRoots);
+      assertTrue(compiled, "e2e fixture compilation failed: " + sourceRoots
+          + " — javac diagnostics: " + diagnostics.getDiagnostics());
     }
   }
 

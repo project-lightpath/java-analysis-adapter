@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 
 /**
@@ -58,7 +59,7 @@ final class E2eScenarioSidecar {
     JsonNode root = JSON.readTree(Files.readString(sidecar));
     List<ExpectedFact> facts = new ArrayList<>();
     for (Iterator<JsonNode> it = root.path("expectedFacts").elements(); it.hasNext();) {
-      facts.add(ExpectedFact.parse(it.next()));
+      facts.add(ExpectedFact.parse(it.next(), scenarioDirectory));
     }
     List<ExpectedAbsent> absent = new ArrayList<>();
     for (Iterator<JsonNode> it = root.path("expectedAbsent").elements(); it.hasNext();) {
@@ -152,10 +153,14 @@ final class E2eScenarioSidecar {
       this.evidence = evidence;
     }
 
-    static ExpectedFact parse(JsonNode node) {
+    static ExpectedFact parse(JsonNode node, Path scenarioDirectory) {
+      rejectUnknownFields(node, scenarioDirectory, "expectedFact",
+          Set.of("relationshipType", "caller", "callee", "certainty", "status", "evidence"));
+      requireField(node, scenarioDirectory, "expectedFact", "callee");
+      requireField(node, scenarioDirectory, "expectedFact", "certainty");
       List<ExpectedEvidence> evidence = new ArrayList<>();
       for (Iterator<JsonNode> it = node.path("evidence").elements(); it.hasNext();) {
-        evidence.add(ExpectedEvidence.parse(it.next()));
+        evidence.add(ExpectedEvidence.parse(it.next(), scenarioDirectory));
       }
       return new ExpectedFact(
           requiredText(node, "relationshipType"),
@@ -204,7 +209,10 @@ final class E2eScenarioSidecar {
       this.attributes = attributes;
     }
 
-    static ExpectedEvidence parse(JsonNode node) {
+    static ExpectedEvidence parse(JsonNode node, Path scenarioDirectory) {
+      rejectUnknownFields(node, scenarioDirectory, "evidence",
+          Set.of("kind", "path", "attributes"));
+      requireField(node, scenarioDirectory, "evidence", "kind");
       Map<String, String> attributes = new java.util.LinkedHashMap<>();
       node.path("attributes").fields()
           .forEachRemaining(entry -> attributes.put(entry.getKey(), entry.getValue().asText()));
@@ -241,6 +249,8 @@ final class E2eScenarioSidecar {
     }
 
     static ExpectedAbsent parse(JsonNode node, Path scenarioDirectory) {
+      rejectUnknownFields(node, scenarioDirectory, "expectedAbsent",
+          Set.of("relationshipType", "callee", "certainty"));
       SemanticCallFacts.Certainty certainty = null;
       if (node.hasNonNull("certainty")) {
         certainty = SemanticCallFacts.Certainty.valueOf(node.path("certainty").asText());
@@ -271,6 +281,27 @@ final class E2eScenarioSidecar {
     @Override
     public String toString() {
       return "expectedAbsent{" + relationshipType + " " + callee + "}";
+    }
+  }
+
+
+  /** Rejects fields outside the allowlist — a mistyped key must fail loudly. */
+  private static void rejectUnknownFields(JsonNode node, Path scenarioDirectory,
+      String entryKind, Set<String> allowed) {
+    node.fieldNames().forEachRemaining(field -> {
+      if (!allowed.contains(field)) {
+        throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+            + ": unknown " + entryKind + " field '" + field + "' (allowed: " + allowed + ")");
+      }
+    });
+  }
+
+  /** Requires a field — an entry missing it must fail loudly, not match loosely. */
+  private static void requireField(JsonNode node, Path scenarioDirectory,
+      String entryKind, String field) {
+    if (!node.hasNonNull(field)) {
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": " + entryKind + " entry is missing required field '" + field + "'");
     }
   }
 
