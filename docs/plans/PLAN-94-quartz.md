@@ -248,10 +248,15 @@ fact is emitted only when BOTH gates hold:
 - `SourceMetadataScanner.java` — one delegating wrapper
   `quartzJobEntrypoints(framework)` (mirror of `messageListenerMethods`).
 - `BoundedFrameworkModelEntrypointFacts.java` — `quartzFacts` emission
-  wired into `entrypointFacts` for SPRING_BOOT; `EntrypointEmission` gains
-  a registration-evidence flag that swaps the attribute keys
-  (`registrationMetadata`/`registrationMetadataObserved:true` instead of
-  `annotationMetadata`/`...Observed:false`). If PMD forces extraction,
+  wired into `entrypointFacts` for SPRING_BOOT. The quartz path builds
+  its facts through `SemanticCallFacts.Fact.framework` DIRECTLY with its
+  own evidence list (N `registrar_call_site` evidences with per-file
+  lines plus one `job_entry_method` evidence — the shared
+  `entrypointFact`/`EntrypointEmission` builder hardcodes exactly one
+  evidence from `entrypoint.file()`/`method().line()` and cannot express
+  that, round-5 finding 4), reusing the `entrypointFactId`/
+  attribute-map helpers; the `EntrypointEmission` record and the
+  annotation-mechanism paths are unchanged. If PMD forces extraction,
   the emission moves to a sibling layer class behavior-identically
   (documented in the commit message).
 - `src/test/java/com/projectlightpath/analysis/java/
@@ -359,6 +364,10 @@ Registration gate:
 - Z19b @Bean return type spelled fully-qualified `org.quartz.JobDetail` ⇒
   emits.
 - Z19c @Bean return type lookalike `demo.JobDetail` ⇒ no fact.
+- Z19d @Bean return type on-demand: `import org.quartz.*;` (no explicit
+  JobDetail import, no qualified spelling) + otherwise-valid seam +
+  arm-A job ⇒ no fact (the third canonical-resolution surface pinned —
+  round-5 finding 5 closes the matrix's own declared dimension).
 - Z20 lookalike registrar: `import demo.JobBuilder;` user class with
   static `newJob` at an otherwise valid seam ⇒ no fact.
 - Z21 on-demand import `import org.quartz.*;` receiver ⇒ no fact
@@ -402,11 +411,12 @@ Ladder:
 - Z29 family observed, no quartz shapes in the source ⇒ no fact
   (vacuity).
 
-40 cells — Z1 through Z33, of which Z1b/Z3b/Z19b/Z19c/Z23b/Z23c/Z30b
-are lettered variants (33 numbered + 7 lettered), each ONE @Test method
-(Z23's four probes and Z23c's SIX fixtures share one method each;
-Z16's two fixtures share one method) ⇒ floor 1193 → 1233 (adjusted to
-the actual count at EVIDENCE; the count assertion is the gate).
+41 cells — Z1 through Z33, of which Z1b/Z3b/Z19b/Z19c/Z19d/Z23b/Z23c/
+Z30b are lettered variants (33 numbered + 8 lettered), each ONE @Test
+method (Z23's four probes and Z23c's SIX fixtures share one method
+each; Z16's two fixtures share one method) ⇒ floor 1193 → 1234
+(adjusted to the actual count at EVIDENCE; the count assertion is the
+gate).
 
 ## 5. TDD methodology
 
@@ -433,24 +443,31 @@ the actual count at EVIDENCE; the count assertion is the gate).
     emits; round-3 finding 2).
   - m2 remove the registrar requirement (entry gate alone emits) ⇒ Z2/Z4
     red AND every registrar-gate decline cell whose fixture carries a
-    canonical job type: Z14 (base), Z17, Z18, Z19, Z19c, Z20, Z21, Z23's
-    no-fact probes, Z23b (OtherJob also emits), Z23c's no-fact fixtures
-    (round-3 finding 1 — the same blast-set defect class round 2
-    corrected on m8).
+    canonical job type: Z14 (base), Z17, Z18, Z19, Z19c, Z19d, Z20, Z21,
+    Z23's no-fact probes, Z23b (OtherJob also emits), Z23c's no-fact
+    fixtures (round-3 finding 1 — the same blast-set defect class round
+    2 corrected on m8).
   - m3 remove ONLY the @Bean + JobDetail-return requirement (the
     springComponent check on the declaring type and the method-body
-    containment STAY) ⇒ Z18/Z19/Z19c red, and Z23b red (the decoy sits
-    in a plain method of the same component, which then qualifies;
+    containment STAY) ⇒ Z18/Z19/Z19c/Z19d red, and Z23b red (the decoy
+    sits in a plain method of the same component, which then qualifies;
     round-3 finding 3); Z17 stays green (the component check still
     declines it).
-  - m4 drop canonical receiver resolution (any `newJob` receiver counts) ⇒
-    Z20/Z21 red.
+  - m4 drop canonical receiver IMPORT resolution only (the regex
+    receiver shape, including the `(?<![\w$.])` left guard, stays
+    untouched — round-5 finding 3 narrows the boundary) ⇒ Z20/Z21 red;
+    Z23/Z23c stay green (their receiver probes decline at the regex
+    guard, not at import resolution).
   - m9 drop canonical JOB-PARENT resolution (name-only parent match) ⇒
     Z5/Z16 red (and Z6 — one receipt, its own cells).
   - m5 drop the kind and abstract filters (the local and
     static-member-evidence filters STAY — round-3 finding 9) ⇒ Z8/Z9/Z15
     red.
-  - m6 arm-selection swap (execute ↔ executeInternal) ⇒ Z1/Z3/Z13 red.
+  - m6 arm-selection swap (execute ↔ executeInternal) ⇒ EVERY emitting
+    cell red (all 17 — an arm-A fixture declares only `execute`, so the
+    swapped lookup finds nothing, and an arm-B fixture cannot declare
+    `execute` at all since QuartzJobBean's is final; same blast-set
+    completeness class as m2/m8, round-5 finding 1).
   - m7 remove the metadata-family gate (always POSSIBLE) ⇒ Z28 red.
   - m8 collapse the family id onto `spring-listener-annotations` ⇒
     Z28 red AND every emitting cell red (Z1/Z1b/Z3/Z3b/Z10/Z13/Z19b/Z22/
@@ -467,8 +484,9 @@ the actual count at EVIDENCE; the count assertion is the gate).
     equality) ⇒ Z14 red.
   - m12 search the whole file instead of the @Bean method body ⇒ Z23b
     red.
-  - m13 drop the parameter-shape check (name-only match) ⇒ Z31 red
-    (the bogus `execute(String)` overload emits).
+  - m13 drop the parameter-shape check (name-only match) ⇒ Z31 red and
+    Z16 red (Z16b's sole decline reason IS the parameter gate — parent
+    explicitly canonical, registrar present; round-5 finding 2).
 
 ## 6. Gates (after every item)
 
@@ -529,14 +547,26 @@ the actual count at EVIDENCE; the count assertion is the gate).
 
 0.90 — all library facts artifact-verified (§0), all scanner primitives
 exist with precedent callers (verified against the code by the round-2
-through round-4 reviewers), the emission surface is a small extension of
-a proven pattern, and four adversarial review rounds (10 + 11 + 10 + 6
-findings, 1 MAJOR each) are fully addressed above. Residual risk is PMD
+through round-5 reviewers), the emission surface is a small extension of
+a proven pattern, and five adversarial review rounds (10 + 11 + 10 + 6 +
+5 findings, 1 MAJOR each) are fully addressed above. Residual risk is PMD
 placement pressure on BoundedFrameworkModelEntrypointFacts and
 implementation-review findings on the registrar matcher boundaries.
 
 ## 9. Review record
 
+- Round 5 (full adversarial plan review, fresh subagent): 5 findings
+  (1 MAJOR, 4 MINOR), all addressed in this revision — (1) MAJOR m6
+  blast set restated (all 17 emitting cells); (2) m13 gains Z16;
+  (3) m4 boundary narrowed to import-resolution-only; (4) §3 emission
+  corrected (quartzFacts builds facts through Fact.framework directly
+  with its own evidence list; EntrypointEmission unchanged); (5) Z19d
+  on-demand seam-return cell closes the declared matrix dimension
+  (41 cells, floor 1234; m2/m3 gain Z19d). The reviewer verified the §2
+  registration model clean of fabrication risk and every load-bearing
+  code claim probed (wrapper fit, carrier representability, Evidence
+  line, duplicate-id throw, brace anchor, extends-arm selection, floor
+  arithmetic, RED/m8 set identity, fixture pins).
 - Round 4 (full adversarial plan review, fresh subagent): 6 findings
   (1 MAJOR, 3 MINOR, 2 NIT), all addressed in this revision — (1) MAJOR
   Z23b/Z31 added to RED_94Q and m8 (both are emitting cells; 17
