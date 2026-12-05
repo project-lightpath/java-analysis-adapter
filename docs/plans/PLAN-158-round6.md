@@ -75,25 +75,38 @@ inside an anonymous-class or local-class method rebinds
 `"unknown"` or the local-class name, so `hasVisibleValueNamed`'s arms
 miss enclosing locals and the component's fields while the seam still
 reaches the call — a fabricated root. Fix: the simple arm additionally
-DECLINES when `scanner.typeContaining(file, receiver.start())` is not
-the @Bean method's declaring type and not one of its `$`-enclosing
-chain (i.e., the call sits inside an anonymous/local-class body whose
-scope the composite primitive cannot bound). Safe over-decline; the
-qualified arm is unaffected. Pinned by a fixture in Z40d.
+DECLINES when the occurrence's `typeContaining` is outside the
+declaring type's scope, with the predicate written EXPLICITLY as
+equality-or-ancestor — allowed iff
+`typeContaining == declaringType || declaringType.startsWith(typeContaining + "$")`.
+The DESCENDANT prefix (`typeContaining.startsWith(declaringType + "$")`)
+is the wrong implementation: it passes local-class spellings
+(`pkg.Config$1Local`) and silently re-opens the fabrication direction
+(round-3 plan-review finding 4). Lambda bodies are NOT affected — they
+are not anonymous-type ranges, so `typeContaining` stays the declaring
+type there (verified by the round-3 reviewer). Implementation note
+(round-3 finding 2): `collect` gains a `String declaringType`
+parameter, passed at both call sites (harmless for the qualified arm —
+both checks are gated on the simple-arm matcher shape). Safe
+over-decline; the qualified arm is unaffected. Pinned by the
+anonymous-class AND local-class-body fixtures in Z40d.
 
 Residual (recorded, corrected across plan-review rounds): **lambda
 parameters and instanceof pattern variables** named `JobBuilder` are
 the uncovered JLS 6.3 arms — catch parameters, try-with-resources
 variables, and for-each variables ARE covered by
-`activeLocalDeclaration`'s scope machinery. A variable whose type
-ITSELF exposes a canonical Quartz-shaped `newJob` is still declined
-(safe direction — the binding check declines regardless of the
-variable's type). **Fields inherited from a superclass outside the
-scanned sources** (round-2 finding 3): a library-superclass field
-named `JobBuilder` shadows the import (JLS 6.4.1) but is invisible to
-`visibleField`'s parent walk (only scan-declared types resolve) —
-same rarity class as the recorded inherited-member-type house
-residual.
+`activeLocalDeclaration`'s scope machinery. **Enum constants** named
+`JobBuilder` on an enum component and **single-static-imported
+fields** (`import static x.y.Z.JobBuilder;`) are the remaining exotic
+variable-shadow arms (round-3 finding 5) — recorded, not gated. A
+variable whose type ITSELF exposes a canonical Quartz-shaped `newJob`
+is still declined (safe direction — the binding check declines
+regardless of the variable's type). **Fields inherited from a
+superclass outside the scanned sources** (round-2 finding 3): a
+library-superclass field named `JobBuilder` shadows the import (JLS
+6.4.1) but is invisible to `visibleField`'s parent walk (only
+scan-declared types resolve) — same rarity class as the recorded
+inherited-member-type house residual.
 
 Cells (red-first, each currently EMITS through the shadowed receiver):
 - **Z40**: `@Bean JobDetail detail(FakeBuilder JobBuilder) { return
@@ -103,14 +116,17 @@ Cells (red-first, each currently EMITS through the shadowed receiver):
   NO fact.
 - **Z40c**: field `private FakeBuilder JobBuilder;` on the component ⇒
   NO fact.
-- **Z40d** (pin, green from the start; three fixtures in one @Test):
-  the same shapes with the variable named otherwise (e.g. `builder`)
-  ⇒ EMITS; a `FakeBuilder JobBuilder` LOCAL IN A SIBLING METHOD of the
-  same component with the ordinary call in the @Bean method ⇒ EMITS
-  (pins that the locals/params arms are method-scoped, not
-  file-scoped — round-2 plan-review finding 2); and an anonymous-class
-  body containing the call ⇒ NO fact (the conservative decline above;
-  red-first against the current code, which emits).
+- **Z40d** (red-first via its anonymous-class fixture; four fixtures
+  in one @Test — the emit pins are green, the decline fixtures are red
+  against the current code): the shadow shapes with the variable named
+  otherwise (e.g. `builder`) ⇒ EMITS; a `FakeBuilder JobBuilder` LOCAL
+  IN A SIBLING METHOD of the same component with the ordinary call in
+  the @Bean method ⇒ EMITS (pins that the locals/params arms are
+  method-scoped, not file-scoped — round-2 plan-review finding 2); an
+  ANONYMOUS-CLASS body containing the call ⇒ NO fact (currently
+  emits — red); a LOCAL-CLASS method body containing the call ⇒ NO
+  fact (currently emits — red; pins the ancestor predicate against
+  the descendant-prefix misimplementation, round-3 finding 4).
 
 ## 3. CI adapter-coverage diagnostic
 
@@ -126,16 +142,20 @@ before pushing the fixes (the push itself also retriggers the lane).
 
 ## 4. Gates and evidence
 
-- RED: Z39/Z40/Z40b/Z40c fail against unchanged production code
-  (each currently emits through the declined arm); Z40d green as a pin.
-- GREEN: minimal pattern + binding-check changes.
+- RED: Z39/Z40/Z40b/Z40c/Z40d fail against unchanged production code
+  (Z40d via its anonymous-class and local-class fixtures, which
+  currently emit; its emit pins are green).
+- GREEN: minimal pattern + binding-check + conservative-decline changes.
 - EVIDENCE: `make adapter-test` (floor 1270 → **1275** — five new
   @Test methods: Z39/Z40/Z40b/Z40c/Z40d, one each per the house
-  pattern), `make java-lint`, `make adapter-coverage` (85.0 floor
-  holds), mutation-style receipts (m14: drop the binding check ⇒
-  Z40/Z40b/Z40c red, Z40d green; m15: revert the post-dot `\s*` in the
-  literal pattern ⇒ Z39 red — both fixtures — while z23e/z23d stay
-  green).
+  pattern; Z40d's four fixtures share one method), `make java-lint`,
+  `make adapter-coverage` (85.0 floor holds), mutation-style receipts:
+  **m14** drop the `hasVisibleValueNamed` call only (the conservative
+  decline stays) ⇒ Z40/Z40b/Z40c red, Z40d green; **m15** revert the
+  post-dot `\s*` in the literal pattern ⇒ Z39 red (both fixtures)
+  while z23e/z23d stay green; **m16** drop the conservative
+  `typeContaining` decline ⇒ Z40d red (its anonymous/local-class
+  fixtures emit), Z40/Z40b/Z40c green (round-3 finding 3).
 - Inline replies with commit-anchored receipts on all four threads
   (1 and 2 re-pointing at the existing fixes; 3 and 4 with the new
   receipts).
@@ -152,6 +172,19 @@ before pushing the fixes (the push itself also retriggers the lane).
 
 ## 6. Review record
 
+- Round 3 (fresh subagent): 5 findings (3 MINOR, 2 NIT), all addressed
+  — (1) Z40d reclassified red-first (its anonymous fixture currently
+  emits; the RED text was false); (2) `collect`'s `declaringType`
+  parameter plumbing stated explicitly; (3) m14 scoped to the
+  `hasVisibleValueNamed` call only and m16 added for the conservative
+  decline; (4) the conservative-decline predicate written explicitly
+  as equality-or-ancestor with the descendant-prefix misimplementation
+  called out, plus the local-class-body fixture in Z40d; (5) enum
+  constants and single-static-imported fields added to the residual
+  enumeration. The reviewer verified sound: lambda bodies do NOT trip
+  the conservative decline (lambdas are not anonymous-type ranges;
+  `typeContaining` stays the declaring type), the pattern delta, arm
+  discrimination, sibling-method scoping, and m15's isolation.
 - Round 2 (fresh subagent): 3 findings (2 MINOR, 1 NIT), all addressed
   — (1) anonymous/local-class bodies escaped the binding check (owner
   rebinding + `"unknown"` type containing): CLOSED with a conservative
