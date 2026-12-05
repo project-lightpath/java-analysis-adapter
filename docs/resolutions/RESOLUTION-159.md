@@ -75,11 +75,12 @@ Deliberately NOT changed (each pinned, see receipts):
     accepts stay green).
   - r6 (kind filter narrowed to `class` only): red K11 ONLY (record through
     the bean arm).
-- **Gates**: `make adapter-test` 1291/1291, zero failures (floor raised
-  1276 → 1291 — 15 new test methods; Makefile `SurefireTestCounter` arg).
-  `make java-lint` PASS (zero findings under the pinned Temurin 17.0.21.1;
-  no PMD-forced refactor). `make adapter-coverage` 86.76% business-logic
-  line coverage (floor 85.0).
+- **Gates**: `make adapter-test` 1292/1292, zero failures (floor raised
+  1276 → 1292 — 16 new test methods; Makefile `SurefireTestCounter` arg;
+  1291 after the RED/GREEN/EVIDENCE commits, 1292 after review round 1
+  added K15). `make java-lint` PASS (zero findings under the pinned
+  Temurin 17.0.21.1; no PMD-forced refactor). `make adapter-coverage`
+  86.76% business-logic line coverage (floor 85.0).
 
 ## Incident record
 

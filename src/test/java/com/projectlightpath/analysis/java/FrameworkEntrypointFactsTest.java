@@ -5127,7 +5127,8 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
-  /** K12 (pin): enum + STATIC @Scheduled ⇒ emits (raw-index arm, per-kind pin). */  @Test
+  /** K12 (pin): enum + STATIC @Scheduled ⇒ emits (raw-index arm, per-kind pin). */
+  @Test
   void k12EnumStaticScheduledEmits() throws IOException {
     Path root = quarkusRoot("quarkus-k12/src/main/java");
     write(root, "demo/EnumStatic.java", """

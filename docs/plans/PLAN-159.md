@@ -175,6 +175,7 @@ PIN cells (green before and after — guard the exempt/preserved shapes):
 | K12 | Quarkus: enum + STATIC `@Scheduled` | emits (F6 static arm, per-kind: enum is the kind this change newly discriminates on the instance side; existing static pins are interface/abstract/inner/local only) |
 | K13 | Quarkus: LOCAL class (method-local declaration) + `@ApplicationScoped` + instance `@Scheduled` | no fact (pure BEHAVIOR pin: the decline is attributable to `cdiBeanDeclared`'s `isLocalType` filter at FrameworkEntrypointScanning.java:452-455 by code citation — the cell itself cannot distinguish helper-pass from helper-decline for locals, and stays green under r5 where the mutated helper declines locals itself; no existing pin exercises local + bean-defining annotation through the bean arm — E17b/E22b locals are unannotated and decline on the annotation check) |
 | K14 | Quarkus: concrete `@ApplicationScoped` class + instance `@Scheduled`, where the TYPE annotation block contains the token "abstract" inside an annotation argument (e.g. `@RolesAllowed("abstract")` on the class) and inside a javadoc comment | emits (abstract-token boundary at the NEW call site: `hasModifier` masks annotation arguments and strips comments — `SourceMetadataScannerTextLayer12.java:63-66`, `maskAnnotationArguments(stripComments(...))` — so the token must not trip the filter; E17e pinned the symmetric boundary for "static", E36 the body-method direction) |
+| K15 | Quarkus: record + `@ApplicationScoped` + instance `@Scheduled` | emits (record kind through Gate.BEAN_OR_DECLARED_STATIC — review round 1 post-implementation addition: K11 covered the record kind only through the @Observes Gate.BEAN arm; pairwise cell that reddens first if the scheduled-task gate diverges from the listener gate) |
 
 Existing pins that already guard the other exemptions and must stay green:
 E30 (@Bean-registered interface @EventListener emits — F5), E38/E38d
@@ -220,11 +221,13 @@ member class, unannotated — the tracked sibling residual), E36
      → red K11 ONLY; green K1–K10, K12, K13, K14 (concrete classes K5/K8/K9
      unaffected, K12 via the static arm, K13 via the local filter).
    - r4 (RED-equivalent proof): revert the whole kind gate → red K1–K4.
-5. Gates: `make adapter-test` (execution count 1276 → 1291 — 15 new test
-   methods, zero failures; the floor raise is the `SurefireTestCounter 1276`
-   argument in the Makefile adapter-test recipe, edited to 1291 in the
-   EVIDENCE commit), `make java-lint` (zero findings under the pinned
-   Temurin), `make adapter-coverage` must hold the 85.0 line floor.
+5. Gates: `make adapter-test` (execution count 1276 → 1292 — 16 test
+   methods: K1–K14 incl. K7b plus K15, the post-implementation review
+   round-1 addition; zero failures; the floor raise is the
+   `SurefireTestCounter 1276` argument in the Makefile adapter-test recipe,
+   edited to 1292 in the EVIDENCE/REVIEW commits), `make java-lint` (zero
+   findings under the pinned Temurin), `make adapter-coverage` must hold
+   the 85.0 line floor.
 
 ## 5. Documentation
 
