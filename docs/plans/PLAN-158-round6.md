@@ -36,35 +36,44 @@ The masked source blanks comments to whitespace, so comment-separated
 `./*x*/class` is covered by the same change. The closing-paren check
 is untouched (expression continuations still decline).
 
-Cell **Z39** (red-first): `JobBuilder.newJob(MyJob. class)` at an
-otherwise valid seam ⇒ EMITS (currently declines); the decline
-directions (`.class.getName()`, string argument) stay pinned by z23e.
+Cell **Z39** (red-first, two fixtures in one @Test): plain whitespace
+`JobBuilder.newJob(MyJob. class)` AND comment-separated
+`JobBuilder.newJob(MyJob./* x */class)` at otherwise valid seams ⇒ both
+EMIT (currently declined; the comment shape is covered by the same
+`\s*` because the masked source blanks comments to whitespace,
+offset-preserving). The decline directions (`.class.getName()`, string
+argument) stay pinned by z23e.
 
 ## 2. Fix B — variable binding shadows the simple receiver
 
-In `collect`, for each SIMPLE-arm occurrence, decline when a variable
-named `JobBuilder` is in scope at the occurrence offset, per JLS 6.5
-precedence (variable beats single-type import):
-
-- a parameter of the @Bean method named `JobBuilder`
-  (`SourceMetadataScanner.parameters(file, method.parameters())`,
-  name match);
-- an active local declaration named `JobBuilder`
-  (`scanner.activeLocalDeclaration(file, declaringType, "JobBuilder",
-  receiver.start())` — present means shadowed);
-- a visible field named `JobBuilder`
-  (`scanner.visibleField(file, "JobBuilder", receiver.start())` —
-  non-null means shadowed).
+In `collect`, for each SIMPLE-arm occurrence (discriminated by the
+existing matcher-shape test — the simple-arm matcher carries the
+optional-dot group, `groupCount() > 0`, and the occurrence is
+unqualified, `group(1) == null`), decline when a variable named
+`JobBuilder` is in scope at the occurrence offset, per JLS 6.5
+precedence (variable beats single-type import). The check is the
+existing composite primitive
+`scanner.hasVisibleValueNamed(file, "JobBuilder", receiver.start())`
+(ReflectionLayer03), which composes exactly the three shadow arms:
+method parameters (`hasParameter`), scope-aware locals
+(`activeLocalDeclaration` with the owner resolved at the occurrence
+offset), and scope-aware fields (`visibleField`). Semantics: true ⇒
+shadowed ⇒ decline. The redundant parameter re-parse and MethodInfo
+plumbing are avoided entirely (round-1 plan-review finding 1 — the
+plan's original three-way enumeration passed a `$`-joined string where
+`activeLocalDeclaration` takes the owning `MethodInfo`).
 
 The qualified `org.quartz.JobBuilder.newJob(...)` arm is unaffected
-(unambiguous spelling). The member-type check (round 5) is unchanged
-and composes: member types and variables are separate shadow classes.
-Residual (recorded, unchanged): lambda parameters and catch parameters
-named `JobBuilder` (the house scope-rule residual — JLS 6.3 arms not
-covered by `activeLocalDeclaration`); a variable whose type ITSELF
-exposes a canonical Quartz-shaped `newJob` is still declined (safe
-direction — the binding check declines regardless of the variable's
-type).
+(no group; unambiguous spelling). The member-type check (round 5) is
+unchanged and composes: member types and variables are separate shadow
+classes. Residual (recorded, corrected by round-1 plan-review finding
+2): **lambda parameters and instanceof pattern variables** named
+`JobBuilder` are the uncovered JLS 6.3 arms — catch parameters,
+try-with-resources variables, and for-each variables ARE covered by
+`activeLocalDeclaration`'s scope machinery. A variable whose type
+ITSELF exposes a canonical Quartz-shaped `newJob` is still declined
+(safe direction — the binding check declines regardless of the
+variable's type).
 
 Cells (red-first, each currently EMITS through the shadowed receiver):
 - **Z40**: `@Bean JobDetail detail(FakeBuilder JobBuilder) { return
@@ -95,10 +104,13 @@ before pushing the fixes (the push itself also retriggers the lane).
 - RED: Z39/Z40/Z40b/Z40c fail against unchanged production code
   (each currently emits through the declined arm); Z40d green as a pin.
 - GREEN: minimal pattern + binding-check changes.
-- EVIDENCE: `make adapter-test` (floor 1270 → 1274, +4 cells),
-  `make java-lint`, `make adapter-coverage` (85.0 floor holds),
-  mutation-style receipts (m14: drop the binding check ⇒ Z40/Z40b/
-  Z40c red; m15: revert the `\s*` in the literal pattern ⇒ Z39 red).
+- EVIDENCE: `make adapter-test` (floor 1270 → **1275** — five new
+  @Test methods: Z39/Z40/Z40b/Z40c/Z40d, one each per the house
+  pattern), `make java-lint`, `make adapter-coverage` (85.0 floor
+  holds), mutation-style receipts (m14: drop the binding check ⇒
+  Z40/Z40b/Z40c red, Z40d green; m15: revert the post-dot `\s*` in the
+  literal pattern ⇒ Z39 red — both fixtures — while z23e/z23d stay
+  green).
 - Inline replies with commit-anchored receipts on all four threads
   (1 and 2 re-pointing at the existing fixes; 3 and 4 with the new
   receipts).
@@ -106,14 +118,30 @@ before pushing the fixes (the push itself also retriggers the lane).
 ## 5. Files touched
 
 - `QuartzRegistrarSiteScanning.java` (literal pattern `\.\s*class`;
-  variable-binding check in `collect`).
+  `hasVisibleValueNamed` binding check inside `collect`, gated on the
+  simple-arm matcher shape and unqualified occurrence).
 - `FrameworkEntrypointFactsTest.java` (Z39/Z40/Z40b/Z40c/Z40d, zero
   edits to existing cells).
-- `Makefile` (floor 1274), `docs/plans/PLAN-158-round6.md`,
+- `Makefile` (floor 1275), `docs/plans/PLAN-158-round6.md`,
   `docs/resolutions/RESOLUTION-158.md` (round-6 record).
 
-Confidence: 0.88 — both fixes use proven primitives with existing
-callers; residual risk is the exact semantics of
-`activeLocalDeclaration`/`visibleField` (verified by their existing
-tests during implementation) and PMD pressure on the growing
-`collect` method.
+## 6. Review record
+
+- Round 1 (adversarial subagent): 5 findings (1 MAJOR, 3 MINOR, 1
+  NIT), all addressed — (1) MAJOR the three-way binding-check
+  enumeration passed a `$`-joined string where `activeLocalDeclaration`
+  takes the owning `MethodInfo`; replaced with the existing composite
+  `hasVisibleValueNamed` primitive; (2) residual list corrected (catch/
+  resource/for-each variables ARE covered; lambda parameters and
+  instanceof patterns are the uncovered arms); (3) floor arithmetic
+  fixed to 1275 (five @Test methods); (4) the binding check's arm
+  discrimination specified (inside `collect`, gated on the simple-arm
+  matcher shape and unqualified occurrence); (5) Z39 gains the
+  comment-separated fixture. The reviewer verified clean: JLS 6.5
+  precedence, `visibleField`'s lexical+parent scope blast radius,
+  `hasParameter`/`parameters` signatures, cell writability, m14/m15
+  killability, and the CI section's facts.
+
+Confidence: 0.90 — both fixes use proven primitives with existing
+callers (now the correctly-signatured composite); residual risk is PMD
+pressure on the growing `collect` method.
