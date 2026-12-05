@@ -5127,8 +5127,7 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
-  /** K12 (pin): enum + STATIC @Scheduled ⇒ emits (raw-index arm, per-kind pin). */
-  @Test
+  /** K12 (pin): enum + STATIC @Scheduled ⇒ emits (raw-index arm, per-kind pin). */  @Test
   void k12EnumStaticScheduledEmits() throws IOException {
     Path root = quarkusRoot("quarkus-k12/src/main/java");
     write(root, "demo/EnumStatic.java", """
@@ -5206,6 +5205,33 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(facts, "demo.TokenBoundary#tick").size(),
         "the abstract filter reads modifiers only, not annotation arguments "
             + "or comments; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K15 (pin, review round 1): record + @ApplicationScoped + instance
+   * @Scheduled ⇒ emits — the record kind through Gate.BEAN_OR_DECLARED_STATIC
+   * (K11 pins records through the @Observes Gate.BEAN arm only; this is the
+   * pairwise cell that reddens first if the scheduled-task gate ever
+   * diverges from the listener gate).
+   */
+  @Test
+  void k15RecordBeanScheduledEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k15/src/main/java");
+    write(root, "demo/RecordScheduled.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.scheduler.Scheduled;
+        @ApplicationScoped
+        public record RecordScheduled(String name) {
+          @Scheduled(every = "5s")
+          public void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, entrypoints(facts, "demo.RecordScheduled#tick").size(),
+        "records are Arc bean-candidate kinds through the scheduled gate; "
+            + "facts: " + facts.frameworkFacts());
   }
 
   /** Writes the canonical arm-A job + registrar pair with a custom call. */

@@ -99,3 +99,16 @@ resolution: the Spring abstract-`@Component`-alone over-approximation
 (preserved, K7b) and the non-static member class + bean-defining-annotation
 shape (preserved, K10) — both pre-existing, both now pinned so a future fix
 is a deliberate, visible change.
+
+## Review round 1 (post-implementation)
+
+Verdict IMPLEMENTATION-SOUND; findings addressed in the REVIEW_159 commit:
+stale `isConcreteDeclaredType` javadoc fixed (it still described
+`cdiBeanDeclared` as downstream); K15 added closing the record × instance
+`@Scheduled` cell through Gate.BEAN_OR_DECLARED_STATIC (K11 covered only
+the @Observes arm); the `scheduledTaskMethods` comment now states the K10
+over-emission explicitly; floor 1291 → 1292. Disposition of the
+verbatim-filter-duplication NIT (kind+abstract filter text shared with
+`isArcBeanClassShape`): kept — minimal-change constraint; the hazard
+materialized once in receipt r2's mis-targeted first attempt and is
+recorded here so the next editor of either site checks line context first.

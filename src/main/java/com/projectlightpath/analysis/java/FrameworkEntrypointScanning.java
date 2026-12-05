@@ -168,7 +168,10 @@ final class FrameworkEntrypointScanning {
     // Quarkus SchedulerProcessor schedules @Scheduled methods on beans
     // (auto-add-scope arm) and on top-level/static-nested declared types
     // (the raw-index static arm; non-static member classes are Arc-rejected
-    // and never scheduled) — so the Quarkus gate is the union.
+    // and never scheduled — though the adapter still over-emits the
+    // non-static member class + bean-defining-annotation shape through the
+    // bean arm, a #159 tracked residual pinned by K10) — so the Quarkus
+    // gate is the union.
     Gate gate = framework == AnalysisContext.Framework.SPRING_BOOT
         ? Gate.BEAN : Gate.BEAN_OR_DECLARED_STATIC;
     return entrypointMethods(scanner, framework, annotations, false,
@@ -304,10 +307,11 @@ final class FrameworkEntrypointScanning {
 
   /**
    * Declared concrete type (see {@link #isConcreteType}). The local-type
-   * filter is deliberately deferred: every downstream arm
-   * (springComponent, cdiBeanDeclared) re-filters local types itself, and
-   * the registeredBeanTypes arm cannot collide with a local class's
-   * rendered name.
+   * filter is deliberately deferred: the one downstream arm that consults
+   * this (the Spring stereotype arm, {@code springComponent}) re-filters
+   * local types itself, and the registeredBeanTypes arm cannot collide
+   * with a local class's rendered name. (The Quarkus arm uses
+   * {@link #isArcBeanKindDeclaredType} since #159.)
    */
   private static boolean isConcreteDeclaredType(
       SourceMetadataScanner scanner,
