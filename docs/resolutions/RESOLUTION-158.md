@@ -227,6 +227,54 @@ a false positive, receipts on the thread: the local run prints
 green at 1267). RESOLUTION-94's pointer entry and this record now
 state the final floor.
 
+## CodeRabbit round 6 (2 findings, fixed red-first; plan: PLAN-158-round6, 4 review rounds)
+
+- **Whitespace/comment between dot and class** (thread 4808385419):
+  `JobBuilder.newJob(MyJob. class)` and `MyJob./* x */class` are legal
+  Java and were declined before resolution. `CLASS_LITERAL_ARGUMENT`
+  gains `\.\s*class` (comments blank to whitespace in the masked
+  view). Red-first Z39 (two fixtures).
+- **Variable binding shadows the receiver** (thread 4808385423): a
+  parameter/local/field named `JobBuilder` shadows the imported type
+  at the call (JLS 6.5) and the simple arm fabricated a registrar
+  site — the round-2 recorded residual, promoted to a fix. The simple
+  arm now declines via the composite
+  `scanner.hasVisibleValueNamed` primitive (parameters; locals
+  including catch/resource/for-each; fields), and — closing the
+  round-2-plan-review escape — an occurrence inside an anonymous or
+  local-class body (where the composite's owner/scope walk cannot
+  follow) declines conservatively via the equality-or-ancestor
+  `typeInDeclaringScope` predicate. `collect` gains the
+  `declaringType` parameter (inert for the qualified arm). Red-first
+  Z40/Z40b/Z40c (parameter/local/field shadows — all fabricated
+  before) and Z40d (differently-named-binding and sibling-method-local
+  emit pins; anonymous-class and local-class declines). Residuals
+  recorded: lambda parameters, instanceof patterns, enum constants,
+  single-static-imported fields, inherited library-superclass fields.
+- Receipts m14/m15/m16 executed red, each under exactly its own
+  mutation (m14 hasVisibleValueNamed only ⇒ Z40/Z40b/Z40c; m15 the
+  post-dot `\s*` ⇒ Z39 both fixtures; m16 the conservative decline ⇒
+  Z40d; the stated green cells verified green under each). Floor
+  1270→1275. Gates: adapter-test 1275/1275, java-lint PASS, coverage
+  86.74%.
+
+## CI adapter-coverage failure diagnostic (resolved as pre-existing flake)
+
+The lane failed on `a568ac2` and the empty-commit retry `6d7a1fd`
+with `FAIL (test exit 1, report/floor exit 0)` — the FLOOR PASSED
+(86.55%); the failing test is
+`JavacResolverAccuracyTest.harnessRunLeavesResolverFlagAndDefaultSelectionUnchanged`
+("the harness must not touch the production resolver flag ==>
+expected: <null> but was: <textual>") — a pre-existing
+system-property-leak guard (#56 spike baseline) that fails only in
+the coverage lane under the jacoco agent's timing (a latent
+parallel-ordering leak between tests; this PR's diff touches nothing
+resolver-related, and the identical suite passes in the adapter-test
+lane and locally at the CI lane shape). Same class as the lane
+flakiness AGENTS documents. Follow-up candidate: make the guard
+order-independent (reset the property in the test) — out of this
+PR's scope; recorded here per the weakness-disposition rule.
+
 ## CodeRabbit round 5 (2 findings, both fixed red-first)
 
 - **Member type named `QuartzJobBean` shadows the import in the arm-B
