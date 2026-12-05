@@ -60,7 +60,7 @@ final class QuartzJobRegistrationScanning {
           continue;
         }
         List<SourceMetadataScannerState.RegistrarSite> matched = sites.stream()
-            .filter(site -> jobNameMatches(site.jobType(), typeName))
+            .filter(site -> jobNameMatches(site.jobType(), typeName, file))
             .toList();
         if (matched.isEmpty()) {
           continue;
@@ -188,11 +188,24 @@ final class QuartzJobRegistrationScanning {
   /**
    * True when the resolved registrar literal names the declared type:
    * either dialect directly, or the dotted spelling against the
-   * {@code $}-joined declaration name.
+   * declaration's dotted form. The dotted form is built from the file's
+   * package name so literal dollar signs in package identifiers are
+   * preserved — a blind {@code replace('$','.')} would conflate a
+   * {@code demo$jobs} package with the unrelated {@code demo.jobs}
+   * package and fabricate a root for the unregistered namesake (Z36).
    */
-  private static boolean jobNameMatches(String resolved, String declaredType) {
-    return declaredType.equals(resolved)
-        || declaredType.replace('$', '.').equals(resolved);
+  private static boolean jobNameMatches(
+      String resolved, String declaredType,
+      SourceMetadataScannerState.SourceFile file) {
+    if (declaredType.equals(resolved)) {
+      return true;
+    }
+    String packageName = file.packageName();
+    String dotted = packageName.isEmpty()
+        ? declaredType.replace('$', '.')
+        : packageName + "." + declaredType
+            .substring(packageName.length() + 1).replace('$', '.');
+    return dotted.equals(resolved);
   }
 
   /**

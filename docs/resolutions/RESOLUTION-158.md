@@ -227,6 +227,35 @@ a false positive, receipts on the thread: the local run prints
 green at 1267). RESOLUTION-94's pointer entry and this record now
 state the final floor.
 
+## CodeRabbit round 4 (the lost-fix regression — honest record)
+
+CodeRabbit's persistence caught a real regression: the package-aware
+dialect join shipped in the 287d9ff COMMIT MESSAGE but not in its
+CODE. Root cause: the fix sat uncommitted in the working tree when the
+Z11 receipt re-verification ran `git checkout --` on
+QuartzJobRegistrationScanning.java, silently reverting it; the
+subsequent `git add -A` committed the reverted file. Nothing caught it
+because no cell pinned the `$`-package distinction — my "fix confirmed"
+thread replies were false, and CodeRabbit's verification scripts were
+right to keep the thread open.
+
+- Re-applied red-first with a pinning cell (Z36, floor 1267→1268): a
+  job in `demo.jobs` registered from an unrelated package, plus an
+  unregistered namesake in the `demo$jobs` package — under the blind
+  replace BOTH emitted (the unregistered `demo$jobs.MyJob#execute`
+  fabricated a root); with the package-aware join only the registered
+  job emits.
+- Scanner-primitive observation recorded while isolating the cell
+  (pre-existing, outside this PR's scope): `resolveReferenceType`
+  canonicalizes an import from a SUB-PACKAGE OF THE CONSUMER'S OWN
+  package to a `$`-hybrid name (`demo.jobs.MyJob` imported from package
+  `demo` resolves as `demo.jobs$MyJob`), a safe-direction decline for
+  quartz registrars in that shape (and plausibly for the bean-producer
+  arm). Z36's fixture keeps the registrar in an unrelated package to
+  isolate the join; the sub-package-of-own-package residual is recorded
+  here per the weakness-disposition rule.
+- Gates after: adapter-test 1268/1268, java-lint PASS, coverage 86.66%.
+
 ## CodeRabbit round 3 (2 refined findings, both fixed red-first)
 
 - **Unicode identifier boundaries on both receiver lookbehinds**: the

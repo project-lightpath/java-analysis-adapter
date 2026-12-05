@@ -4320,6 +4320,53 @@ final class FrameworkEntrypointFactsTest {
             "demo.MyBeanJob#executeInternal").certainty());
   }
 
+  /** Z36: a dollar-sign package must not be conflated with the dotted
+   * namesake package through the dialect join (the blind replace
+   * regression CodeRabbit caught: the fix was silently lost to a
+   * checkout during receipt verification because no cell pinned it). */
+  @Test
+  void quartzDollarPackageIsNotConflatedWithDottedNamesake() throws IOException {
+    Path root = springRoot("z36/src/main/java");
+    write(root, "demo/jobs/MyJob.java", """
+        package demo.jobs;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "app/Config.java", """
+        package app;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        import demo.jobs.MyJob;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+    write(root, "demo$jobs/MyJob.java", """
+        package demo$jobs;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    List<SemanticCallFacts.Fact> quartz = quartzEntrypoints(facts);
+    assertEquals(1, quartz.size(), facts.frameworkFacts().toString());
+    assertEquals("demo.jobs.MyJob#execute", quartz.get(0).callee());
+  }
+
   /** Writes the canonical arm-A job + registrar pair with a custom call. */
   private void writeQuartzPair(Path root, String registrarCall) throws IOException {
     write(root, "demo/MyJob.java", """
