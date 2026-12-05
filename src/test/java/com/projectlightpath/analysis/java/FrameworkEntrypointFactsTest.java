@@ -4765,6 +4765,44 @@ final class FrameworkEntrypointFactsTest {
         AnalysisContext.Framework.SPRING_BOOT, localClassRoot, QUARTZ_JOB)).isEmpty());
   }
 
+  /** Z41: a bare instanceof type test is not a variable declaration —
+   * `candidate instanceof JobBuilder` must not trip the binding check
+   * (CodeRabbit round 7; the round-6 guard regressed this registrar). */
+  @Test
+  void quartzInstanceofTypeTestDoesNotShadowReceiver() throws IOException {
+    Path root = springRoot("z41/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail(Object candidate) {
+            if (candidate instanceof JobBuilder) {
+              return null;
+            }
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.MyJob#execute").certainty());
+  }
+
   /** Writes the canonical arm-A job + registrar pair with a custom call. */
   private void writeQuartzPair(Path root, String registrarCall) throws IOException {
     write(root, "demo/MyJob.java", """

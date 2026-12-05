@@ -258,6 +258,26 @@ state the final floor.
   1270→1275. Gates: adapter-test 1275/1275, java-lint PASS, coverage
   86.74%.
 
+## CodeRabbit round 7 (1 finding, fixed red-first)
+
+- **A bare `instanceof` type test is not a variable declaration**
+  (thread 4811840495): `if (candidate instanceof JobBuilder)` made
+  the shared `simpleLocalDeclaration` primitive treat `JobBuilder` as
+  a declared variable (the "type" captured was the keyword
+  `instanceof`, which `isDeclarationKeyword` did not exclude), so the
+  round-6 binding check over-declined a canonical registrar — a real
+  registered job lost its fact (a regression against the pre-round-6
+  revision, exactly the finding's example). Fix: `instanceof` added to
+  `isDeclarationKeyword` (TextLayer01) — strictly correct for every
+  consumer (a bare type test never declares a variable), and a type
+  PATTERN (`instanceof JobBuilder jb`) binds `jb`, not `JobBuilder`,
+  so it never matched the variable-name search anyway (it stays in
+  the recorded residual list). Red-first cell Z41 (floor 1275→1276);
+  the Z40 family stays green (the real parameter/local/field shadows
+  still decline). The change touches a shared scanner primitive —
+  blast radius covered by the full suite (149/149, including the
+  reflection-layer consumers of `simpleLocalDeclaration`).
+
 ## CI adapter-coverage failure diagnostic (resolved as pre-existing flake)
 
 The lane failed on `a568ac2` and the empty-commit retry `6d7a1fd`
