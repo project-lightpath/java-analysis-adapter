@@ -66,14 +66,34 @@ plan's original three-way enumeration passed a `$`-joined string where
 The qualified `org.quartz.JobBuilder.newJob(...)` arm is unaffected
 (no group; unambiguous spelling). The member-type check (round 5) is
 unchanged and composes: member types and variables are separate shadow
-classes. Residual (recorded, corrected by round-1 plan-review finding
-2): **lambda parameters and instanceof pattern variables** named
-`JobBuilder` are the uncovered JLS 6.3 arms — catch parameters,
-try-with-resources variables, and for-each variables ARE covered by
+classes.
+
+**Anonymous/local-class bodies (round-2 plan-review finding 1 — the
+fabrication direction is closed, not just recorded):** an occurrence
+inside an anonymous-class or local-class method rebinds
+`methodContaining` to the inner method and `typeContaining` to
+`"unknown"` or the local-class name, so `hasVisibleValueNamed`'s arms
+miss enclosing locals and the component's fields while the seam still
+reaches the call — a fabricated root. Fix: the simple arm additionally
+DECLINES when `scanner.typeContaining(file, receiver.start())` is not
+the @Bean method's declaring type and not one of its `$`-enclosing
+chain (i.e., the call sits inside an anonymous/local-class body whose
+scope the composite primitive cannot bound). Safe over-decline; the
+qualified arm is unaffected. Pinned by a fixture in Z40d.
+
+Residual (recorded, corrected across plan-review rounds): **lambda
+parameters and instanceof pattern variables** named `JobBuilder` are
+the uncovered JLS 6.3 arms — catch parameters, try-with-resources
+variables, and for-each variables ARE covered by
 `activeLocalDeclaration`'s scope machinery. A variable whose type
 ITSELF exposes a canonical Quartz-shaped `newJob` is still declined
 (safe direction — the binding check declines regardless of the
-variable's type).
+variable's type). **Fields inherited from a superclass outside the
+scanned sources** (round-2 finding 3): a library-superclass field
+named `JobBuilder` shadows the import (JLS 6.4.1) but is invisible to
+`visibleField`'s parent walk (only scan-declared types resolve) —
+same rarity class as the recorded inherited-member-type house
+residual.
 
 Cells (red-first, each currently EMITS through the shadowed receiver):
 - **Z40**: `@Bean JobDetail detail(FakeBuilder JobBuilder) { return
@@ -83,9 +103,14 @@ Cells (red-first, each currently EMITS through the shadowed receiver):
   NO fact.
 - **Z40c**: field `private FakeBuilder JobBuilder;` on the component ⇒
   NO fact.
-- **Z40d** (pin, green from the start): the same shapes with the
-  variable named otherwise (e.g. `builder`) ⇒ EMITS — the check must
-  not over-decline ordinary calls.
+- **Z40d** (pin, green from the start; three fixtures in one @Test):
+  the same shapes with the variable named otherwise (e.g. `builder`)
+  ⇒ EMITS; a `FakeBuilder JobBuilder` LOCAL IN A SIBLING METHOD of the
+  same component with the ordinary call in the @Bean method ⇒ EMITS
+  (pins that the locals/params arms are method-scoped, not
+  file-scoped — round-2 plan-review finding 2); and an anonymous-class
+  body containing the call ⇒ NO fact (the conservative decline above;
+  red-first against the current code, which emits).
 
 ## 3. CI adapter-coverage diagnostic
 
@@ -127,6 +152,19 @@ before pushing the fixes (the push itself also retriggers the lane).
 
 ## 6. Review record
 
+- Round 2 (fresh subagent): 3 findings (2 MINOR, 1 NIT), all addressed
+  — (1) anonymous/local-class bodies escaped the binding check (owner
+  rebinding + `"unknown"` type containing): CLOSED with a conservative
+  decline (simple arm declines when the occurrence's `typeContaining`
+  is outside the declaring type's `$`-chain) rather than merely
+  recorded, because it is a fabrication direction; (2) Z40d gains the
+  sibling-method-local pin (method-scoped, not file-scoped) and the
+  anonymous-class fixture; (3) the inherited-library-superclass-field
+  residual clause added. The reviewer verified sound: the pattern
+  delta and comment masking, the arm discrimination, the
+  `hasVisibleValueNamed` signature and per-arm scoping, the catch/
+  resource/for-each coverage claim, the 1275 floor arithmetic, and
+  m14/m15 killability.
 - Round 1 (adversarial subagent): 5 findings (1 MAJOR, 3 MINOR, 1
   NIT), all addressed — (1) MAJOR the three-way binding-check
   enumeration passed a `$`-joined string where `activeLocalDeclaration`
