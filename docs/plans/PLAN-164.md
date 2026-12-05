@@ -49,10 +49,13 @@ Every claim below was verified empirically or against the primary artifact:
 - **Maven under 25**: maven 3.9.11 + surefire 3.6.1 run the test suite under
   JVM 25 (`FrameworkEntrypointFactsTest` 43/43; compile at `--release 17`).
 - **Surefire `-Dtest` x groups interaction (probe-proven)**:
-  `mvn test -Dtest=ServiceLoaderEndToEndTest` ran 4 tests ONLY in the
-  `sootup-test` execution and 0 in `default-test` (which excludes group
-  `sootup`). `-Dtest` INTERSECTS with each execution's group filters; it does
-  not override them. This makes the lane wiring deterministic.
+  `mvn -B -ntp test -f pom.xml -Dtest=ServiceLoaderEndToEndTest
+  -Dsurefire.failIfNoSpecifiedTests=false` (under the pinned JDK 17) ran 4
+  tests ONLY in the `sootup-test` execution and 0 in `default-test` (which
+  excludes group `sootup`). `-Dtest` INTERSECTS with each execution's group
+  filters; it does not override them. This makes the lane wiring
+  deterministic. (The flag was present in the probe; whether the unarmed
+  executions fail without it is re-probed at GREEN time — review F2.)
 
 ## Known gaps — recorded for #165, deliberately NOT fixed here
 
@@ -113,8 +116,16 @@ Compilation uses `ToolProvider.getSystemJavaCompiler()` (the lane JVM is 25, so
   tests cannot run under the JDK the default lanes use).
 - New execution `java25-test`: `<groups>java25</groups>`,
   `<skip>${java25.skip}</skip>`, own `reportsDirectory`
-  `target/surefire-reports-java25`, `argLine -Xmx1g` (the lane is one light
-  test class; no SootUp scene stress).
+  `target/surefire-reports-java25`, `argLine -Xmx2g
+  -Djunit.jupiter.execution.parallel.config.fixed.parallelism=1` — review F1:
+  the lane's first test DOES build a SootUp scene (`analyze()` full path), and
+  AGENTS records 1–3 GB heaps OOMing scene lanes; `junit-platform.properties`
+  would otherwise run three tests concurrently inside one small heap. 2 GB +
+  serial execution is verified empirically by the GREEN lane run (the plan's
+  standalone probe used the JVM default heap, so 1 GB was never proven and is
+  not claimed). `${jacoco.agent}` is deliberately omitted (review F5) — the
+  execution is skipped in `adapter-coverage`; a comment in the pom states that
+  including this lane in coverage later requires adding the agent.
 - New pom property `<java25.skip>true</java25.skip>` — every plain `mvn test`
   (adapter-test, adapter-coverage, e2e-test, CI jobs) skips the execution;
   only the java25-e2e lane passes `-Djava25.skip=false`.
@@ -127,13 +138,27 @@ java25-e2e:
 	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
 	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Djava25.skip=false \
-	  -Dtest=Java25EndToEndTest -Dsurefire.failIfNoSpecifiedTests=false
+	  -Dtest=Java25EndToEndTest && \
+	python3 tools/gates/check_surefire_lane.py \
+	  --reports target/surefire-reports-java25 --expected-tests 3
 ```
 
-Mirrors the `java-lint` bootstrap pattern (`JDK25_BOOTSTRAP` recovery path).
+Mirrors the `java-lint` bootstrap pattern (`JDK25_BOOTSTRAP` recovery path;
+recipe shape identical to `java-lint`'s).
 `-Dtest` narrows the other executions to zero (probe-proven intersection);
 `-Djava25.skip=false` arms only the `java25-test` execution, so the 1135-test
-default suite never runs under 25. Add to `.PHONY`.
+default suite never runs under 25. Review F2: NO
+`-Dsurefire.failIfNoSpecifiedTests=false` — an empty lane must fail, never
+pass silently ("incomplete scans must be visible"). Because `-Dtest` matches
+nothing in the three unarmed executions, the run relies on surefire's
+default `failIfNoSpecifiedTests=true` per execution; if that makes the
+unarmed executions fail (probe at GREEN time decides), the flag is NOT
+reintroduced — instead the lane drops `-Dtest` and guards with the explicit
+post-run check. The post-run check (`check_surefire_lane.py`, a new
+validator-lane script tested by `make validator-test`, counting
+`tests/failures/errors` across the lane's TEST-*.xml and requiring exactly 3
+tests, 0 failures, 0 errors) is the zero-test guard either way: a renamed
+class, a dropped tag, or a silently skipped execution fails the lane loudly.
 
 ### 5. CI job `.github/workflows/ci.yml` (pattern: adapter-coverage)
 
@@ -147,6 +172,8 @@ default suite never runs under 25. Add to `.PHONY`.
       - setup-java temurin 17, cache maven   # cache + maven bootstrap JVM only;
                                               # the recipe exports JAVA_HOME=25
       - run: make java25-e2e
+      - upload-artifact (if: always(), name java25-e2e-reports,
+        path target/surefire-reports-java25, retention 7d)   # review F3
 ```
 
 The lane bootstraps and digest-verifies its own JDK 25 on Linux x64. Marking
@@ -154,16 +181,26 @@ the check required is a repo-settings action for the owner (noted in the PR).
 
 ## TDD / commit sequence
 
-- **RED_01**: test class + fixtures + pom wiring. Red observation: `make
-  java25-e2e` fails (`No rule to make target`) — the tests exist and are wired
-  but no lane runs them; also `make adapter-test` still reports 1135 (no
-  execution-count change). Tests themselves are behavior-neutral additions
-  asserting only probe-verified current behavior.
+- **RED_01**: test class + fixtures + pom wiring + the zero-test validator
+  script (`tools/gates/check_surefire_lane.py` + its `validator-test` cases).
+  Honest framing (review F4): a true assertion-level red is IMPOSSIBLE here —
+  the asserted behavior already exists on main (hard constraint: no emission
+  changes), so the tests are behavior-neutral additions. The red observation is
+  the missing lane (`make java25-e2e` → no rule), which is wiring-red only.
+  RED_01 therefore ALSO proves the assertions themselves by running the class
+  once via a direct invocation under the bootstrapped JDK 25
+  (`JAVA_HOME=<bootstrap25> mvn test -Djava25.skip=false
+  -Dtest=Java25EndToEndTest`), before the Makefile target exists; and
+  `make adapter-test` still reports 1135 (no execution-count change).
 - **GREEN_01**: `spike/scripts/bootstrap-jdk25.sh` (verified draft, +x) +
-  Makefile target. `make java25-e2e` green end-to-end.
+  Makefile target. `make java25-e2e` green end-to-end — this run is also the
+  empirical proof of the 2 GB/serial execution sizing (review F1) and decides
+  the `-Dtest`/`failIfNoSpecifiedTests` interaction (review F2: if the unarmed
+  executions fail under surefire's default, `-Dtest` is dropped and the
+  validator guard alone selects the lane).
 - **EVIDENCE_01**: CI job + gates run (`make adapter-test` 1135,
-  `make java-lint` zero findings, `make java25-e2e` green) + this plan's
-  evidence receipts updated; RESOLUTION-164.md.
+  `make java-lint` zero findings, `make java25-e2e` green, `make validator-test`
+  green) + this plan's evidence receipts updated; RESOLUTION-164.md.
 
 Gates after every item: `make adapter-test` (1135, no reduction) and
 `make java-lint` (zero findings).
