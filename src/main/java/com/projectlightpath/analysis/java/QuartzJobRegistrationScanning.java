@@ -141,8 +141,19 @@ final class QuartzJobRegistrationScanning {
     if (superclass.isEmpty()) {
       return false;
     }
+    String spelling = superclass.get(0);
+    // A SIMPLE superclass spelling binds to an enclosing member type
+    // before the import (JLS 6.4.1) — when a member named QuartzJobBean
+    // shadows the import in this type's scope, the extends clause does
+    // not reach the Spring base class and arm B declines. A qualified
+    // spelling is unambiguous.
+    if (spelling.indexOf('.') < 0
+        && QuartzRegistrarSiteScanning.memberTypeShadowsImport(
+            scanner, file, "QuartzJobBean", typeName)) {
+      return false;
+    }
     return scanner
-        .resolveKnownFrameworkType(superclass.get(0), file, Set.of(QUARTZ_JOB_BEAN))
+        .resolveKnownFrameworkType(spelling, file, Set.of(QUARTZ_JOB_BEAN))
         .filter(QUARTZ_JOB_BEAN::equals)
         .isPresent();
   }

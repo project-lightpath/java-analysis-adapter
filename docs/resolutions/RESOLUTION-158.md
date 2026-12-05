@@ -227,6 +227,31 @@ a false positive, receipts on the thread: the local run prints
 green at 1267). RESOLUTION-94's pointer entry and this record now
 state the final floor.
 
+## CodeRabbit round 5 (2 findings, both fixed red-first)
+
+- **Member type named `QuartzJobBean` shadows the import in the arm-B
+  extends clause** (the arm-B mirror of the round-1 JobBuilder finding):
+  a file importing the Spring `QuartzJobBean` and declaring a nested
+  type of the same name binds a simple `extends QuartzJobBean` clause
+  to the NESTED type, but the resolver consulted the import and arm B
+  emitted `executeInternal` for the user subclass — a fabricated root.
+  Fixed: a simple superclass spelling declines when
+  `memberTypeShadowsImport` finds a same-named member in the job
+  type's scope; qualified spellings stay unambiguous. Red-first cell
+  Z37 (Wrapper with nested QuartzJobBean + SubJob).
+- **Unicode/`$`-prefixed class-literal arguments**: the literal pattern
+  `[A-Za-z_][\w.$]*` rejected legal Java identifiers like `ΠJob` and
+  `$Job` before resolution (false decline). Fixed:
+  `[\p{L}$_][\p{javaJavaIdentifierPart}.$]*`. Red-first cell Z38
+  (ΠJob and $Job both emit through the two-gate model).
+- PMD-forced refactor in the same change (behavior identical,
+  documented per the placement rule): the two near-identical
+  member-shadow helpers (JobBuilder receiver arm, QuartzJobBean
+  arm-B) tripped CPD duplication — extracted into the shared
+  `QuartzRegistrarSiteScanning.memberTypeShadowsImport(scanner, file,
+  simpleName, typeName)`. Floor 1268→1270 (Z37/Z38). Gates:
+  adapter-test 1270/1270, java-lint PASS, coverage 86.70%.
+
 ## CodeRabbit round 4 (the lost-fix regression — honest record)
 
 CodeRabbit's persistence caught a real regression: the package-aware

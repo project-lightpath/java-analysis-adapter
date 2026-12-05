@@ -38,9 +38,11 @@ final class QuartzRegistrarSiteScanning {
   private static final Pattern SIMPLE_REGISTRAR = Pattern.compile(
       "(?<![\\p{javaJavaIdentifierPart}.])(?:(\\.)\\s*)?JobBuilder\\s*\\.\\s*newJob\\s*\\(");
 
-  /** First-argument class literal: the complete argument, then the paren. */
+  /** First-argument class literal: the complete argument, then the paren.
+   * The name accepts Java identifier tokens — Unicode letters and a
+   * leading {@code $} included, since unflagged {@code \w} is ASCII-only. */
   private static final Pattern CLASS_LITERAL_ARGUMENT = Pattern.compile(
-      "\\(\\s*([A-Za-z_][\\w.$]*)\\s*\\.class\\s*\\)");
+      "\\(\\s*([\\p{L}$_][\\p{javaJavaIdentifierPart}.$]*)\\s*\\.class\\s*\\)");
 
   /** Collects the canonical {@code JobBuilder.newJob(X.class)} registrar sites. */
   static List<SourceMetadataScannerState.RegistrarSite> registrarSites(
@@ -92,7 +94,7 @@ final class QuartzRegistrarSiteScanning {
     // the same file does not shadow it, and the qualified
     // org.quartz.JobBuilder path always stays.
     boolean simpleArmAllowed =
-        !memberJobBuilderShadows(scanner, file, declaringType);
+        !memberTypeShadowsImport(scanner, file, "JobBuilder", declaringType);
     collect(scanner, file, masked, method.end(), bodyEnd,
         QUALIFIED_REGISTRAR.matcher(masked), result);
     if (canonicalBuilderImport && simpleArmAllowed) {
@@ -102,22 +104,23 @@ final class QuartzRegistrarSiteScanning {
   }
 
   /**
-   * True when a member type named JobBuilder is IN SCOPE for the
-   * declaring type — declared by the declaring type itself, by one of its
-   * enclosing types, or locally inside one of its method bodies (the
-   * local case folds in through the innermost enclosing type). Such a
-   * member shadows the canonical single-type import (JLS 6.4.1). A member
-   * of an unrelated type in the same file does not shadow. Deliberately
-   * bounded to the file's own declarations: an inherited member type from
-   * a superclass is the documented house inheritance residual.
+   * True when a member type with the simple name is IN SCOPE for the
+   * named type — declared by the type itself or by one of its enclosing
+   * types — and therefore shadows a same-named single-type import (JLS
+   * 6.4.1). Shared by the receiver arm (JobBuilder, scoped to the @Bean
+   * method's declaring type) and the arm-B superclass resolution
+   * (QuartzJobBean, scoped to the job type's enclosing chain). Bounded
+   * to the file's own declarations: an inherited member type from a
+   * superclass is the documented house inheritance residual.
    */
-  private static boolean memberJobBuilderShadows(
+  static boolean memberTypeShadowsImport(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String declaringType) {
+      String simpleName,
+      String typeName) {
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
-      if (!"JobBuilder".equals(type.name())) {
+      if (!simpleName.equals(type.name())) {
         continue;
       }
       String enclosing = SourceMetadataScanner.typeDeclarations(file).stream()
@@ -129,8 +132,7 @@ final class QuartzRegistrarSiteScanning {
       if (enclosing == null) {
         continue;
       }
-      if (declaringType.equals(enclosing)
-          || declaringType.startsWith(enclosing + "$")) {
+      if (typeName.equals(enclosing) || typeName.startsWith(enclosing + "$")) {
         return true;
       }
     }

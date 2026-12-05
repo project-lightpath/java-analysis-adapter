@@ -4367,6 +4367,92 @@ final class FrameworkEntrypointFactsTest {
     assertEquals("demo.jobs.MyJob#execute", quartz.get(0).callee());
   }
 
+  /** Z37: a member type named QuartzJobBean shadows the import in the
+   * extends clause — the subclass binds to the nested type, not the
+   * Spring base (CodeRabbit round 5). */
+  @Test
+  void quartzMemberQuartzJobBeanShadowsTheImportInExtends() throws IOException {
+    Path root = springRoot("z37/src/main/java");
+    write(root, "demo/Wrapper.java", """
+        package demo;
+        import org.springframework.scheduling.quartz.QuartzJobBean;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class Wrapper {
+          public static class QuartzJobBean { }
+          public static class SubJob extends QuartzJobBean {
+            protected void executeInternal(JobExecutionContext context) throws JobExecutionException { }
+          }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(Wrapper.SubJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z38: Unicode and $-prefixed class-literal arguments are legal Java
+   * identifiers and must reach the resolver (CodeRabbit round 5). */
+  @Test
+  void quartzUnicodeClassNameLiteralsEmit() throws IOException {
+    Path root = springRoot("z38/src/main/java");
+    write(root, "demo/\u03a0Job.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class \u03a0Job implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/$Job.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class $Job implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail piJobDetail() {
+            return JobBuilder.newJob(\u03a0Job.class).build();
+          }
+          @Bean
+          public JobDetail dollarJobDetail() {
+            return JobBuilder.newJob($Job.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.\u03a0Job#execute").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.$Job#execute").certainty());
+  }
+
   /** Writes the canonical arm-A job + registrar pair with a custom call. */
   private void writeQuartzPair(Path root, String registrarCall) throws IOException {
     write(root, "demo/MyJob.java", """
