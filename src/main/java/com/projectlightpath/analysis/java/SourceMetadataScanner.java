@@ -61,6 +61,12 @@ final class SourceMetadataScanner extends SourceMetadataScannerFrameworkSupport 
     return FrameworkEntrypointScanning.mainMethods(this);
   }
 
+  /** Issue #94 §2: Quartz job entrypoints with their registrar sites. */
+  List<SourceMetadataScannerState.QuartzJobEntrypoint> quartzJobEntrypoints(
+      AnalysisContext.Framework framework) {
+    return QuartzJobRegistrationScanning.quartzJobEntrypoints(this, framework);
+  }
+
   List<InjectionPoint> injectionPoints(AnalysisContext.Framework framework) {
     return FrameworkScanning.injectionPoints(this, framework);
   }
