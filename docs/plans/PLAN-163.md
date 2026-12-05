@@ -28,8 +28,10 @@ addressed in §6).
   "the harness code path must not call `System.setProperty`/`clearProperty`
   on this key".
 - **F3.** JUnit runs classes and methods concurrently
-  (src/test/resources/junit-platform.properties: fixed pool 4, both
-  `mode.default` and `mode.classes.default` = `concurrent`; no surefire
+  (src/test/resources/junit-platform.properties: fixed pool — 4 by default,
+  host-sized via `-Djunit.jupiter.execution.parallel.config.fixed.parallelism`
+  from CPU count, capped at 8, in the make lanes, Makefile:13-16/25-26/171;
+  both `mode.default` and `mode.classes.default` = `concurrent`; no surefire
   `forkCount` sharding — classes share one JVM). Cross-class interleaving
   with F1's writer is possible by construction.
 - **F4.** The CI failure (RESOLUTION-158 §"CI adapter-coverage failure
@@ -118,6 +120,14 @@ meaning.
      `args[0] = work root`, `args[1] = report file`. No `--work` flag
      style; the sentinel arrives as
      `-Dflpath.java.resolver=flag-guard-sentinel` on the command line.
+   - Directory layout (round-2 finding 1): the report file and the child
+     log live DIRECTLY in the parent's `@TempDir` (already created, so
+     `ProcessBuilder` redirects never need parent-directory creation);
+     the child's harness work dir is `<root>/flag-guard-work`, a SIBLING
+     of the canary roots `<root>/flag-guard-{before,after}` — never
+     nested inside a canary's `repositoryRoot`/`sourceRoot`, so the
+     after-scan cannot observe harness-generated files (the current
+     code's disjointness, carried forward explicitly).
    - Body: canary-before (`flagGuardScanner(root, "before")` +
      `JavacServiceLoaderSiteResolver.sites`), `JavacResolverAccuracyHarness.run`
      on the same new-family cell subset the guard uses today, read
@@ -144,7 +154,9 @@ meaning.
    exit-0 assertion carrying the log. The parent parses the report with
    exact line-prefix matching (`flag=`, `answered=`, `before-site=`,
    `after-site=`), never substring search of the merged stream (round-1
-   finding 2).
+   finding 2). A missing or unparseable report fails with the child log's
+   contents included in the failure message, not a bare
+   `NoSuchFileException`/parse error (round-2 finding 3).
 4. **Rewritten test method** (same `@Test`, same name):
    - forks the child as above;
    - asserts `flag=flag-guard-sentinel` — the harness did not touch the
@@ -207,15 +219,21 @@ meaning.
   the existing `runHarness` children; no denominator change, and F8 covers
   the numerator concern.
 
-## 6. Review protocol and round-1 dispositions
+## 6. Review protocol and round dispositions
 
-Round 1 (verdict APPROVE-WITH-FINDINGS): (1) MAJOR coverage-lane gate —
+Round 1 (APPROVE-WITH-FINDINGS): (1) MAJOR coverage-lane gate —
 addressed in §4; (2) MINOR arg-contract/parsing — positional args +
 prefix-exact parsing in §3; (3) MINOR scratch-probe hygiene — probe moved
 out of the tree, §2 hygiene rules; (4) MINOR receipts already captured —
 §2 rewritten to cite them, deviation sanction quoted from the issue text;
 (5) NIT env-inherited options — sentinel seeding, §3.4; (6) NIT PMD scope —
-F7; (7) NIT line ref — F1. Further adversarial rounds with FRESH reviewers
+F7; (7) NIT line ref — F1.
+
+Round 2 (APPROVE-WITH-FINDINGS, 3 findings, all addressed): (1) MINOR
+directory layout — report/log directly in `@TempDir`, harness work a
+sibling of the canary roots (§3.1); (2) NIT pool size wording — F3 reworded
+(make lanes host-size the pool); (3) NIT report-missing branch carries the
+child log (§3.3).
 until no new addressable findings; then implement (P-D → GREEN → gates),
 then a fresh full implementation-review loop; then PR (base main), CI +
 CodeRabbit monitoring with commit-anchored receipts; no merge, no manual
