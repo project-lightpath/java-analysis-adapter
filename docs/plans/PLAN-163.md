@@ -59,9 +59,13 @@ addressed in §6).
 - **F8.** The new-family harness execution stays in-JVM elsewhere in the
   suite regardless of this change (`newFamilyCellsMeetGoThresholds` and
   `textualDefectsStayPinnedOnNewFamilyCells` run the same subset in-JVM;
-  `javacPathMeetsGoThresholds...` runs the full catalog in-JVM), so moving
-  the guard's own harness exercise into a child cannot remove any covered
-  src/main line (coverage numerator; see §4 gates).
+  `javacPathMeetsGoThresholds...` runs the full catalog in-JVM), and the
+  canary half's moved paths are likewise covered in-JVM by
+  `JavacServiceLoaderSiteResolverTest` (`sites()` at lines 35/57/82/97/112/
+  368) and the suite-wide `SourceMetadataScanner`/`AnalysisContext`
+  construction, so moving the guard's harness exercise AND canaries into a
+  child cannot remove any covered src/main line (coverage numerator; see §4
+  gates).
 
 ## 2. Red-first probe receipts (scratch, never committed)
 
@@ -151,10 +155,13 @@ meaning.
    <surefire.test.class.path|java.class.path> <nested-class binary name>
    <workRoot> <reportFile>`, stderr merged into stdout and redirected to a
    log file, 5-minute deadline with destroyForcibly/interrupt handling,
-   exit-0 assertion carrying the log. The parent parses the report with
-   exact line-prefix matching (`flag=`, `answered=`, `before-site=`,
-   `after-site=`), never substring search of the merged stream (round-1
-   finding 2). A missing or unparseable report fails with the child log's
+   exit-0 assertion carrying the log. The parent parses the report by
+   splitting each line at the FIRST `=` and switching on the exact key
+   (`flag`, `answered`, `before-site`, `after-site`) — no prefix/substring
+   arithmetic to probe (round-3 finding 3); the keys are pairwise
+   non-prefixing, `explicitClassLoader` is a boolean, and `serviceType` is
+   a compiler-produced binary name that cannot contain `|` or a newline. A
+   missing or unparseable report fails with the child log's
    contents included in the failure message, not a bare
    `NoSuchFileException`/parse error (round-2 finding 3).
 4. **Rewritten test method** (same `@Test`, same name):
@@ -213,6 +220,13 @@ meaning.
   and in the test's javadoc: *the flag assertion and canaries must stay in
   a child JVM because the parent JVM's property and scanner state is shared
   with the parallel pool*.
+- **Canary runs under the sentinel value** (round-3 finding 2): the child
+  executes both canary scans with `flpath.java.resolver` set to
+  `flag-guard-sentinel`, not the production default (`null`); equivalence
+  to the flag-off scan rests on F2 (no production reader of the key). If a
+  production reader of `flpath.java.resolver` is ever introduced, re-home
+  the canary (a second, unseeded fork) — recorded, not fixed; two forks
+  would double the cost for a hypothetical.
 - **Write-and-restore within the harness run** is undetectable in both the
   old and new designs — equivalent, not weaker (round-1 verified).
 - **Child JVM uninstrumented by jacoco** in the coverage lane — identical to
@@ -234,6 +248,13 @@ directory layout — report/log directly in `@TempDir`, harness work a
 sibling of the canary roots (§3.1); (2) NIT pool size wording — F3 reworded
 (make lanes host-size the pool); (3) NIT report-missing branch carries the
 child log (§3.3).
+
+Round 3 (APPROVE-WITH-FINDINGS, 3 findings, all addressed, none requiring
+design changes): (1) MINOR F8 extended with the canary half's in-JVM
+coverage (`JavacServiceLoaderSiteResolverTest` sites() lines); (2) MINOR
+canary-under-sentinel coupling on F2 recorded as a residual (§5); (3) NIT
+report parsing switched to split-on-first-`=` + exact-key switch, removing
+prefix arithmetic and its probe obligation (§3.3).
 until no new addressable findings; then implement (P-D → GREEN → gates),
 then a fresh full implementation-review loop; then PR (base main), CI +
 CodeRabbit monitoring with commit-anchored receipts; no merge, no manual
