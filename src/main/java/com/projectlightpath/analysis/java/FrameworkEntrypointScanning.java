@@ -406,9 +406,39 @@ final class FrameworkEntrypointScanning {
           || (isConcreteDeclaredType(scanner, file, declaringType)
               && scanner.springComponent(file, declaringType));
     }
+    // Issue #159 residual item 1: the CDI arm additionally requires the
+    // Arc bean-candidate KIND (class/record, not abstract, not enum) —
+    // see isArcBeanKindDeclaredType. The Spring stereotype arm is
+    // deliberately NOT kind-gated beyond interfaces (abstract @Component
+    // superclass methods can be real roots via concrete subclass beans;
+    // recorded in RESOLUTION-159).
     return quarkusAutoAddScopeTypes.contains(declaringType)
-        || (isConcreteDeclaredType(scanner, file, declaringType)
+        || (isArcBeanKindDeclaredType(scanner, file, declaringType)
             && cdiBeanDeclared(scanner, file, declaringType));
+  }
+
+  /**
+   * Declared type in Arc bean-candidate kind (issue #159, residual item 1):
+   * a class or record — never an interface or enum — and not abstract.
+   * Arc skips abstract classes and enums as bean-class candidates before
+   * bean-defining-annotation discovery ({@code BeanDeployment.findBeans},
+   * arc-processor 3.40.1, javap-verified), and Quarkus SchedulerProcessor
+   * fails the build for non-static {@code @Scheduled} methods on abstract
+   * classes and interfaces — so the CDI bean arm must not promote those
+   * shapes. Local-type and static-member-evidence filtering stay with the
+   * callers ({@code cdiBeanDeclared} declines local classes; the
+   * non-static member-class shape is a tracked #159 residual, deliberately
+   * unfixed here).
+   */
+  private static boolean isArcBeanKindDeclaredType(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String declaringType) {
+    return scanner.typeDeclaration(file, declaringType)
+        .filter(type -> "class".equals(type.kind()) || "record".equals(type.kind()))
+        .filter(type -> !SourceMetadataScanner.hasModifier(
+            scanner.typeAnnotationBlock(file, type.start()), "abstract"))
+        .isPresent();
   }
 
   /**
