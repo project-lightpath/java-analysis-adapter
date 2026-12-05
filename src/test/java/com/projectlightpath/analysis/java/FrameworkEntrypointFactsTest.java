@@ -4666,6 +4666,38 @@ final class FrameworkEntrypointFactsTest {
                 AnalysisContext.Framework.SPRING_BOOT, siblingLocalRoot, QUARTZ_JOB),
             "demo.MyJob#execute").certainty());
 
+    Path lambdaBodyRoot = springRoot("z40d5/src/main/java");
+    write(lambdaBodyRoot, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(lambdaBodyRoot, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        import java.util.function.Supplier;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            Supplier<JobDetail> registrar =
+                () -> JobBuilder.newJob(MyJob.class).build();
+            return registrar.get();
+          }
+        }
+        """);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(analyze(
+                AnalysisContext.Framework.SPRING_BOOT, lambdaBodyRoot, QUARTZ_JOB),
+            "demo.MyJob#execute").certainty());
+
     Path anonymousRoot = springRoot("z40d3/src/main/java");
     write(anonymousRoot, "demo/MyJob.java", """
         package demo;
