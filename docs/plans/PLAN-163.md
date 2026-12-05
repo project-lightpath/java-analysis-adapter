@@ -56,15 +56,27 @@ with a latched sibling-style writer (set `textual` → hold → restore):
 
 - P-A (RED, distilled): the current guard's read pattern
   (`flagBefore` read, writer holds `textual`, after-read, assertEquals)
-  fails with the CI's exact message shape. Receipt: probe output.
+  fails with the CI's exact message shape. Receipt: executed 2026-12-05,
+  `variantACurrentGuardReadPatternTrips` —
+  `expected: <null> but was: <textual>`.
 - P-B (RED, the literal fix): the same read pattern with the property
   CLEARED first (the "snapshot and reset in setup/teardown" baseline)
   still fails — the issue's literal prescription does not close the
-  observed temporal window. Receipt: probe output.
+  observed temporal window. Receipt: executed 2026-12-05,
+  `variantBSnapshotResetShapeStillTrips` —
+  `expected: <null> but was: <textual>`.
 - P-C (RED, full fidelity): the entire current guard body (both canaries +
   in-process `JavacResolverAccuracyHarness.run` on the new-family cells)
   with the writer holding `textual` across the harness window — the exact
-  CI shape. Receipt: probe output.
+  CI shape. Receipt: executed 2026-12-05, run serially in isolation
+  (`-Djunit.jupiter.execution.parallel.enabled=false`),
+  `variantCRealGuardBodyWithHeldTextualTrips` —
+  `expected: <null> but was: <textual>`. (Side observation: run in the
+  default PARALLEL pool, the same variant PASSED spuriously — its
+  `flagBefore` read caught another probe variant's writer mid-hold, so
+  before==after=="textual" — a live demonstration that the guard's pass/fail
+  is at the mercy of interleaving, in both directions. The new-family
+  harness run itself completed in ~1.7 s, so the fork adds trivial cost.)
 - P-D (GREEN, design validation): after implementation, the rewritten
   guard passes with the writer holding `textual` in the parent JVM across
   the whole fork window. Receipt: probe re-run against the GREEN form.
