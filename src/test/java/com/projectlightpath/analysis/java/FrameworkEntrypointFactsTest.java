@@ -4453,6 +4453,286 @@ final class FrameworkEntrypointFactsTest {
         entrypoint(facts, "demo.$Job#execute").certainty());
   }
 
+  /** Z39: whitespace or a comment between the dot and class is legal
+   * Java and must reach the resolver (CodeRabbit round 6, fix A). */
+  @Test
+  void quartzWhitespaceBeforeClassKeywordEmits() throws IOException {
+    Path whitespaceRoot = springRoot("z39a/src/main/java");
+    writeQuartzPair(whitespaceRoot, "return JobBuilder.newJob(MyJob. class).build();");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(analyze(AnalysisContext.Framework.SPRING_BOOT, whitespaceRoot, QUARTZ_JOB),
+            "demo.MyJob#execute").certainty());
+
+    Path commentRoot = springRoot("z39b/src/main/java");
+    writeQuartzPair(commentRoot, "return JobBuilder.newJob(MyJob./* x */class).build();");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(analyze(AnalysisContext.Framework.SPRING_BOOT, commentRoot, QUARTZ_JOB),
+            "demo.MyJob#execute").certainty());
+  }
+
+  /** Z40: a parameter named JobBuilder shadows the imported receiver
+   * type at the call (JLS 6.5) — no fact (CodeRabbit round 6, fix B). */
+  @Test
+  void quartzParameterNamedJobBuilderShadowsReceiver() throws IOException {
+    Path root = springRoot("z40/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/FakeBuilder.java", """
+        package demo;
+        public class FakeBuilder {
+          public static Object newJob(Class<?> type) { return null; }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail(FakeBuilder JobBuilder) {
+            return (JobDetail) JobBuilder.newJob(MyJob.class);
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z40b: a local variable named JobBuilder shadows the receiver. */
+  @Test
+  void quartzLocalNamedJobBuilderShadowsReceiver() throws IOException {
+    Path root = springRoot("z40b/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/FakeBuilder.java", """
+        package demo;
+        public class FakeBuilder {
+          public static Object newJob(Class<?> type) { return null; }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            FakeBuilder JobBuilder = new FakeBuilder();
+            return (JobDetail) JobBuilder.newJob(MyJob.class);
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z40c: a field named JobBuilder on the component shadows the receiver. */
+  @Test
+  void quartzFieldNamedJobBuilderShadowsReceiver() throws IOException {
+    Path root = springRoot("z40c/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/FakeBuilder.java", """
+        package demo;
+        public class FakeBuilder {
+          public static Object newJob(Class<?> type) { return null; }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          private final FakeBuilder JobBuilder = new FakeBuilder();
+          @Bean
+          public JobDetail myJobDetail() {
+            return (JobDetail) JobBuilder.newJob(MyJob.class);
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
+  }
+
+  /** Z40d: emit pins (differently-named binding, sibling-method local)
+   * and the conservative anonymous/local-class declines. */
+  @Test
+  void quartzReceiverBindingScopesAndAnonymousBodies() throws IOException {
+    Path differentlyNamedRoot = springRoot("z40d1/src/main/java");
+    write(differentlyNamedRoot, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(differentlyNamedRoot, "demo/FakeBuilder.java", """
+        package demo;
+        public class FakeBuilder {
+          public static Object newJob(Class<?> type) { return null; }
+        }
+        """);
+    write(differentlyNamedRoot, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            FakeBuilder builder = new FakeBuilder();
+            return (JobDetail) JobBuilder.newJob(MyJob.class);
+          }
+        }
+        """);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(analyze(
+                AnalysisContext.Framework.SPRING_BOOT, differentlyNamedRoot, QUARTZ_JOB),
+            "demo.MyJob#execute").certainty());
+
+    Path siblingLocalRoot = springRoot("z40d2/src/main/java");
+    write(siblingLocalRoot, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(siblingLocalRoot, "demo/FakeBuilder.java", """
+        package demo;
+        public class FakeBuilder {
+          public static Object newJob(Class<?> type) { return null; }
+        }
+        """);
+    write(siblingLocalRoot, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          private void unrelated() {
+            FakeBuilder JobBuilder = new FakeBuilder();
+            JobBuilder.newJob(MyJob.class);
+          }
+          @Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(MyJob.class).build();
+          }
+        }
+        """);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(analyze(
+                AnalysisContext.Framework.SPRING_BOOT, siblingLocalRoot, QUARTZ_JOB),
+            "demo.MyJob#execute").certainty());
+
+    Path anonymousRoot = springRoot("z40d3/src/main/java");
+    write(anonymousRoot, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(anonymousRoot, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            Runnable registrar = new Runnable() {
+              public void run() {
+                JobBuilder.newJob(MyJob.class).build();
+              }
+            };
+            registrar.run();
+            return null;
+          }
+        }
+        """);
+    assertTrue(quartzEntrypoints(analyze(
+        AnalysisContext.Framework.SPRING_BOOT, anonymousRoot, QUARTZ_JOB)).isEmpty());
+
+    Path localClassRoot = springRoot("z40d4/src/main/java");
+    write(localClassRoot, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(localClassRoot, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            class Registrar {
+              void run() {
+                JobBuilder.newJob(MyJob.class).build();
+              }
+            }
+            new Registrar().run();
+            return null;
+          }
+        }
+        """);
+    assertTrue(quartzEntrypoints(analyze(
+        AnalysisContext.Framework.SPRING_BOOT, localClassRoot, QUARTZ_JOB)).isEmpty());
+  }
+
   /** Writes the canonical arm-A job + registrar pair with a custom call. */
   private void writeQuartzPair(Path root, String registrarCall) throws IOException {
     write(root, "demo/MyJob.java", """
