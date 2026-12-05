@@ -40,9 +40,11 @@ final class QuartzRegistrarSiteScanning {
 
   /** First-argument class literal: the complete argument, then the paren.
    * The name accepts Java identifier tokens — Unicode letters and a
-   * leading {@code $} included, since unflagged {@code \w} is ASCII-only. */
+   * leading {@code $} included, since unflagged {@code \w} is ASCII-only —
+   * and whitespace (or a comment, blanked to whitespace in the masked
+   * view) may separate the dot from {@code class}. */
   private static final Pattern CLASS_LITERAL_ARGUMENT = Pattern.compile(
-      "\\(\\s*([\\p{L}$_][\\p{javaJavaIdentifierPart}.$]*)\\s*\\.class\\s*\\)");
+      "\\(\\s*([\\p{L}$_][\\p{javaJavaIdentifierPart}.$]*)\\s*\\.\\s*class\\s*\\)");
 
   /** Collects the canonical {@code JobBuilder.newJob(X.class)} registrar sites. */
   static List<SourceMetadataScannerState.RegistrarSite> registrarSites(
@@ -96,11 +98,30 @@ final class QuartzRegistrarSiteScanning {
     boolean simpleArmAllowed =
         !memberTypeShadowsImport(scanner, file, "JobBuilder", declaringType);
     collect(scanner, file, masked, method.end(), bodyEnd,
-        QUALIFIED_REGISTRAR.matcher(masked), result);
+        QUALIFIED_REGISTRAR.matcher(masked), declaringType, result);
     if (canonicalBuilderImport && simpleArmAllowed) {
       collect(scanner, file, masked, method.end(), bodyEnd,
-          SIMPLE_REGISTRAR.matcher(masked), result);
+          SIMPLE_REGISTRAR.matcher(masked), declaringType, result);
     }
+  }
+
+  /**
+   * True when the occurrence's innermost containing type is the @Bean
+   * method's declaring type or one of its `$`-ancestors — the scopes the
+   * composite binding primitive can walk. Anonymous bodies yield
+   * {@code "unknown"} and local-class bodies yield
+   * {@code pkg.Config$1Local}-style names, both outside — declined.
+   * The ancestor branch is defensive, not load-bearing (any in-body
+   * occurrence is at the declaring type or deeper).
+   */
+  private static boolean typeInDeclaringScope(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      int offset,
+      String declaringType) {
+    String siteType = scanner.typeContaining(file, offset);
+    return declaringType.equals(siteType)
+        || declaringType.startsWith(siteType + "$");
   }
 
   /**
@@ -167,6 +188,7 @@ final class QuartzRegistrarSiteScanning {
       int bodyStart,
       int bodyEnd,
       Matcher receiver,
+      String declaringType,
       List<SourceMetadataScannerState.RegistrarSite> result) {
     while (receiver.find()) {
       if (receiver.start() < bodyStart || receiver.start() > bodyEnd) {
@@ -176,6 +198,19 @@ final class QuartzRegistrarSiteScanning {
       // arm has no group) means a whitespace-separated user-qualified
       // tail (demo . JobBuilder) — declined.
       if (receiver.groupCount() > 0 && receiver.group(1) != null) {
+        continue;
+      }
+      // Simple arm only: a variable named JobBuilder in scope at the
+      // call shadows the imported type (JLS 6.5 — parameters, locals,
+      // fields via the composite primitive); and an occurrence inside
+      // an anonymous or local-class body escapes that composite's
+      // scope walk, so it declines conservatively (equality-or-ancestor
+      // predicate; the descendant prefix would pass local-class
+      // spellings and re-open the fabrication direction).
+      if (receiver.groupCount() > 0
+          && (scanner.hasVisibleValueNamed(file, "JobBuilder", receiver.start())
+              || !typeInDeclaringScope(
+                  scanner, file, receiver.start(), declaringType))) {
         continue;
       }
       Matcher literal = CLASS_LITERAL_ARGUMENT.matcher(masked);

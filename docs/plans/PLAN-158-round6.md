@@ -78,7 +78,11 @@ reaches the call — a fabricated root. Fix: the simple arm additionally
 DECLINES when the occurrence's `typeContaining` is outside the
 declaring type's scope, with the predicate written EXPLICITLY as
 equality-or-ancestor — allowed iff
-`typeContaining == declaringType || declaringType.startsWith(typeContaining + "$")`.
+`typeContaining == declaringType || declaringType.startsWith(typeContaining + "$")`
+(the ancestor branch is defensive, not load-bearing — for any
+occurrence inside the @Bean body span the deepest containing type is
+the declaring type itself or deeper, so pure equality would decline
+the same set; round-4 plan-review NIT).
 The DESCENDANT prefix (`typeContaining.startsWith(declaringType + "$")`)
 is the wrong implementation: it passes local-class spellings
 (`pkg.Config$1Local`) and silently re-opens the fabrication direction
