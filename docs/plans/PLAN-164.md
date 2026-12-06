@@ -193,7 +193,11 @@ is a silent lane reduction, so it fails too). Its `validator-test` matrix
 12. non-numeric or absent count attributes (`tests="abc"`, missing attribute,
     `tests=""`) → fail cleanly (the CoverageFloorTest analogs
     `test_non_numeric_floor_fails_cleanly` / `test_vacuous_report_fails`);
-13. a non-`TEST-*.xml` file present in the directory → ignored, not a crash.
+13. a non-`TEST-*.xml` file present in the directory → ignored, not a crash;
+14. PAIRWISE (review R5-F3): a decoy non-`TEST-*.xml` file alongside MULTIPLE
+    summing TEST-*.xml files (glob filtering x summation interaction) →
+    pass; plus the glob's own boundary: a file named exactly `TEST-.xml`
+    (empty stem) must be ignored, not crash.
 This is the zero-test guard: a renamed class, a dropped tag, or a silently
 skipped execution fails the lane loudly on missing or short reports. Sync
 rule (review R3-F4): adding a `@Test` to `Java25EndToEndTest` requires
@@ -218,8 +222,12 @@ asserting, textually against the repo files:
   pins `17.0.21.1` (the 17 pin is untouched — hard constraint #1);
 - `.github/workflows/ci.yml` has a `java25-e2e` job running
   `make java25-e2e` with `persist-credentials: false`, an `if: always()`
-  artifact upload of `target/surefire-reports-java25`, and no PMD/PMD-
-  adjacent step (the 25 lane is never a measurement lane).
+  artifact upload of `target/surefire-reports-java25`, and — pinned
+  concretely (review R5-F2), the way `SupplyChainWiringTest` pins forbidden
+  strings — NO step in the job whose `run` or `uses` value matches `/pmd/i`
+  or contains `java-lint` (the job carries no comment text mentioning either,
+  so the assertion needs no comment-exclusion machinery; the 25 lane is never
+  a measurement lane).
 
 ### 5. CI job `.github/workflows/ci.yml` (pattern: adapter-coverage)
 
@@ -261,8 +269,7 @@ the check required is a repo-settings action for the owner (noted in the PR).
   `make adapter-test` still reports 1135 (no execution-count change).
 - **GREEN_01**: Makefile target (+ `.PHONY`). `make java25-e2e` green
   end-to-end — this run verifies the derived 4g pin (bracket-probed at
-  1g OOM / 2g single-trial pass) through surefire
-  sizing (reviews R1-F1/R2-F2) through surefire.
+  1g OOM / 2g single-trial pass; reviews R1-F1/R2-F2) through surefire.
 - **EVIDENCE_01**: CI job + gates run (`make adapter-test` 1135,
   `make java-lint` zero findings, `make java25-e2e` green, `make validator-test`
   green) + this plan's evidence receipts updated; RESOLUTION-164.md.
