@@ -5184,6 +5184,11 @@ final class FrameworkEntrypointFactsTest {
    * K14 (pin): the token "abstract" inside an annotation argument and a
    * javadoc comment on a concrete bean class must not trip the abstract
    * filter (hasModifier masks annotation arguments and strips comments).
+   * The @Scheduled assertion alone could pass through the
+   * isArcBeanClassShape disjunct of Gate.BEAN_OR_DECLARED_STATIC (CodeRabbit
+   * round 1), so the fixture also declares an @Observes method asserted via
+   * observer metadata — Gate.BEAN has no shape fallback and exercises the
+   * new helper directly.
    */
   @Test
   void k14AbstractTokenInArgumentAndJavadocEmits() throws IOException {
@@ -5192,6 +5197,7 @@ final class FrameworkEntrypointFactsTest {
         package demo;
         import jakarta.annotation.security.RolesAllowed;
         import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
         import io.quarkus.scheduler.Scheduled;
         /** Scheduling of the abstract kind. */
         @RolesAllowed("abstract")
@@ -5199,6 +5205,7 @@ final class FrameworkEntrypointFactsTest {
         public class TokenBoundary {
           @Scheduled(every = "5s")
           public void tick() { }
+          void onEvent(@Observes String event) { }
         }
         """);
 
@@ -5206,6 +5213,55 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(facts, "demo.TokenBoundary#tick").size(),
         "the abstract filter reads modifiers only, not annotation arguments "
             + "or comments; facts: " + facts.frameworkFacts());
+    SemanticCallFacts observerFacts =
+        analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(observerFacts, "demo.TokenBoundary#onEvent").size(),
+        "the observer arm has no shape fallback, so this assertion exercises "
+            + "the new helper directly; facts: " + observerFacts.frameworkFacts());
+  }
+
+  /**
+   * K16 (characterization pin, CodeRabbit round 1): abstract
+   * {@code @ApplicationScoped} base with an {@code @Observes} method AND a
+   * concrete {@code @ApplicationScoped} subclass ⇒ no fact for the base's
+   * method. ArC 3.40.1 registers inherited observer methods for the
+   * subclass bean (BeanDeployment.findBeans walks the superclass chain and
+   * adds the method to the observer map before the declaring-class abstract
+   * check), so the method CAN be a real root — but attributing it requires
+   * following inheritance, the recorded #84/#94 inheritance-residual
+   * family. The kind gate deliberately declines (abstention is the safe
+   * direction; #159 item 1's fabrication decline wins); the lost accidental
+   * coverage is documented as a decline-side residual in RESOLUTION-159.
+   */
+  @Test
+  void k16InheritedObserverOnAbstractScopedBaseDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k16/src/main/java");
+    write(root, "demo/AbstractBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class ConcreteChild extends AbstractBase { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().endsWith("#onBaseEvent"))
+        .toList().isEmpty(),
+        "inherited-observer attribution needs inheritance following "
+            + "(recorded decline-side residual, not a fabrication); the "
+            + "assertion matches the method name, not the declaring type, "
+            + "so a subclass-attributing restoration reddens it too; facts: "
+            + facts.frameworkFacts());
   }
 
   /**

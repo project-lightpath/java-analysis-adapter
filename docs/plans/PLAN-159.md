@@ -176,6 +176,7 @@ PIN cells (green before and after — guard the exempt/preserved shapes):
 | K13 | Quarkus: LOCAL class (method-local declaration) + `@ApplicationScoped` + instance `@Scheduled` | no fact (pure BEHAVIOR pin: the decline is attributable to `cdiBeanDeclared`'s `isLocalType` filter at FrameworkEntrypointScanning.java:452-455 by code citation — the cell itself cannot distinguish helper-pass from helper-decline for locals, and stays green under r5 where the mutated helper declines locals itself; no existing pin exercises local + bean-defining annotation through the bean arm — E17b/E22b locals are unannotated and decline on the annotation check) |
 | K14 | Quarkus: concrete `@ApplicationScoped` class + instance `@Scheduled`, where the TYPE annotation block contains the token "abstract" inside an annotation argument (e.g. `@RolesAllowed("abstract")` on the class) and inside a javadoc comment | emits (abstract-token boundary at the NEW call site: `hasModifier` masks annotation arguments and strips comments — `SourceMetadataScannerTextLayer12.java:63-66`, `maskAnnotationArguments(stripComments(...))` — so the token must not trip the filter; E17e pinned the symmetric boundary for "static", E36 the body-method direction) |
 | K15 | Quarkus: record + `@ApplicationScoped` + instance `@Scheduled` | emits (record kind through Gate.BEAN_OR_DECLARED_STATIC — review round 1 post-implementation addition: K11 covered the record kind only through the @Observes Gate.BEAN arm; pairwise cell that reddens first if the scheduled-task gate diverges from the listener gate) |
+| K16 | Quarkus: abstract `@ApplicationScoped` base with `@Observes` + concrete `@ApplicationScoped` subclass | no fact (CodeRabbit round 1 characterization pin: ArC 3.40.1 registers the inherited observer for the subclass bean — `findBeans` walks the superclass chain and adds the method to the observer map before the declaring-class abstract check — so the method CAN be a real root, but attribution needs inheritance following, the recorded #84/#94 inheritance-residual family; the kind gate deliberately declines — abstention is the safe direction — and the lost accidental coverage is a documented decline-side residual) |
 
 Existing pins that already guard the other exemptions and must stay green:
 E30 (@Bean-registered interface @EventListener emits — F5), E38/E38d
@@ -200,10 +201,15 @@ member class, unannotated — the tracked sibling residual), E36
    receipt lists the FULL expected-red and expected-green sets so isolation
    is provable):
    - r1: drop the abstract modifier filter → red K1, K3; green K2, K4,
-     K5–K14.
+     K5–K14. [EXTENDED over K16 after the CodeRabbit round (§7): r1 also
+     reddens K16 — the abstract-filter drop restores the pre-fix
+     base-attributed emission for the inherited-observer shape; verified
+     by run, see RESOLUTION-159.]
    - r2: widen the kind filter to accept enums (kind filter → !interface) →
      red K2, K4; green K1, K3, K5–K14 (K12 must stay green: the static arm
-     is untouched by the kind filter).
+     is untouched by the kind filter). K16 unaffected (the subclass's kind
+     — class — already passes the class-or-record filter; the fixture
+     declines via the base's abstractness).
    - r3: apply the kind gate to the SPRING branch too → red K7, K7b (proves
      the Spring preservation is deliberate, not accidental); green all
      other K cells AND E26 (@Component interface stays declined) + E30
@@ -221,11 +227,14 @@ member class, unannotated — the tracked sibling residual), E36
      → red K11 ONLY; green K1–K10, K12, K13, K14 (concrete classes K5/K8/K9
      unaffected, K12 via the static arm, K13 via the local filter).
    - r4 (RED-equivalent proof): revert the whole kind gate → red K1–K4.
-5. Gates: `make adapter-test` (execution count 1276 → 1292 — 16 test
-   methods: K1–K14 incl. K7b plus K15, the post-implementation review
-   round-1 addition; zero failures; the floor raise is the
+     [EXTENDED over K16: r4 also reddens K16 — the reverted gate restores
+     the accidental pre-fix emission of the inherited-observer shape;
+     verified by run.]
+5. Gates: `make adapter-test` (execution count 1276 → 1293 — 17 test
+   methods: K1–K16 incl. K7b, with K15 and K16 the post-implementation
+   review additions; zero failures; the floor raise is the
    `SurefireTestCounter 1276` argument in the Makefile adapter-test recipe,
-   edited to 1292 in the EVIDENCE/REVIEW commits), `make java-lint` (zero
+   edited across the EVIDENCE/REVIEW commits), `make java-lint` (zero
    findings under the pinned Temurin), `make adapter-coverage` must hold
    the 85.0 line floor.
 
@@ -247,7 +256,70 @@ must not modify the worktree) before and after implementation, per the
 owner workflow; CodeRabbit on the PR, findings dispositioned with
 commit-anchored receipts; do not merge.
 
-## 7. Confidence
+## 7. CodeRabbit PR round 1 disposition plan (post-merge-candidate amendment)
+
+CodeRabbit PR review returned 1 MAJOR + 1 Nitpick on HEAD 23c7867. Triage
+(Engram recall + primary-source adjudication) and disposition:
+
+- **MAJOR (comment 4814309897, FrameworkEntrypointScanning.java:420):
+  "Concrete CDI beans lose observers inherited from abstract bases."**
+  ADJUDICATED VALID as a fact: ArC 3.40.1 `BeanDeployment.findBeans` walks
+  the superclass chain of each bean-class candidate (javap offsets
+  1183–1221, `ClassInfo.superName()` → index lookup → loop) and adds an
+  `@Observes` method to the observer map (offsets 1033–1048) BEFORE the
+  declaring-class abstract check (1049–1057 gates only the `@Dependent`
+  promotion of the declaring class). So a concrete `@ApplicationScoped`
+  subclass bean inherits an observer declared on its abstract base, and the
+  pre-fix adapter emitted that shape (accidentally correctly).
+  DISPOSITION: **documented decline-side residual, not restored.**
+  Rationale: (1) the lost shape is the corner where the abstract base
+  ITSELF carries the bean-defining annotation — the common real-world
+  inherited-observer shape (un-annotated base + annotated subclass) was
+  NEVER covered and already sits in the recorded #84/#94 inheritance
+  residual family (RESOLUTION-94: "inherited class-level listeners are not
+  followed"); (2) item 1's minimal-change directive, plus a real
+  gate-sharing hazard: the bean arm is shared between the @Observes and
+  @Scheduled scans, and the @Scheduled side must keep declining (the
+  SchedulerProcessor raw-index throw fires for ANY non-static @Scheduled
+  on an abstract class, subclass or not — the whole application fails to
+  build, so there is no real root to restore there); a restoration must be
+  mechanism-aware. The single-level extends-clause seam is NOT new
+  (AGENTS.md site-filter precedent, PR #7 item L), and the mechanism
+  channel exists (`messageListenerMethods` already threads
+  `autoAddScopeTypes` into exactly the @Observes scan — an
+  `inheritedObserverBases` set could ride the same parameter); the
+  follow-up candidate is recorded with that sketch in RESOLUTION-159;
+  (3) AGENTS: abstention is the safe direction — the post-fix decline is
+  never a false DEFINITE, while the pre-fix emission bundled this real
+  root with the #159 fabrication. Other mechanisms audited: @ConsumeEvent
+  on an abstract base lost nothing (Gate.DECLARED_STATIC →
+  `isArcBeanClassShape` already declined abstract pre-fix;
+  `consumeEventAutoAddScopeTypes` shape-gated), and interface
+  default-method `@Observes` lost nothing (interfaces never bean
+  candidates; the ArC superclass walk is `superName()` only).
+  DELIVERABLES: K16 characterization pin (abstract `@ApplicationScoped`
+  base + `@Observes` + concrete `@ApplicationScoped` subclass ⇒ no fact
+  for `onBaseEvent` under ANY callee attribution — the assertion matches
+  the method name, not the declaring type, so a subclass-attributing
+  restoration also reddens it; same code path as K3, pinned like K7/K7b
+  as a behavior pin, with the ArC receipt in its javadoc);
+  RESOLUTION-159 residual entry with the primary-source receipt and the
+  follow-up candidate; receipts r1/r4 partitions EXTENDED over K16 (see
+  §4); the in-issue #159 note is DEFERRED to the PR reply (posted with the
+  CodeRabbit disposition; issue #159 keeps items 2–5 tracked either way).
+  Floor 1292 → 1293. Gates re-run after both: `make adapter-test` 1293/1293
+  (floor raised), `make java-lint` PASS, `make adapter-coverage` holds the
+  85.0 line floor (test-only addition; CI required check).
+- **Nitpick (K14's `@Scheduled` assertion could pass through the
+  `isArcBeanClassShape` disjunct of Gate.BEAN_OR_DECLARED_STATIC):**
+  fixed — the TokenBoundary fixture gains an `@Observes` method asserted
+  via observer metadata (Gate.BEAN has no shape fallback, so the assertion
+  exercises `isArcBeanKindDeclaredType` directly).
+- Gates re-run after both: `make adapter-test` 1293/1293 (floor raised),
+  `make java-lint` PASS, `make adapter-coverage` holds the 85.0 line floor
+  (test-only addition; CI required check).
+
+## 8. Confidence
 
 0.93 — the fix is one disjunct in one branch, the precedent
 (`isArcBeanClassShape`) is in-file and pinned, both the Quarkus build error
