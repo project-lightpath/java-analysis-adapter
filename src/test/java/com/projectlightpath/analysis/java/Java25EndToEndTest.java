@@ -25,8 +25,10 @@ import org.junit.jupiter.api.io.TempDir;
  * bootstraps it and runs this class in its own surefire execution) compiles
  * AND RUNS real Java 25 fixtures — the classic static main, a JEP 512
  * instance main, and a JEP 512 compact source file. The lane then runs the
- * adapter's full analyze path (the javac CHA) over the same sources under 25
- * and asserts the {@code framework_entrypoint} root emits.
+ * adapter's full analyze path (the javac CHA) under 25 over the fixtures
+ * that can enter it today: the classic-main fixture with full entrypoint
+ * assertions, and the instance-main fixture assertion-free (CodeRabbit
+ * round 1, CR-1) — compact source files never enter {@code analyze()}.
  *
  * <p>This is a BEHAVIOR lane only, never a measurement lane: {@code make
  * java-lint} stays pinned to Temurin 17.0.21.1 (#64), and this class asserts
@@ -100,9 +102,7 @@ class Java25EndToEndTest {
   @Test
   void instanceMainCompilesAndRuns() throws IOException {
     requireLaneJdk25();
-    // Launchability only: instance-main emission recognition is #165, so
-    // this test deliberately asserts NOTHING about facts (no negative
-    // assertion either — #165 must be free to add recognition).
+    // Launchability: the instance main runs under 25.
     Path fixtureRoot = copyFixture("instance-main");
     Path classes = fixtureRoot.resolve("target/classes");
     compileFixture(fixtureRoot.resolve("src/main/java"), classes);
@@ -110,6 +110,31 @@ class Java25EndToEndTest {
     Launch instanceMain = launch(classes, "demo.InstanceMain");
     assertEquals(0, instanceMain.exitValue(), instanceMain.output());
     assertMarkerLine(instanceMain.output(), "instance-main-ok");
+
+    // CR-1 (CodeRabbit round 1): the javac CHA also runs under 25 over this
+    // fixture's own sources. ASSERTION-FREE by design: instance-main
+    // emission recognition is #165, so this deliberately asserts NOTHING
+    // about the resulting facts — not even that none exist. The call's value
+    // is that the full analyze path (SootUp scene + CHA) accepts JEP 512
+    // instance-main sources under 25 without throwing; a throw here is a
+    // loud, correct failure. Safety probe (2026-12-06, SA-F2): the isolated
+    // single-class, zero-facts scene ran crash-free under bounded 2g/4g.
+    AnalysisContext context = AnalysisContext.builder()
+        .id("java25-e2e-instance-main")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("java25-e2e")
+        .javaRelease(25)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", fixtureRoot.resolve("src/main/java"),
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    new JavaAnalysisAdapter().analyze(context);
   }
 
   @Test

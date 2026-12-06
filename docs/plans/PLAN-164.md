@@ -8,8 +8,13 @@ Part 2 — JEP 512 recognition via the javac index — is #165 and consumes this
 Land the JDK 25 toolchain as a **behavior lane only**: a digest-pinned Temurin 25
 bootstrap, a `make java25-e2e` target that compiles AND RUNS real Java 25
 fixtures (instance main, compact source files) and runs the adapter's full
-analyze path (javac CHA) over the same sources under 25, plus an additive CI
-job. **No emission changes** — recognition work is #165.
+analyze path (javac CHA) under 25 over the fixtures that can enter it today —
+the classic-main fixture is analyzed with full assertions, and the
+instance-main fixture is analyzed assertion-free (see "CodeRabbit round 1"
+below); compact source files are launch-only, because a compact file in the
+analysis source root makes the scanner throw today (the #165 gap recorded
+below) — plus an additive CI job. **No emission changes** — recognition work
+is #165.
 
 ## Hard constraints (from #155/#164, enforced throughout)
 
@@ -133,12 +138,18 @@ Compilation uses `ToolProvider.getSystemJavaCompiler()` (the lane JVM is 25, so
   `analyze()` with a 2-class scene — PASSES under a genuinely bounded
   `-Xmx2g` (single trial) and OOMs under `-Xmx1g` (failure inside
   `sootup.java.core.views.JavaView` class materialization, consistent with the
-  repo's ASM-materialization records). That bracket localizes the floor only
-  to (1g, 2g], and AGENTS records near-boundary heap OOMs as INTERMITTENT, so
-  a single 2g pass is weak evidence. The pin therefore follows the sootup
+  repo's ASM-materialization records). That one-scene bracket is SUPERSEDED
+  for pinning by the CodeRabbit-round-1 re-probe (see the SA-F1 disposition):
+  the post-CR-1 two-scene workload (both `analyze()` calls in one JVM) also
+  passes under `-Xmx2g`, so the pin doubles the smallest heap known to pass
+  the ACTUAL workload (single trial — no two-scene OOM point was measured).
+  AGENTS records near-boundary heap OOMs as INTERMITTENT, so single-trial
+  passes are weak evidence. The pin therefore follows the sootup
   lane's own sizing convention (measured OOM bracket 1–3g → pinned 6g = 2x
-  the upper bracket bound): **`-Xmx4g`** = 2x this bracket's 2g upper bound,
-  serial execution. `${jacoco.agent}` is
+  the upper bracket bound): **`-Xmx4g`** = 2x the smallest heap known to
+  pass the actual two-scene workload (the re-probed 2g, single trial — no
+  two-scene OOM point was measured, so 2g is a passing value, not a bracket
+  upper bound), serial execution. `${jacoco.agent}` is
   deliberately omitted (review R1-F5) — the execution is skipped in
   `adapter-coverage`; a comment in the pom states that including this lane in
   coverage later requires adding the agent.
@@ -296,3 +307,55 @@ Gates after every item: `make adapter-test` (1135, no reduction) and
 0.84 — every load-bearing claim (digests, launchability, CHA emission under 25,
 surefire interaction) is probe- or artifact-verified; residual risk is CI-only
 (Linux download path) and review-scope drift.
+
+## CodeRabbit round 1 (run 81e53d05, commit c648b73; 2 actionable findings)
+
+Both triaged against code (Engram + direct read) and accepted. Reviewed
+adversarially (subagent round); its four findings are folded in below.
+
+- **CR-1 (minor, `Java25EndToEndTest.instanceMainCompilesAndRuns`)**: the
+  instance-main fixture never enters `analyze()`, so the lane's "javac CHA
+  over the same sources" claim does not hold for it. Fix: after the
+  launchability assertions, run the full `analyze()` path over the
+  instance-main fixture's own sources under 25, asserting NOTHING about the
+  resulting facts — not even that none exist. The call's value is proving the
+  CHA pipeline accepts JEP 512 instance-main sources under 25 without
+  throwing; every emission question stays with #165. The new context uses a
+  DISTINCT id `java25-e2e-instance-main` (subagent F4) so RunMetadata stays
+  unambiguous; every other builder field mirrors the run-and-analyze context.
+- **CR-2 (minor, PLAN-164 goal)**: the goal's "over the same sources" read as
+  CHA coverage for the compact fixtures, which are launch-only (the scanner
+  throws on them today — the #165 gap). Fix: the goal now names which fixtures
+  reach `analyze()` (classic-main with assertions, instance-main
+  assertion-free) and states explicitly that compact source files are
+  launch-only, referencing the gap record.
+
+Subagent round dispositions (all accepted):
+
+- **SA-F1 (major, heap pin)**: CR-1 adds a SECOND full SootUp scene
+  materialization in the same surefire fork, invalidating the one-scene probe
+  bracket behind `-Xmx4g`. Re-probed (2026-12-06, pinned Temurin 25.0.5.1+2)
+  with the exact post-CR-1 workload — BOTH analyze() calls in ONE JVM
+  (classic fixture, then the isolated instance-main fixture): PASSES under a
+  genuinely bounded `-Xmx2g` (and 4g); single-trial, so the pin follows the
+  sootup convention on the ACTUAL workload: 4 GB = 2x the smallest
+  known-passing heap (the re-probed 2g, single trial — no two-scene OOM
+  point was measured). The pom comment is updated in the same change to
+  describe the two-scene workload (it currently says "the first test builds
+  a SootUp scene").
+- **SA-F2 (minor, evidence chain)**: the old probe ran `analyze()` over a
+  root containing `InstanceMain.java` ALONGSIDE other classes — not the
+  isolated single-class, zero-facts case; "proven by the lane run itself" was
+  circular. Closed empirically: the re-probe above runs the ISOLATED
+  instance-main fixture (`SCENE java25-e2e-instance-main frameworkFacts=0
+  providerFacts=0`, crash-free, both heaps). A throw at GREEN time would
+  still be a loud, correct failure — but it is no longer the only evidence.
+- **SA-F3 (minor, javadoc)**: the class javadoc's "over the same sources"
+  repeats CR-2's overstatement and contradicts its own scope note. The fix
+  sanctions editing the `Java25EndToEndTest` javadoc in the same change
+  (AGENTS zero-edits rule: explicitly sanctioned here).
+- **SA-F4 (nit, context id)**: folded into CR-1 above.
+
+No emission changes: CR-1 adds an assertion-free execution path only; CR-2
+and SA-F3 are documentation; SA-F1 updates a comment. The
+`--expected-tests` count stays 3 (no new `@Test`).

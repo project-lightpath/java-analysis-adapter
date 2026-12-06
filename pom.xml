@@ -121,13 +121,16 @@
                test run (the java25.skip property defaults true); armed only
                by make java25-e2e under the digest-pinned Temurin 25, because
                the lane's fixtures need a 25 javac (release 25 compilation)
-               and cannot run under the JDK the default lanes use. 4 GB = 2x
-               the probe bracket's upper bound (2g single-trial pass, 1g
-               OOM), the sootup lane's sizing convention; serial because the
-               first test builds a SootUp scene. NOTE: ${jacoco.agent} is
-               deliberately omitted (sootup-test precedent); including this
-               lane in adapter-coverage later requires adding the agent here
-               in the same change. -->
+               and cannot run under the JDK the default lanes use. TWO tests
+               build SootUp scenes (the classic-main fixture with assertions
+               and the instance-main fixture assertion-free). 4 GB = 2x the
+               smallest heap known to pass the actual two-scene workload
+               (re-probed 2026-12-06: 2g single-trial pass, no two-scene OOM
+               point measured), the sootup lane's sizing convention; serial
+               execution. NOTE: ${jacoco.agent} is deliberately omitted
+               (sootup-test precedent); including this lane in
+               adapter-coverage later requires adding the agent here in the
+               same change. -->
           <execution>
             <id>java25-test</id>
             <goals>
