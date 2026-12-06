@@ -186,12 +186,40 @@ is a silent lane reduction, so it fails too). Its `validator-test` matrix
 6. skipped = 1 → fail;
 7. tests = 2 (a dropped @Test) → fail;
 8. tests = 4 (an un-bumped Makefile constant) → fail;
-9. malformed XML → fail.
+9. malformed XML → fail;
+10. multiple TEST-*.xml files whose counts SUM to 3/0/0/0 → pass (summation
+    is the guard's core operation; single-file cells alone do not cover it);
+11. multiple files with the failure in the SECOND file → fail;
+12. non-numeric or absent count attributes (`tests="abc"`, missing attribute,
+    `tests=""`) → fail cleanly (the CoverageFloorTest analogs
+    `test_non_numeric_floor_fails_cleanly` / `test_vacuous_report_fails`);
+13. a non-`TEST-*.xml` file present in the directory → ignored, not a crash.
 This is the zero-test guard: a renamed class, a dropped tag, or a silently
 skipped execution fails the lane loudly on missing or short reports. Sync
 rule (review R3-F4): adding a `@Test` to `Java25EndToEndTest` requires
 bumping `--expected-tests` in the Makefile recipe in the same change — the
 guard is exact by design and must never be weakened to a `>=` bound.
+
+Wiring-regression tests (review R4-F3), mirroring `Jdk17LintPinConsistencyTest`
+/ `CoverageLaneWiringTest` / `SupplyChainWiringTest` in
+`tools/gates/test_validators.py` — a new `Java25LaneWiringTest` module
+asserting, textually against the repo files:
+- the Makefile has a `java25-e2e` target listed in `.PHONY`, whose recipe
+  cleans `target/surefire-reports-java25` first, resolves the JDK via
+  `spike/scripts/bootstrap-jdk25.sh` (with the `JDK25_BOOTSTRAP` recovery
+  shape), exports that `JAVA_HOME`, passes `-Djava25.skip=false` and
+  `-Dtest=Java25EndToEndTest`, and runs `check_surefire_lane.py` with
+  `--expected-tests` equal to the number of `@Test` methods in
+  `Java25EndToEndTest.java` (encoding the sync rule as a test, not a comment);
+- `pom.xml` excludes group `java25` from `default-test`, defines the
+  `java25-test` execution with `groups` `java25`, skip bound to the
+  `java25.skip` property, and the property defaults `true`;
+- `bootstrap-jdk25.sh` pins `25.0.5.1`/`+2` and `bootstrap-jdk17.sh` still
+  pins `17.0.21.1` (the 17 pin is untouched — hard constraint #1);
+- `.github/workflows/ci.yml` has a `java25-e2e` job running
+  `make java25-e2e` with `persist-credentials: false`, an `if: always()`
+  artifact upload of `target/surefire-reports-java25`, and no PMD/PMD-
+  adjacent step (the 25 lane is never a measurement lane).
 
 ### 5. CI job `.github/workflows/ci.yml` (pattern: adapter-coverage)
 
@@ -219,7 +247,8 @@ the check required is a repo-settings action for the owner (noted in the PR).
 - **RED_01**: `spike/scripts/bootstrap-jdk25.sh` (verified draft, +x —
   committed here, review R2-F6, so the RED commit is reproducible from its
   own tree) + test class + fixtures + pom wiring + the zero-test validator
-  script (`tools/gates/check_surefire_lane.py` + its `validator-test` cases).
+  script (`tools/gates/check_surefire_lane.py` + its boundary-matrix cases)
+  + the `Java25LaneWiringTest` wiring-regression module (review R4-F3).
   Honest framing (review R1-F4): a true assertion-level red is IMPOSSIBLE
   here — the asserted behavior already exists on main (hard constraint: no
   emission changes), so the tests are behavior-neutral additions. The red
@@ -231,7 +260,8 @@ the check required is a repo-settings action for the owner (noted in the PR).
   verified e2e-test shape), before the Makefile target exists; and
   `make adapter-test` still reports 1135 (no execution-count change).
 - **GREEN_01**: Makefile target (+ `.PHONY`). `make java25-e2e` green
-  end-to-end — this run re-verifies the probe-verified 4g/serial execution
+  end-to-end — this run verifies the derived 4g pin (bracket-probed at
+  1g OOM / 2g single-trial pass) through surefire
   sizing (reviews R1-F1/R2-F2) through surefire.
 - **EVIDENCE_01**: CI job + gates run (`make adapter-test` 1135,
   `make java-lint` zero findings, `make java25-e2e` green, `make validator-test`
