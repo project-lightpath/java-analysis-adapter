@@ -286,6 +286,137 @@ final class E2eFixtureSupport {
   }
 
   /**
+   * Builds the Quarkus consume-event e2e {@link AnalysisContext}: plain
+   * context plus the observed consume-event source-annotation family —
+   * the state a real Quarkus deployment hands off when
+   * {@code io.quarkus.vertx.ConsumeEvent} sources are part of the
+   * analyzed set. Mirrors {@link #quarkusRestContext}'s
+   * source-annotations declaration (the NOT_CAPTURED registration-family
+   * pattern is deliberately not carried over: an undeclared family id
+   * reads as not observed). The family-separation scenarios pair this
+   * with {@link #quarkusObserverContext}.
+   */
+  static AnalysisContext quarkusConsumeEventContext(String scenarioId, Path fixtureRoot,
+      Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-consume-event-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
+   * Builds the Quarkus CDI-observer e2e {@link AnalysisContext}: plain
+   * context plus the observed observer source-annotation family (the
+   * {@code @Observes} spelling set). Mirrors {@link #quarkusRestContext}.
+   */
+  static AnalysisContext quarkusObserverContext(String scenarioId, Path fixtureRoot,
+      Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-cdi-observer-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
+   * Builds the Quarkus scheduler e2e {@link AnalysisContext}: plain
+   * context plus the observed scheduler source-annotation family (the
+   * {@code io.quarkus.scheduler.Scheduled} spelling set). Mirrors
+   * {@link #quarkusRestContext}.
+   */
+  static AnalysisContext quarkusSchedulerContext(String scenarioId, Path fixtureRoot,
+      Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-scheduler-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
+   * Builds the Quarkus event-bus e2e {@link AnalysisContext}: plain
+   * context plus BOTH listener source-annotation families (consume-event
+   * and CDI observer) — the state a real deployment hands off when both
+   * mechanism families are in the analyzed set. The union/dual-class and
+   * both-families decline scenarios use this; the family-separation
+   * scenarios pin the single-family legs.
+   */
+  static AnalysisContext quarkusEventBusContext(String scenarioId, Path fixtureRoot,
+      Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-consume-event-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-cdi-observer-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
    * Builds the Spring e2e {@link AnalysisContext}: Spring Boot 2.7.18 (the
    * matrix framework baseline) with the source-level annotation families
    * observed — bean, web, and the Spring Data repository contract — while
