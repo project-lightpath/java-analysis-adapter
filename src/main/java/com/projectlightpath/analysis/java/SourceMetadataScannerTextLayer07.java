@@ -104,9 +104,13 @@ static boolean quotedArgumentIsFirst(String source, int start, int closing) {
 
   /**
    * The implicitly declared class name for a compact source file: the file
-   * base name, when it is a non-empty, non-keyword Java identifier (JEP
-   * 512 naming; a keyword like {@code class.java} is not a valid type name
-   * and keeps the loud failure — javac rejects the file too).
+   * base name, when it is a non-empty Java identifier that is not a
+   * reserved word or literal (JEP 512 naming; javac rejects those file
+   * names too — probe-verified under the pinned Temurin 25). Contextual
+   * keywords ({@code var}, {@code record}, {@code sealed}, {@code
+   * permits}, {@code yield}) are VALID type names and are accepted —
+   * probe-verified: {@code var.java} with {@code void main(){}} compiles
+   * and launches under 25.
    */
   private static String implicitlyDeclaredClassName(Path path) {
     String fileName = path.getFileName().toString();
@@ -114,7 +118,7 @@ static boolean quotedArgumentIsFirst(String source, int start, int closing) {
       return null;
     }
     String base = fileName.substring(0, fileName.length() - ".java".length());
-    if (base.isEmpty() || !isIdentifier(base) || JAVA_KEYWORDS.contains(base)) {
+    if (base.isEmpty() || !isIdentifier(base) || NOT_TYPE_NAMES.contains(base)) {
       return null;
     }
     return base;
@@ -132,8 +136,12 @@ static boolean quotedArgumentIsFirst(String source, int start, int closing) {
     return true;
   }
 
-  /** Java reserved words: not valid type names (JLS 3.8/3.9). */
-  private static final java.util.Set<String> JAVA_KEYWORDS = java.util.Set.of(
+  /**
+   * Identifiers that are not valid type names (JLS 3.8 reserved words and
+   * literals, plus the underscore that JLS 3.8 reserves): javac rejects a
+   * compact file named after any of these, so they keep the loud failure.
+   */
+  private static final java.util.Set<String> NOT_TYPE_NAMES = java.util.Set.of(
       "abstract", "assert", "boolean", "break", "byte", "case", "catch",
       "char", "class", "const", "continue", "default", "do", "double",
       "else", "enum", "extends", "final", "finally", "float", "for",
@@ -142,8 +150,7 @@ static boolean quotedArgumentIsFirst(String source, int start, int closing) {
       "protected", "public", "return", "short", "static", "strictfp",
       "super", "switch", "synchronized", "this", "throw", "throws",
       "transient", "try", "void", "volatile", "while",
-      "true", "false", "null", "record", "sealed", "permits", "var",
-      "yield");
+      "true", "false", "null", "_");
 
   /**
    * True when the masked source has a method declaration at top level,

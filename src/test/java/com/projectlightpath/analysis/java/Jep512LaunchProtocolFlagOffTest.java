@@ -10,6 +10,7 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.api.parallel.Isolated;
@@ -31,12 +32,10 @@ import org.junit.jupiter.api.parallel.Isolated;
 @Isolated
 @Execution(ExecutionMode.SAME_THREAD)
 final class Jep512LaunchProtocolFlagOffTest {
-  private final Path temp = Path.of(System.getProperty("java.io.tmpdir"),
-      "jep512-flagoff-" + System.nanoTime());
+  @TempDir Path temp;
 
   @BeforeEach
-  void optOut() throws IOException {
-    Files.createDirectories(temp);
+  void optOut() {
     System.setProperty("flpath.java.symbolindex", "false");
   }
 

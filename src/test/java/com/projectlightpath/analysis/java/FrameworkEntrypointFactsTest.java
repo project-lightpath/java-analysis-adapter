@@ -1522,6 +1522,84 @@ final class FrameworkEntrypointFactsTest {
             + " facts: " + facts.frameworkFacts());
   }
 
+  /**
+   * J11f: file-name boundaries — contextual keywords are VALID implicit
+   * class names (probe-verified under the pinned 25: {@code var.java}
+   * compiles and launches); reserved words and the reserved underscore
+   * keep the loud failure. Scanner-level (JVM-independent): the typeName
+   * is the file base name, never a nested member type's name.
+   */
+  @Test
+  void j11fFileNameBoundariesContextualKeywordsAndReservedWords() throws IOException {
+    Path varRoot = springRoot("jep512-name-var/src/main/java");
+    write(varRoot, "var.java", """
+        void main() { }
+        """);
+    assertEquals("var", typeNameOf(varRoot, "var.java"));
+
+    Path recordRoot = springRoot("jep512-name-record/src/main/java");
+    write(recordRoot, "record.java", """
+        void main() { }
+        class Helper { }
+        """);
+    assertEquals("record", typeNameOf(recordRoot, "record.java"),
+        "the member type's name must never become the file's type name");
+
+    for (String name : List.of("true", "_")) {
+      Path loud = springRoot("jep512-name-" + name + "/src/main/java");
+      write(loud, name + ".java", "void main() { }\n");
+      assertThrows(IllegalStateException.class,
+          () -> analyze(AnalysisContext.Framework.SPRING_BOOT, loud, List.of(), 25),
+          name + ".java is rejected by javac and keeps the loud failure");
+    }
+  }
+
+  /** J11g: single-character and prefix-overlap file names stay distinct. */
+  @Test
+  void j11gIdentifierBoundariesStayDistinct() throws IOException {
+    Path root = springRoot("jep512-name-overlap/src/main/java");
+    write(root, "C.java", "void main() { }\n");
+    write(root, "Compact.java", "void main() { }\n");
+    write(root, "Compact2.java", "void main() { }\n");
+    assertEquals("C", typeNameOf(root, "C.java"));
+    assertEquals("Compact", typeNameOf(root, "Compact.java"));
+    assertEquals("Compact2", typeNameOf(root, "Compact2.java"));
+  }
+
+  /** J11h: an annotated compact main (maskAnnotationArguments interaction). */
+  @Test
+  void j11hAnnotatedCompactMainRoutesToImplicitName() throws IOException {
+    Path root = springRoot("jep512-annotated/src/main/java");
+    write(root, "Annotated.java", """
+        @SuppressWarnings({"a", "b"})
+        void main() { }
+        """);
+    assertEquals("Annotated", typeNameOf(root, "Annotated.java"));
+  }
+
+  /** The scanner's derived type name for one file, at release 25. */
+  private String typeNameOf(Path sourceRoot, String relative) {
+    AnalysisContext context = AnalysisContext.builder()
+        .id("jep512-name-boundary")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("fsi-spring-boot")
+        .javaRelease(25)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    return new SourceMetadataScanner(context).files().stream()
+        .filter(file -> file.path().getFileName().toString().equals(relative))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("file not scanned: " + relative))
+        .typeName();
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
