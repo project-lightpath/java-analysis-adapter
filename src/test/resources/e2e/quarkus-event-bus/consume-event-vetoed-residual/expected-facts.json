@@ -1,0 +1,19 @@
+{
+  "scenarioId": "quarkus-event-bus/consume-event-vetoed-residual",
+  "matrixProvenance": {
+    "caseId": "consume-event-vetoed-residual",
+    "expectedRelationship": "framework_owned",
+    "note": "Recorded residual (RESOLUTION-94, restated in RESOLUTION-159): the transformer adds the scope unconditionally but Arc honors @Vetoed, so the class is NOT a bean in a real deployment. The adapter has no @Vetoed handling (zero matches in src/main) and the auto-add-scope evidence keys on the mechanism + Arc shape only, so the fact still emits — pinned here as a visible, documented over-approximation (same pin direction as K7b/K10), NOT a claim that the root is real. New empirical characterization; code-verified, no FactsTest cell behind it."
+  },
+  "analysisContext": { "kind": "quarkus-consume-event" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus Vert.x event bus",
+      "callee": "demo.VetoedConsumer#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "ConsumeEvent" } }]
+    }
+  ]
+}

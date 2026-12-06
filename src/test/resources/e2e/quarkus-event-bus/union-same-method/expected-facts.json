@@ -1,0 +1,27 @@
+{
+  "scenarioId": "quarkus-event-bus/union-same-method",
+  "matrixProvenance": {
+    "caseId": "union-same-method",
+    "expectedRelationship": "framework_owned",
+    "note": "E18: one method carrying @ConsumeEvent AND an @Observes parameter emits TWO facts with distinct callers (the union is per-mechanism, not per-method). The two expected entries pin both facts by their distinct callers; exact cardinality beyond existence is additionally pinned by E18 in the adapter lane."
+  },
+  "analysisContext": { "kind": "quarkus-event-bus" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus Vert.x event bus",
+      "callee": "demo.DualMechanism#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "ConsumeEvent" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "CDI event dispatcher",
+      "callee": "demo.DualMechanism#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "observer_parameter_annotation", "attributes": { "mechanism": "Observes" } }]
+    }
+  ]
+}

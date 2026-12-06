@@ -1,0 +1,20 @@
+{
+  "scenarioId": "quarkus-event-bus/consume-event-declined-shapes",
+  "matrixProvenance": {
+    "caseId": "consume-event-declined-shapes",
+    "expectedRelationship": "framework_owned",
+    "note": "E23 (interface), E32/E38b (abstract, dual shape), E35/E38c (enum, dual shape), E17d/E38c (non-static member class, dual shape), E17b/E38c (method-local class, dual shape): every Arc-rejected bean-class shape declines for BOTH mechanisms on the class — the auto-add evidence is shape-gated. Kind quarkus-event-bus mirrors E38b/E38c's both-families metadata; the single-mechanism legs rely on the metadata-independent shape gate (collection is shape-gated; metadata only sets certainty). Local-class callee identity follows the adapter's $<ordinal>Name convention."
+  },
+  "analysisContext": { "kind": "quarkus-event-bus" },
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.ConsumerContract#onEvent" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.DualAbstract#onConsume" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.DualAbstract#onObserve" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.DualEnum#onConsume" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.DualEnum#onObserve" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.DualInner$Inner#onConsume" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.DualInner$Inner#onObserve" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.DualLocal$1Local#onConsume" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.DualLocal$1Local#onObserve" }
+  ]
+}

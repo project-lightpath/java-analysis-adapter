@@ -1,0 +1,15 @@
+{
+  "scenarioId": "quarkus-scheduler/scheduled-bean-arm-declines",
+  "matrixProvenance": {
+    "caseId": "scheduled-bean-arm-declines",
+    "expectedRelationship": "framework_owned",
+    "note": "K2 (enum + @ApplicationScoped + instance — isArcBeanKindDeclaredType decline), K13 (@ApplicationScoped local class — isLocalType filter path), E27 (unscoped non-static member class — auto-add arm cannot promote), E22b (local class in an UNSCOPED outer — the annotation-check decline path, deliberately distinct from K13's per FET): four bean-arm decline paths, all full absence. The K10 over-approximation (non-static member + @ApplicationScoped STILL EMITS) is pinned separately."
+  },
+  "analysisContext": { "kind": "quarkus-scheduler" },
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.EnumScheduled#enumTick" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.LocalHolder$1Local#localTick" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.InnerScheduled$Inner#innerTick" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.OuterWithLocalScheduled$1LocalScheduled#unscopedLocalTick" }
+  ]
+}

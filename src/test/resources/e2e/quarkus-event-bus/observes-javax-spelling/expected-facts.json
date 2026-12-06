@@ -1,0 +1,19 @@
+{
+  "scenarioId": "quarkus-event-bus/observes-javax-spelling",
+  "matrixProvenance": {
+    "caseId": "observes-javax-spelling",
+    "expectedRelationship": "framework_owned",
+    "note": "Q4: the legacy javax spelling of both the scope and @Observes resolves canonically — the annotation table accepts both eras. POSSIBLE with observer metadata observed."
+  },
+  "analysisContext": { "kind": "quarkus-observer" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "CDI event dispatcher",
+      "callee": "demo.JavaxObservers#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "observer_parameter_annotation", "attributes": { "mechanism": "Observes" } }]
+    }
+  ]
+}
