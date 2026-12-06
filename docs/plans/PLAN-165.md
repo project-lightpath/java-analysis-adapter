@@ -84,9 +84,11 @@ static Optional<MemberInfo> launchableMain(SourceMetadataScanner scanner,
 static String shapeSpelling(MemberInfo member)   // "void main()" / "static void main(String[])"
 ```
 
-- Gates (in order): `JavacSourceSymbolIndex.enabled()` (default on, opt-out
-  via `-Dflpath.java.symbolindex=false` — silent decline, the established
-  flag-off bisection behavior); index present for the context.
+- Gates (in order) — the first three come FREE via
+  `JavacFrameworkMemberLookup.lookup` (it checks
+  `JavacSourceSymbolIndex.enabled()`, owner null/empty, and index presence
+  itself, `JavacFrameworkMemberLookup.java:46-52`; review r3 finding 5 —
+  the seam does not duplicate flag reads):
 - Correlate the textual candidate:
   `JavacFrameworkMemberLookup.forContext(scanner.context).lookup(
      declaringType, "main", "method", JavacFrameworkAnnotations.parameterArity(method.parameters()))`
@@ -145,63 +147,121 @@ constructor availability and launcher preference order
 
 ### 2.5 Compact source files: `read()` fallback
 
-In `SourceMetadataScannerTextLayer07.read`, when the file has NO TOP-LEVEL
-type. This covers BOTH shapes (review r2, finding 1): the TYPE matcher
-finds no match at all, AND the case where the first TYPE match sits at
-brace depth > 0 (count unmatched `{` in `maskedStructuralSource` before
-`typeMatcher.start()`) — a nested or method-local type inside an
-implicitly declared class. JEP 512 allows nested types in compact files, so
-`void main() {} class Helper {}` must take the compact path, not
-`typeName = "Helper"` (which both silently drops the launchable root and
-opens a wrong-owner attribution path when another file declares a usable
-`Helper`). In legal classic Java the first type-keyword match is always at
-depth 0, so the depth check cannot misfire on normal files.
+In `SourceMetadataScannerTextLayer07.read`, the file is routed to the
+COMPACT path when it has UNENCLOSED member content — method declarations at
+top level, outside every explicit type body (review r3, finding 1: a
+brace-depth>0 trigger on the first TYPE match fails the plan's own
+`void main() {} class Helper {}` example, where `Helper` is a depth-0
+member of the implicit class; JEP 512 makes unenclosed classes, fields, and
+methods the members of the implicitly declared class, so "unenclosed member
+exists" is the membership test itself, covering the main-first, type-first,
+and local-class orderings alike).
 
-The fallback fires when all of these hold:
-- `context.javaRelease() >= 25`,
-- the package matcher found NO package declaration (JEP 512: compact files
-  are unnamed-package only),
-- the file base name (minus `.java`) is a valid, non-empty Java identifier
-  (implicitly declared class naming, JEP 512),
-- the masked structural source contains at least one method-BODY-shaped
-  declaration: a METHOD-pattern match whose terminator is `{` (review r2,
-  finding 3 — the raw METHOD regex also matches `return foo();` and
-  `new Foo() {` control/statement shapes, which `TextLayer13` filters via
-  `isControlFlowKeyword`; requiring a body is the compact-file membership
-  test, since every legal compact file has a main method with a body; a
-  fields-only file has no parenthesized member and keeps the loud failure).
+Detection (all primitives reachable from TextLayer07: `METHOD` and `TYPE`
+are package-private statics in `SourceMetadataScannerState`,
+`maskAnnotationArguments` is local to 07, `maskStringLiterals` and
+`matchingDelimiter`/`braceDepthAt` live in the lower layers):
+over `maskAnnotationArguments(maskedStructuralSource)` — the SAME input
+`extractMethods` scans (review r3, finding 4) — there exists a METHOD-pattern
+match such that:
+- its terminator is `{` (`charAt(matcher.end() - 1)`, the idiom
+  `usesQuarkusRunner` already uses),
+- the captured name is not a control-flow keyword (`isControlFlowKeyword`),
+- `braceDepthAt(masked, start of the captured NAME group) == 0` — the match
+  is enclosed by no explicit type body. The depth is measured at
+  `matcher.start(1)`, NOT at the match start: the METHOD anchor
+  `(?:^|[;{}\n])` INCLUDES an opening or closing brace character in the
+  match, so depth-at-match-start is off by one for exactly the
+  class-body-anchored matches (probed: `class Foo { void m() {} }`
+  misclassifies as compact with depth-at-match-start, and the type-first
+  compact ordering misclassifies as classic when the anchor is the nested
+  type's closing brace).
+- TYPE-TOKEN discriminator (replaces the r3 preceding-token wording —
+  probed: `new Foo() {` anchors at line start with `new` AS THE TYPE
+  TOKEN, so there is no preceding token to inspect): the type token — the
+  text between the match anchor and the captured name, modifiers and
+  annotations stripped — must not end with `new`, `class`, `interface`,
+  `record`, `enum`, `return`, or `throw`. This kills the anonymous-
+  allocation (`new Foo() {`, `Object o = new Object() { void run() {} };`)
+  and record-header (`record R(int x) {}`) lookalikes, which pass the body
+  terminator and control-flow filters.
 
-Then: derive `simpleName` from the file base name, `typeName = simpleName`
-(package is blank by the gate), `typeDeclarationStart = 0`.
+Detection probe receipts (21 cells, run outside the tree with the METHOD
+and TYPE patterns verbatim from `SourceMetadataScannerState.java:23-24`,
+detection logic per this section):
+compact=true: `void main() {} class Helper {}`,
+`class Helper {} void main() {}`, `void main() { class L {} }`,
+`int x = 1; void main() {…}`, `int[] xs = {1,2}; void main() {…}`,
+`void main(String[] args) throws Exception {}`,
+`package p; void main() {}` (candidate only — the package gate then
+rejects it);
+compact=false: `class Foo { void m() {} }`,
+`class A {} class B { void m() {} }`, `record R(int x) {}` (bare and
+packaged), `interface I { default void m() {} }`,
+`@SuppressWarnings({"a","b"}) class Foo { void m() {} }`,
+`class Foo { void m() throws Exception {} }`, `import java.util.List;`,
+`;`, `)))`, `return foo();`, `new Foo() {…}`,
+`Object o = new Object() { void run() {} };`, empty string.
 
-The positive gate matters because a type-less compilation unit is LEGAL
-Java at every release (JLS 7.3: imports-only or `;`-only units) and garbage
-content exists: without it, those inputs would flip from today's loud
-`IllegalStateException` to a silently fabricated implicit class.
+In legal classic Java the top level admits only package/import/type
+declarations, `;`, and type-annotations, so a classic file yields no
+qualifying depth-0 name-anchored match once the discriminators above kill
+the header lookalikes.
 
-- Otherwise: keep the existing `IllegalStateException`. This deliberately
-  preserves today's loud behavior for imports-only / `;`-only / garbage
-  units at every release (a pre-existing loud-failure class, unchanged
-  here), for a non-identifier or empty base name (`.java`), for a file
-  with a package declaration but no type (illegal compact shape), for a
-  method-body-shaped type-less unit under a pre-25 release (where it
-  cannot be a compact source file), and for nested-first units under a
-  pre-25 release (not legal Java there — same loud failure as today's
-  `typeName` mis-attribution would be, but loud).
+When the file is a compact candidate AND `context.javaRelease() >= 25` AND
+the package matcher found NO package declaration (JEP 512: compact files
+are unnamed-package only) AND the file base name (minus `.java`) is a valid,
+non-empty Java identifier (implicitly declared class naming, JEP 512):
+derive `simpleName` from the file base name, `typeName = simpleName`
+(package is blank by the gate), `typeDeclarationStart = 0`. The implicit
+name is derived from the FILE, never from a nested member type — this is
+what closes the wrong-owner attribution path (a `class Helper {}` member of
+`Compact.java` must never become `typeName`).
 
-Boundary probes (AGENTS discipline) before GREEN, each pinned as a cell:
-empty file, file with only a package declaration, file with a package
-declaration + methods (illegal compact shape → throw), non-identifier file
-name under release 25, a file named exactly `.java` (empty base component →
-throw, never a fabricated empty class name — review r1 finding 3),
-single-character and prefix-overlap file names, an imports-only file
-(legal Java, throw preserved), a `;`-only file, and garbage-content files
-with a valid identifier name — both a `)))` file and the METHOD-regex
-lookalikes `return foo();` and `new Foo() {}` (review r2 finding 3: they
-match the raw METHOD pattern but have no method body / are filtered as
-control-flow by `TextLayer13` — the positive gate must still throw).
-Name/identifier/brace-depth arithmetic is probed empirically, never
-verified by inspection.
+- Otherwise: keep the existing behavior — when a TYPE match exists, the
+  classic first-match path (unchanged, including its pre-existing
+  first-match-wins quirk for type-less-adjacent shapes under pre-25
+  releases); when no TYPE match exists, the existing
+  `IllegalStateException`. This deliberately preserves today's loud
+  behavior for imports-only / `;`-only / garbage units at every release
+  (a pre-existing loud-failure class, unchanged here; JLS 7.3 makes
+  imports-only and `;`-only units legal Java, so the loud failure there is
+  a recorded pre-existing residual, not a new one), for a non-identifier or
+  empty base name (`.java`), for a package declaration with unenclosed
+  members (illegal compact shape), and for unenclosed members under a
+  pre-25 release (not a legal compact file there; the classic path or the
+  throw applies as today).
+
+Boundary probes (AGENTS discipline) before GREEN, each pinned as a cell —
+the detection arithmetic is NEW and every claim about it must be probed
+empirically (r3 probed the METHOD regex and depth verbatim from
+`SourceMetadataScannerState`; the record-header and preceding-token
+hazards are probed at RED time):
+- Compact positives, both orderings and the local class:
+  `void main() {} class Helper {}` (main-first),
+  `class Helper {} void main() {}` (type-first),
+  `void main() { class L {} }` (local class in main's body) — all take the
+  compact path under release 25 with the implicit name from the file.
+- Classic negatives that must NOT take the compact path (release 25,
+  identifier base names): a normal `class Foo { void m() {} }`; a
+  multi-type classic file `class A {} class B { void m() {} }` (m is
+  depth-1 inside B); a top-level `record R(int x) {}` (header matches
+  METHOD — the declaration-keyword discriminator must reject it); an
+  interface with a default method; an annotation with array arguments
+  before a type declaration.
+- Loud-failure negatives (throw preserved): empty file, package-only file,
+  package + unenclosed methods (illegal compact shape), non-identifier
+  file name, a file named exactly `.java` (empty base component — r1
+  finding 3), imports-only file (legal Java, throw preserved), `;`-only
+  file, `)))` garbage, `return foo();` (terminator `;`), `new Foo() {`
+  and `Object o = new Object() { void run() {} };` (anonymous allocations
+  — r3 finding 2 probes; the `new`-prefix discriminator must reject both).
+- Identifier boundary probes: single-character (`C.java`) and
+  prefix-overlap (`Compact.java` + `Compact2.java` in one root) names stay
+  distinct.
+- Pre-25 routing: `void main() {} class Helper {}` under release 21 keeps
+  today's classic first-TYPE-match behavior (`typeName = Helper`), and a
+  no-TYPE unenclosed-member file under release 21 keeps the throw.
 
 Under the DEFAULT (17) lane with `javaRelease >= 25` over a compact fixture:
 `read()` succeeds, the index build clamps to `--release 17` (existing
@@ -319,14 +379,17 @@ assertions is SANCTIONED — #164 left it assertion-free for exactly this):
 - L3 NEW `compactQuarkusRunnerMainEmitsRunnerFact`: compact file whose
   top-level main body calls `Quarkus.run(...)` with the canonical import →
   `quarkus-main-runner` rule (mechanism `jep512-quarkus`).
-- L4 NEW nested-type cells (review r2 finding 1): compact file with a
-  NESTED class (`void main() {} class Helper {}` → fact for `Compact#main`,
-  never attributed to `Helper`) and compact file with a LOCAL class inside
-  main's body — both take the depth-aware compact path and emit the
-  implicit-class root. Folded into L2's fixture set or a sibling fixture.
-- Makefile: `--expected-tests 3` → the new lane total; adapter-test counter
-  `1293` → `1293 + (new default-lane @Test count, including the new J8
-  flag-off class)`.
+- L4 NEW nested-type cells (review r2 finding 1, both orderings pinned per
+  review r3 finding 1): compact file with a nested class in the MAIN-FIRST
+  ordering (`void main() {} class Helper {}`) and one in the TYPE-FIRST
+  ordering (`class Helper {} void main() {}`), plus the local-class shape
+  (`void main() { class L {} }`) — all emit the implicit-class root
+  (`Compact#main` etc.), never attributed to `Helper`. A SEPARATE `@Test`
+  method (decided, review r3 finding 3): the lane total becomes 6
+  (`--expected-tests 3` → `6`).
+- Makefile: `--expected-tests 3` → `6`; adapter-test counter `1293` →
+  `1293 + (new default-lane @Test count, including the new J8 flag-off
+  class)`.
 
 ## 4. TDD sequence and gates
 
@@ -344,15 +407,15 @@ assertions is SANCTIONED — #164 left it assertion-free for exactly this):
 
 ## 5. Confidence
 
-**0.88.** The seam mechanics, fact plumbing, index model, and scanner fallback
-are all spike- or code-verified end-to-end under the real components. Review
-round 1 verified the preflight answer, the additive `staticMember` extension,
-the shape-test spellings, the null-safety of every no-declared-types
-consumer, and fact-id non-collision; its blockers (textual name gate;
-positive read() gate) are folded. Round 2 verified the folds, the analyze
-overload convergence, index-cache isolation, and rule-mapping extension, and
-its findings (nested-first TYPE match, flag-off test isolation, body-shaped
-positive gate, overload cell) are folded into §2.5/§3. The residual 0.12:
-(a) PMD GodClass pressure may force a behavior-identical helper extraction;
-(b) the brace-depth check in read() is new arithmetic — the J11/L4 probes
-must close it empirically before GREEN; (c) symbol spellings are taste.
+**0.87.** The seam mechanics, fact plumbing, index model, and scanner routing
+are spike- or code-verified end-to-end under the real components, and three
+adversarial rounds have hardened §2.5 (r1 positive gate → r2 depth trigger →
+r3 unenclosed-member detection with preceding-token discriminators — the
+current formulation handles every probed ordering and lookalike, and every
+unprobed hazard is a pinned RED-time cell). Round 3 additionally verified
+layer reachability of all detection primitives, the flag-off test isolation
+shape, the additive analyze overload, bookkeeping targets, and fixture
+hygiene. The residual 0.13 is concentrated in §2.5's new regex/depth
+arithmetic: the record-header and preceding-token discriminators are
+specified but not yet empirically probed (mandated RED-time probes close
+this), and PMD may force a behavior-identical helper extraction.
