@@ -46,16 +46,8 @@ final class FrameworkMainMethodScanning {
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
         if (isClassicMain(scanner, file, method)) {
-          boolean quarkusRunner = usesQuarkusRunner(scanner, file, method);
-          result.add(new SourceMetadataScannerState.FrameworkEntrypointMethod(
-              file,
-              method,
-              declaringType,
-              "main",
-              quarkusRunner ? "quarkus" : "plain",
-              quarkusRunner
-                  ? List.of("public static void main(String[])", "Quarkus.run(")
-                  : List.of("public static void main(String[])")));
+          result.add(classicMain(file, method, declaringType,
+              usesQuarkusRunner(scanner, file, method)));
           continue;
         }
         SourceMetadataScannerState.FrameworkEntrypointMethod launchProtocol =
@@ -66,6 +58,23 @@ final class FrameworkMainMethodScanning {
       }
     }
     return List.copyOf(result);
+  }
+
+  /** The classic-protocol fact record for one classic main method. */
+  private static SourceMetadataScannerState.FrameworkEntrypointMethod classicMain(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method,
+      String declaringType,
+      boolean quarkusRunner) {
+    return new SourceMetadataScannerState.FrameworkEntrypointMethod(
+        file,
+        method,
+        declaringType,
+        "main",
+        quarkusRunner ? "quarkus" : "plain",
+        quarkusRunner
+            ? List.of("public static void main(String[])", "Quarkus.run(")
+            : List.of("public static void main(String[])"));
   }
 
   /**
