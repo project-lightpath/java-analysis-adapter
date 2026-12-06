@@ -1665,6 +1665,15 @@ class SurefireLaneCheckTest(unittest.TestCase):
                 self.report("0"), encoding="utf-8")
             self.assertEqual(1, self.run_lane(directory, expected=-1))
 
+    def test_zero_expected_tests_fails(self):
+        # Implementation-review F4: --expected-tests 0 with a well-formed
+        # zero-test report must not claim success.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "TEST-com.example.LaneTest.xml").write_text(
+                self.report("0"), encoding="utf-8")
+            self.assertEqual(1, self.run_lane(directory, expected=0))
+
 
 class Java25LaneWiringTest(unittest.TestCase):
     """The JDK 25 lane must stay wired: pin, recipe, pom, CI (#164).
@@ -1793,12 +1802,15 @@ class Java25LaneWiringTest(unittest.TestCase):
         self.assertIn("target/surefire-reports-java25", block)
         # Never a measurement lane: no step of the job may run PMD or the
         # lint lane (the job carries no comment text mentioning either).
+        # Case-insensitive: a `run: PMD ...` or a mixed-case action name
+        # must fail the regression just like lowercase would.
         run_uses = re.findall(r"(?:run|uses):\s*(.+)", block)
         for command in run_uses:
             self.assertNotRegex(
-                command, r"pmd", "the 25 lane is never a measurement lane")
+                command, re.compile(r"pmd", re.IGNORECASE),
+                "the 25 lane is never a measurement lane")
             self.assertNotIn(
-                "java-lint", command,
+                "java-lint", command.lower(),
                 "the 25 lane must not run the lint (measurement) lane")
 
 

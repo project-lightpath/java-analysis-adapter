@@ -57,8 +57,8 @@ class Java25EndToEndTest {
     // Launchability: the classic protocol runs under 25.
     Launch classic = launch(classes, "demo.App");
     assertEquals(0, classic.exitValue(), classic.output());
-    assertTrue(classic.output().contains("classic-static-main-ok"), classic.output());
-    assertTrue(classic.output().contains("ping"), classic.output());
+    assertMarkerLine(classic.output(), "classic-static-main-ok");
+    assertMarkerLine(classic.output(), "ping");
 
     // The javac CHA over the same sources under 25: the framework_entrypoint
     // root emits, and the call graph genuinely traverses the 25-compiled
@@ -109,7 +109,7 @@ class Java25EndToEndTest {
 
     Launch instanceMain = launch(classes, "demo.InstanceMain");
     assertEquals(0, instanceMain.exitValue(), instanceMain.output());
-    assertEquals("instance-main-ok", instanceMain.output().strip(), instanceMain.output());
+    assertMarkerLine(instanceMain.output(), "instance-main-ok");
   }
 
   @Test
@@ -124,7 +124,7 @@ class Java25EndToEndTest {
 
     Launch compact = launch(classes, "Compact");
     assertEquals(0, compact.exitValue(), compact.output());
-    assertEquals("compact-source-ok", compact.output().strip(), compact.output());
+    assertMarkerLine(compact.output(), "compact-source-ok");
   }
 
   /** One launched process: exit value plus combined stdout/stderr. */
@@ -155,13 +155,31 @@ class Java25EndToEndTest {
     }
     String output;
     try {
+      // readAllBytes BEFORE waitFor: the child's (small) output is drained
+      // first, so the pipe cannot fill and deadlock the wait.
       output = new String(process.getInputStream().readAllBytes());
       process.waitFor();
     } catch (InterruptedException error) {
       Thread.currentThread().interrupt();
+      process.destroyForcibly();
       throw new IOException("interrupted while waiting for " + mainClass, error);
+    } catch (IOException error) {
+      process.destroyForcibly();
+      throw new IOException("cannot read output of " + mainClass, error);
     }
     return new Launch(process.exitValue(), output);
+  }
+
+  /**
+   * Asserts the marker appears as a whole line of the launched process's
+   * combined output: exact whole-output equality would be brittle against
+   * JVM stderr noise (for example a warning line after a Temurin re-pin),
+   * while a plain contains() would accept the marker inside an error
+   * message.
+   */
+  private static void assertMarkerLine(String output, String marker) {
+    assertTrue(output.lines().anyMatch(marker::equals),
+        "expected marker line \"" + marker + "\" in output: " + output);
   }
 
   private Path copyFixture(String fixture) throws IOException {
