@@ -6,6 +6,26 @@ Plan: `docs/plans/PLAN-167.md` (5 adversarial review rounds; r5 verdict
 PLAN-SOUND). Review loop: r1 12 findings, r2 8, r3 5, r4 2 + 1 accepted
 nit, r5 closing confirmation with zero addressable findings.
 
+## PR split record
+
+The change was first delivered as PR #173 (single PR, 158 files). That
+PR exceeded CodeRabbit's 100-file review limit (free tier; org
+subscription cancelled), and CodeRabbit coverage is required by the
+owner, so the change is re-delivered as three stacked PRs with
+identical tree content, split for reviewability:
+
+1. `issue-167-harness-wiring` (base main): PLAN-167 + the four context
+   kinds (count-neutral wiring).
+2. `issue-167-event-bus-scenarios` (base on 1): the 17 event-bus
+   scenarios (96 files).
+3. `issue-167-scheduler-scenarios` (base on 2): the 9 scheduler
+   scenarios + this resolution record (58 files).
+
+The original branch `issue-167-quarkus-scenarios` remains the full-lane
+record: its RED/GREEN/EVIDENCE/REVIEW commits and receipts (below)
+apply verbatim to the union of the three stacked PRs — the split
+re-partitions commits, not content.
+
 ## What landed
 
 - **26 e2e scenarios** in two new groups riding the #153/#157 generalized
