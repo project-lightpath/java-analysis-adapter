@@ -92,6 +92,14 @@ class E2eScenarioSuiteTest {
       case "cdi" -> E2eFixtureSupport.cdiContext(scenarioId, fixtureRoot, classes);
       case "quarkus-rest" ->
           E2eFixtureSupport.quarkusRestContext(scenarioId, fixtureRoot, classes);
+      case "quarkus-consume-event" ->
+          E2eFixtureSupport.quarkusConsumeEventContext(scenarioId, fixtureRoot, classes);
+      case "quarkus-observer" ->
+          E2eFixtureSupport.quarkusObserverContext(scenarioId, fixtureRoot, classes);
+      case "quarkus-scheduler" ->
+          E2eFixtureSupport.quarkusSchedulerContext(scenarioId, fixtureRoot, classes);
+      case "quarkus-event-bus" ->
+          E2eFixtureSupport.quarkusEventBusContext(scenarioId, fixtureRoot, classes);
       case "spring" -> E2eFixtureSupport.springContext(scenarioId, fixtureRoot, classes);
       case "generated" ->
           E2eFixtureSupport.generatedContext(scenarioId, fixtureRoot, classes,

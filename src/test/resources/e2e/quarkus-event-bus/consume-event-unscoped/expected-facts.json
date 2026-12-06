@@ -1,0 +1,19 @@
+{
+  "scenarioId": "quarkus-event-bus/consume-event-unscoped",
+  "matrixProvenance": {
+    "caseId": "consume-event-unscoped",
+    "expectedRelationship": "framework_owned",
+    "note": "E17: a class with NO bean-defining annotation still emits at POSSIBLE — the Vert.x transformer's auto-add-scope promotes @ConsumeEvent classes to beans, and the adapter records that promotion as bean evidence."
+  },
+  "analysisContext": { "kind": "quarkus-consume-event" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus Vert.x event bus",
+      "callee": "demo.PlainConsumer#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "ConsumeEvent" } }]
+    }
+  ]
+}

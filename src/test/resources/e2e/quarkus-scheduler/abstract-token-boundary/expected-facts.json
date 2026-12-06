@@ -1,0 +1,27 @@
+{
+  "scenarioId": "quarkus-scheduler/abstract-token-boundary",
+  "matrixProvenance": {
+    "caseId": "abstract-token-boundary",
+    "expectedRelationship": "framework_owned",
+    "note": "K14 (scheduler half): the token 'abstract' inside a @RolesAllowed argument and a javadoc comment must not trip the abstract filter — hasModifier reads modifiers only, masking annotation arguments and stripping comments. The cross-family side-fact is PINNED as an expectedFacts entry: the same fixture's @Observes method is collected and emitted UNRESOLVED/ABSTAINED under the scheduler kind (the E15 mechanism — the observer family is unobserved in this context). The observer arm over the same fixture is pinned by abstract-token-boundary-observer."
+  },
+  "analysisContext": { "kind": "quarkus-scheduler" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus scheduler",
+      "callee": "demo.TokenBoundary#tick",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "CDI event dispatcher",
+      "callee": "demo.TokenBoundary#onEvent",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [{ "kind": "observer_parameter_annotation", "attributes": { "mechanism": "Observes" } }]
+    }
+  ]
+}
