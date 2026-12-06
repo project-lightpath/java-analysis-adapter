@@ -36,7 +36,8 @@ final class E2eScenarioSidecar {
 
   /** Context kinds the runner's switch can build; must stay in sync with it. */
   private static final Set<String> KNOWN_CONTEXT_KINDS =
-      Set.of("plain", "service-loader", "cdi", "quarkus-rest", "spring", "generated", "scoped");
+      Set.of("plain", "service-loader", "cdi", "quarkus-rest", "spring", "generated", "scoped",
+          "quarkus-consume-event", "quarkus-observer", "quarkus-scheduler", "quarkus-event-bus");
 
   private final String scenarioId;
   private final String contextKind;
