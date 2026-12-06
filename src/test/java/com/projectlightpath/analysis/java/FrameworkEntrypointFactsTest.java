@@ -1605,8 +1605,11 @@ final class FrameworkEntrypointFactsTest {
    * (which carries a release_clamped index row on pre-25 runtimes) still
    * emits its non-entrypoint facts at FULL certainty: the Class.forName
    * reflection-target fact stays DEFINITE while the launch-protocol main
-   * is POSSIBLE. A regression that fed release_clamped into
-   * scan-global diagnostics would downgrade the whole scan and fail here.
+   * is POSSIBLE. The pinned channel is the index integrity fail-close:
+   * release_clamped sits in the index diagnostics on a pre-25 runtime but
+   * outside INTEGRITY_CODES; a regression that added it there would set
+   * the reflection-target ladder to disabled (JavacReflectionTargets) and
+   * downgrade the Class.forName fact to UNRESOLVED, failing here.
    */
   @Test
   void j12Release25ScanKeepsNonEntrypointFactsDefinite() throws IOException {

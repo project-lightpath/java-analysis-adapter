@@ -84,15 +84,22 @@ named.
   pyc blobs restored to main bytes; this record updated (stale gate
   numbers); the plan-promised certainty pin added as J12 (a release-25
   default-lane scan keeps its Class.forName reflection fact DEFINITE
-  while the launch-protocol main is POSSIBLE — the release_clamped index
-  row must not downgrade scan-global certainty); the duplicated main
-  limitation string hoisted.
+  while the launch-protocol main is POSSIBLE — the pinned channel is the
+  index integrity fail-close: {@code release_clamped} sits in the index
+  diagnostics on a pre-25 runtime but outside INTEGRITY_CODES; a
+  regression that added it there would set the reflection-target ladder
+  to disabled/UNRESOLVED and fail J12); the duplicated main limitation
+  string hoisted.
+- **Implementation review round 3**: gates independently re-verified
+  (adapter-test total=1316, lint PASS on the 17 pin, lane 6/6,
+  validator-test green); this record's receipt corrected to the final
+  numbers; verdict SHIP with no further round needed.
 
 ## Gates (receipts, final run at REVIEW_165_02, 2026-12-06)
 
-- `make adapter-test` under Temurin 17.0.21.1: BUILD SUCCESS, total=1315
-  (recorded baseline 1315) — 1293 + 22 new default-lane @Test
-  (20 J-cells + 2 flag-off cells), no reduction.
+- `make adapter-test` under Temurin 17.0.21.1: BUILD SUCCESS, total=1316
+  (recorded baseline 1316) — 1293 + 23 new default-lane @Test
+  (21 J-cells + 2 flag-off cells), no reduction.
 - `make java-lint` (JDK_BOOTSTRAP at the pinned Temurin 17.0.21.1):
   `java lint gate: PASS (no findings outside the reviewed baseline)`.
   One new CognitiveComplexity finding on `mainMethods` was resolved by
