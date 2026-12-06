@@ -66,15 +66,20 @@ named.
   903cf82; r4 verdict PLAN-SHIP.
 - TDD: RED_165_01 (24868f3, 9 failing cells) → GREEN_165_01 (b704023).
 
-## Gates (receipts in the EVIDENCE commit)
+## Gates (receipts, all run on the rebased tree at HEAD, 2026-12-06)
 
-- `make adapter-test` under the pinned Temurin 17.0.21.1: 1312 executed,
-  0 failures (1293 + 19 new default-lane @Test; no reduction).
-- `make java-lint`: zero findings (the 17 pin is untouched; the 25 lane is
-  a behavior lane, never a measurement lane).
-- `make java25-e2e`: 6/6 (3 pre-existing + L2/L3/L4; L1 gained its
-  sanctioned recognition assertions).
-- `make validator-test`: green.
+- `make adapter-test` under Temurin 17.0.21.1: BUILD SUCCESS,
+  `surefire tests: default=1161 large=1 sootup=150 total=1312 (recorded
+  baseline 1312)` — 1293 + 19 new default-lane @Test, no reduction.
+- `make java-lint` (JDK_BOOTSTRAP at the pinned Temurin 17.0.21.1):
+  `java lint gate: PASS (no findings outside the reviewed baseline)` —
+  analysis JVM 17.0.21.1 as pinned; the 25 lane is a behavior lane, never
+  a measurement lane. One new CognitiveComplexity finding on
+  `mainMethods` was resolved by the behavior-identical `classicMain`
+  extraction (REFACTOR_165_01).
+- `make java25-e2e`: `check_surefire_lane: OK: tests=6 failures=0
+  errors=0 skipped=0` under the digest-pinned Temurin 25.0.5.1+2.
+- `make validator-test`: green (lane guard + triage validators).
 
 ## Residuals (documented, deliberately unfixed)
 
