@@ -1,0 +1,100 @@
+# RESOLUTION-167 — Quarkus event-bus + scheduler e2e scenario groups
+
+Issue: #167 (carved from #156, part 2 of 2; sequenced after #159/PR #169).
+Branch: `issue-167-quarkus-scenarios`, rebased on main @ 24e143b.
+Plan: `docs/plans/PLAN-167.md` (5 adversarial review rounds; r5 verdict
+PLAN-SOUND). Review loop: r1 12 findings, r2 8, r3 5, r4 2 + 1 accepted
+nit, r5 closing confirmation with zero addressable findings.
+
+## What landed
+
+- **26 e2e scenarios** in two new groups riding the #153/#157 generalized
+  harness (`E2eScenarioSuiteTest` directory discovery + orphan check +
+  sidecar assertions):
+  - `quarkus-event-bus` (17): ConsumeEvent on the Arc bean-class shapes
+    (top-level, static-nested, multi-level, interface-nested, nested
+    record, second top-level), unscoped auto-add-scope, the @Vetoed
+    recorded residual (pinned as a visible over-approximation), @Observes
+    bean/javax/record/static-nested (N3), Q5 unscoped-observer decline,
+    Q9 lookalike-scope positive, the E18 same-method union, E38/E38d
+    dual-class promotion, E15/E15b/E38e metadata-family separation
+    (POSSIBLE vs UNRESOLVED/ABSTAINED per family), E16/E19 lookalike and
+    cross-framework declines, the shape-gate decline matrix
+    (interface/abstract/enum/inner/local, both mechanisms), the E17e
+    static-token boundary pair, and the K16 inherited-@Observes decline
+    (callee-less absence entry; reddens any attribution, per #172 being
+    open).
+  - `quarkus-scheduler` (9): static raw-index arm over every declared
+    type (incl. JEP 395 statics in inner/local classes and the E24
+    same-interface default/static pair), the Q10 @Schedules container,
+    instance bean-arm shapes (concrete/record/interface-nested/unscoped),
+    the K1 same-class pairwise pin, the K2/K13/E27/E22b decline matrix,
+    the K10 tracked residual (still emits, pinned as-is), Q7/Q8-Quarkus
+    lookalike + cross-framework declines, and the K14 token-boundary
+    pair (scheduler + observer contexts over one fixture).
+- **Four context kinds** wired additively into the harness:
+  `quarkus-consume-event`, `quarkus-observer`, `quarkus-scheduler`,
+  `quarkus-event-bus` (both listener families) — each mirroring
+  `quarkusRestContext` with the corresponding OBSERVED
+  `source_annotations` family. Three files touched; no sidecar schema
+  change, no production code.
+- **Certainty pins**: every `expectedFacts` entry pins certainty
+  (POSSIBLE, or UNRESOLVED + status ABSTAINED on the family-separation
+  legs), caller, callee, status, and evidence kind + mechanism (+ kind /
+  annotationMetadata attributes on the anchor entries) — provenance
+  shape, never snapshots.
+
+## TDD record
+
+- **RED_167** (fdfded2): fixture + sidecar tree only. All 26 new dynamic
+  tests fail loudly at sidecar load (`unknown analysisContext kind`);
+  the 32 pre-existing scenarios stay green (58 run, 26 errors).
+- **GREEN_167** (021b1e3): the four context kinds. `make e2e-test`:
+  58 run, 0 failures, 0 errors — every pin matched the adapter's
+  emission on the first run; no adjudication, no sidecar edits.
+- **REFACTOR_167**: not needed — the support code mirrors an existing
+  pattern verbatim; no restructuring was required under the green tests.
+- **EVIDENCE_167**: gates recorded below.
+
+## Divergences and exclusions
+
+- **E36/K9 excluded by construction**: both FactsTest cells use
+  deliberately non-compilable Java (an `abstract` method in a concrete
+  class) feeding the source scanner only; the e2e harness compiles
+  fixtures, so the shape cannot ride this lane. Coverage stays in the
+  adapter lane (`FrameworkEntrypointFactsTest`).
+- **Pin-strength degradations** (documented in sidecar notes, per plan):
+  `modelRule`/`limitation` and exact fact cardinality are not
+  expressible in the sidecar schema; both stay pinned by the
+  corresponding FactsTest cells in the adapter lane.
+- **@Vetoed** (consume-event-vetoed-residual): NEW empirical
+  characterization, not a green-cell lift — code-verified (zero `Vetoed`
+  matches in `src/main`; the auto-add-scope arm keys on mechanism + Arc
+  shape only) and confirmed empirically at GREEN (emits POSSIBLE, as the
+  recorded residual predicts).
+- **K16 decline**, not restoration: encoded per the issue's behavioral
+  note because #172 was still open at start (verified on 2026-12-05).
+
+## Evidence receipts
+
+- Baseline `make e2e-test` (pre-change, main @ 24e143b): 32 run, green.
+- RED `make e2e-test`: 58 run, 26 errors — all 26 the new unknown-kind
+  failures, zero collateral failures.
+- GREEN `make e2e-test`: 58 run, 0 failures, 0 errors.
+- `make adapter-test`: recorded in the EVIDENCE_167 commit (count must
+  be ≥ the 1293 floor; the 26 new dynamic tests raise the sootup-lane
+  total — the floor is a minimum, `SurefireTestCounter.verifyLines`).
+- `make java-lint`: recorded in the EVIDENCE_167 commit (zero findings).
+- Fixture compile probe: all 26 scenario trees compile under
+  `javac --release 17` (JEP 395 statics, enum/interface static methods,
+  records, stub annotations with the members their arguments reference).
+
+## Residuals (unchanged, tracked elsewhere)
+
+- #172 (inherited-@Observes restoration) — the K16 decline is the pinned
+  state until it lands; the callee-less absence entry reddens either
+  attribution shape of a restoration.
+- #159 items 2–5 (@Vetoed honored, enum-constant-body attribution,
+  single-level co-annotation gates, re-probe triggers) and the K10
+  non-static-member residual — pinned here as visible behavior, tracked
+  there.
