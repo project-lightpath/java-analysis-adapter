@@ -1,0 +1,16 @@
+{
+  "scenarioId": "quarkus-event-bus/observes-declined-shapes",
+  "matrixProvenance": {
+    "caseId": "observes-declined-shapes",
+    "expectedRelationship": "framework_owned",
+    "note": "E25 (bean-annotated interface), K3 (abstract bean), K4 (enum bean), Q3 (demo.Observes lookalike), N4 (@ApplicationScoped method-local class): every Arc-rejected or non-canonical observer shape declines — full absence. The #159 bean-arm kind gate (isArcBeanKindDeclaredType) is what these cells encode."
+  },
+  "analysisContext": { "kind": "quarkus-observer" },
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.ObserverContract#onEvent" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.AbstractObserver#onEvent" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.EnumObserver#onEvent" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.LookalikeObserver#onEvent" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.LocalObserver$1Local#onEvent" }
+  ]
+}
