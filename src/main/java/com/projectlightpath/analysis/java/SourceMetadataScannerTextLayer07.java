@@ -59,8 +59,31 @@ static boolean quotedArgumentIsFirst(String source, int start, int closing) {
     String structuralSource = stripComments(source);
     String maskedStructuralSource = maskStringLiterals(structuralSource);
     Matcher packageMatcher = PACKAGE.matcher(maskedStructuralSource);
-    String packageName = packageMatcher.find()
+    boolean hasPackage = packageMatcher.find();
+    String packageName = hasPackage
         ? packageMatcher.group(1).replaceAll("\\s+", "") : "";
+    // Issue #165: a compact source file (JEP 512, final in JDK 25) has
+    // UNENCLOSED member content — methods and fields at top level, members
+    // of an implicitly declared class named after the file. Detection and
+    // routing are specified in PLAN-165 §2.5 with probe receipts; the
+    // implicit name is derived from the FILE, never from a nested member
+    // type, which closes the wrong-owner attribution path.
+    String implicitName = implicitlyDeclaredClassName(path);
+    if (implicitName != null
+        && context.javaRelease() >= 25
+        && !hasPackage
+        && hasUnenclosedMethodDeclaration(maskedStructuralSource)) {
+      return new SourceFile(
+          path,
+          context.displayPath(path),
+          source,
+          structuralSource,
+          packageName,
+          implicitName,
+          implicitName,
+          0,
+          root.generated());
+    }
     Matcher typeMatcher = TYPE.matcher(maskedStructuralSource);
     if (!typeMatcher.find()) {
       throw new IllegalStateException("Java source has no top-level type: " + path);
@@ -78,6 +101,105 @@ static boolean quotedArgumentIsFirst(String source, int start, int closing) {
         typeMatcher.start(),
         root.generated());
   }
+
+  /**
+   * The implicitly declared class name for a compact source file: the file
+   * base name, when it is a non-empty, non-keyword Java identifier (JEP
+   * 512 naming; a keyword like {@code class.java} is not a valid type name
+   * and keeps the loud failure — javac rejects the file too).
+   */
+  private static String implicitlyDeclaredClassName(Path path) {
+    String fileName = path.getFileName().toString();
+    if (!fileName.endsWith(".java")) {
+      return null;
+    }
+    String base = fileName.substring(0, fileName.length() - ".java".length());
+    if (base.isEmpty() || !isIdentifier(base) || JAVA_KEYWORDS.contains(base)) {
+      return null;
+    }
+    return base;
+  }
+
+  private static boolean isIdentifier(String name) {
+    if (!Character.isJavaIdentifierStart(name.charAt(0))) {
+      return false;
+    }
+    for (int index = 1; index < name.length(); index++) {
+      if (!Character.isJavaIdentifierPart(name.charAt(index))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Java reserved words: not valid type names (JLS 3.8/3.9). */
+  private static final java.util.Set<String> JAVA_KEYWORDS = java.util.Set.of(
+      "abstract", "assert", "boolean", "break", "byte", "case", "catch",
+      "char", "class", "const", "continue", "default", "do", "double",
+      "else", "enum", "extends", "final", "finally", "float", "for",
+      "goto", "if", "implements", "import", "instanceof", "int",
+      "interface", "long", "native", "new", "package", "private",
+      "protected", "public", "return", "short", "static", "strictfp",
+      "super", "switch", "synchronized", "this", "throw", "throws",
+      "transient", "try", "void", "volatile", "while",
+      "true", "false", "null", "record", "sealed", "permits", "var",
+      "yield");
+
+  /**
+   * True when the masked source has a method declaration at top level,
+   * enclosed by no explicit type body — the compact-source-file membership
+   * test (PLAN-165 §2.5, probe-verified over 42 cells): a METHOD-pattern
+   * match over the annotation-argument-masked source (the SAME input
+   * {@code extractMethods} scans) that is body-terminated, not a
+   * control-flow name, whose type token is not a declaration or allocation
+   * keyword, and that sits at brace depth 0 measured at the captured NAME
+   * position (the anchor class includes brace characters, so depth at the
+   * match start would be off by one).
+   */
+  private static boolean hasUnenclosedMethodDeclaration(String maskedStructuralSource) {
+    String declarationMasked = maskAnnotationArguments(maskedStructuralSource);
+    Matcher matcher = METHOD.matcher(declarationMasked);
+    while (matcher.find()) {
+      if (declarationMasked.charAt(matcher.end() - 1) != '{') {
+        continue;
+      }
+      if (isControlFlowKeyword(matcher.group(1))) {
+        continue;
+      }
+      String typeToken = lastWord(
+          declarationMasked.substring(matcher.start(), matcher.start(1)));
+      if (DECLARATION_OR_ALLOCATION_KEYWORDS.contains(typeToken)) {
+        continue;
+      }
+      if (braceDepthAt(declarationMasked, matcher.start(1)) == 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Type-token keywords whose METHOD-pattern matches are declaration
+   * headers or anonymous allocations, not method declarations:
+   * {@code record R(int x) {}}, {@code new Foo() {}}, and their kin
+   * (review r3 finding 2 probes).
+   */
+  private static final java.util.Set<String> DECLARATION_OR_ALLOCATION_KEYWORDS =
+      java.util.Set.of("new", "class", "interface", "record", "enum",
+          "return", "throw");
+
+  /** The last whitespace-delimited word of one segment, if any. */
+  private static String lastWord(String segment) {
+    String trimmed = segment.trim();
+    if (trimmed.isEmpty()) {
+      return "";
+    }
+    String[] parts = trimmed.split("\\s+");
+    Matcher word = LAST_WORD.matcher(parts[parts.length - 1]);
+    return word.find() ? word.group(1) : "";
+  }
+
+  private static final Pattern LAST_WORD = Pattern.compile("(\\w+)$");
 
   /** Masks annotation arguments so method declaration scanning remains bounded. */
 static String maskAnnotationArguments(String source) {

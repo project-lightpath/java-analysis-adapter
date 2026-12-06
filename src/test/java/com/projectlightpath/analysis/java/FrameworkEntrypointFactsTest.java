@@ -1386,9 +1386,21 @@ final class FrameworkEntrypointFactsTest {
 
     SemanticCallFacts facts =
         analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
-    assertTrue(entrypoints(facts, "Compact#main").isEmpty(),
-        "the release-17-clamped index cannot model the implicit class;"
-            + " facts: " + facts.frameworkFacts());
+    // The index compiles with --release min(estate release, runtime
+    // feature): on a 25+ runtime the implicit class is modeled and the
+    // launch-protocol root EMITS; on an older runtime the release-clamped
+    // index cannot model it and silently declines (the pre-existing
+    // release_clamped design). Both sides are pinned — the JVM-independent
+    // invariant is the NO-CRASH (the #164 gap) and the classic sibling.
+    if (Runtime.version().feature() >= 25) {
+      assertEquals(1, entrypoints(facts, "Compact#main").size(),
+          "an unclamped index recognizes the implicit class; facts: "
+              + facts.frameworkFacts());
+    } else {
+      assertTrue(entrypoints(facts, "Compact#main").isEmpty(),
+          "the release-clamped index cannot model the implicit class;"
+              + " facts: " + facts.frameworkFacts());
+    }
     assertEquals(1, entrypoints(facts, "demo.App#main").size(),
         "the classic sibling keeps its fact; facts: " + facts.frameworkFacts());
   }
@@ -1485,8 +1497,11 @@ final class FrameworkEntrypointFactsTest {
   /**
    * J11e: pre-25 routing — a compact-shaped file under release 21 keeps the
    * classic first-TYPE-match behavior (the classic main inside the nested
-   * Helper still emits); under release 25 the same holds and the unenclosed
-   * main stays index-gated (no fact under the clamped default-lane index).
+   * Helper still emits; the unenclosed main is gated off by the release
+   * check, JVM-independently). The release-25 arm of the same fixture is
+   * runtime-JVM-dependent in the default lane (an unclamped 25+ index
+   * would recognize the unenclosed main) and is pinned by the java25 lane
+   * L4 under the pinned Temurin 25 instead.
    */
   @Test
   void j11ePre25RoutingKeepsClassicBehavior() throws IOException {
@@ -1498,16 +1513,13 @@ final class FrameworkEntrypointFactsTest {
         }
         """);
 
-    for (int release : new int[] {21, 25}) {
-      SemanticCallFacts facts =
-          analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), release);
-      assertEquals(1, entrypoints(facts, "Helper#main").size(),
-          "release " + release + ": the nested classic main keeps its fact;"
-              + " facts: " + facts.frameworkFacts());
-      assertTrue(entrypoints(facts, "Shape#main").isEmpty(),
-          "release " + release + ": the unenclosed main is not a root here;"
-              + " facts: " + facts.frameworkFacts());
-    }
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 21);
+    assertEquals(1, entrypoints(facts, "Helper#main").size(),
+        "the nested classic main keeps its fact; facts: " + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "Shape#main").isEmpty(),
+        "release 21 keeps the classic protocol for the unenclosed main;"
+            + " facts: " + facts.frameworkFacts());
   }
 
   // ------------------------------------------------------------------

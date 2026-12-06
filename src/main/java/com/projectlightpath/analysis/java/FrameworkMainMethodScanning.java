@@ -8,6 +8,11 @@ import java.util.regex.Pattern;
  * Issue #84: classic-protocol main-method entrypoint extraction, marking
  * Quarkus runner usage. Extracted from FrameworkEntrypointScanning in #94
  * (PMD GodClass placement change — behavior identical).
+ *
+ * <p>Issue #165 adds the JEP 512 launch-protocol arm: under
+ * {@code javaRelease >= 25}, non-classic main shapes (instance, no-arg,
+ * non-public) are recognized from the javac index via
+ * {@link JavacLaunchProtocol}.
  */
 final class FrameworkMainMethodScanning {
   private FrameworkMainMethodScanning() {}
@@ -24,31 +29,75 @@ final class FrameworkMainMethodScanning {
   private static final Pattern C_STYLE_STRING_ARRAY = Pattern.compile(
       "^(?:(?:final|@[\\w.]+)\\s+)*(?:java\\.lang\\.)?String\\s+\\w+\\s*\\[\\]\\s*$");
 
-  /** Extracts classic-protocol main methods, marking Quarkus runner usage. */
+  /** Extracts classic-protocol and JEP 512 launch-protocol main methods. */
   static List<SourceMetadataScannerState.FrameworkEntrypointMethod> mainMethods(
       SourceMetadataScanner scanner) {
     List<SourceMetadataScannerState.FrameworkEntrypointMethod> result = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (SourceMetadataScannerState.MethodInfo method
           : SourceMetadataScanner.methods(file)) {
-        if (!isClassicMain(scanner, file, method)) {
+        // Shared precondition (the classic arm's own first gate): only
+        // textual main candidates reach either arm. Without the name gate
+        // the launch arm would correlate a non-main method against the
+        // class's real main and mis-attribute the fact (review r1 BLOCKER).
+        if (!method.name().equals("main") || !method.returnType().equals("void")) {
           continue;
         }
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
-        boolean quarkusRunner = usesQuarkusRunner(scanner, file, method);
-        result.add(new SourceMetadataScannerState.FrameworkEntrypointMethod(
-            file,
-            method,
-            declaringType,
-            "main",
-            quarkusRunner ? "quarkus" : "plain",
-            quarkusRunner
-                ? List.of("public static void main(String[])", "Quarkus.run(")
-                : List.of("public static void main(String[])")));
+        if (isClassicMain(scanner, file, method)) {
+          boolean quarkusRunner = usesQuarkusRunner(scanner, file, method);
+          result.add(new SourceMetadataScannerState.FrameworkEntrypointMethod(
+              file,
+              method,
+              declaringType,
+              "main",
+              quarkusRunner ? "quarkus" : "plain",
+              quarkusRunner
+                  ? List.of("public static void main(String[])", "Quarkus.run(")
+                  : List.of("public static void main(String[])")));
+          continue;
+        }
+        SourceMetadataScannerState.FrameworkEntrypointMethod launchProtocol =
+            launchProtocolMain(scanner, file, method, declaringType);
+        if (launchProtocol != null) {
+          result.add(launchProtocol);
+        }
       }
     }
     return List.copyOf(result);
+  }
+
+  /**
+   * Issue #165: the JEP 512 launch-protocol arm, gated on the estate's
+   * {@code javaRelease >= 25} so pre-25 estates keep the classic protocol.
+   * Shape truth is the javac index's canonical member shape
+   * ({@link JavacLaunchProtocol}), never a textual protocol regex; the arm
+   * only fires for shapes the classic arm rejected, so a classic main keeps
+   * its single classic fact.
+   */
+  private static SourceMetadataScannerState.FrameworkEntrypointMethod launchProtocolMain(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method,
+      String declaringType) {
+    if (scanner.context.javaRelease() < 25) {
+      return null;
+    }
+    JavacSourceSymbolIndex.MemberInfo member =
+        JavacLaunchProtocol.launchableMain(scanner, method, declaringType).orElse(null);
+    if (member == null) {
+      return null;
+    }
+    boolean quarkusRunner = usesQuarkusRunner(scanner, file, method);
+    String spelling = JavacLaunchProtocol.shapeSpelling(member);
+    return new SourceMetadataScannerState.FrameworkEntrypointMethod(
+        file,
+        method,
+        declaringType,
+        "main",
+        quarkusRunner ? "jep512-quarkus" : "jep512",
+        quarkusRunner ? List.of(spelling, "Quarkus.run(") : List.of(spelling));
   }
 
   /** Classic JVM launch protocol: public static void main(String[]-shaped). */

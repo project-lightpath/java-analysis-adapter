@@ -130,16 +130,29 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
     List<SemanticCallFacts.Fact> facts = new ArrayList<>();
     for (SourceMetadataScannerState.FrameworkEntrypointMethod main
         : scanner.mainMethods()) {
-      boolean quarkusRunner = main.mechanism().equals("quarkus");
+      // Issue #165: mechanism values are "plain"/"quarkus" (the classic
+      // protocol) and "jep512"/"jep512-quarkus" (the JEP 512 launch
+      // protocol). The runner spelling is orthogonal to the protocol.
+      boolean quarkusRunner = main.mechanism().equals("quarkus")
+          || main.mechanism().equals("jep512-quarkus");
+      boolean launchProtocol = main.mechanism().startsWith("jep512");
       facts.add(entrypointFact(context, new EntrypointEmission(
           main,
           true,
-          quarkusRunner ? "quarkus-main-runner" : "jvm-main-entrypoint",
+          quarkusRunner ? "quarkus-main-runner"
+              : launchProtocol ? "jvm-launch-protocol-entrypoint" : "jvm-main-entrypoint",
           quarkusRunner ? "Quarkus application launcher" : "external JVM launcher",
           quarkusRunner ? "quarkus_runner_usage" : "main_declaration",
           null,
-          "A declared main method does not prove the deployed launcher;"
-              + " the runtime entry class selection is not captured.")));
+          quarkusRunner
+              ? "A declared main method does not prove the deployed launcher;"
+                  + " the runtime entry class selection is not captured."
+              : launchProtocol
+                  ? "A declared launch-protocol main does not prove the deployed"
+                      + " launcher; the entry class selection and the instance-main"
+                      + " constructor requirement are not captured."
+                  : "A declared main method does not prove the deployed launcher;"
+                      + " the runtime entry class selection is not captured.")));
     }
     return facts;
   }

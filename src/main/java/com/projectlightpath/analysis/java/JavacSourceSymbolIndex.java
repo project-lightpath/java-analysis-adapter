@@ -891,6 +891,10 @@ final class JavacSourceSymbolIndex {
           // getMethod/getConstructor return public members only, so the
           // reflection-target ladder (issue #25) needs the visibility.
           element.getModifiers().contains(javax.lang.model.element.Modifier.PUBLIC),
+          // Issue #165: the JEP 512 launch protocol distinguishes static
+          // from instance mains in its evidence spelling (TypeShape's
+          // staticType is the type-level precedent).
+          element.getModifiers().contains(javax.lang.model.element.Modifier.STATIC),
           memberPosition(element, unit),
           // Issue #87: the JLS access level of the member for the
           // provider-eligibility constructor test.
@@ -1223,6 +1227,7 @@ final class JavacSourceSymbolIndex {
       List<List<AnnotationInfo>> parameterAnnotations,
       boolean errorType,
       boolean publicMember,
+      boolean staticMember,
       MemberPosition position,
       String access) {
 
