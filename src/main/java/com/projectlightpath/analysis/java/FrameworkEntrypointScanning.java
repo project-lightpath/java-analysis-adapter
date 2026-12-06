@@ -168,7 +168,10 @@ final class FrameworkEntrypointScanning {
     // Quarkus SchedulerProcessor schedules @Scheduled methods on beans
     // (auto-add-scope arm) and on top-level/static-nested declared types
     // (the raw-index static arm; non-static member classes are Arc-rejected
-    // and never scheduled) — so the Quarkus gate is the union.
+    // and never scheduled — though the adapter still over-emits the
+    // non-static member class + bean-defining-annotation shape through the
+    // bean arm, a #159 tracked residual pinned by K10) — so the Quarkus
+    // gate is the union.
     Gate gate = framework == AnalysisContext.Framework.SPRING_BOOT
         ? Gate.BEAN : Gate.BEAN_OR_DECLARED_STATIC;
     return entrypointMethods(scanner, framework, annotations, false,
@@ -304,10 +307,11 @@ final class FrameworkEntrypointScanning {
 
   /**
    * Declared concrete type (see {@link #isConcreteType}). The local-type
-   * filter is deliberately deferred: every downstream arm
-   * (springComponent, cdiBeanDeclared) re-filters local types itself, and
-   * the registeredBeanTypes arm cannot collide with a local class's
-   * rendered name.
+   * filter is deliberately deferred: the one downstream arm that consults
+   * this (the Spring stereotype arm, {@code springComponent}) re-filters
+   * local types itself, and the registeredBeanTypes arm cannot collide
+   * with a local class's rendered name. (The Quarkus arm uses
+   * {@link #isArcBeanKindDeclaredType} since #159.)
    */
   private static boolean isConcreteDeclaredType(
       SourceMetadataScanner scanner,
@@ -406,9 +410,39 @@ final class FrameworkEntrypointScanning {
           || (isConcreteDeclaredType(scanner, file, declaringType)
               && scanner.springComponent(file, declaringType));
     }
+    // Issue #159 residual item 1: the CDI arm additionally requires the
+    // Arc bean-candidate KIND (class/record, not abstract, not enum) —
+    // see isArcBeanKindDeclaredType. The Spring stereotype arm is
+    // deliberately NOT kind-gated beyond interfaces (abstract @Component
+    // superclass methods can be real roots via concrete subclass beans;
+    // recorded in RESOLUTION-159).
     return quarkusAutoAddScopeTypes.contains(declaringType)
-        || (isConcreteDeclaredType(scanner, file, declaringType)
+        || (isArcBeanKindDeclaredType(scanner, file, declaringType)
             && cdiBeanDeclared(scanner, file, declaringType));
+  }
+
+  /**
+   * Declared type in Arc bean-candidate kind (issue #159, residual item 1):
+   * a class or record — never an interface or enum — and not abstract.
+   * Arc skips abstract classes and enums as bean-class candidates before
+   * bean-defining-annotation discovery ({@code BeanDeployment.findBeans},
+   * arc-processor 3.40.1, javap-verified), and Quarkus SchedulerProcessor
+   * fails the build for non-static {@code @Scheduled} methods on abstract
+   * classes and interfaces — so the CDI bean arm must not promote those
+   * shapes. Local-type and static-member-evidence filtering stay with the
+   * callers ({@code cdiBeanDeclared} declines local classes; the
+   * non-static member-class shape is a tracked #159 residual, deliberately
+   * unfixed here).
+   */
+  private static boolean isArcBeanKindDeclaredType(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String declaringType) {
+    return scanner.typeDeclaration(file, declaringType)
+        .filter(type -> "class".equals(type.kind()) || "record".equals(type.kind()))
+        .filter(type -> !SourceMetadataScanner.hasModifier(
+            scanner.typeAnnotationBlock(file, type.start()), "abstract"))
+        .isPresent();
   }
 
   /**
