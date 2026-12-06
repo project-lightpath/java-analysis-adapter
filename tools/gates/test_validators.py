@@ -1481,5 +1481,326 @@ class CoverageLaneWiringTest(unittest.TestCase):
         self.assertIn("make adapter-coverage", workflow)
 
 
+class SurefireLaneCheckTest(unittest.TestCase):
+    """Boundary matrix for the surefire lane zero-test guard (issue #164).
+
+    The guard's core operations are glob filtering (TEST-*.xml only) and
+    count SUMMATION across files; the matrix covers each operation alone and
+    their pairwise interaction, plus the attribute boundaries (missing,
+    empty, non-numeric) the repo's own CoverageFloorTest analogs cover.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.lane = load_module(
+            "check_surefire_lane", str(GATES / "check_surefire_lane.py"))
+
+    @staticmethod
+    def report(counts: str, name: str = "com.example.LaneTest") -> str:
+        return (
+            f'<?xml version="1.0" encoding="UTF-8"?>'
+            f'<testsuite name="{name}" tests="{counts}" failures="0" '
+            f'errors="0" skipped="0" timestamp="2026-12-05T00:00:00Z">'
+            f"<testcase name=\"ok()\" classname=\"{name}\"/>"
+            f"</testsuite>"
+        )
+
+    def run_lane(self, directory: Path | None, expected: int = 3) -> int:
+        argv = [
+            "check_surefire_lane.py",
+            "--reports", str(directory),
+            "--expected-tests", str(expected),
+        ]
+        with patch.object(sys, "argv", argv):
+            return self.lane.main()
+
+    def test_happy_path_single_file_passes(self):
+        # Cell 1: one report, 3/0/0/0.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "TEST-com.example.LaneTest.xml").write_text(
+                self.report("3"), encoding="utf-8")
+            self.assertEqual(0, self.run_lane(directory))
+
+    def test_absent_report_directory_fails(self):
+        # Cell 2: the silently-skipped-execution case.
+        with tempfile.TemporaryDirectory() as name:
+            self.assertEqual(
+                1, self.run_lane(Path(name) / "absent-reports"))
+
+    def test_directory_without_reports_fails(self):
+        # Cell 3: present but empty.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            directory.mkdir(exist_ok=True)
+            self.assertEqual(1, self.run_lane(directory))
+
+    def test_failures_fail(self):
+        # Cell 4.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "TEST-com.example.LaneTest.xml").write_text(
+                self.report("3").replace('failures="0"', 'failures="1"'),
+                encoding="utf-8")
+            self.assertEqual(1, self.run_lane(directory))
+
+    def test_errors_fail(self):
+        # Cell 5.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "TEST-com.example.LaneTest.xml").write_text(
+                self.report("3").replace('errors="0"', 'errors="1"'),
+                encoding="utf-8")
+            self.assertEqual(1, self.run_lane(directory))
+
+    def test_skipped_fails(self):
+        # Cell 6: a skipped test is a silent lane reduction.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "TEST-com.example.LaneTest.xml").write_text(
+                self.report("3").replace('skipped="0"', 'skipped="1"'),
+                encoding="utf-8")
+            self.assertEqual(1, self.run_lane(directory))
+
+    def test_undercount_fails(self):
+        # Cell 7: a dropped @Test.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "TEST-com.example.LaneTest.xml").write_text(
+                self.report("2"), encoding="utf-8")
+            self.assertEqual(1, self.run_lane(directory))
+
+    def test_overcount_fails(self):
+        # Cell 8: an un-bumped Makefile constant.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "TEST-com.example.LaneTest.xml").write_text(
+                self.report("4"), encoding="utf-8")
+            self.assertEqual(1, self.run_lane(directory))
+
+    def test_malformed_xml_fails(self):
+        # Cell 9.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "TEST-com.example.LaneTest.xml").write_text(
+                "<testsuite unclosed", encoding="utf-8")
+            self.assertEqual(1, self.run_lane(directory))
+
+    def test_multiple_files_summing_passes(self):
+        # Cell 10: summation is the core operation; single-file cells alone
+        # do not cover it.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "TEST-com.example.FirstTest.xml").write_text(
+                self.report("1", "com.example.FirstTest"), encoding="utf-8")
+            (directory / "TEST-com.example.SecondTest.xml").write_text(
+                self.report("2", "com.example.SecondTest"), encoding="utf-8")
+            self.assertEqual(0, self.run_lane(directory))
+
+    def test_failure_in_second_file_fails(self):
+        # Cell 11: pairwise summation x failure location.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "TEST-com.example.FirstTest.xml").write_text(
+                self.report("1", "com.example.FirstTest"), encoding="utf-8")
+            (directory / "TEST-com.example.SecondTest.xml").write_text(
+                self.report("2", "com.example.SecondTest").replace(
+                    'failures="0"', 'failures="1"'),
+                encoding="utf-8")
+            self.assertEqual(1, self.run_lane(directory))
+
+    def test_non_numeric_count_attribute_fails(self):
+        # Cell 12a.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "TEST-com.example.LaneTest.xml").write_text(
+                self.report("abc"), encoding="utf-8")
+            self.assertEqual(1, self.run_lane(directory))
+
+    def test_missing_count_attribute_fails(self):
+        # Cell 12b.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "TEST-com.example.LaneTest.xml").write_text(
+                self.report("3").replace(' tests="3"', ""), encoding="utf-8")
+            self.assertEqual(1, self.run_lane(directory))
+
+    def test_empty_count_attribute_fails(self):
+        # Cell 12c.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "TEST-com.example.LaneTest.xml").write_text(
+                self.report(""), encoding="utf-8")
+            self.assertEqual(1, self.run_lane(directory))
+
+    def test_non_report_file_is_ignored(self):
+        # Cell 13: surefire bookkeeping files must not crash the guard.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "TEST-com.example.LaneTest.xml").write_text(
+                self.report("3"), encoding="utf-8")
+            (directory / "junit-platform-events.log").write_text(
+                "not a report", encoding="utf-8")
+            self.assertEqual(0, self.run_lane(directory))
+
+    def test_decoy_file_alongside_summing_reports_passes(self):
+        # Cell 14: pairwise glob filtering x summation, plus the glob's own
+        # boundary — a file named exactly TEST-.xml (empty stem) is ignored.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "TEST-com.example.FirstTest.xml").write_text(
+                self.report("1", "com.example.FirstTest"), encoding="utf-8")
+            (directory / "TEST-com.example.SecondTest.xml").write_text(
+                self.report("2", "com.example.SecondTest"), encoding="utf-8")
+            (directory / "TEST-.xml").write_text(
+                "<testsuite tests='999'/>", encoding="utf-8")
+            (directory / "junit-platform-events.log").write_text(
+                "not a report", encoding="utf-8")
+            self.assertEqual(0, self.run_lane(directory))
+
+    def test_negative_expected_tests_fails(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "TEST-com.example.LaneTest.xml").write_text(
+                self.report("0"), encoding="utf-8")
+            self.assertEqual(1, self.run_lane(directory, expected=-1))
+
+
+class Java25LaneWiringTest(unittest.TestCase):
+    """The JDK 25 lane must stay wired: pin, recipe, pom, CI (#164).
+
+    Textual-anchor regressions in the Jdk17LintPinConsistencyTest /
+    CoverageLaneWiringTest style, including the @Test-count sync rule (the
+    Makefile's --expected-tests must equal the number of @Test methods in
+    Java25EndToEndTest) so the exact-count guard can never silently rot.
+    """
+
+    REPOSITORY_ROOT = ROOT.parent.parent
+
+    @staticmethod
+    def recipe(makefile: str, target: str) -> str:
+        recipes: dict[str, list[str]] = {}
+        current = None
+        for line in makefile.splitlines():
+            if (
+                line
+                and not line.startswith(("\t", " "))
+                and ":" in line
+                and "=" not in line.split(":", 1)[0]
+            ):
+                current = line.split(":", 1)[0].strip()
+            elif line.startswith("\t") and current:
+                recipes.setdefault(current, []).append(line)
+        return "\n".join(recipes.get(target, []))
+
+    def test_java25_recipe_is_fully_wired_in_order(self):
+        makefile = (self.REPOSITORY_ROOT / "Makefile").read_text(encoding="utf-8")
+        phony = makefile.split(".PHONY:", 1)[1].splitlines()[0]
+        self.assertIn("java25-e2e", phony.split(), "java25-e2e must be .PHONY")
+        body = self.recipe(makefile, "java25-e2e")
+        anchors = [
+            "rm -rf target/surefire-reports-java25",  # freshness: guard cannot
+                                                      # pass on a stale run
+            'JDK_HOME="$$(bash spike/scripts/bootstrap-jdk25.sh --verify-home '
+            '"$${JDK25_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk25.sh)}")"',
+            'export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH"',
+            "-B -ntp test -f pom.xml -Djava25.skip=false",
+            "-Dtest=Java25EndToEndTest",
+            "tools/gates/check_surefire_lane.py",
+        ]
+        positions = []
+        for anchor in anchors:
+            self.assertIn(anchor, body, f"java25-e2e recipe lost wiring: {anchor}")
+            positions.append(body.index(anchor))
+        self.assertEqual(
+            positions, sorted(positions),
+            "java25-e2e recipe wiring is out of order: clean reports -> "
+            "verify JDK 25 -> export -> maven lane -> zero-test guard")
+        # The lane must never mask an empty run (AGENTS: incomplete scans
+        # must be visible).
+        self.assertNotIn(
+            "failIfNoSpecifiedTests=false", body,
+            "the java25 lane must fail loudly when -Dtest matches nothing")
+
+    def test_expected_tests_matches_test_method_count(self):
+        # The sync rule, encoded as a test: adding a @Test to
+        # Java25EndToEndTest requires bumping --expected-tests in the same
+        # change (and never weakening the guard to a >= bound).
+        makefile = (self.REPOSITORY_ROOT / "Makefile").read_text(encoding="utf-8")
+        body = self.recipe(makefile, "java25-e2e")
+        match = re.search(r"--expected-tests (\d+)", body)
+        self.assertIsNotNone(match, "java25-e2e must pass --expected-tests")
+        test_class = (
+            self.REPOSITORY_ROOT / "src" / "test" / "java"
+            / "com" / "projectlightpath" / "analysis" / "java"
+            / "Java25EndToEndTest.java").read_text(encoding="utf-8")
+        test_count = len(re.findall(r"^\s*@Test\b", test_class, re.MULTILINE))
+        self.assertEqual(
+            int(match.group(1)), test_count,
+            "java25-e2e --expected-tests must equal the @Test count of "
+            "Java25EndToEndTest (bump both in the same change)")
+
+    def test_pom_excludes_and_skips_the_lane_by_default(self):
+        pom = (self.REPOSITORY_ROOT / "pom.xml").read_text(encoding="utf-8")
+        self.assertIn(
+            "<excludedGroups>large-archive,sootup,java25</excludedGroups>",
+            pom, "default-test must exclude the java25 group (count isolation)")
+        self.assertRegex(
+            pom, r"<java25\.skip>true</java25\.skip>",
+            "the java25.skip property must default to skipping the lane")
+        java25_execution = re.search(
+            r"<id>java25-test</id>.*?</execution>", pom, re.DOTALL)
+        self.assertIsNotNone(java25_execution, "pom must define java25-test")
+        execution = java25_execution.group(0)
+        for anchor in (
+            "<groups>java25</groups>",
+            "<skip>${java25.skip}</skip>",
+            "-Xmx4g -Djunit.jupiter.execution.parallel.config.fixed.parallelism=1",
+            "surefire-reports-java25",
+        ):
+            self.assertIn(
+                anchor, execution, f"java25-test execution lost wiring: {anchor}")
+
+    def test_bootstrap_pins_are_consistent_and_jdk17_pin_untouched(self):
+        # Hard constraint #1: the 25 lane is a behavior lane; the lint
+        # measurement pin stays Temurin 17.0.21.1.
+        script25 = (
+            self.REPOSITORY_ROOT / "spike" / "scripts"
+            / "bootstrap-jdk25.sh").read_text(encoding="utf-8")
+        self.assertRegex(
+            script25, r'JDK25_JAVA_VERSION="25\.0\.5\.1"')
+        self.assertRegex(script25, r'JDK25_BUILD="2"')
+        script17 = (
+            self.REPOSITORY_ROOT / "spike" / "scripts"
+            / "bootstrap-jdk17.sh").read_text(encoding="utf-8")
+        self.assertRegex(
+            script17, r'JDK17_JAVA_VERSION="17\.0\.21\.1"',
+            "the java-lint measurement pin must stay Temurin 17.0.21.1")
+
+    def test_ci_has_a_java25_lane_job_with_no_measurement_steps(self):
+        workflow_path = self.REPOSITORY_ROOT / ".github" / "workflows" / "ci.yml"
+        workflow = workflow_path.read_text(encoding="utf-8")
+        self.assertIn("java25-e2e:", workflow)
+        self.assertIn("make java25-e2e", workflow)
+        # The job block only (from the job key to the next job key or EOF).
+        job = re.search(
+            r"^  java25-e2e:.*?(?=^  \w[\w-]*:|\Z)",
+            workflow, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(job, "ci.yml must define the java25-e2e job")
+        block = job.group(0)
+        self.assertIn("persist-credentials: false", block)
+        self.assertIn("if: always()", block)
+        self.assertIn("target/surefire-reports-java25", block)
+        # Never a measurement lane: no step of the job may run PMD or the
+        # lint lane (the job carries no comment text mentioning either).
+        run_uses = re.findall(r"(?:run|uses):\s*(.+)", block)
+        for command in run_uses:
+            self.assertNotRegex(
+                command, r"pmd", "the 25 lane is never a measurement lane")
+            self.assertNotIn(
+                "java-lint", command,
+                "the 25 lane must not run the lint (measurement) lane")
+
+
 if __name__ == "__main__":
     unittest.main()

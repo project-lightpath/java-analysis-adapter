@@ -19,6 +19,10 @@
     <pmd.version>7.17.0</pmd.version>
     <!-- Empty by default; coverage runs inject -javaagent here. -->
     <jacoco.agent></jacoco.agent>
+    <!-- Issue #164: the java25-test surefire execution is skipped in every
+         plain mvn test run; only make java25-e2e passes -Djava25.skip=false
+         (under the digest-pinned Temurin 25). -->
+    <java25.skip>true</java25.skip>
   </properties>
 
   <dependencies>
@@ -85,7 +89,7 @@
           <execution>
             <id>default-test</id>
             <configuration>
-              <excludedGroups>large-archive,sootup</excludedGroups>
+              <excludedGroups>large-archive,sootup,java25</excludedGroups>
             </configuration>
           </execution>
           <execution>
@@ -111,6 +115,29 @@
                    the 16 GB CI runner; reduced parallelism, own reports. -->
               <argLine>-Xmx6g -Djunit.jupiter.execution.parallel.config.fixed.parallelism=2</argLine>
               <reportsDirectory>${project.build.directory}/surefire-reports-sootup</reportsDirectory>
+            </configuration>
+          </execution>
+          <!-- Issue #164: JDK 25 behavior lane. Skipped in every plain mvn
+               test run (the java25.skip property defaults true); armed only
+               by make java25-e2e under the digest-pinned Temurin 25, because
+               the lane's fixtures need a 25 javac (release 25 compilation)
+               and cannot run under the JDK the default lanes use. 4 GB = 2x
+               the probe bracket's upper bound (2g single-trial pass, 1g
+               OOM), the sootup lane's sizing convention; serial because the
+               first test builds a SootUp scene. NOTE: ${jacoco.agent} is
+               deliberately omitted (sootup-test precedent); including this
+               lane in adapter-coverage later requires adding the agent here
+               in the same change. -->
+          <execution>
+            <id>java25-test</id>
+            <goals>
+              <goal>test</goal>
+            </goals>
+            <configuration>
+              <groups>java25</groups>
+              <skip>${java25.skip}</skip>
+              <argLine>-Xmx4g -Djunit.jupiter.execution.parallel.config.fixed.parallelism=1</argLine>
+              <reportsDirectory>${project.build.directory}/surefire-reports-java25</reportsDirectory>
             </configuration>
           </execution>
         </executions>
