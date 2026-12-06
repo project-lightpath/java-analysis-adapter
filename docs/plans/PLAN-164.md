@@ -82,8 +82,13 @@ measurement lane; `make java-lint` stays on 17.0.21.1.
 
 ### 2. Test class `src/test/java/.../Java25EndToEndTest.java`, `@Tag("java25")`
 
-Fixtures in `src/test/resources/e2e/java25/<fixture>/` (mirrors the
-`e2e/service-loader` extracted-directory pattern):
+Fixtures in `src/test/resources/java25-e2e/<fixture>/` (the copy mechanics
+mirror the `e2e/service-loader` extracted-directory pattern, but under a
+lane-owned root — DEVIATION from the original `e2e/java25` layout, forced by
+a contract the rebase surfaced: #153's `E2eScenarioSuiteTest` discovers every
+`/e2e/<group>/<scenario>/` directory as a scenario requiring an
+`expected-facts.json` sidecar and runs it in the default (JDK 17) lane, where
+`--release 25` fixtures cannot compile):
 
 - `run-and-analyze/src/main/java/demo/App.java` — classic static main calling
   `Helper.ping()`.

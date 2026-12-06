@@ -183,7 +183,12 @@ class Java25EndToEndTest {
   }
 
   private Path copyFixture(String fixture) throws IOException {
-    URL resource = getClass().getResource("/e2e/java25/" + fixture);
+    // Lane-owned resource root (/java25-e2e), deliberately NOT under /e2e/:
+    // E2eScenarioSuiteTest (#153) discovers every /e2e/<group>/<scenario>/
+    // directory as a scenario requiring an expected-facts.json sidecar and
+    // runs under the default (JDK 17) lane, where --release 25 fixtures
+    // cannot compile.
+    URL resource = getClass().getResource("/java25-e2e/" + fixture);
     assertFalse(resource == null, "missing java25 e2e fixture: " + fixture);
     assertEquals("file", resource.getProtocol(),
         "java25 e2e fixtures must be extracted classpath directories: " + resource);

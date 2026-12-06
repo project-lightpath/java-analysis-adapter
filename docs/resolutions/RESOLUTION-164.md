@@ -33,6 +33,14 @@ sound at round 5).
   order, `--expected-tests` == `@Test` count of `Java25EndToEndTest` (the
   sync rule encoded as a test), pom exclusion/skip wiring, both bootstrap
   pins, CI job shape with no measurement steps).
+- Rebase deviation (recorded after main's #153 landed mid-flight): the
+  fixtures moved from `src/test/resources/e2e/java25/` to the lane-owned
+  `src/test/resources/java25-e2e/` root — `E2eScenarioSuiteTest` (#153)
+  discovers every `/e2e/<group>/<scenario>/` directory as a scenario
+  requiring an `expected-facts.json` sidecar and runs it in the default
+  (JDK 17) lane, where `--release 25` fixtures cannot compile. The
+  `GATES = ROOT` alias in `test_validators.py` (removed by #163, used by
+  this lane's validator modules) was restored in the same rebase.
 - Additive CI job `java25-e2e` in `.github/workflows/ci.yml` (pattern:
   `adapter-coverage`; `persist-credentials: false`, setup-java 17 for the
   maven cache only, `make java25-e2e`, `if: always()` artifact upload with
@@ -46,8 +54,9 @@ sound at round 5).
 2. `JavacResolverAccuracyTest` does not run under 25 and gains no 25
    baseline: the lane asserts no resolver behavior (the RED commit message
    records this disposition for reviewers).
-3. No `adapter-test` execution-count reduction: 1135 before and after
-   (`default=1012 large=1 sootup=122 total=1135`, 2026-12-05 gate run).
+3. No `adapter-test` execution-count reduction: 1135 at branch cut
+   (`default=1012 large=1 sootup=122`), 1280 against the merged baseline
+   1276 after the rebase — no reduction at either point.
 4. No emission changes: `Java25EndToEndTest` asserts only probe-verified
    current behavior; instance-main and compact-file recognition is #165.
 
@@ -62,16 +71,24 @@ sound at round 5).
   The lane asserts launchability only, with no negative assertion, so #165
   is free to add recognition without editing this lane.
 
-## Evidence (all runs 2026-12-05, this worktree, Darwin arm64)
+## Evidence (rebased onto main 3153742, #163 merge; runs 2026-12-05/06)
 
+- `make adapter-test`: `surefire tests: default=1125 large=1 sootup=154
+  total=1280 (recorded baseline 1276)` — no reduction against the merged
+  baseline (the branch base predated #163; the pre-rebase run measured 1135
+  against the then-current main). One earlier full run failed in
+  `SourceArchiveAdapterTest.assertNoNewLingeringExtractionRoots` — a
+  cross-class temp-dir race (a foreign `flpath-42-sources-<hash>` root
+  outliving the 2 s retry under full-suite parallel load); the class is
+  3/3 green in isolation and the failure is unrelated to this branch (no
+  extraction code touched).
 - `make java25-e2e`: 3/3 in the `java25-test` execution, 0 tests in the
   three unarmed executions, BUILD SUCCESS,
   `check_surefire_lane: OK: tests=3 failures=0 errors=0 skipped=0`.
-- `make adapter-test`: `surefire tests: default=1012 large=1 sootup=122
-  total=1135 (recorded baseline 1135)` — count unchanged.
-- `make validator-test`: fully green (including the 15-cell guard matrix
-  and the wiring regressions).
-- `make java-lint`: zero findings (see EVIDENCE_164_01 commit).
+- `make validator-test`: 107/107 green (the 18-method guard matrix plus
+  `Java25LaneWiringTest`, composed with main's #163 validator additions).
+- `make java-lint`: zero findings (measurement lane still pinned to
+  Temurin 17.0.21.1).
 - Preflight probes (bootstrap end-to-end, `--verify-home` accept/reject
   cells, launchability of all three fixture shapes, CHA-under-25 emission,
   heap bracket 1g OOM / 2g pass → 4g pin, no-flag surefire shape) are
