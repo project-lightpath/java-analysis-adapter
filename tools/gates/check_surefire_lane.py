@@ -71,15 +71,13 @@ def parse_counts(report: Path) -> dict[str, int]:
 
 
 def check_lane(report: Path, expected_tests: int) -> dict[str, int]:
-    if expected_tests < 0:
-        raise SurefireLaneError(f"--expected-tests must be non-negative: {expected_tests}")
-    if expected_tests == 0:
+    if expected_tests < 1:
         # A zero-test lane is never a legitimate pass: without this guard the
         # CLI contract would let `--expected-tests 0` claim success on an
         # empty (but well-formed) report.
         raise SurefireLaneError(
-            "--expected-tests must be at least 1: a zero-test lane is a "
-            "silently skipped lane, not a green one"
+            f"--expected-tests must be at least 1 (got {expected_tests}): "
+            "a zero-test lane is a silently skipped lane, not a green one"
         )
     totals = parse_counts(report)
     if totals["failures"] or totals["errors"]:
