@@ -48,13 +48,18 @@ nit, r5 closing confirmation with zero addressable findings.
 
 - **RED_167** (fdfded2): fixture + sidecar tree only. All 26 new dynamic
   tests fail loudly at sidecar load (`unknown analysisContext kind`);
-  the 32 pre-existing scenarios stay green (58 run, 26 errors).
+  the 32 pre-existing scenarios stay green (58 run, 26 errors, zero
+  collateral — the focused e2e red receipt; the full `adapter-test` gate
+  is not applicable at RED by construction, the same convention as
+  RED_159/RED_94Q: the commit intentionally contains failing tests).
 - **GREEN_167** (021b1e3): the four context kinds. `make e2e-test`:
   58 run, 0 failures, 0 errors — every pin matched the adapter's
   emission on the first run; no adjudication, no sidecar edits.
 - **REFACTOR_167**: not needed — the support code mirrors an existing
   pattern verbatim; no restructuring was required under the green tests.
-- **EVIDENCE_167**: gates recorded below.
+- **EVIDENCE_167** (eee63b1): full gates on the GREEN-state tree —
+  `make adapter-test` total 1319 ≥ 1293 floor, `make java-lint` PASS —
+  plus the resolution record (this file).
 
 ## Divergences and exclusions
 
@@ -64,8 +69,10 @@ nit, r5 closing confirmation with zero addressable findings.
   fixtures, so the shape cannot ride this lane. Coverage stays in the
   adapter lane (`FrameworkEntrypointFactsTest`).
 - **Pin-strength degradations** (documented in sidecar notes, per plan):
-  `modelRule`/`limitation` and exact fact cardinality are not
-  expressible in the sidecar schema; both stay pinned by the
+  `modelRule`/`limitation`, the `registrationMetadataObserved=false`
+  evidence attribute (emitted on every entrypoint fact but not pinned in
+  the new sidecars), and exact fact cardinality are not expressible or
+  not pinned in the sidecar schema; all stay pinned by the
   corresponding FactsTest cells in the adapter lane.
 - **@Vetoed** (consume-event-vetoed-residual): NEW empirical
   characterization, not a green-cell lift — code-verified (zero `Vetoed`

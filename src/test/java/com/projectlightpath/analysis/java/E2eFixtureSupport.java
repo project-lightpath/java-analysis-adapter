@@ -290,8 +290,11 @@ final class E2eFixtureSupport {
    * context plus the observed consume-event source-annotation family —
    * the state a real Quarkus deployment hands off when
    * {@code io.quarkus.vertx.ConsumeEvent} sources are part of the
-   * analyzed set. Mirrors {@link #quarkusRestContext}; the family
-   * separation scenarios pair this with {@link #quarkusObserverContext}.
+   * analyzed set. Mirrors {@link #quarkusRestContext}'s
+   * source-annotations declaration (the NOT_CAPTURED registration-family
+   * pattern is deliberately not carried over: an undeclared family id
+   * reads as not observed). The family-separation scenarios pair this
+   * with {@link #quarkusObserverContext}.
    */
   static AnalysisContext quarkusConsumeEventContext(String scenarioId, Path fixtureRoot,
       Path classes) {
