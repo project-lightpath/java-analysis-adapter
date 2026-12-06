@@ -1,0 +1,13 @@
+{
+  "scenarioId": "quarkus-scheduler/scheduled-lookalike-and-cross-framework",
+  "matrixProvenance": {
+    "caseId": "scheduled-lookalike-and-cross-framework",
+    "expectedRelationship": "framework_owned",
+    "note": "Q7 (user-defined demo.Scheduled lookalike) + Q8 Quarkus leg (the Spring-canonical org.springframework.scheduling.annotation.Scheduled spelling under a Quarkus scan — the annotation table selects io.quarkus.scheduler.Scheduled only for the Quarkus framework): both decline at any certainty. Q8's Spring leg is out of #167 scope (covered by the #159 lane's Spring cells)."
+  },
+  "analysisContext": { "kind": "quarkus-scheduler" },
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.LookalikeQuark#tick" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.SpringSpelling#springTick" }
+  ]
+}

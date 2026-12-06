@@ -1,0 +1,19 @@
+{
+  "scenarioId": "quarkus-scheduler/schedules-repeatable-container",
+  "matrixProvenance": {
+    "caseId": "schedules-repeatable-container",
+    "expectedRelationship": "framework_owned",
+    "note": "Q10: the @Schedules repeatable container emits ONE fact per method (container parity). Pin-strength caveat: the sidecar pins fact existence, not count — this entry degrades to '>= 1' here; the exactly-one cardinality stays pinned by Q10 in the adapter lane (FrameworkEntrypointFactsTest)."
+  },
+  "analysisContext": { "kind": "quarkus-scheduler" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus scheduler",
+      "callee": "demo.ContainerQuark#tick",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled" } }]
+    }
+  ]
+}

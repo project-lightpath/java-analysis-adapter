@@ -1,0 +1,27 @@
+{
+  "scenarioId": "quarkus-scheduler/abstract-token-boundary-observer",
+  "matrixProvenance": {
+    "caseId": "abstract-token-boundary-observer",
+    "expectedRelationship": "framework_owned",
+    "note": "K14 (observer half; same fixture as abstract-token-boundary, second context): the observer arm has no shape fallback (Gate.BEAN), so this leg exercises the abstract filter directly. The mirror side-fact is PINNED as an expectedFacts entry: #tick is collected and emitted UNRESOLVED/ABSTAINED under the observer kind (scheduler family unobserved)."
+  },
+  "analysisContext": { "kind": "quarkus-observer" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "CDI event dispatcher",
+      "callee": "demo.TokenBoundary#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "observer_parameter_annotation", "attributes": { "mechanism": "Observes" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus scheduler",
+      "callee": "demo.TokenBoundary#tick",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled" } }]
+    }
+  ]
+}
