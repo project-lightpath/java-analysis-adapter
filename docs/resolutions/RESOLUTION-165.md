@@ -66,17 +66,37 @@ named.
   903cf82; r4 verdict PLAN-SHIP.
 - TDD: RED_165_01 (24868f3, 9 failing cells) → GREEN_165_01 (b704023).
 
-## Gates (receipts, all run on the rebased tree at HEAD, 2026-12-06)
+## Review rounds
 
-- `make adapter-test` under Temurin 17.0.21.1: BUILD SUCCESS,
-  `surefire tests: default=1161 large=1 sootup=150 total=1312 (recorded
-  baseline 1312)` — 1293 + 19 new default-lane @Test, no reduction.
+- **Plan review (4 rounds, session-dispatched, Engram-grounded)**: r1
+  (textual name gate BLOCKER; read() positive content gate), r2 (nested-
+  first TYPE match; flag-off test isolation; body-terminator gate), r3
+  (unenclosed-member detection; type-token discriminator — both probed),
+  r4 (minors; verdict PLAN-SHIP). All folded at PLAN commits through
+  903cf82.
+- **Implementation review round 1 (REVIEW_165_01)**: contextual keywords
+  (var/record/sealed/permits/yield) are VALID implicit class names
+  (probe-verified under the pinned 25) — removed from the reject set,
+  which had reopened the #164 crash for legal compact files; new
+  scanner-level boundary cells j11f/j11g/j11h; flag-off test switched to
+  @TempDir; the reserved underscore added to the reject set.
+- **Implementation review round 2 (REVIEW_165_02)**: two remaining dirty
+  pyc blobs restored to main bytes; this record updated (stale gate
+  numbers); the plan-promised certainty pin added as J12 (a release-25
+  default-lane scan keeps its Class.forName reflection fact DEFINITE
+  while the launch-protocol main is POSSIBLE — the release_clamped index
+  row must not downgrade scan-global certainty); the duplicated main
+  limitation string hoisted.
+
+## Gates (receipts, final run at REVIEW_165_02, 2026-12-06)
+
+- `make adapter-test` under Temurin 17.0.21.1: BUILD SUCCESS, total=1315
+  (recorded baseline 1315) — 1293 + 22 new default-lane @Test
+  (20 J-cells + 2 flag-off cells), no reduction.
 - `make java-lint` (JDK_BOOTSTRAP at the pinned Temurin 17.0.21.1):
-  `java lint gate: PASS (no findings outside the reviewed baseline)` —
-  analysis JVM 17.0.21.1 as pinned; the 25 lane is a behavior lane, never
-  a measurement lane. One new CognitiveComplexity finding on
-  `mainMethods` was resolved by the behavior-identical `classicMain`
-  extraction (REFACTOR_165_01).
+  `java lint gate: PASS (no findings outside the reviewed baseline)`.
+  One new CognitiveComplexity finding on `mainMethods` was resolved by
+  the behavior-identical `classicMain` extraction (REFACTOR_165_01).
 - `make java25-e2e`: `check_surefire_lane: OK: tests=6 failures=0
   errors=0 skipped=0` under the digest-pinned Temurin 25.0.5.1+2.
 - `make validator-test`: green (lane guard + triage validators).

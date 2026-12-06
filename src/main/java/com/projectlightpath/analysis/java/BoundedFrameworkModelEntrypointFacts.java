@@ -144,18 +144,22 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
           quarkusRunner ? "Quarkus application launcher" : "external JVM launcher",
           quarkusRunner ? "quarkus_runner_usage" : "main_declaration",
           null,
-          quarkusRunner
-              ? "A declared main method does not prove the deployed launcher;"
-                  + " the runtime entry class selection is not captured."
-              : launchProtocol
-                  ? "A declared launch-protocol main does not prove the deployed"
-                      + " launcher; the entry class selection and the instance-main"
-                      + " constructor requirement are not captured."
-                  : "A declared main method does not prove the deployed launcher;"
-                      + " the runtime entry class selection is not captured.")));
+          quarkusRunner || !launchProtocol
+              ? MAIN_LIMITATION : LAUNCH_PROTOCOL_LIMITATION)));
     }
     return facts;
   }
+
+  /** The classic-protocol main limitation (runner and plain arms share it). */
+  private static final String MAIN_LIMITATION =
+      "A declared main method does not prove the deployed launcher;"
+          + " the runtime entry class selection is not captured.";
+
+  /** The JEP 512 launch-protocol main limitation (#165). */
+  private static final String LAUNCH_PROTOCOL_LIMITATION =
+      "A declared launch-protocol main does not prove the deployed"
+          + " launcher; the entry class selection and the instance-main"
+          + " constructor requirement are not captured.";
 
   /**
    * Emits Quartz job entrypoint facts (issue #94 §2 registration model).

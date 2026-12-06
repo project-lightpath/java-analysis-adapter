@@ -1600,6 +1600,67 @@ final class FrameworkEntrypointFactsTest {
         .typeName();
   }
 
+  /**
+   * J12: the plan-promised certainty pin — a release-25 default-lane scan
+   * (which carries a release_clamped index row on pre-25 runtimes) still
+   * emits its non-entrypoint facts at FULL certainty: the Class.forName
+   * reflection-target fact stays DEFINITE while the launch-protocol main
+   * is POSSIBLE. A regression that fed release_clamped into
+   * scan-global diagnostics would downgrade the whole scan and fail here.
+   */
+  @Test
+  void j12Release25ScanKeepsNonEntrypointFactsDefinite() throws IOException {
+    Path root = springRoot("jep512-certainty-pin/src/main/java");
+    write(root, "demo/Probe.java", """
+        package demo;
+        public class Probe {
+          void main() { }
+          void audit() throws ClassNotFoundException {
+            Class.forName("demo.Present");
+          }
+        }
+        class Present { }
+        """);
+
+    SemanticCallFacts facts =
+        analyzeWithDynamicFeatures(root, 25);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Probe#main").certainty());
+    assertTrue(facts.providerFacts().stream()
+            .anyMatch(item -> item.caller().equals("demo.Probe#audit")
+                && item.relationshipType().equals("reflection")
+                && item.evidence().get(0).symbols().contains("Class.forName")
+                && item.certainty() == SemanticCallFacts.Certainty.DEFINITE),
+        "the release_clamped index row must not downgrade scan-global"
+            + " certainty; facts: " + facts.providerFacts());
+  }
+
+  /** The analyze form that carries scanner dynamic features (reflection). */
+  private SemanticCallFacts analyzeWithDynamicFeatures(Path sourceRoot, int release) {
+    AnalysisContext context = AnalysisContext.builder()
+        .id("jep512-certainty-pin")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("fsi-spring-boot")
+        .javaRelease(release)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    return new JavaAnalysisAdapter().analyze(context, new AnalysisGraph(
+        List.of(),
+        new SourceMetadataScanner(context).dynamicFeatures(),
+        java.util.Set.of(),
+        "SootUp",
+        "3.0.1",
+        0,
+        0));
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
