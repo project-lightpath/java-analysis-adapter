@@ -117,15 +117,21 @@ Compilation uses `ToolProvider.getSystemJavaCompiler()` (the lane JVM is 25, so
 - New execution `java25-test`: `<groups>java25</groups>`,
   `<skip>${java25.skip}</skip>`, own `reportsDirectory`
   `target/surefire-reports-java25`, `argLine -Xmx2g
-  -Djunit.jupiter.execution.parallel.config.fixed.parallelism=1` — review F1:
-  the lane's first test DOES build a SootUp scene (`analyze()` full path), and
-  AGENTS records 1–3 GB heaps OOMing scene lanes; `junit-platform.properties`
-  would otherwise run three tests concurrently inside one small heap. 2 GB +
-  serial execution is verified empirically by the GREEN lane run (the plan's
-  standalone probe used the JVM default heap, so 1 GB was never proven and is
-  not claimed). `${jacoco.agent}` is deliberately omitted (review F5) — the
-  execution is skipped in `adapter-coverage`; a comment in the pom states that
-  including this lane in coverage later requires adding the agent.
+  -Djunit.jupiter.execution.parallel.config.fixed.parallelism=1` — review R1-F1
+  / R2-F2: the lane's first test DOES build a SootUp scene (`analyze()` full
+  path), and AGENTS records 1–3 GB heaps OOMing scene lanes. Empirically
+  probed (2026-12-05, this worktree, pinned Temurin 25.0.5.1+2): the exact
+  lane workload — compile `--release 25`, run all three fixtures, full
+  `analyze()` with a 2-class scene — PASSES under a genuinely bounded
+  `-Xmx2g` and OOMs under `-Xmx1g` (failure inside
+  `sootup.java.core.views.JavaView` class materialization, consistent with the
+  repo's ASM-materialization records; the 6 GB sootup lane figure covers
+  classpath-heavy scenes this fixture does not have). 2 GB + serial execution
+  is therefore the probe-verified floor-plus-margin, not a projected number;
+  the GREEN lane run re-verifies it through surefire. `${jacoco.agent}` is
+  deliberately omitted (review R1-F5) — the execution is skipped in
+  `adapter-coverage`; a comment in the pom states that including this lane in
+  coverage later requires adding the agent.
 - New pom property `<java25.skip>true</java25.skip>` — every plain `mvn test`
   (adapter-test, adapter-coverage, e2e-test, CI jobs) skips the execution;
   only the java25-e2e lane passes `-Djava25.skip=false`.
@@ -134,6 +140,7 @@ Compilation uses `ToolProvider.getSystemJavaCompiler()` (the lane JVM is 25, so
 
 ```make
 java25-e2e:
+	rm -rf target/surefire-reports-java25
 	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk25.sh --verify-home "$${JDK25_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk25.sh)}")" && \
 	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
@@ -144,19 +151,26 @@ java25-e2e:
 ```
 
 Mirrors the `java-lint` bootstrap pattern (`JDK25_BOOTSTRAP` recovery path;
-recipe shape identical to `java-lint`'s).
+recipe shape identical to `java-lint`'s). The recipe CLEANS the lane's report
+directory first (review R2-F1) exactly like `make adapter-test` does for the
+three default dirs (Makefile:23), so the post-run guard can never be
+satisfied by a stale previous run: a silently skipped execution leaves the
+directory absent and the guard fails on missing reports. Add `java25-e2e` to
+`.PHONY` (review R2-F4).
 `-Dtest` narrows the other executions to zero (probe-proven intersection);
 `-Djava25.skip=false` arms only the `java25-test` execution, so the 1135-test
-default suite never runs under 25. Review F2: NO
-`-Dsurefire.failIfNoSpecifiedTests=false` — an empty lane must fail, never
-pass silently ("incomplete scans must be visible"). Because `-Dtest` matches
-nothing in the three unarmed executions, the run relies on surefire's
-default `failIfNoSpecifiedTests=true` per execution; if that makes the
-unarmed executions fail (probe at GREEN time decides), the flag is NOT
-reintroduced — instead the lane drops `-Dtest` and guards with the explicit
-post-run check. The post-run check (`check_surefire_lane.py`, a new
-validator-lane script tested by `make validator-test`, counting
-`tests/failures/errors` across the lane's TEST-*.xml and requiring exactly 3
+default suite never runs under 25. NO
+`-Dsurefire.failIfNoSpecifiedTests=false` (reviews R1-F2/R2-F3): the repo's
+own `make e2e-test` lane runs `-Dtest=ServiceLoaderEndToEndTest` with no such
+flag against a class matching zero tests in `default-test` (the same
+zero-match shape), the `service-loader-e2e` CI job is green on main, and the
+identical no-flag invocation was re-probed locally (2026-12-05,
+`NO-FLAG-RUN-OK`). There is deliberately NO fallback that drops `-Dtest`:
+that would arm the entire default suite under 25 and violate this plan's own
+invariant. The post-run check (`check_surefire_lane.py`, a validator-lane
+script in `tools/gates/` — the AGENTS-sanctioned location — tested by
+`make validator-test`, counting `tests/failures/errors` across the lane's
+TEST-*.xml and requiring exactly 3
 tests, 0 failures, 0 errors) is the zero-test guard either way: a renamed
 class, a dropped tag, or a silently skipped execution fails the lane loudly.
 
@@ -173,7 +187,8 @@ class, a dropped tag, or a silently skipped execution fails the lane loudly.
                                               # the recipe exports JAVA_HOME=25
       - run: make java25-e2e
       - upload-artifact (if: always(), name java25-e2e-reports,
-        path target/surefire-reports-java25, retention 7d)   # review F3
+        path target/surefire-reports-java25, if-no-files-found: warn,
+        retention 7d)   # reviews R1-F3/R2-F5
 ```
 
 The lane bootstraps and digest-verifies its own JDK 25 on Linux x64. Marking
@@ -181,23 +196,23 @@ the check required is a repo-settings action for the owner (noted in the PR).
 
 ## TDD / commit sequence
 
-- **RED_01**: test class + fixtures + pom wiring + the zero-test validator
+- **RED_01**: `spike/scripts/bootstrap-jdk25.sh` (verified draft, +x —
+  committed here, review R2-F6, so the RED commit is reproducible from its
+  own tree) + test class + fixtures + pom wiring + the zero-test validator
   script (`tools/gates/check_surefire_lane.py` + its `validator-test` cases).
-  Honest framing (review F4): a true assertion-level red is IMPOSSIBLE here —
-  the asserted behavior already exists on main (hard constraint: no emission
-  changes), so the tests are behavior-neutral additions. The red observation is
-  the missing lane (`make java25-e2e` → no rule), which is wiring-red only.
-  RED_01 therefore ALSO proves the assertions themselves by running the class
-  once via a direct invocation under the bootstrapped JDK 25
+  Honest framing (review R1-F4): a true assertion-level red is IMPOSSIBLE
+  here — the asserted behavior already exists on main (hard constraint: no
+  emission changes), so the tests are behavior-neutral additions. The red
+  observation is the missing lane (`make java25-e2e` → no rule), which is
+  wiring-red only. RED_01 therefore ALSO proves the assertions themselves by
+  running the class once via a direct invocation under the bootstrapped JDK 25
   (`JAVA_HOME=<bootstrap25> mvn test -Djava25.skip=false
-  -Dtest=Java25EndToEndTest`), before the Makefile target exists; and
+  -Dtest=Java25EndToEndTest` — no `failIfNoSpecifiedTests` flag, the probe-
+  verified e2e-test shape), before the Makefile target exists; and
   `make adapter-test` still reports 1135 (no execution-count change).
-- **GREEN_01**: `spike/scripts/bootstrap-jdk25.sh` (verified draft, +x) +
-  Makefile target. `make java25-e2e` green end-to-end — this run is also the
-  empirical proof of the 2 GB/serial execution sizing (review F1) and decides
-  the `-Dtest`/`failIfNoSpecifiedTests` interaction (review F2: if the unarmed
-  executions fail under surefire's default, `-Dtest` is dropped and the
-  validator guard alone selects the lane).
+- **GREEN_01**: Makefile target (+ `.PHONY`). `make java25-e2e` green
+  end-to-end — this run re-verifies the probe-verified 2 GB/serial execution
+  sizing (reviews R1-F1/R2-F2) through surefire.
 - **EVIDENCE_01**: CI job + gates run (`make adapter-test` 1135,
   `make java-lint` zero findings, `make java25-e2e` green, `make validator-test`
   green) + this plan's evidence receipts updated; RESOLUTION-164.md.
