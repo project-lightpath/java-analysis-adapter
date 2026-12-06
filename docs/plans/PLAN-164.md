@@ -54,8 +54,11 @@ Every claim below was verified empirically or against the primary artifact:
   tests ONLY in the `sootup-test` execution and 0 in `default-test` (which
   excludes group `sootup`). `-Dtest` INTERSECTS with each execution's group
   filters; it does not override them. This makes the lane wiring
-  deterministic. (The flag was present in the probe; whether the unarmed
-  executions fail without it is re-probed at GREEN time — review F2.)
+  deterministic. A second probe established the no-flag shape:
+  `mvn -B -ntp test -f pom.xml -Dtest=ServiceLoaderEndToEndTest` (same JDK 17,
+  same three executions, NO `failIfNoSpecifiedTests` flag) exited 0
+  (`NO-FLAG-RUN-OK`, 2026-12-05) — surefire does not fail the zero-match
+  unarmed executions.
 
 ## Known gaps — recorded for #165, deliberately NOT fixed here
 
@@ -116,19 +119,21 @@ Compilation uses `ToolProvider.getSystemJavaCompiler()` (the lane JVM is 25, so
   tests cannot run under the JDK the default lanes use).
 - New execution `java25-test`: `<groups>java25</groups>`,
   `<skip>${java25.skip}</skip>`, own `reportsDirectory`
-  `target/surefire-reports-java25`, `argLine -Xmx2g
+  `target/surefire-reports-java25`, `argLine -Xmx4g
   -Djunit.jupiter.execution.parallel.config.fixed.parallelism=1` — review R1-F1
   / R2-F2: the lane's first test DOES build a SootUp scene (`analyze()` full
   path), and AGENTS records 1–3 GB heaps OOMing scene lanes. Empirically
   probed (2026-12-05, this worktree, pinned Temurin 25.0.5.1+2): the exact
-  lane workload — compile `--release 25`, run all three fixtures, full
+  the lane workload — compile `--release 25`, run all three fixtures, full
   `analyze()` with a 2-class scene — PASSES under a genuinely bounded
-  `-Xmx2g` and OOMs under `-Xmx1g` (failure inside
+  `-Xmx2g` (single trial) and OOMs under `-Xmx1g` (failure inside
   `sootup.java.core.views.JavaView` class materialization, consistent with the
-  repo's ASM-materialization records; the 6 GB sootup lane figure covers
-  classpath-heavy scenes this fixture does not have). 2 GB + serial execution
-  is therefore the probe-verified floor-plus-margin, not a projected number;
-  the GREEN lane run re-verifies it through surefire. `${jacoco.agent}` is
+  repo's ASM-materialization records). That bracket localizes the floor only
+  to (1g, 2g], and AGENTS records near-boundary heap OOMs as INTERMITTENT, so
+  a single 2g pass is weak evidence. The pin therefore follows the sootup
+  lane's own sizing convention (measured OOM bracket 1–3g → pinned 6g = 2x
+  the upper bracket bound): **`-Xmx4g`** = 2x this bracket's 2g upper bound,
+  serial execution. `${jacoco.agent}` is
   deliberately omitted (review R1-F5) — the execution is skipped in
   `adapter-coverage`; a comment in the pom states that including this lane in
   coverage later requires adding the agent.
@@ -169,10 +174,24 @@ identical no-flag invocation was re-probed locally (2026-12-05,
 that would arm the entire default suite under 25 and violate this plan's own
 invariant. The post-run check (`check_surefire_lane.py`, a validator-lane
 script in `tools/gates/` — the AGENTS-sanctioned location — tested by
-`make validator-test`, counting `tests/failures/errors` across the lane's
-TEST-*.xml and requiring exactly 3
-tests, 0 failures, 0 errors) is the zero-test guard either way: a renamed
-class, a dropped tag, or a silently skipped execution fails the lane loudly.
+`make validator-test`) requires, across the lane's TEST-*.xml: total
+`tests == 3`, `failures == 0`, `errors == 0`, `skipped == 0` (a skipped test
+is a silent lane reduction, so it fails too). Its `validator-test` matrix
+(review R3-F3, derived from the guard's boundary conditions):
+1. happy path: three-method class report, 3/0/0/0 → pass;
+2. reports directory ABSENT (the silently-skipped-execution case) → fail;
+3. directory present, no TEST-*.xml → fail;
+4. failures = 1 → fail;
+5. errors = 1 → fail;
+6. skipped = 1 → fail;
+7. tests = 2 (a dropped @Test) → fail;
+8. tests = 4 (an un-bumped Makefile constant) → fail;
+9. malformed XML → fail.
+This is the zero-test guard: a renamed class, a dropped tag, or a silently
+skipped execution fails the lane loudly on missing or short reports. Sync
+rule (review R3-F4): adding a `@Test` to `Java25EndToEndTest` requires
+bumping `--expected-tests` in the Makefile recipe in the same change — the
+guard is exact by design and must never be weakened to a `>=` bound.
 
 ### 5. CI job `.github/workflows/ci.yml` (pattern: adapter-coverage)
 
@@ -183,8 +202,9 @@ class, a dropped tag, or a silently skipped execution fails the lane loudly.
     timeout-minutes: 30
     steps:
       - checkout (persist-credentials: false)
-      - setup-java temurin 17, cache maven   # cache + maven bootstrap JVM only;
-                                              # the recipe exports JAVA_HOME=25
+      - setup-java temurin 17, cache maven   # maven ~/.m2 cache integration
+                                              # only — no Java runs in this job
+                                              # before JAVA_HOME becomes 25
       - run: make java25-e2e
       - upload-artifact (if: always(), name java25-e2e-reports,
         path target/surefire-reports-java25, if-no-files-found: warn,
@@ -211,7 +231,7 @@ the check required is a repo-settings action for the owner (noted in the PR).
   verified e2e-test shape), before the Makefile target exists; and
   `make adapter-test` still reports 1135 (no execution-count change).
 - **GREEN_01**: Makefile target (+ `.PHONY`). `make java25-e2e` green
-  end-to-end — this run re-verifies the probe-verified 2 GB/serial execution
+  end-to-end — this run re-verifies the probe-verified 4g/serial execution
   sizing (reviews R1-F1/R2-F2) through surefire.
 - **EVIDENCE_01**: CI job + gates run (`make adapter-test` 1135,
   `make java-lint` zero findings, `make java25-e2e` green, `make validator-test`
