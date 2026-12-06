@@ -145,30 +145,49 @@ constructor availability and launcher preference order
 
 ### 2.5 Compact source files: `read()` fallback
 
-In `SourceMetadataScannerTextLayer07.read`, when the TYPE matcher fails:
+In `SourceMetadataScannerTextLayer07.read`, when the file has NO TOP-LEVEL
+type. This covers BOTH shapes (review r2, finding 1): the TYPE matcher
+finds no match at all, AND the case where the first TYPE match sits at
+brace depth > 0 (count unmatched `{` in `maskedStructuralSource` before
+`typeMatcher.start()`) — a nested or method-local type inside an
+implicitly declared class. JEP 512 allows nested types in compact files, so
+`void main() {} class Helper {}` must take the compact path, not
+`typeName = "Helper"` (which both silently drops the launchable root and
+opens a wrong-owner attribution path when another file declares a usable
+`Helper`). In legal classic Java the first type-keyword match is always at
+depth 0, so the depth check cannot misfire on normal files.
 
-- If `context.javaRelease() >= 25` AND the package matcher found NO package
-  declaration (JEP 512: compact files are unnamed-package only) AND the file
-  base name (minus `.java`) is a valid, non-empty Java identifier
-  (implicitly declared class naming, JEP 512) AND the masked structural
-  source contains at least one METHOD-pattern match (a POSITIVE
-  compact-file content gate — review r1, MAJOR): derive `simpleName` from
-  the file base name, `typeName = simpleName` (package is blank by the
-  gate), `typeDeclarationStart = 0`.
-  The positive gate matters because a type-less compilation unit is LEGAL
-  Java at every release (JLS 7.3: imports-only or `;`-only units) and
-  garbage content exists: without it, those inputs would flip from today's
-  loud `IllegalStateException` to a silently fabricated implicit class.
-  A compact source file must contain a launchable main method to compile
-  (JEP 512), so requiring a method-shaped declaration is the correct
-  membership test; files failing it keep the loud failure below.
+The fallback fires when all of these hold:
+- `context.javaRelease() >= 25`,
+- the package matcher found NO package declaration (JEP 512: compact files
+  are unnamed-package only),
+- the file base name (minus `.java`) is a valid, non-empty Java identifier
+  (implicitly declared class naming, JEP 512),
+- the masked structural source contains at least one method-BODY-shaped
+  declaration: a METHOD-pattern match whose terminator is `{` (review r2,
+  finding 3 — the raw METHOD regex also matches `return foo();` and
+  `new Foo() {` control/statement shapes, which `TextLayer13` filters via
+  `isControlFlowKeyword`; requiring a body is the compact-file membership
+  test, since every legal compact file has a main method with a body; a
+  fields-only file has no parenthesized member and keeps the loud failure).
+
+Then: derive `simpleName` from the file base name, `typeName = simpleName`
+(package is blank by the gate), `typeDeclarationStart = 0`.
+
+The positive gate matters because a type-less compilation unit is LEGAL
+Java at every release (JLS 7.3: imports-only or `;`-only units) and garbage
+content exists: without it, those inputs would flip from today's loud
+`IllegalStateException` to a silently fabricated implicit class.
+
 - Otherwise: keep the existing `IllegalStateException`. This deliberately
   preserves today's loud behavior for imports-only / `;`-only / garbage
   units at every release (a pre-existing loud-failure class, unchanged
   here), for a non-identifier or empty base name (`.java`), for a file
-  with a package declaration but no type (illegal compact shape), and for
-  type-less units under a pre-25 release (where such a unit cannot be a
-  compact source file).
+  with a package declaration but no type (illegal compact shape), for a
+  method-body-shaped type-less unit under a pre-25 release (where it
+  cannot be a compact source file), and for nested-first units under a
+  pre-25 release (not legal Java there — same loud failure as today's
+  `typeName` mis-attribution would be, but loud).
 
 Boundary probes (AGENTS discipline) before GREEN, each pinned as a cell:
 empty file, file with only a package declaration, file with a package
@@ -176,9 +195,13 @@ declaration + methods (illegal compact shape → throw), non-identifier file
 name under release 25, a file named exactly `.java` (empty base component →
 throw, never a fabricated empty class name — review r1 finding 3),
 single-character and prefix-overlap file names, an imports-only file
-(legal Java, throw preserved), a `;`-only file, and a garbage-content file
-(`)))`) with a valid identifier name. Name/identifier arithmetic is
-probed empirically, never verified by inspection.
+(legal Java, throw preserved), a `;`-only file, and garbage-content files
+with a valid identifier name — both a `)))` file and the METHOD-regex
+lookalikes `return foo();` and `new Foo() {}` (review r2 finding 3: they
+match the raw METHOD pattern but have no method body / are filtered as
+control-flow by `TextLayer13` — the positive gate must still throw).
+Name/identifier/brace-depth arithmetic is probed empirically, never
+verified by inspection.
 
 Under the DEFAULT (17) lane with `javaRelease >= 25` over a compact fixture:
 `read()` succeeds, the index build clamps to `--release 17` (existing
@@ -249,8 +272,21 @@ existing tests):
 - J7c wrong-attribution guard (review r1 BLOCKER): a class with `void foo()`
   and `void main()` under release 25 → exactly ONE fact, callee
   `demo.<Type>#main`; `#foo` never emits.
+- J7d same-class instance-main overloads (review r2 finding 4):
+  `void main()` + `void main(String[])` in one class under release 25 →
+  exactly TWO jep512 facts with distinct ids and correct symbols
+  (`["void main()"]`, `["void main(String[])"]`).
 - J8 `-Dflpath.java.symbolindex=false` under release 25 → no
-  launch-protocol fact (silent decline).
+  launch-protocol fact (silent decline). PLACEMENT (review r2 finding 2):
+  a NEW dedicated test class (e.g. `Jep512LaunchProtocolFlagOffTest`),
+  `@Isolated @Execution(ExecutionMode.SAME_THREAD)`, setting the flag in
+  `@BeforeEach` and clearing it in `@AfterEach` — the exact
+  `JavacTypeShapeMigrationTest` shape. It must NOT live in
+  `FrameworkEntrypointFactsTest`: that class runs concurrently
+  (`junit-platform.properties`, 4 workers), every existing flag-writing
+  class is isolated, and `ServiceLoaderProviderEligibilityTest` records an
+  observed CI race from a leaked flag window. Annotating the existing class
+  would change the execution mode of ~200 existing cells (forbidden edit).
 - J9 varargs/final/C-style/annotated instance-main parameter spellings →
   recognized (index canonicalization).
 - J10 compact file under the default lane, release 25: analyze() completes
@@ -283,8 +319,14 @@ assertions is SANCTIONED — #164 left it assertion-free for exactly this):
 - L3 NEW `compactQuarkusRunnerMainEmitsRunnerFact`: compact file whose
   top-level main body calls `Quarkus.run(...)` with the canonical import →
   `quarkus-main-runner` rule (mechanism `jep512-quarkus`).
-- Makefile: `--expected-tests 3` → `5`; adapter-test counter `1293` →
-  `1293 + (new default-lane @Test count)`.
+- L4 NEW nested-type cells (review r2 finding 1): compact file with a
+  NESTED class (`void main() {} class Helper {}` → fact for `Compact#main`,
+  never attributed to `Helper`) and compact file with a LOCAL class inside
+  main's body — both take the depth-aware compact path and emit the
+  implicit-class root. Folded into L2's fixture set or a sibling fixture.
+- Makefile: `--expected-tests 3` → the new lane total; adapter-test counter
+  `1293` → `1293 + (new default-lane @Test count, including the new J8
+  flag-off class)`.
 
 ## 4. TDD sequence and gates
 
@@ -302,16 +344,15 @@ assertions is SANCTIONED — #164 left it assertion-free for exactly this):
 
 ## 5. Confidence
 
-**0.85.** The seam mechanics, fact plumbing, index model, and scanner fallback
-are all spike- or code-verified end-to-end under the real components, and
-review round 1 verified the preflight answer, the additive `staticMember`
-extension, the shape-test spellings, the null-safety of every
-no-declared-types consumer, and the fact-id non-collision. Its two blocking
-findings (missing textual name gate on the JEP 512 arm; the read() fallback's
-purely-negative gate) are folded into §2.3/§2.5 with dedicated cells. The
-residual 0.15: (a) unmeasured PMD GodClass placement pressure on
-`BoundedFrameworkModelEntrypointFacts` may force a behavior-identical helper
-extraction (documented in the commit if so); (b) exact symbol spelling
-choices are reviewable taste, not mechanics; (c) the J11 boundary cells may
-reveal an unanticipated walker interaction with the fabricated implicit
-SourceFile, to be closed in RED if it fires.
+**0.88.** The seam mechanics, fact plumbing, index model, and scanner fallback
+are all spike- or code-verified end-to-end under the real components. Review
+round 1 verified the preflight answer, the additive `staticMember` extension,
+the shape-test spellings, the null-safety of every no-declared-types
+consumer, and fact-id non-collision; its blockers (textual name gate;
+positive read() gate) are folded. Round 2 verified the folds, the analyze
+overload convergence, index-cache isolation, and rule-mapping extension, and
+its findings (nested-first TYPE match, flag-off test isolation, body-shaped
+positive gate, overload cell) are folded into §2.5/§3. The residual 0.12:
+(a) PMD GodClass pressure may force a behavior-identical helper extraction;
+(b) the brace-depth check in read() is new arithmetic — the J11/L4 probes
+must close it empirically before GREEN; (c) symbol spellings are taste.
