@@ -20,6 +20,7 @@ FUTURE = "2099-01-01"
 
 
 ROOT = Path(__file__).parent  # tools/gates/
+GATES = ROOT  # alias for clarity
 
 
 def load_module(name: str, filename: str):
