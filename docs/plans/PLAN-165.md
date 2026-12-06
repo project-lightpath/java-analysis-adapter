@@ -81,17 +81,27 @@ Mirrors the `JavacFrameworkAnnotations`/`JavacFrameworkMemberLookup` pattern:
 static Optional<MemberInfo> launchableMain(SourceMetadataScanner scanner,
     SourceMetadataScannerState.SourceFile file,
     SourceMetadataScannerState.MethodInfo method, String declaringType)
-static String shapeSpelling(MemberInfo member)   // "void main()" / "static void main(String[])"
+static String shapeSpelling(MemberInfo member)   // see grammar below
 ```
+
+- Shape-spelling grammar (pinned, review r4 finding 2): symbols carry NO
+  access modifier (access is not the distinguishing feature; the classic
+  arm's `public static void main(String[])` spelling is a protocol
+  statement, not a convention to extend) — the spelling is
+  `(staticMember ? "static " : "") + "void main(" + (no-arg ? "" : "String[]") + ")"`,
+  e.g. `"void main()"`, `"void main(String[])"`,
+  `"static void main()"`; `+ "Quarkus.run("` appended for the runner.
 
 - Gates (in order) — the first three come FREE via
   `JavacFrameworkMemberLookup.lookup` (it checks
   `JavacSourceSymbolIndex.enabled()`, owner null/empty, and index presence
   itself, `JavacFrameworkMemberLookup.java:46-52`; review r3 finding 5 —
   the seam does not duplicate flag reads):
-- Correlate the textual candidate:
+  Correlate the textual candidate (§2.3's precondition guarantees
+  `method.name()` is `"main"`; the lookup passes the method's OWN name —
+  review r1 BLOCKER disposition, never a hardcoded literal):
   `JavacFrameworkMemberLookup.forContext(scanner.context).lookup(
-     declaringType, "main", "method", JavacFrameworkAnnotations.parameterArity(method.parameters()))`
+     declaringType, method.name(), "method", JavacFrameworkAnnotations.parameterArity(method.parameters()))`
   — unique usable owner + unique same-arity member, silent decline on
   absent/ambiguous/error-type (the #22/#62 discipline, reused verbatim).
 - Launch-protocol shape test on the correlated member: `returnType()`
@@ -168,7 +178,12 @@ match such that:
   `usesQuarkusRunner` already uses),
 - the captured name is not a control-flow keyword (`isControlFlowKeyword`),
 - `braceDepthAt(masked, start of the captured NAME group) == 0` — the match
-  is enclosed by no explicit type body. The depth is measured at
+  is enclosed by no explicit type body, using the STATIC
+  `SourceMetadataScannerTextLayer02.braceDepthAt(reference, index)` form
+  over the PASSED declaration-masked string (pinned, review r4 finding 5 —
+  not the `FileExtracts` field form, which reads a differently-masked
+  cached source; the two are equivalent for balanced annotation arguments
+  but GREEN implements one, deliberately).
   `matcher.start(1)`, NOT at the match start: the METHOD anchor
   `(?:^|[;{}\n])` INCLUDES an opening or closing brace character in the
   match, so depth-at-match-start is off by one for exactly the
@@ -192,9 +207,9 @@ detection logic per this section):
 compact=true: `void main() {} class Helper {}`,
 `class Helper {} void main() {}`, `void main() { class L {} }`,
 `int x = 1; void main() {…}`, `int[] xs = {1,2}; void main() {…}`,
-`void main(String[] args) throws Exception {}`,
-`package p; void main() {}` (candidate only — the package gate then
-rejects it);
+`void main(String[] args) throws Exception {}`
+(candidate only, rejected by the package gate: candidate=true, routed to
+the loud failure);
 compact=false: `class Foo { void m() {} }`,
 `class A {} class B { void m() {} }`, `record R(int x) {}` (bare and
 packaged), `interface I { default void m() {} }`,
@@ -255,7 +270,10 @@ hazards are probed at RED time):
   finding 3), imports-only file (legal Java, throw preserved), `;`-only
   file, `)))` garbage, `return foo();` (terminator `;`), `new Foo() {`
   and `Object o = new Object() { void run() {} };` (anonymous allocations
-  — r3 finding 2 probes; the `new`-prefix discriminator must reject both).
+  — r3 finding 2 probes; the type-token discriminator must reject both),
+  and a field-only unenclosed unit `int x = 1;` (review r4 finding 3:
+  javac itself rejects field-only implicit classes, so the loud throw is
+  correct behavior, pinned as a cell).
 - Identifier boundary probes: single-character (`C.java`) and
   prefix-overlap (`Compact.java` + `Compact2.java` in one root) names stay
   distinct.
