@@ -1,0 +1,15 @@
+{
+  "scenarioId": "quartz-registrar/quartz-quarkus-decline",
+  "matrixProvenance": {
+    "caseId": "quartz-quarkus-decline",
+    "expectedRelationship": null,
+    "note": "Z26: the Z1 shape under the plain context kind (QUARKUS framework) — the quartz scan is Spring-only, so the whole two-gate shape is out of scope and nothing emits (framework boundary guard)."
+  },
+  "analysisContext": {
+    "kind": "plain",
+    "note": "The existing plain context kind: QUARKUS 3.40.1, no framework metadata."
+  },
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.MyJob#execute" }
+  ]
+}
