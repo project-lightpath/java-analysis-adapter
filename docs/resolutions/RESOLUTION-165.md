@@ -100,10 +100,12 @@ named.
   rejects same-erasure duplicates and the index drops them, probe
   `line-probe-repo` — and cross-owner borrowing is closed by the
   unique-usable-owner gate); (2) same-arity overload false decline: FIXED
-  by position-based member correlation (the textual declaration line
-  within the indexed member's inclusive line span, probe-verified aligned
-  including annotated declarations), replacing the arity-only lookup —
-  j13 pins it non-vacuously (0 facts pre-fix, 1 post-fix); (3)
+  for SEPARATE-LINE declarations by position-based member correlation
+  (the textual declaration line within the indexed member's inclusive
+  line span, probe-verified aligned including annotated declarations),
+  replacing the arity-only lookup — j13 pins it non-vacuously (0 facts
+  pre-fix, 1 post-fix). The SAME-LINE same-arity shape remains declined
+  by design (Residuals manifestation 1, pinned by j17); (3)
   comment-corrupted parameter text: subsumed by position correlation,
   pinned by j13b; (4) the jep512-quarkus limitation now keeps the
   launch-protocol text; (5) the read() detection loop uses a single

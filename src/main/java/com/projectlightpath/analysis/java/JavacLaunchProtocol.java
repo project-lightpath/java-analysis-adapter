@@ -24,13 +24,17 @@ import java.util.regex.Pattern;
  * the indexed member's inclusive line span — probe-verified aligned,
  * including annotated declarations, where javac's element position starts
  * at the annotations). Position correlation replaces the arity-only
- * lookup, so a class with same-arity different-shape overloads
- * ({@code void main(String[])} alongside {@code void main(int[])})
- * resolves each declaration to its own member instead of declining as
- * ambiguous, and comment-corrupted parameter text cannot miscount: within
- * one owner, name + erasure is unique in legal Java (same-erasure
- * duplicates are rejected by javac and dropped by the index), so position
- * cannot borrow another declaration's shape.
+ * lookup, so a class with same-arity different-shape overloads on
+ * SEPARATE lines ({@code void main(String[])} alongside
+ * {@code void main(int[])}) resolves each declaration to its own member
+ * instead of declining as ambiguous, and comment-corrupted parameter text
+ * cannot miscount: within one owner, name + erasure is unique in legal
+ * Java (same-erasure duplicates are rejected by javac and dropped by the
+ * index), so position cannot borrow another declaration's shape.
+ * SAME-LINE same-arity overloads remain declined by design — the index's
+ * member positions are line-only with no column discriminator (see
+ * RESOLUTION-165's Residuals enumeration, pinned by
+ * {@code j17SameAritySameLineOverloadsDeclineBoth}).
  */
 final class JavacLaunchProtocol {
   private static final Pattern DOLLAR_DIGIT = Pattern.compile("\\$\\d");
