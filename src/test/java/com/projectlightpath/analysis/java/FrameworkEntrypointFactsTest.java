@@ -1860,6 +1860,34 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(List.of("void main()"), matches.get(0).evidence().get(0).symbols());
   }
 
+  /**
+   * J17: the SAME-ARITY different-erasure same-line residual (CodeRabbit
+   * round 5, the AGENTS weakness-disposition enumeration) — when two
+   * same-arity overloads with different erasures share a declaration line
+   * ({@code void main(String[] a) { } void main(int[] b) { }}), position
+   * and arity correlation cannot separate them and BOTH decline,
+   * omitting a launchable {@code main(String[])}. This is the accepted
+   * over-approximation: line-only member positions carry no column or
+   * offset discriminator, and the conservative direction is the decline.
+   */
+  @Test
+  void j17SameAritySameLineOverloadsDeclineBoth() throws IOException {
+    Path root = springRoot("jep512-same-arity/src/main/java");
+    write(root, "demo/SameArity.java", """
+        package demo;
+        public class SameArity {
+          void main(String[] a) { } void main(int[] b) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertTrue(entrypoints(facts, "demo.SameArity#main").isEmpty(),
+        "the accepted over-approximation: same-arity same-line overloads"
+            + " decline wholesale (no column discriminator in the index's"
+            + " line-only positions); facts: " + facts.frameworkFacts());
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------

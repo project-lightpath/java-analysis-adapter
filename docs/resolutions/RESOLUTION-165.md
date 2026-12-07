@@ -113,9 +113,9 @@ named.
 
 ## Gates (receipts, final run at REVIEW_165_02, 2026-12-06)
 
-- `make adapter-test` under Temurin 17.0.21.1: BUILD SUCCESS, total=1323
-  (recorded baseline 1323) — 1293 + 30 new default-lane @Test
-  (28 J-cells + 2 flag-off cells), no reduction.
+- `make adapter-test` under Temurin 17.0.21.1: BUILD SUCCESS, total=1324
+  (recorded baseline 1324) — 1293 + 31 new default-lane @Test
+  (29 J-cells + 2 flag-off cells), no reduction.
 - `make java-lint` (JDK_BOOTSTRAP at the pinned Temurin 17.0.21.1):
   `java lint gate: PASS (no findings outside the reviewed baseline)`.
   One new CognitiveComplexity finding on `mainMethods` was resolved by
@@ -125,6 +125,32 @@ named.
 - `make validator-test`: green (lane guard + triage validators).
 
 ## Residuals (documented, deliberately unfixed)
+
+- **The correlation decline's complete manifestation set** (the AGENTS
+  weakness-disposition enumeration, CodeRabbit round 5). The launch seam
+  declines when position and arity correlation leave zero or multiple
+  members; every manifestation, each pinned:
+  1. Same-line SAME-ARITY different-erasure overloads
+     ({@code void main(String[] a) { } void main(int[] b) { }} on one
+     line): position matches both, arity cannot separate them, BOTH
+     decline — omitting a launchable {@code main(String[])}. Probed and
+     pinned by j17. Accepted over-approximation: the index's member
+     positions are line-only (no column/offset discriminator), and the
+     safe direction is the decline.
+  2. Same-line overloads with a comment-corrupted textual arity (-1):
+     the countable sibling emits, the corrupted declaration declines —
+     pinned by j14b (the #62 uncountable-text discipline).
+  3. Same-line DIFFERENT-arity overloads: resolved by the arity fallback
+     — both launchable shapes emit (j14, not a decline).
+  4. UNKNOWN member positions (null or non-positive line, synthetic
+     members only): positionContains declines; real declarations always
+     carry positions (probe-verified).
+  5. Same-erasure duplicates: illegal Java — javac rejects them and the
+     index drops the duplicate, so they never reach correlation
+     (probe-verified).
+  Callers audited: the seam is consumed solely by
+  {@code FrameworkMainMethodScanning.launchProtocolMain} (single caller,
+  verified); no other path reaches the weak correlation.
 
 - Inherited mains launch but extraction is declaration-based (the classic
   arm's residual class).
