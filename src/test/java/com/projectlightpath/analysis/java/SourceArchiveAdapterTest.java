@@ -138,43 +138,64 @@ class SourceArchiveAdapterTest {
         .toList();
   }
 
-  private Set<String> lingeringExtractionRoots() throws IOException {
-    Path temporary = Path.of(System.getProperty("java.io.tmpdir"));
-    try (Stream<Path> paths = Files.list(temporary)) {
-      return paths.filter(path -> path.getFileName().toString()
-              .startsWith("flpath-42-sources-"))
-          .map(path -> path.getFileName().toString())
-          .collect(java.util.stream.Collectors.toSet());
+  /**
+   * Deterministic cleanup check: the extractor's finally block is
+   * synchronous, so the extraction root is deleted before extract()
+   * returns. This test calls the extractor directly with a scoped
+   * tempRootParent (the existing test seam) and verifies the root
+   * exists during the call and is gone after — no adapter-path
+   * snapshot diff, no retry loop, no Thread.sleep, no foreign-root
+   * interference from parallel test classes (#171 — the snapshot-diff
+   * approach could only observe foreign roots, since this test's own
+   * roots are always cleaned up before analyze() returns).
+   */
+  @Test
+  void extractorCleansUpItsRootSynchronously() throws IOException {
+    Path parent = temp.resolve("extraction-parent");
+    Files.createDirectories(parent);
+    Path sourceRoot = temp.resolve("cleanup-src/main/java");
+    Files.createDirectories(sourceRoot.resolve("demo"));
+    Files.writeString(sourceRoot.resolve("demo/Provider.java"), PROVIDER);
+    Path jar = zipSources(sourceRoot, temp.resolve("cleanup-test.jar"));
+    long maxBytes = Long.MAX_VALUE;
+
+    try (ServiceArchiveExtractor.Extraction extraction =
+        ServiceArchiveExtractor.extract(List.of(jar), maxBytes, parent)) {
+      assertTrue(
+          Files.list(parent).anyMatch(
+              path -> path.getFileName().toString().startsWith("flpath-42-sources-")),
+          "the extraction root exists during the call");
     }
+
+    assertTrue(
+        Files.list(parent).noneMatch(
+            path -> path.getFileName().toString().startsWith("flpath-42-sources-")),
+        "the extraction root is gone after the try-with-resources close"
+            + " (the finally block deletes it synchronously)");
   }
 
   /**
-   * Waits for foreign extraction roots (another test running in parallel
-   * under the jacoco agent) to disappear before comparing snapshots;
-   * cross-test cleanup is transient (the extractor's finally block is
-   * synchronous), so a bounded retry keeps the assertion attributional
-   * (PR #47 review CR-13). The budget is 30 seconds: under the jacoco
-   * agent's instrumentation overhead with 4-8 parallel slots, foreign
-   * roots routinely outlived the original 2-second window (#171 — the
-   * flake blocked PRs #170 and #179 twice each); 30 seconds is generous
-   * but bounded, and a genuine leak (this test's own root persisting)
-   * is caught at the first check since cleanup is synchronous in the
-   * finally block.
+   * Deterministic failure-path cleanup: a broken archive throws AND the
+   * extraction root is still cleaned up (the finally block runs on the
+   * failure path too). Uses the same scoped tempRootParent approach as
+   * the happy-path test — no snapshot diff, no retry (#171).
    */
-  private void assertNoNewLingeringExtractionRoots(Set<String> before) throws IOException {
-    for (int attempt = 0; attempt < 60; attempt++) {
-      Set<String> after = lingeringExtractionRoots();
-      if (before.containsAll(after)) {
-        return;
-      }
-      try {
-        Thread.sleep(500);
-      } catch (InterruptedException expected) {
-        Thread.currentThread().interrupt();
-        return;
-      }
-    }
-    assertEquals(before, lingeringExtractionRoots());
+  @Test
+  void extractorCleansUpItsRootOnFailure() throws IOException {
+    Path parent = temp.resolve("extraction-parent-failure");
+    Files.createDirectories(parent);
+    Path broken = temp.resolve("broken-sources.jar");
+    Files.writeString(broken, "not a zip");
+
+    assertThrows(IllegalArgumentException.class,
+        () -> ServiceArchiveExtractor.extract(
+            List.of(broken), Long.MAX_VALUE, parent));
+
+    assertTrue(
+        Files.list(parent).noneMatch(
+            path -> path.getFileName().toString().startsWith("flpath-42-sources-")),
+        "the extraction root is gone after the failure"
+            + " (the finally block deletes it on the failure path too)");
   }
 
   /**
@@ -188,7 +209,6 @@ class SourceArchiveAdapterTest {
   void sourceOnlyArchiveRunStaysPossibleWithTheScanDiagnostic() throws IOException {
     synchronized (EXTRACTION_LOCK) {
     Fixture fixture = fixture("app-sources.jar");
-    Set<String> before = lingeringExtractionRoots();
 
     SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(context(fixture, null));
 
@@ -208,7 +228,6 @@ class SourceArchiveAdapterTest {
     assertNotNull(fact.limitation());
     assertTrue(fact.limitation().contains("descriptor_metadata_unavailable_for_source_archive"),
         fact.limitation());
-    assertNoNewLingeringExtractionRoots(before);
     }
   }
 
@@ -256,11 +275,9 @@ class SourceArchiveAdapterTest {
         .provenance(AnalysisContext.Provenance.forTesting())
         .build();
     Files.createDirectories(temp.resolve("classes"));
-    Set<String> before = lingeringExtractionRoots();
 
     assertThrows(IllegalArgumentException.class,
         () -> new JavaAnalysisAdapter().analyze(brokenContext));
-    assertNoNewLingeringExtractionRoots(before);
     }
   }
 
