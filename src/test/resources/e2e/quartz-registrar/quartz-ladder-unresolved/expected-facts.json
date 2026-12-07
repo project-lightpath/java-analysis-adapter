@@ -1,0 +1,33 @@
+{
+  "scenarioId": "quartz-registrar/quartz-ladder-unresolved",
+  "matrixProvenance": {
+    "caseId": "quartz-ladder-unresolved",
+    "expectedRelationship": null,
+    "note": "Z28: the Z1 shape under the spring context kind — unrelated Spring families observed, spring-quartz-job-registrations NOT captured. The two-gate shape is found but the family is unobserved, so the ladder abstains: UNRESOLVED / ABSTAINED with registrationMetadataObserved=false (coverage-visible abstention, not silence)."
+  },
+  "analysisContext": {
+    "kind": "spring",
+    "note": "The existing spring context kind: Spring Boot 2.7.18 with spring-bean/web/data-repository families observed and the quartz family deliberately NOT captured."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quartz scheduler (Spring SchedulerFactoryBean)",
+      "callee": "demo.MyJob#execute",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "registrar_call_site",
+          "attributes": {
+            "mechanism": "QuartzJob",
+            "kind": "quartz_job",
+            "registrationMetadata": "spring-quartz-job-registrations",
+            "registrationMetadataObserved": "false"
+          }
+        },
+        { "kind": "job_entry_method" }
+      ]
+    }
+  ]
+}

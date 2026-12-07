@@ -1,0 +1,36 @@
+{
+  "scenarioId": "quartz-registrar/both-arms-arm-b-wins",
+  "matrixProvenance": {
+    "caseId": "both-arms-arm-b-wins",
+    "expectedRelationship": "framework_owned",
+    "note": "Z13: the type satisfies BOTH arms (extends QuartzJobBean AND implements Job) — exactly one fact, and it is arm B's #executeInternal; the full-absence entry for #execute pins that arm A does not also fire (no duplicate fact for the inherited final execute)."
+  },
+  "analysisContext": {
+    "kind": "spring-quartz",
+    "note": "Spring Boot 2.7.18 with spring-quartz-job-registrations observed. Fixture-declared stubs at canonical FQNs."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quartz scheduler (Spring SchedulerFactoryBean)",
+      "callee": "demo.BothJob#executeInternal",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "registrar_call_site",
+          "attributes": {
+            "mechanism": "QuartzJobBean",
+            "kind": "quartz_job",
+            "registrationMetadata": "spring-quartz-job-registrations",
+            "registrationMetadataObserved": "true"
+          }
+        },
+        { "kind": "job_entry_method" }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.BothJob#execute" }
+  ]
+}

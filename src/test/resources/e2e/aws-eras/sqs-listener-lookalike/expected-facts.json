@@ -1,0 +1,15 @@
+{
+  "scenarioId": "aws-eras/sqs-listener-lookalike",
+  "matrixProvenance": {
+    "caseId": "sqs-listener-lookalike",
+    "expectedRelationship": null,
+    "note": "E9: a demo.SqsListener lookalike matches no era FQN in the table, so nothing emits (over-declaration guard for the era table)."
+  },
+  "analysisContext": {
+    "kind": "spring-listener",
+    "note": "Spring Boot 2.7.18 with spring-listener-annotations observed. The lookalike is fixture-declared in the demo package."
+  },
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.LookalikeSqs#onSqs" }
+  ]
+}

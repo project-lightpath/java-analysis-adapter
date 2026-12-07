@@ -1,0 +1,15 @@
+{
+  "scenarioId": "aws-eras/notification-mapping-controller-gate",
+  "matrixProvenance": {
+    "caseId": "notification-mapping-controller-gate",
+    "expectedRelationship": null,
+    "note": "E10b: a canonical NotificationMessageMapping on a plain @Component — the SNS family shares the controller gate (Controller | RestController), so without it nothing emits."
+  },
+  "analysisContext": {
+    "kind": "spring-listener",
+    "note": "Spring Boot 2.7.18 with spring-listener-annotations observed. Fixture-declared stub at the 2.x-era FQN."
+  },
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.PlainSns#onMessage" }
+  ]
+}

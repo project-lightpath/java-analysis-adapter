@@ -1,0 +1,33 @@
+{
+  "scenarioId": "quartz-registrar/nested-static-job",
+  "matrixProvenance": {
+    "caseId": "nested-static-job",
+    "expectedRelationship": "framework_owned",
+    "note": "Z10: a static-nested job class registered via Jobs.NestedJob.class — the callee spelling uses the binary name (demo.Jobs$NestedJob#execute)."
+  },
+  "analysisContext": {
+    "kind": "spring-quartz",
+    "note": "Spring Boot 2.7.18 with spring-quartz-job-registrations observed. Fixture-declared stubs at canonical FQNs."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quartz scheduler (Spring SchedulerFactoryBean)",
+      "callee": "demo.Jobs$NestedJob#execute",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "registrar_call_site",
+          "attributes": {
+            "mechanism": "QuartzJob",
+            "kind": "quartz_job",
+            "registrationMetadata": "spring-quartz-job-registrations",
+            "registrationMetadataObserved": "true"
+          }
+        },
+        { "kind": "job_entry_method" }
+      ]
+    }
+  ]
+}

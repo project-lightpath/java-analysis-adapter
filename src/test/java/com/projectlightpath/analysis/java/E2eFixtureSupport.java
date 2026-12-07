@@ -426,6 +426,68 @@ final class E2eFixtureSupport {
    * for the annotation-metadata half; binding metadata is added per
    * scenario only if promotion requires it.
    */
+  /**
+   * Builds the Spring listener e2e {@link AnalysisContext}: Spring Boot
+   * 2.7.18 with ONLY the {@code spring-listener-annotations} family
+   * observed — the family that gates the listener certainty ladder — so
+   * listener mechanisms emit at POSSIBLE while the quartz family stays
+   * unobserved. Mirrors {@link #quarkusSchedulerContext}.
+   */
+  static AnalysisContext springListenerContext(String scenarioId, Path fixtureRoot,
+      Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "spring-listener-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
+   * Builds the Spring Quartz e2e {@link AnalysisContext}: Spring Boot
+   * 2.7.18 with the {@code spring-quartz-job-registrations} family
+   * observed — the family that gates the two-gate quartz registrar
+   * ladder (the scan itself is Spring-only regardless of this family).
+   * Mirrors {@link #quarkusSchedulerContext}.
+   */
+  static AnalysisContext springQuartzContext(String scenarioId, Path fixtureRoot,
+      Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "spring-quartz-job-registrations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
   static AnalysisContext springContext(String scenarioId, Path fixtureRoot, Path classes) {
     Path sourceRoot = fixtureRoot.resolve("src/main/java");
     return AnalysisContext.builder()

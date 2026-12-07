@@ -1,0 +1,33 @@
+{
+  "scenarioId": "quartz-registrar/two-gate-arm-b",
+  "matrixProvenance": {
+    "caseId": "two-gate-arm-b",
+    "expectedRelationship": "framework_owned",
+    "note": "Z3: arm B — extends the canonical org.springframework.scheduling.quartz.QuartzJobBean + registrar. The entry method is #executeInternal (QuartzJobBean's execute is final and delegates to it), mechanism QuartzJobBean, both evidence kinds."
+  },
+  "analysisContext": {
+    "kind": "spring-quartz",
+    "note": "Spring Boot 2.7.18 with spring-quartz-job-registrations observed. The QuartzJobBean stub contract is pinned by PLAN-166 §4."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quartz scheduler (Spring SchedulerFactoryBean)",
+      "callee": "demo.MyBeanJob#executeInternal",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "registrar_call_site",
+          "attributes": {
+            "mechanism": "QuartzJobBean",
+            "kind": "quartz_job",
+            "registrationMetadata": "spring-quartz-job-registrations",
+            "registrationMetadataObserved": "true"
+          }
+        },
+        { "kind": "job_entry_method" }
+      ]
+    }
+  ]
+}

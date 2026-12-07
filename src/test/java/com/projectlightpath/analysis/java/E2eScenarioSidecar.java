@@ -37,7 +37,8 @@ final class E2eScenarioSidecar {
   /** Context kinds the runner's switch can build; must stay in sync with it. */
   private static final Set<String> KNOWN_CONTEXT_KINDS =
       Set.of("plain", "service-loader", "cdi", "quarkus-rest", "spring", "generated", "scoped",
-          "quarkus-consume-event", "quarkus-observer", "quarkus-scheduler", "quarkus-event-bus");
+          "quarkus-consume-event", "quarkus-observer", "quarkus-scheduler", "quarkus-event-bus",
+          "spring-listener", "spring-quartz");
 
   private final String scenarioId;
   private final String contextKind;
@@ -284,21 +285,34 @@ final class E2eScenarioSidecar {
     }
   }
 
+  /**
+   * One absence expectation. Without {@code caller}: the shape is
+   * relationshipType + callee (either may pin) and ANY matching fact
+   * violates (full absence). With {@code caller}: additionally no fact
+   * with that caller identity may exist for the pinned callee — the
+   * no-fabrication pin when another mechanism legitimately emits a fact
+   * for the SAME callee (e.g. TransactionalEventListener vs the
+   * suffix-overlapping EventListener). {@code certainty}, when present,
+   * must be DEFINITE and only a DEFINITE fact violates — see
+   * {@link #violates(SemanticCallFacts.Fact)}.
+   */
   private static final class ExpectedAbsent {
     private final String relationshipType;
     private final String callee;
+    private final String caller;
     private final SemanticCallFacts.Certainty certaintyOrNull;
 
-    private ExpectedAbsent(String relationshipType, String callee,
+    private ExpectedAbsent(String relationshipType, String callee, String caller,
         SemanticCallFacts.Certainty certaintyOrNull) {
       this.relationshipType = relationshipType;
       this.callee = callee;
+      this.caller = caller;
       this.certaintyOrNull = certaintyOrNull;
     }
 
     static ExpectedAbsent parse(JsonNode node, Path scenarioDirectory) {
       rejectUnknownFields(node, scenarioDirectory, "expectedAbsent",
-          Set.of("relationshipType", "callee", "certainty"));
+          Set.of("relationshipType", "callee", "certainty", "caller"));
       SemanticCallFacts.Certainty certainty = null;
       if (node.hasNonNull("certainty")) {
         certainty = SemanticCallFacts.Certainty.valueOf(node.path("certainty").asText());
@@ -311,13 +325,15 @@ final class E2eScenarioSidecar {
       return new ExpectedAbsent(
           requiredText(node, "relationshipType"),
           optionalText(node, "callee"),
+          optionalText(node, "caller"),
           certainty);
     }
 
     /** True when the emitted fact violates the absence expectation. */
     boolean violates(SemanticCallFacts.Fact fact) {
       boolean matchesShape = fact.relationshipType().equals(relationshipType)
-          && (callee == null || callee.equals(fact.callee()));
+          && (callee == null || callee.equals(fact.callee()))
+          && (caller == null || caller.equals(fact.caller()));
       if (!matchesShape) {
         return false;
       }
@@ -328,7 +344,8 @@ final class E2eScenarioSidecar {
 
     @Override
     public String toString() {
-      return "expectedAbsent{" + relationshipType + " " + callee + "}";
+      return "expectedAbsent{" + relationshipType + " " + callee
+          + (caller == null ? "" : " caller=" + caller) + "}";
     }
   }
 

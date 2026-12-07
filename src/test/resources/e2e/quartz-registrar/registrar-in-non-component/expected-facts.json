@@ -1,0 +1,15 @@
+{
+  "scenarioId": "quartz-registrar/registrar-in-non-component",
+  "matrixProvenance": {
+    "caseId": "registrar-in-non-component",
+    "expectedRelationship": null,
+    "note": "Z17: the newJob registrar sits in a @Bean method of a class with NO @Configuration/@Component — the seam gate declines the registration site (a @Bean method outside a component class is not a Spring seam)."
+  },
+  "analysisContext": {
+    "kind": "spring-quartz",
+    "note": "Spring Boot 2.7.18 with spring-quartz-job-registrations observed. The registrar class deliberately carries no Spring stereotype."
+  },
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.MyJob#execute" }
+  ]
+}

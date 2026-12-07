@@ -1,0 +1,36 @@
+{
+  "scenarioId": "quartz-registrar/registrar-decoy-sibling-method",
+  "matrixProvenance": {
+    "caseId": "registrar-decoy-sibling-method",
+    "expectedRelationship": "framework_owned",
+    "note": "Z23b: registrar body containment — the @Bean method registers MyJob; the identical newJob call in the SIBLING plain method (decoy, no @Bean) is not a registration, so MyJob emits and OtherJob is fully absent."
+  },
+  "analysisContext": {
+    "kind": "spring-quartz",
+    "note": "Spring Boot 2.7.18 with spring-quartz-job-registrations observed. Fixture-declared stubs at canonical FQNs."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quartz scheduler (Spring SchedulerFactoryBean)",
+      "callee": "demo.MyJob#execute",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "registrar_call_site",
+          "attributes": {
+            "mechanism": "QuartzJob",
+            "kind": "quartz_job",
+            "registrationMetadata": "spring-quartz-job-registrations",
+            "registrationMetadataObserved": "true"
+          }
+        },
+        { "kind": "job_entry_method" }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.OtherJob#execute" }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "scenarioId": "aws-eras/sqs-listener-era-fqns",
+  "matrixProvenance": {
+    "caseId": "sqs-listener-era-fqns",
+    "expectedRelationship": "framework_owned",
+    "note": "E7 + E39 + E8: the SqsListener era table — one @Component handler per era FQN (org.springframework.cloud.aws.messaging 2.x, io.awspring.cloud.messaging 2.3/2.4, io.awspring.cloud.sqs 3.x). Every era spelling is canonical, so all three emit at POSSIBLE with the external SQS listener identity."
+  },
+  "analysisContext": {
+    "kind": "spring-listener",
+    "note": "Spring Boot 2.7.18 with spring-listener-annotations observed. The three era FQNs are fixture-declared stubs."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "external SQS listener",
+      "callee": "demo.SqsHandler2x#onSqs",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "listener_annotation",
+          "attributes": {
+            "mechanism": "SqsListener",
+            "kind": "message_listener",
+            "annotationMetadata": "spring-listener-annotations",
+            "registrationMetadataObserved": "false"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "external SQS listener",
+      "callee": "demo.SqsHandler23#onSqs",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "listener_annotation",
+          "attributes": {
+            "mechanism": "SqsListener",
+            "kind": "message_listener",
+            "annotationMetadata": "spring-listener-annotations",
+            "registrationMetadataObserved": "false"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "external SQS listener",
+      "callee": "demo.SqsHandler3x#onSqs",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "listener_annotation",
+          "attributes": {
+            "mechanism": "SqsListener",
+            "kind": "message_listener",
+            "annotationMetadata": "spring-listener-annotations",
+            "registrationMetadataObserved": "false"
+          }
+        }
+      ]
+    }
+  ]
+}
