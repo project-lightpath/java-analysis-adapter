@@ -11,17 +11,40 @@ promotion, E-side residual incl. E26/L8 promotion, the
 absent-without-certainty rule for E2, the QuartzJobBean stub contract,
 the compile-cache description, and the Makefile:28 anchor).
 
+Revision 3 — resume refresh after rebase onto main @ 8b9d783 (the
+original session's worktree was deleted mid-workflow; this branch's two
+commits are docs-only, so the rebase had no textual conflicts — the
+expected "Makefile floor conflict" appears as stale arithmetic instead):
+- The adapter-test pin is now `Makefile:28` (`SurefireTestCounter 1361`),
+  raised from 1276 by main's #165/#167/#164 merges, so this plan's floor
+  arithmetic is 1361 → 1387 (26 scenarios), not 1276 → 1302. The
+  Makefile:28 anchor itself is unchanged.
+- Main now carries #167's groups as top-level scenario directories
+  (`e2e/quarkus-event-bus`, 16 scenarios; `e2e/quarkus-scheduler`, 9) and
+  the runner switch / `KNOWN_CONTEXT_KINDS` gained the six quarkus kinds
+  (`quarkus-consume-event`, `quarkus-observer`, `quarkus-scheduler`,
+  `quarkus-event-bus`) — exactly the additive-shape precedent this plan
+  mirrors for `spring-listener` and `spring-quartz`.
+- The `expectedAbsent` field allowlist on main is
+  {relationshipType, callee, certainty} — `caller` is still rejected, so
+  the §2.4 optional-caller extension remains additive and unconsumed by
+  any existing sidecar (re-verified on main).
+- Scenario directories stay top-level under `src/test/resources/e2e/`
+  (`spring-listeners`, `aws-eras`, `quartz-registrar`), matching #167.
+
 ## 0. Verified preflight facts (code-anchored)
 
 Every claim below was read from source on this branch (base = main @
-f8d3e7d, the #161 merge), and re-verified independently in this session
+f8d3e7d, the #161 merge; revision 3 re-anchored them on main @ 8b9d783
+where the numbers moved), and re-verified independently in this session
 and by the round-1 review session:
 
 - `E2eScenarioSuiteTest` is `@Tag("sootup")`; it runs in the pom's
   `sootup-test` surefire execution (reports under
   `target/surefire-reports-sootup`), so every new scenario directory adds
   one dynamic test to BOTH `make e2e-test` and `make adapter-test`. The
-  adapter-test pin is `Makefile:28` (`SurefireTestCounter 1276`) and must
+  adapter-test pin is `Makefile:28` (`SurefireTestCounter 1361` after the
+  rebase onto main @ 8b9d783) and must
   be raised by exactly the number of added scenarios.
 - `E2eScenarioSidecar.KNOWN_CONTEXT_KINDS` = {plain, service-loader, cdi,
   quarkus-rest, spring, generated, scoped}; the runner switch in
@@ -135,10 +158,11 @@ per scenario:
 | `quartz-ladder-unresolved` | Z28 | Z1 shape under the EXISTING `spring` kind (quartz family NOT observed): UNRESOLVED / ABSTAINED, registrationMetadataObserved=false |
 | `quartz-quarkus-decline` | Z26 | Z1 shape under the EXISTING `plain` kind (QUARKUS framework): full absence |
 
-26 scenarios → +26 dynamic tests → adapter-test pin 1276 → 1302
+26 scenarios → +26 dynamic tests → adapter-test pin 1361 → 1387
 (revision 1 said 19 with 20 rows listed — review finding 1; this
 revision adds Z2/Z13/Z17/Z18 per finding 2 and E26/L8 per finding 3, and
-the arithmetic now matches the tables).
+the arithmetic now matches the tables; revision 3 re-bases the pin on
+main @ 8b9d783's counter 1361).
 
 ### Residual — every uncovered cell, with justification
 
@@ -231,7 +255,7 @@ unit matrix already pins. Sequence:
    defect?).
 2. GREEN: only if a defect is found, minimal production fix with its own
    RED unit cell (zero edits to existing tests).
-3. EVIDENCE: raise the Makefile counter 1276 → 1302, run the gates
+3. EVIDENCE: raise the Makefile counter 1361 → 1387, run the gates
    (`make e2e-test`, `make adapter-test`, `make java-lint`), record
    receipts in the commit message.
 
