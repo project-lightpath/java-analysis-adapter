@@ -44,9 +44,16 @@ static String typeAnnotationBlock(SourceFile file, String typeName) {
 
 static String typeHeader(SourceFile file, String typeName) {
     String source = file.structuralSource();
-    int declarationStart = file.typeName().equals(typeName)
-        ? file.typeDeclarationStart()
-        : typeDeclaration(file, typeName).map(TypeInfo::start).orElse(-1);
+    // Issue #165 appendix C (CodeRabbit round 6 finding 3): resolve the
+    // declaration by NAME, never by the file's fabricated
+    // typeDeclarationStart — in a compact source file that start is 0 and
+    // the header of the FIRST declared member type would be misread as
+    // the implicit class's header (fabricating, e.g., a Spring Data
+    // repository contract for the implicit class). The implicit class has
+    // no declaration, so it has no header.
+    int declarationStart = typeDeclaration(file, typeName)
+        .map(TypeInfo::start)
+        .orElse(-1);
     if (declarationStart < 0) {
       return "";
     }

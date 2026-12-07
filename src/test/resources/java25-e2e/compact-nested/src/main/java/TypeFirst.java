@@ -1,0 +1,2 @@
+class Sidekick { }
+void main() { }

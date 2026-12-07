@@ -25,7 +25,7 @@ adapter-test:
 	JAVA_TOOL_OPTIONS="$${JAVA_TOOL_OPTIONS:-} -Djunit.jupiter.execution.parallel.config.fixed.parallelism=$(ADAPTER_TEST_PARALLELISM)" \
 	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Dtest.heap=-Xmx$$(($(ADAPTER_TEST_PARALLELISM) * 1536))m
 	JAVA_BIN="$${JAVA_BIN:-$${JAVA:-$${JAVA_HOME:+$${JAVA_HOME}/bin/}java}}" && \
-	"$${JAVA_BIN:-$${JAVA:-$${JAVA_HOME:+$${JAVA_HOME}/bin/}java}}" -cp target/classes com.projectlightpath.analysis.java.SurefireTestCounter 1293
+	"$${JAVA_BIN:-$${JAVA:-$${JAVA_HOME:+$${JAVA_HOME}/bin/}java}}" -cp target/classes com.projectlightpath.analysis.java.SurefireTestCounter 1361
 e2e-test:
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && "$${MAVEN_BIN}" -B -ntp -Dtest=E2eScenarioSuiteTest test -f pom.xml
 
@@ -45,7 +45,7 @@ java25-e2e:
 	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Djava25.skip=false \
 	  -Dtest=Java25EndToEndTest && \
 	python3 tools/gates/check_surefire_lane.py \
-	  --reports target/surefire-reports-java25 --expected-tests 3
+	  --reports target/surefire-reports-java25 --expected-tests 6
 
 manual-analysis:
 	@test -n "$(CONTEXT)" || (echo 'CONTEXT is required' >&2; exit 2)

@@ -891,6 +891,10 @@ final class JavacSourceSymbolIndex {
           // getMethod/getConstructor return public members only, so the
           // reflection-target ladder (issue #25) needs the visibility.
           element.getModifiers().contains(javax.lang.model.element.Modifier.PUBLIC),
+          // Issue #165: the JEP 512 launch protocol distinguishes static
+          // from instance mains in its evidence spelling (TypeShape's
+          // staticType is the type-level precedent).
+          element.getModifiers().contains(javax.lang.model.element.Modifier.STATIC),
           memberPosition(element, unit),
           // Issue #87: the JLS access level of the member for the
           // provider-eligibility constructor test.
@@ -1223,6 +1227,7 @@ final class JavacSourceSymbolIndex {
       List<List<AnnotationInfo>> parameterAnnotations,
       boolean errorType,
       boolean publicMember,
+      boolean staticMember,
       MemberPosition position,
       String access) {
 
@@ -1259,16 +1264,19 @@ final class JavacSourceSymbolIndex {
 
   /**
    * The source line span of one indexed member (issue #76): inclusive
-   * 1-based lines for the per-member javac diagnostics join. Null (or
-   * a non-positive line) means UNKNOWN position — synthetic members
-   * have no tree, and an implicit constructor's end is NOPOSITION (a
-   * point span at its start).
+   * 1-based lines for the per-member javac diagnostics join, plus the
+   * source char offsets (issue #165 appendix B: the same-line member
+   * discriminator). Null (or a non-positive line) means UNKNOWN position —
+   * synthetic members have no tree, and an implicit constructor's end
+   * position is NOPOSITION (a point span at its start, carrying the REAL
+   * start offset; -1 is reserved for wholly-unknown offsets).
    */
-  record MemberPosition(long startLine, long endLine) {
+  record MemberPosition(
+      long startLine, long endLine, long startOffset, long endOffset) {
 
     /** The point-span form for members whose end position is NOPOSITION. */
-    static MemberPosition point(long line) {
-      return new MemberPosition(line, line);
+    static MemberPosition point(long line, long startOffset) {
+      return new MemberPosition(line, line, startOffset, -1);
     }
   }
 

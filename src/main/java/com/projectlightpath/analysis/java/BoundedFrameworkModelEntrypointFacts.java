@@ -130,19 +130,38 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
     List<SemanticCallFacts.Fact> facts = new ArrayList<>();
     for (SourceMetadataScannerState.FrameworkEntrypointMethod main
         : scanner.mainMethods()) {
-      boolean quarkusRunner = main.mechanism().equals("quarkus");
+      // Issue #165: mechanism values are "plain"/"quarkus" (the classic
+      // protocol) and "jep512"/"jep512-quarkus" (the JEP 512 launch
+      // protocol). The runner spelling is orthogonal to the protocol.
+      boolean quarkusRunner = main.mechanism().equals("quarkus")
+          || main.mechanism().equals("jep512-quarkus");
+      boolean launchProtocol = main.mechanism().startsWith("jep512");
       facts.add(entrypointFact(context, new EntrypointEmission(
           main,
           true,
-          quarkusRunner ? "quarkus-main-runner" : "jvm-main-entrypoint",
+          quarkusRunner ? "quarkus-main-runner"
+              : launchProtocol ? "jvm-launch-protocol-entrypoint" : "jvm-main-entrypoint",
           quarkusRunner ? "Quarkus application launcher" : "external JVM launcher",
           quarkusRunner ? "quarkus_runner_usage" : "main_declaration",
           null,
-          "A declared main method does not prove the deployed launcher;"
-              + " the runtime entry class selection is not captured.")));
+          // Launch-protocol candidates keep the launch-protocol limitation
+          // (including the Quarkus runner spelling); classic mains —
+          // plain and Quarkus — keep the classic limitation (CodeRabbit r1).
+          launchProtocol ? LAUNCH_PROTOCOL_LIMITATION : MAIN_LIMITATION)));
     }
     return facts;
   }
+
+  /** The classic-protocol main limitation (runner and plain arms share it). */
+  private static final String MAIN_LIMITATION =
+      "A declared main method does not prove the deployed launcher;"
+          + " the runtime entry class selection is not captured.";
+
+  /** The JEP 512 launch-protocol main limitation (#165). */
+  private static final String LAUNCH_PROTOCOL_LIMITATION =
+      "A declared launch-protocol main does not prove the deployed"
+          + " launcher; the entry class selection and the instance-main"
+          + " constructor requirement are not captured.";
 
   /**
    * Emits Quartz job entrypoint facts (issue #94 §2 registration model).

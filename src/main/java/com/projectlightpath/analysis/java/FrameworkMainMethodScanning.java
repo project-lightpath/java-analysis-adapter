@@ -8,6 +8,11 @@ import java.util.regex.Pattern;
  * Issue #84: classic-protocol main-method entrypoint extraction, marking
  * Quarkus runner usage. Extracted from FrameworkEntrypointScanning in #94
  * (PMD GodClass placement change — behavior identical).
+ *
+ * <p>Issue #165 adds the JEP 512 launch-protocol arm: under
+ * {@code javaRelease >= 25}, non-classic main shapes (instance, no-arg,
+ * non-public) are recognized from the javac index via
+ * {@link JavacLaunchProtocol}.
  */
 final class FrameworkMainMethodScanning {
   private FrameworkMainMethodScanning() {}
@@ -24,31 +29,84 @@ final class FrameworkMainMethodScanning {
   private static final Pattern C_STYLE_STRING_ARRAY = Pattern.compile(
       "^(?:(?:final|@[\\w.]+)\\s+)*(?:java\\.lang\\.)?String\\s+\\w+\\s*\\[\\]\\s*$");
 
-  /** Extracts classic-protocol main methods, marking Quarkus runner usage. */
+  /** Extracts classic-protocol and JEP 512 launch-protocol main methods. */
   static List<SourceMetadataScannerState.FrameworkEntrypointMethod> mainMethods(
       SourceMetadataScanner scanner) {
     List<SourceMetadataScannerState.FrameworkEntrypointMethod> result = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (SourceMetadataScannerState.MethodInfo method
           : SourceMetadataScanner.methods(file)) {
-        if (!isClassicMain(scanner, file, method)) {
+        // Shared precondition (the classic arm's own first gate): only
+        // textual main candidates reach either arm. Without the name gate
+        // the launch arm would correlate a non-main method against the
+        // class's real main and mis-attribute the fact (review r1 BLOCKER).
+        if (!method.name().equals("main") || !method.returnType().equals("void")) {
           continue;
         }
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
-        boolean quarkusRunner = usesQuarkusRunner(scanner, file, method);
-        result.add(new SourceMetadataScannerState.FrameworkEntrypointMethod(
-            file,
-            method,
-            declaringType,
-            "main",
-            quarkusRunner ? "quarkus" : "plain",
-            quarkusRunner
-                ? List.of("public static void main(String[])", "Quarkus.run(")
-                : List.of("public static void main(String[])")));
+        if (isClassicMain(scanner, file, method)) {
+          result.add(classicMain(file, method, declaringType,
+              usesQuarkusRunner(scanner, file, method)));
+          continue;
+        }
+        SourceMetadataScannerState.FrameworkEntrypointMethod launchProtocol =
+            launchProtocolMain(scanner, file, method, declaringType);
+        if (launchProtocol != null) {
+          result.add(launchProtocol);
+        }
       }
     }
     return List.copyOf(result);
+  }
+
+  /** The classic-protocol fact record for one classic main method. */
+  private static SourceMetadataScannerState.FrameworkEntrypointMethod classicMain(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method,
+      String declaringType,
+      boolean quarkusRunner) {
+    return new SourceMetadataScannerState.FrameworkEntrypointMethod(
+        file,
+        method,
+        declaringType,
+        "main",
+        quarkusRunner ? "quarkus" : "plain",
+        quarkusRunner
+            ? List.of("public static void main(String[])", "Quarkus.run(")
+            : List.of("public static void main(String[])"));
+  }
+
+  /**
+   * Issue #165: the JEP 512 launch-protocol arm, gated on the estate's
+   * {@code javaRelease >= 25} so pre-25 estates keep the classic protocol.
+   * Shape truth is the javac index's canonical member shape
+   * ({@link JavacLaunchProtocol}), never a textual protocol regex; the arm
+   * only fires for shapes the classic arm rejected, so a classic main keeps
+   * its single classic fact.
+   */
+  private static SourceMetadataScannerState.FrameworkEntrypointMethod launchProtocolMain(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method,
+      String declaringType) {
+    if (scanner.context.javaRelease() < 25) {
+      return null;
+    }
+    JavacSourceSymbolIndex.MemberInfo member =
+        JavacLaunchProtocol.launchableMain(scanner, method, file, declaringType).orElse(null);
+    if (member == null) {
+      return null;
+    }
+    boolean quarkusRunner = usesQuarkusRunner(scanner, file, method);
+    String spelling = JavacLaunchProtocol.shapeSpelling(member);
+    return new SourceMetadataScannerState.FrameworkEntrypointMethod(
+        file,
+        method,
+        declaringType,
+        "main",
+        quarkusRunner ? "jep512-quarkus" : "jep512",
+        quarkusRunner ? List.of(spelling, "Quarkus.run(") : List.of(spelling));
   }
 
   /** Classic JVM launch protocol: public static void main(String[]-shaped). */
@@ -71,9 +129,183 @@ final class FrameworkMainMethodScanning {
     // Annotation arguments are masked first so an annotated parameter
     // (@SuppressWarnings("x") String args[]) matches like the type-position
     // variant does.
-    return scanner.commandLineRunnerParameters(method.parameters())
-        || C_STYLE_STRING_ARRAY.matcher(SourceMetadataScanner
-            .maskAnnotationArguments(method.parameters()).trim()).matches();
+    String maskedParameters = SourceMetadataScanner
+        .maskAnnotationArguments(method.parameters()).trim();
+    if (!scanner.commandLineRunnerParameters(method.parameters())
+        && !C_STYLE_STRING_ARRAY.matcher(maskedParameters).matches()) {
+      return false;
+    }
+    // Issue #165 appendix C (CodeRabbit round 6 finding 4): the classic
+    // protocol's parameter must be java.lang.String[], and the textual
+    // shape alone cannot tell a lookalike String — an explicit
+    // single-type import of another String, or an in-scope declared type
+    // named String (JLS 6.4.1: both beat the implicit java.lang on-demand
+    // import) — from the real one. The same lookalike discipline the
+    // runner spelling and the annotation mechanisms enforce; newly
+    // reachable in compact files since the #165 crash fix.
+    return resolvesToJavaLangString(scanner, file, method, maskedParameters);
+  }
+
+  /**
+   * True when the simple {@code String} spelling of a classic main's
+   * parameter resolves to {@code java.lang.String} in the declaring file:
+   * the qualified {@code java.lang.String} spelling is self-identifying;
+   * a METHOD type parameter named String (JLS 6.3 — javac-probed: the
+   * shape compiles and the launcher rejects it, the parameter erasing to
+   * {@code Object[]}) shadows; a SINGLE-STATIC-IMPORT naming String as
+   * its last segment imports a shadowing type (the on-demand static
+   * spelling never shadows — ambiguity error or classic); an IN-SCOPE
+   * declared or inherited type named String shadows (checked BEFORE the
+   * import, per CodeRabbit round 7 finding 5 — a canonical import does
+   * not rescue a shadow); an explicit single-type import must then be
+   * the canonical one (any other, or an ambiguous set, declines); with
+   * no import the implicit java.lang on-demand import governs.
+   * Same-package shadowing (a same-package type named String with no
+   * import) and multi-level inheritance outside the lexical machinery's
+   * followed set are recorded residuals.
+   */
+  private static boolean resolvesToJavaLangString(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method,
+      String maskedParameters) {
+    if (maskedParameters.contains("java.lang.String")) {
+      return true;
+    }
+    if (methodDeclaresTypeParameterString(file, method)) {
+      return false;
+    }
+    if (singleStaticImportNamesString(file)) {
+      return false;
+    }
+    if (stringShadowedAtDeclarationSite(scanner, file, method)) {
+      return false;
+    }
+    List<String> imported = scanner.importedTypes("String", file);
+    if (!imported.isEmpty()) {
+      return imported.size() == 1 && imported.get(0).equals("java.lang.String");
+    }
+    return true;
+  }
+
+  /**
+   * True when the method's own type-parameter section names
+   * {@code String} (JLS 6.3: in scope for the parameter types). Scanned
+   * over the declaration header with comments stripped and annotation
+   * arguments masked (a {@code <String>} inside an annotation argument
+   * or a comment would false-positive); for a classic main's header the
+   * only {@code <} is the type-parameter section (the return type is
+   * void).
+   */
+  private static boolean methodDeclaresTypeParameterString(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method) {
+    String header = SourceMetadataScanner.maskAnnotationArguments(
+        file.structuralSource().substring(
+            method.start(),
+            Math.min(method.start() + method.annotationBlock().length(),
+                file.structuralSource().length())));
+    return TYPE_PARAMETER_STRING.matcher(header).find();
+  }
+
+  private static final Pattern TYPE_PARAMETER_STRING =
+      Pattern.compile("<\\s*String\\b");
+
+  /**
+   * True when the file single-static-imports a type named String (the
+   * last import segment): such an import shadows java.lang.String
+   * (javac-probed). The on-demand spelling ({@code import static x.*;})
+   * never shadows and is deliberately not matched. A single-static
+   * import of a static FIELD named String also matches — the textual
+   * detection cannot distinguish type from field, a recorded safe
+   * over-approximation.
+   */
+  private static boolean singleStaticImportNamesString(
+      SourceMetadataScannerState.SourceFile file) {
+    return SINGLE_STATIC_IMPORT_STRING.matcher(file.source()).find();
+  }
+
+  private static final Pattern SINGLE_STATIC_IMPORT_STRING =
+      Pattern.compile("(?m)^\\s*import\\s+static\\s+[\\w.]+\\.String\\s*;");
+
+  /**
+   * True when a type named {@code String} is in scope at the method's
+   * declaration site (JLS 6.3/6.4.1): a type whose body encloses the
+   * declaration; a MEMBER type of any enclosing type (in scope throughout
+   * the enclosing body — a sibling nested String of the declaring type
+   * shadows, CodeRabbit round 7 finding 5); or a top-level type of the
+   * compilation unit (in scope throughout the unit — in a compact file
+   * these are the implicit class's members). A member type of a SIBLING
+   * nested type is not in scope (finding 6: {@code Other.String} is not
+   * visible at {@code App.main}); a member of a member
+   * ({@code Inner.String} inside {@code Shadow}) is not in scope in the
+   * outer body either.
+   */
+  private static boolean stringShadowedAtDeclarationSite(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method) {
+    List<SourceMetadataScannerState.TypeInfo> declared =
+        SourceMetadataScanner.typeDeclarations(file);
+    List<SourceMetadataScannerState.TypeInfo> chain = declared.stream()
+        .filter(type -> type.start() <= method.start()
+            && method.start() < type.end())
+        .sorted(java.util.Comparator.comparingInt(
+            SourceMetadataScannerState.TypeInfo::start))
+        .toList();
+    java.util.Set<Integer> chainStarts = new java.util.HashSet<>();
+    for (SourceMetadataScannerState.TypeInfo type : chain) {
+      chainStarts.add(type.start());
+    }
+    for (SourceMetadataScannerState.TypeInfo candidate : declared) {
+      if (!candidate.name().equals("String")) {
+        continue;
+      }
+      if (chainStarts.contains(candidate.start())) {
+        return true;
+      }
+      int enclosingStart = -1;
+      for (SourceMetadataScannerState.TypeInfo other : declared) {
+        if (other.start() != candidate.start()
+            && other.start() <= candidate.start()
+            && candidate.start() < other.end()
+            && other.start() > enclosingStart) {
+          enclosingStart = other.start();
+        }
+      }
+      if (enclosingStart < 0 || chainStarts.contains(enclosingStart)) {
+        return true;
+      }
+    }
+    // Inherited member types: each enclosing chain type's inherited
+    // members are in scope at the declaration (the existing lexical
+    // machinery resolves extends AND implements, cross-file, with
+    // accessibility checks — appendix D, shadow-space cells 2 and 4).
+    for (String owner : chainTypeNames(file, chain)) {
+      if (!scanner.inheritedMemberTypeCandidates(owner, "String", file)
+          .isEmpty()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** The rendered names of the enclosing chain, outermost first. */
+  private static List<String> chainTypeNames(
+      SourceMetadataScannerState.SourceFile file,
+      List<SourceMetadataScannerState.TypeInfo> chain) {
+    if (chain.isEmpty()) {
+      return List.of();
+    }
+    StringBuilder name = new StringBuilder();
+    if (!file.packageName().isBlank()) {
+      name.append(file.packageName()).append('.');
+    }
+    name.append(chain.get(0).name());
+    for (int index = 1; index < chain.size(); index++) {
+      name.append('$').append(chain.get(index).name());
+    }
+    return List.of(name.toString());
   }
 
   /** Runner evidence bounded to the main method's own body, literal-masked. */

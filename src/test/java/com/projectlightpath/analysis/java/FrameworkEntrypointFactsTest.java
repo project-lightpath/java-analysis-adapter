@@ -2,6 +2,7 @@ package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -1084,6 +1085,1141 @@ final class FrameworkEntrypointFactsTest {
         .filter(item -> item.relationshipType().equals("framework_entrypoint"))
         .noneMatch(item -> item.callee().contains("Local#onEvent")),
         facts.frameworkFacts().toString());
+  }
+
+  // ------------------------------------------------------------------
+  // JEP 512 launch protocol (issue #165, J-cells): instance and no-arg
+  // mains recognized from the javac index under javaRelease >= 25.
+  // ------------------------------------------------------------------
+
+  /** J1: instance no-arg main, release 25 ⇒ jvm-launch-protocol-entrypoint. */
+  @Test
+  void j1InstanceMainNoArgEmitsLaunchProtocolFact() throws IOException {
+    Path root = springRoot("jep512-instance-noarg/src/main/java");
+    write(root, "demo/InstanceNoArg.java", """
+        package demo;
+        public class InstanceNoArg {
+          void main() { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.InstanceNoArg#main");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("jvm-launch-protocol-entrypoint", fact.modelRule());
+    assertEquals("external JVM launcher", fact.caller());
+    assertEquals("main_declaration", fact.evidence().get(0).kind());
+    assertEquals("jep512", fact.evidence().get(0).attributes().get("mechanism"));
+    assertEquals(List.of("void main()"), fact.evidence().get(0).symbols());
+  }
+
+  /** J2: instance String[]-arg main, release 25 ⇒ fact with the args shape. */
+  @Test
+  void j2InstanceMainStringArgEmits() throws IOException {
+    Path root = springRoot("jep512-instance-args/src/main/java");
+    write(root, "demo/InstanceArgs.java", """
+        package demo;
+        public class InstanceArgs {
+          void main(String[] args) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.InstanceArgs#main");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("jvm-launch-protocol-entrypoint", fact.modelRule());
+    assertEquals(List.of("void main(String[])"), fact.evidence().get(0).symbols());
+  }
+
+  /** J3: static no-arg main, release 25 ⇒ fact, static spelled in the symbol. */
+  @Test
+  void j3StaticNoArgMainEmits() throws IOException {
+    Path root = springRoot("jep512-static-noarg/src/main/java");
+    write(root, "demo/StaticNoArg.java", """
+        package demo;
+        public class StaticNoArg {
+          static void main() { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.StaticNoArg#main");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty());
+    assertEquals("jvm-launch-protocol-entrypoint", fact.modelRule());
+    assertEquals(List.of("static void main()"), fact.evidence().get(0).symbols());
+  }
+
+  /** J4: protected and package mains emit; a private main is not launchable. */
+  @Test
+  void j4AccessModifiersProtectedAndPackageEmitPrivateDeclines() throws IOException {
+    Path root = springRoot("jep512-access/src/main/java");
+    write(root, "demo/AccessShapes.java", """
+        package demo;
+        public class AccessShapes {
+          protected void main() { }
+        }
+        """);
+    write(root, "demo/PkgMain.java", """
+        package demo;
+        class PkgMain {
+          void main() { }
+        }
+        """);
+    write(root, "demo/PrivMain.java", """
+        package demo;
+        public class PrivMain {
+          private void main() { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.AccessShapes#main").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.PkgMain#main").certainty());
+    assertTrue(entrypoints(facts, "demo.PrivMain#main").isEmpty(),
+        "a private main is not launchable (probe-verified under the pinned 25);"
+            + " facts: " + facts.frameworkFacts());
+  }
+
+  /** J5: same shapes under release 21 ⇒ no fact (classic protocol only). */
+  @Test
+  void j5Release21KeepsClassicProtocol() throws IOException {
+    Path root = springRoot("jep512-release21/src/main/java");
+    write(root, "demo/InstanceNoArg.java", """
+        package demo;
+        public class InstanceNoArg {
+          void main() { }
+        }
+        """);
+    write(root, "demo/StaticNoArg.java", """
+        package demo;
+        public class StaticNoArg {
+          static void main() { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 21);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .noneMatch(item -> item.callee().contains("main")),
+        "pre-25 estates keep the classic protocol; facts: " + facts.frameworkFacts());
+  }
+
+  /** J6: main-like lookalikes decline under release 25 (index shape truth). */
+  @Test
+  void j6LookalikesDeclineUnderRelease25() throws IOException {
+    Path root = springRoot("jep512-lookalikes/src/main/java");
+    write(root, "demo/Lookalikes.java", """
+        package demo;
+        public class Lookalikes {
+          void main(String notAnArray) { }
+          void main(int[] args) { }
+          void main(String a, String b) { }
+          int main(String[] args) { return 0; }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .noneMatch(item -> item.callee().startsWith("demo.Lookalikes#")),
+        "only void mains with no or one String[] parameter are launchable;"
+            + " facts: " + facts.frameworkFacts());
+  }
+
+  /** J7: a classic main under release 25 keeps its single classic fact. */
+  @Test
+  void j7ClassicMainUnder25KeepsSingleClassicFact() throws IOException {
+    Path root = springRoot("jep512-classic-under-25/src/main/java");
+    write(root, "demo/App.java", """
+        package demo;
+        public class App {
+          public static void main(String[] args) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    List<SemanticCallFacts.Fact> matches = entrypoints(facts, "demo.App#main");
+    assertEquals(1, matches.size(), facts.frameworkFacts().toString());
+    assertEquals("jvm-main-entrypoint", matches.get(0).modelRule());
+  }
+
+  /** J7b: classic + instance main in one class ⇒ two facts, distinct rules. */
+  @Test
+  void j7bClassicAndInstanceMainSameClassEmitTwoDistinctFacts() throws IOException {
+    Path root = springRoot("jep512-classic-plus-instance/src/main/java");
+    write(root, "demo/Dual.java", """
+        package demo;
+        public class Dual {
+          public static void main(String[] args) { }
+          void main() { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    List<SemanticCallFacts.Fact> matches = entrypoints(facts, "demo.Dual#main");
+    assertEquals(2, matches.size(), facts.frameworkFacts().toString());
+    assertEquals(1, matches.stream()
+        .filter(item -> item.modelRule().equals("jvm-main-entrypoint")).count());
+    assertEquals(1, matches.stream()
+        .filter(item -> item.modelRule().equals("jvm-launch-protocol-entrypoint")).count());
+    assertEquals(2, matches.stream().map(SemanticCallFacts.Fact::id).distinct().count(),
+        "the two candidates are distinct declarations with distinct fact ids");
+  }
+
+  /** J7c: a non-main method never takes the launch-protocol arm. */
+  @Test
+  void j7cWrongAttributionGuardFooNeverEmits() throws IOException {
+    Path root = springRoot("jep512-name-gate/src/main/java");
+    write(root, "demo/NameGate.java", """
+        package demo;
+        public class NameGate {
+          void foo() { }
+          void main() { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "demo.NameGate#main").size(),
+        facts.frameworkFacts().toString());
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .noneMatch(item -> item.callee().equals("demo.NameGate#foo")),
+        "the arm correlates the method's own name only; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** J7d: same-class instance-main overloads ⇒ two facts, distinct ids. */
+  @Test
+  void j7dSameClassInstanceMainOverloadsEmitTwoDistinctFacts() throws IOException {
+    Path root = springRoot("jep512-overloads/src/main/java");
+    write(root, "demo/Overloads.java", """
+        package demo;
+        public class Overloads {
+          void main() { }
+          void main(String[] args) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    List<SemanticCallFacts.Fact> matches = entrypoints(facts, "demo.Overloads#main");
+    assertEquals(2, matches.size(), facts.frameworkFacts().toString());
+    assertEquals(2, matches.stream().map(SemanticCallFacts.Fact::id).distinct().count());
+    assertTrue(matches.stream()
+        .anyMatch(item -> item.evidence().get(0).symbols().equals(List.of("void main()"))));
+    assertTrue(matches.stream()
+        .anyMatch(item -> item.evidence().get(0).symbols()
+            .equals(List.of("void main(String[])"))));
+  }
+
+  /** J9: bounded parameter spellings canonicalize through the index. */
+  @Test
+  void j9InstanceMainParameterSpellingsCanonicalize() throws IOException {
+    Path root = springRoot("jep512-spellings/src/main/java");
+    write(root, "demo/Varargs.java", """
+        package demo;
+        public class Varargs {
+          void main(String... args) { }
+        }
+        """);
+    write(root, "demo/FinalParam.java", """
+        package demo;
+        public class FinalParam {
+          void main(final String[] args) { }
+        }
+        """);
+    write(root, "demo/CStyle.java", """
+        package demo;
+        public class CStyle {
+          void main(String args[]) { }
+        }
+        """);
+    write(root, "demo/AnnotatedParam.java", """
+        package demo;
+        public class AnnotatedParam {
+          void main(final @SuppressWarnings("x") String[] args) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    for (String callee : List.of(
+        "demo.Varargs#main", "demo.FinalParam#main",
+        "demo.CStyle#main", "demo.AnnotatedParam#main")) {
+      SemanticCallFacts.Fact fact = entrypoint(facts, callee);
+      assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(), callee);
+      assertEquals(List.of("void main(String[])"), fact.evidence().get(0).symbols(),
+          callee);
+    }
+  }
+
+  /**
+   * J10: a compact source file under the DEFAULT lane, release 25: the
+   * scanner no longer crashes (the #164 gap), the clamped index declines,
+   * and a classic sibling still emits — the scan is not silently degraded.
+   */
+  @Test
+  void j10CompactFileDefaultLaneNoCrashNoFact() throws IOException {
+    Path root = springRoot("jep512-compact-default-lane/src/main/java");
+    write(root, "Compact.java", """
+        void main() {
+          System.out.println("compact");
+        }
+        """);
+    write(root, "demo/App.java", """
+        package demo;
+        public class App {
+          public static void main(String[] args) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    // The index compiles with --release min(estate release, runtime
+    // feature): on a 25+ runtime the implicit class is modeled and the
+    // launch-protocol root EMITS; on an older runtime the release-clamped
+    // index cannot model it and silently declines (the pre-existing
+    // release_clamped design). Both sides are pinned — the JVM-independent
+    // invariant is the NO-CRASH (the #164 gap) and the classic sibling.
+    if (Runtime.version().feature() >= 25) {
+      assertEquals(1, entrypoints(facts, "Compact#main").size(),
+          "an unclamped index recognizes the implicit class; facts: "
+              + facts.frameworkFacts());
+    } else {
+      assertTrue(entrypoints(facts, "Compact#main").isEmpty(),
+          "the release-clamped index cannot model the implicit class;"
+              + " facts: " + facts.frameworkFacts());
+    }
+    assertEquals(1, entrypoints(facts, "demo.App#main").size(),
+        "the classic sibling keeps its fact; facts: " + facts.frameworkFacts());
+  }
+
+  /** J11a: type-less non-compact units keep the loud failure under release 25. */
+  @Test
+  void j11aTypeLessUnitsKeepLoudFailure() throws IOException {
+    for (String name : List.of("ImportsOnly", "SemicolonOnly", "Garbage",
+        "ReturnStmt", "AnonAlloc", "FieldOnly", "Empty")) {
+      Path single = springRoot("jep512-loud-" + name + "/src/main/java");
+      write(single, name + ".java", switch (name) {
+        case "ImportsOnly" -> "import java.util.List;\n";
+        case "SemicolonOnly" -> ";\n";
+        case "Garbage" -> ")))\n";
+        case "ReturnStmt" -> "return foo();\n";
+        case "AnonAlloc" -> "new Foo() {\n  int x = 1;\n}\n";
+        case "FieldOnly" -> "int x = 1;\n";
+        default -> "";
+      });
+      assertThrows(IllegalStateException.class,
+          () -> analyze(AnalysisContext.Framework.SPRING_BOOT, single, List.of(), 25),
+          name + " is not a compact source file; the loud failure is preserved");
+    }
+  }
+
+  /** J11b: non-identifier and empty base names keep the loud failure. */
+  @Test
+  void j11bNonIdentifierNamesKeepLoudFailure() throws IOException {
+    Path dotJava = springRoot("jep512-dotjava/src/main/java");
+    write(dotJava, ".java", "void main() { }\n");
+    assertThrows(IllegalStateException.class,
+        () -> analyze(AnalysisContext.Framework.SPRING_BOOT, dotJava, List.of(), 25),
+        "an empty base component is not an implicit class name");
+
+    Path hyphen = springRoot("jep512-hyphen/src/main/java");
+    write(hyphen, "My-File.java", "void main() { }\n");
+    assertThrows(IllegalStateException.class,
+        () -> analyze(AnalysisContext.Framework.SPRING_BOOT, hyphen, List.of(), 25),
+        "a non-identifier base name is not an implicit class name");
+  }
+
+  /** J11c: a package declaration with unenclosed members is not compact. */
+  @Test
+  void j11cPackagePlusUnenclosedMembersKeepLoudFailure() throws IOException {
+    Path root = springRoot("jep512-packaged/src/main/java");
+    write(root, "Packaged.java", """
+        package demo;
+        void main() { }
+        """);
+    assertThrows(IllegalStateException.class,
+        () -> analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25),
+        "a compact source file cannot have a package declaration");
+  }
+
+  /**
+   * J11d: compact files with nested member types (both orderings) route to
+   * the implicit name under the default lane — no crash, no fact (the
+   * clamped index declines), classic siblings unaffected.
+   */
+  @Test
+  void j11dCompactNestedTypesDefaultLaneNoCrash() throws IOException {
+    Path root = springRoot("jep512-nested-default-lane/src/main/java");
+    write(root, "MainFirst.java", """
+        void main() { }
+        class Helper { }
+        """);
+    write(root, "TypeFirst.java", """
+        class Helper2 { }
+        void main() { }
+        """);
+    write(root, "LocalClass.java", """
+        void main() {
+          class L { }
+        }
+        """);
+    write(root, "demo/App.java", """
+        package demo;
+        public class App {
+          public static void main(String[] args) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .noneMatch(item -> item.callee().startsWith("Helper")),
+        "no fact is attributed to a nested member type of an implicit class;"
+            + " facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.App#main").size(),
+        "the classic sibling keeps its fact; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J11e: pre-25 routing — a compact-shaped file under release 21 keeps the
+   * classic first-TYPE-match behavior (the classic main inside the nested
+   * Helper still emits; the unenclosed main is gated off by the release
+   * check, JVM-independently). The release-25 arm of the same fixture is
+   * runtime-JVM-dependent in the default lane (an unclamped 25+ index
+   * would recognize the unenclosed main) and is pinned by the java25 lane
+   * L4 under the pinned Temurin 25 instead.
+   */
+  @Test
+  void j11ePre25RoutingKeepsClassicBehavior() throws IOException {
+    Path root = springRoot("jep512-pre25/src/main/java");
+    write(root, "Shape.java", """
+        void main() { }
+        class Helper {
+          public static void main(String[] args) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 21);
+    assertEquals(1, entrypoints(facts, "Helper#main").size(),
+        "the nested classic main keeps its fact; facts: " + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "Shape#main").isEmpty(),
+        "release 21 keeps the classic protocol for the unenclosed main;"
+            + " facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J11f: file-name boundaries — contextual keywords are VALID implicit
+   * class names (probe-verified under the pinned 25: {@code var.java}
+   * compiles and launches); reserved words and the reserved underscore
+   * keep the loud failure. Scanner-level (JVM-independent): the typeName
+   * is the file base name, never a nested member type's name.
+   */
+  @Test
+  void j11fFileNameBoundariesContextualKeywordsAndReservedWords() throws IOException {
+    Path varRoot = springRoot("jep512-name-var/src/main/java");
+    write(varRoot, "var.java", """
+        void main() { }
+        """);
+    assertEquals("var", typeNameOf(varRoot, "var.java"));
+
+    Path recordRoot = springRoot("jep512-name-record/src/main/java");
+    write(recordRoot, "record.java", """
+        void main() { }
+        class Helper { }
+        """);
+    assertEquals("record", typeNameOf(recordRoot, "record.java"),
+        "the member type's name must never become the file's type name");
+
+    for (String name : List.of("true", "_")) {
+      Path loud = springRoot("jep512-name-" + name + "/src/main/java");
+      write(loud, name + ".java", "void main() { }\n");
+      assertThrows(IllegalStateException.class,
+          () -> analyze(AnalysisContext.Framework.SPRING_BOOT, loud, List.of(), 25),
+          name + ".java is rejected by javac and keeps the loud failure");
+    }
+  }
+
+  /** J11g: single-character and prefix-overlap file names stay distinct. */
+  @Test
+  void j11gIdentifierBoundariesStayDistinct() throws IOException {
+    Path root = springRoot("jep512-name-overlap/src/main/java");
+    write(root, "C.java", "void main() { }\n");
+    write(root, "Compact.java", "void main() { }\n");
+    write(root, "Compact2.java", "void main() { }\n");
+    assertEquals("C", typeNameOf(root, "C.java"));
+    assertEquals("Compact", typeNameOf(root, "Compact.java"));
+    assertEquals("Compact2", typeNameOf(root, "Compact2.java"));
+  }
+
+  /** J11h: an annotated compact main (maskAnnotationArguments interaction). */
+  @Test
+  void j11hAnnotatedCompactMainRoutesToImplicitName() throws IOException {
+    Path root = springRoot("jep512-annotated/src/main/java");
+    write(root, "Annotated.java", """
+        @SuppressWarnings({"a", "b"})
+        void main() { }
+        """);
+    assertEquals("Annotated", typeNameOf(root, "Annotated.java"));
+  }
+
+  /** The scanner's derived type name for one file, at release 25. */
+  private String typeNameOf(Path sourceRoot, String relative) {
+    AnalysisContext context = AnalysisContext.builder()
+        .id("jep512-name-boundary")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("fsi-spring-boot")
+        .javaRelease(25)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    return new SourceMetadataScanner(context).files().stream()
+        .filter(file -> file.path().getFileName().toString().equals(relative))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("file not scanned: " + relative))
+        .typeName();
+  }
+
+  /**
+   * J12: the plan-promised certainty pin — a release-25 default-lane scan
+   * (which carries a release_clamped index row on pre-25 runtimes) still
+   * emits its non-entrypoint facts at FULL certainty: the Class.forName
+   * reflection-target fact stays DEFINITE while the launch-protocol main
+   * is POSSIBLE. The pinned channel is the index integrity fail-close:
+   * release_clamped sits in the index diagnostics on a pre-25 runtime but
+   * outside INTEGRITY_CODES; a regression that added it there would set
+   * the reflection-target ladder to disabled (JavacReflectionTargets) and
+   * downgrade the Class.forName fact to UNRESOLVED, failing here.
+   */
+  @Test
+  void j12Release25ScanKeepsNonEntrypointFactsDefinite() throws IOException {
+    Path root = springRoot("jep512-certainty-pin/src/main/java");
+    write(root, "demo/Probe.java", """
+        package demo;
+        public class Probe {
+          void main() { }
+          void audit() throws ClassNotFoundException {
+            Class.forName("demo.Present");
+          }
+        }
+        class Present { }
+        """);
+
+    SemanticCallFacts facts =
+        analyzeWithDynamicFeatures(root, 25);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Probe#main").certainty());
+    assertTrue(facts.providerFacts().stream()
+            .anyMatch(item -> item.caller().equals("demo.Probe#audit")
+                && item.relationshipType().equals("reflection")
+                && item.evidence().get(0).symbols().contains("Class.forName")
+                && item.certainty() == SemanticCallFacts.Certainty.DEFINITE),
+        "the release_clamped index row must not downgrade scan-global"
+            + " certainty; facts: " + facts.providerFacts());
+  }
+
+  /** The analyze form that carries scanner dynamic features (reflection). */
+  private SemanticCallFacts analyzeWithDynamicFeatures(Path sourceRoot, int release) {
+    AnalysisContext context = AnalysisContext.builder()
+        .id("jep512-certainty-pin")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("fsi-spring-boot")
+        .javaRelease(release)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    return new JavaAnalysisAdapter().analyze(context, new AnalysisGraph(
+        List.of(),
+        new SourceMetadataScanner(context).dynamicFeatures(),
+        java.util.Set.of(),
+        "SootUp",
+        "3.0.1",
+        0,
+        0));
+  }
+
+  /**
+   * J13: same-arity different-shape overloads — position correlation (the
+   * textual declaration's line within the indexed member's line span)
+   * resolves each declaration to its OWN member: the instance
+   * {@code main(String[])} emits while the {@code main(int[])} overload
+   * declines on shape. The arity-only lookup declined both as ambiguous
+   * (CodeRabbit r1).
+   */
+  @Test
+  void j13SameArityOverloadsResolveByPosition() throws IOException {
+    Path root = springRoot("jep512-overload-position/src/main/java");
+    write(root, "demo/OverloadShapes.java", """
+        package demo;
+        public class OverloadShapes {
+          void main(String[] args) { }
+          void main(int[] args) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    List<SemanticCallFacts.Fact> matches = entrypoints(facts, "demo.OverloadShapes#main");
+    assertEquals(1, matches.size(), facts.frameworkFacts().toString());
+    assertEquals("jvm-launch-protocol-entrypoint", matches.get(0).modelRule());
+    assertEquals(List.of("void main(String[])"), matches.get(0).evidence().get(0).symbols());
+  }
+
+  /**
+   * J13b: comment-corrupted and annotated parameter/declaration spellings
+   * still correlate — position, not parameter-text arity, selects the
+   * member (CodeRabbit r1).
+   */
+  @Test
+  void j13bCommentedAndAnnotatedSpellingsCorrelate() throws IOException {
+    Path root = springRoot("jep512-commented-params/src/main/java");
+    write(root, "demo/Commented.java", """
+        package demo;
+        public class Commented {
+          void main(String /* index */ args[]) { }
+        }
+        """);
+    write(root, "demo/Annotated.java", """
+        package demo;
+        public class Annotated {
+          @SuppressWarnings("x")
+          void main() { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(List.of("void main(String[])"),
+        entrypoint(facts, "demo.Commented#main").evidence().get(0).symbols());
+    assertEquals(List.of("void main()"),
+        entrypoint(facts, "demo.Annotated#main").evidence().get(0).symbols());
+  }
+
+  /** J13c: a supplementary-plane file name is a valid implicit class name. */
+  @Test
+  void j13cSupplementaryPlaneFileNameIsImplicitName() throws IOException {
+    Path root = springRoot("jep512-supplementary/src/main/java");
+    write(root, "\uD835\uDD4F.java", "void main() { }\n");
+    assertEquals("\uD835\uDD4F", typeNameOf(root, "\uD835\uDD4F.java"));
+  }
+
+  /**
+   * J14: same-line overloads — both launchable shapes emit (distinct ids
+   * and symbols). Resolution is by the OFFSET discriminator (appendix B);
+   * the textual-arity path is defensive-only, so this cell now pins the
+   * OUTCOME (both emit) rather than the arity mechanism.
+   */
+  @Test
+  void j14SameLineOverloadsResolveByArity() throws IOException {
+    Path root = springRoot("jep512-same-line/src/main/java");
+    write(root, "demo/SameLine.java", """
+        package demo;
+        public class SameLine {
+          void main() { } void main(String[] args) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    List<SemanticCallFacts.Fact> matches = entrypoints(facts, "demo.SameLine#main");
+    assertEquals(2, matches.size(), facts.frameworkFacts().toString());
+    assertEquals(2, matches.stream().map(SemanticCallFacts.Fact::id).distinct().count());
+  }
+
+  /**
+   * J15: source-file identity (CodeRabbit round 2) — a flat-named nested
+   * {@code Helper} in a compact file must never validate its shape against
+   * a same-named top-level type in ANOTHER file, even with matching line
+   * numbers. The real top-level {@code Helper#main} still emits, with its
+   * own file's evidence.
+   */
+  @Test
+  void j15CrossFileSameNameOwnerDoesNotBorrow() throws IOException {
+    Path root = springRoot("jep512-cross-file/src/main/java");
+    write(root, "Helper.java", """
+        class Helper {
+          void main() { }
+        }
+        """);
+    write(root, "Holder.java", """
+        class Helper {
+          void main() { }
+        }
+        void main() { }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    List<SemanticCallFacts.Fact> helperFacts = entrypoints(facts, "Helper#main");
+    if (Runtime.version().feature() >= 25) {
+      // The top-level Helper's own main is a real launch-protocol root,
+      // with its own file's evidence — never Holder.java's declaration.
+      assertEquals(1, helperFacts.size(), facts.frameworkFacts().toString());
+      assertTrue(helperFacts.get(0).evidence().get(0).path().endsWith("Helper.java"),
+          "the surviving fact is the top-level Helper's own declaration;"
+              + " facts: " + facts.frameworkFacts());
+    } else {
+      // Under a pre-25 runtime the clamped index cannot parse the compact
+      // Holder.java, and javac's error recovery synthesizes a duplicate
+      // Helper (duplicate_binary_name diagnostic) — the whole seam family
+      // declines duplicate binary names, so BOTH Helper declarations
+      // decline: the safe direction, and the cross-file borrowing this
+      // cell guards against is equally closed.
+      assertTrue(helperFacts.isEmpty(),
+          "duplicate binary names decline wholesale under the clamped index;"
+              + " facts: " + facts.frameworkFacts());
+    }
+    // The compact file's unenclosed main emits under its implicit name on
+    // a 25+ runtime (the J10 dual-sided contract); the nested Helper's
+    // main (flat-named) never borrows cross-file on either runtime.
+    if (Runtime.version().feature() >= 25) {
+      assertEquals(1, entrypoints(facts, "Holder#main").size(),
+          facts.frameworkFacts().toString());
+    }
+  }
+
+  /**
+   * J14b (issue #165 appendix B): the commented same-line overload — the
+   * corrupted textual arity (-1) cannot disambiguate a same-line pair, but
+   * the OFFSET discriminator can: each declaration resolves to its own
+   * indexed member (the unique member with the smallest start offset at or
+   * after the textual anchor), so BOTH launchable shapes emit. Uncountable
+   * arity no longer forces abstention when the offset pins the declaration;
+   * the index's canonical shape remains the truth.
+   */
+  @Test
+  void j14bCommentedSameLineOverloadResolvesByOffset() throws IOException {
+    Path root = springRoot("jep512-same-line-comment/src/main/java");
+    write(root, "demo/SameLineComment.java", """
+        package demo;
+        public class SameLineComment {
+          void main() { } void main(String /* c */ args[]) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    List<SemanticCallFacts.Fact> matches = entrypoints(facts, "demo.SameLineComment#main");
+    assertEquals(2, matches.size(),
+        "both same-line declarations resolve by offset and emit; facts: "
+            + facts.frameworkFacts());
+    assertEquals(2, matches.stream().map(SemanticCallFacts.Fact::id).distinct().count());
+    assertTrue(matches.stream().anyMatch(item ->
+        item.evidence().get(0).symbols().equals(List.of("void main()"))));
+    assertTrue(matches.stream().anyMatch(item ->
+        item.evidence().get(0).symbols().equals(List.of("void main(String[])"))));
+  }
+
+  /**
+   * J16: an unresolved-parameter same-line sibling (CodeRabbit round 4) —
+   * error-type members must stay available during position and arity
+   * correlation so the {@code main(Missing x)} declaration selects (and
+   * then declines on) its OWN error member, instead of borrowing the
+   * no-arg sibling's shape as evidence.
+   */
+  @Test
+  void j16UnresolvedParameterSameLineSiblingDoesNotBorrow() throws IOException {
+    Path root = springRoot("jep512-error-same-line/src/main/java");
+    write(root, "demo/Err.java", """
+        package demo;
+        public class Err {
+          void main() { } void main(Missing x) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    List<SemanticCallFacts.Fact> matches = entrypoints(facts, "demo.Err#main");
+    assertEquals(1, matches.size(),
+        "only the no-arg declaration emits; the unresolved-parameter"
+            + " declaration declines on its own error member; facts: "
+            + facts.frameworkFacts());
+    assertEquals(List.of("void main()"), matches.get(0).evidence().get(0).symbols());
+  }
+
+  /**
+   * J17 (issue #165 appendix B): same-line SAME-ARITY different-erasure
+   * overloads RESOLVE by the offset discriminator — each textual
+   * declaration correlates to the unique indexed member with the smallest
+   * start offset at or after its anchor, so the launchable
+   * {@code main(String[])} emits and the {@code main(int[])} overload
+   * declines on canonical shape. The appendix-A decline contract is
+   * superseded.
+   */
+  @Test
+  void j17SameAritySameLineOverloadsResolveByOffset() throws IOException {
+    Path root = springRoot("jep512-same-arity/src/main/java");
+    write(root, "demo/SameArity.java", """
+        package demo;
+        public class SameArity {
+          void main(String[] a) { } void main(int[] b) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    List<SemanticCallFacts.Fact> matches = entrypoints(facts, "demo.SameArity#main");
+    assertEquals(1, matches.size(),
+        "the launchable String[] main emits; the int[] overload declines on"
+            + " shape; facts: " + facts.frameworkFacts());
+    assertEquals(List.of("void main(String[])"), matches.get(0).evidence().get(0).symbols());
+  }
+
+  /**
+   * J18 (appendix C, CodeRabbit round 6 finding 1): a comment containing
+   * {@code @} before a declaration shifts the textual method line (the
+   * annotation-position heuristic reads raw source), so the line-based
+   * correlation matched the WRONG member. The offset window — the indexed
+   * member whose start offset lies in [textual anchor, textual match end)
+   * — is the declaration's identity regardless of the corrupted line.
+   */
+  @Test
+  void j18CommentAtShiftedLineDoesNotBorrowSiblingShape() throws IOException {
+    Path root = springRoot("jep512-comment-shift/src/main/java");
+    write(root, "demo/CommentShift.java", """
+        package demo;
+        public class CommentShift {
+          void main() {} // @note
+          void main(int[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    List<SemanticCallFacts.Fact> matches = entrypoints(facts, "demo.CommentShift#main");
+    assertEquals(1, matches.size(),
+        "only the no-arg declaration emits; the int[] declaration (whose"
+            + " textual line was shifted by the comment's @) must not borrow"
+            + " the sibling's shape; facts: " + facts.frameworkFacts());
+    assertEquals(List.of("void main()"), matches.get(0).evidence().get(0).symbols());
+  }
+
+  /**
+   * J19 (appendix C, CodeRabbit round 6 finding 3): a compact source file
+   * whose member interface extends a Spring Data repository contract must
+   * not fabricate repository facts for the IMPLICIT class — the member
+   * type's header is not the implicit class's header.
+   */
+  @Test
+  void j19CompactMemberInterfaceDoesNotFabricateRepository() throws IOException {
+    Path root = springRoot("jep512-compact-repository/src/main/java");
+    write(root, "Rich.java", """
+        import org.springframework.data.repository.CrudRepository;
+
+        interface Helper extends CrudRepository {}
+
+        void main() {}
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("generated_implementation")
+                || item.relationshipType().equals("delegated_implementation"))
+            .noneMatch(item -> item.callee().startsWith("Rich#")),
+        "the implicit class Rich is not a Spring Data repository; facts: "
+            + facts.frameworkFacts());
+    if (Runtime.version().feature() >= 25) {
+      assertEquals(1, entrypoints(facts, "Rich#main").size(),
+          "the launch-protocol root still emits; facts: " + facts.frameworkFacts());
+    }
+  }
+
+  /**
+   * J20 (appendix C, CodeRabbit round 6 finding 4): the classic arm's
+   * {@code String[]} parameter check is textual, so a lookalike
+   * {@code String} — an explicit single-type import or a same-file
+   * declared type named {@code String} — must not emit a classic
+   * {@code jvm-main-entrypoint} fact: the launch descriptor requires
+   * {@code java.lang.String[]}, and {@code demo.String[]} is not
+   * launchable. Newly reachable in compact files (the #165 crash fix made
+   * them scannable); the gate applies to normal files equally.
+   */
+  @Test
+  void j20LookalikeStringClassicMainDeclines() throws IOException {
+    Path root = springRoot("jep512-lookalike-string/src/main/java");
+    write(root, "demo/String.java", """
+        package demo;
+        public class String { }
+        """);
+    write(root, "Compact.java", """
+        import demo.String;
+
+        public static void main(String[] args) { }
+        void main() { }
+        """);
+    write(root, "demo/Shadow.java", """
+        package demo;
+        public class Shadow {
+          class String { }
+          public static void main(String[] args) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .noneMatch(item -> item.modelRule().equals("jvm-main-entrypoint")),
+        "a demo.String[] parameter is not the classic protocol's"
+            + " java.lang.String[]; facts: " + facts.frameworkFacts());
+    if (Runtime.version().feature() >= 25) {
+      assertEquals(1, entrypoints(facts, "Compact#main").size(),
+          "the no-arg launch-protocol main still emits; facts: "
+              + facts.frameworkFacts());
+    }
+  }
+
+  /**
+   * J21 (appendix C, CodeRabbit round 7 finding 5): a canonical
+   * {@code import java.lang.String;} does not rescue a shadowed member
+   * type — in a compact file, a member {@code class String {}} shadows
+   * the import for the implicit class's members, so the unenclosed
+   * classic main's parameter is {@code Compact.String[]}, not launchable.
+   * The shadow check must run BEFORE the import acceptance.
+   */
+  @Test
+  void j21CanonicalImportDoesNotRescueShadowedMemberString() throws IOException {
+    Path root = springRoot("jep512-import-shadow/src/main/java");
+    write(root, "Compact.java", """
+        import java.lang.String;
+
+        class String {}
+
+        public static void main(String[] args) {}
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .noneMatch(item -> item.modelRule().equals("jvm-main-entrypoint")),
+        "the member String shadows the canonical import for the implicit"
+            + " class's members; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J21b (appendix C, CodeRabbit round 7 finding 6): the shadow check
+   * must be scoped to the declaration site — a SIBLING top-level type's
+   * nested {@code String} is not visible at {@code App.main}, whose
+   * parameter is {@code java.lang.String[]} (compiler-verified by the
+   * reviewer). The file-wide check false-declined it.
+   */
+  @Test
+  void j21bSiblingNestedStringDoesNotShadow() throws IOException {
+    Path root = springRoot("jep512-sibling-shadow/src/main/java");
+    write(root, "demo/App.java", """
+        package demo;
+        class App {
+          public static void main(String[] args) {}
+        }
+        class Other {
+          class String {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertEquals(1, entrypoints(facts, "demo.App#main").size(),
+        "App.main's String is java.lang.String — the classic fact must"
+            + " survive a sibling type's nested String; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J22 (appendix D, shadow-space cell 2): interface members are
+   * implicitly public static (JLS 9.5) and unconditionally inherited —
+   * {@code I.String} is in scope at {@code App.main} through the
+   * implements clause, so the classic main's parameter is
+   * {@code App$String[]}, not launchable.
+   */
+  @Test
+  void j22InterfaceInheritedStringShadows() throws IOException {
+    Path root = springRoot("jep512-interface-member/src/main/java");
+    write(root, "demo/I.java", """
+        package demo;
+        public interface I {
+          class String {}
+        }
+        """);
+    write(root, "demo/App.java", """
+        package demo;
+        public class App implements I {
+          public static void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertTrue(entrypoints(facts, "demo.App#main").isEmpty(),
+        "I.String is inherited by App and shadows java.lang.String;"
+            + " facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J23 (appendix D, shadow-space cell 3): a METHOD type parameter named
+   * {@code String} shadows java.lang.String for the parameter types
+   * (JLS 6.3) — the shape COMPILES and the launcher rejects it
+   * ("Main method not found", javac-probed under the pinned 25): the
+   * parameter erases to {@code Object[]}, a real fabrication cell.
+   */
+  @Test
+  void j23MethodTypeParameterStringShadows() throws IOException {
+    Path root = springRoot("jep512-type-param/src/main/java");
+    write(root, "demo/App.java", """
+        package demo;
+        public class App {
+          public static <String> void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertTrue(entrypoints(facts, "demo.App#main").isEmpty(),
+        "the type parameter String is the parameter's type (erases to"
+            + " Object[]); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J24 (appendix D, shadow-space cell 4): a member type of a
+   * single-level cross-file superclass is inherited and in scope —
+   * {@code other.Base.String} shadows at {@code App.main}.
+   */
+  @Test
+  void j24CrossFileSuperclassStringShadows() throws IOException {
+    Path root = springRoot("jep512-cross-file-shadow/src/main/java");
+    write(root, "other/Base.java", """
+        package other;
+        public class Base {
+          public class String {}
+        }
+        """);
+    write(root, "demo/App.java", """
+        package demo;
+        import other.Base;
+        public class App extends Base {
+          public static void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertTrue(entrypoints(facts, "demo.App#main").isEmpty(),
+        "Base.String is inherited by App and shadows java.lang.String;"
+            + " facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J25 (appendix D, shadow-space cell 5): a SINGLE-STATIC-IMPORT naming
+   * {@code String} as the last segment imports a type that shadows
+   * java.lang.String (javac-probed); the ON-DEMAND static spelling never
+   * shadows (ambiguity error or classic) — the complement emits.
+   */
+  @Test
+  void j25SingleStaticImportShadowsOnDemandDoesNot() throws IOException {
+    Path root = springRoot("jep512-static-import/src/main/java");
+    write(root, "other/Holder.java", """
+        package other;
+        public class Holder {
+          public static class String {}
+        }
+        """);
+    write(root, "demo/App.java", """
+        package demo;
+        import static other.Holder.String;
+        public class App {
+          public static void main(String[] args) {}
+        }
+        """);
+    write(root, "demo/Math.java", """
+        package demo;
+        import static java.lang.Math.*;
+        public class Math2 {
+          public static void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertTrue(entrypoints(facts, "demo.App#main").isEmpty(),
+        "the single-static-imported Holder.String shadows java.lang.String;"
+            + " facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Math2#main").size(),
+        "the on-demand static spelling never shadows; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J26 (appendix D, shadow-space cell 1 pin): a CU-top-level
+   * {@code class String {}} is in scope throughout the unit (JLS 6.4.1)
+   * and shadows at {@code App.main}.
+   */
+  @Test
+  void j26CuTopLevelStringShadows() throws IOException {
+    Path root = springRoot("jep512-cu-toplevel/src/main/java");
+    write(root, "demo/App.java", """
+        package demo;
+        class String {}
+        class App {
+          public static void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertTrue(entrypoints(facts, "demo.App#main").isEmpty(),
+        "the same-CU top-level String shadows java.lang.String; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J27 (appendix D, shadow-space cell 6 pin — the mutant): a member of
+   * a SIBLING NESTED type ({@code App.Inner.String}) is not in scope at
+   * {@code App.main} — the classic fact must emit (kills the
+   * descendant-prefix misimplementation of the scope predicate).
+   */
+  @Test
+  void j27SiblingNestedStringWithinDeclaringTypeDoesNotShadow() throws IOException {
+    Path root = springRoot("jep512-inner-sibling/src/main/java");
+    write(root, "demo/App.java", """
+        package demo;
+        public class App {
+          class Inner { class String {} }
+          public static void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertEquals(1, entrypoints(facts, "demo.App#main").size(),
+        "App.Inner.String is not in scope at App.main; facts: "
+            + facts.frameworkFacts());
   }
 
   // ------------------------------------------------------------------
@@ -5338,12 +6474,22 @@ final class FrameworkEntrypointFactsTest {
       AnalysisContext.Framework framework,
       Path sourceRoot,
       List<AnalysisContext.FrameworkMetadata> metadata) {
+    return analyze(framework, sourceRoot, metadata,
+        framework == AnalysisContext.Framework.QUARKUS ? 21 : 17);
+  }
+
+  /** Issue #165: the release-parameterized form for the JEP 512 cells. */
+  private SemanticCallFacts analyze(
+      AnalysisContext.Framework framework,
+      Path sourceRoot,
+      List<AnalysisContext.FrameworkMetadata> metadata,
+      int release) {
     AnalysisContext.Builder builder = AnalysisContext.builder()
         .id(framework == AnalysisContext.Framework.QUARKUS ? "quarkus-production" : "spring-production")
         .framework(framework)
         .frameworkVersion(framework == AnalysisContext.Framework.QUARKUS ? "3.40.1" : "2.7.18")
         .fixtureId(framework == AnalysisContext.Framework.QUARKUS ? "java21-quarkus" : "fsi-spring-boot")
-        .javaRelease(framework == AnalysisContext.Framework.QUARKUS ? 21 : 17)
+        .javaRelease(release)
         .repositoryRoot(temp)
         .applicationClasses(temp.resolve("classes"))
         .selectedProfile("production")

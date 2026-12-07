@@ -59,8 +59,34 @@ static boolean quotedArgumentIsFirst(String source, int start, int closing) {
     String structuralSource = stripComments(source);
     String maskedStructuralSource = maskStringLiterals(structuralSource);
     Matcher packageMatcher = PACKAGE.matcher(maskedStructuralSource);
-    String packageName = packageMatcher.find()
+    boolean hasPackage = packageMatcher.find();
+    String packageName = hasPackage
         ? packageMatcher.group(1).replaceAll("\\s+", "") : "";
+    // Issue #165: a compact source file (JEP 512, final in JDK 25) has
+    // UNENCLOSED member content — methods and fields at top level, members
+    // of an implicitly declared class named after the file. Detection and
+    // routing live in CompactSourceFileDetection (the PMD-forced
+    // extraction; behavior identical, probe receipts in PLAN-165 §2.5);
+    // the implicit name is derived from the FILE, never from a nested
+    // member type, which closes the wrong-owner attribution path.
+    String implicitName =
+        CompactSourceFileDetection.implicitlyDeclaredClassName(path);
+    if (implicitName != null
+        && context.javaRelease() >= 25
+        && !hasPackage
+        && CompactSourceFileDetection.hasUnenclosedMethodDeclaration(
+            maskedStructuralSource)) {
+      return new SourceFile(
+          path,
+          context.displayPath(path),
+          source,
+          structuralSource,
+          packageName,
+          implicitName,
+          implicitName,
+          0,
+          root.generated());
+    }
     Matcher typeMatcher = TYPE.matcher(maskedStructuralSource);
     if (!typeMatcher.find()) {
       throw new IllegalStateException("Java source has no top-level type: " + path);
@@ -78,6 +104,7 @@ static boolean quotedArgumentIsFirst(String source, int start, int closing) {
         typeMatcher.start(),
         root.generated());
   }
+
 
   /** Masks annotation arguments so method declaration scanning remains bounded. */
 static String maskAnnotationArguments(String source) {

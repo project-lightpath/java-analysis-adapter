@@ -35,13 +35,12 @@ import org.junit.jupiter.api.io.TempDir;
  * no resolver behavior ({@code JavacResolverAccuracyTest} does not run under
  * 25 and gains no 25 baseline here).
  *
- * <p>Scope note (#165): instance-main and compact-source-file RECOGNITION is
- * deliberately not asserted — {@code isClassicMain} requires {@code public
- * static}, so an instance main emits no entrypoint fact today, and a compact
- * source file in the analysis source root makes the scanner throw
- * "Java source has no top-level type". Both gaps are recorded in
- * docs/plans/PLAN-164.md for #165; this lane asserts only what exists today,
- * so #165 is free to add recognition without editing this class.
+ * <p>Scope note (#165, L1): the instance-main fixture now asserts its
+ * RECOGNITION — a POSSIBLE {@code framework_entrypoint} root under the
+ * JEP 512 launch protocol (rule {@code jvm-launch-protocol-entrypoint}),
+ * recognized from the javac index. Compact source files in the analysis
+ * source root (L2-L4) are recognized the same way; the pre-#165 scanner
+ * crash on such files is closed.
  */
 @Tag("java25")
 class Java25EndToEndTest {
@@ -112,13 +111,11 @@ class Java25EndToEndTest {
     assertMarkerLine(instanceMain.output(), "instance-main-ok");
 
     // CR-1 (CodeRabbit round 1): the javac CHA also runs under 25 over this
-    // fixture's own sources. ASSERTION-FREE by design: instance-main
-    // emission recognition is #165, so this deliberately asserts NOTHING
-    // about the resulting facts — not even that none exist. The call's value
-    // is that the full analyze path (SootUp scene + CHA) accepts JEP 512
-    // instance-main sources under 25 without throwing; a throw here is a
-    // loud, correct failure. Safety probe (2026-12-06, SA-F2): the isolated
-    // single-class, zero-facts scene ran crash-free under bounded 2g/4g.
+    // fixture's own sources. Issue #165 (L1, sanctioned by #164's
+    // assertion-free design): the instance main is now RECOGNIZED — a
+    // POSSIBLE framework_entrypoint root under the JEP 512 launch protocol.
+    // Safety probe (2026-12-06, SA-F2): the isolated single-class,
+    // zero-facts scene ran crash-free under bounded 2g/4g.
     AnalysisContext context = AnalysisContext.builder()
         .id("java25-e2e-instance-main")
         .framework(AnalysisContext.Framework.SPRING_BOOT)
@@ -134,7 +131,19 @@ class Java25EndToEndTest {
         .dependencyClasspathRequired(false)
         .provenance(AnalysisContext.Provenance.forTesting())
         .build();
-    new JavaAnalysisAdapter().analyze(context);
+    SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(context);
+
+    List<SemanticCallFacts.Fact> entrypoints = facts.frameworkFacts().stream()
+        .filter(fact -> fact.relationshipType().equals("framework_entrypoint"))
+        .filter(fact -> fact.callee().equals("demo.InstanceMain#main"))
+        .toList();
+    assertEquals(1, entrypoints.size(), facts.frameworkFacts().toString());
+    SemanticCallFacts.Fact entrypoint = entrypoints.get(0);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, entrypoint.certainty());
+    assertEquals("jvm-launch-protocol-entrypoint", entrypoint.modelRule());
+    assertEquals(SemanticCallFacts.Status.EMITTED, entrypoint.status());
+    assertEquals("main_declaration", entrypoint.evidence().get(0).kind());
+    assertEquals(List.of("void main()"), entrypoint.evidence().get(0).symbols());
   }
 
   @Test
@@ -154,6 +163,125 @@ class Java25EndToEndTest {
 
   /** One launched process: exit value plus combined stdout/stderr. */
   private record Launch(int exitValue, String output) {}
+
+  // === Issue #165 (L2-L4): compact source files in the ANALYSIS root ===
+
+  /**
+   * L2: compact files in the analysis source root — with and without other
+   * top-level members — no longer crash the scanner (the #164 gap) and are
+   * RECOGNIZED as launch-protocol entrypoint roots from the javac index.
+   */
+  @Test
+  void compactSourceFilesInAnalysisRootEmitEntrypointRoots() throws IOException {
+    requireLaneJdk25();
+    Path fixtureRoot = copyFixture("compact-analyze");
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    Path classes = fixtureRoot.resolve("target/classes");
+    compileFixture(sourceRoot, classes);
+
+    Launch compact = launch(classes, "Compact");
+    assertEquals(0, compact.exitValue(), compact.output());
+    assertMarkerLine(compact.output(), "compact-analyze-ok");
+    Launch rich = launch(classes, "RichCompact");
+    assertEquals(0, rich.exitValue(), rich.output());
+    assertMarkerLine(rich.output(), "rich-compact-80");
+
+    SemanticCallFacts facts = analyzeFixture(fixtureRoot, classes,
+        "java25-e2e-compact-analyze");
+    assertLaunchProtocolRoot(facts, "Compact#main", List.of("void main()"));
+    assertLaunchProtocolRoot(facts, "RichCompact#main", List.of("void main(String[])"));
+  }
+
+  /**
+   * L3: interaction — a compact file whose top-level main uses the Quarkus
+   * runner spelling (canonical import; the fixture carries a stub at the
+   * canonical FQN so it compiles without a Quarkus distribution) emits the
+   * runner fact, not the plain launch-protocol one.
+   */
+  @Test
+  void compactQuarkusRunnerMainEmitsRunnerFact() throws IOException {
+    requireLaneJdk25();
+    Path fixtureRoot = copyFixture("compact-quarkus");
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    Path classes = fixtureRoot.resolve("target/classes");
+    compileFixture(sourceRoot, classes);
+
+    SemanticCallFacts facts = analyzeFixture(fixtureRoot, classes,
+        "java25-e2e-compact-quarkus");
+    List<SemanticCallFacts.Fact> matches = facts.frameworkFacts().stream()
+        .filter(fact -> fact.relationshipType().equals("framework_entrypoint"))
+        .filter(fact -> fact.callee().equals("QuarkusCompact#main"))
+        .toList();
+    assertEquals(1, matches.size(), facts.frameworkFacts().toString());
+    SemanticCallFacts.Fact entrypoint = matches.get(0);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, entrypoint.certainty());
+    assertEquals("quarkus-main-runner", entrypoint.modelRule());
+    assertEquals("jep512-quarkus", entrypoint.evidence().get(0).attributes().get("mechanism"));
+    assertTrue(entrypoint.evidence().get(0).symbols().contains("Quarkus.run("),
+        entrypoint.evidence().get(0).symbols().toString());
+  }
+
+  /**
+   * L4: compact files with nested member types — main-first, type-first,
+   * and local-class orderings — all route to the implicit class name and
+   * emit the implicit-class root; nothing is attributed to the member type.
+   */
+  @Test
+  void compactNestedTypeOrderingsEmitImplicitClassRoots() throws IOException {
+    requireLaneJdk25();
+    Path fixtureRoot = copyFixture("compact-nested");
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    Path classes = fixtureRoot.resolve("target/classes");
+    compileFixture(sourceRoot, classes);
+
+    SemanticCallFacts facts = analyzeFixture(fixtureRoot, classes,
+        "java25-e2e-compact-nested");
+    assertLaunchProtocolRoot(facts, "MainFirst#main", List.of("void main()"));
+    assertLaunchProtocolRoot(facts, "TypeFirst#main", List.of("void main()"));
+    assertLaunchProtocolRoot(facts, "LocalClass#main", List.of("void main()"));
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(fact -> fact.relationshipType().equals("framework_entrypoint"))
+            .noneMatch(fact -> fact.callee().contains("Helper")
+                || fact.callee().contains("Sidekick") || fact.callee().contains("#L")),
+        "the implicit class owns the root, never its member types; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** Runs the full analyze path over one copied fixture under release 25. */
+  private SemanticCallFacts analyzeFixture(Path fixtureRoot, Path classes, String id) {
+    AnalysisContext context = AnalysisContext.builder()
+        .id(id)
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("java25-e2e")
+        .javaRelease(25)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", fixtureRoot.resolve("src/main/java"),
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    return new JavaAnalysisAdapter().analyze(context);
+  }
+
+  /** Asserts one POSSIBLE jvm-launch-protocol-entrypoint root with symbols. */
+  private static void assertLaunchProtocolRoot(
+      SemanticCallFacts facts, String callee, List<String> symbols) {
+    List<SemanticCallFacts.Fact> matches = facts.frameworkFacts().stream()
+        .filter(fact -> fact.relationshipType().equals("framework_entrypoint"))
+        .filter(fact -> fact.callee().equals(callee))
+        .toList();
+    assertEquals(1, matches.size(), callee + "; facts: " + facts.frameworkFacts());
+    SemanticCallFacts.Fact entrypoint = matches.get(0);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, entrypoint.certainty());
+    assertEquals("jvm-launch-protocol-entrypoint", entrypoint.modelRule());
+    assertEquals(SemanticCallFacts.Status.EMITTED, entrypoint.status());
+    assertEquals("jep512", entrypoint.evidence().get(0).attributes().get("mechanism"));
+    assertEquals(symbols, entrypoint.evidence().get(0).symbols());
+  }
 
   /**
    * Hard guard, not an assumption: a silently mis-wired run (for example this
