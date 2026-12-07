@@ -51,7 +51,9 @@ triage.
      stage scoping in the enumeration header so j16's shape is
      explicitly outside it.
 2. **Gates** after the doc fix (main-source javadoc is edited):
-   `make adapter-test` (count unchanged at 1324), `make java-lint`.
+   `make adapter-test` (count per the then-current head: **1324 at
+   `fef5c28`** — round 5's j17 raised it over `fdeafdc`'s 1323; an
+   executor at `fdeafdc` itself would see 1323), `make java-lint`.
 3. **Post one disposition reply** on thread `4819538427` citing the
    corrected lines with the commit anchor.
 4. **Independent verification** (this session, after the session
@@ -70,6 +72,19 @@ triage.
 Confidence: 0.9 — a two-file wording correction with the true
 behavior pinned on both sides (j13 emits, j17 declines); the risk is
 wording precision, not mechanism.
+
+## 4. Closeout (added at PR #178 review)
+
+- **Executed and CLOSED**: the session landed the same-arity
+  qualifications as `e51d827` (receipt 4820559320), and the two
+  hazards this plan's round-2 review exposed (RESOLUTION-165 item 3's
+  unqualified "subsumed"; the javadoc "cannot miscount" clause) were
+  closed in the same follow-up change **`cc77b6c`** (receipt
+  4820590654), per AGENTS one-change closure. The independent
+  verification (this session, step 4) confirmed both corrected
+  statements at `cc77b6c`. The final `@coderabbitai` full review on
+  `cc77b6c` returned ZERO findings. PR #177 was left merge-ready;
+  the thread flag's eventual resolution is the bot's own bookkeeping.
 
 ## 3. Review record
 

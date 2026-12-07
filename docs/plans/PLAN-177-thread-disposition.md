@@ -31,7 +31,14 @@ code — unless the probe falsifies a claim.
   CodeRabbit's analysis chains (00:21, 01:21) verified against the
   incomplete trail and posted no conclusion — consistent with #161's
   lesson (the bot keeps a thread open when its verification cannot
-  confirm, and its persistence was RIGHT there).
+  confirm, and its persistence was RIGHT there). [Closeout correction,
+  PR #178 review: a LATER chain on this same thread, at 02:37, DID
+  post a conclusion — comment 4820306473, an explicit refusal plus a
+  live documentation-contradiction finding. This plan's "no
+  conclusion" reading was true only as of 01:21; the thread's final
+  disposition is recorded in the successor plan
+  `PLAN-177-thread-2-verification.md`, which SUPERSEDES this
+  triage.]
 
 ## 1. Plan
 
@@ -85,6 +92,17 @@ gate battery applies per AGENTS.
 Confidence: 0.92 — every claim in the receipt is already pinned by a
 committed, gate-green cell; the only new work is verification and
 communication.
+
+## 7. Closeout (added at PR #178 review)
+
+- **Executed**: the probe ran 3/3 green at `fdeafdc` (j14, j14b, j16,
+  throwaway worktree); the consolidated receipt was posted on thread
+  4819538427 as comment **4820227487**; the implementation review
+  (independent subagent) returned CLEAN on every checkable fact. No
+  production change — the probe falsified nothing.
+- **Superseded**: the thread's FINAL disposition (the 02:37 refusal +
+  documentation finding and its closure) is recorded in
+  `PLAN-177-thread-2-verification.md`.
 
 ## 6. Review record
 
