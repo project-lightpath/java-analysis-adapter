@@ -27,14 +27,19 @@ import java.util.regex.Pattern;
  * lookup, so a class with same-arity different-shape overloads on
  * SEPARATE lines ({@code void main(String[])} alongside
  * {@code void main(int[])}) resolves each declaration to its own member
- * instead of declining as ambiguous, and comment-corrupted parameter text
- * cannot miscount: within one owner, name + erasure is unique in legal
- * Java (same-erasure duplicates are rejected by javac and dropped by the
- * index), so position cannot borrow another declaration's shape.
+ * instead of declining as ambiguous: within one owner, name + erasure is
+ * unique in legal Java (same-erasure duplicates are rejected by javac and
+ * dropped by the index), so position cannot borrow another declaration's
+ * shape.
  * SAME-LINE same-arity overloads remain declined by design — the index's
  * member positions are line-only with no column discriminator (see
  * RESOLUTION-165's Residuals enumeration, pinned by
- * {@code j17SameAritySameLineOverloadsDeclineBoth}).
+ * {@code j17SameAritySameLineOverloadsDeclineBoth}). Likewise,
+ * comment-corrupted parameter text cannot cause MIS-ATTRIBUTION on
+ * separate lines (position, not arity, selects the member — j13b); on one
+ * line the corrupted declaration declines on the #62 uncountable-text
+ * discipline (j14b) — the arity itself is indeed uncountable there, which
+ * is precisely why the decline is the safe direction.
  */
 final class JavacLaunchProtocol {
   private static final Pattern DOLLAR_DIGIT = Pattern.compile("\\$\\d");

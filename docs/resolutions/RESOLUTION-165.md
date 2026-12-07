@@ -106,8 +106,10 @@ named.
   replacing the arity-only lookup — j13 pins it non-vacuously (0 facts
   pre-fix, 1 post-fix). The SAME-LINE same-arity shape remains declined
   by design (Residuals manifestation 1, pinned by j17); (3)
-  comment-corrupted parameter text: subsumed by position correlation,
-  pinned by j13b; (4) the jep512-quarkus limitation now keeps the
+  comment-corrupted parameter text: subsumed by position correlation on
+  SEPARATE lines (j13b — the corrupted declaration correlates by
+  position); on ONE line the corrupted declaration declines (j14b, the
+  #62 uncountable-text discipline); (4) the jep512-quarkus limitation now keeps the
   launch-protocol text; (5) the read() detection loop uses a single
   advancing depth cursor (was quadratic); (6) the implicit-name
   identifier check is code-point based (supplementary-plane names valid,
