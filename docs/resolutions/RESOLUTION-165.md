@@ -109,13 +109,13 @@ named.
   launch-protocol text; (5) the read() detection loop uses a single
   advancing depth cursor (was quadratic); (6) the implicit-name
   identifier check is code-point based (supplementary-plane names valid,
-  j13c). Counter 1316 -> 1319; CodeRabbit round 2 (REVIEW_165_05): source-file identity added to the seam (a flat-named nested type in a compact file can no longer validate its shape against a same-named top-level type in another file — the borrowing was REAL, reproduced by j15 pre-fix), same-line overloads disambiguated by arity after position correlation (j14), both cells verified non-vacuous. Counter 1319 -> 1321; CodeRabbit round 3 (REVIEW_165_06): the commented same-line overload decline pinned as contract (j14b — uncountable text declines, the #62 discipline). Counter 1321 -> 1322.
+  j13c). Counter 1316 -> 1319; CodeRabbit round 2 (REVIEW_165_05): source-file identity added to the seam (a flat-named nested type in a compact file can no longer validate its shape against a same-named top-level type in another file — the borrowing was REAL, reproduced by j15 pre-fix), same-line overloads disambiguated by arity after position correlation (j14), both cells verified non-vacuous. Counter 1319 -> 1321; CodeRabbit round 3 (REVIEW_165_06): the commented same-line overload decline pinned as contract (j14b — uncountable text declines, the #62 discipline). Counter 1321 -> 1322; CodeRabbit round 4 (REVIEW_165_07): error-type members stay available during position/arity correlation and are rejected only after selection — an unresolved-parameter same-line declaration now declines on its OWN error member instead of borrowing the no-arg sibling's shape (j16, probed pre-fix as a real mis-attribution). Counter 1322 -> 1323.
 
 ## Gates (receipts, final run at REVIEW_165_02, 2026-12-06)
 
-- `make adapter-test` under Temurin 17.0.21.1: BUILD SUCCESS, total=1322
-  (recorded baseline 1322) — 1293 + 29 new default-lane @Test
-  (27 J-cells + 2 flag-off cells), no reduction.
+- `make adapter-test` under Temurin 17.0.21.1: BUILD SUCCESS, total=1323
+  (recorded baseline 1323) — 1293 + 30 new default-lane @Test
+  (28 J-cells + 2 flag-off cells), no reduction.
 - `make java-lint` (JDK_BOOTSTRAP at the pinned Temurin 17.0.21.1):
   `java lint gate: PASS (no findings outside the reviewed baseline)`.
   One new CognitiveComplexity finding on `mainMethods` was resolved by

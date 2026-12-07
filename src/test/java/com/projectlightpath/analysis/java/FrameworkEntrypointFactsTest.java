@@ -1833,6 +1833,33 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(List.of("void main()"), matches.get(0).evidence().get(0).symbols());
   }
 
+  /**
+   * J16: an unresolved-parameter same-line sibling (CodeRabbit round 4) —
+   * error-type members must stay available during position and arity
+   * correlation so the {@code main(Missing x)} declaration selects (and
+   * then declines on) its OWN error member, instead of borrowing the
+   * no-arg sibling's shape as evidence.
+   */
+  @Test
+  void j16UnresolvedParameterSameLineSiblingDoesNotBorrow() throws IOException {
+    Path root = springRoot("jep512-error-same-line/src/main/java");
+    write(root, "demo/Err.java", """
+        package demo;
+        public class Err {
+          void main() { } void main(Missing x) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    List<SemanticCallFacts.Fact> matches = entrypoints(facts, "demo.Err#main");
+    assertEquals(1, matches.size(),
+        "only the no-arg declaration emits; the unresolved-parameter"
+            + " declaration declines on its own error member; facts: "
+            + facts.frameworkFacts());
+    assertEquals(List.of("void main()"), matches.get(0).evidence().get(0).symbols());
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------

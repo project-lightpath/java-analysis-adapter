@@ -85,7 +85,11 @@ final class JavacLaunchProtocol {
         usable.get(0).members().stream()
             .filter(member -> member.name().equals(method.name()))
             .filter(member -> "method".equals(member.kind()))
-            .filter(member -> !member.errorType())
+            // Error-type members STAY available during position and arity
+            // correlation (CodeRabbit round 4): filtering them earlier lets
+            // an unresolved-parameter declaration select — and borrow the
+            // shape of — its resolvable same-line sibling. The error member
+            // is rejected after its declaration has been selected.
             .filter(member -> positionContains(member.position(), method.line()))
             .toList();
     if (correlated.size() > 1) {
@@ -104,6 +108,7 @@ final class JavacLaunchProtocol {
       return Optional.empty();
     }
     return correlated.stream()
+        .filter(member -> !member.errorType())
         .filter(JavacLaunchProtocol::isLaunchableShape)
         .findFirst();
   }
