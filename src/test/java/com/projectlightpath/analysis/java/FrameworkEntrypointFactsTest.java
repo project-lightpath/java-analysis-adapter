@@ -2052,6 +2052,176 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
+  /**
+   * J22 (appendix D, shadow-space cell 2): interface members are
+   * implicitly public static (JLS 9.5) and unconditionally inherited —
+   * {@code I.String} is in scope at {@code App.main} through the
+   * implements clause, so the classic main's parameter is
+   * {@code App$String[]}, not launchable.
+   */
+  @Test
+  void j22InterfaceInheritedStringShadows() throws IOException {
+    Path root = springRoot("jep512-interface-member/src/main/java");
+    write(root, "demo/I.java", """
+        package demo;
+        public interface I {
+          class String {}
+        }
+        """);
+    write(root, "demo/App.java", """
+        package demo;
+        public class App implements I {
+          public static void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertTrue(entrypoints(facts, "demo.App#main").isEmpty(),
+        "I.String is inherited by App and shadows java.lang.String;"
+            + " facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J23 (appendix D, shadow-space cell 3): a METHOD type parameter named
+   * {@code String} shadows java.lang.String for the parameter types
+   * (JLS 6.3) — the shape COMPILES and the launcher rejects it
+   * ("Main method not found", javac-probed under the pinned 25): the
+   * parameter erases to {@code Object[]}, a real fabrication cell.
+   */
+  @Test
+  void j23MethodTypeParameterStringShadows() throws IOException {
+    Path root = springRoot("jep512-type-param/src/main/java");
+    write(root, "demo/App.java", """
+        package demo;
+        public class App {
+          public static <String> void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertTrue(entrypoints(facts, "demo.App#main").isEmpty(),
+        "the type parameter String is the parameter's type (erases to"
+            + " Object[]); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J24 (appendix D, shadow-space cell 4): a member type of a
+   * single-level cross-file superclass is inherited and in scope —
+   * {@code other.Base.String} shadows at {@code App.main}.
+   */
+  @Test
+  void j24CrossFileSuperclassStringShadows() throws IOException {
+    Path root = springRoot("jep512-cross-file-shadow/src/main/java");
+    write(root, "other/Base.java", """
+        package other;
+        public class Base {
+          public class String {}
+        }
+        """);
+    write(root, "demo/App.java", """
+        package demo;
+        import other.Base;
+        public class App extends Base {
+          public static void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertTrue(entrypoints(facts, "demo.App#main").isEmpty(),
+        "Base.String is inherited by App and shadows java.lang.String;"
+            + " facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J25 (appendix D, shadow-space cell 5): a SINGLE-STATIC-IMPORT naming
+   * {@code String} as the last segment imports a type that shadows
+   * java.lang.String (javac-probed); the ON-DEMAND static spelling never
+   * shadows (ambiguity error or classic) — the complement emits.
+   */
+  @Test
+  void j25SingleStaticImportShadowsOnDemandDoesNot() throws IOException {
+    Path root = springRoot("jep512-static-import/src/main/java");
+    write(root, "other/Holder.java", """
+        package other;
+        public class Holder {
+          public static class String {}
+        }
+        """);
+    write(root, "demo/App.java", """
+        package demo;
+        import static other.Holder.String;
+        public class App {
+          public static void main(String[] args) {}
+        }
+        """);
+    write(root, "demo/Math.java", """
+        package demo;
+        import static java.lang.Math.*;
+        public class Math2 {
+          public static void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertTrue(entrypoints(facts, "demo.App#main").isEmpty(),
+        "the single-static-imported Holder.String shadows java.lang.String;"
+            + " facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Math2#main").size(),
+        "the on-demand static spelling never shadows; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J26 (appendix D, shadow-space cell 1 pin): a CU-top-level
+   * {@code class String {}} is in scope throughout the unit (JLS 6.4.1)
+   * and shadows at {@code App.main}.
+   */
+  @Test
+  void j26CuTopLevelStringShadows() throws IOException {
+    Path root = springRoot("jep512-cu-toplevel/src/main/java");
+    write(root, "demo/App.java", """
+        package demo;
+        class String {}
+        class App {
+          public static void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertTrue(entrypoints(facts, "demo.App#main").isEmpty(),
+        "the same-CU top-level String shadows java.lang.String; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J27 (appendix D, shadow-space cell 6 pin — the mutant): a member of
+   * a SIBLING NESTED type ({@code App.Inner.String}) is not in scope at
+   * {@code App.main} — the classic fact must emit (kills the
+   * descendant-prefix misimplementation of the scope predicate).
+   */
+  @Test
+  void j27SiblingNestedStringWithinDeclaringTypeDoesNotShadow() throws IOException {
+    Path root = springRoot("jep512-inner-sibling/src/main/java");
+    write(root, "demo/App.java", """
+        package demo;
+        public class App {
+          class Inner { class String {} }
+          public static void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertEquals(1, entrypoints(facts, "demo.App#main").size(),
+        "App.Inner.String is not in scope at App.main; facts: "
+            + facts.frameworkFacts());
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
