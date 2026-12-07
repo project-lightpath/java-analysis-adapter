@@ -1803,6 +1803,36 @@ final class FrameworkEntrypointFactsTest {
     }
   }
 
+  /**
+   * J14b: the commented same-line overload — a comment inside the
+   * parameter list corrupts the textual arity (-1, the shared
+   * {@code parameterArity} contract for uncountable text), so the
+   * arity fallback cannot disambiguate a same-line pair and the corrupted
+   * declaration declines while its countable sibling emits. This is the
+   * deliberate conservative direction (the #62 comment_corrupted_parameters
+   * discipline shared by the seam family), pinned here as contract
+   * (CodeRabbit round 3).
+   */
+  @Test
+  void j14bCommentedSameLineOverloadKeepsConservativeDecline() throws IOException {
+    Path root = springRoot("jep512-same-line-comment/src/main/java");
+    write(root, "demo/SameLineComment.java", """
+        package demo;
+        public class SameLineComment {
+          void main() { } void main(String /* c */ args[]) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    List<SemanticCallFacts.Fact> matches = entrypoints(facts, "demo.SameLineComment#main");
+    assertEquals(1, matches.size(),
+        "the countable no-arg sibling emits; the comment-corrupted same-line"
+            + " declaration declines (uncountable text, the conservative"
+            + " direction); facts: " + facts.frameworkFacts());
+    assertEquals(List.of("void main()"), matches.get(0).evidence().get(0).symbols());
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
