@@ -129,9 +129,47 @@ final class FrameworkMainMethodScanning {
     // Annotation arguments are masked first so an annotated parameter
     // (@SuppressWarnings("x") String args[]) matches like the type-position
     // variant does.
-    return scanner.commandLineRunnerParameters(method.parameters())
-        || C_STYLE_STRING_ARRAY.matcher(SourceMetadataScanner
-            .maskAnnotationArguments(method.parameters()).trim()).matches();
+    String maskedParameters = SourceMetadataScanner
+        .maskAnnotationArguments(method.parameters()).trim();
+    if (!scanner.commandLineRunnerParameters(method.parameters())
+        && !C_STYLE_STRING_ARRAY.matcher(maskedParameters).matches()) {
+      return false;
+    }
+    // Issue #165 appendix C (CodeRabbit round 6 finding 4): the classic
+    // protocol's parameter must be java.lang.String[], and the textual
+    // shape alone cannot tell a lookalike String — an explicit
+    // single-type import of another String, or a same-file declared type
+    // named String (JLS 6.4.1: both beat the implicit java.lang on-demand
+    // import) — from the real one. The same lookalike discipline the
+    // runner spelling and the annotation mechanisms enforce; newly
+    // reachable in compact files since the #165 crash fix.
+    return resolvesToJavaLangString(scanner, file, maskedParameters);
+  }
+
+  /**
+   * True when the simple {@code String} spelling of a classic main's
+   * parameter resolves to {@code java.lang.String} in the declaring file:
+   * the qualified {@code java.lang.String} spelling is self-identifying;
+   * an explicit single-type import must be the canonical one (any other
+   * import, or an ambiguous set, declines); with no explicit import the
+   * implicit java.lang on-demand import governs UNLESS a same-file
+   * declared type named String shadows it. Same-package shadowing is a
+   * recorded residual (the annotation lookalike discipline's residual
+   * class).
+   */
+  private static boolean resolvesToJavaLangString(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String maskedParameters) {
+    if (maskedParameters.contains("java.lang.String")) {
+      return true;
+    }
+    List<String> imported = scanner.importedTypes("String", file);
+    if (!imported.isEmpty()) {
+      return imported.size() == 1 && imported.get(0).equals("java.lang.String");
+    }
+    return SourceMetadataScanner.typeDeclarations(file).stream()
+        .noneMatch(type -> type.name().equals("String"));
   }
 
   /** Runner evidence bounded to the main method's own body, literal-masked. */

@@ -113,13 +113,13 @@ named.
   launch-protocol text; (5) the read() detection loop uses a single
   advancing depth cursor (was quadratic); (6) the implicit-name
   identifier check is code-point based (supplementary-plane names valid,
-  j13c). Counter 1316 -> 1319; CodeRabbit round 2 (REVIEW_165_05): source-file identity added to the seam (a flat-named nested type in a compact file can no longer validate its shape against a same-named top-level type in another file — the borrowing was REAL, reproduced by j15 pre-fix), same-line overloads disambiguated by arity after position correlation (j14), both cells verified non-vacuous. Counter 1319 -> 1321; CodeRabbit round 3 (REVIEW_165_06): the commented same-line overload decline pinned as contract (j14b — uncountable text declines, the #62 discipline). Counter 1321 -> 1322; CodeRabbit round 4 (REVIEW_165_07): error-type members stay available during position/arity correlation and are rejected only after selection — an unresolved-parameter same-line declaration now declines on its OWN error member instead of borrowing the no-arg sibling's shape (j16, probed pre-fix as a real mis-attribution). Counter 1322 -> 1323; CodeRabbit round 5 (REVIEW_165_08/09/10): the AGENTS weakness-disposition enumeration added (five manifestations), the overclaiming FIXED statements and the two same-class wording hazards qualified. Counter 1323 -> 1324; CodeRabbit final round (appendix B, PLAN-165-appendix-b): the same-line same-arity decline — the original FUNCTIONAL finding — FIXED by the offset discriminator (MemberPosition gains startOffset/endOffset from offsets JavacMemberDiagnostics already computed; the seam's ambiguity branch selects the unique member with the smallest start offset at or after the textual anchor — probe-verified: javac starts 41/67 vs textual anchors 37/65). j17 and j14b renamed and rewritten to pin resolution (RED-first: both failed against the prior head); j16/j14 outcomes unchanged; Residuals manifestations 1-2 updated to RESOLVED. Counter stays 1324 (cell rewrites, no new @Test).
+  j13c). Counter 1316 -> 1319; CodeRabbit round 2 (REVIEW_165_05): source-file identity added to the seam (a flat-named nested type in a compact file can no longer validate its shape against a same-named top-level type in another file — the borrowing was REAL, reproduced by j15 pre-fix), same-line overloads disambiguated by arity after position correlation (j14), both cells verified non-vacuous. Counter 1319 -> 1321; CodeRabbit round 3 (REVIEW_165_06): the commented same-line overload decline pinned as contract (j14b — uncountable text declines, the #62 discipline). Counter 1321 -> 1322; CodeRabbit round 4 (REVIEW_165_07): error-type members stay available during position/arity correlation and are rejected only after selection — an unresolved-parameter same-line declaration now declines on its OWN error member instead of borrowing the no-arg sibling's shape (j16, probed pre-fix as a real mis-attribution). Counter 1322 -> 1323; CodeRabbit round 5 (REVIEW_165_08/09/10): the AGENTS weakness-disposition enumeration added (five manifestations), the overclaiming FIXED statements and the two same-class wording hazards qualified. Counter 1323 -> 1324; CodeRabbit final round (appendix B, PLAN-165-appendix-b): the same-line same-arity decline — the original FUNCTIONAL finding — FIXED by the offset discriminator (MemberPosition gains startOffset/endOffset from offsets JavacMemberDiagnostics already computed; the seam's ambiguity branch selects the unique member with the smallest start offset at or after the textual anchor — probe-verified: javac starts 41/67 vs textual anchors 37/65). j17 and j14b renamed and rewritten to pin resolution (RED-first: both failed against the prior head); j16/j14 outcomes unchanged; Residuals manifestations 1-2 updated to RESOLVED. Counter stays 1324 (cell rewrites, no new @Test); CodeRabbit round 6 (appendix C): the comment-@ line-shift mis-attribution FIXED by the offset-window correlation (j18) and the compact-file member-interface repository fabrication FIXED by name-resolved typeHeader (j19); finding 2 adjudicated not-reproducible with probe receipts; the review-summary finding 4 (classic-protocol lookalike String in compact files) FIXED by the isClassicMain lookalike gate (j20). Counter 1324 -> 1327.
 
 ## Gates (receipts, final run at REVIEW_165_02, 2026-12-06)
 
-- `make adapter-test` under Temurin 17.0.21.1: BUILD SUCCESS, total=1324
-  (recorded baseline 1324) — 1293 + 31 new default-lane @Test
-  (29 J-cells + 2 flag-off cells), no reduction.
+- `make adapter-test` under Temurin 17.0.21.1: BUILD SUCCESS, total=1327
+  (recorded baseline 1327) — 1293 + 34 new default-lane @Test
+  (32 J-cells + 2 flag-off cells), no reduction.
 - `make java-lint` (JDK_BOOTSTRAP at the pinned Temurin 17.0.21.1):
   `java lint gate: PASS (no findings outside the reviewed baseline)`.
   One new CognitiveComplexity finding on `mainMethods` was resolved by
@@ -159,10 +159,13 @@ named.
   5. Same-erasure duplicates: illegal Java — javac rejects them and the
      index drops the duplicate, so they never reach correlation
      (probe-verified).
-  6. Pre-existing (finding 7, appendix B review, out of scope): a
-     comment containing {@code @} between the anchor and the declaration
-     can set the textual method line to the comment's line — a size==1
-     wrong-selection possible before this change; not addressed here.
+  6. RESOLVED by appendix C (the round-6 finding 1): the comment-{@code @}
+     line shift is closed by the offset-window correlation (the textual
+     line is no longer consulted).
+  7. Same-package shadowing of {@code String} (a same-package type named
+     String with no explicit import) is not checked by the classic arm's
+     lookalike gate — the annotation lookalike discipline's residual
+     class, recorded.
   The arity fallback in the ambiguity branch is DEFENSIVE-ONLY:
   position() collapses a negative start offset to null, so every
   candidate carries a real offset and the fallback is unreachable for

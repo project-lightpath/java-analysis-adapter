@@ -1891,6 +1891,111 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(List.of("void main(String[])"), matches.get(0).evidence().get(0).symbols());
   }
 
+  /**
+   * J18 (appendix C, CodeRabbit round 6 finding 1): a comment containing
+   * {@code @} before a declaration shifts the textual method line (the
+   * annotation-position heuristic reads raw source), so the line-based
+   * correlation matched the WRONG member. The offset window — the indexed
+   * member whose start offset lies in [textual anchor, textual match end)
+   * — is the declaration's identity regardless of the corrupted line.
+   */
+  @Test
+  void j18CommentAtShiftedLineDoesNotBorrowSiblingShape() throws IOException {
+    Path root = springRoot("jep512-comment-shift/src/main/java");
+    write(root, "demo/CommentShift.java", """
+        package demo;
+        public class CommentShift {
+          void main() {} // @note
+          void main(int[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    List<SemanticCallFacts.Fact> matches = entrypoints(facts, "demo.CommentShift#main");
+    assertEquals(1, matches.size(),
+        "only the no-arg declaration emits; the int[] declaration (whose"
+            + " textual line was shifted by the comment's @) must not borrow"
+            + " the sibling's shape; facts: " + facts.frameworkFacts());
+    assertEquals(List.of("void main()"), matches.get(0).evidence().get(0).symbols());
+  }
+
+  /**
+   * J19 (appendix C, CodeRabbit round 6 finding 3): a compact source file
+   * whose member interface extends a Spring Data repository contract must
+   * not fabricate repository facts for the IMPLICIT class — the member
+   * type's header is not the implicit class's header.
+   */
+  @Test
+  void j19CompactMemberInterfaceDoesNotFabricateRepository() throws IOException {
+    Path root = springRoot("jep512-compact-repository/src/main/java");
+    write(root, "Rich.java", """
+        import org.springframework.data.repository.CrudRepository;
+
+        interface Helper extends CrudRepository {}
+
+        void main() {}
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("generated_implementation")
+                || item.relationshipType().equals("delegated_implementation"))
+            .noneMatch(item -> item.callee().startsWith("Rich#")),
+        "the implicit class Rich is not a Spring Data repository; facts: "
+            + facts.frameworkFacts());
+    if (Runtime.version().feature() >= 25) {
+      assertEquals(1, entrypoints(facts, "Rich#main").size(),
+          "the launch-protocol root still emits; facts: " + facts.frameworkFacts());
+    }
+  }
+
+  /**
+   * J20 (appendix C, CodeRabbit round 6 finding 4): the classic arm's
+   * {@code String[]} parameter check is textual, so a lookalike
+   * {@code String} — an explicit single-type import or a same-file
+   * declared type named {@code String} — must not emit a classic
+   * {@code jvm-main-entrypoint} fact: the launch descriptor requires
+   * {@code java.lang.String[]}, and {@code demo.String[]} is not
+   * launchable. Newly reachable in compact files (the #165 crash fix made
+   * them scannable); the gate applies to normal files equally.
+   */
+  @Test
+  void j20LookalikeStringClassicMainDeclines() throws IOException {
+    Path root = springRoot("jep512-lookalike-string/src/main/java");
+    write(root, "demo/String.java", """
+        package demo;
+        public class String { }
+        """);
+    write(root, "Compact.java", """
+        import demo.String;
+
+        public static void main(String[] args) { }
+        void main() { }
+        """);
+    write(root, "demo/Shadow.java", """
+        package demo;
+        public class Shadow {
+          class String { }
+          public static void main(String[] args) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .noneMatch(item -> item.modelRule().equals("jvm-main-entrypoint")),
+        "a demo.String[] parameter is not the classic protocol's"
+            + " java.lang.String[]; facts: " + facts.frameworkFacts());
+    if (Runtime.version().feature() >= 25) {
+      assertEquals(1, entrypoints(facts, "Compact#main").size(),
+          "the no-arg launch-protocol main still emits; facts: "
+              + facts.frameworkFacts());
+    }
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------

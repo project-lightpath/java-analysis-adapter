@@ -20,28 +20,23 @@ import java.util.regex.Pattern;
  * regex, are the shape truth.
  *
  * <p>Member selection correlates the textual declaration with its indexed
- * member by SOURCE POSITION (the textual declaration line must fall within
- * the indexed member's inclusive line span — probe-verified aligned,
- * including annotated declarations, where javac's element position starts
- * at the annotations). Position correlation replaces the arity-only
- * lookup, so a class with same-arity different-shape overloads on
- * SEPARATE lines ({@code void main(String[])} alongside
- * {@code void main(int[])}) resolves each declaration to its own member
- * instead of declining as ambiguous: within one owner, name + erasure is
- * unique in legal Java (same-erasure duplicates are rejected by javac and
- * dropped by the index), so position cannot borrow another declaration's
- * shape.
- * SAME-LINE same-arity overloads are disambiguated by the OFFSET
- * discriminator: the textual match start (the anchor char immediately
- * before the declaration) is always <= the indexed member's own start
- * offset, and the declaration's member is the unique one with the
- * smallest start offset at or after the anchor (probe-verified; no token
- * can sit between the anchor and the declaration's first token) — so a
- * launchable {@code main(String[])} sharing a line with an equal-arity
- * overload still emits, and comment-corrupted parameter text cannot
- * cause mis-attribution (the offset, not the corrupted textual arity,
- * pins the declaration's identity; the index's canonical shape remains
- * the truth).
+ * member by the OFFSET WINDOW: the member whose start offset lies in
+ * [textual match start, textual match end) — the anchor char immediately
+ * before the declaration (structurally <= the declaration's first token,
+ * which is where javac starts the member) and the body brace or
+ * semicolon. The window contains exactly the declaration's own header
+ * tokens, so within one owner (where name + erasure is unique in legal
+ * Java — same-erasure duplicates are rejected by javac and dropped by
+ * the index) no declaration can borrow another's shape, on the same line
+ * or on separate lines. The window REPLACES the earlier line-span
+ * correlation (appendix C, CodeRabbit round 6 finding 1): the textual
+ * method line derives from an annotation-position heuristic over raw
+ * source, which a comment containing {@code @} can shift onto a
+ * sibling's line — offsets are immune to that corruption, and
+ * comment-corrupted parameter text cannot cause mis-attribution either
+ * (the offset window, not the corrupted textual arity, pins the
+ * declaration's identity; the index's canonical shape remains the
+ * truth).
  */
 final class JavacLaunchProtocol {
   private static final Pattern DOLLAR_DIGIT = Pattern.compile("\\$\\d");
@@ -96,22 +91,19 @@ final class JavacLaunchProtocol {
         usable.get(0).members().stream()
             .filter(member -> member.name().equals(method.name()))
             .filter(member -> "method".equals(member.kind()))
-            // Error-type members STAY available during position and arity
-            // correlation (CodeRabbit round 4): filtering them earlier lets
-            // an unresolved-parameter declaration select — and borrow the
+            // Error-type members STAY available during correlation
+            // (CodeRabbit round 4): filtering them earlier lets an
+            // unresolved-parameter declaration select — and borrow the
             // shape of — its resolvable same-line sibling. The error member
             // is rejected after its declaration has been selected.
-            .filter(member -> positionContains(member.position(), method.line()))
+            .filter(member -> withinDeclarationWindow(member, method))
             .toList();
     if (correlated.size() > 1) {
-      // Same-line overloads share the line span (CodeRabbit round 2):
-      // disambiguate by the OFFSET discriminator first (issue #165
-      // appendix B) — the textual match start (the anchor char
-      // immediately before the declaration) is always <= the indexed
-      // member's own start offset, and the declaration's member is the
-      // UNIQUE one with the smallest start offset at or after the anchor
-      // (probe-verified on same-line pairs; no token can sit between the
-      // anchor and the declaration's first token).
+      // DEFENSIVE-ONLY (appendix B): the window [anchor, match end)
+      // contains exactly the declaration's own member in legal Java — no
+      // token of another member can start inside another declaration's
+      // header. If a future shape ever violates that, prefer the member
+      // with the smallest start offset at or after the anchor.
       long anchor = method.start();
       List<JavacSourceSymbolIndex.MemberInfo> atOrAfterAnchor =
           correlated.stream()
@@ -155,6 +147,30 @@ final class JavacLaunchProtocol {
   }
 
   /**
+   * True when the indexed member's declaration starts within the textual
+   * declaration's own window [match start, match end): the match start is
+   * the anchor char immediately before the declaration (structurally <=
+   * the declaration's first token, which is where javac starts the
+   * member), and the match end is the body brace or semicolon — so the
+   * window contains exactly this declaration's header tokens and no other
+   * member's. The OFFSET window replaces the line-span filter (appendix
+   * C, CodeRabbit round 6 finding 1): the textual method line is derived
+   * from an annotation-position heuristic over raw source, which a
+   * comment containing {@code @} can shift onto a sibling's line — the
+   * offsets are immune to that corruption. An UNKNOWN position (null or
+   * a non-positive start offset) declines.
+   */
+  private static boolean withinDeclarationWindow(
+      JavacSourceSymbolIndex.MemberInfo member,
+      SourceMetadataScannerState.MethodInfo method) {
+    if (member.position() == null || member.position().startOffset() < 0) {
+      return false;
+    }
+    long start = member.position().startOffset();
+    return start >= method.start() && start < method.end();
+  }
+
+  /**
    * The evidence spelling of one launchable main, per the PLAN-165 grammar:
    * no access modifier, an optional {@code static} prefix, the canonical
    * parameter shape — for example {@code "void main()"},
@@ -164,20 +180,6 @@ final class JavacLaunchProtocol {
     return (member.staticMember() ? "static " : "")
         + "void " + member.name()
         + "(" + (member.parameterTypes().isEmpty() ? "" : "String[]") + ")";
-  }
-
-  /**
-   * True when the indexed member's inclusive line span contains the textual
-   * declaration line. An UNKNOWN position (null, or a non-positive line)
-   * declines — the conservative direction.
-   */
-  private static boolean positionContains(
-      JavacSourceSymbolIndex.MemberPosition position, long line) {
-    return position != null
-        && position.startLine() > 0
-        && line > 0
-        && position.startLine() <= line
-        && line <= position.endLine();
   }
 
   /** JEP 512 launchable shape: void return, no or one String[] parameter, non-private. */
