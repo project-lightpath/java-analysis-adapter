@@ -1,0 +1,52 @@
+{
+  "scenarioId": "quarkus-event-bus/observes-bean",
+  "matrixProvenance": {
+    "caseId": "observes-bean",
+    "expectedRelationship": "framework_owned",
+    "note": "Q1 (canonical @Observes on a CDI bean), Q2 (parameter annotation arguments survive extraction), K8 (concrete bean pin, subsumed: same shape as Q1), K11 (record kind passes the bean arm), N3 (@Observes in a static-nested @ApplicationScoped type). CDI observer registration is runtime container state: POSSIBLE, registrationMetadataObserved=false."
+  },
+  "analysisContext": { "kind": "quarkus-observer" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "CDI event dispatcher",
+      "callee": "demo.CdiObservers#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "observer_parameter_annotation",
+          "attributes": {
+            "mechanism": "Observes",
+            "kind": "message_listener",
+            "annotationMetadata": "quarkus-cdi-observer-annotations"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "CDI event dispatcher",
+      "callee": "demo.CdiObservers#onPhase",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "observer_parameter_annotation", "attributes": { "mechanism": "Observes" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "CDI event dispatcher",
+      "callee": "demo.RecordObserver#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "observer_parameter_annotation", "attributes": { "mechanism": "Observes" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "CDI event dispatcher",
+      "callee": "demo.Outer$Nested#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "observer_parameter_annotation", "attributes": { "mechanism": "Observes" } }]
+    }
+  ]
+}

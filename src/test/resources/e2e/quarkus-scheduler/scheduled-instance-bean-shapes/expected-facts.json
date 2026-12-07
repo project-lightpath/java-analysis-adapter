@@ -1,0 +1,53 @@
+{
+  "scenarioId": "quarkus-scheduler/scheduled-instance-bean-shapes",
+  "matrixProvenance": {
+    "caseId": "scheduled-instance-bean-shapes",
+    "expectedRelationship": "framework_owned",
+    "note": "K5 (concrete bean), K15 (record bean — pairwise with K11's observer leg), E33 (interface-nested class), E21/Q6 (unscoped plain class — SchedulerProcessor auto-add-scope): instance @Scheduled on every Arc bean-class shape emits at POSSIBLE through the bean arm."
+  },
+  "analysisContext": { "kind": "quarkus-scheduler" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus scheduler",
+      "callee": "demo.ConcreteScheduled#concreteBeanTick",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "scheduling_annotation",
+          "attributes": {
+            "mechanism": "Scheduled",
+            "kind": "scheduled_task",
+            "annotationMetadata": "quarkus-scheduler-annotations",
+            "registrationMetadataObserved": "false"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus scheduler",
+      "callee": "demo.RecordScheduled#recordTick",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus scheduler",
+      "callee": "demo.HolderScheduled$Inner#interfaceNestedTick",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus scheduler",
+      "callee": "demo.PlainScheduled#plainTick",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled" } }]
+    }
+  ]
+}

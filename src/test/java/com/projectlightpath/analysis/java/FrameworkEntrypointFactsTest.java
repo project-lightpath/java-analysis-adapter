@@ -4803,6 +4803,494 @@ final class FrameworkEntrypointFactsTest {
         entrypoint(facts, "demo.MyJob#execute").certainty());
   }
 
+  // === RED_159: K-cells for the Quarkus bean-arm kind gate (issue #159
+  // residual item 1; PLAN-159) ===
+
+  /**
+   * K1: abstract class + @ApplicationScoped with BOTH an instance and a
+   * static @Scheduled sibling, top-level and abstract static-nested ⇒
+   * instance methods decline (Quarkus SchedulerProcessor build error),
+   * static siblings still emit (raw-index arm). Same-class pairwise pin:
+   * the fix must not let a per-class shortcut decline the static sibling.
+   */
+  @Test
+  void k1AbstractBeanScheduledInstanceDeclinesStaticEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k1/src/main/java");
+    write(root, "demo/AbstractScheduled.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.scheduler.Scheduled;
+        @ApplicationScoped
+        public abstract class AbstractScheduled {
+          @Scheduled(every = "5s")
+          public void instanceTick() { }
+          @Scheduled(every = "5s")
+          public static void staticTick() { }
+        }
+        """);
+    write(root, "demo/Nesting.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.scheduler.Scheduled;
+        public class Nesting {
+          @ApplicationScoped
+          public abstract static class Nested {
+            @Scheduled(every = "5s")
+            public void nestedInstanceTick() { }
+            @Scheduled(every = "5s")
+            public static void nestedStaticTick() { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("instanceTick") || f.callee().contains("nestedInstanceTick"))
+        .toList().isEmpty(),
+        "non-static @Scheduled on abstract classes is a Quarkus build error; "
+            + "facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.AbstractScheduled#staticTick").size(),
+        "the static sibling emits through the raw-index arm; facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Nesting$Nested#nestedStaticTick").size(),
+        "the nested static sibling emits through the raw-index arm; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** K2: enum + @ApplicationScoped + instance @Scheduled ⇒ no fact (Arc excludes enums). */
+  @Test
+  void k2EnumBeanScheduledDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k2/src/main/java");
+    write(root, "demo/EnumScheduled.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.scheduler.Scheduled;
+        @ApplicationScoped
+        public enum EnumScheduled {
+          ;
+          @Scheduled(every = "5s")
+          public void enumTick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("enumTick"))
+        .toList().isEmpty(),
+        "Arc excludes enums from bean candidates; the bean arm must not "
+            + "promote them; facts: " + facts.frameworkFacts());
+  }
+
+  /** K3: abstract class + @ApplicationScoped + @Observes ⇒ no fact (Arc rejects abstract bean classes). */
+  @Test
+  void k3AbstractBeanObservesDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k3/src/main/java");
+    write(root, "demo/AbstractObserver.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractObserver {
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("AbstractObserver"))
+        .toList().isEmpty(),
+        "Arc never makes an abstract class a bean class; the observer never "
+            + "registers; facts: " + facts.frameworkFacts());
+  }
+
+  /** K4: enum + @ApplicationScoped + @Observes ⇒ no fact (Arc excludes enums). */
+  @Test
+  void k4EnumBeanObservesDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k4/src/main/java");
+    write(root, "demo/EnumObserver.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public enum EnumObserver {
+          ;
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("EnumObserver"))
+        .toList().isEmpty(),
+        "Arc excludes enums from bean candidates; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** K5 (pin): concrete @ApplicationScoped + instance @Scheduled ⇒ emits (Q6 shape at the new call site). */
+  @Test
+  void k5ConcreteBeanScheduledEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k5/src/main/java");
+    write(root, "demo/ConcreteScheduled.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.scheduler.Scheduled;
+        @ApplicationScoped
+        public class ConcreteScheduled {
+          @Scheduled(every = "5s")
+          public void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, entrypoints(facts, "demo.ConcreteScheduled#tick").size(),
+        "the bean arm keeps promoting concrete bean classes; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** K6 (pin): abstract @ApplicationScoped + STATIC @Scheduled ⇒ emits (raw-index arm). */
+  @Test
+  void k6AbstractBeanStaticScheduledEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k6/src/main/java");
+    write(root, "demo/AbstractStatic.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.scheduler.Scheduled;
+        @ApplicationScoped
+        public abstract class AbstractStatic {
+          @Scheduled(every = "5s")
+          public static void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, entrypoints(facts, "demo.AbstractStatic#tick").size(),
+        "static @Scheduled methods are collected from the raw index with no "
+            + "declaring-type filter; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K7 (pin, behavior only): Spring abstract @Component superclass with an
+   * instance @Scheduled method and a concrete @Component subclass ⇒ emits.
+   * The scanner never consults the subclass (same code path as K7b); the
+   * template-shape derivation rests on the cited Spring sources.
+   */
+  @Test
+  void k7SpringAbstractComponentWithSubclassEmits() throws IOException {
+    Path root = springRoot("spring-k7/src/main/java");
+    write(root, "demo/AbstractJob.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.scheduling.annotation.Scheduled;
+        @Component
+        public abstract class AbstractJob {
+          @Scheduled(fixedRate = 5000)
+          public void runJob() { }
+        }
+        """);
+    write(root, "demo/ConcreteJob.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        @Component
+        public class ConcreteJob extends AbstractJob { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_SCHEDULING);
+    assertEquals(1, entrypoints(facts, "demo.AbstractJob#runJob").size(),
+        "the Spring bean arm is unchanged by #159; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K7b (pin): Spring abstract @Component superclass alone (no subclass in
+   * the fixture) ⇒ still emits — the PRESERVED pre-existing Spring-side
+   * over-approximation (component scan excludes abstract classes, so this
+   * shape has no bean). Not a derived root; kept because the Spring arm is
+   * out of scope for item 1.
+   */
+  @Test
+  void k7bSpringAbstractComponentAloneStillEmits() throws IOException {
+    Path root = springRoot("spring-k7b/src/main/java");
+    write(root, "demo/AloneAbstractJob.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.scheduling.annotation.Scheduled;
+        @Component
+        public abstract class AloneAbstractJob {
+          @Scheduled(fixedRate = 5000)
+          public void runJob() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_SCHEDULING);
+    assertEquals(1, entrypoints(facts, "demo.AloneAbstractJob#runJob").size(),
+        "preserved pre-existing over-approximation, pinned as-is; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** K8 (pin): concrete @ApplicationScoped + @Observes ⇒ emits (Q1 shape at the new call site). */
+  @Test
+  void k8ConcreteBeanObservesEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k8/src/main/java");
+    write(root, "demo/ConcreteObserver.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class ConcreteObserver {
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.ConcreteObserver#onEvent").size(),
+        "the bean arm keeps promoting concrete bean classes; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K9 (pin): concrete @ApplicationScoped class whose body declares an
+   * abstract method + instance @Scheduled ⇒ emits. The abstract filter
+   * reads the type declaration prefix, not the body (E36 primitive, new
+   * call site). The fixture is deliberately non-compilable Java — it feeds
+   * the source scanner, not javac.
+   */
+  @Test
+  void k9ConcreteClassWithAbstractMethodBodyEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k9/src/main/java");
+    write(root, "demo/MixedShape.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.scheduler.Scheduled;
+        @ApplicationScoped
+        public class MixedShape {
+          @Scheduled(every = "5s")
+          public void tick() { }
+          public abstract void otherHook();
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, entrypoints(facts, "demo.MixedShape#tick").size(),
+        "the abstract filter reads the type declaration prefix, not the "
+            + "body; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K10 (tracked-residual pin): non-static member class + @ApplicationScoped
+   * + instance @Scheduled ⇒ STILL EMITS. The kind gate deliberately omits
+   * static-member evidence (issue #159 sibling residual stays tracked);
+   * this cell reddens if the helper copies isArcBeanClassShape wholesale.
+   */
+  @Test
+  void k10InnerMemberBeanScheduledStillEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k10/src/main/java");
+    write(root, "demo/InnerBeanScheduled.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.scheduler.Scheduled;
+        public class InnerBeanScheduled {
+          @ApplicationScoped
+          public class Inner {
+            @Scheduled(every = "5s")
+            public void innerTick() { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, entrypoints(facts, "demo.InnerBeanScheduled$Inner#innerTick").size(),
+        "the non-static member-class residual is tracked in #159, "
+            + "deliberately unfixed; facts: " + facts.frameworkFacts());
+  }
+
+  /** K11 (pin): record + @ApplicationScoped + @Observes ⇒ emits (record kind passes the bean arm). */
+  @Test
+  void k11RecordBeanObservesEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k11/src/main/java");
+    write(root, "demo/RecordObserver.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public record RecordObserver(String name) {
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.RecordObserver#onEvent").size(),
+        "records are Arc bean-candidate kinds; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** K12 (pin): enum + STATIC @Scheduled ⇒ emits (raw-index arm, per-kind pin). */
+  @Test
+  void k12EnumStaticScheduledEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k12/src/main/java");
+    write(root, "demo/EnumStatic.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public enum EnumStatic {
+          ;
+          @Scheduled(every = "5s")
+          public static void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, entrypoints(facts, "demo.EnumStatic#tick").size(),
+        "static @Scheduled methods emit for ANY declared type; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K13 (behavior pin): LOCAL class + @ApplicationScoped + instance
+   * @Scheduled ⇒ no fact. The decline is cdiBeanDeclared's isLocalType
+   * filter (the cell cannot distinguish helper-pass from helper-decline;
+   * E17b/E22b locals are unannotated and decline on the annotation check).
+   */
+  @Test
+  void k13LocalBeanScheduledDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k13/src/main/java");
+    write(root, "demo/LocalHolder.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.scheduler.Scheduled;
+        public class LocalHolder {
+          public void holder() {
+            @ApplicationScoped
+            class Local {
+              @Scheduled(every = "5s")
+              public void localTick() { }
+            }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().contains("localTick"))
+        .toList().isEmpty(),
+        "local classes cannot be CDI bean classes; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K14 (pin): the token "abstract" inside an annotation argument and a
+   * javadoc comment on a concrete bean class must not trip the abstract
+   * filter (hasModifier masks annotation arguments and strips comments).
+   * The @Scheduled assertion alone could pass through the
+   * isArcBeanClassShape disjunct of Gate.BEAN_OR_DECLARED_STATIC (CodeRabbit
+   * round 1), so the fixture also declares an @Observes method asserted via
+   * observer metadata — Gate.BEAN has no shape fallback and exercises the
+   * new helper directly.
+   */
+  @Test
+  void k14AbstractTokenInArgumentAndJavadocEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k14/src/main/java");
+    write(root, "demo/TokenBoundary.java", """
+        package demo;
+        import jakarta.annotation.security.RolesAllowed;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.scheduler.Scheduled;
+        /** Scheduling of the abstract kind. */
+        @RolesAllowed("abstract")
+        @ApplicationScoped
+        public class TokenBoundary {
+          @Scheduled(every = "5s")
+          public void tick() { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, entrypoints(facts, "demo.TokenBoundary#tick").size(),
+        "the abstract filter reads modifiers only, not annotation arguments "
+            + "or comments; facts: " + facts.frameworkFacts());
+    SemanticCallFacts observerFacts =
+        analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(observerFacts, "demo.TokenBoundary#onEvent").size(),
+        "the observer arm has no shape fallback, so this assertion exercises "
+            + "the new helper directly; facts: " + observerFacts.frameworkFacts());
+  }
+
+  /**
+   * K16 (characterization pin, CodeRabbit round 1): abstract
+   * {@code @ApplicationScoped} base with an {@code @Observes} method AND a
+   * concrete {@code @ApplicationScoped} subclass ⇒ no fact for the base's
+   * method. ArC 3.40.1 registers inherited observer methods for the
+   * subclass bean (BeanDeployment.findBeans walks the superclass chain and
+   * adds the method to the observer map before the declaring-class abstract
+   * check), so the method CAN be a real root — but attributing it requires
+   * following inheritance, the recorded #84/#94 inheritance-residual
+   * family. The kind gate deliberately declines (abstention is the safe
+   * direction; #159 item 1's fabrication decline wins); the lost accidental
+   * coverage is documented as a decline-side residual in RESOLUTION-159.
+   */
+  @Test
+  void k16InheritedObserverOnAbstractScopedBaseDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k16/src/main/java");
+    write(root, "demo/AbstractBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class ConcreteChild extends AbstractBase { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().endsWith("#onBaseEvent"))
+        .toList().isEmpty(),
+        "inherited-observer attribution needs inheritance following "
+            + "(recorded decline-side residual, not a fabrication); the "
+            + "assertion matches the method name, not the declaring type, "
+            + "so a subclass-attributing restoration reddens it too; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K15 (pin, review round 1): record + @ApplicationScoped + instance
+   * @Scheduled ⇒ emits — the record kind through Gate.BEAN_OR_DECLARED_STATIC
+   * (K11 pins records through the @Observes Gate.BEAN arm only; this is the
+   * pairwise cell that reddens first if the scheduled-task gate ever
+   * diverges from the listener gate).
+   */
+  @Test
+  void k15RecordBeanScheduledEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k15/src/main/java");
+    write(root, "demo/RecordScheduled.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.scheduler.Scheduled;
+        @ApplicationScoped
+        public record RecordScheduled(String name) {
+          @Scheduled(every = "5s")
+          public void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, entrypoints(facts, "demo.RecordScheduled#tick").size(),
+        "records are Arc bean-candidate kinds through the scheduled gate; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
   /** Writes the canonical arm-A job + registrar pair with a custom call. */
   private void writeQuartzPair(Path root, String registrarCall) throws IOException {
     write(root, "demo/MyJob.java", """

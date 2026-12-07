@@ -1,0 +1,13 @@
+{
+  "scenarioId": "quarkus-event-bus/consume-event-lookalikes",
+  "matrixProvenance": {
+    "caseId": "consume-event-lookalikes",
+    "expectedRelationship": "framework_owned",
+    "note": "E16 (user-defined demo.ConsumeEvent lookalike) + E19 (canonical AWS @SqsListener under a Quarkus scan): neither emits at any certainty — full absence, the false-root fabrication guard. Lookalike scope positives are pinned separately (observes-lookalike-scope)."
+  },
+  "analysisContext": { "kind": "quarkus-consume-event" },
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.LookalikeConsumer#onEvent" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.SqsInQuarkus#onSqs" }
+  ]
+}

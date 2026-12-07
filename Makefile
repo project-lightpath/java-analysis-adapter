@@ -1,4 +1,4 @@
-.PHONY: package adapter-test adapter-package java-lint java-lint-report java-lint-test manual-analysis spring-test e2e-test adapter-coverage supply-chain-sbom supply-chain-scan validator-test license-inventory license-inventory-write license-inventory-boms
+.PHONY: package adapter-test adapter-package java-lint java-lint-report java-lint-test manual-analysis spring-test e2e-test adapter-coverage supply-chain-sbom supply-chain-scan validator-test license-inventory license-inventory-write license-inventory-boms java25-e2e
 
 # JUnit runs the tests; this target only sizes the pool and heap from the host.
 # The default lane is lightweight: SootUp scene tests are tagged 'sootup' and
@@ -25,9 +25,27 @@ adapter-test:
 	JAVA_TOOL_OPTIONS="$${JAVA_TOOL_OPTIONS:-} -Djunit.jupiter.execution.parallel.config.fixed.parallelism=$(ADAPTER_TEST_PARALLELISM)" \
 	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Dtest.heap=-Xmx$$(($(ADAPTER_TEST_PARALLELISM) * 1536))m
 	JAVA_BIN="$${JAVA_BIN:-$${JAVA:-$${JAVA_HOME:+$${JAVA_HOME}/bin/}java}}" && \
-	"$${JAVA_BIN:-$${JAVA:-$${JAVA_HOME:+$${JAVA_HOME}/bin/}java}}" -cp target/classes com.projectlightpath.analysis.java.SurefireTestCounter 1276
+	"$${JAVA_BIN:-$${JAVA:-$${JAVA_HOME:+$${JAVA_HOME}/bin/}java}}" -cp target/classes com.projectlightpath.analysis.java.SurefireTestCounter 1293
 e2e-test:
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && "$${MAVEN_BIN}" -B -ntp -Dtest=E2eScenarioSuiteTest test -f pom.xml
+
+# Issue #164: JDK 25 BEHAVIOR lane (never a measurement lane — make java-lint
+# stays pinned to Temurin 17.0.21.1). Compiles AND RUNS real Java 25 fixtures
+# (instance main, compact source files) and runs the javac CHA over the same
+# sources under the digest-pinned Temurin 25, asserting the
+# framework_entrypoint roots emit. The reports directory is cleaned first so
+# the zero-test guard can never pass on a stale run, and the guard requires
+# the exact expected test count (bump --expected-tests in the same change
+# that adds or removes a @Test in Java25EndToEndTest).
+java25-e2e:
+	rm -rf target/surefire-reports-java25
+	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk25.sh --verify-home "$${JDK25_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk25.sh)}")" && \
+	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
+	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
+	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Djava25.skip=false \
+	  -Dtest=Java25EndToEndTest && \
+	python3 tools/gates/check_surefire_lane.py \
+	  --reports target/surefire-reports-java25 --expected-tests 3
 
 manual-analysis:
 	@test -n "$(CONTEXT)" || (echo 'CONTEXT is required' >&2; exit 2)

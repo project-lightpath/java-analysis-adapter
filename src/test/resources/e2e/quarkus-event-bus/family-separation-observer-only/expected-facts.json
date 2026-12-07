@@ -1,0 +1,43 @@
+{
+  "scenarioId": "quarkus-event-bus/family-separation-observer-only",
+  "matrixProvenance": {
+    "caseId": "family-separation-observer-only",
+    "expectedRelationship": "framework_owned",
+    "note": "E15 + E38e leg 1: with ONLY the observer metadata family observed, the @Observes roots are POSSIBLE and the @ConsumeEvent roots stay UNRESOLVED (status ABSTAINED — SemanticCallFacts maps UNRESOLVED to ABSTAINED, never EMITTED). Bean-ness from auto-add-scope does not depend on the family being declared. E15/E15b's scoped-class shape is subsumed: family separation keys only on the metadata-family declaration, not bean evidence."
+  },
+  "analysisContext": { "kind": "quarkus-observer" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "CDI event dispatcher",
+      "callee": "demo.DualUnscoped#onObserve",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "observer_parameter_annotation", "attributes": { "mechanism": "Observes" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "CDI event dispatcher",
+      "callee": "demo.DualHolder$Inner#onObserve",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "observer_parameter_annotation", "attributes": { "mechanism": "Observes" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus Vert.x event bus",
+      "callee": "demo.DualUnscoped#onConsume",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "ConsumeEvent" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus Vert.x event bus",
+      "callee": "demo.DualHolder$Inner#onConsume",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "ConsumeEvent" } }]
+    }
+  ]
+}

@@ -305,34 +305,151 @@ class JavacResolverAccuracyTest {
         "R8 must bind the binary-spelled nested target DEFINITE");
   }
 
+  /**
+   * Order-independent resolver-flag leak guard (issue #163). Both halves —
+   * the flag assertion and the before/after canaries — run in a FORKED child
+   * JVM seeded with {@code -Dflpath.java.resolver=flag-guard-sentinel}: the
+   * parent JVM's system properties are not inherited, so a sibling test in
+   * the parallel pool transiently holding {@code textual} cannot fail this
+   * guard, and this test writes no parent-JVM property either. The flag
+   * assertion and the canaries must STAY in a child JVM; an in-JVM
+   * before/after property comparison is racy against
+   * {@code JavacServiceLoaderSiteResolverTest} by construction.
+   */
   @Test
   void harnessRunLeavesResolverFlagAndDefaultSelectionUnchanged() throws IOException {
-    SourceMetadataScanner canary = flagGuardScanner("before");
-    Optional<Map<Path, List<ServiceLoaderCallSite>>> before =
-        JavacServiceLoaderSiteResolver.sites(canary);
-    String flagBefore = System.getProperty("flpath.java.resolver");
-    try {
-      JavacResolverAccuracyHarness.run(temp.resolve("flag-guard-work"),
-          JavacResolverFixtureCatalog.cells().stream()
-              .filter(item -> isNewFamily(item.family()))
-              .toList());
-    } finally {
-      assertEquals(flagBefore, System.getProperty("flpath.java.resolver"),
-          "the harness must not touch the production resolver flag");
-    }
-    Optional<Map<Path, List<ServiceLoaderCallSite>>> after =
-        JavacServiceLoaderSiteResolver.sites(flagGuardScanner("after"));
-    assertTrue(before.isPresent() && after.isPresent(),
+    FlagGuardReport guard = runFlagGuard(temp, temp.resolve("flag-guard-report.txt"));
+    assertEquals(FLAG_GUARD_SENTINEL, guard.flag(),
+        "the harness must not touch the production resolver flag");
+    assertTrue(guard.answered(),
         "the production default (flag-off) scan must keep answering");
-    assertFalse(canarySites(before).isEmpty(),
+    assertFalse(guard.beforeSites().isEmpty(),
         "the flag-off canary must produce a real site, not a fail-closed empty scan");
-    assertEquals(canarySites(before), canarySites(after),
+    assertEquals(guard.beforeSites(), guard.afterSites(),
         "the production default output must be identical before and after a harness run");
   }
 
-  private SourceMetadataScanner flagGuardScanner(String id) throws IOException {
-    Path root = temp.resolve("flag-guard-" + id);
-    Path sourceRoot = root.resolve("src/main/java");
+  private static final String RESOLVER_FLAG = "flpath.java.resolver";
+  private static final String FLAG_GUARD_SENTINEL = "flag-guard-sentinel";
+
+  private static List<JavacResolverCell> newFamilyCells() {
+    return JavacResolverFixtureCatalog.cells().stream()
+        .filter(item -> isNewFamily(item.family()))
+        .toList();
+  }
+
+  /**
+   * Child-JVM main for the flag guard: runs the new-family harness cells and
+   * both canary scans inside a forked JVM (seeded with the sentinel by the
+   * launcher), then writes the report the parent asserts on. A static
+   * nested class can reach the outer class's private statics and is not
+   * discovered by JUnit, so the suite's execution count is unchanged.
+   */
+  public static final class FlagGuardMain {
+    public static void main(String[] args) throws IOException {
+      Path root = Path.of(args[0]);
+      Optional<Map<Path, List<ServiceLoaderCallSite>>> before =
+          JavacServiceLoaderSiteResolver.sites(flagGuardScanner(root, "before"));
+      JavacResolverAccuracyHarness.run(root.resolve("flag-guard-work"), newFamilyCells());
+      Optional<Map<Path, List<ServiceLoaderCallSite>>> after =
+          JavacServiceLoaderSiteResolver.sites(flagGuardScanner(root, "after"));
+      List<String> lines = new ArrayList<>();
+      lines.add("flag=" + System.getProperty(RESOLVER_FLAG));
+      lines.add("answered=" + (before.isPresent() && after.isPresent()));
+      addSites(lines, "before-site=", before);
+      addSites(lines, "after-site=", after);
+      Files.write(Path.of(args[1]), lines, StandardCharsets.UTF_8);
+    }
+
+    private static void addSites(List<String> lines, String prefix,
+        Optional<Map<Path, List<ServiceLoaderCallSite>>> sites) {
+      sites.map(JavacResolverAccuracyTest::canarySites)
+          .ifPresent(view -> view.forEach(site -> lines.add(prefix + site)));
+    }
+  }
+
+  /** The flag guard child's report, parsed from its exact-key report lines. */
+  private record FlagGuardReport(
+      String flag, boolean answered, List<String> beforeSites, List<String> afterSites) {
+
+    static FlagGuardReport parse(List<String> lines, String log) {
+      String flag = null;
+      boolean answered = false;
+      List<String> before = new ArrayList<>();
+      List<String> after = new ArrayList<>();
+      for (String line : lines) {
+        int separator = line.indexOf('=');
+        if (separator < 0) {
+          continue;
+        }
+        String key = line.substring(0, separator);
+        String value = line.substring(separator + 1);
+        switch (key) {
+          case "flag" -> flag = value;
+          case "answered" -> answered = Boolean.parseBoolean(value);
+          case "before-site" -> before.add(value);
+          case "after-site" -> after.add(value);
+          default -> throw new AssertionError(
+              "unexpected flag-guard report key '" + key + "'; child log:\n" + log);
+        }
+      }
+      return new FlagGuardReport(flag, answered, List.copyOf(before), List.copyOf(after));
+    }
+  }
+
+  /**
+   * Forks the flag-guard child. The report and log live directly in the
+   * parent's {@code @TempDir} (already created, so the {@code ProcessBuilder}
+   * redirects never create directories); the child's harness work dir is a
+   * sibling of the canary roots, never nested inside one.
+   */
+  private FlagGuardReport runFlagGuard(Path root, Path report) throws IOException {
+    String classpath = System.getProperty(
+        "surefire.test.class.path", System.getProperty("java.class.path"));
+    Path java = Path.of(System.getProperty("java.home"), "bin", "java");
+    Path log = temp.resolve("flag-guard-child.log");
+    List<String> command = new ArrayList<>();
+    command.add(java.toString());
+    command.add("-Xmx256m");
+    command.add("-D" + RESOLVER_FLAG + "=" + FLAG_GUARD_SENTINEL);
+    command.add("-cp");
+    command.add(classpath);
+    command.add(FlagGuardMain.class.getName());
+    command.add(root.toString());
+    command.add(report.toString());
+    Process process = new ProcessBuilder(command)
+        .redirectErrorStream(true)
+        .redirectOutput(log.toFile())
+        .start();
+    int exit;
+    try {
+      if (!process.waitFor(5, TimeUnit.MINUTES)) {
+        process.destroyForcibly();
+        throw new IOException("flag-guard child exceeded its 5-minute deadline");
+      }
+      exit = process.exitValue();
+    } catch (InterruptedException error) {
+      process.destroyForcibly();
+      Thread.currentThread().interrupt();
+      throw new IOException("interrupted while running the flag-guard child", error);
+    }
+    String logText = Files.exists(log)
+        ? Files.readString(log, StandardCharsets.UTF_8) : "";
+    assertEquals(0, exit, logText);
+    List<String> lines;
+    try {
+      lines = Files.readAllLines(report, StandardCharsets.UTF_8);
+    } catch (IOException error) {
+      throw new AssertionError("flag-guard child wrote no readable report; child log:\n"
+          + logText, error);
+    }
+    return FlagGuardReport.parse(lines, logText);
+  }
+
+  private static SourceMetadataScanner flagGuardScanner(Path root, String id)
+      throws IOException {
+    Path scannerRoot = root.resolve("flag-guard-" + id);
+    Path sourceRoot = scannerRoot.resolve("src/main/java");
     Path bridge = sourceRoot.resolve("demo/Bridge.java");
     Files.createDirectories(bridge.getParent());
     Files.writeString(bridge, """
@@ -346,8 +463,8 @@ class JavacResolverAccuracyTest {
         .frameworkVersion("3.40.1")
         .fixtureId("javac-resolver-accuracy-test")
         .javaRelease(17)
-        .repositoryRoot(root)
-        .applicationClasses(root.resolve("classes"))
+        .repositoryRoot(scannerRoot)
+        .applicationClasses(scannerRoot.resolve("classes"))
         .selectedProfile("test")
         .analysisScope(AnalysisContext.Scope.PRODUCTION)
         .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
@@ -358,9 +475,8 @@ class JavacResolverAccuracyTest {
   }
 
   /** Position-independent canary view: one entry per site, no absolute paths. */
-  private static List<String> canarySites(
-      Optional<Map<Path, List<ServiceLoaderCallSite>>> sites) {
-    return sites.orElseThrow().values().stream()
+  private static List<String> canarySites(Map<Path, List<ServiceLoaderCallSite>> sites) {
+    return sites.values().stream()
         .flatMap(List::stream)
         .map(site -> site.serviceType() + "|" + site.explicitClassLoader())
         .sorted()

@@ -1,0 +1,51 @@
+{
+  "scenarioId": "quarkus-event-bus/consume-event-arc-shapes",
+  "matrixProvenance": {
+    "caseId": "consume-event-arc-shapes",
+    "expectedRelationship": "framework_owned",
+    "note": "E17c (static nested), E17f (multi-level static nesting), E31 (interface-nested, JLS 9.5 implicitly static), E29 (nested record, JLS 8.10 implicitly static), E28 (second top-level class in one file): every Arc bean-class shape with @ConsumeEvent emits at POSSIBLE via auto-add-scope. Guards against gate-shape drift (a nesting misclassification drops or fabricates a root)."
+  },
+  "analysisContext": { "kind": "quarkus-consume-event" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus Vert.x event bus",
+      "callee": "demo.NestedConsumer$InnerConsumer#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "ConsumeEvent" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus Vert.x event bus",
+      "callee": "demo.MultiLevelNesting$Middle$Inner#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "ConsumeEvent" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus Vert.x event bus",
+      "callee": "demo.HolderConsumer$Inner#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "ConsumeEvent" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus Vert.x event bus",
+      "callee": "demo.RecordNesting$InnerRecord#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "ConsumeEvent" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus Vert.x event bus",
+      "callee": "demo.Secondary#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "ConsumeEvent" } }]
+    }
+  ]
+}
