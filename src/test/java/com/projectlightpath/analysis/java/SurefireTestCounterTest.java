@@ -145,14 +145,19 @@ class SurefireTestCounterTest {
             .toString().contains("sootup"),
         "an empty sootup lane fails");
     assertTrue(
-        SurefireTestCounter.verifyLines(0, 1, 70, 448)
-            .toString().contains("default"),
-        "an empty default lane fails (CodeRabbit #179: the default execution "
-            + "must run at least one test, matching the other per-lane checks)");
-    assertTrue(
         SurefireTestCounter.verifyLines(370, 1, 70, 448)
             .toString().contains("baseline"),
         "a total below the baseline fails");
+  }
+
+  /** An empty default lane fails, matching the other per-lane checks. */
+  @Test
+  void verifyRejectsEmptyDefaultLane() {
+    assertTrue(
+        SurefireTestCounter.verifyLines(0, 1, 70, 448)
+            .toString().contains("default"),
+        "an empty default lane fails (the default execution must run at "
+            + "least one test, matching the large-archive and sootup checks)");
   }
 
   /**

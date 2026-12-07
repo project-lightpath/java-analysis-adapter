@@ -32,11 +32,13 @@ import org.xml.sax.SAXException;
  */
 public final class SurefireTestCounter {
   /**
-   * Report-only floor: the Makefile passes no baseline argument, so this
-   * default applies — a coarse catastrophic-loss guard (all three lanes
-   * running at least one test each, total above 302) that catches
-   * infrastructure failure without pinning an exact count. The exact-count
-   * ratchet was removed at the owner's direction; the coverage floor
+   * Coarse catastrophic-loss floor: the Makefile passes no baseline
+   * argument, so this default applies — the gate fails when any lane
+   * (default, large-archive, sootup) reports zero tests, when the
+   * total falls below 302 (a total of exactly 302 passes), or when a
+   * report file is unreadable or malformed. It catches infrastructure
+   * failure without pinning an exact count. The exact-count ratchet
+   * was removed at the owner's direction; the coverage floor
    * (adapter-coverage lane) is the primary regression gate.
    */
   private static final int DEFAULT_MINIMUM = 302;
