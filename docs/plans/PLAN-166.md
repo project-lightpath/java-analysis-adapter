@@ -50,6 +50,13 @@ evidence anchor re-anchored to lines 166-238 (#165 shifted the file).
 F6 the "149 cells" metric dropped (undefined basis; the file carries 210
 @Test methods and the derivation cites cell IDs directly).
 
+Revision 5 — floor-raise disposition for PR #179: open PR #179 (Remove
+the surefire test-count floor from make adapter-test) makes
+SurefireTestCounter report-only, so this branch drops the planned
+Makefile counter raise entirely (no Makefile change; the counter is a
+floor so main's 1361 baseline passes with the 27 new scenarios, and the
+gate description moves to zero-failures wording; see §3 step 3).
+
 ## 0. Verified preflight facts (code-anchored)
 
 Every claim below was read from source on this branch (base = main @
@@ -278,9 +285,17 @@ unit matrix already pins. Sequence:
    defect?).
 2. GREEN: only if a defect is found, minimal production fix with its own
    RED unit cell (zero edits to existing tests).
-3. EVIDENCE: raise the Makefile counter 1361 → 1388, run the gates
-   (`make e2e-test`, `make adapter-test`, `make java-lint`), record
-   receipts in the commit message.
+3. EVIDENCE: run the gates (`make e2e-test`, `make adapter-test`,
+   `make java-lint`), record receipts in the commit message. The planned
+   Makefile floor raise (1361 → 1388) was DROPPED (revision 5): open PR
+   #179 removes the surefire test-count floor from `make adapter-test`
+   (SurefireTestCounter becomes report-only, no baseline argument), so a
+   floor raise on this branch would conflict with it in either merge
+   order. The counter is a floor, not an exact match
+   (SurefireTestCounter.verifyLines fails only when total < baseline), so
+   main's untouched 1361 baseline passes with the 27 new scenarios, and
+   the branch does not touch the Makefile at all; the receipt records
+   the counter's printed total (1388) as the count evidence.
 
 Commits: PLAN_166 (this plan; revision 2 = REVIEW_166P round 1
 dispositions), SCENARIOS_166 (harness extensions + fixtures + sidecars,
