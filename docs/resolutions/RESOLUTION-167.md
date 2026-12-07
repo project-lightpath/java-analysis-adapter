@@ -88,12 +88,30 @@ re-partitions commits, not content.
   class) feeding the source scanner only; the e2e harness compiles
   fixtures, so the shape cannot ride this lane. Coverage stays in the
   adapter lane (`FrameworkEntrypointFactsTest`).
-- **Pin-strength degradations** (documented in sidecar notes, per plan):
-  `modelRule`/`limitation`, the `registrationMetadataObserved=false`
-  evidence attribute (emitted on every entrypoint fact but not pinned in
-  the new sidecars), and exact fact cardinality are not expressible or
-  not pinned in the sidecar schema; all stay pinned by the
-  corresponding FactsTest cells in the adapter lane.
+- **Pin-strength degradations** (per field, corrected per CodeRabbit #176
+  round 1 — the former blanket "all stay pinned by the corresponding
+  FactsTest cells" claim was false for two fields):
+  - `modelRule`: not sidecar-expressible. Pinned adapter-lane for two of
+    the three rules — Q6 asserts `quarkus-scheduled-task` and Q1 asserts
+    `cdi-observer-method`. The consume-event rule
+    `quarkus-event-consumer` is asserted nowhere (E14 stops at
+    certainty/caller/evidence-kind/mechanism) — unpinned in both lanes;
+    follow-up candidate: a one-line `assertEquals` on E14.
+  - `limitation`: not sidecar-expressible AND asserted by no current
+    adapter-lane cell for these mechanisms (K5 is fact-count-only, Q6
+    stops at modelRule; the only non-blank-limitation assertions — L1,
+    Spring Kafka, and Z1, Spring Quartz — cover non-Quarkus mechanisms).
+    Unpinned anywhere; follow-up candidate: a non-blank-limitation
+    assertion on a Quarkus cell.
+  - `registrationMetadataObserved`: emitted `"false"` on every
+    listener/scheduled fact (certainty-independent,
+    `BoundedFrameworkModelEntrypointFacts:242-245`); pinned on the
+    scheduler anchor evidence entries in this PR. NO event-bus sidecar
+    (merged #175) pins it — only `consume-event-bean` and `observes-bean`
+    even pin `annotationMetadata` on their anchors; follow-up candidate
+    for those anchors.
+  - exact fact cardinality: K5/E18 pin counts adapter-lane; the
+    @Schedules container sidecar degrades to ≥ 1 (noted in its sidecar).
 - **@Vetoed** (consume-event-vetoed-residual): NEW empirical
   characterization, not a green-cell lift — code-verified (zero `Vetoed`
   matches in `src/main`; the auto-add-scope arm keys on mechanism + Arc

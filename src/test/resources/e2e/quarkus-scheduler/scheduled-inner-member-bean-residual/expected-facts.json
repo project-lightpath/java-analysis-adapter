@@ -13,7 +13,7 @@
       "callee": "demo.InnerBeanScheduled$Inner#innerTick",
       "certainty": "POSSIBLE",
       "status": "EMITTED",
-      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled" } }]
+      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled", "registrationMetadataObserved": "false" } }]
     }
   ]
 }

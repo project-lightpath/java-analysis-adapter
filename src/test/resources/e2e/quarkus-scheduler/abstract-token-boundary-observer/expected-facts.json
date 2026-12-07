@@ -13,7 +13,7 @@
       "callee": "demo.TokenBoundary#onEvent",
       "certainty": "POSSIBLE",
       "status": "EMITTED",
-      "evidence": [{ "kind": "observer_parameter_annotation", "attributes": { "mechanism": "Observes" } }]
+      "evidence": [{ "kind": "observer_parameter_annotation", "attributes": { "mechanism": "Observes", "registrationMetadataObserved": "false" } }]
     },
     {
       "relationshipType": "framework_entrypoint",

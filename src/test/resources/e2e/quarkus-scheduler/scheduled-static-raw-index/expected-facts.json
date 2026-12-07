@@ -19,7 +19,8 @@
           "attributes": {
             "mechanism": "Scheduled",
             "kind": "scheduled_task",
-            "annotationMetadata": "quarkus-scheduler-annotations"
+            "annotationMetadata": "quarkus-scheduler-annotations",
+            "registrationMetadataObserved": "false"
           }
         }
       ]
