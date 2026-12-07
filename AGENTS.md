@@ -78,9 +78,13 @@ green in isolation do not prove their composition.
   failures), `make java-lint` (zero findings). The surefire test-count
   floor (SurefireTestCounter baseline) was REMOVED at the owner's
   direction: the count was manual to bump, stale-prone, and duplicated
-  the coverage floor's protection — the counter still RUNS and PRINTS
-  the total (report-only) so CI logs show the count, but it no longer
-  enforces a baseline. The former
+  the coverage floor's protection. The counter still runs after the
+  suite and enforces three coarse catastrophic-loss checks — each
+  surefire lane (default, large-archive, sootup) must report at least
+  one test, and the total must exceed 302 — and prints the per-lane
+  and total counts to the CI log. A gate failure from the counter
+  means a lane ran no tests (infrastructure misrouting), not that a
+  count decreased. The former
   `make evidence-validate` gate was removed (#56): the FLPATH-5000 spike
   records are frozen documentation, and the one load-bearing record
   (`spike/results/javac-symbol-resolver-observation.json`) is guarded by

@@ -93,6 +93,9 @@ public final class SurefireTestCounter {
   static List<String> verifyLines(long defaultCount, long largeCount, long sootupCount,
       long minimum) {
     List<String> errors = new ArrayList<>();
+    if (defaultCount < 1) {
+      errors.add("ERROR: default execution ran no tests");
+    }
     if (largeCount < 1) {
       errors.add("ERROR: large-archive execution ran no tests");
     }
