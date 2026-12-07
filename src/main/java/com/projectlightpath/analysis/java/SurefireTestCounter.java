@@ -32,9 +32,12 @@ import org.xml.sax.SAXException;
  */
 public final class SurefireTestCounter {
   /**
-   * Python-port artifact: the original script's no-argument default. The Makefile
-   * always passes the real recorded floor (534); this default exists only for direct
-   * invocation and is pinned exactly by the no-argument boundary cell.
+   * Report-only floor: the Makefile passes no baseline argument, so this
+   * default applies — a coarse catastrophic-loss guard (all three lanes
+   * running at least one test each, total above 302) that catches
+   * infrastructure failure without pinning an exact count. The exact-count
+   * ratchet was removed at the owner's direction; the coverage floor
+   * (adapter-coverage lane) is the primary regression gate.
    */
   private static final int DEFAULT_MINIMUM = 302;
 

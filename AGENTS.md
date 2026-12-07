@@ -74,8 +74,13 @@ green in isolation do not prove their composition.
   REFACTOR commits contain behavior-identical restructuring under green
   tests (never mixed into GREEN or EVIDENCE); EVIDENCE commits contain
   the gates run, floor raise, and evidence receipts.
-- Gates after every item, mandatory: `make adapter-test` (execution count
-  must not decrease), `make java-lint` (zero findings). The former
+- Gates after every item, mandatory: `make adapter-test` (zero
+  failures), `make java-lint` (zero findings). The surefire test-count
+  floor (SurefireTestCounter baseline) was REMOVED at the owner's
+  direction: the count was manual to bump, stale-prone, and duplicated
+  the coverage floor's protection — the counter still RUNS and PRINTS
+  the total (report-only) so CI logs show the count, but it no longer
+  enforces a baseline. The former
   `make evidence-validate` gate was removed (#56): the FLPATH-5000 spike
   records are frozen documentation, and the one load-bearing record
   (`spike/results/javac-symbol-resolver-observation.json`) is guarded by
