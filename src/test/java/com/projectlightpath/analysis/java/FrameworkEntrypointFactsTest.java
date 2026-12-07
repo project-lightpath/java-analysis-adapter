@@ -1996,6 +1996,62 @@ final class FrameworkEntrypointFactsTest {
     }
   }
 
+  /**
+   * J21 (appendix C, CodeRabbit round 7 finding 5): a canonical
+   * {@code import java.lang.String;} does not rescue a shadowed member
+   * type — in a compact file, a member {@code class String {}} shadows
+   * the import for the implicit class's members, so the unenclosed
+   * classic main's parameter is {@code Compact.String[]}, not launchable.
+   * The shadow check must run BEFORE the import acceptance.
+   */
+  @Test
+  void j21CanonicalImportDoesNotRescueShadowedMemberString() throws IOException {
+    Path root = springRoot("jep512-import-shadow/src/main/java");
+    write(root, "Compact.java", """
+        import java.lang.String;
+
+        class String {}
+
+        public static void main(String[] args) {}
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .noneMatch(item -> item.modelRule().equals("jvm-main-entrypoint")),
+        "the member String shadows the canonical import for the implicit"
+            + " class's members; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J21b (appendix C, CodeRabbit round 7 finding 6): the shadow check
+   * must be scoped to the declaration site — a SIBLING top-level type's
+   * nested {@code String} is not visible at {@code App.main}, whose
+   * parameter is {@code java.lang.String[]} (compiler-verified by the
+   * reviewer). The file-wide check false-declined it.
+   */
+  @Test
+  void j21bSiblingNestedStringDoesNotShadow() throws IOException {
+    Path root = springRoot("jep512-sibling-shadow/src/main/java");
+    write(root, "demo/App.java", """
+        package demo;
+        class App {
+          public static void main(String[] args) {}
+        }
+        class Other {
+          class String {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertEquals(1, entrypoints(facts, "demo.App#main").size(),
+        "App.main's String is java.lang.String — the classic fact must"
+            + " survive a sibling type's nested String; facts: "
+            + facts.frameworkFacts());
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------

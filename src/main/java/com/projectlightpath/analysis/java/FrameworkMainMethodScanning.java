@@ -138,38 +138,90 @@ final class FrameworkMainMethodScanning {
     // Issue #165 appendix C (CodeRabbit round 6 finding 4): the classic
     // protocol's parameter must be java.lang.String[], and the textual
     // shape alone cannot tell a lookalike String — an explicit
-    // single-type import of another String, or a same-file declared type
+    // single-type import of another String, or an in-scope declared type
     // named String (JLS 6.4.1: both beat the implicit java.lang on-demand
     // import) — from the real one. The same lookalike discipline the
     // runner spelling and the annotation mechanisms enforce; newly
     // reachable in compact files since the #165 crash fix.
-    return resolvesToJavaLangString(scanner, file, maskedParameters);
+    return resolvesToJavaLangString(scanner, file, method, maskedParameters);
   }
 
   /**
    * True when the simple {@code String} spelling of a classic main's
    * parameter resolves to {@code java.lang.String} in the declaring file:
    * the qualified {@code java.lang.String} spelling is self-identifying;
-   * an explicit single-type import must be the canonical one (any other
-   * import, or an ambiguous set, declines); with no explicit import the
-   * implicit java.lang on-demand import governs UNLESS a same-file
-   * declared type named String shadows it. Same-package shadowing is a
-   * recorded residual (the annotation lookalike discipline's residual
-   * class).
+   * an IN-SCOPE declared type named String shadows both the import and
+   * the implicit java.lang on-demand import and declines (checked BEFORE
+   * the import, per CodeRabbit round 7 finding 5 — a canonical import
+   * does not rescue a shadow); an explicit single-type import must then
+   * be the canonical one (any other, or an ambiguous set, declines);
+   * with no import the implicit java.lang on-demand import governs.
+   * Same-package shadowing is a recorded residual (the annotation
+   * lookalike discipline's residual class).
    */
   private static boolean resolvesToJavaLangString(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method,
       String maskedParameters) {
     if (maskedParameters.contains("java.lang.String")) {
       return true;
+    }
+    if (stringShadowedAtDeclarationSite(file, method)) {
+      return false;
     }
     List<String> imported = scanner.importedTypes("String", file);
     if (!imported.isEmpty()) {
       return imported.size() == 1 && imported.get(0).equals("java.lang.String");
     }
-    return SourceMetadataScanner.typeDeclarations(file).stream()
-        .noneMatch(type -> type.name().equals("String"));
+    return true;
+  }
+
+  /**
+   * True when a type named {@code String} is in scope at the method's
+   * declaration site (JLS 6.3/6.4.1): a type whose body encloses the
+   * declaration; a MEMBER type of any enclosing type (in scope throughout
+   * the enclosing body — a sibling nested String of the declaring type
+   * shadows, CodeRabbit round 7 finding 5); or a top-level type of the
+   * compilation unit (in scope throughout the unit — in a compact file
+   * these are the implicit class's members). A member type of a SIBLING
+   * nested type is not in scope (finding 6: {@code Other.String} is not
+   * visible at {@code App.main}); a member of a member
+   * ({@code Inner.String} inside {@code Shadow}) is not in scope in the
+   * outer body either.
+   */
+  private static boolean stringShadowedAtDeclarationSite(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method) {
+    List<SourceMetadataScannerState.TypeInfo> declared =
+        SourceMetadataScanner.typeDeclarations(file);
+    java.util.Set<Integer> chainStarts = new java.util.HashSet<>();
+    for (SourceMetadataScannerState.TypeInfo type : declared) {
+      if (type.start() <= method.start() && method.start() < type.end()) {
+        chainStarts.add(type.start());
+      }
+    }
+    for (SourceMetadataScannerState.TypeInfo candidate : declared) {
+      if (!candidate.name().equals("String")) {
+        continue;
+      }
+      if (chainStarts.contains(candidate.start())) {
+        return true;
+      }
+      int enclosingStart = -1;
+      for (SourceMetadataScannerState.TypeInfo other : declared) {
+        if (other.start() != candidate.start()
+            && other.start() <= candidate.start()
+            && candidate.start() < other.end()
+            && other.start() > enclosingStart) {
+          enclosingStart = other.start();
+        }
+      }
+      if (enclosingStart < 0 || chainStarts.contains(enclosingStart)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Runner evidence bounded to the main method's own body, literal-masked. */

@@ -88,3 +88,32 @@ a 25+ runtime).
 adapter-test (counter 1324 + 2 new cells = 1326, verified at gate),
 java-lint on the 17 pin, java25-e2e 6/6, validator-test. j18/j19 written
 RED-first (both failed against 163d2e4).
+
+## Round 7 follow-ups (two findings against the j20 gate + finding 2's
+clarified fixture)
+
+- **Finding 5 (4828876355) — CONFIRMED, FIXED**: a canonical
+  `import java.lang.String;` does not rescue a shadowed member type —
+  in a compact file, `class String {}` (a member of the implicit class)
+  shadows the import, so the unenclosed classic main's parameter is
+  `Compact.String[]`. The shadow check now runs BEFORE the import
+  acceptance. Pinned by `j21CanonicalImportDoesNotRescueShadowedMemberString`.
+- **Finding 6 (4828876380) — CONFIRMED, FIXED**: the shadow check was
+  file-wide and false-declined a SIBLING type's nested String
+  (`class Other { class String {} }` is not visible at `App.main`,
+  compiler-verified). The check is now scoped to the declaration site
+  (JLS 6.3/6.4.1): a type enclosing the declaration; a MEMBER type of
+  any enclosing type (a sibling nested String of the declaring type
+  shadows); or a top-level type of the unit (in a compact file, an
+  implicit-class member). A member of a sibling nested type, or of a
+  member (`Inner.String`), is not in scope. Pinned by
+  `j21bSiblingNestedStringDoesNotShadow` (the classic fact restored).
+- **Finding 2 fixture (`@$A`, 4828767189) — VERIFIED**: the METHOD regex
+  cannot consume an annotation name starting with `$` (its annotation
+  group is `[A-Za-z_]`), so the anchor lands after the annotation. At
+  the current head the exact fixture (`@interface $A {}` +
+  `@$A`-annotated same-line pair) yields exactly ONE fact: the `int[]`
+  declaration declines (its member starts before the anchor, outside the
+  window; the sibling cannot start inside another declaration's header
+  window), the `String[]` declaration emits. No borrowing — the safe
+  direction, empirically confirmed end-to-end.
