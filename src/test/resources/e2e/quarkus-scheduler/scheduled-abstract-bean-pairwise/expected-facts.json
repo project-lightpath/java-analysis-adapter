@@ -1,0 +1,31 @@
+{
+  "scenarioId": "quarkus-scheduler/scheduled-abstract-bean-pairwise",
+  "matrixProvenance": {
+    "caseId": "scheduled-abstract-bean-pairwise",
+    "expectedRelationship": "framework_owned",
+    "note": "K1 (#159 bean-arm kind gate, same-class pairwise, top-level AND abstract static-nested): instance @Scheduled on an abstract bean class is a guaranteed Quarkus build error (SchedulerProcessor throws for ANY non-static @Scheduled on an abstract class) and declines; the STATIC sibling on the same class still emits through the raw-index arm — a per-class shortcut must not decline the sibling."
+  },
+  "analysisContext": { "kind": "quarkus-scheduler" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus scheduler",
+      "callee": "demo.AbstractScheduled#staticTick",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled", "registrationMetadataObserved": "false" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus scheduler",
+      "callee": "demo.Nesting$Nested#nestedStaticTick",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled" } }]
+    }
+  ],
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.AbstractScheduled#instanceTick" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.Nesting$Nested#nestedInstanceTick" }
+  ]
+}
