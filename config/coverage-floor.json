@@ -13,8 +13,8 @@
     },
     {
       "path": "src/main/java/com/projectlightpath/analysis/java/SurefireTestCounter.java",
-      "executableLines": 57,
-      "rationale": "build-gate utility invoked by make adapter-test, not business logic"
+      "executableLines": 59,
+      "rationale": "build-gate utility invoked by make adapter-test, not business logic; 57->59 at PR #179 (default-lane non-empty check added to verifyLines)"
     }
   ],
   "baseline": {
