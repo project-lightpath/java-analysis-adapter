@@ -1,0 +1,15 @@
+{
+  "scenarioId": "spring-listeners/handler-lookalike-class-listener",
+  "matrixProvenance": {
+    "caseId": "handler-lookalike-class-listener",
+    "expectedRelationship": null,
+    "note": "E1e: a canonical @RabbitHandler with a demo.RabbitListener lookalike class-level co-annotation — the lookalike satisfies neither co-annotation gate (JLS 6.5 name resolution keeps demo.RabbitListener distinct from the canonical FQN), so the handler does not emit."
+  },
+  "analysisContext": {
+    "kind": "spring-listener",
+    "note": "Spring Boot 2.7.18 with spring-listener-annotations observed. The class-level listener is a fixture-declared lookalike in the demo package."
+  },
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.LookalikeClassListener#onRabbit" }
+  ]
+}

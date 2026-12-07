@@ -1,0 +1,70 @@
+{
+  "scenarioId": "aws-eras/notification-mapping-era-fqns",
+  "matrixProvenance": {
+    "caseId": "notification-mapping-era-fqns",
+    "expectedRelationship": "framework_owned",
+    "note": "E10 + E40 + E11: the Notification*Mapping era table under the controller gate — 2.x (org.springframework.cloud.aws.messaging.endpoint.annotation) and 2.3/2.4 (io.awspring.cloud.messaging.endpoint.annotation) with the full three-annotation family, 3.x (io.awspring.cloud.sns.annotation.endpoint) with NotificationMessageMapping. Every era spelling is canonical, so all emit at POSSIBLE with the three SNS endpoint identities."
+  },
+  "analysisContext": {
+    "kind": "spring-listener",
+    "note": "Spring Boot 2.7.18 with spring-listener-annotations observed. The era FQNs are fixture-declared stubs."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "SNS HTTP endpoint",
+      "callee": "demo.SnsController2x#onMessage",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "NotificationMessageMapping" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "SNS subscription endpoint",
+      "callee": "demo.SnsController2x#onSubscribe",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "NotificationSubscriptionMapping" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "SNS unsubscribe endpoint",
+      "callee": "demo.SnsController2x#onUnsubscribe",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "NotificationUnsubscribeConfirmationMapping" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "SNS HTTP endpoint",
+      "callee": "demo.SnsController23#onMessage",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "NotificationMessageMapping" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "SNS subscription endpoint",
+      "callee": "demo.SnsController23#onSubscribe",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "NotificationSubscriptionMapping" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "SNS unsubscribe endpoint",
+      "callee": "demo.SnsController23#onUnsubscribe",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "NotificationUnsubscribeConfirmationMapping" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "SNS HTTP endpoint",
+      "callee": "demo.SnsController3x#onMessage",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "NotificationMessageMapping" } }]
+    }
+  ]
+}

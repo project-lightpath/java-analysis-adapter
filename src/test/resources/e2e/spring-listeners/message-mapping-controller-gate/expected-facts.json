@@ -1,0 +1,36 @@
+{
+  "scenarioId": "spring-listeners/message-mapping-controller-gate",
+  "matrixProvenance": {
+    "caseId": "message-mapping-controller-gate",
+    "expectedRelationship": "framework_owned",
+    "note": "E5 + E5b + E5c — the controller gate. E5: @MessageMapping on a @Controller emits at POSSIBLE with the WebSocket/RSocket channel identity. E5b: the same annotation on a plain @Component does not emit (gate requires Controller | RestController). E5c: a demo.MessageMapping lookalike on a @Controller does not emit."
+  },
+  "analysisContext": {
+    "kind": "spring-listener",
+    "note": "Spring Boot 2.7.18 with spring-listener-annotations observed. Fixture-declared stubs at canonical framework FQNs; the lookalike is in the demo package."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Spring message channel (WebSocket/RSocket)",
+      "callee": "demo.WsController#onMessage",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "listener_annotation",
+          "attributes": {
+            "mechanism": "MessageMapping",
+            "kind": "message_listener",
+            "annotationMetadata": "spring-listener-annotations",
+            "registrationMetadataObserved": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.PlainHandler#onMessage" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.LookalikeWs#onMessage" }
+  ]
+}
