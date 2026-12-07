@@ -170,10 +170,7 @@ diagnostic-emitting cell, it gets its own isolated scenario directory.
 | 18 | `scheduled-abstract-bean-pairwise` | K1 | ONE abstract `@ApplicationScoped` class: instance `@Scheduled` + static `@Scheduled` sibling; plus abstract static-nested class pair | instance methods absent; static siblings POSSIBLE (same-class pairwise pin) |
 | 19 | `scheduled-bean-arm-declines` | K2, K13, E27, E22b | enum bean instance, local bean instance (`@ApplicationScoped` local — `isLocalType` filter path), non-static inner (unscoped) instance, local class in an UNSCOPED outer with instance `@Scheduled` (E22b — the annotation-check decline path, distinct from K13 per FET:5151-5154) | all absent |
 | 20 | `scheduled-inner-member-bean-residual` | K10 | non-static member class + `@ApplicationScoped` + instance `@Scheduled` | STILL POSSIBLE — tracked residual (#159 sibling), matrixProvenance note |
-| 21 | `scheduled-lookalike-and-cross-framework` | Q7, Q8 (Quarkus leg) | `demo.Scheduled` lookalike on a bean; canonical Spring
-  `org.springframework.scheduling.annotation.Scheduled` spelling on a bean
-  under the Quarkus scan (Q8's Quarkus leg; the Spring leg is out of #167
-  scope — covered by the #159 lane's Spring cells) | both absent |
+| 21 | `scheduled-lookalike-and-cross-framework` | Q7, Q8 (Quarkus leg) | `demo.Scheduled` lookalike on a bean; canonical Spring `org.springframework.scheduling.annotation.Scheduled` spelling on a bean under the Quarkus scan (Q8's Quarkus leg; the Spring leg is out of #167 scope — covered by the #159 lane's Spring cells) | both absent |
 | 22 | `abstract-token-boundary` | K14 (scheduler half) | concrete bean, `@RolesAllowed("abstract")` + javadoc containing "abstract" + instance `@Scheduled` | `#tick` POSSIBLE. matrixProvenance notes the expected cross-family side-fact: the same fixture's `@Observes` method is collected and emitted UNRESOLVED under the scheduler kind (E15 mechanism — family unobserved); no absence entry may be added for it |
 | 23 | `abstract-token-boundary-observer` | K14 (observer half; same fixture, second context) | same fixture as #22 under observer kind with an `@Observes` method | `#onEvent` POSSIBLE. matrixProvenance notes the mirror side-fact: `#tick` is emitted UNRESOLVED under the observer kind |
 
@@ -239,10 +236,23 @@ Notes:
 
 ## 4. TDD sequence (RED → GREEN → REFACTOR → EVIDENCE)
 
-1. **RED_167**: commit the full fixture + sidecar tree (26 scenario
-   directories) with NO harness support. Every new sidecar uses a kind not
-   in `KNOWN_CONTEXT_KINDS` → `E2eScenarioSuiteTest` dynamic tests fail
-   loudly (invalid sidecar: unknown kind). Also commit PLAN-167 (this file).
+Delivery note (post-split): the change was first executed as one lane on
+branch `issue-167-quarkus-scenarios` (PR #173) and is delivered as three
+stacked PRs (#174 wiring → #175 event-bus → #176 scheduler) that
+re-partition those commits without changing tree content. The RED step
+below is therefore historical: it ran against the PRE-wiring revision
+(receipt on #173 — 58 run, 26 errors, every failure the predicted
+unknown-kind error, zero collateral). The stacked scenario PRs build on
+the already-wired harness, so their sidecars do not reproduce the
+unknown-kind failure; to re-run the RED against a pre-wiring revision,
+check out the #173 branch's RED commit fdfded2 (parent 0be6a0c) and run
+`make e2e-test`.
+
+1. **RED_167** (fdfded2 on #173): commit the full fixture + sidecar tree
+   (26 scenario directories) with NO harness support. Every new sidecar
+   uses a kind not in `KNOWN_CONTEXT_KINDS` → `E2eScenarioSuiteTest`
+   dynamic tests fail loudly (invalid sidecar: unknown kind). Also commit
+   PLAN-167 (this file).
    Receipt: `make e2e-test` output showing the new scenarios failing.
    - Behavior-neutral stub allowed if compilation requires it: none
      expected (test resources only; no production code touched).
