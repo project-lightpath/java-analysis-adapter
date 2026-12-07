@@ -149,19 +149,26 @@ class SourceArchiveAdapterTest {
   }
 
   /**
-   * Waits briefly for foreign extraction roots (another process running the
-   * suite) to disappear before comparing snapshots; cross-process cleanup
-   * is transient, so a bounded retry keeps the assertion attributional
-   * (PR #47 review CR-13).
+   * Waits for foreign extraction roots (another test running in parallel
+   * under the jacoco agent) to disappear before comparing snapshots;
+   * cross-test cleanup is transient (the extractor's finally block is
+   * synchronous), so a bounded retry keeps the assertion attributional
+   * (PR #47 review CR-13). The budget is 30 seconds: under the jacoco
+   * agent's instrumentation overhead with 4-8 parallel slots, foreign
+   * roots routinely outlived the original 2-second window (#171 — the
+   * flake blocked PRs #170 and #179 twice each); 30 seconds is generous
+   * but bounded, and a genuine leak (this test's own root persisting)
+   * is caught at the first check since cleanup is synchronous in the
+   * finally block.
    */
   private void assertNoNewLingeringExtractionRoots(Set<String> before) throws IOException {
-    for (int attempt = 0; attempt < 20; attempt++) {
+    for (int attempt = 0; attempt < 60; attempt++) {
       Set<String> after = lingeringExtractionRoots();
       if (before.containsAll(after)) {
         return;
       }
       try {
-        Thread.sleep(100);
+        Thread.sleep(500);
       } catch (InterruptedException expected) {
         Thread.currentThread().interrupt();
         return;
