@@ -150,6 +150,16 @@ class SurefireTestCounterTest {
         "a total below the baseline fails");
   }
 
+  /** An empty default lane fails, matching the other per-lane checks. */
+  @Test
+  void verifyRejectsEmptyDefaultLane() {
+    assertTrue(
+        SurefireTestCounter.verifyLines(0, 1, 70, 448)
+            .toString().contains("default"),
+        "an empty default lane fails (the default execution must run at "
+            + "least one test, matching the large-archive and sootup checks)");
+  }
+
   /**
    * The no-argument baseline defaults to exactly 302: a total of 302 with all lanes
    * non-empty passes, and a total of 301 fails on the baseline rule.
