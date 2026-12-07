@@ -1730,9 +1730,10 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * J14: same-line overloads share the line span — the textual arity
-   * disambiguates them after position correlation (CodeRabbit round 2).
-   * Both shapes are launchable, so both emit.
+   * J14: same-line overloads — both launchable shapes emit (distinct ids
+   * and symbols). Resolution is by the OFFSET discriminator (appendix B);
+   * the textual-arity path is defensive-only, so this cell now pins the
+   * OUTCOME (both emit) rather than the arity mechanism.
    */
   @Test
   void j14SameLineOverloadsResolveByArity() throws IOException {
@@ -1804,17 +1805,16 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * J14b: the commented same-line overload — a comment inside the
-   * parameter list corrupts the textual arity (-1, the shared
-   * {@code parameterArity} contract for uncountable text), so the
-   * arity fallback cannot disambiguate a same-line pair and the corrupted
-   * declaration declines while its countable sibling emits. This is the
-   * deliberate conservative direction (the #62 comment_corrupted_parameters
-   * discipline shared by the seam family), pinned here as contract
-   * (CodeRabbit round 3).
+   * J14b (issue #165 appendix B): the commented same-line overload — the
+   * corrupted textual arity (-1) cannot disambiguate a same-line pair, but
+   * the OFFSET discriminator can: each declaration resolves to its own
+   * indexed member (the unique member with the smallest start offset at or
+   * after the textual anchor), so BOTH launchable shapes emit. Uncountable
+   * arity no longer forces abstention when the offset pins the declaration;
+   * the index's canonical shape remains the truth.
    */
   @Test
-  void j14bCommentedSameLineOverloadKeepsConservativeDecline() throws IOException {
+  void j14bCommentedSameLineOverloadResolvesByOffset() throws IOException {
     Path root = springRoot("jep512-same-line-comment/src/main/java");
     write(root, "demo/SameLineComment.java", """
         package demo;
@@ -1826,11 +1826,14 @@ final class FrameworkEntrypointFactsTest {
     SemanticCallFacts facts =
         analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
     List<SemanticCallFacts.Fact> matches = entrypoints(facts, "demo.SameLineComment#main");
-    assertEquals(1, matches.size(),
-        "the countable no-arg sibling emits; the comment-corrupted same-line"
-            + " declaration declines (uncountable text, the conservative"
-            + " direction); facts: " + facts.frameworkFacts());
-    assertEquals(List.of("void main()"), matches.get(0).evidence().get(0).symbols());
+    assertEquals(2, matches.size(),
+        "both same-line declarations resolve by offset and emit; facts: "
+            + facts.frameworkFacts());
+    assertEquals(2, matches.stream().map(SemanticCallFacts.Fact::id).distinct().count());
+    assertTrue(matches.stream().anyMatch(item ->
+        item.evidence().get(0).symbols().equals(List.of("void main()"))));
+    assertTrue(matches.stream().anyMatch(item ->
+        item.evidence().get(0).symbols().equals(List.of("void main(String[])"))));
   }
 
   /**
@@ -1861,17 +1864,16 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * J17: the SAME-ARITY different-erasure same-line residual (CodeRabbit
-   * round 5, the AGENTS weakness-disposition enumeration) — when two
-   * same-arity overloads with different erasures share a declaration line
-   * ({@code void main(String[] a) { } void main(int[] b) { }}), position
-   * and arity correlation cannot separate them and BOTH decline,
-   * omitting a launchable {@code main(String[])}. This is the accepted
-   * over-approximation: line-only member positions carry no column or
-   * offset discriminator, and the conservative direction is the decline.
+   * J17 (issue #165 appendix B): same-line SAME-ARITY different-erasure
+   * overloads RESOLVE by the offset discriminator — each textual
+   * declaration correlates to the unique indexed member with the smallest
+   * start offset at or after its anchor, so the launchable
+   * {@code main(String[])} emits and the {@code main(int[])} overload
+   * declines on canonical shape. The appendix-A decline contract is
+   * superseded.
    */
   @Test
-  void j17SameAritySameLineOverloadsDeclineBoth() throws IOException {
+  void j17SameAritySameLineOverloadsResolveByOffset() throws IOException {
     Path root = springRoot("jep512-same-arity/src/main/java");
     write(root, "demo/SameArity.java", """
         package demo;
@@ -1882,10 +1884,11 @@ final class FrameworkEntrypointFactsTest {
 
     SemanticCallFacts facts =
         analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
-    assertTrue(entrypoints(facts, "demo.SameArity#main").isEmpty(),
-        "the accepted over-approximation: same-arity same-line overloads"
-            + " decline wholesale (no column discriminator in the index's"
-            + " line-only positions); facts: " + facts.frameworkFacts());
+    List<SemanticCallFacts.Fact> matches = entrypoints(facts, "demo.SameArity#main");
+    assertEquals(1, matches.size(),
+        "the launchable String[] main emits; the int[] overload declines on"
+            + " shape; facts: " + facts.frameworkFacts());
+    assertEquals(List.of("void main(String[])"), matches.get(0).evidence().get(0).symbols());
   }
 
   // ------------------------------------------------------------------

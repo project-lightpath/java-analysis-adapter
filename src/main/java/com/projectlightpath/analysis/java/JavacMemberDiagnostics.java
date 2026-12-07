@@ -45,9 +45,9 @@ final class JavacMemberDiagnostics {
       return null;
     }
     return end < 0
-        ? JavacSourceSymbolIndex.MemberPosition.point(startLine)
+        ? JavacSourceSymbolIndex.MemberPosition.point(startLine, start)
         : new JavacSourceSymbolIndex.MemberPosition(
-            startLine, unit.getLineMap().getLineNumber(end));
+            startLine, unit.getLineMap().getLineNumber(end), start, end);
   }
 
   /**

@@ -1264,16 +1264,19 @@ final class JavacSourceSymbolIndex {
 
   /**
    * The source line span of one indexed member (issue #76): inclusive
-   * 1-based lines for the per-member javac diagnostics join. Null (or
-   * a non-positive line) means UNKNOWN position — synthetic members
-   * have no tree, and an implicit constructor's end is NOPOSITION (a
-   * point span at its start).
+   * 1-based lines for the per-member javac diagnostics join, plus the
+   * source char offsets (issue #165 appendix B: the same-line member
+   * discriminator). Null (or a non-positive line) means UNKNOWN position —
+   * synthetic members have no tree, and an implicit constructor's end
+   * position is NOPOSITION (a point span at its start, carrying the REAL
+   * start offset; -1 is reserved for wholly-unknown offsets).
    */
-  record MemberPosition(long startLine, long endLine) {
+  record MemberPosition(
+      long startLine, long endLine, long startOffset, long endOffset) {
 
     /** The point-span form for members whose end position is NOPOSITION. */
-    static MemberPosition point(long line) {
-      return new MemberPosition(line, line);
+    static MemberPosition point(long line, long startOffset) {
+      return new MemberPosition(line, line, startOffset, -1);
     }
   }
 

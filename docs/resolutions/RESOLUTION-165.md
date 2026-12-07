@@ -113,7 +113,7 @@ named.
   launch-protocol text; (5) the read() detection loop uses a single
   advancing depth cursor (was quadratic); (6) the implicit-name
   identifier check is code-point based (supplementary-plane names valid,
-  j13c). Counter 1316 -> 1319; CodeRabbit round 2 (REVIEW_165_05): source-file identity added to the seam (a flat-named nested type in a compact file can no longer validate its shape against a same-named top-level type in another file — the borrowing was REAL, reproduced by j15 pre-fix), same-line overloads disambiguated by arity after position correlation (j14), both cells verified non-vacuous. Counter 1319 -> 1321; CodeRabbit round 3 (REVIEW_165_06): the commented same-line overload decline pinned as contract (j14b — uncountable text declines, the #62 discipline). Counter 1321 -> 1322; CodeRabbit round 4 (REVIEW_165_07): error-type members stay available during position/arity correlation and are rejected only after selection — an unresolved-parameter same-line declaration now declines on its OWN error member instead of borrowing the no-arg sibling's shape (j16, probed pre-fix as a real mis-attribution). Counter 1322 -> 1323.
+  j13c). Counter 1316 -> 1319; CodeRabbit round 2 (REVIEW_165_05): source-file identity added to the seam (a flat-named nested type in a compact file can no longer validate its shape against a same-named top-level type in another file — the borrowing was REAL, reproduced by j15 pre-fix), same-line overloads disambiguated by arity after position correlation (j14), both cells verified non-vacuous. Counter 1319 -> 1321; CodeRabbit round 3 (REVIEW_165_06): the commented same-line overload decline pinned as contract (j14b — uncountable text declines, the #62 discipline). Counter 1321 -> 1322; CodeRabbit round 4 (REVIEW_165_07): error-type members stay available during position/arity correlation and are rejected only after selection — an unresolved-parameter same-line declaration now declines on its OWN error member instead of borrowing the no-arg sibling's shape (j16, probed pre-fix as a real mis-attribution). Counter 1322 -> 1323; CodeRabbit round 5 (REVIEW_165_08/09/10): the AGENTS weakness-disposition enumeration added (five manifestations), the overclaiming FIXED statements and the two same-class wording hazards qualified. Counter 1323 -> 1324; CodeRabbit final round (appendix B, PLAN-165-appendix-b): the same-line same-arity decline — the original FUNCTIONAL finding — FIXED by the offset discriminator (MemberPosition gains startOffset/endOffset from offsets JavacMemberDiagnostics already computed; the seam's ambiguity branch selects the unique member with the smallest start offset at or after the textual anchor — probe-verified: javac starts 41/67 vs textual anchors 37/65). j17 and j14b renamed and rewritten to pin resolution (RED-first: both failed against the prior head); j16/j14 outcomes unchanged; Residuals manifestations 1-2 updated to RESOLVED. Counter stays 1324 (cell rewrites, no new @Test).
 
 ## Gates (receipts, final run at REVIEW_165_02, 2026-12-06)
 
@@ -130,20 +130,27 @@ named.
 
 ## Residuals (documented, deliberately unfixed)
 
-- **The correlation decline's complete manifestation set** (the AGENTS
-  weakness-disposition enumeration, CodeRabbit round 5). The launch seam
-  declines when position and arity correlation leave zero or multiple
-  members; every manifestation, each pinned:
+- **The correlation ambiguity's manifestation set** (the AGENTS
+  weakness-disposition enumeration, CodeRabbit round 5, updated by
+  appendix B). The launch seam declines when correlation leaves zero or
+  multiple members; every manifestation, each pinned:
   1. Same-line SAME-ARITY different-erasure overloads
      ({@code void main(String[] a) { } void main(int[] b) { }} on one
-     line): position matches both, arity cannot separate them, BOTH
-     decline — omitting a launchable {@code main(String[])}. Probed and
-     pinned by j17. Accepted over-approximation: the index's member
-     positions are line-only (no column/offset discriminator), and the
-     safe direction is the decline.
+     line): RESOLVED by the offset discriminator (appendix B) — each
+     declaration correlates to the unique member with the smallest start
+     offset at or after its textual anchor; the launchable
+     {@code main(String[])} emits, the {@code main(int[])} overload
+     declines on canonical shape (j17, renamed
+     j17SameAritySameLineOverloadsResolveByOffset). Formerly declined
+     under the line-only positions; the offset fields were added to
+     MemberPosition from offsets JavacMemberDiagnostics already computed.
   2. Same-line overloads with a comment-corrupted textual arity (-1):
-     the countable sibling emits, the corrupted declaration declines —
-     pinned by j14b (the #62 uncountable-text discipline).
+     RESOLVED by the offset discriminator — the corrupted declaration's
+     identity is pinned by offset, not arity, and its INDEX shape is the
+     truth; both launchable shapes emit (j14b, renamed
+     j14bCommentedSameLineOverloadResolvesByOffset). The #62
+     uncountable-text discipline is unchanged elsewhere
+     (parameterArity's -1 contract is untouched).
   3. Same-line DIFFERENT-arity overloads: resolved by the arity fallback
      — both launchable shapes emit (j14, not a decline).
   4. UNKNOWN member positions (null or non-positive line, synthetic
@@ -152,6 +159,14 @@ named.
   5. Same-erasure duplicates: illegal Java — javac rejects them and the
      index drops the duplicate, so they never reach correlation
      (probe-verified).
+  6. Pre-existing (finding 7, appendix B review, out of scope): a
+     comment containing {@code @} between the anchor and the declaration
+     can set the textual method line to the comment's line — a size==1
+     wrong-selection possible before this change; not addressed here.
+  The arity fallback in the ambiguity branch is DEFENSIVE-ONLY:
+  position() collapses a negative start offset to null, so every
+  candidate carries a real offset and the fallback is unreachable for
+  real declarations.
   Callers audited: the seam is consumed solely by
   {@code FrameworkMainMethodScanning.launchProtocolMain} (single caller,
   verified); no other path reaches the weak correlation.

@@ -31,15 +31,17 @@ import java.util.regex.Pattern;
  * unique in legal Java (same-erasure duplicates are rejected by javac and
  * dropped by the index), so position cannot borrow another declaration's
  * shape.
- * SAME-LINE same-arity overloads remain declined by design — the index's
- * member positions are line-only with no column discriminator (see
- * RESOLUTION-165's Residuals enumeration, pinned by
- * {@code j17SameAritySameLineOverloadsDeclineBoth}). Likewise,
- * comment-corrupted parameter text cannot cause MIS-ATTRIBUTION on
- * separate lines (position, not arity, selects the member — j13b); on one
- * line the corrupted declaration declines on the #62 uncountable-text
- * discipline (j14b) — the arity itself is indeed uncountable there, which
- * is precisely why the decline is the safe direction.
+ * SAME-LINE same-arity overloads are disambiguated by the OFFSET
+ * discriminator: the textual match start (the anchor char immediately
+ * before the declaration) is always <= the indexed member's own start
+ * offset, and the declaration's member is the unique one with the
+ * smallest start offset at or after the anchor (probe-verified; no token
+ * can sit between the anchor and the declaration's first token) — so a
+ * launchable {@code main(String[])} sharing a line with an equal-arity
+ * overload still emits, and comment-corrupted parameter text cannot
+ * cause mis-attribution (the offset, not the corrupted textual arity,
+ * pins the declaration's identity; the index's canonical shape remains
+ * the truth).
  */
 final class JavacLaunchProtocol {
   private static final Pattern DOLLAR_DIGIT = Pattern.compile("\\$\\d");
@@ -103,8 +105,38 @@ final class JavacLaunchProtocol {
             .toList();
     if (correlated.size() > 1) {
       // Same-line overloads share the line span (CodeRabbit round 2):
-      // disambiguate by textual arity when it is countable — a corrupted
-      // count (-1) keeps the conservative decline.
+      // disambiguate by the OFFSET discriminator first (issue #165
+      // appendix B) — the textual match start (the anchor char
+      // immediately before the declaration) is always <= the indexed
+      // member's own start offset, and the declaration's member is the
+      // UNIQUE one with the smallest start offset at or after the anchor
+      // (probe-verified on same-line pairs; no token can sit between the
+      // anchor and the declaration's first token).
+      long anchor = method.start();
+      List<JavacSourceSymbolIndex.MemberInfo> atOrAfterAnchor =
+          correlated.stream()
+              .filter(member -> member.position().startOffset() >= anchor)
+              .toList();
+      if (!atOrAfterAnchor.isEmpty()) {
+        long minimum = atOrAfterAnchor.stream()
+            .mapToLong(member -> member.position().startOffset())
+            .min().orElse(-1);
+        List<JavacSourceSymbolIndex.MemberInfo> selected =
+            atOrAfterAnchor.stream()
+                .filter(member -> member.position().startOffset() == minimum)
+                .toList();
+        if (selected.size() == 1) {
+          correlated = selected;
+        }
+      }
+    }
+    if (correlated.size() > 1) {
+      // The arity fallback: DEFENSIVE-ONLY — position() collapses a
+      // negative start offset to a null position, so every candidate
+      // carries a real offset and this branch is unreachable for real
+      // declarations (kept for the same reason other defensive arms
+      // are). Disambiguate by textual arity when it is countable — a
+      // corrupted count (-1) keeps the conservative decline.
       int arity =
           JavacFrameworkAnnotations.parameterArity(method.parameters());
       if (arity >= 0) {
