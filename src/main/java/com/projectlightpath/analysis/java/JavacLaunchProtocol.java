@@ -44,10 +44,18 @@ final class JavacLaunchProtocol {
    * guarantees it is {@code "main"} — so a non-main method can never be
    * correlated against a class's real main (the review-r1 wrong-attribution
    * guard).
+   *
+   * <p>Source-file identity (CodeRabbit round 2): the unique usable owner
+   * must be declared in the SAME file as the textual declaration. Without
+   * this, a flat-named nested type in a compact file (the documented
+   * {@code Helper} residual — the textual layer renders its members with
+   * the flat name) could validate its shape against a same-named top-level
+   * type declared in a DIFFERENT file.
    */
   static Optional<JavacSourceSymbolIndex.MemberInfo> launchableMain(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.MethodInfo method,
+      SourceMetadataScannerState.SourceFile file,
       String declaringType) {
     if (!JavacSourceSymbolIndex.enabled()
         || declaringType == null
@@ -61,10 +69,14 @@ final class JavacLaunchProtocol {
     }
     // The JavacFrameworkMemberLookup owner discipline: a unique,
     // shape-usable owner entry (an integrity-failed index serves empty
-    // maps, so it declines here fail-close).
+    // maps, so it declines here fail-close), declared in the textual
+    // declaration's own file.
+    java.nio.file.Path declarationFile =
+        file.path().toAbsolutePath().normalize();
     List<JavacSourceSymbolIndex.TypeInfo> usable =
         index.orElseThrow().type(declaringType).stream()
             .filter(JavacFrameworkAnnotations::shapeIsUsable)
+            .filter(type -> declarationFile.equals(type.file()))
             .toList();
     if (usable.size() != 1) {
       return Optional.empty();
@@ -76,6 +88,18 @@ final class JavacLaunchProtocol {
             .filter(member -> !member.errorType())
             .filter(member -> positionContains(member.position(), method.line()))
             .toList();
+    if (correlated.size() > 1) {
+      // Same-line overloads share the line span (CodeRabbit round 2):
+      // disambiguate by textual arity when it is countable — a corrupted
+      // count (-1) keeps the conservative decline.
+      int arity =
+          JavacFrameworkAnnotations.parameterArity(method.parameters());
+      if (arity >= 0) {
+        correlated = correlated.stream()
+            .filter(member -> member.parameterTypes().size() == arity)
+            .toList();
+      }
+    }
     if (correlated.size() != 1) {
       return Optional.empty();
     }

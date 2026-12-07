@@ -1729,6 +1729,80 @@ final class FrameworkEntrypointFactsTest {
     assertEquals("\uD835\uDD4F", typeNameOf(root, "\uD835\uDD4F.java"));
   }
 
+  /**
+   * J14: same-line overloads share the line span — the textual arity
+   * disambiguates them after position correlation (CodeRabbit round 2).
+   * Both shapes are launchable, so both emit.
+   */
+  @Test
+  void j14SameLineOverloadsResolveByArity() throws IOException {
+    Path root = springRoot("jep512-same-line/src/main/java");
+    write(root, "demo/SameLine.java", """
+        package demo;
+        public class SameLine {
+          void main() { } void main(String[] args) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    List<SemanticCallFacts.Fact> matches = entrypoints(facts, "demo.SameLine#main");
+    assertEquals(2, matches.size(), facts.frameworkFacts().toString());
+    assertEquals(2, matches.stream().map(SemanticCallFacts.Fact::id).distinct().count());
+  }
+
+  /**
+   * J15: source-file identity (CodeRabbit round 2) — a flat-named nested
+   * {@code Helper} in a compact file must never validate its shape against
+   * a same-named top-level type in ANOTHER file, even with matching line
+   * numbers. The real top-level {@code Helper#main} still emits, with its
+   * own file's evidence.
+   */
+  @Test
+  void j15CrossFileSameNameOwnerDoesNotBorrow() throws IOException {
+    Path root = springRoot("jep512-cross-file/src/main/java");
+    write(root, "Helper.java", """
+        class Helper {
+          void main() { }
+        }
+        """);
+    write(root, "Holder.java", """
+        class Helper {
+          void main() { }
+        }
+        void main() { }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    List<SemanticCallFacts.Fact> helperFacts = entrypoints(facts, "Helper#main");
+    if (Runtime.version().feature() >= 25) {
+      // The top-level Helper's own main is a real launch-protocol root,
+      // with its own file's evidence — never Holder.java's declaration.
+      assertEquals(1, helperFacts.size(), facts.frameworkFacts().toString());
+      assertTrue(helperFacts.get(0).evidence().get(0).path().endsWith("Helper.java"),
+          "the surviving fact is the top-level Helper's own declaration;"
+              + " facts: " + facts.frameworkFacts());
+    } else {
+      // Under a pre-25 runtime the clamped index cannot parse the compact
+      // Holder.java, and javac's error recovery synthesizes a duplicate
+      // Helper (duplicate_binary_name diagnostic) — the whole seam family
+      // declines duplicate binary names, so BOTH Helper declarations
+      // decline: the safe direction, and the cross-file borrowing this
+      // cell guards against is equally closed.
+      assertTrue(helperFacts.isEmpty(),
+          "duplicate binary names decline wholesale under the clamped index;"
+              + " facts: " + facts.frameworkFacts());
+    }
+    // The compact file's unenclosed main emits under its implicit name on
+    // a 25+ runtime (the J10 dual-sided contract); the nested Helper's
+    // main (flat-named) never borrows cross-file on either runtime.
+    if (Runtime.version().feature() >= 25) {
+      assertEquals(1, entrypoints(facts, "Holder#main").size(),
+          facts.frameworkFacts().toString());
+    }
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------

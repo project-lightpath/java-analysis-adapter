@@ -94,7 +94,7 @@ final class FrameworkMainMethodScanning {
       return null;
     }
     JavacSourceSymbolIndex.MemberInfo member =
-        JavacLaunchProtocol.launchableMain(scanner, method, declaringType).orElse(null);
+        JavacLaunchProtocol.launchableMain(scanner, method, file, declaringType).orElse(null);
     if (member == null) {
       return null;
     }
