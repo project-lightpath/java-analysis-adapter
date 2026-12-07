@@ -2,6 +2,7 @@ package com.projectlightpath.analysis.java;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Issue #165: the JEP 512 launch-protocol correlation seam. A textual main
@@ -13,15 +14,27 @@ import java.util.Optional;
  * any access except private — the launcher rejects private mains).
  *
  * <p>Mirrors the {@link JavacFrameworkAnnotations} /
- * {@link JavacFrameworkMemberLookup} pattern: the flag, owner, and index
- * gates come free through {@code lookup} (silent decline when the seam is
- * off, the owner is absent or ambiguous, or the member is an error type),
- * and the index's canonical spellings — never a textual protocol regex —
- * are the shape truth. Lookalikes ({@code main(String)},
- * {@code main(int[])}, two-parameter mains) decline here because their
- * canonical parameter types do not match.
+ * {@link JavacFrameworkMemberLookup} discipline: silent decline when the
+ * seam is off, the owner is absent or ambiguous, or the member is an error
+ * type — and the index's canonical spellings, never a textual protocol
+ * regex, are the shape truth.
+ *
+ * <p>Member selection correlates the textual declaration with its indexed
+ * member by SOURCE POSITION (the textual declaration line must fall within
+ * the indexed member's inclusive line span — probe-verified aligned,
+ * including annotated declarations, where javac's element position starts
+ * at the annotations). Position correlation replaces the arity-only
+ * lookup, so a class with same-arity different-shape overloads
+ * ({@code void main(String[])} alongside {@code void main(int[])})
+ * resolves each declaration to its own member instead of declining as
+ * ambiguous, and comment-corrupted parameter text cannot miscount: within
+ * one owner, name + erasure is unique in legal Java (same-erasure
+ * duplicates are rejected by javac and dropped by the index), so position
+ * cannot borrow another declaration's shape.
  */
 final class JavacLaunchProtocol {
+  private static final Pattern DOLLAR_DIGIT = Pattern.compile("\\$\\d");
+
   private JavacLaunchProtocol() {}
 
   /**
@@ -36,11 +49,39 @@ final class JavacLaunchProtocol {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.MethodInfo method,
       String declaringType) {
-    return JavacFrameworkMemberLookup.forContext(scanner.context)
-        .lookup(declaringType, method.name(), "method",
-            JavacFrameworkAnnotations.parameterArity(method.parameters()))
-        .member()
-        .filter(JavacLaunchProtocol::isLaunchableShape);
+    if (!JavacSourceSymbolIndex.enabled()
+        || declaringType == null
+        || declaringType.isEmpty()
+        || DOLLAR_DIGIT.matcher(declaringType).find()) {
+      return Optional.empty();
+    }
+    Optional<JavacSourceSymbolIndex> index = JavacSourceSymbolIndex.of(scanner.context);
+    if (index.isEmpty()) {
+      return Optional.empty();
+    }
+    // The JavacFrameworkMemberLookup owner discipline: a unique,
+    // shape-usable owner entry (an integrity-failed index serves empty
+    // maps, so it declines here fail-close).
+    List<JavacSourceSymbolIndex.TypeInfo> usable =
+        index.orElseThrow().type(declaringType).stream()
+            .filter(JavacFrameworkAnnotations::shapeIsUsable)
+            .toList();
+    if (usable.size() != 1) {
+      return Optional.empty();
+    }
+    List<JavacSourceSymbolIndex.MemberInfo> correlated =
+        usable.get(0).members().stream()
+            .filter(member -> member.name().equals(method.name()))
+            .filter(member -> "method".equals(member.kind()))
+            .filter(member -> !member.errorType())
+            .filter(member -> positionContains(member.position(), method.line()))
+            .toList();
+    if (correlated.size() != 1) {
+      return Optional.empty();
+    }
+    return correlated.stream()
+        .filter(JavacLaunchProtocol::isLaunchableShape)
+        .findFirst();
   }
 
   /**
@@ -53,6 +94,20 @@ final class JavacLaunchProtocol {
     return (member.staticMember() ? "static " : "")
         + "void " + member.name()
         + "(" + (member.parameterTypes().isEmpty() ? "" : "String[]") + ")";
+  }
+
+  /**
+   * True when the indexed member's inclusive line span contains the textual
+   * declaration line. An UNKNOWN position (null, or a non-positive line)
+   * declines — the conservative direction.
+   */
+  private static boolean positionContains(
+      JavacSourceSymbolIndex.MemberPosition position, long line) {
+    return position != null
+        && position.startLine() > 0
+        && line > 0
+        && position.startLine() <= line
+        && line <= position.endLine();
   }
 
   /** JEP 512 launchable shape: void return, no or one String[] parameter, non-private. */

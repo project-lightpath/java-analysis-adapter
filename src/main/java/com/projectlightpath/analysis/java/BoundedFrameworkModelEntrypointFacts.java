@@ -144,8 +144,10 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
           quarkusRunner ? "Quarkus application launcher" : "external JVM launcher",
           quarkusRunner ? "quarkus_runner_usage" : "main_declaration",
           null,
-          quarkusRunner || !launchProtocol
-              ? MAIN_LIMITATION : LAUNCH_PROTOCOL_LIMITATION)));
+          // Launch-protocol candidates keep the launch-protocol limitation
+          // (including the Quarkus runner spelling); classic mains —
+          // plain and Quarkus — keep the classic limitation (CodeRabbit r1).
+          launchProtocol ? LAUNCH_PROTOCOL_LIMITATION : MAIN_LIMITATION)));
     }
     return facts;
   }

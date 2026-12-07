@@ -94,12 +94,28 @@ named.
   (adapter-test total=1316, lint PASS on the 17 pin, lane 6/6,
   validator-test green); this record's receipt corrected to the final
   numbers; verdict SHIP with no further round needed.
+- **CodeRabbit PR #177 round 1 (REVIEW_165_04)**: 2 MAJOR + 4 MINOR,
+  all dispositioned — (1) source-identity/borrowing: adjudicated
+  impossible (name+erasure is unique per owner in legal Java — javac
+  rejects same-erasure duplicates and the index drops them, probe
+  `line-probe-repo` — and cross-owner borrowing is closed by the
+  unique-usable-owner gate); (2) same-arity overload false decline: FIXED
+  by position-based member correlation (the textual declaration line
+  within the indexed member's inclusive line span, probe-verified aligned
+  including annotated declarations), replacing the arity-only lookup —
+  j13 pins it non-vacuously (0 facts pre-fix, 1 post-fix); (3)
+  comment-corrupted parameter text: subsumed by position correlation,
+  pinned by j13b; (4) the jep512-quarkus limitation now keeps the
+  launch-protocol text; (5) the read() detection loop uses a single
+  advancing depth cursor (was quadratic); (6) the implicit-name
+  identifier check is code-point based (supplementary-plane names valid,
+  j13c). Counter 1316 -> 1319.
 
 ## Gates (receipts, final run at REVIEW_165_02, 2026-12-06)
 
-- `make adapter-test` under Temurin 17.0.21.1: BUILD SUCCESS, total=1316
-  (recorded baseline 1316) — 1293 + 23 new default-lane @Test
-  (21 J-cells + 2 flag-off cells), no reduction.
+- `make adapter-test` under Temurin 17.0.21.1: BUILD SUCCESS, total=1319
+  (recorded baseline 1319) — 1293 + 26 new default-lane @Test
+  (24 J-cells + 2 flag-off cells), no reduction.
 - `make java-lint` (JDK_BOOTSTRAP at the pinned Temurin 17.0.21.1):
   `java lint gate: PASS (no findings outside the reviewed baseline)`.
   One new CognitiveComplexity finding on `mainMethods` was resolved by

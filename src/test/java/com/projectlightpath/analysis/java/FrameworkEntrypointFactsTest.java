@@ -1664,6 +1664,71 @@ final class FrameworkEntrypointFactsTest {
         0));
   }
 
+  /**
+   * J13: same-arity different-shape overloads — position correlation (the
+   * textual declaration's line within the indexed member's line span)
+   * resolves each declaration to its OWN member: the instance
+   * {@code main(String[])} emits while the {@code main(int[])} overload
+   * declines on shape. The arity-only lookup declined both as ambiguous
+   * (CodeRabbit r1).
+   */
+  @Test
+  void j13SameArityOverloadsResolveByPosition() throws IOException {
+    Path root = springRoot("jep512-overload-position/src/main/java");
+    write(root, "demo/OverloadShapes.java", """
+        package demo;
+        public class OverloadShapes {
+          void main(String[] args) { }
+          void main(int[] args) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    List<SemanticCallFacts.Fact> matches = entrypoints(facts, "demo.OverloadShapes#main");
+    assertEquals(1, matches.size(), facts.frameworkFacts().toString());
+    assertEquals("jvm-launch-protocol-entrypoint", matches.get(0).modelRule());
+    assertEquals(List.of("void main(String[])"), matches.get(0).evidence().get(0).symbols());
+  }
+
+  /**
+   * J13b: comment-corrupted and annotated parameter/declaration spellings
+   * still correlate — position, not parameter-text arity, selects the
+   * member (CodeRabbit r1).
+   */
+  @Test
+  void j13bCommentedAndAnnotatedSpellingsCorrelate() throws IOException {
+    Path root = springRoot("jep512-commented-params/src/main/java");
+    write(root, "demo/Commented.java", """
+        package demo;
+        public class Commented {
+          void main(String /* index */ args[]) { }
+        }
+        """);
+    write(root, "demo/Annotated.java", """
+        package demo;
+        public class Annotated {
+          @SuppressWarnings("x")
+          void main() { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(List.of("void main(String[])"),
+        entrypoint(facts, "demo.Commented#main").evidence().get(0).symbols());
+    assertEquals(List.of("void main()"),
+        entrypoint(facts, "demo.Annotated#main").evidence().get(0).symbols());
+  }
+
+  /** J13c: a supplementary-plane file name is a valid implicit class name. */
+  @Test
+  void j13cSupplementaryPlaneFileNameIsImplicitName() throws IOException {
+    Path root = springRoot("jep512-supplementary/src/main/java");
+    write(root, "\uD835\uDD4F.java", "void main() { }\n");
+    assertEquals("\uD835\uDD4F", typeNameOf(root, "\uD835\uDD4F.java"));
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
