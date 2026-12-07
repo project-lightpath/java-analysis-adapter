@@ -17,13 +17,14 @@ commits are docs-only, so the rebase had no textual conflicts — the
 expected "Makefile floor conflict" appears as stale arithmetic instead):
 - The adapter-test pin is now `Makefile:28` (`SurefireTestCounter 1361`),
   raised from 1276 by main's #165/#167/#164 merges, so this plan's floor
-  arithmetic is 1361 → 1387 (26 scenarios), not 1276 → 1302. The
+  arithmetic is 1361 → 1388 (27 scenarios), not 1276 → 1302. The
   Makefile:28 anchor itself is unchanged.
 - Main now carries #167's groups as top-level scenario directories
-  (`e2e/quarkus-event-bus`, 16 scenarios; `e2e/quarkus-scheduler`, 9) and
-  the runner switch / `KNOWN_CONTEXT_KINDS` gained the six quarkus kinds
-  (`quarkus-consume-event`, `quarkus-observer`, `quarkus-scheduler`,
-  `quarkus-event-bus`) — exactly the additive-shape precedent this plan
+  (`e2e/quarkus-event-bus`, 17 scenarios; `e2e/quarkus-scheduler`, 9) and
+  the runner switch / `KNOWN_CONTEXT_KINDS` gained four new quarkus
+  kinds beyond `quarkus-rest` (`quarkus-consume-event`,
+  `quarkus-observer`, `quarkus-scheduler`, `quarkus-event-bus`; five
+  quarkus kinds total) — exactly the additive-shape precedent this plan
   mirrors for `spring-listener` and `spring-quartz`.
 - The `expectedAbsent` field allowlist on main is
   {relationshipType, callee, certainty} — `caller` is still rejected, so
@@ -31,6 +32,23 @@ expected "Makefile floor conflict" appears as stale arithmetic instead):
   any existing sidecar (re-verified on main).
 - Scenario directories stay top-level under `src/test/resources/e2e/`
   (`spring-listeners`, `aws-eras`, `quartz-registrar`), matching #167.
+
+Revision 4 — round-2 review dispositions (findings 1-6): F1 (MAJOR)
+§4 now pins the lookalike supertypes so `job-gate-lookalikes` compiles
+(`demo.Job extends org.quartz.Job`; `demo.QuartzJobBean implements
+org.quartz.Job` with a concrete execute) — the declines are preserved
+because the scan matches the implements/extends clause spelling (Z12
+pins that a user interface extending org.quartz.Job never satisfies arm
+A, and arm B requires the canonical QuartzJobBean superclass name). F2
+§0's KNOWN_CONTEXT_KINDS listing corrected to the actual 11-kind set.
+F3 quarkus-event-bus scenario count corrected to 17. F4 E30 promoted as
+a 27th scenario (`event-listener-bean-registered-interface`): E26 pins
+the interface decline arm of the stereotype filter while E30 pins its
+deliberate @Bean-registration exemption (the emit arm of the
+interface × bean-evidence interaction) — counter 1361 → 1388. F5 Quartz
+evidence anchor re-anchored to lines 166-238 (#165 shifted the file).
+F6 the "149 cells" metric dropped (undefined basis; the file carries 210
+@Test methods and the derivation cites cell IDs directly).
 
 ## 0. Verified preflight facts (code-anchored)
 
@@ -47,7 +65,9 @@ and by the round-1 review session:
   rebase onto main @ 8b9d783) and must
   be raised by exactly the number of added scenarios.
 - `E2eScenarioSidecar.KNOWN_CONTEXT_KINDS` = {plain, service-loader, cdi,
-  quarkus-rest, spring, generated, scoped}; the runner switch in
+  quarkus-rest, spring, generated, scoped, quarkus-consume-event,
+  quarkus-observer, quarkus-scheduler, quarkus-event-bus} (11 kinds on
+  main); the runner switch in
   `E2eScenarioSuiteTest.runScenario` maps each kind to an
   `E2eFixtureSupport` context builder.
 - `E2eFixtureSupport.springContext` (Spring Boot 2.7.18) observes the
@@ -83,7 +103,7 @@ and by the round-1 review session:
   the Quartz caller is "Quartz scheduler (Spring SchedulerFactoryBean)",
   rule `spring-quartz-job`, evidence kinds `registrar_call_site` +
   `job_entry_method` with attributes mechanism/kind/registrationMetadata/
-  registrationMetadataObserved (lines 159-219).
+  registrationMetadataObserved (lines 166-238, re-anchored after #165).
 - `E2eScenarioSidecar.ExpectedAbsent` matches relationshipType + callee
   only (no caller field) — see step 2 for the one harness extension this
   plan needs. When `certainty` is present it must be DEFINITE and only a
@@ -128,6 +148,7 @@ per scenario:
 | `transactional-event-listener-coexistence` | E2, E3, E4 | TransactionalEventListener-only method: exactly the transactional fact, NO EventListener fabrication (absent-with-caller, certainty OMITTED — see §2.4); both-annotations method: two facts; lookalike TransactionalEventListener: full absence |
 | `message-mapping-controller-gate` | E5, E5b, E5c | MessageMapping on @Controller: POSSIBLE with caller "Spring message channel (WebSocket/RSocket)"; same on plain @Component: absent; demo.MessageMapping lookalike: absent |
 | `event-listener-interface-decline` | E26 | @EventListener on a @Component interface: full absence (fabrication guard — Spring stereotypes never register interfaces) |
+| `event-listener-bean-registered-interface` | E30 | @EventListener on a @Bean-registered interface: EMITS (round-2 finding 4 — the emit arm of the interface × bean-evidence interaction; Spring's listener post-processors select methods through interfaces, so the @Bean arm is deliberately exempt from the interface filter; guards the over-decline direction E26 alone leaves open) |
 | `wildcard-import-decline` | L8 | `import org.springframework.kafka.annotation.*` on-demand import never resolves a canonical occurrence: full absence (JLS 6.4.1 name-resolution guard) |
 
 ### Group `aws-eras` (context kind `spring-listener`)
@@ -158,18 +179,18 @@ per scenario:
 | `quartz-ladder-unresolved` | Z28 | Z1 shape under the EXISTING `spring` kind (quartz family NOT observed): UNRESOLVED / ABSTAINED, registrationMetadataObserved=false |
 | `quartz-quarkus-decline` | Z26 | Z1 shape under the EXISTING `plain` kind (QUARKUS framework): full absence |
 
-26 scenarios → +26 dynamic tests → adapter-test pin 1361 → 1387
-(revision 1 said 19 with 20 rows listed — review finding 1; this
-revision adds Z2/Z13/Z17/Z18 per finding 2 and E26/L8 per finding 3, and
-the arithmetic now matches the tables; revision 3 re-bases the pin on
-main @ 8b9d783's counter 1361).
+27 scenarios → +27 dynamic tests → adapter-test pin 1361 → 1388
+(revision 1 said 19 with 20 rows listed — round-1 finding 1; revision 2
+adds Z2/Z13/Z17/Z18 per finding 2 and E26/L8 per finding 3; revision 4
+adds E30 per round-2 finding 4; the arithmetic matches the tables, and
+revision 3 re-bases the pin on main @ 8b9d783's counter 1361).
 
 ### Residual — every uncovered cell, with justification
 
 The e2e lane pins the group-level behaviors the issue names (mechanism
 table, co-annotation gates, suffix-overlap coexistence, controller gate,
 era-FQN table, two-gate positives AND declines, ladder); the unit matrix
-(`FrameworkEntrypointFactsTest`, 149 cells) remains the exhaustive
+(`FrameworkEntrypointFactsTest`) remains the exhaustive
 per-cell coverage. Uncovered Z cells, all unit-pinned:
 
 - Z1b, Z3b — qualified parent spellings (same gate as Z1/Z3, spelling
@@ -201,12 +222,14 @@ per-cell coverage. Uncovered Z cells, all unit-pinned:
   primitives are blast-radius-covered by the full unit suite).
 
 Uncovered E/L cells in this group's territory, unit-pinned: E12/E13
-(container parity), E30 (EventListener on @Bean-registered interface),
-L6 (non-bean decline), L7 (fully-qualified spelling), L9 (private
-method, characterization), L10 (repeatable container). E26 and L8 were
-promoted to scenarios per review finding 3 (both are one-file fixtures
-guarding the false-DEFINITE class). The Quarkus event-bus/scheduler
-cells stay in part 2 of #156 (after #159).
+(container parity), L6 (non-bean decline), L7 (fully-qualified
+spelling), L9 (private method, characterization), L10 (repeatable
+container). E26 and L8 were promoted to scenarios per round-1 finding 3
+and E30 per round-2 finding 4 (E26+E30 together pin both arms of the
+interface × bean-evidence interaction — the stereotype filter's decline
+arm and the @Bean-registration exemption's emit arm; L8 is a one-file
+fixture guarding the false-DEFINITE class). The Quarkus
+event-bus/scheduler cells stay in part 2 of #156 (after #159).
 
 ## 2. Harness extensions (test lane, additive)
 
@@ -255,7 +278,7 @@ unit matrix already pins. Sequence:
    defect?).
 2. GREEN: only if a defect is found, minimal production fix with its own
    RED unit cell (zero edits to existing tests).
-3. EVIDENCE: raise the Makefile counter 1361 → 1387, run the gates
+3. EVIDENCE: raise the Makefile counter 1361 → 1388, run the gates
    (`make e2e-test`, `make adapter-test`, `make java-lint`), record
    receipts in the commit message.
 
@@ -285,7 +308,8 @@ surfaces: RED_166 / GREEN_166 before EVIDENCE_166.
   org.springframework.scheduling.quartz.QuartzJobBean,
   org.springframework.context.annotation.{Bean,Configuration}.
 
-Stub bodies are minimal COMPILABLE shapes (review finding 5). The
+Stub bodies are minimal COMPILABLE shapes (review finding 5; round-2
+finding 1 extends this to the lookalike scenario). The
 QuartzJobBean stub contract is pinned: `public abstract class
 QuartzJobBean implements Job` with a concrete (final) `execute(
 JobExecutionContext)` delegating nowhere and `protected abstract
@@ -295,6 +319,19 @@ compile `MyBeanJob extends QuartzJobBean` and pass `MyBeanJob.class` to
 QuartzJobBean to implement Job; a concrete execute keeps fixtures that
 do not override it compiling; executeInternal stays abstract so the
 `#executeInternal` callee exists as an override in the fixture). The
+lookalike supertypes are pinned the same way (round-2 finding 1): the
+unit cells' Z5/Z6 shapes do not compile against the canonical
+`newJob(Class<? extends Job>)` bound, so the e2e lookalike fixture pins
+`demo.Job` as an interface that `extends org.quartz.Job` and
+`demo.QuartzJobBean` as an abstract class that `implements org.quartz.Job`
+with a concrete execute — the declines are preserved because the scan
+matches the implements/extends clause spelling (a user interface
+extending org.quartz.Job never satisfies arm A, pinned by Z12, and arm
+B requires the canonical
+`org.springframework.scheduling.quartz.QuartzJobBean` superclass name);
+widening the JobBuilder stub bound to `Class<?>` was rejected because it
+would deviate the canonical stub from the registrar signature the
+call-site matcher reasons about. The
 JobBuilder stub is `newJob(Class<? extends Job>)` returning a JobBuilder
 with `build()` → JobDetail. Annotation stubs carry exactly the members
 the fixtures use, matching the unit cells: RabbitListener `String[]
@@ -313,10 +350,10 @@ them.
   absent in every existing sidecar).
 - Compile-cache: fixed shared path with run-stable content-addressed
   keys (§0); distinct fixtures never share entries, so the first full
-  run pays 26 fresh in-JVM javac compilations in the 6 GB /
+  run pays 27 fresh in-JVM javac compilations in the 6 GB /
   parallelism-2 sootup lane — same cost profile as the existing
   scenarios. Monitor the first full run.
-- sootup-lane heap: 26 additional compilations; watch the first
+- sootup-lane heap: 27 additional compilations; watch the first
   `make adapter-test` for OOM under the fixed lane sizing.
 - Naming: group names `spring-listeners`, `aws-eras`, `quartz-registrar`
   follow the existing lowercase-hyphen group convention.
