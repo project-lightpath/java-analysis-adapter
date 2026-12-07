@@ -81,10 +81,13 @@ green in isolation do not prove their composition.
   the coverage floor's protection. The counter still runs after the
   suite and enforces three coarse catastrophic-loss checks — each
   surefire lane (default, large-archive, sootup) must report at least
-  one test, and the total must exceed 302 — and prints the per-lane
+  one test, and the total must be at least 302 (the counter fails
+  only when the total falls below it) — and prints the per-lane
   and total counts to the CI log. A gate failure from the counter
-  means a lane ran no tests (infrastructure misrouting), not that a
-  count decreased. The former
+  means one of: a lane ran no tests (infrastructure misrouting), the
+  total fell below 302 (catastrophic test loss), or a report file
+  was unreadable or malformed (the counter fails loudly, naming the
+  file) — not that a count decreased from a specific baseline. The former
   `make evidence-validate` gate was removed (#56): the FLPATH-5000 spike
   records are frozen documentation, and the one load-bearing record
   (`spike/results/javac-symbol-resolver-observation.json`) is guarded by
