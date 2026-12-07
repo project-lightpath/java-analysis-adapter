@@ -3,14 +3,46 @@
   "matrixProvenance": {
     "caseId": "job-gate-lookalikes",
     "expectedRelationship": null,
-    "note": "Z5 + Z6: the job-gate lookalikes — MyJob implements demo.Job (not the canonical org.quartz.Job clause) and MyBeanJob extends demo.QuartzJobBean (not the canonical superclass). Both are registered through the canonical JobBuilder.newJob seam, and both still decline: the gates match clause spelling, not the type hierarchy (a user supertype reaching org.quartz.Job transitively is not the canonical clause — the Z12 direction). The lookalike supertypes extend/implement org.quartz.Job only so the fixture compiles against the canonical newJob bound (round-2 review finding 1); the unit-lane shapes (no such supertype link) remain the exhaustive pin."
+    "note": "Z5 + Z6: the job-gate lookalikes \u2014 MyJob implements demo.Job (not the canonical org.quartz.Job clause) and MyBeanJob extends demo.QuartzJobBean (not the canonical superclass). Both are registered through the canonical JobBuilder.newJob seam, and both still decline: the gates match clause spelling, not the type hierarchy (a user supertype reaching org.quartz.Job transitively is not the canonical clause \u2014 the Z12 direction). The lookalike supertypes extend/implement org.quartz.Job only so the fixture compiles against the canonical newJob bound (round-2 review finding 1); the unit-lane shapes (no such supertype link) remain the exhaustive pin. The @Bean registrar method also emits a lifecycle_callback fact (caller 'Spring ApplicationContext', certainty UNRESOLVED \u2014 spring-bean-annotations is not observed under this context kind); it is pinned here so the fixture documents every fact it produces (implementation review round 1, finding 3)."
   },
   "analysisContext": {
     "kind": "spring-quartz",
     "note": "Spring Boot 2.7.18 with spring-quartz-job-registrations observed. The lookalike supertypes are fixture-declared in the demo package."
   },
   "expectedAbsent": [
-    { "relationshipType": "framework_entrypoint", "callee": "demo.MyJob#execute" },
-    { "relationshipType": "framework_entrypoint", "callee": "demo.MyBeanJob#executeInternal" }
+    {
+      "relationshipType": "framework_entrypoint",
+      "callee": "demo.MyJob#execute"
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "callee": "demo.MyBeanJob#executeInternal"
+    }
+  ],
+  "expectedFacts": [
+    {
+      "relationshipType": "lifecycle_callback",
+      "caller": "Spring ApplicationContext",
+      "callee": "demo.Config#myJobDetail",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "bean_factory_annotation"
+        }
+      ]
+    },
+    {
+      "relationshipType": "lifecycle_callback",
+      "caller": "Spring ApplicationContext",
+      "callee": "demo.Config#myBeanJobDetail",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "bean_factory_annotation"
+        }
+      ]
+    }
   ]
 }

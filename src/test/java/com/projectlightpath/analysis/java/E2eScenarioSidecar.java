@@ -20,7 +20,10 @@ import java.util.Map;
  * <p>Assertions pin certainty, relationship, caller/callee, status, and
  * evidence entries (kind and attribute values) for expected facts — never a
  * full-output snapshot, never incidental ordering. Negative expectations
- * ({@code expectedAbsent}) match relationshipType and callee: an entry
+ * ({@code expectedAbsent}) match relationshipType and callee, plus an
+ * OPTIONAL caller (matched when present, so "no fact with caller X for
+ * callee Y" is pinnable when another mechanism legitimately emits for the
+ * same callee): an entry
  * WITHOUT certainty requires that no matching fact exists at any certainty
  * (full absence); an entry WITH certainty must use DEFINITE only — it
  * asserts "not promoted to DEFINITE" — and a matching fact emitted at

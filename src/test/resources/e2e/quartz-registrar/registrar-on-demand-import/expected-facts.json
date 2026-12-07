@@ -3,13 +3,30 @@
   "matrixProvenance": {
     "caseId": "registrar-on-demand-import",
     "expectedRelationship": null,
-    "note": "Z21: the JobBuilder receiver is reached only through the on-demand import org.quartz.* — a type-import-on-demand declaration never resolves a canonical occurrence (JLS 6.4.1), so the receiver is not proven canonical and the seam declines."
+    "note": "Z21: the JobBuilder receiver is reached only through the on-demand import org.quartz.* \u2014 a type-import-on-demand declaration never resolves a canonical occurrence (JLS 6.4.1), so the receiver is not proven canonical and the seam declines. The @Bean registrar method also emits a lifecycle_callback fact (caller 'Spring ApplicationContext', certainty UNRESOLVED \u2014 spring-bean-annotations is not observed under this context kind); it is pinned here so the fixture documents every fact it produces (implementation review round 1, finding 3)."
   },
   "analysisContext": {
     "kind": "spring-quartz",
     "note": "Spring Boot 2.7.18 with spring-quartz-job-registrations observed. The Quartz types are reached only through the wildcard import."
   },
   "expectedAbsent": [
-    { "relationshipType": "framework_entrypoint", "callee": "demo.MyJob#execute" }
+    {
+      "relationshipType": "framework_entrypoint",
+      "callee": "demo.MyJob#execute"
+    }
+  ],
+  "expectedFacts": [
+    {
+      "relationshipType": "lifecycle_callback",
+      "caller": "Spring ApplicationContext",
+      "callee": "demo.Config#myJobDetail",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "bean_factory_annotation"
+        }
+      ]
+    }
   ]
 }

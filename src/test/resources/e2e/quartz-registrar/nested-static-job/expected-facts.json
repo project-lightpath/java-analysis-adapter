@@ -3,7 +3,7 @@
   "matrixProvenance": {
     "caseId": "nested-static-job",
     "expectedRelationship": "framework_owned",
-    "note": "Z10: a static-nested job class registered via Jobs.NestedJob.class — the callee spelling uses the binary name (demo.Jobs$NestedJob#execute)."
+    "note": "Z10: a static-nested job class registered via Jobs.NestedJob.class \u2014 the callee spelling uses the binary name (demo.Jobs$NestedJob#execute). The @Bean registrar method also emits a lifecycle_callback fact (caller 'Spring ApplicationContext', certainty UNRESOLVED \u2014 spring-bean-annotations is not observed under this context kind); it is pinned here so the fixture documents every fact it produces (implementation review round 1, finding 3)."
   },
   "analysisContext": {
     "kind": "spring-quartz",
@@ -26,7 +26,21 @@
             "registrationMetadataObserved": "true"
           }
         },
-        { "kind": "job_entry_method" }
+        {
+          "kind": "job_entry_method"
+        }
+      ]
+    },
+    {
+      "relationshipType": "lifecycle_callback",
+      "caller": "Spring ApplicationContext",
+      "callee": "demo.Config#myJobDetail",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "bean_factory_annotation"
+        }
       ]
     }
   ]

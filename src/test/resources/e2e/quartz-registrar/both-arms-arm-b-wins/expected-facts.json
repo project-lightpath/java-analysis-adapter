@@ -3,7 +3,7 @@
   "matrixProvenance": {
     "caseId": "both-arms-arm-b-wins",
     "expectedRelationship": "framework_owned",
-    "note": "Z13: the type satisfies BOTH arms (extends QuartzJobBean AND implements Job) — exactly one fact, and it is arm B's #executeInternal; the full-absence entry for #execute pins that arm A does not also fire (no duplicate fact for the inherited final execute)."
+    "note": "Z13: the type satisfies BOTH arms (extends QuartzJobBean AND implements Job) \u2014 exactly one fact, and it is arm B's #executeInternal; the full-absence entry for #execute pins that arm A does not also fire (no duplicate fact for the inherited final execute). The @Bean registrar method also emits a lifecycle_callback fact (caller 'Spring ApplicationContext', certainty UNRESOLVED \u2014 spring-bean-annotations is not observed under this context kind); it is pinned here so the fixture documents every fact it produces (implementation review round 1, finding 3)."
   },
   "analysisContext": {
     "kind": "spring-quartz",
@@ -26,11 +26,28 @@
             "registrationMetadataObserved": "true"
           }
         },
-        { "kind": "job_entry_method" }
+        {
+          "kind": "job_entry_method"
+        }
+      ]
+    },
+    {
+      "relationshipType": "lifecycle_callback",
+      "caller": "Spring ApplicationContext",
+      "callee": "demo.Config#myJobDetail",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "bean_factory_annotation"
+        }
       ]
     }
   ],
   "expectedAbsent": [
-    { "relationshipType": "framework_entrypoint", "callee": "demo.BothJob#execute" }
+    {
+      "relationshipType": "framework_entrypoint",
+      "callee": "demo.BothJob#execute"
+    }
   ]
 }

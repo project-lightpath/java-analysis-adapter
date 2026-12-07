@@ -417,16 +417,6 @@ final class E2eFixtureSupport {
   }
 
   /**
-   * Builds the Spring e2e {@link AnalysisContext}: Spring Boot 2.7.18 (the
-   * matrix framework baseline) with the source-level annotation families
-   * observed — bean, web, and the Spring Data repository contract — while
-   * the MVC handler-mapping registration metadata is deliberately NOT
-   * captured (runtime container state), so route facts stay POSSIBLE with
-   * {@code registrationMetadataObserved=false}. Mirrors {@link #cdiContext}
-   * for the annotation-metadata half; binding metadata is added per
-   * scenario only if promotion requires it.
-   */
-  /**
    * Builds the Spring listener e2e {@link AnalysisContext}: Spring Boot
    * 2.7.18 with ONLY the {@code spring-listener-annotations} family
    * observed — the family that gates the listener certainty ladder — so
@@ -488,6 +478,16 @@ final class E2eFixtureSupport {
         .build();
   }
 
+  /**
+   * Builds the Spring e2e {@link AnalysisContext}: Spring Boot 2.7.18 (the
+   * matrix framework baseline) with the source-level annotation families
+   * observed — bean, web, and the Spring Data repository contract — while
+   * the MVC handler-mapping registration metadata is deliberately NOT
+   * captured (runtime container state), so route facts stay POSSIBLE with
+   * {@code registrationMetadataObserved=false}. Mirrors {@link #cdiContext}
+   * for the annotation-metadata half; binding metadata is added per
+   * scenario only if promotion requires it.
+   */
   static AnalysisContext springContext(String scenarioId, Path fixtureRoot, Path classes) {
     Path sourceRoot = fixtureRoot.resolve("src/main/java");
     return AnalysisContext.builder()
