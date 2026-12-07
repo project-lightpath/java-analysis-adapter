@@ -1,0 +1,80 @@
+{
+  "scenarioId": "quarkus-scheduler/scheduled-static-raw-index",
+  "matrixProvenance": {
+    "caseId": "scheduled-static-raw-index",
+    "expectedRelationship": "framework_owned",
+    "note": "E22 (plain class), E21b (bean), K6 (abstract bean), K12 (enum), E24 static leg (interface static method), E34 (abstract non-bean), E37 (static members in inner and local classes, legal since JEP 395): static @Scheduled methods are collected from the raw bean-archive index with NO declaring-type filter — every declared type emits at POSSIBLE. E24's instance leg (interface default method) is pinned as absent in THIS sidecar: same-fixture pairwise, per the E17e precedent."
+  },
+  "analysisContext": { "kind": "quarkus-scheduler" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus scheduler",
+      "callee": "demo.PlainStaticScheduled#plainStaticTick",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "scheduling_annotation",
+          "attributes": {
+            "mechanism": "Scheduled",
+            "kind": "scheduled_task",
+            "annotationMetadata": "quarkus-scheduler-annotations",
+            "registrationMetadataObserved": "false"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus scheduler",
+      "callee": "demo.StaticScheduled#beanStaticTick",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus scheduler",
+      "callee": "demo.AbstractStatic#abstractStaticTick",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus scheduler",
+      "callee": "demo.EnumStatic#enumStaticTick",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus scheduler",
+      "callee": "demo.ScheduledContract#interfaceStaticTick",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus scheduler",
+      "callee": "demo.StaticInInner$Inner#innerStaticTick",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus scheduler",
+      "callee": "demo.StaticInInner$1Local#localStaticTick",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled" } }]
+    }
+  ],
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.ScheduledContract#interfaceInstanceTick" }
+  ]
+}

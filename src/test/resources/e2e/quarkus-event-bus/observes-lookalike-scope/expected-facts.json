@@ -1,0 +1,19 @@
+{
+  "scenarioId": "quarkus-event-bus/observes-lookalike-scope",
+  "matrixProvenance": {
+    "caseId": "observes-lookalike-scope",
+    "expectedRelationship": "framework_owned",
+    "note": "Q9 (characterization): a user-defined lookalike CDI scope (demo.ApplicationScoped, same-package resolution) does not block the canonical @Observes mechanism — the bean arm over-approximates on lookalike scopes. Pinned as-is; the lookalike-MECHANISM declines are pinned separately (observes-declined-shapes, consume-event-lookalikes)."
+  },
+  "analysisContext": { "kind": "quarkus-observer" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "CDI event dispatcher",
+      "callee": "demo.ScopeLookalikeObserver#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "observer_parameter_annotation", "attributes": { "mechanism": "Observes" } }]
+    }
+  ]
+}

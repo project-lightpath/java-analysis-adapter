@@ -1,0 +1,22 @@
+{
+  "scenarioId": "quarkus-event-bus/nesting-boundary-static-token",
+  "matrixProvenance": {
+    "caseId": "nesting-boundary-static-token",
+    "expectedRelationship": "framework_owned",
+    "note": "E17e (boundary probe, same-fixture pairwise): the word 'static' inside a @SuppressWarnings argument is not a modifier. The static-nested half emits; the non-static nested half declines despite its 'static-method' argument — hasModifier masks annotation arguments."
+  },
+  "analysisContext": { "kind": "quarkus-consume-event" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus Vert.x event bus",
+      "callee": "demo.AnnotatedNesting$StaticInner#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "ConsumeEvent" } }]
+    }
+  ],
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.AnnotatedNesting$NonStaticInner#onEvent" }
+  ]
+}

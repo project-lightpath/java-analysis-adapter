@@ -1,0 +1,19 @@
+{
+  "scenarioId": "quarkus-scheduler/scheduled-inner-member-bean-residual",
+  "matrixProvenance": {
+    "caseId": "scheduled-inner-member-bean-residual",
+    "expectedRelationship": "framework_owned",
+    "note": "K10 (tracked residual, #159 sibling): non-static member class + @ApplicationScoped + instance @Scheduled STILL EMITS — the kind gate deliberately omits static-member evidence (copying isArcBeanClassShape wholesale would close it). Pinned as a visible over-approximation so a future fix is a deliberate, visible change; contrast E27 (the unscoped inner declines) in scheduled-bean-arm-declines."
+  },
+  "analysisContext": { "kind": "quarkus-scheduler" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus scheduler",
+      "callee": "demo.InnerBeanScheduled$Inner#innerTick",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled", "registrationMetadataObserved": "false" } }]
+    }
+  ]
+}
