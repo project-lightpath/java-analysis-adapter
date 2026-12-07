@@ -1,0 +1,43 @@
+{
+  "scenarioId": "quarkus-event-bus/dual-unscoped-class",
+  "matrixProvenance": {
+    "caseId": "dual-unscoped-class",
+    "expectedRelationship": "framework_owned",
+    "note": "E38 + E38d: an unscoped class (and an interface-nested class) carrying both a @ConsumeEvent method and an @Observes method promotes BOTH roots — the transformer's auto-add-scope promotes the whole class, so the observer is a real root. Metadata-family separation over this same fixture is pinned by the paired family-separation scenarios."
+  },
+  "analysisContext": { "kind": "quarkus-event-bus" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus Vert.x event bus",
+      "callee": "demo.DualUnscoped#onConsume",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "ConsumeEvent" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "CDI event dispatcher",
+      "callee": "demo.DualUnscoped#onObserve",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "observer_parameter_annotation", "attributes": { "mechanism": "Observes" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus Vert.x event bus",
+      "callee": "demo.DualHolder$Inner#onConsume",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "ConsumeEvent" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "CDI event dispatcher",
+      "callee": "demo.DualHolder$Inner#onObserve",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "observer_parameter_annotation", "attributes": { "mechanism": "Observes" } }]
+    }
+  ]
+}

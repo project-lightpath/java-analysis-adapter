@@ -1,0 +1,43 @@
+{
+  "scenarioId": "quarkus-event-bus/family-separation-consume-only",
+  "matrixProvenance": {
+    "caseId": "family-separation-consume-only",
+    "expectedRelationship": "framework_owned",
+    "note": "E15b + E38e leg 2 (mirror): with ONLY the consume-event metadata family observed, the @ConsumeEvent roots are POSSIBLE and the @Observes roots stay UNRESOLVED (status ABSTAINED). Same E15/E15b subsumption note as the observer-only leg."
+  },
+  "analysisContext": { "kind": "quarkus-consume-event" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus Vert.x event bus",
+      "callee": "demo.DualUnscoped#onConsume",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "ConsumeEvent" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus Vert.x event bus",
+      "callee": "demo.DualHolder$Inner#onConsume",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "ConsumeEvent" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "CDI event dispatcher",
+      "callee": "demo.DualUnscoped#onObserve",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [{ "kind": "observer_parameter_annotation", "attributes": { "mechanism": "Observes" } }]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "CDI event dispatcher",
+      "callee": "demo.DualHolder$Inner#onObserve",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [{ "kind": "observer_parameter_annotation", "attributes": { "mechanism": "Observes" } }]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "scenarioId": "quarkus-event-bus/consume-event-bean",
+  "matrixProvenance": {
+    "caseId": "consume-event-bean",
+    "expectedRelationship": "framework_owned",
+    "note": "E14 (FrameworkEntrypointFactsTest): @ConsumeEvent on a top-level Arc bean class, consume-event metadata observed. The Vert.x event-bus registration is runtime container state, so the fact stays POSSIBLE with registrationMetadataObserved=false (bounded-contract ladder, BoundedFrameworkModelEntrypointFacts)."
+  },
+  "analysisContext": { "kind": "quarkus-consume-event" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quarkus Vert.x event bus",
+      "callee": "demo.EventConsumer#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "listener_annotation",
+          "attributes": {
+            "mechanism": "ConsumeEvent",
+            "kind": "message_listener",
+            "annotationMetadata": "quarkus-consume-event-annotations"
+          }
+        }
+      ]
+    }
+  ]
+}

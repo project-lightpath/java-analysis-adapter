@@ -1,0 +1,12 @@
+{
+  "scenarioId": "quarkus-event-bus/inherited-observer-decline",
+  "matrixProvenance": {
+    "caseId": "inherited-observer-decline",
+    "expectedRelationship": "framework_owned",
+    "note": "K16, decline pinned while #172 is OPEN: ArC 3.40.1 registers the inherited observer for the concrete subclass bean (BeanDeployment.findBeans walks the superclass chain before the declaring-class abstract check), so the method CAN be a real root — but attributing it requires inheritance following (recorded #84/#94 inheritance-residual family), and abstention is the safe direction. The absence entry deliberately omits callee: it forbids ANY framework_entrypoint fact in this scan, so both a base-attributed emission and a subclass-attributed restoration (#172) redden it. The fixture emits no other entrypoint fact."
+  },
+  "analysisContext": { "kind": "quarkus-observer" },
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint" }
+  ]
+}
