@@ -294,6 +294,17 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       if (request.injection().qualifierAbstention().present()) {
         return SemanticCallFacts.Certainty.UNRESOLVED;
       }
+      // Review round 2, finding 1: the SYMMETRIC candidate-side cap. A
+      // declined candidate's emptied qualifier list newly admits it to
+      // an unqualified QUARKUS injection point (the empty-request arm
+      // filters by noneMatch(explicitQualifier)); a bean whose true
+      // qualifier set is unknown-but-nonempty is not provably eligible,
+      // so a matched declined candidate abstains on certainty too —
+      // visible, never DEFINITE.
+      if (request.matches().stream()
+          .anyMatch(candidate -> candidate.qualifierAbstention().present())) {
+        return SemanticCallFacts.Certainty.UNRESOLVED;
+      }
       if (uncertainMetadata(request)) {
         return SemanticCallFacts.Certainty.UNRESOLVED;
       }
