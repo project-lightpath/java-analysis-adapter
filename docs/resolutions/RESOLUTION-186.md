@@ -50,6 +50,11 @@ folded; r2 verdict "ships if folded", doc-only findings).
   (unnamed package) ⇒ declines. Runs at release 25, not the plan's
   17: compact-file scanning is release-25-gated in the scanner —
   deviation documented in the RED commit and the cell javadoc.
+- **j28g** (CodeRabbit PR #189 round 1, RED→GREEN): a compact unit's
+  member String AND a compact String.java's implicit-class-String do
+  not shadow a sibling CU's classic main ⇒ the CLASSIC fact emits (the
+  assertion pins the rule, not just the count — pre-fix the launch arm
+  mis-attributed the fact).
 - j20–j27 all stay green (the gate is shared).
 
 ## Recorded alongside (no fix)
@@ -116,24 +121,44 @@ RED_186_01 (58a86a9: j28/j28e/j28f failing on the fabricated
   outcomes end-to-end) and finding 5 (O(mains × files) scan cost,
   matching the established resolveContractType pattern) dispositioned
   as no-action.
+- **CodeRabbit PR #189 round 1 (1 Minor, functional)**: a compact
+  source file's textual types are MEMBERS of its implicitly declared
+  class, not top-level package types — the same-package arm treated a
+  compact Holder.java's member `class String {}` as a package-level
+  shadow and declined a sibling App.java's launchable classic main
+  (which the launch arm then mis-attributed as
+  `jvm-launch-protocol-entrypoint` instead of the classic rule).
+  FIXED: compact units are skipped entirely by the arm
+  (`isCompactUnit`, the TextLayer07 routing conditions replicated
+  exactly). The suggested blanket skip was probe-verified SAFE in the
+  mirror direction too: a compact String.java whose IMPLICIT class is
+  named String does not shadow a sibling CU (javac-probed, exit 0), so
+  no per-shape carve-out was needed. TDD: RED_186_02 (7c7abb6, j28g —
+  the assertion pins the CLASSIC rule specifically because a size-only
+  assertion is vacuous when the launch arm substitutes its fact) →
+  GREEN_186_02 (906b9b44). j28g carries both shapes in one fixture.
 
 ## Gates
 
-Receipts (final run at REFACTOR_186_01 head 0b86603, 2026-12-07,
+Receipts (initial run at REFACTOR_186_01 head 0b86603 and re-run at
+GREEN_186_02 head 906b9b44 after the CodeRabbit round-1 fix, 2026-12-07/08,
 target/ cleaned first):
 
 - `make adapter-test` under the pinned Temurin 17.0.21.1: BUILD
-  SUCCESS, zero failures across the three lanes — default 1178 +
-  large-archive 1 + sootup 190 = 1369 (no SurefireTestCounter total to
-  quote, #185; the per-lane "Tests run" lines are the count evidence).
+  SUCCESS, zero failures across the three lanes — initial 1178 + 1 +
+  190 = 1369; after j28g, 1179 + 1 + 190 = 1370 (no SurefireTestCounter
+  total to quote, #185; the per-lane "Tests run" lines are the count
+  evidence).
 - `make java-lint` under the pinned Temurin 17.0.21.1
   (JDK_BOOTSTRAP=/Users/jgil/.cache/project-lightpath/jdk-17.0.21.1+2/
-  Contents/Home): PASS, PMD new findings 0. The reported "resolved
-  baseline findings: 1" is PRE-EXISTING on main (validated against the
-  pre-change PMD report: new=0, resolved=1, PASS) — a stale baseline
-  entry, untouched here. The new method initially crossed the
-  CognitiveComplexity threshold (20, the exact boundary) and was split
-  into helpers at REFACTOR_186_01 per AGENTS PMD-placement discipline.
+  Contents/Home): PASS, PMD new findings 0 (both runs). The reported
+  "resolved baseline findings: 1" is PRE-EXISTING on main (validated
+  against the pre-change PMD report: new=0, resolved=1, PASS) — a
+  stale baseline entry, untouched here. The new method initially
+  crossed the CognitiveComplexity threshold (20, the exact boundary)
+  and was split into helpers at REFACTOR_186_01 per AGENTS
+  PMD-placement discipline.
 - `make adapter-coverage`: business-logic line coverage 13387/15410
-  (86.8722%) ≥ floor 85.0.
+  (86.8722%) at the initial head; 13393/15416 (86.8773%) after j28g —
+  both ≥ floor 85.0.
 - `make validator-test`: green (tests=3, failures=0, errors=0).
