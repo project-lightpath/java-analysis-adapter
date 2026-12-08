@@ -221,14 +221,14 @@ abstract class BoundedFrameworkModelIdentity extends BoundedFrameworkModelUtilit
     }
     String identity = String.join("\u0000",
         framework.id(),
-        candidate.file().typeName(),
+        candidate.ownerType(),
         candidate.file().displayPath(),
         candidate.candidateId(),
         candidate.candidateType(),
         candidate.kind(),
         repositoryMethod);
     return "spring-data-generated-"
-        + slug(candidate.file().typeName() + "-" + repositoryMethod)
+        + slug(candidate.ownerType() + "-" + repositoryMethod)
         + "-" + digest(identity).substring(0, 16);
   }
 
@@ -240,7 +240,7 @@ abstract class BoundedFrameworkModelIdentity extends BoundedFrameworkModelUtilit
       String backingTarget) {
     String identity = String.join("\u0000",
         framework.id(),
-        candidate.file().typeName(),
+        candidate.ownerType(),
         candidate.file().displayPath(),
         candidate.candidateId(),
         candidate.candidateType(),
@@ -248,7 +248,7 @@ abstract class BoundedFrameworkModelIdentity extends BoundedFrameworkModelUtilit
         repositoryMethod,
         backingTarget);
     return "spring-data-delegation-"
-        + slug(candidate.file().typeName() + "-" + repositoryMethod)
+        + slug(candidate.ownerType() + "-" + repositoryMethod)
         + "-" + digest(identity).substring(0, 16);
   }
 

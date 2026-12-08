@@ -409,10 +409,10 @@ class ScannerExtractionCacheTest {
     Path shared = Path.of("shared-raw-source.java");
     SourceFile first = new SourceFile(
         shared, "shared", "class Sample { }", structural,
-        "demo", "demo.Sample", "Sample", 0, false);
+        "demo", "demo.Sample", "Sample", 0, false, false);
     SourceFile samePathNewRaw = new SourceFile(
         shared, "shared", "class Sample { /* edited */ }", structural,
-        "demo", "demo.Sample", "Sample", 0, false);
+        "demo", "demo.Sample", "Sample", 0, false, false);
 
     assertSame(first.structuralSource(), samePathNewRaw.structuralSource());
     assertNotSame(SourceMetadataScannerFileExtracts.of(first),
@@ -449,6 +449,7 @@ class ScannerExtractionCacheTest {
         "demo.Synthetic",
         "Synthetic",
         0,
+        false,
         false);
   }
 

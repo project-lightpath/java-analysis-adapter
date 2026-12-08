@@ -85,7 +85,8 @@ static boolean quotedArgumentIsFirst(String source, int start, int closing) {
           implicitName,
           implicitName,
           0,
-          root.generated());
+          root.generated(),
+          true);
     }
     Matcher typeMatcher = TYPE.matcher(maskedStructuralSource);
     if (!typeMatcher.find()) {
@@ -102,7 +103,8 @@ static boolean quotedArgumentIsFirst(String source, int start, int closing) {
         typeName,
         simpleName,
         typeMatcher.start(),
-        root.generated());
+        root.generated(),
+        false);
   }
 
 

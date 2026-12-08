@@ -77,7 +77,19 @@ static List<SourceMetadataScannerFileExtracts.InitializerField> extractInitializ
 static int localTypeOrdinal(SourceFile file, TypeInfo type) {
     TypeInfo enclosing = enclosingType(file, type);
     if (enclosing == null) {
-      return 1;
+      // Issue #191: a null-enclosing LOCAL type exists only in an
+      // implicit-class file (see isLocalType); its ordinal counts
+      // same-named null-enclosing locals declared earlier in the file
+      // — the javac $1L, $2L discipline, per name per class.
+      if (!file.implicitClass() || !isLocalType(file, type)) {
+        return 1;
+      }
+      return (int) typeDeclarations(file).stream()
+          .filter(candidate -> candidate.start() < type.start())
+          .filter(candidate -> candidate.name().equals(type.name()))
+          .filter(candidate -> enclosingType(file, candidate) == null)
+          .filter(candidate -> isLocalType(file, candidate))
+          .count() + 1;
     }
     return (int) typeDeclarations(file).stream()
         .filter(candidate -> candidate.start() < type.start())

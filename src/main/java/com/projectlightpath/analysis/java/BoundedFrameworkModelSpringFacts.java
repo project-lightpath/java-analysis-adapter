@@ -48,7 +48,7 @@ abstract class BoundedFrameworkModelSpringFacts extends BoundedFrameworkModelDyn
           : SemanticCallFacts.Certainty.UNRESOLVED;
       String repositoryContract = scanner.springRepositoryContract(candidate.file()).orElse("Repository");
       Map<String, String> fragmentTargets = fragmentTargetsByRepository.getOrDefault(
-          candidate.file().typeName(), Map.of());
+          candidate.ownerType(), Map.of());
       Set<String> queryOverriddenNames = scanner.queryOverriddenGuaranteedNames(candidate.file());
       Set<String> queryAnnotatedIdentities = scanner.queryAnnotatedMethodIdentities(candidate.file());
       for (SourceMetadataScannerState.RepositoryMethod repositoryMethod
@@ -68,8 +68,8 @@ abstract class BoundedFrameworkModelSpringFacts extends BoundedFrameworkModelDyn
             id,
             context,
             new SemanticCallFacts.Fact.FrameworkInput(
-              "spring-data-proxy:" + candidate.file().typeName(),
-              candidate.file().typeName() + "#" + methodIdentity,
+              "spring-data-proxy:" + candidate.ownerType(),
+              candidate.ownerType() + "#" + methodIdentity,
                 "generated_implementation",
                 certainty,
                 "spring-data-generated-repository",
@@ -112,7 +112,7 @@ abstract class BoundedFrameworkModelSpringFacts extends BoundedFrameworkModelDyn
     String methodName = fragment.getKey().contains("(")
         ? fragment.getKey().substring(0, fragment.getKey().indexOf('('))
         : fragment.getKey();
-    String caller = candidate.file().typeName() + "#" + methodName;
+    String caller = candidate.ownerType() + "#" + methodName;
     String target = fragment.getValue();
     return SemanticCallFacts.Fact.framework(
         delegationFactId(scanner, candidates, candidate, fragment.getKey(), target),
@@ -163,7 +163,7 @@ abstract class BoundedFrameworkModelSpringFacts extends BoundedFrameworkModelDyn
       DelegationContext delegation) {
     SourceMetadataScannerState.RepositoryMethod repositoryMethod = delegation.repositoryMethod();
     String methodIdentity = repositoryMethod.identity();
-    String caller = delegation.candidate().file().typeName() + "#" + repositoryMethod.name();
+    String caller = delegation.candidate().ownerType() + "#" + repositoryMethod.name();
     DelegationSelection selection = selectBacking(delegation);
     Map<String, String> attributes = new HashMap<>(Map.of(
         "repositoryContract", delegation.repositoryContract(),
