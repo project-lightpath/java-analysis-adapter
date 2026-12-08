@@ -11,7 +11,9 @@ hand-rolls enforcement the tools already provide natively.
 Branch protection (set 2026-12-08) makes all 7 lanes required checks:
 - lane fails → red required check → merge blocked
 - lane deleted → missing required check → merge blocked
-- weakened config → trivially reviewable diff + native tool fails loudly
+- weakened config (e.g. a lowered floor) → the native tool passes below
+  the old threshold by design; **PR review is the control for config
+  weakening** — the diff is trivially reviewable
 
 ## Mapping
 
@@ -19,7 +21,7 @@ Branch protection (set 2026-12-08) makes all 7 lanes required checks:
 |---|---|
 | `check_coverage_floor.py` (258 ln) + `config/coverage-floor.json` | JaCoCo `check` goal: `coverage-floor` execution in pom.xml, BUNDLE LINE COVEREDRATIO >= 0.85, excludes `ManualAnalysisMain` (#75 rationale). Invoked by `make adapter-coverage` as `check@coverage-floor` after the report step, reading the same `target/jacoco.exec` the agent wrote. |
 | `check_surefire_lane.py` (117 ln) | Surefire-native: `failIfNoTests` pinned in the pom's `java25-test` execution + `failIfNoSpecifiedTests` (native default) failing a `-Dtest=` filter that matches nothing. |
-| `check_trivyignore.py` (169 ln) | Delete. Trivy 0.72 honors `expired_at` natively (#74 probe-verified). `statement` becomes a reviewed-by-convention field — kubernaut precedent (`.govulncheck-ignore.yaml`, tool-native reason+expiry enforcement, zero repo-owned validation code). |
+| `check_trivyignore.py` (169 ln) | Delete. Trivy 0.72 honors `expired_at` **when present** (#74 probe-verified); an entry without it suppresses indefinitely, so the recipe keeps a bash count enforcing expiry PRESENCE (every `id:` entry carries `expired_at`). `statement` becomes a reviewed-by-convention field — kubernaut precedent (`.govulncheck-ignore.yaml`, tool-native reason+expiry enforcement, zero repo-owned validation code). |
 | `test_validators.py` (1,966 ln) + `make validator-test` | Delete — nothing left to drill. |
 
 **Kept:** `tools/gates/generate_license_inventory.py` — it *generates*

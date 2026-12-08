@@ -1,10 +1,12 @@
 # Supply-chain triage file (#74). Trivy's YAML ignore file is EXPERIMENTAL and
 # NOT auto-loaded: the make recipe passes --ignorefile .trivyignore.yaml
 # explicitly. Schema is Trivy-native (id / expired_at / statement). Trivy
-# 0.72.0 HONORS expired_at (probe-verified with a live vulnerable dependency:
-# an entry dated 2020-01-01 does not suppress), and
-# tools/gates/check_trivyignore.py additionally enforces schema
-# completeness (statement/expired_at present) so entries cannot rot silently.
+# 0.72.0 HONORS expired_at when it is PRESENT (probe-verified with a live
+# vulnerable dependency: an entry dated 2020-01-01 does not suppress). An
+# entry WITHOUT expired_at suppresses indefinitely, so the make recipe
+# enforces expiry PRESENCE (every id: entry must carry expired_at) —
+# a bash count in the supply-chain-scan recipe, no Python (#190 native-gates).
+# `statement` is a reviewed-by-convention field.
 #
 # There is currently nothing triaged: every known MEDIUM/HIGH/CRITICAL finding
 # is remediated. Add entries ONLY with a rationale and a near-term expiry.

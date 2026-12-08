@@ -45,7 +45,8 @@ java25-e2e:
 	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
 	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Djava25.skip=false \
-	  -Dtest=Java25EndToEndTest,Java25ResolverAccuracyTest
+	  -Dtest=Java25EndToEndTest,Java25ResolverAccuracyTest \
+	  -DskipTests=false -Dmaven.test.skip=false
 
 manual-analysis:
 	@test -n "$(CONTEXT)" || (echo 'CONTEXT is required' >&2; exit 2)
@@ -131,6 +132,12 @@ supply-chain-scan:
 	TRIVY_BIN="$${TRIVY_BIN:-trivy}" && \
 	command -v "$$TRIVY_BIN" >/dev/null 2>&1 || { \
 	  echo 'supply-chain-scan: trivy is not installed (or TRIVY_BIN is wrong); the scan is CI-authoritative — install trivy or set TRIVY_BIN to reproduce locally' >&2; exit 2; } && \
+	ids=$$(grep -cE '^[[:space:]]*-[[:space:]]*id:' .trivyignore.yaml || true); \
+	exps=$$(grep -cE '^[[:space:]]*expired_at:' .trivyignore.yaml || true); \
+	if [ "$$ids" -ne "$$exps" ]; then \
+	  echo "supply-chain-scan: every triage entry must carry expired_at ($$ids entries, $$exps expiries) — Trivy only honors an expiry that is PRESENT; an entry without one suppresses indefinitely (#190 review)" >&2; \
+	  exit 1; \
+	fi; \
 	$(MAKE) supply-chain-sbom; \
 	SBOM_STATUS=$$?; \
 	if [ "$$SBOM_STATUS" -ne 0 ]; then \
@@ -179,10 +186,15 @@ adapter-coverage:
 	if [ "$$PREP" != "ok" ]; then echo "adapter-coverage: preparation failed (bootstrap, agent copy, or clean)" >&2; exit 2; fi; \
 	JAVA_TOOL_OPTIONS="$${JAVA_TOOL_OPTIONS:-} -Djunit.jupiter.execution.parallel.config.fixed.parallelism=$(ADAPTER_TEST_PARALLELISM)" \
 	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Dtest.heap=-Xmx$$(($(ADAPTER_TEST_PARALLELISM) * 1536))m \
-	-Djacoco.agent="-javaagent:target/jacoco/org.jacoco.agent-$(JACOCO_VERSION)-runtime.jar=destfile=target/jacoco.exec"; \
+	-Djacoco.agent="-javaagent:target/jacoco/org.jacoco.agent-$(JACOCO_VERSION)-runtime.jar=destfile=target/jacoco.exec" \
+	-DskipTests=false -Dmaven.test.skip=false; \
 	TEST_STATUS=$$?; \
 	if [ "$$TEST_STATUS" -ne 0 ]; then \
 	  echo "adapter-coverage: test run failed (exit $$TEST_STATUS); generating the coverage report anyway for diagnosis" >&2; \
+	fi; \
+	if [ ! -s target/jacoco.exec ]; then \
+	  echo "adapter-coverage: no execution data (target/jacoco.exec missing or empty) — tests were skipped or the agent never wrote data; the floor cannot be enforced" >&2; \
+	  exit 1; \
 	fi; \
 	"$${MAVEN_BIN}" -B -ntp org.jacoco:jacoco-maven-plugin:$(JACOCO_VERSION):report -f pom.xml && \
 	"$${MAVEN_BIN}" -B -ntp org.jacoco:jacoco-maven-plugin:$(JACOCO_VERSION):check@coverage-floor -f pom.xml; \

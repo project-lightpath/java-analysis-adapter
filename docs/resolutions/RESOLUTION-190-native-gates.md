@@ -70,7 +70,21 @@ enforcement, zero repo-owned validation code) shows the policy holds
 without a validator. Residual accepted by the owner: an entry without a
 statement is no longer machine-rejected.
 
-## Enforcement model
+## CodeRabbit review (round 1) disposition
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 (minor) | plan overstated the weakening guarantee — a lowered floor passes below 85% by design; review is the control | Fixed — plan wording corrected: PR review is the control for config weakening |
+| 2 (major) | Trivy honors `expired_at` only when PRESENT; an entry without it suppresses indefinitely | Fixed — the supply-chain-scan recipe enforces expiry PRESENCE with a bash count (every `id:` entry must carry `expired_at`); probe D: entry without expiry FAILS, probe D2: valid entry passes; `.trivyignore.yaml` header corrected |
+| 3 (major) | `MAVEN_ARGS=-DskipTests` bypassed the java25 visibility guard (Surefire returns before evaluating failIfNoTests) | Fixed — the recipe pins `-DskipTests=false -Dmaven.test.skip=false`; probe E: under `MAVEN_ARGS=-DskipTests` the lane still ran 13 tests, exit 0 |
+| 4 (major) | missing `target/jacoco.exec` silently skips report AND check (probe G: bare `check@coverage-floor` exits 0 with no data) | Fixed — the recipe requires a non-empty `target/jacoco.exec` before the report/check chain; probe F: under `MAVEN_ARGS=-DskipTests` the lane runs the full suite (203 tests) and enforces the floor; probe G demonstrates the guard fires on absent data |
+
+## Constraint interplay note
+
+The two `-DskipTests=false` pins convert env-var bypass attempts into
+full test execution (the strongest outcome: the lane cannot be made to
+skip), and the exec-presence check covers skip paths that write no data
+(e.g. a future agent-configuration regression).
 
 Branch protection (set 2026-12-08, all 7 lanes required, strict): lane
 failure, lane deletion, and lane weakening are all merge-blocking. The
