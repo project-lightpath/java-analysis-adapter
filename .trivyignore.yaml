@@ -5,11 +5,12 @@
 # vulnerable dependency: an entry dated 2020-01-01 does not suppress). An
 # entry WITHOUT expired_at suppresses indefinitely, so make supply-chain-scan
 # enforces expiry presence via an awk line-grammar guard
-# (tools/gates/trivyignore_guard.awk, #190 native-gates; its 43-cell probe
+# (tools/gates/trivyignore_guard.awk, #190 native-gates; its 44-cell probe
 # matrix is tools/gates/test_trivyignore_guard.sh). CANONICAL FORM the guard
 # accepts: one `vulnerabilities:` header; entries as `- id:` siblings;
 # keys id/expired_at/statement/paths/purls at the entry key indent; values
-# unquoted (a leading quote fails) and non-empty, with a space after the
+# unquoted (a leading quote fails) and non-empty (except paths:/purls:,
+# which may be empty on the key line), with a space after the
 # colon; expired_at an unquoted yyyy-mm-dd date; multi-line text as block
 # scalars `|`/`|-`/`|+` only (no folded `>`, no digit indicators), whose
 # content must not begin with a quote character; sequence items strictly

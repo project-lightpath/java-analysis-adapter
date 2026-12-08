@@ -115,7 +115,7 @@ java-lint-report:
 spring-test:
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && "$${MAVEN_BIN}" -B -ntp test -f ../spring-boot-example-application/pom.xml
 
-# Triage-guard matrix runner (#199 RED_02/GREEN_02): the 43-cell probe
+# Triage-guard matrix runner (#199 RED_02/GREEN_02): the 44-cell probe
 # matrix for tools/gates/trivyignore_guard.awk. Manual + EVIDENCE-receipted;
 # wiring it into CI is an owner decision (no lane added unilaterally).
 trivyignore-guard-test:

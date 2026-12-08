@@ -8,6 +8,8 @@
 # cannot attribute (fail-closed). Rule precedence: header, entry-start shape
 # (any indent), entry keys, continuation, catch-all. Bash/awk only — no
 # Python (owner direction). Tested by tools/gates/test_trivyignore_guard.sh.
+# Invoke with LC_ALL=C: the BOM strip and the quote/[^ ] checks are
+# byte-based, and gawk in a UTF-8 locale is character-based without it.
 function fail(msg) {
   printf "triage guard: %s (line %d)\n", msg, NR > "/dev/stderr"
   bad = 1

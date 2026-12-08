@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Matrix runner for the .trivyignore.yaml triage guard (#199 RED_02/GREEN_02).
-# Encodes the probe matrix from docs/plans/PLAN-190-native-gates-round2.md
-# (v7): every cell is a fixture file plus an expected pass/fail. The guard
-# under test is tools/gates/trivyignore_guard.awk. Bash only — no Python
-# (owner direction, #190 native-gates).
+# Triage-guard matrix runner (#199 RED_02/GREEN_02): the 44-cell probe
+# matrix for tools/gates/trivyignore_guard.awk. Encodes the matrix from
+# docs/plans/PLAN-190-native-gates-round2.md (v7 + REVIEW_03 cells). The
+# guard under test is invoked with LC_ALL=C (byte semantics). Bash only —
+# no Python (owner direction, #190 native-gates).
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GUARD="$ROOT/tools/gates/trivyignore_guard.awk"

@@ -135,6 +135,7 @@ GREEN_02 makes it pass. Bash only (no-Python constraint).
 | 12m | `paths: "` opening quote + key-indent decoy `expired_at:` | FAIL |
 | 13 | `expired_at: \|` block scalar | FAIL (value shape) |
 | 14 | `misconfig:` section / second `vulnerabilities:` header (incl. `[]` variant) | FAIL |
+| 14c2 | second `vulnerabilities:` header BEFORE any entry | FAIL |
 | 14b | `vulnerabilities: []` followed by entries | FAIL (terminal) |
 | 15 | entries with NO header | FAIL |
 | 16 | duplicate `expired_at:` keys in one entry | PASS (presence-only; a duplicate key is yaml.v3's hard error at scan time — fail-visible at the scanner, no claim about last-wins) |
