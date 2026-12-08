@@ -36,9 +36,18 @@ final class AdapterScanDiagnostics {
    * fires for the unset input mode too, which reads as SOURCE_TREE: unlike
    * {@code SourceArchiveDescriptorRouting.modeLimitations} (a non-blocking
    * limitation deliberately restricted to the explicit mode), this is a
-   * real silent skip that occurs identically either way. SOURCE_ARCHIVE is
-   * unreachable here: its TEST-scope mismatch is rejected at build time
-   * (issue #42 review F2), and BINARY_ARCHIVE cannot declare source roots.
+   * real silent skip that occurs identically either way.
+   *
+   * <p>SOURCE_ARCHIVE is unreachable here, by construction: the scope is
+   * non-null on every built context ({@code Objects.requireNonNull} in the
+   * {@code AnalysisContextAccessors} constructor), a SOURCE_ARCHIVE run at
+   * TEST scope is rejected at build time (issue #42 review F2), and a
+   * SOURCE_ARCHIVE run at PRODUCTION scope always includes the extracted
+   * PRODUCTION roots, so the empty-set condition cannot hold. BINARY_ARCHIVE
+   * cannot declare source roots at all. (Implementation-review round 1
+   * finding 1 asked whether a null scope reaches this code — it cannot;
+   * the null-scope build failure is pinned in
+   * {@code SourceTreeZeroRootsDiagnosticTest.z9NullScopeCannotBuild}.)
    */
   private static List<SemanticCallFacts.Diagnostic> sourceTreeZeroRootsDiagnostics(
       AnalysisContext context) {

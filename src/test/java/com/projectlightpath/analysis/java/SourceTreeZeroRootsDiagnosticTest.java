@@ -2,6 +2,7 @@ package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -176,9 +177,25 @@ class SourceTreeZeroRootsDiagnosticTest {
         .build();
     assertEquals(AnalysisContext.InputMode.SOURCE_TREE, context.inputMode());
     SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(context);
-    assertTrue(facts.diagnostics().stream()
-            .anyMatch(diagnostic -> diagnostic.code().equals(CODE)),
-        facts.diagnostics().toString());
+    assertEquals(1, facts.diagnostics().size(), facts.diagnostics().toString());
+    assertEquals(CODE, facts.diagnostics().get(0).code());
+  }
+
+  /**
+   * Z9 (implementation-review round 1, finding 1, disposition): a null
+   * analysisScope cannot build — the requireNonNull in the
+   * AnalysisContextAccessors constructor is the first link of the
+   * SOURCE_ARCHIVE-unreachability chain the zero-roots javadoc relies on,
+   * so the "analysisScope null" detail cell is unreachable by construction.
+   * (baseBuilder never sets a scope, so the unset builder is the null case.)
+   */
+  @Test
+  void z9NullScopeCannotBuild() {
+    NullPointerException error = assertThrows(NullPointerException.class,
+        baseBuilder()::build,
+        "a context without an analysis scope must fail to build, never reach the scan");
+    assertEquals("analysis scope", error.getMessage(),
+        "the failure is the scope requireNonNull, not another unset field");
   }
 
   /** Z6: a matching root among the declared set means no diagnostic. */
