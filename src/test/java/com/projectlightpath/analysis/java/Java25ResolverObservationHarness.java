@@ -170,8 +170,7 @@ final class Java25ResolverObservationHarness {
    */
   static void requireDeterministicMessages(JsonNode first, JsonNode second) {
     Map<String, String> firstDigests = messageDigestsById(first);
-    Map<String, String> secondDigests = messageDigestsById(second);
-    List<String> diverged = new ArrayList<>();
+    Map<String, String> secondDigests = messageDigestsById(second);    List<String> diverged = new ArrayList<>();
     for (Map.Entry<String, String> entry : firstDigests.entrySet()) {
       if (!entry.getValue().equals(secondDigests.get(entry.getKey()))) {
         diverged.add(entry.getKey());
@@ -193,7 +192,15 @@ final class Java25ResolverObservationHarness {
   private static Map<String, String> messageDigestsById(JsonNode observation) {
     Map<String, String> digests = new LinkedHashMap<>();
     for (JsonNode cell : observation.get("cells")) {
-      digests.put(cell.get("id").asText(), messageDigest(cell));
+      String id = cell.get("id").asText();
+      if (digests.putIfAbsent(id, messageDigest(cell)) != null) {
+        // Review r2 F2: a duplicate id is a malformed observation —
+        // silently keeping the last digest could pass the guard on a
+        // survivor match.
+        throw new IllegalStateException(
+            "the observation carries a duplicate cell id " + id
+                + "; refusing to treat it as deterministic");
+      }
     }
     return digests;
   }

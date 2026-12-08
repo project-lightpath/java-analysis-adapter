@@ -85,13 +85,20 @@ not by itself implement) these control objectives:
 
 - **Unit (default lane, no JDK 25)** —
   `Java25ResolverObservationMessageDigestTest`: digest stability,
-  message-churn sensitivity, structural-immunity (signal purity),
-  row-order canonicalization, adjacent-message boundary
-  (length-prefix probe), compared-view blindness to message+digest
-  (the #187 contract pinned), report content/order, and the
-  determinism guard (accept equal, refuse + name the diverging cell).
-  These test the business contract on synthetic trees — fast, and they
-  are the coverage for every new branch.
+  message-churn sensitivity, structural-immunity (signal purity,
+  including the r1 F1 swapped-keys reorder probe), row-order
+  canonicalization, adjacent-message boundary (length-prefix probe),
+  compared-view blindness to message+digest (the #187 contract
+  pinned), report content/order, and the determinism guard (accept
+  equal; refuse + name diverging, second-run-only, and duplicate-id
+  cells — bidirectional and malformed-input-hardened per r1 F2/r2 F2).
+  These test the business contract on synthetic trees — fast, and
+  they carry the digest/guard/report logic. Two residual branches are
+  accepted uncovered (test-scope code, outside the adapter-coverage
+  denominator): `sha256Hex`'s `NoSuchAlgorithmException` path
+  (SHA-256 is mandated for every JRE) and the empty-cells paths of
+  report/guard (trivial four-line loops, unreachable from the
+  recording procedure over the 18-cell catalog).
 - **Lane (java25, behavior only)** — one addition to
   `Java25ResolverAccuracyTest`: every observed cell carries a
   `messageDigest` faithful to `messageDigest(cell)` (64-char hex).
@@ -105,15 +112,23 @@ not by itself implement) these control objectives:
 1. RED_192_01 — the default-lane unit tests + the lane test, with a
    behavior-neutral compile stub (`messageDigest` → `"stub"`,
    report → empty, guard → no-op). Failing tests: churn sensitivity,
-   structural immunity (fails against a structural-sensitive stub? no —
-   stub is constant, so structural immunity passes trivially; the
-   failing cells are sensitivity, report, guard, lane faithfulness).
+   adjacent-message boundary, report, determinism guard, lane
+   faithfulness.
 2. GREEN_192_01 — minimal implementation: digest, emit, report, guard,
    Main wiring.
 3. GREEN_192_02 — deliberate re-record under the pinned 25 via the
    Main (adds `messageDigest` to the committed record; comparedView
    comparison unaffected — same-pin, additive-only).
-4. EVIDENCE_192_01 — gates (adapter-test, java-lint under the pinned
+4. RED_192_03 / GREEN_192_03 — adversarial review round 1 folds
+   (message-only canonical order for signal purity; bidirectional
+   message guard; committed-record self-consistency lane test; javadoc
+   and control-framing accuracy). The re-record did NOT need redoing:
+   all 18 committed digests recompute byte-identically under the fixed
+   algorithm (independent Python cross-check, r1 and r2 both
+   reproduced it).
+5. RED_192_04 / GREEN_192_04 — review round 2 fold: duplicate cell
+   ids within one run refuse (malformed-observation hardening).
+6. EVIDENCE_192_01 — gates (adapter-test, java-lint under the pinned
    17, adapter-coverage floor, java25-e2e, validator-test) + receipts;
    RESOLUTION-192.md.
 
