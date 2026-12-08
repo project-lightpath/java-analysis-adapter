@@ -517,25 +517,16 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       String displayedQualifiers = String.join(",", model.displayQualifiers(
           model.mergeQualifiers(injection.qualifiers(), parameter.qualifiers())));
       List<SemanticCallFacts.Evidence> evidence = new ArrayList<>();
-      Map<String, String> siteAttributes = new java.util.LinkedHashMap<>();
-      siteAttributes.put("parameter", parameter.type());
-      siteAttributes.put("parameterIndex", parameterIndex == null ? "" : parameterIndex.toString());
-      siteAttributes.put("injectionKind", injection.kind());
-      siteAttributes.put("qualifiers", displayedQualifiers);
-      // Issue #197 slice 1: the qualifier decline's fail-closed evidence
-      // rides the injection-point attributes under its own keys.
-      siteAttributes.putAll(injection.qualifierAbstention().qualifierAttributes());
-      // CodeRabbit CR-1: the hidden-competitor cap's visibility — the
-      // certainty drop is explainable, not silent.
-      if (request.competitorQualifierDeclined()) {
-        siteAttributes.put("javacCompetitorQualifierDeclined", "true");
-      }
       evidence.add(new SemanticCallFacts.Evidence(
           model.framework == AnalysisContext.Framework.QUARKUS ? "injection_point" : "constructor_injection",
           injection.file().displayPath(),
           List.of(owner + "#" + injection.member() + "(" + parameter.type() + ")"),
           injection.line(),
-          siteAttributes));
+          // PMD-forced extraction (NPathComplexity on injectionFact):
+          // behavior-identical site-attribute construction.
+          injectionSiteAttributes(
+              injection, parameter, parameterIndex, displayedQualifiers,
+              request.competitorQualifierDeclined())));
       if (candidate != null) {
         evidence.add(candidateEvidence(model, scanner, candidate, candidateCount, registryMetadata,
             candidateMetadata, binding));
@@ -565,6 +556,32 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           "not_evidence_of_absence",
           null,
           providerFactId);
+    }
+
+    /**
+     * The injection-point evidence attributes: the four site facts, the
+     * qualifier decline's fail-closed evidence under its own keys
+     * (issue #197 slice 1), and the hidden-competitor cap's visibility
+     * (CodeRabbit CR-1 — the certainty drop is explainable, not
+     * silent). Extracted from {@code injectionFact} for
+     * NPathComplexity; behavior-identical.
+     */
+    private static Map<String, String> injectionSiteAttributes(
+        SourceMetadataScannerState.InjectionPoint injection,
+        SourceMetadataScannerState.Parameter parameter,
+        Integer parameterIndex,
+        String displayedQualifiers,
+        boolean competitorQualifierDeclined) {
+      Map<String, String> siteAttributes = new java.util.LinkedHashMap<>();
+      siteAttributes.put("parameter", parameter.type());
+      siteAttributes.put("parameterIndex", parameterIndex == null ? "" : parameterIndex.toString());
+      siteAttributes.put("injectionKind", injection.kind());
+      siteAttributes.put("qualifiers", displayedQualifiers);
+      siteAttributes.putAll(injection.qualifierAbstention().qualifierAttributes());
+      if (competitorQualifierDeclined) {
+        siteAttributes.put("javacCompetitorQualifierDeclined", "true");
+      }
+      return siteAttributes;
     }
 
     private static SemanticCallFacts.Evidence candidateEvidence(
