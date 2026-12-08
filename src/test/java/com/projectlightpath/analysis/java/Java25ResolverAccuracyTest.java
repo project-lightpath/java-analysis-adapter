@@ -102,7 +102,7 @@ class Java25ResolverAccuracyTest {
       assertFalse(type.get("duplicateBinaryName").asBoolean(), id);
       assertFalse(type.get("errorType").asBoolean(), id);
       assertTrue(hasMember(type, "main"), id + " members: " + type.get("members"));
-      assertTrue(cell.get("diagnostics").size() == 0,
+      assertEquals(0, cell.get("diagnostics").size(),
           id + " must carry no diagnostics: " + cell.get("diagnostics"));
     }
     assertTrue(hasType(cell("ic3"), "Nested.Helper", "MEMBER"),
@@ -199,11 +199,28 @@ class Java25ResolverAccuracyTest {
 
   private static synchronized JsonNode observed() throws IOException {
     if (memo == null) {
-      memo = Java25ResolverObservationHarness.observe(
-          Path.of(System.getProperty("java.io.tmpdir"),
-              "java25-resolver-observation-work-" + System.nanoTime()));
+      Path work = Files.createTempDirectory("java25-resolver-observation-work-");
+      try {
+        memo = Java25ResolverObservationHarness.observe(work);
+      } finally {
+        // The observation tree is in memory; the scratch sources are
+        // not needed after observe() returns (implementation-review r1
+        // finding 3 — no lingering tmpdir roots).
+        deleteRecursively(work);
+      }
     }
     return memo;
+  }
+
+  private static void deleteRecursively(Path root) throws IOException {
+    if (Files.isDirectory(root)) {
+      try (var paths = Files.list(root)) {
+        for (Path path : paths.toList()) {
+          deleteRecursively(path);
+        }
+      }
+    }
+    Files.deleteIfExists(root);
   }
 
   private static JsonNode cell(String id) throws IOException {
