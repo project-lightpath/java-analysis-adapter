@@ -18,7 +18,13 @@ Issue: #190. Branch: `issue-190-validator-ci`. Plan: `docs/plans/PLAN-190.md`.
    `make validator-test` pin binds to an extracted `run:` command (exact
    match), `run: |` block scalars rejected, job must not be conditional or
    `continue-on-error`, count-policy regex tightened to word-boundary
-   forms. All fail-open shapes probed empirically and verified to FAIL.
+   forms.
+4. **REVIEW_02** — review round 2 hardening: the `if:`-free pin extended
+   to any indentation depth (step-level `if: false` previously failed
+   open); any `run:` whose value begins on a following line is rejected
+   (plain multi-line scalars like `run:\n  make validator-test\n  || true`
+   previously hid their continuation from every pin); count-policy regex
+   made case-insensitive; PLAN-190 step 3 wording corrected.
 
 ## Evidence receipts (gates, 2026-12-08)
 
@@ -41,6 +47,16 @@ Issue: #190. Branch: `issue-190-validator-ci`. Plan: `docs/plans/PLAN-190.md`.
 | 2 | count-policy blind to `run: \|` block scalars (minor) | Fixed in REVIEW_01 — block scalars rejected outright |
 | 3 | job can be made conditional / continue-on-error silently (minor) | Fixed in REVIEW_01 — both shapes pinned absent |
 | 4 | count regex false positive on `2>&1` (nit) | Fixed in REVIEW_01 — word-boundary regex; command pin exact-match fails closed |
+
+## Adversarial review disposition (round 2)
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | step-level `if:` escapes the 4-space-anchored conditional pin (major) | Fixed in REVIEW_02 — `^\s+if:` at any depth; probed, fails closed |
+| 2 | plain multi-line run scalar hides `|| true` continuation (major) | Fixed in REVIEW_02 — any `run:` ending a line is rejected; probed, fails closed |
+| 3 | RESOLUTION-190/REVIEW_01 overstated probe completeness | Fixed here: round-1 and round-2 cells recorded separately; history not rewritten |
+| 4 | count regex case-sensitive (`Expected Tests: 5` slips through) (nit) | Fixed in REVIEW_02 — re.IGNORECASE |
+| 5 | PLAN-190 step 3 garbled wording (nit) | Fixed in REVIEW_02 |
 | 5 | PRE-EXISTING: `persist-credentials: false` missing on adapter-tests / service-loader-e2e / java-lint checkouts | Out of scope for #190 — recorded as a follow-up candidate for the owner (separate hygiene commit/issue) |
 | 6 | PRE-EXISTING: action version drift in java25-e2e (setup-java@v4, upload-artifact@v4) | Out of scope for #190 — follow-up candidate |
 | 7 | EVIDENCE_01 outstanding | This document |

@@ -31,11 +31,9 @@ textual-anchor style, `test_validators.py:1674+`):
 2. GREEN_01: add the `validator-tests` job to `.github/workflows/ci.yml`
    (checkout with `persist-credentials: false`, `run: make validator-test`,
    short timeout). Minimal change to make RED green.
-3. EVIDENCE_01: run `make validator-test` (full suite) and
-   `make validator-test` only (no JDK-dependent gates involved); record
-   receipts in `docs/resolutions/RESOLUTION-190.md`. `make java-lint` and
-   `make adapter-test` are not touched by this change (no production Java
-   code), but run validator-test as the gate per its lane.
+3. EVIDENCE_01: run `make validator-test` (full suite) and confirm the CI
+   job's runtime shape (stdlib only, no JDK); record receipts in
+   `docs/resolutions/RESOLUTION-190.md`.
 4. Required check: recommend the owner mark `validator-tests` required on
    GitHub (branch-protection setting — outside repo contents; recorded in
    the resolution doc, not automatable in-tree).

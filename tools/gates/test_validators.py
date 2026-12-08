@@ -1827,9 +1827,14 @@ class ValidatorLaneWiringTest(unittest.TestCase):
         self.assertIn("runs-on:", block)
         self.assertIn("timeout-minutes:", block)
         self.assertIn("persist-credentials: false", block)
-        # Block scalars hide command text from the run: extraction below
-        # (a `run: |` script would be invisible to every pin that follows),
-        # so the job must use single-line run steps only.
+        # Block scalars and plain multi-line scalars hide command text from
+        # the run: extraction below (a `run: |` script or a folded plain
+        # scalar like `run:\n  make validator-test\n  || true` would make
+        # continuation lines invisible to every pin that follows), so every
+        # run step must carry its value on the same line (review rounds 1-2).
+        self.assertIsNone(
+            re.search(r"run:\s*$", block, re.MULTILINE),
+            "run steps must carry their value on the same line")
         self.assertNotIn(
             "run: |", block,
             "the validator-tests job must use single-line run steps")
@@ -1843,22 +1848,25 @@ class ValidatorLaneWiringTest(unittest.TestCase):
             "command, not merely mention it in a comment")
         # Incomplete runs must be visible (AGENTS.md): the job must not be
         # made conditional or non-blocking while the wiring stays "green"
-        # (review round 1, finding 3).
+        # (review round 1 finding 3; round 2 finding 1 extended the pin to
+        # step-level if: at any indentation depth).
         self.assertNotIn(
             "continue-on-error", block,
             "the validator-tests job must fail the CI run on failure")
         self.assertIsNone(
-            re.search(r"^    if:", block, re.MULTILINE),
-            "the validator-tests job must not be conditional")
+            re.search(r"^\s+if:", block, re.MULTILINE),
+            "the validator-tests job and its steps must not be conditional")
         # Never a count-based gate (owner policy 2026-12-08): no step of the
         # job may pin or compare an expected number of tests. Word-boundary
         # forms only, so benign redirection like `2>&1` does not trip the
-        # pin (review round 1, finding 4); comment captures are skipped.
+        # pin (review round 1, finding 4); comment captures are skipped;
+        # case-insensitive so `Expected Tests: 5` cannot slip through
+        # (review round 2, finding 4).
         for command in commands:
             if command.lstrip().startswith("#"):
                 continue
             self.assertNotRegex(
-                command, re.compile(r"\bexpected[\w -]{0,12}tests?\b"),
+                command, re.compile(r"\bexpected[\w -]{0,12}tests?\b", re.IGNORECASE),
                 "test counts are not a quality measure")
 
 
