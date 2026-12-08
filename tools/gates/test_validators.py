@@ -1824,17 +1824,41 @@ class ValidatorLaneWiringTest(unittest.TestCase):
         self.assertIsNotNone(
             job, "ci.yml must define the validator-tests job (#190)")
         block = job.group(0)
-        self.assertIn(
-            "make validator-test", block,
-            "the validator-tests job must run make validator-test")
         self.assertIn("runs-on:", block)
         self.assertIn("timeout-minutes:", block)
         self.assertIn("persist-credentials: false", block)
+        # Block scalars hide command text from the run: extraction below
+        # (a `run: |` script would be invisible to every pin that follows),
+        # so the job must use single-line run steps only.
+        self.assertNotIn(
+            "run: |", block,
+            "the validator-tests job must use single-line run steps")
+        commands = re.findall(r"run:\s*(.+)", block)
+        # The pin must bind to an actual command, not to a comment anywhere
+        # in the block (review round 1, finding 1: assertIn over the whole
+        # block was satisfiable by `# make validator-test`).
+        self.assertTrue(
+            any(command.strip() == "make validator-test" for command in commands),
+            "the validator-tests job must run make validator-test as a step "
+            "command, not merely mention it in a comment")
+        # Incomplete runs must be visible (AGENTS.md): the job must not be
+        # made conditional or non-blocking while the wiring stays "green"
+        # (review round 1, finding 3).
+        self.assertNotIn(
+            "continue-on-error", block,
+            "the validator-tests job must fail the CI run on failure")
+        self.assertIsNone(
+            re.search(r"^    if:", block, re.MULTILINE),
+            "the validator-tests job must not be conditional")
         # Never a count-based gate (owner policy 2026-12-08): no step of the
-        # job may pin or compare an expected number of tests.
-        for command in re.findall(r"run:\s*(.+)", block):
+        # job may pin or compare an expected number of tests. Word-boundary
+        # forms only, so benign redirection like `2>&1` does not trip the
+        # pin (review round 1, finding 4); comment captures are skipped.
+        for command in commands:
+            if command.lstrip().startswith("#"):
+                continue
             self.assertNotRegex(
-                command, re.compile(r"expected.{0,12}tests?|tests?.{0,12}\d+"),
+                command, re.compile(r"\bexpected[\w -]{0,12}tests?\b"),
                 "test counts are not a quality measure")
 
 
