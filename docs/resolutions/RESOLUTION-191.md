@@ -41,8 +41,12 @@ PLAN-REWORK → all findings folded).
    bean-producer identities name the TRUE owner — `BeanCandidate`
    carries `ownerType`; the producer `candidateId`, `target()`, the
    SpringFacts/Identity caller derivations, and the SootUp repository
-   type match use it. Normal files: `factOwner == file.typeName()`,
-   byte-identical (plan review r1 finding 1, j29i).
+   type match use it. `BoundedFrameworkModelRouteFacts:55` (route
+   callee) switched as well — protected-but-unreachable for implicit
+   files today (the `classAnnotationBlock` gap below), so no cell can
+   pin it; verified by inspection (implementation review r1 finding 1).
+   Normal files: `factOwner == file.typeName()`, byte-identical
+   (plan review r1 finding 1, j29i).
 6. **Newly emitting (correct, documented)**: the launch-protocol arm
    and `JavacFrameworkMemberLookup` mirrors resolve compact member
    owners through the same-file index filter — `MemberLaunch$Helper#
@@ -62,6 +66,17 @@ PLAN-REWORK → all findings folded).
   `ids: [Nested#produce()]`).
 - GREEN_191_01 (c16ac084): the fix; 13/13 default-lane cells green,
   java25 e2e green.
+- Implementation review r1 (session ses_da95c75d2ffe2VeS78sTE9u20D,
+  verdict REWORK — docs-and-perimeter): finding 1 folded (the promised
+  route `factOwner` switch applied to `BoundedFrameworkModelRouteFacts`
+  and the plan corrected — no j29i2 cell, the seam is unreachable for
+  compact files); finding 2 enumerated (enum-constant-body binary
+  spelling); finding 3 folded as added pins — j29l (normal-file
+  local-class classic main positive control), j29m (lambda × local
+  pairwise cell), and the anonymous-guard pin in
+  ScannerExtractionCacheTest (deletion fails it); finding 4's
+  normal-file twin path enumerated; findings 5/6 folded into the
+  residual wording.
 - j29k re-scoped in GREEN: the reflection-target surface stays
   UNPROVEN on the colliding simple name (clamped default-lane index
   reads the compact member as a top-level duplicate →
@@ -109,10 +124,42 @@ PLAN-REWORK → all findings folded).
   empty `classAnnotationBlock` (typeDeclarationStart == 0): a member
   type's class-level `@RestController`/`@Path` is invisible to
   `classIsRouteable` and the component gate — safe-direction
-  abstention, never a wrong-owner fact. The `factOwner` switch keeps
-  the spelling correct should that gap close.
+  abstention, never a wrong-owner fact. The route callee's
+  `factOwner` switch is therefore not cell-pinnable until that gap
+  closes; `FrameworkBeanScanning.addTypeCandidate` stays on
+  `file.typeName()` deliberately (the type candidate's owner IS the
+  file-primary type when the gate opens).
+- **factOwner asymmetry (enumerated)**: a producer inside a NESTED
+  type of a NORMAL file keeps the file-primary spelling
+  (`Outer#produce` for a producer in `Outer$Inner`) — pre-#191
+  behavior, deliberately unchanged to avoid normal-file identity
+  churn in fact dedup and metadata matching.
+- **Enum-constant bodies (enumerated, pre-existing for normal files
+  too)**: a named class inside an enum-constant body
+  (`enum E { A { class Inner {} } }`) renders `Nested$E$1Inner`;
+  javac compiles `Nested$E$1$Inner` (probe-verified, implementation
+  review r1 finding 2). Enum-constant bodies are neither
+  anonymous-masked (`anonymousTypes` matches only `new` expressions)
+  nor counted as an extra `$1` nesting level. Out of #191 scope (the
+  old flat fold was equally wrong); a follow-up candidate.
+- **Anonymous-body locals in NORMAL files (enumerated,
+  pre-existing)**: a local class inside `new Runnable(){ class L {} }`
+  in a normal file has a textual enclosing type, so it CLASSIFIES as
+  local and `localTypeCandidates` maps it to `"unknown"`
+  (implementation review r1 finding 4's twin path); downstream
+  abstains (`findTypeReference("unknown")` is null), but the
+  implicit-file guard's rationale applies equally — a follow-up
+  candidate.
 - Local classes inside ANONYMOUS bodies in implicit files stay
-  unresolvable (the finding-4 guard preserves pre-fix abstention).
+  unresolvable (the finding-4 guard preserves pre-fix abstention;
+  pinned non-vacuously — deletion fails
+  `ScannerExtractionCacheTest.implicitFileLocalClassificationExcludesAnonymousBodies`).
+- The site-scope question is not index-only: the index's simple-name
+  class lookup AND the textual fallback ladder are both name-keyed
+  rather than site-scope-aware, so a colliding simple name can resolve
+  a sibling over an in-scope member on either arm when the other
+  declines (pre-fix behavior, no regression; the clamped-lane
+  duplicate_target abstention keeps the collision unproven, j29k).
 
 ## Control objectives
 

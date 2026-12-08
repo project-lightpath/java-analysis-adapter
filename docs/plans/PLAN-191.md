@@ -156,14 +156,22 @@ class. Fix, uniform and implicit-gated (normal files byte-identical):
   `BoundedFrameworkModelIdentity:224,231,243,251`,
   `SootUpRepositoryDeclaredInvokes:33`.
 - `BoundedFrameworkModelRouteFacts:55` (route callee) switches to
-  `factOwner`.
+  `factOwner`. NOT cell-pinnable today: compact files produce no route
+  candidates at all (the `classAnnotationBlock` visibility gap below),
+  so the switch is protected-but-unreachable for implicit files —
+  recorded as such, verified by inspection, not by a test (review r1
+  finding 1 folded: the switch is now real, and the plan no longer
+  promises a j29i2 cell).
 - Route scanning in compact files has a SEPARATE, safe-direction
   visibility gap enumerated as a residual: `classAnnotationBlock()` is
   the prefix before `typeDeclarationStart` (0 for compact files), so a
   member type's class-level `@RestController`/`@Path` is invisible to
   `classIsRouteable` and route candidates from compact member types
-  DECLINE (abstention, never a wrong-owner fact). The `factOwner`
-  switch keeps the spelling correct should that gap close.
+  DECLINE (abstention, never a wrong-owner fact). The same gate makes
+  `FrameworkBeanScanning.addTypeCandidate` (ownerType =
+  `file.typeName()`) unreachable for implicit files — the type
+  candidate's owner IS the file-primary type when that gate ever
+  opens, so it stays on `typeName()` deliberately.
 - Comparison sites keep `typeName()` (file-identity equality):
   `BoundedFrameworkModel:617`, `BoundedFrameworkModelCandidateMetadata:55`.
 - Enumerated residuals of the same family (documented in
@@ -176,8 +184,8 @@ class. Fix, uniform and implicit-gated (normal files byte-identical):
   risk bounded to UNRESOLVED abstentions there.
 
 Pinned by j29i (Spring producer fact caller `Nested$Helper#produce`)
-and j29i2 (route fact callee `Nested$Helper#get`, emitted UNRESOLVED
-without metadata — the spelling is the pinned behavior).
+— the route/generated sites are NOT cell-pinnable today (see §2.5:
+compact files decline the route/component gates).
 
 ### 2.6 What does NOT change (rev r1, corrected)
 

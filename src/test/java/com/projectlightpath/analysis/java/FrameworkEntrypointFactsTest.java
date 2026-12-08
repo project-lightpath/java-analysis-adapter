@@ -2849,6 +2849,61 @@ final class FrameworkEntrypointFactsTest {
             + reflections);
   }
 
+  /**
+   * J29l (implementation review r1 finding 3a): the positive control
+   * for NORMAL-file local-class classic mains — the ordinal join that
+   * j29j exercises as a decline must not suppress the emission when
+   * NO shadow exists: {@code Outer$1L#main} still emits.
+   */
+  @Test
+  void j29lNormalFileLocalClassClassicMainStillEmits() throws IOException {
+    Path root = springRoot("jep512-local-chain-positive/src/main/java");
+    write(root, "Outer.java", """
+        class Outer {
+          void m() {
+            class L {
+              public static void main(String[] args) { }
+            }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertEquals(1, entrypoints(facts, "Outer$1L#main").size(),
+        "a normal-file local-class classic main emits under its ordinal"
+            + " binary name; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J29m (implementation review r1 finding 3c): the lambda × local
+   * pairwise cell — a local class inside a LAMBDA body of an
+   * implicit-class method renders with the same null-enclosing local
+   * discipline ({@code Nested$1L}, probe-verified javac binary).
+   */
+  @Test
+  void j29mLocalClassInsideLambdaBodyUsesLocalDiscipline() throws IOException {
+    Path root = springRoot("jep512-member-owner-local-lambda/src/main/java");
+    write(root, "Nested.java", """
+        void main() {
+          Runnable r = () -> {
+            class L {
+              public static void main(String[] args) { }
+            }
+          };
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$1L#main").size(),
+        "a local class inside a lambda body renders with the local"
+            + " binary discipline; facts: " + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "L#main").isEmpty(),
+        "the flat local spelling must not name a fact owner; facts: "
+            + facts.frameworkFacts());
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------

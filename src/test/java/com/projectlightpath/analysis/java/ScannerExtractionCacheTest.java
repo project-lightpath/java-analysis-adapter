@@ -453,6 +453,73 @@ class ScannerExtractionCacheTest {
         false);
   }
 
+  /**
+   * Issue #191 (implementation review r1 finding 3b): the
+   * anonymous-body guard in the implicit-file local classification —
+   * a local class inside an ANONYMOUS body must NOT classify as local
+   * (letting it flow into the local candidates would resolve the
+   * literal "unknown"); a plain local in an implicit-class method must
+   * classify as local. Deleting the guard fails the first assertion;
+   * breaking the null-enclosing branch entirely fails the second.
+   */
+  @Test
+  void implicitFileLocalClassificationExcludesAnonymousBodies() {
+    SourceFile file = implicitSource("""
+        void main() {
+          Runnable r = new Runnable() {
+            void go() {
+              class Hidden { }
+            }
+          };
+          class Plain { }
+        }
+        """);
+    TypeInfo hidden = typeNamed(file, "Hidden");
+    TypeInfo plain = typeNamed(file, "Plain");
+    assertFalse(SourceMetadataScannerTextLayer13.isLocalType(file, hidden),
+        "a local class inside an anonymous body stays non-local"
+            + " (unresolvable-abstain, never the literal \"unknown\")");
+    assertTrue(SourceMetadataScannerTextLayer13.isLocalType(file, plain),
+        "a plain local in an implicit-class method classifies as local");
+    assertEquals("unknown",
+        SourceMetadataScannerTextLayer16.computeTypeContaining(
+            file, hidden.start()),
+        "an offset inside an anonymous body renders unknown");
+    assertEquals("Synthetic$1Plain",
+        SourceMetadataScannerTextLayer16.computeTypeContaining(
+            file, typeBodyStart(file, plain)),
+        "the plain local renders with the $-ordinal discipline");
+  }
+
+  private static SourceFile implicitSource(String source) {
+    String structural = JavaSourceText.stripComments(source);
+    return new SourceFile(
+        Path.of("implicit-" + Math.abs(source.hashCode()) + "-" + SYNTHETIC.incrementAndGet()
+            + ".java"),
+        "implicit.java",
+        source,
+        structural,
+        "",
+        "Synthetic",
+        "Synthetic",
+        0,
+        false,
+        true);
+  }
+
+  private static TypeInfo typeNamed(SourceFile file, String name) {
+    return SourceMetadataScannerTextLayer08.extractTypeDeclarations(
+            JavaSourceText.maskStringLiterals(file.structuralSource())).stream()
+        .filter(type -> type.name().equals(name))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("missing type: " + name));
+  }
+
+  private static int typeBodyStart(SourceFile file, TypeInfo type) {
+    String source = JavaSourceText.maskStringLiterals(file.structuralSource());
+    return source.indexOf('{', type.start()) + 1;
+  }
+
   private static final java.util.concurrent.atomic.AtomicInteger SYNTHETIC =
       new java.util.concurrent.atomic.AtomicInteger();
 
