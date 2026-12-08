@@ -194,8 +194,9 @@ class. Fix, uniform and implicit-gated (normal files byte-identical):
   if the component gate ever opens for implicit files.
 
 Pinned by j29i (Spring producer fact caller `Nested$Helper#produce`)
-— the route/generated sites are NOT cell-pinnable today (see §2.5:
-compact files decline the route/component gates).
+and j29n (Quarkus generated-source callee, RED-first) — the route
+site is NOT cell-pinnable today (see §2.5: compact files decline the
+route/component gates).
 
 ### 2.6 What does NOT change (rev r1, corrected)
 

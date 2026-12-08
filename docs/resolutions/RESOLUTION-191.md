@@ -95,6 +95,15 @@ PLAN-REWORK → all findings folded).
   enumerated as consistent-by-construction); finding 3 folded (the
   Quarkus constructor-injection seam on compact member classes
   enumerated — safe-direction absence, annotation-only gate).
+- Implementation review r4 (session ses_da9187b9bffec6TNuGcK5Zc1mP,
+  verdict REWORK — two one-line doc corrections, no code defect;
+  rounds 1-3 folds verified against the code): the PLAN §2.5
+  trailing sentence's stale "generated" removed (j29n pins that
+  site), and the constructor-injection residual's "never extracted"
+  corrected with the j29c self-named-shape exception (the member
+  constructor IS extracted through the implicit-class anchor when the
+  member is named like the implicit class, and is correctly owned via
+  the typeContaining site owner).
 - j29k re-scoped in GREEN: the reflection-target surface stays
   UNPROVEN on the colliding simple name (clamped default-lane index
   reads the compact member as a top-level duplicate →
@@ -176,12 +185,17 @@ PLAN-REWORK → all findings folded).
   constructor regex on `file.simpleTypeName()` — the IMPLICIT class
   name for a compact file, which has no constructors — so an
   `@Inject` constructor on a member class (`class Helper { @Inject
-  Helper(Dep d) {} }`) is never extracted. The Quarkus selection gate
-  is annotation-only (NOT the component/`classAnnotationBlock` gap
-  above), so this seam is not covered by that wording; the direction
-  is safe (the fact is absent, not wrong-owner; the site owner is
-  already `typeContaining`-derived). A follow-up candidate
-  (implementation review r3 finding 3).
+  Helper(Dep d) {} }`) is not extracted through the member's own
+  anchor. EXCEPTION (the j29c self-named shape): when the member
+  class is named exactly like the implicit class, the regex DOES
+  match the member's constructor through the implicit-class anchor —
+  extracted, and attributed through the `typeContaining`-derived site
+  owner (`Nested$Nested`), so still not wrong-owner. The Quarkus
+  selection gate is annotation-only (NOT the
+  component/`classAnnotationBlock` gap above), so this seam is not
+  covered by that wording; the direction is safe either way (absent,
+  or correctly owned). A follow-up candidate (implementation review
+  r3 finding 3, wording corrected r4).
 - **Fragment-target map keying (enumerated, consistent by
   construction)**: `RepositoryFragment.repositoryType` is the
   interface's TYPE identity (`file.typeName()`), while the consumer
