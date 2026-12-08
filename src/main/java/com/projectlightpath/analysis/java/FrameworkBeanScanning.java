@@ -76,6 +76,7 @@ final class FrameworkBeanScanning {
           null,
           null,
           JavacAbstentionEvidence.NONE,
+          JavacAbstentionEvidence.NONE,
           JavacAbstentionEvidence.NONE));
     }
 
@@ -199,7 +200,8 @@ final class FrameworkBeanScanning {
           method.returnType(),
           method.parameters(),
           producerTypeAbstention,
-          mirrorAbstention);
+          mirrorAbstention,
+          JavacAbstentionEvidence.NONE);
     }
 
     /** One producer-method site and its class- and method-level mirrors. */

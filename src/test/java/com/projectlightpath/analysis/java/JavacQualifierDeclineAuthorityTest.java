@@ -1,0 +1,331 @@
+package com.projectlightpath.analysis.java;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.api.parallel.Isolated;
+
+/**
+ * Issue #197 slice 1: the qualifier seam's correlation DECLINE is
+ * authoritative. When {@link JavacFrameworkQualifierFamilies} declines a
+ * site (an ASCII-named index mirror no textual occurrence can denote),
+ * the callers must not erase the decline with a textual re-guess — the
+ * site fails closed with {@code qualifier_mirror_unattributed} abstention
+ * evidence, and the certainty ladder caps at UNRESOLVED (an empty
+ * requested-qualifier list alone would RELAX Spring matching).
+ *
+ * <p>The decline trigger is a JLS 3.3 unicode-escape-spelled annotation
+ * name: javac decodes the escape and mirrors {@code Foo}; the textual
+ * capture stops at the backslash and reads {@code Fo}, so the pairing
+ * rules cannot denote the mirror. The pre-flip behavior re-guessed
+ * textually from the same blind capture and emitted the WRONG canonical
+ * family {@code Fo} — the frozen record's wrong-canonical-value defect
+ * class (AN cells, {@code $}/non-ASCII name family). The reachable sites
+ * (probe-measured, PLAN-197 §10): the bean class-level block and the
+ * constructor-parameter site with a BARE escape-spelled annotation
+ * (argument parentheses would truncate the unparen-aware parameter
+ * slice); the field and method discovery layers are escape-blind, so
+ * their call-site flips are protective-only. The flag-off arm keeps the
+ * textual answer, so the opt-out golden (#66) stays non-vacuous.
+ *
+ * <p>Same-thread and {@link Isolated isolated}: the class writes the
+ * {@code flpath.java.symbolindex} flag, which production scan code reads.
+ */
+@Isolated
+@Execution(ExecutionMode.SAME_THREAD)
+class JavacQualifierDeclineAuthorityTest {
+  /** Opt-out flag: defaults ON since #66; "false" pins the textual path. */
+  private static final String FLAG = "flpath.java.symbolindex";
+
+  @TempDir Path temp;
+
+  @AfterEach
+  void clearFlag() {
+    System.clearProperty(FLAG);
+  }
+
+  // ------------------------------------------------------------------
+  // Requested side: constructor-parameter site (the reachable injection
+  // site; the decline aggregates onto the enclosing point, review
+  // round 1 finding 1).
+  // ------------------------------------------------------------------
+
+  @Test
+  void parameterSiteDeclineIsFailClosedWithAbstentionEvidence()
+      throws IOException {
+    AnalysisContext context = springContext("escape-param", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        // The escape spelling is DOUBLED (\\u006f) so the fixture file
+        // receives the raw backslash-u sequence; javac decodes it, the
+        // textual capture does not. BARE annotation: argument
+        // parentheses would truncate the unparen-aware parameter slice
+        // and lose the site (PLAN-197 §10 probe 2).
+        "demo/EscapedParam.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class EscapedParam {
+              @Autowired public EscapedParam(@Fo\\u006f Greeter greeter) { }
+            }
+            """,
+        "demo/Foo.java", """
+            package demo;
+            public @interface Foo { String value() default ""; }
+            """));
+    System.setProperty(FLAG, "true");
+    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    SourceMetadataScannerState.InjectionPoint on = scanner
+        .injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(point -> point.ownerType().equals("demo.EscapedParam"))
+        .findFirst().orElseThrow();
+    // The decline is authoritative: no textual re-guess, so the wrong
+    // truncated family "Fo" never enters the production answer.
+    assertFalse(on.parameters().get(0).qualifiers().contains("Fo"),
+        "the parameter-site decline must not be re-guessed textually: "
+            + on.parameters());
+    assertTrue(on.qualifierAbstention().present(),
+        "the parameter-site decline carries evidence on the point: " + on);
+    assertEquals("qualifier_mirror_unattributed",
+        on.qualifierAbstention().code());
+    assertEquals("demo.EscapedParam#<init>(1)",
+        on.qualifierAbstention().member());
+    // End to end: the fact is UNRESOLVED with the abstention attribute —
+    // never a wrong DEFINITE built on the blind textual family (an empty
+    // requested set alone would relax Spring matching).
+    SemanticCallFacts.Fact fact = injectionFact(context, "demo.EscapedParam");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(),
+        fact.toString());
+    assertEquals("qualifier_mirror_unattributed",
+        attribute(fact, "javacQualifierAbstention"), fact.evidence().toString());
+    assertEquals("demo.EscapedParam#<init>(1)",
+        attribute(fact, "javacQualifierAbstentionMember"),
+        fact.evidence().toString());
+  }
+
+  @Test
+  void parameterSiteDeclineFlagOffKeepsTheTextualGolden() throws IOException {
+    AnalysisContext context = springContext("escape-param-off", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/EscapedParamOff.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class EscapedParamOff {
+              @Autowired public EscapedParamOff(@Fo\\u006f Greeter greeter) { }
+            }
+            """,
+        "demo/Foo.java", """
+            package demo;
+            public @interface Foo { String value() default ""; }
+            """));
+    System.setProperty(FLAG, "false"); // opt-out golden (#66)
+    SourceMetadataScannerState.InjectionPoint off = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT)
+        .stream()
+        .filter(point -> point.ownerType().equals("demo.EscapedParamOff"))
+        .findFirst().orElseThrow();
+    // Flag-off: the textual path answers from the truncated capture —
+    // the (wrong) family "Fo" survives as the documented golden; no
+    // javac abstention is constructed with the flag off.
+    assertTrue(off.parameters().get(0).qualifiers().contains("Fo"),
+        "the flag-off golden keeps the textual family: "
+            + off.parameters());
+    assertFalse(off.qualifierAbstention().present(),
+        "flag-off constructs no abstention evidence: " + off);
+  }
+
+  // ------------------------------------------------------------------
+  // Candidate side: bean class-level site
+  // ------------------------------------------------------------------
+
+  @Test
+  void beanSiteDeclineIsFailClosedWithAbstentionEvidence() throws IOException {
+    AnalysisContext context = springContext("escape-bean", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "demo/EscapedBean.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component @Fo\\u006f("x") public class EscapedBean { }
+            """,
+        "demo/Foo.java", """
+            package demo;
+            public @interface Foo { String value() default ""; }
+            """));
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate on = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(bean -> bean.candidateId().equals("demo.EscapedBean"))
+        .findFirst().orElseThrow();
+    assertFalse(on.qualifiers().contains("Fo"),
+        "the bean-side decline must not be re-guessed textually: "
+            + on.qualifiers());
+    assertTrue(on.qualifierAbstention().present(),
+        "the bean-side decline carries evidence: " + on);
+    assertEquals("qualifier_mirror_unattributed",
+        on.qualifierAbstention().code());
+    assertEquals("qualifier_mirror_unattributed",
+        attribute(beanFact(context, "demo.EscapedBean").orElseThrow(),
+            "javacQualifierAbstention"),
+        "the candidate evidence carries the decline under its own key");
+  }
+
+  @Test
+  void beanSiteDeclineFlagOffKeepsTheTextualGolden() throws IOException {
+    AnalysisContext context = springContext("escape-bean-off", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "demo/EscapedBeanOff.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component @Fo\\u006f("x") public class EscapedBeanOff { }
+            """,
+        "demo/Foo.java", """
+            package demo;
+            public @interface Foo { String value() default ""; }
+            """));
+    System.setProperty(FLAG, "false"); // opt-out golden (#66)
+    SourceMetadataScannerState.BeanCandidate off = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(bean -> bean.candidateId().equals("demo.EscapedBeanOff"))
+        .findFirst().orElseThrow();
+    assertTrue(off.qualifiers().contains("Fo"),
+        "the flag-off golden keeps the textual family: " + off.qualifiers());
+    assertFalse(off.qualifierAbstention().present(),
+        "flag-off constructs no abstention evidence: " + off);
+  }
+
+  // ------------------------------------------------------------------
+  // No-decline control: the flip changes nothing where javac does not
+  // decline (byte-identical authority answers).
+  // ------------------------------------------------------------------
+
+  @Test
+  void plainQualifierSiteIsUnchangedFlagOn() throws IOException {
+    AnalysisContext context = springContext("plain-control", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "org/springframework/beans/factory/annotation/Qualifier.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Qualifier { String value() default \"\"; }",
+        "demo/Plain.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            import org.springframework.beans.factory.annotation.Qualifier;
+            @Component public class Plain {
+              @Autowired public Plain(@Qualifier("c") String value) { }
+            }
+            """));
+    System.setProperty(FLAG, "true");
+    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    SourceMetadataScannerState.InjectionPoint on = scanner
+        .injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(point -> point.ownerType().equals("demo.Plain"))
+        .findFirst().orElseThrow();
+    assertEquals(List.of("Qualifier:c"), on.parameters().get(0).qualifiers(),
+        "the no-decline control is unchanged: " + on.parameters());
+    assertFalse(on.qualifierAbstention().present(),
+        "no decline, no evidence: " + on);
+    assertNull(attribute(injectionFact(context, "demo.Plain"),
+        "javacQualifierAbstention"));
+  }
+
+  // ------------------------------------------------------------------
+  // Helpers
+  // ------------------------------------------------------------------
+
+  private SemanticCallFacts.Fact injectionFact(
+      AnalysisContext context, String owner) {
+    List<SemanticCallFacts.Fact> matches = facts(context, owner,
+        "dependency_injection");
+    assertFalse(matches.isEmpty(), "no injection fact for " + owner);
+    return matches.get(0);
+  }
+
+  private java.util.Optional<SemanticCallFacts.Fact> beanFact(
+      AnalysisContext context, String candidateId) {
+    return new JavaAnalysisAdapter().analyze(context).frameworkFacts()
+        .stream()
+        .filter(item -> item.callee().contains(candidateId))
+        .findFirst();
+  }
+
+  private List<SemanticCallFacts.Fact> facts(
+      AnalysisContext context, String owner, String relationship) {
+    return new JavaAnalysisAdapter().analyze(context).frameworkFacts()
+        .stream()
+        .filter(item -> item.relationshipType().equals(relationship))
+        .filter(item -> item.caller().contains(owner)
+            || item.callee().contains(owner))
+        .toList();
+  }
+
+  private static String attribute(SemanticCallFacts.Fact fact, String key) {
+    if (fact == null) {
+      return null;
+    }
+    return fact.evidence().stream()
+        .filter(item -> item.attributes().containsKey(key))
+        .map(item -> item.attributes().get(key))
+        .findFirst().orElse(null);
+  }
+
+  private AnalysisContext springContext(String id, Map<String, String> files)
+      throws IOException {
+    Path root = temp.resolve(id);
+    Path sourceRoot = root.resolve("src/main/java");
+    for (Map.Entry<String, String> entry : files.entrySet()) {
+      Path file = sourceRoot.resolve(entry.getKey());
+      Files.createDirectories(file.getParent());
+      Files.writeString(file, entry.getValue());
+    }
+    return AnalysisContext.builder()
+        .id(id)
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("3.4.0")
+        .fixtureId("javac-qualifier-decline-authority-test")
+        .javaRelease(17)
+        .repositoryRoot(root)
+        .applicationClasses(Files.createDirectories(root.resolve("classes")))
+        .selectedProfile("test")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+}

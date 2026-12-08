@@ -88,7 +88,8 @@ final class FrameworkInjectionScanning {
                           .orElse(List.of())
                       : List.of(),
                   false)
-                  .orElseGet(() -> scanner.qualifierNames(constructorInfo.annotations()))));
+                  .orElseGet(() -> scanner.qualifierNames(constructorInfo.annotations())),
+              JavacAbstentionEvidence.NONE));
         }
       }
       return result;
@@ -129,7 +130,8 @@ final class FrameworkInjectionScanning {
             owner,
             matcher.group(3),
             "field",
-            qualifiers));
+            qualifiers,
+            JavacAbstentionEvidence.NONE));
       }
       return result;
     }
@@ -169,7 +171,8 @@ final class FrameworkInjectionScanning {
                    method.name(), framework == AnalysisContext.Framework.QUARKUS, true)
                    .orElseGet(() -> scanner.injectionQualifiers(
                        method.annotationBlock(), method.name(),
-                       framework == AnalysisContext.Framework.QUARKUS, true))));
+                       framework == AnalysisContext.Framework.QUARKUS, true)),
+                JavacAbstentionEvidence.NONE));
         }
       }
       return result;
