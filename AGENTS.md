@@ -79,7 +79,9 @@ green in isolation do not prove their composition.
   REMOVED entirely at the owner's direction: the intent of the former
   count gate was minimum code coverage, not test count, and the
   `adapter-coverage` lane (85% line floor) is the only regression gate
-  for test adequacy. `make adapter-test` is now just the surefire run —
+  for test adequacy (for the adapter suite — the #164 java25-e2e lane's
+  exact-count guard via check_surefire_lane.py is a separate,
+  deliberately-kept mechanism). `make adapter-test` is now just the surefire run —
   zero failures is the pass condition; there is no post-suite count
   check and no printed total (the per-lane "Tests run" lines Maven
   prints remain in the log). The former
