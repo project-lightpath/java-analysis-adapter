@@ -1,4 +1,4 @@
-.PHONY: package adapter-test adapter-package java-lint java-lint-report java-lint-test manual-analysis spring-test e2e-test adapter-coverage supply-chain-sbom supply-chain-scan license-inventory license-inventory-write license-inventory-boms java25-e2e
+.PHONY: package adapter-test adapter-package java-lint java-lint-report java-lint-test manual-analysis spring-test e2e-test adapter-coverage supply-chain-sbom supply-chain-scan trivyignore-guard-test license-inventory license-inventory-write license-inventory-boms java25-e2e
 
 # JUnit runs the tests; this target only sizes the pool and heap from the host.
 # The default lane is lightweight: SootUp scene tests are tagged 'sootup' and
@@ -115,6 +115,12 @@ java-lint-report:
 spring-test:
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && "$${MAVEN_BIN}" -B -ntp test -f ../spring-boot-example-application/pom.xml
 
+# Triage-guard matrix runner (#199 RED_02/GREEN_02): the 43-cell probe
+# matrix for tools/gates/trivyignore_guard.awk. Manual + EVIDENCE-receipted;
+# wiring it into CI is an owner decision (no lane added unilaterally).
+trivyignore-guard-test:
+	bash tools/gates/test_trivyignore_guard.sh
+
 supply-chain-sbom:
 	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
 	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
@@ -132,10 +138,10 @@ supply-chain-scan:
 	TRIVY_BIN="$${TRIVY_BIN:-trivy}" && \
 	command -v "$$TRIVY_BIN" >/dev/null 2>&1 || { \
 	  echo 'supply-chain-scan: trivy is not installed (or TRIVY_BIN is wrong); the scan is CI-authoritative — install trivy or set TRIVY_BIN to reproduce locally' >&2; exit 2; } && \
-	ids=$$(grep -cE '^[[:space:]]*-[[:space:]]*id:' .trivyignore.yaml || true); \
-	exps=$$(grep -cE '^[[:space:]]*expired_at:' .trivyignore.yaml || true); \
-	if [ "$$ids" -ne "$$exps" ]; then \
-	  echo "supply-chain-scan: every triage entry must carry expired_at ($$ids entries, $$exps expiries) — Trivy only honors an expiry that is PRESENT; an entry without one suppresses indefinitely (#190 review)" >&2; \
+	awk -f tools/gates/trivyignore_guard.awk .trivyignore.yaml; \
+	TRIAGE_STATUS=$$?; \
+	if [ "$$TRIAGE_STATUS" -ne 0 ]; then \
+	  echo "supply-chain-scan: triage file guard failed (exit $$TRIAGE_STATUS) — every entry must carry an unquoted yyyy-mm-dd expired_at (see .trivyignore.yaml header)" >&2; \
 	  exit 1; \
 	fi; \
 	$(MAKE) supply-chain-sbom; \

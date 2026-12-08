@@ -70,12 +70,25 @@ enforcement, zero repo-owned validation code) shows the policy holds
 without a validator. Residual accepted by the owner: an entry without a
 statement is no longer machine-rejected.
 
+## CodeRabbit round 2 disposition (per-entry expiry guard)
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| (4847641217, unresolved) | the REVIEW_01 count check does not associate an expiry with its entry — an `expired_at:` inside a `statement: \|` block scalar inflates the count (CVE-2026-0002 probe) | Fixed in GREEN_02 — replaced by `tools/gates/trivyignore_guard.awk`: a strict line-grammar allowlist (per-entry expiry pairing, indent-pinned entry starts, leading-quote rejection on every key line and continuation, unquoted yyyy-mm-dd value shape, header rules, catch-all). Plan `docs/plans/PLAN-190-native-gates-round2.md` (v7) converged through 7 adversarial review rounds; matrix runner `tools/gates/test_trivyignore_guard.sh` (43 cells, bash) committed as RED_02 (23 failing against the count check, including the exact CodeRabbit exploit) and green in GREEN_02 (43/43). Lane receipts: the empty triage file passes `make supply-chain-scan` end-to-end; CodeRabbit's exact two-entry exploit fails with "entry without expired_at" |
+
+Plan-review loop receipts (rounds 1–7): inline-flow invisibility (blocker),
+phantom decoy `- id:` entries, quoted-scalar smuggling at key indent
+(critical, closed by non-empty values + leading-quote rejection),
+deferred-quote openings after empty key values, CRLF/BOM normalization,
+near-miss key tokens, `[]`-terminality, pre-entry catch-all, paths/purls
+key-line scoping — all folded into the plan and covered by matrix cells.
+
 ## CodeRabbit review (round 1) disposition
 
 | # | Finding | Disposition |
 |---|---------|-------------|
 | 1 (minor) | plan overstated the weakening guarantee — a lowered floor passes below 85% by design; review is the control | Fixed — plan wording corrected: PR review is the control for config weakening |
-| 2 (major) | Trivy honors `expired_at` only when PRESENT; an entry without it suppresses indefinitely | Fixed — the supply-chain-scan recipe enforces expiry PRESENCE with a bash count (every `id:` entry must carry `expired_at`); probe D: entry without expiry FAILS, probe D2: valid entry passes; `.trivyignore.yaml` header corrected |
+| 2 (major) | Trivy honors `expired_at` only when PRESENT; an entry without it suppresses indefinitely | Fixed in REVIEW_01 (bash count) — round 2 then showed the count was gameable; superseded by the GREEN_02 allowlist guard above |
 | 3 (major) | `MAVEN_ARGS=-DskipTests` bypassed the java25 visibility guard (Surefire returns before evaluating failIfNoTests) | Fixed — the recipe pins `-DskipTests=false -Dmaven.test.skip=false`; probe E: under `MAVEN_ARGS=-DskipTests` the lane still ran 13 tests, exit 0 |
 | 4 (major) | missing `target/jacoco.exec` silently skips report AND check (probe G: bare `check@coverage-floor` exits 0 with no data) | Fixed — the recipe requires a non-empty `target/jacoco.exec` before the report/check chain; probe F: under `MAVEN_ARGS=-DskipTests` the lane runs the full suite (203 tests) and enforces the floor; probe G demonstrates the guard fires on absent data |
 

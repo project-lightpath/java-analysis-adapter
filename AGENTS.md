@@ -118,7 +118,11 @@ green in isolation do not prove their composition.
   `adapter-coverage` job is a merge-blocking required check. The former
   Python gate scripts were REMOVED at the owner's direction (#190,
   2026-12-08): hand-rolled enforcement was replaced by the tools' native
-  features; `tools/gates/` now holds only the license-inventory generator.
+  features; `tools/gates/` now holds the license-inventory generator,
+  the awk triage-guard program (`trivyignore_guard.awk`, invoked by
+  `make supply-chain-scan`), and its bash matrix runner
+  (`test_trivyignore_guard.sh`, `make trivyignore-guard-test`) — a test
+  harness, not a validator replacement.
 - `make supply-chain-scan` (#74) is the supply-chain lane: it generates
   CycloneDX SBOMs for BOTH poms and runs Trivy against the
   with-tests SBOMs, failing on MEDIUM/HIGH/CRITICAL. The scan definition
