@@ -34,6 +34,16 @@ Issue: #190. Branch: `issue-190-validator-ci`. Plan: `docs/plans/PLAN-190.md`.
    duplicate-key-strict YAML loader (GitHub rejects duplicate workflow
    keys that `yaml.safe_load` silently tolerates — the shipped file has
    none, verified strict).
+6. **REVIEW_04 (`60723ecb`)** — review round 4 hardening: dash-inline step
+   keys (`- if:`, `- env:`) accepted by the conditional/env pins; the
+   command extraction anchored to real `run:` step lines (comments and
+   `name: run:...` labels previously satisfied the pin).
+7. **REVIEW_05** — review round 5 hardening: `working-directory:` and
+   `defaults:` pinned absent (a step-level working-directory plus a
+   committed decoy Makefile previously neutered the lane); the
+   `persist-credentials: false` anchor bound to a key-line regex instead
+   of a comment-satisfiable substring; resolution-doc structure fixed
+   (round-1 rows 5–7 restored, REVIEW_04 changelog entry added).
 
 ## Evidence receipts (gates, 2026-12-08)
 
@@ -57,6 +67,9 @@ Issue: #190. Branch: `issue-190-validator-ci`. Plan: `docs/plans/PLAN-190.md`.
 | 2 | count-policy blind to `run: \|` block scalars (minor) | Fixed in REVIEW_01 — block scalars rejected outright |
 | 3 | job can be made conditional / continue-on-error silently (minor) | Fixed in REVIEW_01 — both shapes pinned absent |
 | 4 | count regex false positive on `2>&1` (nit) | Fixed in REVIEW_01 — word-boundary regex; command pin exact-match fails closed |
+| 5 | PRE-EXISTING: `persist-credentials: false` missing on adapter-tests / service-loader-e2e / java-lint checkouts | Out of scope for #190 — recorded as a follow-up candidate for the owner (separate hygiene commit/issue) |
+| 6 | PRE-EXISTING: action version drift in java25-e2e (setup-java@v4, upload-artifact@v4) | Out of scope for #190 — follow-up candidate |
+| 7 | EVIDENCE_01 outstanding | This document |
 
 ## Adversarial review disposition (round 2)
 
@@ -89,9 +102,15 @@ key form (`- if:`, `- env:`) is a distinct layout GitHub accepts, closed
 only in REVIEW_04. The comment-then-continuation shape (deeper comment
 between an on-line run: value and a deeper continuation) is invalid YAML
 on conformant parsers — not exploitable on GitHub, no pin needed.
-| 5 | PRE-EXISTING: `persist-credentials: false` missing on adapter-tests / service-loader-e2e / java-lint checkouts | Out of scope for #190 — recorded as a follow-up candidate for the owner (separate hygiene commit/issue) |
-| 6 | PRE-EXISTING: action version drift in java25-e2e (setup-java@v4, upload-artifact@v4) | Out of scope for #190 — follow-up candidate |
-| 7 | EVIDENCE_01 outstanding | This document |
+
+## Adversarial review disposition (round 5)
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | `working-directory:`/`defaults:` un-pinned — a step-level working-directory plus a committed decoy Makefile neuters the lane (minor) | Fixed in REVIEW_05 — `working-directory:`/`defaults:` pinned absent (dash-inline aware); both shapes probed, fail closed |
+| 2 | `persist-credentials: false` anchor comment-satisfiable (nit) | Fixed in REVIEW_05 — anchored key-line regex `^\s*-?\s*persist-credentials:\s*false\s*$` |
+| 3 | round-4 note paragraph split the round-1 table, orphaning rows 5–7 (minor, docs) | Fixed in REVIEW_05 — rows restored to the round-1 table, note moved below the round-4 table |
+| 4 | REVIEW_04 missing from the changelog (nit, docs) | Fixed in REVIEW_05 — item 6 added |
 
 ## Owner actions (not automatable in-tree)
 

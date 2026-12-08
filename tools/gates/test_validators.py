@@ -1826,7 +1826,13 @@ class ValidatorLaneWiringTest(unittest.TestCase):
         block = job.group(0)
         self.assertIn("runs-on:", block)
         self.assertIn("timeout-minutes:", block)
-        self.assertIn("persist-credentials: false", block)
+        # Bind to an actual key line, not a comment anywhere in the block
+        # (review round 5, finding 2: the substring form was satisfiable by
+        # `# persist-credentials: false` with no with: block at all).
+        self.assertIsNotNone(
+            re.search(r"^\s*-?\s*persist-credentials:\s*false\s*$",
+                      block, re.MULTILINE),
+            "checkout steps must set persist-credentials: false")
         # Block scalars and plain multi-line scalars hide command text from
         # the run: extraction below (a `run: |` script or a folded plain
         # scalar like `run:\n  make validator-test\n  || true` would make
@@ -1879,8 +1885,10 @@ class ValidatorLaneWiringTest(unittest.TestCase):
         # (review round 3, finding 2: e.g. an env: PATH override plus a
         # committed fake make). The job has no legitimate use for either.
         self.assertIsNone(
-            re.search(r"^\s*-?\s*(env|shell):", block, re.MULTILINE),
-            "the validator-tests job must not override env or shell")
+            re.search(r"^\s*-?\s*(env|shell|working-directory|defaults):", block, re.MULTILINE),
+            "the validator-tests job must not override env, shell, "
+            "working-directory, or defaults (the suite runs from the "
+            "repository root)")
         # Never a count-based gate (owner policy 2026-12-08): no step of the
         # job may pin or compare an expected number of tests. Word-boundary
         # forms only, so benign redirection like `2>&1` does not trip the
