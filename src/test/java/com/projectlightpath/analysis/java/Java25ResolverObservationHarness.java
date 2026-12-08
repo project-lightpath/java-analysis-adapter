@@ -14,6 +14,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -122,22 +123,22 @@ final class Java25ResolverObservationHarness {
 
   /**
    * Issue #192: the per-cell message-churn signal. SHA-256 (lowercase
-   * hex) over the diagnostic MESSAGE list only — rows sorted by the
-   * record's own diagnostic key plus message for determinism, each
-   * message length-prefixed so adjacent boundaries cannot collide
-   * ({@code "ab","c"} vs {@code "a","bc"}). Structural-only drift
-   * (code/path/line/column with unchanged text) leaves the digest
-   * unchanged: a digest change always means message churn, never a
-   * red herring that {@link #comparedView(JsonNode)} already reports.
-   * Stored additively in the record, printed at record time, NEVER
-   * compared by a routine run.
+   * hex) over the diagnostic MESSAGE multiset only — rows sorted by
+   * message text (review r1 F1: NOT by the structural key, whose
+   * reorder under structural drift would fire a false churn alarm),
+   * each message prefixed with its UTF-16 code-unit count so adjacent
+   * boundaries cannot collide ({@code "ab","c"} vs {@code "a","bc"}).
+   * Structural-only drift (code/path/line/column with unchanged text)
+   * leaves the digest unchanged: a digest change always means message
+   * churn, never a red herring that {@link #comparedView(JsonNode)}
+   * already reports. Stored additively in the record, printed at
+   * record time, NEVER compared by a routine run.
    */
   static String messageDigest(JsonNode cell) {
     List<JsonNode> rows = new ArrayList<>();
     cell.get("diagnostics").forEach(rows::add);
-    rows.sort(Comparator
-        .comparing(Java25ResolverObservationHarness::diagnosticKey)
-        .thenComparing(row -> row.get("message").asText()));
+    rows.sort(Comparator.comparing(
+        row -> row.get("message").asText()));
     StringBuilder canonical = new StringBuilder();
     for (JsonNode row : rows) {
       String message = row.get("message").asText();
@@ -164,15 +165,20 @@ final class Java25ResolverObservationHarness {
    * Issue #192: a digest over nondeterministic message text would be
    * noise, so the recording entry refuses to record when two same-pin
    * runs disagree on any cell's messages — same spirit as the
-   * comparedView determinism guard (r2 R2-3).
+   * comparedView determinism guard (r2 R2-3). Bidirectional (review
+   * r1 F2): a cell present in only one of the two runs refuses too.
    */
   static void requireDeterministicMessages(JsonNode first, JsonNode second) {
+    Map<String, String> firstDigests = messageDigestsById(first);
+    Map<String, String> secondDigests = messageDigestsById(second);
     List<String> diverged = new ArrayList<>();
-    for (JsonNode cell : first.get("cells")) {
-      String id = cell.get("id").asText();
-      JsonNode other = cellById(second, id);
-      if (other == null
-          || !messageDigest(cell).equals(messageDigest(other))) {
+    for (Map.Entry<String, String> entry : firstDigests.entrySet()) {
+      if (!entry.getValue().equals(secondDigests.get(entry.getKey()))) {
+        diverged.add(entry.getKey());
+      }
+    }
+    for (String id : secondDigests.keySet()) {
+      if (!firstDigests.containsKey(id)) {
         diverged.add(id);
       }
     }
@@ -184,13 +190,12 @@ final class Java25ResolverObservationHarness {
     }
   }
 
-  private static JsonNode cellById(JsonNode observation, String id) {
+  private static Map<String, String> messageDigestsById(JsonNode observation) {
+    Map<String, String> digests = new LinkedHashMap<>();
     for (JsonNode cell : observation.get("cells")) {
-      if (cell.get("id").asText().equals(id)) {
-        return cell;
-      }
+      digests.put(cell.get("id").asText(), messageDigest(cell));
     }
-    return null;
+    return digests;
   }
 
   private static String sha256Hex(String input) {
