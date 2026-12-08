@@ -121,10 +121,15 @@ invariant comment ships.
 `FrameworkBeanScanning.beanValues("qualifier")` on decline: empty
 qualifier list + a new `BeanCandidate.qualifierAbstention` field,
 surfaced in `BoundedFrameworkModel` fact attributes next to
-`mirrorAbstention`. Losing candidate-side qualifier facts can only remove
-matches (UNRESOLVED direction), never fabricate one — the safe direction.
-`candidateBeanNames`' default-name fallback stays textual (documented
-residual R4).
+`mirrorAbstention`. **Amended (review round 2, finding 1):** the
+original claim "can only remove matches, never fabricate one" held for
+Spring's unfiltered empty-request arm only — the QUARKUS empty-request
+arm filters candidates by `noneMatch(explicitQualifier)`, so emptying a
+declined candidate's list NEWLY admits it to an unqualified injection
+point. The certainty ladder therefore caps at UNRESOLVED for a matched
+candidate carrying `qualifierAbstention` as well (GREEN_197_02):
+visible, never DEFINITE. `candidateBeanNames`' default-name fallback
+stays textual (documented residual R4).
 
 ### 3.4 Flag semantics
 

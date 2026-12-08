@@ -72,6 +72,26 @@ and the comment states that the class-level decline keeps the TYPE
 identity while the method-level decline is re-identified on the
 producer method.
 
+## Implementation review round 2 (RED_197_02 / GREEN_197_02)
+
+**Finding 1 (MAJOR) — the candidate-side decline could fabricate a
+DEFINITE at an unqualified Quarkus injection point.** The round-1
+"safe by construction" argument (plan §3.3) was falsified for Quarkus:
+`qualifierMatches`' empty-request arm filters candidates by
+`noneMatch(explicitQualifier)`, so emptying a declined candidate's
+qualifier list newly admitted it; with one selected binding row the
+ladder emitted DEFINITE (reproduced red-first in
+`quarkusCandidateDeclineCannotFabricateDefinite`). Fixed symmetrically
+with the injection-side cap: `certainty()` returns UNRESOLVED when any
+matched candidate carries `qualifierAbstention` — the candidate stays
+visible, certainty abstains. Plan §3.3 amended.
+
+Findings 2 (parameter-index granularity in the aggregated abstention
+identity) and 3 (substring containment in the test's fact matcher) are
+informational, deferred deliberately: no current consumer needs the
+parameter index, and the fixture names make the containment matcher
+unambiguous; both recorded here as follow-up candidates.
+
 ## Gates
 
 GREEN_197_01 receipts: `make adapter-test` 0 failures; `make e2e-test`
