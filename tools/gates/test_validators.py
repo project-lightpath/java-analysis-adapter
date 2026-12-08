@@ -1802,5 +1802,41 @@ class Java25LaneWiringTest(unittest.TestCase):
                 "the 25 lane must not run the lint (measurement) lane")
 
 
+class ValidatorLaneWiringTest(unittest.TestCase):
+    """The gate-script regression suite must run in CI (#190).
+
+    Textual-anchor regression in the Java25LaneWiringTest style: the
+    `validator-tests` job must exist in ci.yml and run `make validator-test`.
+    The suite is pure-stdlib Python (no JDK, no pip deps), so ubuntu-latest
+    suffices. Per the 2026-12-08 owner policy the number of tests is not a
+    quality measure: the job block must contain no expected-test-count text.
+    """
+
+    REPOSITORY_ROOT = ROOT.parent.parent
+
+    def test_ci_defines_validator_tests_job(self) -> None:
+        workflow = (
+            self.REPOSITORY_ROOT / ".github" / "workflows" / "ci.yml"
+        ).read_text(encoding="utf-8")
+        job = re.search(
+            r"^  validator-tests:.*?(?=^  \w[\w-]*:|\Z)",
+            workflow, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(
+            job, "ci.yml must define the validator-tests job (#190)")
+        block = job.group(0)
+        self.assertIn(
+            "make validator-test", block,
+            "the validator-tests job must run make validator-test")
+        self.assertIn("runs-on:", block)
+        self.assertIn("timeout-minutes:", block)
+        self.assertIn("persist-credentials: false", block)
+        # Never a count-based gate (owner policy 2026-12-08): no step of the
+        # job may pin or compare an expected number of tests.
+        for command in re.findall(r"run:\s*(.+)", block):
+            self.assertNotRegex(
+                command, re.compile(r"expected.{0,12}tests?|tests?.{0,12}\d+"),
+                "test counts are not a quality measure")
+
+
 if __name__ == "__main__":
     unittest.main()
