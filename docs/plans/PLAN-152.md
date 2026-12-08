@@ -62,9 +62,14 @@ recursively plus `docs/user-guide.md` and asserts the literal rollback-flag
 name appears nowhere. The needle is composed at runtime
 (`"flpath.java." + "resolver"`) so the guard's own source is not a
 self-match; `docs/plans` and `docs/resolutions` are deliberately NOT scanned
-(history records keep their mentions, per the issue). Working-directory
-precedent: `ManualAnalysisMakeRecipeTest` already reads repo-root files under
-surefire. Business rationale: a dead rollback flag is undocumented
+(history records keep their mentions, per the issue). The guard's javadoc and
+assertion messages must also avoid spelling the flag contiguously (review
+round 1, finding 5). Working-directory precedent: `ManualAnalysisMakeRecipeTest`
+already reads repo-root files under surefire; the guard fails fast with an
+explanatory message when the expected roots are missing so a future CWD change
+fails visibly (review round 1, finding 4 — the `tools/java-lint-maven-plugin`
+module runs its tests under a different CWD, irrelevant only because this
+guard lives in the adapter module, which is the repo root). Business rationale: a dead rollback flag is undocumented
 configuration surface (OWASP ASVS V14.1 build/deploy surface minimization;
 SOC2 CC6.1 / FedRAMP CM-7 least-functionality hygiene) — once removed, its
 reintroduction must fail a gate, not pass silently.
@@ -84,9 +89,12 @@ history stays in RESOLUTION-16/163 and this plan.
   `harnessRunLeavesResolverFlagAndDefaultSelectionUnchanged`, `FlagGuardMain`,
   `FlagGuardReport`, `runFlagGuard`, `flagGuardScanner`, `canarySites`,
   `newFamilyCells`, `RESOLVER_FLAG`, `FLAG_GUARD_SENTINEL`, and the now-unused
-  imports. Its canary determinism role is subsumed: harness determinism is
-  guarded by `freshRunsProduceIdenticalFacts`, and with the flag deleted there
-  is no property for the harness to touch.
+  imports. Rationale (review round 1, finding 2): the guarded property —
+  "the production default scan answers and is unchanged across a harness run
+  while the flag is set" — becomes unstateable once the flag is deleted (no
+  code can name it; the tombstone enforces that), so the guard is deleted
+  rather than "subsumed" by `freshRunsProduceIdenticalFacts`, which compares
+  two harness runs to each other, not the production default scan.
 
 ### 1.3 TextualShapeBaseline + textual probes removal
 
@@ -107,12 +115,17 @@ history stays in RESOLUTION-16/163 and this plan.
     textual shape baseline — no longer exists) plus the now-unused
     `NEW_BASELINE_*` sets and `cellsWithMetrics` helper;
   - adapt `committedObservationMatchesAFreshRun`/`evidenceView` to guard the
-    frozen record for the JAVAC PATH ONLY (drop `baselineFacts`,
-    `baselineAbstentions`, `baselineMetrics`, `baselineTotals` from the
-    compared view). The fresh run no longer produces a live textual baseline
-    for the shape cells, so those fields cannot be compared against the frozen
-    record. The frozen textual ServiceLoader baseline remains guarded by the
-    untouched `javacPathMeetsGoThresholdsAndTextualBaselineStaysVisible`
+    frozen record for the JAVAC PATH ONLY on the new-family cells: the fresh
+    run no longer produces a live textual baseline there, so those cells'
+    `baselineFacts`/`baselineAbstentions`/`baselineMetrics` cannot be compared
+    against the frozen record. For the ServiceLoader families the FROZEN arm
+    is unchanged and deterministic, so their baseline fields STAY in the
+    compared view (review round 1, finding 1: dropping them for all cells
+    would remove the only fact-level guard tying the committed record's
+    ServiceLoader baseline sections to a fresh run); `baselineTotals` is
+    recomputed over the compared (ServiceLoader-family) cells on both sides.
+    The frozen textual ServiceLoader baseline remains additionally guarded by
+    the untouched `javacPathMeetsGoThresholdsAndTextualBaselineStaysVisible`
     (exact counts + cell sets) and `baselineSelectionEvidenceIsExplicit`.
     This existing-test edit is sanctioned by the issue's acceptance criterion
     ("still guards the frozen baseline record for the javac path").
@@ -142,11 +155,14 @@ No current-behavior doc mentions the flag (F3), so no doc edits are required.
 - Coverage: `adapter-coverage` (85.0 business-logic line floor) must be
   re-measured. `TextualShapeBaseline` exercised
   `SourceMetadataScanner.parameterType`/`parseAnnotation`/`stripComments`/
-  `maskStringLiterals`, but those are heavily covered by the TextLayer and
-  qualifier-family suites; the floor is expected to hold. If the measured
-  value drops below the floor, the removal is NOT shipped as-is — the gap is
-  investigated and closed with behavior-level tests before the EVIDENCE
-  commit.
+  `maskStringLiterals`, and it was the only DIRECT test exercise of many of
+  `parameterType`'s probe shapes (review round 1, finding 3 — "heavily
+  covered" is an expectation, not evidence); production callers
+  (`JavacOverloadBijection`, `JavacAnnotationAccess`) are covered indirectly
+  by other suites, so the floor is expected to hold. The measured value is
+  recorded in the EVIDENCE commit. If it drops below the floor, the removal
+  is NOT shipped as-is — the gap is investigated and closed with
+  behavior-level tests before the EVIDENCE commit.
 
 ## 3. Pyramid invariant and control-objective tie
 
