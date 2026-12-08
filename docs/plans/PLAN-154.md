@@ -123,18 +123,48 @@ safe direction per AGENTS.md.
 - Z1 mismatch emits: TEST scope + PRODUCTION root →
   `facts.diagnostics()` carries exactly one entry with the code, the
   first declared root's declaredPath, and a detail naming both scopes.
-- Z2 blast radius: the service_loader fact is downgraded to POSSIBLE and
-  carries `service_loader_scan_diagnostic` evidence with the code.
+- Z2 blast radius (prebuilt service_loader edge, two-arg analyze):
+  the service_loader fact is downgraded to POSSIBLE and carries
+  `service_loader_scan_diagnostic` evidence with the code — the
+  metadata-arm descriptor is still observed (scope-independent), so
+  isUnique fails on the diagnostics channel alone.
 - Z3 control (cause isolation): identical fixture with matching scope →
   no diagnostic, service_loader fact DEFINITE — the downgrade is caused
   by the diagnostic alone (the blast-radius control-leg pattern).
 - Z4 non-service_loader facts are NOT downgraded under the mismatch
-  (isUnique gates only service_loader promotion).
+  (isUnique gates only service_loader promotion; the plain invokes fact
+  stays DEFINITE, and the degraded interface_dispatch fact keeps its
+  pre-existing POSSIBLE).
 - Z5 unset input mode behaves as SOURCE_TREE: diagnostic fires with no
   explicit `.inputMode(...)`.
 - Z6 mixed-scope roots (a matching TEST root present) → no diagnostic.
 
 ### E2E: new scenario `diagnostics/source-tree-zero-roots`
+
+Spike result (scratch probe, run 2026-12-08, never committed — empirical
+pins below): in the mismatch leg the ServiceLoader call site loses its
+source attribution, so the graph NEVER tags a `service_loader` edge —
+the edge reclassifies to `interface_dispatch` POSSIBLE with
+`path=unknown`, and `facts.diagnostics()` is empty (today's silent
+skip). In the control leg (matching scope) the same fixture promotes
+`service_loader demo.App#lambda$run$0 -> demo.DefaultProvider#record`
+to DEFINITE with `selection=unique`, one classpath-backed descriptor,
+and source-attributed evidence paths. Consequences:
+
+- The e2e pin targets the TOP-LEVEL diagnostics channel (the primary
+  surface for this diagnostic — `SemanticCallFacts.diagnostics()`,
+  JSON-rendered by `SemanticCallFactsJsonWriter.toDocument`). The
+  sidecar gains an `expectedDiagnostics` section (code required; path
+  and detail optional exact matches), asserting the emitted run's
+  `facts.diagnostics()` contains each pinned entry — same
+  allowlist/reject-unknown-fields discipline as the other sections.
+- The isUnique blast radius (service_loader DEFINITE suppression by a
+  scan-global diagnostic) is pinned at UNIT level with a prebuilt
+  service_loader edge on the two-arg analyze path (the
+  `ServiceLoaderDescriptorProvenanceTest.labelsReachTheProviderFactEndToEnd`
+  pattern): a mismatched-scope context downgrades that edge to POSSIBLE
+  with `service_loader_scan_diagnostic` evidence, while the same edge on
+  a matching-scope context stays DEFINITE (cause isolation).
 
 - New context kind `scope-mismatch` in `E2eFixtureSupport`
   (serviceLoaderContext shape — QUARKUS, services framework metadata —
@@ -143,14 +173,14 @@ safe direction per AGENTS.md.
 - Fixture mirrors `diagnostics/blast-radius`: `demo/App` calls
   `ServiceLoader.load(Provider.class)`, `demo.DefaultProvider`
   implements it, `META-INF/services/demo.Provider` names it.
-- Sidecar pins: service_loader fact POSSIBLE with
-  `service_loader_scan_diagnostic` evidence (diagnosticCode
-  `source_tree_zero_included_source_roots`), `expectedAbsent` DEFINITE
-  for that fact, and the plain invokes control fact DEFINITE.
-- Pre-sidecar spike (scratch, never committed): dump the scenario's
-  facts to pin the exact emitted certainty/evidence empirically, and run
-  the matching-scope control leg to prove the DEFINITE promotion the
-  diagnostic alone suppresses.
+- Sidecar pins: `expectedDiagnostics` with code
+  `source_tree_zero_included_source_roots` (and the first declared
+  root's declaredPath `src/main/java`); the degraded
+  `interface_dispatch` fact (POSSIBLE, path unknown) as an expected
+  fact; the plain invokes control facts stay DEFINITE; and
+  `expectedAbsent` pins that no `service_loader` relationship is
+  emitted at DEFINITE (the source-tagged classification died with the
+  empty source scan).
 
 ## TDD sequence
 
@@ -175,8 +205,11 @@ receipts.
 
 ## Confidence
 
-0.86 — the emit site, condition, and both surfacing channels are
+0.88 — the emit site, condition, and both surfacing channels are
 verified against the current tree and the PR #157 blast-radius
-precedent; the residual uncertainty is the e2e spike (exact certainty
-and evidence attributes of the mismatch leg) which the RED-side spike
-resolves before the sidecar is pinned.
+precedent; the pre-sidecar spike (run 2026-12-08) empirically pinned the
+mismatch leg (no service_loader edges — the blast-radius pin moved to
+the unit level; the e2e pins the top-level diagnostics channel via a
+new `expectedDiagnostics` sidecar section) and the control leg
+(DEFINITE, selection=unique). Residual risk: the sidecar-harness
+extension itself (small, allowlist-disciplined).
