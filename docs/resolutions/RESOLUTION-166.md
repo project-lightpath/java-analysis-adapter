@@ -59,21 +59,25 @@ sidecars, four beyond the reviewer's list found by the audit extension).
   org.quartz.Job` with a concrete execute. The declines are preserved —
   the gates match the implements/extends clause spelling (Z12's
   unit-pinned direction), not the type hierarchy.
-- **Test-count floor** (plan revision 5): the planned Makefile counter
-  raise was DROPPED. Open PR #179 makes `SurefireTestCounter` report-only;
-  the counter is a floor, so main's untouched 1361 baseline passes with
-  the 27 new scenarios and the branch carries no Makefile change — no
-  merge-order conflict with #179. The gate receipt records the printed
-  total (1388 = 1361 + 27) as the count evidence.
+- **Test-count floor** (plan revision 5, retroactive): the planned
+  Makefile counter raise was DROPPED on the pre-split branch (#179 was
+  open at the time, making the counter report-only; and a floor passes
+  untouched). #179 then merged, and #185 (owner direction: minimum code
+  coverage, not test count) removed `SurefireTestCounter` entirely — no
+  counter exists on main and the #166 branches carry no Makefile change.
+  The `adapter-coverage` lane is the sole test-adequacy regression gate.
 - **JDK 25 / JEP 512 shapes** stay out of scope (#155's lane, `make
   java25-e2e`).
 
 ## Gates
 
 `make e2e-test` 85/85 (58 existing + 27 new dynamic tests, sootup lane);
-`make adapter-test` zero failures across the three lanes with
-SurefireTestCounter total=1388 (default 1184 + large 1 + sootup 203);
-`make java-lint` PASS. adapter-coverage and PMD untouched by construction
+`make adapter-test` zero failures across the three lanes — the
+SurefireTestCounter total=1388 (default 1184 + large 1 + sootup 203)
+quoted here was captured while the counter still printed (pre-#185); the
+final branch's receipts quote the per-lane "Tests run" lines (sootup
+lane 203) as the count evidence. `make java-lint` PASS. adapter-coverage
+and PMD untouched by construction
 (test lane only; the jacoco agent omits the sootup execution and PMD
 analyzes production sources). No production changes; no edits to existing
 tests.
