@@ -133,7 +133,8 @@ stays textual (documented residual R4).
 
 ### 3.4 Flag semantics
 
-`flpath.java.symbolindex=off` (opt-out golden, #66): no mirrors → no
+`flpath.java.symbolindex=false` (opt-out golden, #66 — the value
+`JavacSourceSymbolIndex.enabled()` recognizes): no mirrors → no
 correlation decline → behavior byte-identical to today. All existing
 flag-off/flag-on parity cells that do not exercise the decline stay green
 unchanged.
@@ -225,7 +226,8 @@ PLAN_197_01 (this document, + spike results) → adversarial plan review
 round(s) → RED_197_01 (failing business-level tests + enumerated pin
 dispositions) → GREEN_197_01 (minimal fix) → REFACTOR_197_01 (if needed)
 → EVIDENCE_197_01 (gate receipts) → REVIEW_197_nn implementation review
-rounds to zero new addressable findings.
+rounds to zero new addressable findings. CodeRabbit PR-review follow-up
+(§12): RED_197_03 → GREEN_197_03 → REVIEW_197_04 dispositions → gates.
 
 ## 10. Planning spike (measured 2026-12-08, scratch probes, not committed)
 
@@ -271,6 +273,71 @@ other two sites is recorded here as the measured boundary.
 
 Flag-off keeps the textual `[Fo]` answer on both reachable sites
 (opt-out golden, non-vacuous).
+
+## 12. CodeRabbit PR-review round (slice 1 follow-up, PR #200)
+
+Triage of the two unresolved CodeRabbit findings (Engram-grounded; the
+competitor-hiding class reuses the CodeRabbit 4724438561 precedent in
+`contractMatches` — "a competitor is never hidden and an unopposed
+DEFINITE is never emitted").
+
+**Finding CR-1 (MAJOR, BoundedFrameworkModel.java:304-305) — VALID.**
+The round-2 candidate-side cap checks `request.matches()` — the
+POST-qualifier-filter list. When the requested qualifier set is
+non-empty, `qualifierMatches` REMOVES a declined candidate (its emptied
+qualifier list satisfies no requested qualifier), so the hidden
+declined competitor no longer prevents DEFINITE: the hidden competitor
+deflates BOTH `matches` and `qualifiedTypeMatches`/`eligibleCandidateCount`
+(the latter is also post-filter), so ANY of the three exact-selection
+grants can fire an unopposed DEFINITE although the competitor's true
+qualifier set is unknown and might have matched — the same
+wrong-DEFINITE class the slice exists to retire, on the
+competitor-uniqueness channel. The shipped RED cell grants via
+`exactCandidateSelection` (its context carries a candidate-METADATA row
+and an empty resolved-bindings list — not a selected binding row).
+
+Removal-mechanism caveat (plan-review round): for Spring's `Qualifier:`
+arm, `matchesRequestedQualifier` falls back to bean names, and
+`candidateBeanNames` adds the decapitalized simple name of a candidate
+with no explicit name qualifier — a declined bean whose default bean
+name collides with the requested qualifier value SURVIVES the filter,
+lands in `matches`, and the round-2 UNRESOLVED cap fires instead (safe,
+different grade). RED fixtures for this cell must keep the requested
+qualifier value distinct from the declined bean's default bean name
+(the shipped cell uses `"c"` vs `cleanBean`/`shadowedBean`).
+
+Fix design (CodeRabbit's suggestion — preserve pre-filter decline
+evidence into certainty evaluation; the lighter touch: no new facts, no
+filter-semantics change):
+- `injectionFacts` captures, on the ACTIVE-filtered pre-qualifier match
+  list (before `qualifierMatches` reassigns `matches`), whether any
+  candidate carries `qualifierAbstention`, and passes the flag into
+  `CertaintyRequest` (new field `activeTypeMatchDeclined`).
+- `certainty(...)`: after the two existing UNRESOLVED caps (injection
+  point declined; matched candidate declined — if the declined
+  candidate SURVIVED the filter, those already fired), a present
+  pre-filter decline caps the ladder at POSSIBLE — the selected match's
+  own qualifier answer is clean, only competitor uniqueness is
+  unproven, which is exactly what POSSIBLE expresses. No DEFINITE.
+- RED cell: Spring fixture, injection requesting `@Qualifier("c")`,
+  clean bean carrying `@Qualifier("c")`, plus a same-type declined bean
+  (escape-spelled class annotation) and a candidate-metadata row on the
+  clean bean — pre-fix DEFINITE via `exactCandidateSelection` (the
+  wrong answer; the requested value stays distinct from the declined
+  bean's default bean name per the caveat above), post-fix POSSIBLE
+  with the clean bean still the matched callee.
+
+Residual (accepted over-approximation, plan-review round): the
+pre-filter flag caps at POSSIBLE even when binding metadata explicitly
+deselects the declined competitor (uniqueness then proven by metadata)
+— conservative by design per AGENTS ("abstention is the safe
+direction"); and it is moot when the declined candidate survives into
+`matches` (the round-2 UNRESOLVED cap fires first).
+
+**Finding CR-2 (MINOR, PLAN-197.md:136) — VALID.** The plan's opt-out
+example read `flpath.java.symbolindex=off`; the recognized opt-out
+value is `false` (what `JavacSourceSymbolIndex.enabled()` parses).
+Fixed in this plan amendment.
 
 ## 11. Confidence score
 

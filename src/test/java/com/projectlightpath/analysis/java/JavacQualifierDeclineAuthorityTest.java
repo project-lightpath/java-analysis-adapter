@@ -330,6 +330,73 @@ class JavacQualifierDeclineAuthorityTest {
   }
 
   // ------------------------------------------------------------------
+  // CodeRabbit PR-review finding CR-1 (MAJOR): a declined competitor
+  // removed by the requested-qualifier filter must still prevent an
+  // unopposed DEFINITE — its true qualifier set is unknown and might
+  // have matched the request.
+  // ------------------------------------------------------------------
+
+  @Test
+  void hiddenDeclinedCompetitorPreventsDefinite() throws IOException {
+    AnalysisContext context = context(
+        "hidden-declined", AnalysisContext.Framework.SPRING_BOOT, Map.of(
+            "org/springframework/stereotype/Component.java",
+            "package org.springframework.stereotype; public @interface Component {}",
+            "org/springframework/beans/factory/annotation/Autowired.java",
+            "package org.springframework.beans.factory.annotation;"
+                + " public @interface Autowired {}",
+            "org/springframework/beans/factory/annotation/Qualifier.java",
+            "package org.springframework.beans.factory.annotation;"
+                + " public @interface Qualifier { String value() default \"\"; }",
+            "demo/Greeter.java", """
+                package demo;
+                public interface Greeter { }
+                """,
+            "demo/CleanBean.java", """
+                package demo;
+                import org.springframework.stereotype.Component;
+                import org.springframework.beans.factory.annotation.Qualifier;
+                @Component @Qualifier("c") public class CleanBean implements Greeter { }
+                """,
+            // The declined competitor: same contract, class-level
+            // escape-spelled annotation — its true qualifier set is
+            // unknown (the mirror says Foo, the value is lost to the
+            // blind textual capture).
+            "demo/ShadowedBean.java", """
+                package demo;
+                import org.springframework.stereotype.Component;
+                @Component @Fo\\u006f("x") public class ShadowedBean implements Greeter { }
+                """,
+            "demo/Consumer.java", """
+                package demo;
+                import org.springframework.stereotype.Component;
+                import org.springframework.beans.factory.annotation.Autowired;
+                import org.springframework.beans.factory.annotation.Qualifier;
+                @Component public class Consumer {
+                  @Autowired public Consumer(@Qualifier("c") Greeter greeter) { }
+                }
+                """,
+            "demo/Foo.java", """
+                package demo;
+                public @interface Foo { String value() default ""; }
+                """),
+        List.of(new AnalysisContext.BindingCandidateMetadata(
+            "cleanBean", "demo.CleanBean", List.of(), List.of(), "bean",
+            "demo.CleanBean", null, null, List.of(), List.of(),
+            true, false, false, null, null)));
+    System.setProperty(FLAG, "true");
+    SemanticCallFacts.Fact fact = injectionFact(context, "demo.Consumer");
+    // The clean bean stays the matched callee, but the hidden declined
+    // competitor's unknown qualifier set means uniqueness is unproven:
+    // never DEFINITE — POSSIBLE, the matched candidate's own answer is
+    // clean, only the competitor's eligibility is unknown.
+    assertTrue(fact.callee().contains("CleanBean"), fact.toString());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+        "a competitor rejected after its qualifiers became unknown must "
+            + "still prevent a DEFINITE result: " + fact);
+  }
+
+  // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
 
