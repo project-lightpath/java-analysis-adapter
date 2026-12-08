@@ -117,8 +117,8 @@ final class FrameworkBeanScanning {
         String kind) {
       boolean quarkus = framework == AnalysisContext.Framework.QUARKUS;
       return switch (kind) {
-        case "qualifier" -> JavacFrameworkQualifierFamilies.qualifiers(file, block, mirrors.orElse(List.of()), !quarkus)
-            .orElse(List.of());
+        // The "qualifier" family is not extracted here: it fails closed
+        // through qualifierOutcome (issue #197 slice 1).
         case "profile" -> JavacFrameworkAnnotationValues.values(mirrors.orElse(List.of()), file, block,
                 "Profile", null, !quarkus)
             .orElseGet(() -> quarkus
