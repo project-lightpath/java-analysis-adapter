@@ -158,11 +158,13 @@ final class FrameworkMainMethodScanning {
    * declared or inherited type named String shadows (checked BEFORE the
    * import, per CodeRabbit round 7 finding 5 — a canonical import does
    * not rescue a shadow); an explicit single-type import must then be
-   * the canonical one (any other, or an ambiguous set, declines); with
-   * no import the implicit java.lang on-demand import governs.
-   * Same-package shadowing (a same-package type named String with no
-   * import) and multi-level inheritance outside the lexical machinery's
-   * followed set are recorded residuals.
+   * the canonical one (any other, or an ambiguous set, declines) — a
+   * canonical import also beats a SAME-PACKAGE top-level String in
+   * another compilation unit (j28b); with no import, a same-package
+   * top-level String (issue #186) shadows the implicit java.lang
+   * on-demand import and declines; only then does the implicit import
+   * govern. Multi-level inheritance outside the lexical machinery's
+   * followed set is a recorded residual.
    */
   private static boolean resolvesToJavaLangString(
       SourceMetadataScanner scanner,
@@ -185,7 +187,62 @@ final class FrameworkMainMethodScanning {
     if (!imported.isEmpty()) {
       return imported.size() == 1 && imported.get(0).equals("java.lang.String");
     }
+    if (samePackageDeclaresTopLevelString(scanner, file)) {
+      return false;
+    }
     return true;
+  }
+
+  /**
+   * True when another selected compilation unit of the SAME package
+   * declares a TOP-LEVEL type named {@code String} (JLS 6.5: every
+   * top-level type of the package's CUs is in scope, and JLS 6.4.1:
+   * same-package beats the implicit java.lang on-demand import —
+   * javac-probed: the main is not launchable). Deliberately DIVERGES
+   * from the {@code resolveContractType} same-package arm's
+   * {@code simpleTypeName} filter: that is the file's FIRST top-level
+   * type, and a secondary top-level String (whose file-primary type is
+   * something else) shadows identically — the candidate scan iterates
+   * the declared TypeInfos and keeps unenclosed ones of any declaration
+   * kind (class/interface/record/enum). A String NESTED inside another
+   * same-package type is not in scope (j28c). Blank==blank package
+   * equality is load-bearing: a compact receiver and a no-package
+   * String.java share the unnamed package (j28f). The declaring file
+   * itself is excluded for clarity only — its own top-level String is
+   * already declined by {@code stringShadowedAtDeclarationSite} (j26).
+   * Called only when no single-type import named String exists: a
+   * canonical {@code import java.lang.String;} beats the same-package
+   * type (j28b), so this arm sits AFTER the import branch.
+   */
+  private static boolean samePackageDeclaresTopLevelString(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    for (SourceMetadataScannerState.SourceFile other : scanner.files()) {
+      if (other == file
+          || !other.packageName().equals(file.packageName())) {
+        continue;
+      }
+      for (SourceMetadataScannerState.TypeInfo candidate
+          : SourceMetadataScanner.typeDeclarations(other)) {
+        if (!candidate.name().equals("String")) {
+          continue;
+        }
+        boolean enclosed = false;
+        for (SourceMetadataScannerState.TypeInfo enclosing
+            : SourceMetadataScanner.typeDeclarations(other)) {
+          if (enclosing.start() != candidate.start()
+              && enclosing.start() <= candidate.start()
+              && candidate.start() < enclosing.end()) {
+            enclosed = true;
+            break;
+          }
+        }
+        if (!enclosed) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /**
