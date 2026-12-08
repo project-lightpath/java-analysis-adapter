@@ -112,6 +112,23 @@ final class Java25ResolverObservationHarness {
     }
   }
 
+  /**
+   * Issue #192 RED stub (behavior-neutral compile stub per AGENTS):
+   * the real implementation is a per-cell SHA-256 over the sorted
+   * diagnostic message list.
+   */
+  static String messageDigest(JsonNode cell) {
+    return "stub";
+  }
+
+  /** Issue #192 RED stub: see {@link #messageDigest(JsonNode)}. */
+  static List<String> messageDigestReport(JsonNode observation) {
+    return List.of();
+  }
+
+  /** Issue #192 RED stub: see {@link #requireDeterministicMessages}. */
+  static void requireDeterministicMessages(JsonNode first, JsonNode second) {}
+
   private static ArrayNode projectedDiagnostics(JsonNode diagnostics) {
     List<JsonNode> rows = new ArrayList<>();
     diagnostics.forEach(rows::add);

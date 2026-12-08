@@ -195,6 +195,24 @@ class Java25ResolverAccuracyTest {
     assertTrue(hasMember(broken, "m"));
   }
 
+  @Test
+  void observedCellsCarryAFaithfulMessageDigest() throws IOException {
+    requireLaneJdk25();
+    // Issue #192: every observed cell carries the additive
+    // messageDigest field, faithful to the harness computation — the
+    // re-record-time message-churn signal. Never compared against the
+    // committed record by a routine run (comparedView stays blind).
+    for (JsonNode cell : observed().get("cells")) {
+      String id = cell.get("id").asText();
+      assertTrue(cell.has("messageDigest"),
+          id + " must carry the additive messageDigest field");
+      String digest = cell.get("messageDigest").asText();
+      assertEquals(64, digest.length(), id + " digest is SHA-256 hex");
+      assertEquals(Java25ResolverObservationHarness.messageDigest(cell),
+          digest, id + " digest must be faithful to the messages");
+    }
+  }
+
   // === helpers ===
 
   private static synchronized JsonNode observed() throws IOException {
