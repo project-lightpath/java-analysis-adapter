@@ -135,8 +135,14 @@ rides the implementing (GREEN) commit message, per AGENTS.md.
   (src/test/resources/e2e/diagnostics/blast-radius/expected-facts.json:7,
   "The diagnostic does not surface in SemanticCallFacts.diagnostics()
   (that list carries the Spring Data scan-globals only)") is updated:
-  after this change that channel also carries the zero-roots
-  scan-global. Prose-only edit, sanctioned here; no assertion changes.
+  the parenthetical becomes a GENERAL channel description (that list
+  carries adapter-computed scan-globals — the Spring Data diagnostics,
+  and the #154 zero-roots diagnostic on scope-mismatched SOURCE_TREE
+  runs), keeping the sentence scenario-locally TRUE: this scenario
+  (service-loader kind, PRODUCTION scope + PRODUCTION root,
+  non-SPRING_BOOT) triggers neither and its `facts.diagnostics()`
+  stays empty (plan review round 2, finding 3). Prose-only edit,
+  sanctioned here; no assertion changes.
 - D7 Out-of-scope residual, named per AGENTS.md's weakness-disposition
   rule: a matching-scope declared root that does not exist on disk also
   yields an empty scan (`includedSourceRoots()` never checks existence;
@@ -159,15 +165,31 @@ safe direction per AGENTS.md.
 
 - Z1 mismatch emits: TEST scope + PRODUCTION root →
   `facts.diagnostics()` carries exactly one entry with the code, the
-  first declared root's declaredPath, and a detail naming both scopes.
-- Z2 blast radius (prebuilt service_loader edge, two-arg analyze):
-  the service_loader fact is downgraded to POSSIBLE and carries
-  `service_loader_scan_diagnostic` evidence with the code — the
-  metadata-arm descriptor is still observed (scope-independent), so
-  isUnique fails on the diagnostics channel alone.
-- Z3 control (cause isolation): identical fixture with matching scope →
-  no diagnostic, service_loader fact DEFINITE — the downgrade is caused
-  by the diagnostic alone (the blast-radius control-leg pattern).
+  first declared root's declaredPath, and the detail naming both scopes.
+- Z2 blast radius, evidence-surfacing pin (prebuilt service_loader
+  edge, two-arg analyze, mismatch context): the service_loader fact is
+  POSSIBLE and carries `service_loader_scan_diagnostic` evidence with
+  the code — `evidence()` adds every scan diagnostic unconditionally
+  (ServiceLoaderDescriptorScanner.java:181-183). NOTE (plan review
+  round 2, finding 1): under a mismatch the source scanner has zero
+  files, so `ServiceLoaderCallSiteReader` yields empty hints and the
+  resolver drops every descriptor — the downgrade is NOT attributable
+  to the diagnostic alone through the adapter, and this cell does NOT
+  claim descriptor observation or cause isolation. It pins only that
+  the diagnostic surfaces as fact evidence.
+- Z3 matching-scope control (behavior pin, not cause isolation): the
+  same prebuilt edge on a matching-scope context → no diagnostic, and
+  the service_loader fact is DEFINITE (bound hints, descriptor
+  observed, empty diagnostics channel).
+- Z8 isUnique-clause cause isolation (resolve level, the mechanism the
+  blast-radius e2e pins for `descriptor_read_error`): on the
+  matching-scope control context, resolve the prebuilt edge against
+  `ServiceLoaderDescriptorScanner.scan(context)` — DEFINITE — and
+  against the same scan with
+  `withAdditionalDiagnostics(List.of(zero-roots diagnostic))` —
+  POSSIBLE. The diagnostic is the ONLY delta, so the
+  `scan.diagnostics().isEmpty()` clause of `isUnique` is pinned in
+  isolation.
 - Z4 non-service_loader facts are NOT downgraded under the mismatch
   (isUnique gates only service_loader promotion; the plain invokes fact
   stays DEFINITE, and the degraded interface_dispatch fact keeps its
@@ -224,12 +246,17 @@ the empty source scan.) Consequences:
   root's declaredPath `src/main/java`); the degraded
   `interface_dispatch` fact (POSSIBLE, path unknown) as an expected
   fact; the plain invokes control facts stay DEFINITE; and
-  `expectedAbsent` pins that no `service_loader` relationship is
-  emitted at DEFINITE (the source-tagged classification died with the
-  empty source scan). The sidecar must NOT carry a `scope` field — the
-  loader rejects it for any kind other than `scoped`
-  (E2eScenarioSidecar.java:101-104); the mismatch is encoded in the
-  kind itself.
+  `expectedAbsent` uses the FULL-ABSENCE form (no certainty field) for
+  the `service_loader` relationship — the spike shows NO service_loader
+  fact exists at all under the mismatch, and the DEFINITE-certainty
+  form would let a POSSIBLE service_loader regression pass silently
+  (plan review round 2, finding 2). The sidecar must NOT carry a
+  `scope` field — the loader rejects it for any kind other than
+  `scoped` (E2eScenarioSidecar.java:101-104); the mismatch is encoded
+  in the kind itself. Harness note (round 2, finding 4): the
+  "sidecar asserts nothing" guard (E2eScenarioSidecar.java:120-124) is
+  extended so an `expectedDiagnostics`-only sidecar is legal — the
+  guard fails only when ALL THREE sections are empty.
 
 ## TDD sequence
 
@@ -263,6 +290,18 @@ residual — D7 names it out of scope; (6) LOW citation drift — fixed.
 Round 1's feasibility claim that the mismatch leg keeps a
 service_loader edge was falsified by the spike (see the e2e section).
 
+Plan review round 2 (session ses_da9b54a91ffeSPCjEVWY1pIshp, against
+d9ceb047): VERDICT PLAN-REVISE. Findings folded: (1) HIGH — Z2/Z3's
+cause-isolation mechanism was falsified (empty hints under mismatch
+drop every descriptor at ServiceLoaderDescriptorScanner.java:121-122,
+so isUnique fails on several clauses, not the diagnostics channel
+alone); Z2 reframed as an evidence-surfacing pin, Z3 as a behavior
+control, and Z8 added for true isUnique-clause isolation at resolve
+level via withAdditionalDiagnostics; (2) MEDIUM — e2e expectedAbsent
+for service_loader switched to the full-absence form; (3) LOW — D6
+reworded to keep the blast-radius note scenario-locally true; (4) LOW —
+harness guard extended so an expectedDiagnostics-only sidecar is legal.
+
 ## Confidence
 
 0.9 — the emit site, condition, and both surfacing channels are
@@ -271,6 +310,7 @@ precedent; the pre-sidecar spike (run 2026-12-08) empirically pinned the
 mismatch leg (no service_loader edges — the blast-radius pin moved to
 the unit level; the e2e pins the top-level diagnostics channel via a
 new `expectedDiagnostics` sidecar section) and the control leg
-(DEFINITE, selection=unique); plan review round 1's six findings are
-folded. Residual risk: the sidecar-harness extension itself (small,
-allowlist-disciplined).
+(DEFINITE, selection=unique); plan review rounds 1-2 findings are all
+folded, including the round-2 falsification of the unit-leg
+cause-isolation rationale. Residual risk: the sidecar-harness extension
+itself (small, allowlist-disciplined).
