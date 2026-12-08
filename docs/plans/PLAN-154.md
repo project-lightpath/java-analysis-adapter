@@ -335,3 +335,35 @@ new `expectedDiagnostics` sidecar section) and the control leg
 folded, including the round-2 falsification of the unit-leg
 cause-isolation rationale. Residual risk: the sidecar-harness extension
 itself (small, allowlist-disciplined).
+
+## Addendum: CodeRabbit PR-195 review (post-EVIDENCE)
+
+CR-1 (Minor, valid): `SourceTreeZeroRootsDiagnosticTest` Z1/Z4/Z5/Z6/Z7
+call the one-arg `analyze`, which builds a full SootUp scene
+(`SootUpBaseGraphProvider.analyze` → `createView` + CHA,
+SootUpBaseGraphProvider.java:18-47), but the class ran in `default-test`
+— violating the lane convention every other scene-building class
+follows (`@Tag("sootup")` on JavaAnalysisAdapterTest,
+ServiceLoaderSafetyLifetimeTest, both SootUp integration tests,
+E2eScenarioSuiteTest; pom.xml sootup-test execution: 6 GB heap,
+parallelism 2).
+
+Change plan:
+- A1 Tag the whole class `@Tag("sootup")` — minimal, matches the
+  convention and the finding. Z2/Z3/Z8 (prebuilt-graph/resolve cells,
+  no scene) move lanes too; accepted for class cohesion.
+- A2 Consequence to verify empirically: the sootup surefire execution
+  omits the JaCoCo agent (pom.xml comment, sootup-test precedent), so
+  the zero-roots firing-branch lines lose measurement coverage (they
+  stay TESTED, unmeasured — exactly like the e2e scenario, which also
+  covers the branch from the sootup lane). Gate: re-run
+  `make adapter-coverage` and confirm the 85.0 floor still holds;
+  if it did not (not expected — the branch is ~15 of 15,436 lines),
+  fall back to splitting the scene cells into a sootup-tagged class
+  while keeping Z2 (firing branch via prebuilt graph, no scene) in the
+  default lane.
+- A3 Gates re-run after the change: adapter-test (execution counts
+  shift lanes: default 1188→1179, sootup 197→206), java-lint,
+  adapter-coverage, e2e-test unchanged.
+- A4 Reply inline to the CodeRabbit comment with the action and the
+  coverage-disposition rationale.
