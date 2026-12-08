@@ -216,6 +216,11 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           requestedShape));
       boolean legacyIdAllowed = uniqueInjectionSite && matches.size() == 1;
       if (matches.isEmpty()) {
+        // CodeRabbit follow-up round 2: a declined same-type candidate
+        // that was filtered out must remain visible here too — the
+        // no-match fact reports the unknown qualifier set instead of
+        // silently masking a potential competitor. Certainty stays
+        // UNRESOLVED; no filtering change, no diagnostics.
         return List.of(model.injectionFact(new InjectionFactRequest(
             context,
             injection,
@@ -230,8 +235,13 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
             null,
             scanner,
             legacyIdAllowed,
-            "No active bounded bean candidate matches the injection type, qualifiers, profile, or binding metadata.",
-            false)));
+            activeTypeMatchDeclined
+                ? "No active bounded bean candidate matches the injection "
+                    + "type, qualifiers, profile, or binding metadata; a "
+                    + "same-type candidate's qualifier set is unknown (javac "
+                    + "qualifier decline)."
+                : "No active bounded bean candidate matches the injection type, qualifiers, profile, or binding metadata.",
+            activeTypeMatchDeclined)));
       }
       SemanticCallFacts.Certainty certainty = certainty(new CertaintyRequest(
           model,
