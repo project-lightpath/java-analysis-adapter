@@ -10,7 +10,7 @@ In SOURCE_TREE input mode, an `analysisScope` that matches none of the
 declared source roots silently includes zero roots:
 
 - `AnalysisContextInputModeValidator.requireRequiredSourceRoot`
-  (src/main/java/com/projectlightpath/analysis/java/AnalysisContextInputModeValidator.java:24-28)
+  (src/main/java/com/projectlightpath/analysis/java/AnalysisContextInputModeValidator.java:32-36)
   checks `required()` and `generated()` only — never `scope()`. A context
   with `analysisScope=TEST` and all-PRODUCTION roots builds fine.
 - `AnalysisContextAccessors.includedSourceRoots` (…/AnalysisContextAccessors.java:107-119)
@@ -39,7 +39,7 @@ F2). SOURCE_TREE has no such guard.
   `ProviderFactNormalizer.normalize(..., diagnostics)` →
   `Scan.withAdditionalDiagnostics` (the scan-global channel) AND into the
   top-level `SemanticCallFacts.diagnostics()` output (JSON-rendered).
-- F3 `ServiceLoaderDescriptorScanner.isUnique` (…/ServiceLoaderDescriptorScanner.java:135-150)
+- F3 `ServiceLoaderDescriptorScanner.isUnique` (…/ServiceLoaderDescriptorScanner.java:136-151)
   requires `scan.diagnostics().isEmpty()` — any scan-global diagnostic
   blocks DEFINITE promotion for every service_loader edge in the scan.
   Non-service_loader facts are NOT downgraded (pinned by the e2e
@@ -68,7 +68,7 @@ mismatched) scope in `src/test`:
   `ServiceLoaderSafetyLifetimeTest` — every base builder declares a
   PRODUCTION main root with `analysisScope(PRODUCTION)`; TEST roots are
   additional. `includedSourceRoots()` is never empty.
-- `JavaAnalysisAdapterTest:7600` — TEST scope with TEST-scoped roots
+- `JavaAnalysisAdapterTest:7601` — TEST scope with TEST-scoped roots
   (match, non-empty).
 - `JavacSourceSymbolIndexTest:384` — TEST root, but the context feeds
   the symbol index, not the adapter.
@@ -84,8 +84,13 @@ rides the implementing (GREEN) commit message, per AGENTS.md.
 ## Design decisions
 
 - D1 Placement: adapter level. A new private helper in
-  `JavaAnalysisAdapter` (merged with `springDataDiagnostics` into one
-  diagnostics list) is the minimal change that reaches BOTH visibility
+  `JavaAnalysisAdapter`, computed INDEPENDENTLY of the SPRING_BOOT gate
+  inside `springDataDiagnostics` (which early-returns `List.of()` for
+  every other framework, JavaAnalysisAdapter.java:185-187 — the QUARKUS
+  e2e scenario would never see the diagnostic if the check lived behind
+  that gate). Only the RESULT lists are merged in `enrich`
+  (JavaAnalysisAdapter.java:164-166): `diagnostics = zero-roots helper
+  output + springDataDiagnostics output`. This reaches BOTH visibility
   channels (top-level `SemanticCallFacts.diagnostics()` and the
   scan-global `Scan.diagnostics()` blast radius). Descriptor-scan-level
   placement would miss the top-level channel when no service_loader
@@ -94,19 +99,51 @@ rides the implementing (GREEN) commit message, per AGENTS.md.
   F5) AND at least one declared root (`sourceRoots()` or
   `generatedSourceRoots()` non-empty — defensive; the validator already
   guarantees a required non-generated root) AND
-  `context.includedSourceRoots().isEmpty()`.
+  `context.includedSourceRoots().isEmpty()`. Divergence from the
+  `SourceArchiveDescriptorRouting.modeLimitations` precedent
+  (explicit-mode-only, "the default mode stays silent for parity",
+  SourceArchiveDescriptorRouting.java:70-86) is deliberate and recorded:
+  modeLimitations is a non-blocking limitation string, while this is a
+  scan-global downgrade of a real silent skip that occurs identically
+  for unset mode (the validator itself treats null as SOURCE_TREE,
+  AnalysisContextInputModeValidator.java:17) — AGENTS.md's
+  incomplete-scans-must-be-visible policy dominates.
 - D3 Diagnostic shape: code `source_tree_zero_included_source_roots`;
   path = the first declared root's `declaredPath` (sourceRoots then
-  generatedSourceRoots order — deterministic); detail names the
-  analysisScope and the distinct declared scopes, e.g. `"analysisScope
-  TEST matches none of the declared source root scopes (PRODUCTION);
-  zero source roots are included and the source-backed scan is empty"`.
+  generatedSourceRoots order — deterministic; insertion-ordered lists,
+  and in SOURCE_TREE mode `sourceRoots()` is guaranteed non-empty by the
+  validator). The detail names the ACTUAL cause per root, not just
+  scopes: the empty set can arise from scope mismatch (included root,
+  wrong scope), exclusion (generated root, `included=false`), or both —
+  `includedSourceRoots()` filters on BOTH `included` and scope
+  (AnalysisContextAccessors.java:110-117), and generated roots can be
+  excluded. The detail therefore enumerates every declared root as
+  `declaredPath[SCOPE, included|excluded]`, e.g. `"analysisScope TEST
+  includes none of the 2 declared source roots (src/main/java
+  [PRODUCTION, included], gen [TEST, excluded]); zero source roots are
+  included and the source-backed scan is empty"` — never claiming a
+  scope is absent when an excluded root of that scope exists (plan
+  review round 1, finding 1).
 - D4 No build-time throw: unlike SOURCE_ARCHIVE (a mode-contract
   violation), a mismatched scope is legitimate caller input; the
   diagnostic makes the consequence visible without rejecting it. This
   mirrors the issue's proposed direction.
 - D5 No changes to `AnalysisContextInputModeValidator`,
   `AnalysisContextAccessors`, or any scanner.
+- D6 In the same change, the ONE stale sentence in the
+  `diagnostics/blast-radius` sidecar's provenance note
+  (src/test/resources/e2e/diagnostics/blast-radius/expected-facts.json:7,
+  "The diagnostic does not surface in SemanticCallFacts.diagnostics()
+  (that list carries the Spring Data scan-globals only)") is updated:
+  after this change that channel also carries the zero-roots
+  scan-global. Prose-only edit, sanctioned here; no assertion changes.
+- D7 Out-of-scope residual, named per AGENTS.md's weakness-disposition
+  rule: a matching-scope declared root that does not exist on disk also
+  yields an empty scan (`includedSourceRoots()` never checks existence;
+  `SourceMetadataScannerState.files()` silently skips non-directories,
+  SourceMetadataScannerState.java:291-293), surfaced today only in the
+  advisory channel (`missingDeclaredRoots`). Follow-up candidate, not
+  this change.
 
 ## Tests (business-level, tied to the control objectives)
 
@@ -138,6 +175,11 @@ safe direction per AGENTS.md.
 - Z5 unset input mode behaves as SOURCE_TREE: diagnostic fires with no
   explicit `.inputMode(...)`.
 - Z6 mixed-scope roots (a matching TEST root present) → no diagnostic.
+- Z7 excluded-generated-root cell (plan review round 1, finding 1):
+  TEST scope + required PRODUCTION main root + an EXCLUDED
+  (`included=false`) TEST generated root → diagnostic fires (still a
+  silent empty scan) and the detail names the exclusion per root — it
+  never claims no TEST root exists.
 
 ### E2E: new scenario `diagnostics/source-tree-zero-roots`
 
@@ -149,7 +191,11 @@ the edge reclassifies to `interface_dispatch` POSSIBLE with
 skip). In the control leg (matching scope) the same fixture promotes
 `service_loader demo.App#lambda$run$0 -> demo.DefaultProvider#record`
 to DEFINITE with `selection=unique`, one classpath-backed descriptor,
-and source-attributed evidence paths. Consequences:
+and source-attributed evidence paths. (This falsifies plan-review round
+1's feasibility note that the mismatch leg "still produces the
+service_loader edge" — the scope-invariant graph still emits the EDGE,
+but its service_loader classification is source-tagged and dies with
+the empty source scan.) Consequences:
 
 - The e2e pin targets the TOP-LEVEL diagnostics channel (the primary
   surface for this diagnostic — `SemanticCallFacts.diagnostics()`,
@@ -180,7 +226,10 @@ and source-attributed evidence paths. Consequences:
   fact; the plain invokes control facts stay DEFINITE; and
   `expectedAbsent` pins that no `service_loader` relationship is
   emitted at DEFINITE (the source-tagged classification died with the
-  empty source scan).
+  empty source scan). The sidecar must NOT carry a `scope` field — the
+  loader rejects it for any kind other than `scoped`
+  (E2eScenarioSidecar.java:101-104); the mismatch is encoded in the
+  kind itself.
 
 ## TDD sequence
 
@@ -203,13 +252,25 @@ implementation review loops after GREEN until a round reports no new
 addressable findings; CodeRabbit full review on the PR with inline
 receipts.
 
+Plan review round 1 (session ses_da9d51370ffeki361toLqFK0Zx, against
+30ec5f9e): VERDICT PLAN-REVISE. Findings folded: (1) MEDIUM
+excluded-generated-root cell — D3 detail now enumerates per-root
+scope+inclusion, Z7 added; (2) MEDIUM helper independence from the
+SPRING_BOOT gate — D1 rewritten; (3) LOW stale blast-radius note
+sentence — D6 sanctions the prose edit; (4) LOW modeLimitations parity
+— D2 records the deliberate divergence; (5) LOW missing-on-disk root
+residual — D7 names it out of scope; (6) LOW citation drift — fixed.
+Round 1's feasibility claim that the mismatch leg keeps a
+service_loader edge was falsified by the spike (see the e2e section).
+
 ## Confidence
 
-0.88 — the emit site, condition, and both surfacing channels are
+0.9 — the emit site, condition, and both surfacing channels are
 verified against the current tree and the PR #157 blast-radius
 precedent; the pre-sidecar spike (run 2026-12-08) empirically pinned the
 mismatch leg (no service_loader edges — the blast-radius pin moved to
 the unit level; the e2e pins the top-level diagnostics channel via a
 new `expectedDiagnostics` sidecar section) and the control leg
-(DEFINITE, selection=unique). Residual risk: the sidecar-harness
-extension itself (small, allowlist-disciplined).
+(DEFINITE, selection=unique); plan review round 1's six findings are
+folded. Residual risk: the sidecar-harness extension itself (small,
+allowlist-disciplined).
