@@ -279,6 +279,57 @@ class JavacQualifierDeclineAuthorityTest {
   }
 
   // ------------------------------------------------------------------
+  // Round-2 review finding 1: the candidate-side decline must not
+  // fabricate a DEFINITE at an unqualified QUARKUS injection point
+  // (the empty-request arm filters candidates by explicit qualifiers,
+  // so emptying a declined candidate's list newly admits it).
+  // ------------------------------------------------------------------
+
+  @Test
+  void quarkusCandidateDeclineCannotFabricateDefinite() throws IOException {
+    AnalysisContext context = context(
+        "escape-quarkus", AnalysisContext.Framework.QUARKUS, Map.of(
+            "jakarta/enterprise/context/ApplicationScoped.java",
+            "package jakarta.enterprise.context;"
+                + " public @interface ApplicationScoped {}",
+            "jakarta/inject/Inject.java",
+            "package jakarta.inject; public @interface Inject {}",
+            "demo/EscapedBean.java", """
+                package demo;
+                import jakarta.enterprise.context.ApplicationScoped;
+                @ApplicationScoped @Fo\\u006f("x") public class EscapedBean { }
+                """,
+            "demo/Consumer.java", """
+                package demo;
+                import jakarta.enterprise.context.ApplicationScoped;
+                import jakarta.inject.Inject;
+                @ApplicationScoped public class Consumer {
+                  @Inject public Consumer(EscapedBean bean) { }
+                }
+                """,
+            "demo/Foo.java", """
+                package demo;
+                public @interface Foo { String value() default ""; }
+                """),
+        List.of(new AnalysisContext.BindingCandidateMetadata(
+            "escapedBean", "demo.EscapedBean", List.of(), List.of(), "bean",
+            "demo.EscapedBean", null, null, List.of(), List.of(),
+            true, false, false, null, null)));
+    System.setProperty(FLAG, "true");
+    SemanticCallFacts.Fact fact = injectionFact(context, "demo.Consumer");
+    // The declined candidate stays VISIBLE (eligibility unchanged) but
+    // the certainty ladder must abstain: a bean whose true qualifier
+    // set is unknown-but-nonempty is not provably eligible for an
+    // unqualified CDI injection point — no fabricated DEFINITE.
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(),
+        fact.toString());
+    assertEquals("qualifier_mirror_unattributed",
+        attribute(fact, "javacQualifierAbstention"),
+        "the declined candidate's evidence rides the fact: "
+            + fact.evidence());
+  }
+
+  // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
 
@@ -312,6 +363,14 @@ class JavacQualifierDeclineAuthorityTest {
 
   private AnalysisContext springContext(String id, Map<String, String> files)
       throws IOException {
+    return context(id, AnalysisContext.Framework.SPRING_BOOT, files, List.of());
+  }
+
+  private AnalysisContext context(
+      String id, AnalysisContext.Framework framework,
+      Map<String, String> files,
+      List<AnalysisContext.BindingCandidateMetadata> rows)
+      throws IOException {
     Path root = temp.resolve(id);
     Path sourceRoot = root.resolve("src/main/java");
     for (Map.Entry<String, String> entry : files.entrySet()) {
@@ -321,16 +380,25 @@ class JavacQualifierDeclineAuthorityTest {
     }
     return AnalysisContext.builder()
         .id(id)
-        .framework(AnalysisContext.Framework.SPRING_BOOT)
-        .frameworkVersion("3.4.0")
+        .framework(framework)
+        .frameworkVersion(
+            framework == AnalysisContext.Framework.SPRING_BOOT ? "3.4.0" : "3.40.1")
         .fixtureId("javac-qualifier-decline-authority-test")
-        .javaRelease(17)
+        .javaRelease(framework == AnalysisContext.Framework.SPRING_BOOT ? 17 : 21)
         .repositoryRoot(root)
         .applicationClasses(Files.createDirectories(root.resolve("classes")))
         .selectedProfile("test")
         .analysisScope(AnalysisContext.Scope.PRODUCTION)
         .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
         .dependencyClasspathRequired(false)
+        .frameworkBindingMetadata(new AnalysisContext.FrameworkBindingMetadata(
+            "0.1.0", rows, List.of(), List.of()))
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            framework == AnalysisContext.Framework.QUARKUS
+                ? "quarkus-cdi-annotations" : "spring-bean-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
         .provenance(AnalysisContext.Provenance.forTesting())
         .build();
   }
