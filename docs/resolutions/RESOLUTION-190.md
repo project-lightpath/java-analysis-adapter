@@ -48,6 +48,13 @@ Issue: #190. Branch: `issue-190-validator-ci`. Plan: `docs/plans/PLAN-190.md`.
    false` anchor bound to the checkout step's own `with:` block — a decoy
    `with:` block on an unrelated action previously satisfied the pin
    while the checkout left the auth token in `.git/config`.
+9. **REVIEW_07** — review round 7 hardening: the round-6 checkout-with
+   regex was not indentation-bounded — any other key in the checkout's
+   `with:` block re-armed the traversal into later steps, and a fork
+   action name (`actions/checkout-evil@v1`) satisfied the anchor. The
+   regex now requires `with:` immediately after the checkout `uses:`
+   line, backreference-bounded deeper-indented keys, and a
+   word-boundary action name.
 
 ## Evidence receipts (gates, 2026-12-08)
 
@@ -120,7 +127,13 @@ on conformant parsers — not exploitable on GitHub, no pin needed.
 
 | # | Finding | Disposition |
 |---|---------|-------------|
-| 1 | `persist-credentials: false` key in ANY step's `with:` satisfies the pin while the checkout persists its token (minor) | Fixed in REVIEW_06 — the anchor now requires `uses: actions/checkout` followed by a `with:` block containing the key; decoy probe fails closed. Not probed earlier: run-before-checkout ordering fails loudly at the platform (empty workspace), fail-closed, no pin needed |
+| 1 | `persist-credentials: false` key in ANY step's `with:` satisfies the pin while the checkout persists its token (minor) | Fixed in REVIEW_06 — the anchor then required `uses: actions/checkout` followed by a `with:` block containing the key; the round-6 decoy probe (checkout without `with:`) failed closed. Round 7 later showed that fix itself failed open once the checkout's `with:` held any other key — closed in REVIEW_07 |
+
+## Adversarial review disposition (round 7)
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | REVIEW_06's checkout-with regex not indentation-bounded: a benign key in the checkout's `with:` re-arms traversal so a decoy step's `persist-credentials: false` matches (major); fork action name `actions/checkout-evil@v1` also satisfies the anchor (1b) | Fixed in REVIEW_07 — `with:` must immediately follow the checkout `uses:` line; keys strictly deeper than `with:` via backreference; action name word-boundary `(?:@\|[ \t])`. Probes: decoy-with-extra-key, decoy-without-with, and fork-name shapes all FAIL; real and extra-with-key shapes PASS. Two benign fail-closed residuals accepted: blank line between `uses:` and `with:`, trailing comment after `false`. Wiring-only pin, no scan-global diagnostic blast radius |
 
 ## Owner actions (not automatable in-tree)
 

@@ -1830,12 +1830,18 @@ class ValidatorLaneWiringTest(unittest.TestCase):
         # step's key line (review round 6, finding 1: a decoy with: block
         # on an unrelated action previously satisfied the pin while the
         # checkout persisted its credentials — the non-comment analogue
-        # of round-5 finding 2).
+        # of round-5 finding 2). Round 7, finding 1 tightened the regex:
+        # with: must be the line immediately after the checkout uses:
+        # line, keys inside the block must be strictly deeper than the
+        # with: line (backreference-bounded), and the action name is
+        # word-boundary matched so a fork like actions/checkout-evil@v1
+        # cannot satisfy the anchor.
         self.assertIsNotNone(
             re.search(
-                r"^\s*-?\s*uses:\s*actions/checkout[^\n]*\n"
-                r"\s*with:\s*\n(?:\s+[^\s#][^\n]*\n)*?"
-                r"\s*persist-credentials:\s*false\s*$",
+                r"^(?P<u>[ \t]*)-?[ \t]*uses:[ \t]*actions/checkout(?:@|[ \t])[^\n]*\n"
+                r"(?P<i>[ \t]*)with:[ \t]*\n"
+                r"(?:(?P=i)[ \t]+[^\n]*\n)*?"
+                r"(?P=i)[ \t]+persist-credentials:[ \t]*false[ \t]*$",
                 block, re.MULTILINE),
             "the checkout step must set persist-credentials: false "
             "in its with: block")
