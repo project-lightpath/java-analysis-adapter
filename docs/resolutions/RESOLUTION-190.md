@@ -75,6 +75,20 @@ Issue: #190. Branch: `issue-190-validator-ci`. Plan: `docs/plans/PLAN-190.md`.
 | 1 | plain-scalar continuation after same-line run: value (`run: make validator-test` + deeper `|| true`) fails open (major) | Fixed in REVIEW_03 — continuation lines rejected; probed at both continuation indents, fails closed |
 | 2 | step-level `env:`/`shell:` un-pinned; a PATH override plus a fake `make` neuters the lane (minor; class-wide property of the textual-anchor style, also in Java25LaneWiringTest) | Fixed in REVIEW_03 for this class — `env:`/`shell:` pinned absent at any depth; the sibling-class residual recorded as a follow-up candidate (MAKE env var does not neuter; PATH override does) |
 | 3 | `yaml.safe_load` receipt tolerates duplicate keys GitHub rejects (nit) | Fixed — receipt re-run with a duplicate-key-strict loader; shipped ci.yml has none |
+
+## Adversarial review disposition (round 4)
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | dash-inline step key `- if: false` escapes the `^\s+if:` pin (major) | Fixed in REVIEW_04 — `^\s*-?\s*if:`; probed, fails closed |
+| 2 | command extraction `run:\s*(.+)` unanchored — satisfied by `# run:` comments and `name: run:make ...` labels (major; reopens round-1 class) | Fixed in REVIEW_04 — anchored `^\s*-?\s*run:[ \t]*(.+)$`; comment-only and name-capture probes fail closed |
+| 3 | same dash-inline escape for the env:/shell: pin (minor) | Fixed in REVIEW_04 — `^\s*-?\s*(env\|shell):`; probed, fails closed |
+
+Round-4 note: the round-3 rows above said "at any depth"; the dash-inline
+key form (`- if:`, `- env:`) is a distinct layout GitHub accepts, closed
+only in REVIEW_04. The comment-then-continuation shape (deeper comment
+between an on-line run: value and a deeper continuation) is invalid YAML
+on conformant parsers — not exploitable on GitHub, no pin needed.
 | 5 | PRE-EXISTING: `persist-credentials: false` missing on adapter-tests / service-loader-e2e / java-lint checkouts | Out of scope for #190 — recorded as a follow-up candidate for the owner (separate hygiene commit/issue) |
 | 6 | PRE-EXISTING: action version drift in java25-e2e (setup-java@v4, upload-artifact@v4) | Out of scope for #190 — follow-up candidate |
 | 7 | EVIDENCE_01 outstanding | This document |

@@ -1857,7 +1857,7 @@ class ValidatorLaneWiringTest(unittest.TestCase):
         self.assertNotIn(
             "run: |", block,
             "the validator-tests job must use single-line run steps")
-        commands = re.findall(r"run:\s*(.+)", block)
+        commands = re.findall(r"^\s*-?\s*run:[ \t]*(.+)$", block, re.MULTILINE)
         # The pin must bind to an actual command, not to a comment anywhere
         # in the block (review round 1, finding 1: assertIn over the whole
         # block was satisfiable by `# make validator-test`).
@@ -1873,13 +1873,13 @@ class ValidatorLaneWiringTest(unittest.TestCase):
             "continue-on-error", block,
             "the validator-tests job must fail the CI run on failure")
         self.assertIsNone(
-            re.search(r"^\s+if:", block, re.MULTILINE),
+            re.search(r"^\s*-?\s*if:", block, re.MULTILINE),
             "the validator-tests job and its steps must not be conditional")
         # env:/shell: overrides at any depth could neuter the step silently
         # (review round 3, finding 2: e.g. an env: PATH override plus a
         # committed fake make). The job has no legitimate use for either.
         self.assertIsNone(
-            re.search(r"^\s+(env|shell):", block, re.MULTILINE),
+            re.search(r"^\s*-?\s*(env|shell):", block, re.MULTILINE),
             "the validator-tests job must not override env or shell")
         # Never a count-based gate (owner policy 2026-12-08): no step of the
         # job may pin or compare an expected number of tests. Word-boundary
