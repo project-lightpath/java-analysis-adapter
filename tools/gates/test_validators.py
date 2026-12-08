@@ -1839,6 +1839,17 @@ class ValidatorLaneWiringTest(unittest.TestCase):
         # not sufficient. Every checkout step in the job must satisfy the
         # pin (a hardened second checkout does not redeem a token-persisting
         # first one).
+        # A uses: step whose value begins on a following line (plain
+        # continuation or block scalar) parses to the same string GitHub
+        # receives but evades the checkout detection below (review round
+        # 11: the continuation x multi-checkout cell — a sneaky off-line
+        # checkout with persist-credentials defaulting to true previously
+        # escaped the pin entirely, mirroring the run: guard of rounds
+        # 1-3).
+        self.assertIsNone(
+            re.search(r"^\s*-?\s*uses:\s*(?:$|[>|][+-]?\s*(?:#.*)?$)",
+                      block, re.MULTILINE),
+            "uses: steps must carry their value on the same line")
         lines = block.splitlines()
         checkout_steps: list[tuple[int, str]] = [
             (i, line) for i, line in enumerate(lines)

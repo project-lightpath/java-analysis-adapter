@@ -74,6 +74,12 @@ Issue: #190. Branch: `issue-190-validator-ci`. Plan: `docs/plans/PLAN-190.md`.
    checkout (`uses: "actions/checkout@v7"`) with
    `persist-credentials: true` previously escaped the per-checkout pin
    (quoting × multi-checkout was the unprobed pairwise cell).
+13. **REVIEW_11** — review round 11 hardening: `uses:` steps must carry
+   their value on the same line — an off-line `uses:` value (plain
+   continuation or block scalar) parses to the same string GitHub
+   receives but evaded checkout detection, letting a token-persisting
+   checkout hide next to a hardened one (continuation × multi-checkout,
+   the `uses:` analogue of the round-3 `run:` guard).
 
 ## Evidence receipts (gates, 2026-12-08)
 
@@ -173,6 +179,12 @@ on conformant parsers — not exploitable on GitHub, no pin needed.
 | # | Finding | Disposition |
 |---|---------|-------------|
 | 1 | quoted `uses:` scalar on a second checkout escapes checkout detection, so a token-persisting quoted checkout hides behind a hardened unquoted one (minor; the quoting × multi-checkout pairwise cell) | Fixed in REVIEW_10 — detection broadened to `['\"]?` with `@`/space/quote/EOL alternatives; both quoted second-checkout shapes FAIL, single quoted hardened checkout PASSES, fork-name and unquoted-decoy regressions still FAIL |
+
+## Adversarial review disposition (round 11)
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | off-line `uses:` value (plain continuation or block scalar) evades checkout detection, letting a token-persisting checkout hide next to a pinned one (major; continuation × multi-checkout — the `uses:` analogue of the round-3 `run:` guard) | Fixed in REVIEW_11 — `uses:` must carry its value on the same line (empty value and `\|`/`>` indicators rejected); both off-line shapes FAIL, real/quoted controls PASS, multi-checkout regression still FAILS |
 
 ## Owner actions (not automatable in-tree)
 
