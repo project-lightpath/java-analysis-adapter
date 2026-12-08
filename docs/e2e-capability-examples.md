@@ -87,6 +87,5 @@ boundary caps certainty, pinned as a positive fact plus negative assertions.
    record any divergence in `matrixProvenance`).
 3. The runner discovers the directory automatically; the orphan check fails
    the lane if a directory lacks a sidecar or vice versa.
-4. Run `make e2e-test`, then `make adapter-test` (bump the
-   `SurefireTestCounter` literal in the Makefile to the new total) and
+4. Run `make e2e-test`, then `make adapter-test` and
    `make java-lint`.
