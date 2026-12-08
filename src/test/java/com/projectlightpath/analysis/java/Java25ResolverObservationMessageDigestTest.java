@@ -214,6 +214,23 @@ class Java25ResolverObservationMessageDigestTest {
         "a second-run-only cell must be named: " + refused.getMessage());
   }
 
+  @Test
+  void requireDeterministicMessagesRefusesDuplicateCellIdsWithinARun() {
+    // Review r2 F2: an observation with a duplicate cell id is
+    // internally inconsistent (LinkedHashMap.put would silently keep
+    // the last cell's digest and could pass the guard on a survivor
+    // match) — the guard must refuse the run itself.
+    JsonNode duplicated = observation(
+        cell("er3", row("compiler.err.x", "m", "E.java", 1, 1)),
+        cell("er3", row("compiler.err.x", "OTHER", "E.java", 2, 1)));
+    IllegalStateException refused = assertThrows(
+        IllegalStateException.class,
+        () -> Java25ResolverObservationHarness
+            .requireDeterministicMessages(duplicated, duplicated));
+    assertTrue(refused.getMessage().contains("er3"),
+        "the duplicate id must be named: " + refused.getMessage());
+  }
+
   // === synthetic-tree builders (no JDK 25, no javac — pyramid base) ===
 
   private static JsonNode observation(JsonNode... cells) {
