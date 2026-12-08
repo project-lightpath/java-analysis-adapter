@@ -55,6 +55,12 @@ Issue: #190. Branch: `issue-190-validator-ci`. Plan: `docs/plans/PLAN-190.md`.
    regex now requires `with:` immediately after the checkout `uses:`
    line, backreference-bounded deeper-indented keys, and a
    word-boundary action name.
+10. **REVIEW_08** — review round 8 hardening: one-character fix — the
+   checkout-with pin requires whitespace after the `persist-credentials:`
+   colon (`[ \t]+`), so a no-space plain-scalar continuation of another
+   `with:` key (`persist-credentials:false` folded into a `foo: bar`
+   value — valid YAML, accepted by GitHub, leaving the input unset and
+   the checkout persisting its token) can no longer satisfy the anchor.
 
 ## Evidence receipts (gates, 2026-12-08)
 
@@ -134,6 +140,12 @@ on conformant parsers — not exploitable on GitHub, no pin needed.
 | # | Finding | Disposition |
 |---|---------|-------------|
 | 1 | REVIEW_06's checkout-with regex not indentation-bounded: a benign key in the checkout's `with:` re-arms traversal so a decoy step's `persist-credentials: false` matches (major); fork action name `actions/checkout-evil@v1` also satisfies the anchor (1b) | Fixed in REVIEW_07 — `with:` must immediately follow the checkout `uses:` line; keys strictly deeper than `with:` via backreference; action name word-boundary `(?:@\|[ \t])`. Probes: decoy-with-extra-key, decoy-without-with, and fork-name shapes all FAIL; real and extra-with-key shapes PASS. Two benign fail-closed residuals accepted: blank line between `uses:` and `with:`, trailing comment after `false`. Wiring-only pin, no scan-global diagnostic blast radius |
+
+## Adversarial review disposition (round 8)
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | `persist-credentials` anchor satisfiable by a no-space plain-scalar continuation of another `with:` key (`foo: bar` + deeper `persist-credentials:false` — valid YAML/GitHub, input unset, token persisted) (major) | Fixed in REVIEW_08 — `[ \t]+` after the colon; probe FAILS, real and double-space shapes PASS. Fail-closed residuals dispositioned, no pin needed: `uses:` comment adjacency breaks, decoy `with:` in another step, tab/space mixes, `False` capitalization, nested map under `with:` (GitHub schema rejects non-scalar `with:` values), quoted `"false"`, `persist-credentials_extra`, CRLF (normalized by `read_text`), `run: >` folded scalars (exact-match pin), `uses: actions/checkout @v7` (GitHub grammar rejects) |
 
 ## Owner actions (not automatable in-tree)
 

@@ -1841,7 +1841,7 @@ class ValidatorLaneWiringTest(unittest.TestCase):
                 r"^(?P<u>[ \t]*)-?[ \t]*uses:[ \t]*actions/checkout(?:@|[ \t])[^\n]*\n"
                 r"(?P<i>[ \t]*)with:[ \t]*\n"
                 r"(?:(?P=i)[ \t]+[^\n]*\n)*?"
-                r"(?P=i)[ \t]+persist-credentials:[ \t]*false[ \t]*$",
+                r"(?P=i)[ \t]+persist-credentials:[ \t]+false[ \t]*$",
                 block, re.MULTILINE),
             "the checkout step must set persist-credentials: false "
             "in its with: block")
