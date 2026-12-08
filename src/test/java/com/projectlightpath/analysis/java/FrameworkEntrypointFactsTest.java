@@ -2425,6 +2425,237 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
+  /**
+   * J29 (issue #191, ic3 residual): a member type of an implicit class
+   * owns its classic-arm facts under the implicit-class-qualified binary
+   * name — {@code Nested$Helper}, never the flat {@code Helper} spelling
+   * that names a type which does not exist at that spelling. The index
+   * already pins the binary name (Java25ResolverAccuracyTest ic3); this
+   * cell pins the CLASSIC-ARM extraction side.
+   */
+  @Test
+  void j29CompactMemberTypeClassicMainUsesImplicitQualifiedOwner() throws IOException {
+    Path root = springRoot("jep512-member-owner/src/main/java");
+    write(root, "Nested.java", """
+        class Helper {
+          public static void main(String[] args) { }
+        }
+        void main() { }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$Helper#main").stream()
+            .filter(item -> item.modelRule().equals("jvm-main-entrypoint"))
+            .count(),
+        "the compact file's member-type classic main emits under the"
+            + " implicit-class-qualified binary name; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "Helper#main").isEmpty(),
+        "the flat member spelling must not name a fact owner; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J29b: nested-in-nested — a member type declared inside a member type
+   * of an implicit class chains BOTH qualifiers
+   * ({@code Nested$Helper$Inner}), the same fold a normal file applies
+   * to {@code Outer$Helper$Inner}.
+   */
+  @Test
+  void j29bNestedInNestedMemberChainsBothQualifiers() throws IOException {
+    Path root = springRoot("jep512-member-owner-nested/src/main/java");
+    write(root, "Nested.java", """
+        class Helper {
+          static class Inner {
+            public static void main(String[] args) { }
+          }
+        }
+        void main() { }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$Helper$Inner#main").size(),
+        "nested-in-nested chains the implicit and member qualifiers; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J29c: boundary — a member type named exactly like the implicit
+   * class. javac rejects the duplicate, but the adapter's textual fold
+   * must neither crash nor collapse the chain: the owner is
+   * {@code Nested$Nested}, distinct from the implicit class
+   * {@code Nested} itself.
+   */
+  @Test
+  void j29cMemberNamedLikeImplicitClassDoesNotCollapse() throws IOException {
+    Path root = springRoot("jep512-member-owner-self-named/src/main/java");
+    write(root, "Nested.java", """
+        class Nested {
+          public static void main(String[] args) { }
+        }
+        void main() { }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$Nested#main").size(),
+        "the self-named member keeps its own qualified owner; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "Nested#main").stream()
+            .noneMatch(item -> item.modelRule().equals("jvm-main-entrypoint")),
+        "the member's main must not be attributed to the implicit class"
+            + " itself; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J29d: the collision cell — a real top-level {@code Helper} in a
+   * sibling file. Pre-fix, both classic mains rendered the flat
+   * {@code Helper#main}, making the compact member's fact
+   * indistinguishable from (and falsely matchable with) the real
+   * top-level type's fact — the wrong-owner attribution the issue names.
+   */
+  @Test
+  void j29dMemberOwnerDoesNotCollideWithRealTopLevelType() throws IOException {
+    Path root = springRoot("jep512-member-owner-collision/src/main/java");
+    write(root, "Nested.java", """
+        class Helper {
+          public static void main(String[] args) { }
+        }
+        void main() { }
+        """);
+    write(root, "Helper.java", """
+        public class Helper {
+          public static void main(String[] args) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$Helper#main").size(),
+        "the compact member's fact keeps its qualified owner; facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "Helper#main").size(),
+        "the real top-level Helper's fact is untouched; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J29e: annotated members — the declarationStart/annotation-block
+   * normalization must survive the implicit-class chain
+   * ({@code Nested$Helper} for an annotated member main).
+   */
+  @Test
+  void j29eAnnotatedMemberMainKeepsQualifiedOwner() throws IOException {
+    Path root = springRoot("jep512-member-owner-annotated/src/main/java");
+    write(root, "Nested.java", """
+        class Helper {
+          @Deprecated
+          public static void main(String[] args) { }
+        }
+        void main() { }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$Helper#main").size(),
+        "an annotated member main keeps its qualified owner; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J29f: a LOCAL class directly inside a method of the implicit class
+   * has no textual enclosing type — it renders with the javac local
+   * binary discipline {@code Nested$1L} (the index's
+   * {@code Elements.getBinaryName} spelling), not the flat {@code L}.
+   */
+  @Test
+  void j29fLocalClassInImplicitMainUsesLocalBinaryDiscipline() throws IOException {
+    Path root = springRoot("jep512-member-owner-local/src/main/java");
+    write(root, "Nested.java", """
+        void main() {
+          class L {
+            public static void main(String[] args) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$1L#main").size(),
+        "a local class in an implicit-class method renders with the"
+            + " $-ordinal binary discipline; facts: " + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "L#main").isEmpty(),
+        "the flat local spelling must not name a fact owner; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J29g: the choke point covers more than mains — a reflection
+   * {@code Class.forName} site inside a member type of an implicit
+   * class carries the qualified owner on the fact's caller identity.
+   */
+  @Test
+  void j29gReflectionSiteInsideMemberUsesQualifiedOwner() throws IOException {
+    Path root = springRoot("jep512-member-owner-reflection/src/main/java");
+    write(root, "Nested.java", """
+        class Helper {
+          void go() throws ClassNotFoundException {
+            Class.forName("Nested");
+          }
+        }
+        void main() { }
+        """);
+
+    SemanticCallFacts facts = analyzeWithDynamicFeatures(root, 25);
+    assertTrue(facts.providerFacts().stream()
+            .anyMatch(item -> item.caller().equals("Nested$Helper#go")
+                && item.relationshipType().equals("reflection")
+                && item.evidence().get(0).symbols().contains("Class.forName")),
+        "the reflection site inside the member type carries the"
+            + " qualified owner; facts: " + facts.providerFacts());
+    assertTrue(facts.providerFacts().stream()
+            .noneMatch(item -> item.caller().startsWith("Helper#")),
+        "the flat member spelling must not name a reflection caller; facts: "
+            + facts.providerFacts());
+  }
+
+  /**
+   * J29h: the shadow-scope chain joins the qualified spelling — a real
+   * top-level {@code Helper} whose supertype declares a member
+   * {@code String} must NOT shadow the COMPACT member Helper's classic
+   * main (the flat chain resolved the sibling's inherited String and
+   * false-declined the main, manifestation 3 of the weakness
+   * disposition).
+   */
+  @Test
+  void j29hSiblingSupertypeStringDoesNotShadowMemberMain() throws IOException {
+    Path root = springRoot("jep512-member-owner-shadow/src/main/java");
+    write(root, "Base.java", """
+        class Base {
+          class String { }
+        }
+        """);
+    write(root, "Helper.java", """
+        class Helper extends Base { }
+        """);
+    write(root, "Nested.java", """
+        class Helper {
+          public static void main(String[] args) { }
+        }
+        void main() { }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$Helper#main").size(),
+        "the sibling Helper's inherited String is not in scope at the"
+            + " compact member Helper's main — the chain must resolve"
+            + " Nested$Helper, not the flat sibling; facts: "
+            + facts.frameworkFacts());
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------

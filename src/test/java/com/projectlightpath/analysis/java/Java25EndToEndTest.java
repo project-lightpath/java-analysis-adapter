@@ -247,6 +247,48 @@ class Java25EndToEndTest {
             + facts.frameworkFacts());
   }
 
+  /**
+   * Issue #191 (ic3 residual, classic-arm side): a member type of an
+   * implicit class owns its classic main fact under the binary name
+   * javac compiles ({@code Nested$Helper.class} exists), distinct from a
+   * same-named real top-level {@code Helper} — and the member main is
+   * launchable by its binary name, proving the identity is real, not a
+   * textual artifact. The implicit no-arg main keeps the launch root.
+   */
+  @Test
+  void compactMemberTypeClassicMainUsesBinaryOwner() throws IOException {
+    requireLaneJdk25();
+    Path fixtureRoot = copyFixture("compact-member-classic");
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    Path classes = fixtureRoot.resolve("target/classes");
+    compileFixture(sourceRoot, classes);
+
+    assertTrue(Files.exists(classes.resolve("Nested$Helper.class")),
+        "javac compiles the member type of the implicit class to its"
+            + " binary name; class files: " + classes);
+    Launch member = launch(classes, "Nested$Helper");
+    assertEquals(0, member.exitValue(), member.output());
+    assertMarkerLine(member.output(), "nested-helper-classic-ok");
+
+    SemanticCallFacts facts = analyzeFixture(fixtureRoot, classes,
+        "java25-e2e-compact-member-classic");
+    assertEquals(1, entrypointFacts(facts, "Nested$Helper#main",
+        "jvm-main-entrypoint").size(), "facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypointFacts(facts, "Helper#main",
+        "jvm-main-entrypoint").size(), "facts: " + facts.frameworkFacts());
+    assertLaunchProtocolRoot(facts, "Nested#main", List.of("void main()"));
+  }
+
+  /** The entrypoint facts for one callee and model rule. */
+  private static List<SemanticCallFacts.Fact> entrypointFacts(
+      SemanticCallFacts facts, String callee, String modelRule) {
+    return facts.frameworkFacts().stream()
+        .filter(fact -> fact.relationshipType().equals("framework_entrypoint"))
+        .filter(fact -> fact.callee().equals(callee))
+        .filter(fact -> fact.modelRule().equals(modelRule))
+        .toList();
+  }
+
   /** Runs the full analyze path over one copied fixture under release 25. */
   private SemanticCallFacts analyzeFixture(Path fixtureRoot, Path classes, String id) {
     AnalysisContext context = AnalysisContext.builder()
