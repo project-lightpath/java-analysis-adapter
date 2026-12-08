@@ -80,10 +80,13 @@ green in isolation do not prove their composition.
   count gate was minimum code coverage, not test count, and the
   `adapter-coverage` lane (85% line floor) is the only regression gate
   for test adequacy (for the adapter suite — the #164 java25-e2e lane
-  keeps a separate VISIBILITY guard via check_surefire_lane.py: fail on
-  a zero-test, failed, or skipped run; the exact expected-test count
-  was deprecated lane-locally too at the owner's direction, 2026-12-08
-  — the number of tests is not a quality measure anywhere). `make adapter-test` is now just the surefire run —
+  keeps a VISIBILITY guard, Surefire-native since #190: `failIfNoTests`
+  is pinned in the pom's java25-test execution and
+  `failIfNoSpecifiedTests` (native default) fails a `-Dtest=` filter
+  matching nothing, so a zero-test run fails the lane; the exact
+  expected-test count was deprecated lane-locally too at the owner's
+  direction, 2026-12-08 — the number of tests is not a quality measure
+  anywhere). `make adapter-test` is now just the surefire run —
   zero failures is the pass condition; there is no post-suite count
   check and no printed total (the per-lane "Tests run" lines Maven
   prints remain in the log). The former
@@ -107,30 +110,37 @@ green in isolation do not prove their composition.
   as adapter-test under the pinned JDK with the JaCoCo agent attached (the
   agent reaches only the default and large-archive surefire executions;
   the sootup scene execution deliberately omits it — scene code is outside
-  the measured denominator) and enforces the business-logic line floor in `config/coverage-floor.json`
-  (floor 85.0, derived from the measured 86.07% baseline). The CI
-  `adapter-coverage` job is a merge-blocking required check. The Python
-  gate scripts live in `tools/gates/` (not `spike/scripts/` — #56 removed
-  Python from the spike; these are product build gates, re-introduced at
-  the maintainer's direction).
+  the measured denominator) and enforces the business-logic line floor
+  natively via JaCoCo's `check` goal (`check@coverage-floor` execution in
+  pom.xml, #190 native-gates): BUNDLE LINE COVEREDRATIO >= 0.85, excluding
+  `ManualAnalysisMain` (manual-analysis CLI entry point; #75 rationale;
+  floor 85.0 derived from the measured 86.07% baseline). The CI
+  `adapter-coverage` job is a merge-blocking required check. The former
+  Python gate scripts were REMOVED at the owner's direction (#190,
+  2026-12-08): hand-rolled enforcement was replaced by the tools' native
+  features; `tools/gates/` now holds only the license-inventory generator.
 - `make supply-chain-scan` (#74) is the supply-chain lane: it generates
-  CycloneDX SBOMs for BOTH poms, validates the triage file
-  (`tools/gates/check_trivyignore.py`), and runs Trivy against the
+  CycloneDX SBOMs for BOTH poms and runs Trivy against the
   with-tests SBOMs, failing on MEDIUM/HIGH/CRITICAL. The scan definition
   lives only in the make recipe; CI's digest-pinned setup-trivy action is
-  purely the installer. Triage entries in `.trivyignore.yaml` require
-  `id`, `expired_at`, and a `statement`; Trivy 0.72.0 itself honors
-  `expired_at`, and the validator additionally fails on stale, unrationaled,
-  or malformed entries.
+  purely the installer. Triage entries in `.trivyignore.yaml` carry `id`,
+  `expired_at`, and a `statement`; Trivy 0.72.0 itself honors `expired_at`
+  (an expired entry stops suppressing and the scan fails if the
+  vulnerability is still present). `statement` is a reviewed-by-convention
+  field (#190 native-gates): the former Python validator was removed — the
+  kubernaut precedent (`.govulncheck-ignore.yaml` + tool-native
+  enforcement) shows the policy holds with zero repo-owned validation
+  code, and the triage file is a small reviewed diff.
 
 - `make license-inventory` (#86) is the license attribution drift gate: it
   regenerates `THIRD-PARTY-NOTICES.md` in memory from the CycloneDX SBOMs
   and fails if the committed file has drifted; `make license-inventory-write`
   updates it deliberately. The generator is
-  `tools/gates/generate_license_inventory.py`.
-- `make validator-test` runs the Python gate test suite
-  (`tools/gates/test_validators.py`) covering the coverage floor checker,
-  the supply-chain triage validator, and their wiring regressions.
+  `tools/gates/generate_license_inventory.py` — the one Python tool kept
+  after the #190 native-gates removal: it GENERATES the inventory from
+  SBOMs (no tool-native equivalent); it is not a hand-rolled validator.
+  Its former unit tests (in the deleted `test_validators.py`) went with
+  the #190 removal; the drift gate itself remains the CI enforcement.
 
   `make adapter-test` is the only JUnit gate target (adapter-coverage runs the
   same suite for measurement, not as an extra gate): JUnit schedules the test methods
