@@ -40,12 +40,21 @@ abstract class BoundedFrameworkModelGeneratedFacts extends BoundedFrameworkModel
       SemanticCallFacts.Certainty certainty = metadataAvailable
           ? SemanticCallFacts.Certainty.DEFINITE
           : SemanticCallFacts.Certainty.UNRESOLVED;
-      String callee = generated.file().typeName() + "#" + generated.method().name();
+      // Issue #191 (implementation review r2 finding 1): the generated
+      // seam is gated ONLY on file.generated() (no component or class
+      // block gate), so this fact is LIVE for compact files — the
+      // owner must be the declaration's TRUE owner (Gen$Helper for a
+      // member of an implicit class), never the flat file-primary
+      // spelling (Gen#go names a method that does not exist on Gen).
+      // For every non-implicit file factOwner is exactly
+      // file.typeName(), so only implicit files change behavior.
+      String owner = scanner.factOwner(generated.file(), generated.method());
+      String callee = owner + "#" + generated.method().name();
       facts.add(SemanticCallFacts.Fact.framework(
           generatedFactId(scanner, generated),
           context,
           new SemanticCallFacts.Fact.FrameworkInput(
-              "quarkus:generated-source:" + generated.file().typeName(),
+              "quarkus:generated-source:" + owner,
               callee,
               "generated_implementation",
               certainty,
@@ -53,7 +62,7 @@ abstract class BoundedFrameworkModelGeneratedFacts extends BoundedFrameworkModel
               List.of(new SemanticCallFacts.Evidence(
                   "generated_source",
                   generated.file().displayPath(),
-                  List.of(generated.file().simpleTypeName() + "#" + generated.method().name()),
+                  List.of(owner + "#" + generated.method().name()),
                   generated.method().line(),
                   generatedRootAttributes(context, generated))),
               certainty == SemanticCallFacts.Certainty.DEFINITE

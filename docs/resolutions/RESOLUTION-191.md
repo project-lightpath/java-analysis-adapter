@@ -76,7 +76,15 @@ PLAN-REWORK → all findings folded).
   pairwise cell), and the anonymous-guard pin in
   ScannerExtractionCacheTest (deletion fails it); finding 4's
   normal-file twin path enumerated; findings 5/6 folded into the
-  residual wording.
+  residual wording. 
+- Implementation review r2 (session ses_da940cc6bffeBYOrpj4lTysV6y,
+  verdict REWORK — one finding): the Quarkus generated-source seam
+  (gated only on `file.generated()`) was a LIVE wrong-owner DEFINITE
+  for compact member methods — FIXED by the `factOwner` switch in
+  `BoundedFrameworkModelGeneratedFacts` (callee, caller, evidence
+  symbol), RED-first via j29n (`Gen#go` DEFINITE pre-fix →
+  `Gen$Helper#go` post-fix); the residual's blanket "never a
+  wrong-owner fact" claim corrected to cover route/proxy only.
 - j29k re-scoped in GREEN: the reflection-target surface stays
   UNPROVEN on the colliding simple name (clamped default-lane index
   reads the compact member as a top-level duplicate →
@@ -120,15 +128,18 @@ PLAN-REWORK → all findings folded).
   method resolves through the general arms only; its fact owners are
   correctly spelled `Nested$1L`, and index correlation declines on
   `multi_type_file` either way.
-- Route/generated/proxy seams in compact files decline through the
-  empty `classAnnotationBlock` (typeDeclarationStart == 0): a member
-  type's class-level `@RestController`/`@Path` is invisible to
+- Route and PROXY seams in compact files decline through the empty
+  `classAnnotationBlock` (typeDeclarationStart == 0): a member type's
+  class-level `@RestController`/`@Path` is invisible to
   `classIsRouteable` and the component gate — safe-direction
   abstention, never a wrong-owner fact. The route callee's
   `factOwner` switch is therefore not cell-pinnable until that gap
   closes; `FrameworkBeanScanning.addTypeCandidate` stays on
   `file.typeName()` deliberately (the type candidate's owner IS the
-  file-primary type when the gate opens).
+  file-primary type when the gate opens). The QUARKUS GENERATED
+  seam is NOT covered by this gap — it is gated only on
+  `file.generated()` and was a live wrong-owner DEFINITE pre-fix;
+  it is FIXED and pinned by j29n (implementation review r2 finding 1).
 - **factOwner asymmetry (enumerated)**: a producer inside a NESTED
   type of a NORMAL file keeps the file-primary spelling
   (`Outer#produce` for a producer in `Outer$Inner`) — pre-#191

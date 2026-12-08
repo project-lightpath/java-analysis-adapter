@@ -2904,6 +2904,62 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
+  /**
+   * J29n (implementation review r2 finding 1): a method inside a
+   * member type of an implicit class in a GENERATED source root names
+   * its TRUE owner on the Quarkus generated-source fact — the seam is
+   * gated only on {@code file.generated()} (no component or class
+   * block gate), so the flat {@code Gen#go} spelling was a LIVE
+   * wrong-owner DEFINITE fact ({@code Gen} has no {@code go}).
+   */
+  @Test
+  void j29nGeneratedCompactMemberMethodNamesTrueOwner() throws IOException {
+    Path root = springRoot("jep512-member-owner-generated/src/main/java");
+    write(root, "App.java", """
+        public class App { }
+        """);
+    Path generatedRoot = root.getParent().resolve("generated-src/main/java");
+    write(generatedRoot, "Gen.java", """
+        class Helper {
+          void go() { }
+        }
+        void main() { }
+        """);
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(25)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .generatedSourceRoot("generated-src/main/java", generatedRoot,
+            AnalysisContext.Scope.PRODUCTION, true, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-generated-source-root", "generated_source_root",
+            AnalysisContext.MetadataStatus.OBSERVED, "generated-src/main/java"))
+        .build();
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("generated_implementation"))
+            .anyMatch(item -> item.callee().equals("Gen$Helper#go")),
+        "the generated member method names its true owner; facts: "
+            + facts.frameworkFacts());
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("generated_implementation"))
+            .noneMatch(item -> item.callee().equals("Gen#go")),
+        "the implicit class must not own the member's generated method"
+            + " (Gen has no go — a wrong-owner DEFINITE); facts: "
+            + facts.frameworkFacts());
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------

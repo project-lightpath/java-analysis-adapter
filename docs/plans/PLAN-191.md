@@ -155,6 +155,12 @@ class. Fix, uniform and implicit-gated (normal files byte-identical):
   `BoundedFrameworkModelSpringFacts:51,71,72,115,166`,
   `BoundedFrameworkModelIdentity:224,231,243,251`,
   `SootUpRepositoryDeclaredInvokes:33`.
+- `BoundedFrameworkModelGeneratedFacts:43-56` (Quarkus
+  generated-source callee/caller/evidence symbol) switches to
+  `factOwner` — this seam is gated ONLY on `file.generated()`, so it
+  is LIVE for compact files: pre-fix it emitted a wrong-owner
+  DEFINITE (`Gen#go`, a method that does not exist on `Gen`).
+  Pinned by j29n (implementation review r2 finding 1, RED-first).
 - `BoundedFrameworkModelRouteFacts:55` (route callee) switches to
   `factOwner`. NOT cell-pinnable today: compact files produce no route
   candidates at all (the `classAnnotationBlock` visibility gap below),
