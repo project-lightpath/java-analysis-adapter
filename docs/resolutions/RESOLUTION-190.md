@@ -69,6 +69,11 @@ Issue: #190. Branch: `issue-190-validator-ci`. Plan: `docs/plans/PLAN-190.md`.
    token-persisting first one. Every checkout step's `with:` block now
    must carry the key at its minimum key indent (block-scalar content is
    always strictly deeper).
+12. **REVIEW_10** — review round 10 hardening: the checkout-step
+   detection regex tolerates YAML-quoted action refs — a quoted second
+   checkout (`uses: "actions/checkout@v7"`) with
+   `persist-credentials: true` previously escaped the per-checkout pin
+   (quoting × multi-checkout was the unprobed pairwise cell).
 
 ## Evidence receipts (gates, 2026-12-08)
 
@@ -162,6 +167,12 @@ on conformant parsers — not exploitable on GitHub, no pin needed.
 | 1 | block-scalar value inside the checkout `with:` (e.g. `ssh-known-hosts: \|`) hosts a decoy `persist-credentials: false` while the real input is `true` (major) | Fixed in REVIEW_09 — regex replaced with a per-checkout min-indent pin; block-scalar content is strictly deeper than the key level, so a decoy line cannot satisfy the key-level requirement. Probed: decoy shape FAILS, real shapes PASS |
 | 2 | a second, pinned checkout satisfies the anchor while a first checkout persists its token (minor) | Fixed in REVIEW_09 — the pin iterates over ALL checkout steps; the true-then-false sequence FAILS |
 | 3 | round-8 disposition overstated coverage (nit, docs) | Fixed here — the round-8 residual list covered nested maps but not block-scalar hosts or multi-checkout shapes; rounds 8/9 cells recorded separately |
+
+## Adversarial review disposition (round 10)
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | quoted `uses:` scalar on a second checkout escapes checkout detection, so a token-persisting quoted checkout hides behind a hardened unquoted one (minor; the quoting × multi-checkout pairwise cell) | Fixed in REVIEW_10 — detection broadened to `['\"]?` with `@`/space/quote/EOL alternatives; both quoted second-checkout shapes FAIL, single quoted hardened checkout PASSES, fork-name and unquoted-decoy regressions still FAIL |
 
 ## Owner actions (not automatable in-tree)
 

@@ -1842,7 +1842,9 @@ class ValidatorLaneWiringTest(unittest.TestCase):
         lines = block.splitlines()
         checkout_steps: list[tuple[int, str]] = [
             (i, line) for i, line in enumerate(lines)
-            if re.search(r"^\s*-?\s*uses:\s*actions/checkout(?:@|\s)", line)
+            if re.search(
+                r"^\s*-?\s*uses:\s*['\"]?\s*actions/checkout(?:@|\s|['\"]|$)",
+                line)
         ]
         self.assertTrue(
             checkout_steps,
