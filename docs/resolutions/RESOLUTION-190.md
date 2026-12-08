@@ -25,6 +25,15 @@ Issue: #190. Branch: `issue-190-validator-ci`. Plan: `docs/plans/PLAN-190.md`.
    (plain multi-line scalars like `run:\n  make validator-test\n  || true`
    previously hid their continuation from every pin); count-policy regex
    made case-insensitive; PLAN-190 step 3 wording corrected.
+5. **REVIEW_03** — review round 3 hardening: plain-scalar continuations
+   after a same-line `run:` value rejected (a deeper-indented `|| true`
+   following line previously folded into a neutered command while every
+   pin still passed); step/job-level `env:`/`shell:` overrides pinned
+   absent (a PATH override plus a committed fake `make` previously
+   neutered the lane silently); evidence receipt upgraded to a
+   duplicate-key-strict YAML loader (GitHub rejects duplicate workflow
+   keys that `yaml.safe_load` silently tolerates — the shipped file has
+   none, verified strict).
 
 ## Evidence receipts (gates, 2026-12-08)
 
@@ -36,8 +45,9 @@ Issue: #190. Branch: `issue-190-validator-ci`. Plan: `docs/plans/PLAN-190.md`.
   allowed 21, BUILD SUCCESS.
 - `make adapter-test` — **PASS**: 196 tests, Failures 0, Errors 0,
   Skipped 0, BUILD SUCCESS (7:40).
-- CI YAML validated (`yaml.safe_load`) and the job block matches the
-  wiring anchors.
+- CI YAML validated with a duplicate-key-strict loader (GitHub rejects
+  duplicate workflow keys that `yaml.safe_load` silently tolerates;
+  none present) and the job block matches the wiring anchors.
 
 ## Adversarial review disposition (round 1)
 
@@ -57,6 +67,14 @@ Issue: #190. Branch: `issue-190-validator-ci`. Plan: `docs/plans/PLAN-190.md`.
 | 3 | RESOLUTION-190/REVIEW_01 overstated probe completeness | Fixed here: round-1 and round-2 cells recorded separately; history not rewritten |
 | 4 | count regex case-sensitive (`Expected Tests: 5` slips through) (nit) | Fixed in REVIEW_02 — re.IGNORECASE |
 | 5 | PLAN-190 step 3 garbled wording (nit) | Fixed in REVIEW_02 |
+
+## Adversarial review disposition (round 3)
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | plain-scalar continuation after same-line run: value (`run: make validator-test` + deeper `|| true`) fails open (major) | Fixed in REVIEW_03 — continuation lines rejected; probed at both continuation indents, fails closed |
+| 2 | step-level `env:`/`shell:` un-pinned; a PATH override plus a fake `make` neuters the lane (minor; class-wide property of the textual-anchor style, also in Java25LaneWiringTest) | Fixed in REVIEW_03 for this class — `env:`/`shell:` pinned absent at any depth; the sibling-class residual recorded as a follow-up candidate (MAKE env var does not neuter; PATH override does) |
+| 3 | `yaml.safe_load` receipt tolerates duplicate keys GitHub rejects (nit) | Fixed — receipt re-run with a duplicate-key-strict loader; shipped ci.yml has none |
 | 5 | PRE-EXISTING: `persist-credentials: false` missing on adapter-tests / service-loader-e2e / java-lint checkouts | Out of scope for #190 — recorded as a follow-up candidate for the owner (separate hygiene commit/issue) |
 | 6 | PRE-EXISTING: action version drift in java25-e2e (setup-java@v4, upload-artifact@v4) | Out of scope for #190 — follow-up candidate |
 | 7 | EVIDENCE_01 outstanding | This document |

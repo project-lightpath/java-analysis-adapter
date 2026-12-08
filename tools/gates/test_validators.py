@@ -1835,6 +1835,25 @@ class ValidatorLaneWiringTest(unittest.TestCase):
         self.assertIsNone(
             re.search(r"run:\s*$", block, re.MULTILINE),
             "run steps must carry their value on the same line")
+        # A plain scalar may also CONTINUE after a same-line value
+        # (review round 3, finding 1): `run: make validator-test` followed
+        # by a deeper-indented `|| true` line folds into a neutered command
+        # while the extraction above still captures the first line intact.
+        # For every run: line carrying an on-line value, the next non-blank
+        # line must not be a deeper-indented non-comment line.
+        lines = block.splitlines()
+        for i, line in enumerate(lines):
+            if re.search(r"^\s*-?\s*run:\s*\S", line):
+                indent = len(line) - len(line.lstrip())
+                for nxt in lines[i + 1:]:
+                    if not nxt.strip():
+                        continue
+                    nxt_indent = len(nxt) - len(nxt.lstrip())
+                    self.assertFalse(
+                        nxt_indent > indent and not nxt.lstrip().startswith("#"),
+                        "run step values must not continue on following "
+                        "lines (plain-scalar continuation)")
+                    break
         self.assertNotIn(
             "run: |", block,
             "the validator-tests job must use single-line run steps")
@@ -1856,6 +1875,12 @@ class ValidatorLaneWiringTest(unittest.TestCase):
         self.assertIsNone(
             re.search(r"^\s+if:", block, re.MULTILINE),
             "the validator-tests job and its steps must not be conditional")
+        # env:/shell: overrides at any depth could neuter the step silently
+        # (review round 3, finding 2: e.g. an env: PATH override plus a
+        # committed fake make). The job has no legitimate use for either.
+        self.assertIsNone(
+            re.search(r"^\s+(env|shell):", block, re.MULTILINE),
+            "the validator-tests job must not override env or shell")
         # Never a count-based gate (owner policy 2026-12-08): no step of the
         # job may pin or compare an expected number of tests. Word-boundary
         # forms only, so benign redirection like `2>&1` does not trip the
