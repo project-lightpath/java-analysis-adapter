@@ -10,11 +10,6 @@
       "path": "src/main/java/com/projectlightpath/analysis/java/ManualAnalysisMain.java",
       "executableLines": 72,
       "rationale": "manual-analysis CLI entry point; thin argument parsing exercised by the e2e lane, not unit tests"
-    },
-    {
-      "path": "src/main/java/com/projectlightpath/analysis/java/SurefireTestCounter.java",
-      "executableLines": 59,
-      "rationale": "build-gate utility invoked by make adapter-test, not business logic; 57->59 at PR #179 (default-lane non-empty check added to verifyLines)"
     }
   ],
   "baseline": {
