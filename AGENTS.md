@@ -74,6 +74,10 @@ green in isolation do not prove their composition.
   REFACTOR commits contain behavior-identical restructuring under green
   tests (never mixed into GREEN or EVIDENCE); EVIDENCE commits contain
   the gates run, floor raise, and evidence receipts.
+  TDD applies to production code and its tests only; documentation
+  commits (plans, resolution records, evidence receipts, AGENTS.md) need
+  no red-first cell and land as ordinary commits (owner direction,
+  2026-12-08).
 - Gates after every item, mandatory: `make adapter-test` (zero
   failures), `make java-lint` (zero findings). SurefireTestCounter was
   REMOVED entirely at the owner's direction: the intent of the former
