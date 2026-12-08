@@ -404,6 +404,55 @@ class JavacQualifierDeclineAuthorityTest {
         fact.limitation());
   }
 
+  @Test
+  void noMatchWithDeclinedCandidateReportsUnknownQualifiers() throws IOException {
+    // CodeRabbit follow-up round 2: when the ONLY same-type candidate
+    // is declined and filtered out, the no-match fact must report the
+    // unknown qualifier set (and carry the site flag) instead of
+    // silently masking a potential competitor.
+    AnalysisContext context = springContext("declined-only", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "org/springframework/beans/factory/annotation/Qualifier.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Qualifier { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            public interface Greeter { }
+            """,
+        "demo/OnlyShadow.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component @Fo\\u006f("x") public class OnlyShadow implements Greeter { }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            import org.springframework.beans.factory.annotation.Qualifier;
+            @Component public class Consumer {
+              @Autowired public Consumer(@Qualifier("z") Greeter greeter) { }
+            }
+            """,
+        "demo/Foo.java", """
+            package demo;
+            public @interface Foo { String value() default ""; }
+            """));
+    System.setProperty(FLAG, "true");
+    SemanticCallFacts.Fact fact = injectionFact(context, "demo.Consumer");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(),
+        fact.toString());
+    assertEquals("true",
+        attribute(fact, "javacCompetitorQualifierDeclined"),
+        "the declined sole candidate stays visible on the no-match fact: "
+            + fact.evidence());
+    assertTrue(fact.limitation().contains("qualifier set is unknown"),
+        fact.limitation());
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
