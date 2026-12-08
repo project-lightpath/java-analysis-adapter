@@ -70,7 +70,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         List<AnalysisContext.BindingCandidateMetadata> metadataOnlyMatches,
         long eligibleCandidateCount,
         List<AnalysisContext.ResolvedBindingMetadata> selectedRows,
-        Optional<String> requestedShape) {}
+        Optional<String> requestedShape,
+        boolean activeTypeMatchDeclined) {}
 
     private record SelectedFactsRequest(
         BoundedFrameworkModel model,
@@ -170,6 +171,13 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       List<SourceMetadataScannerState.BeanCandidate> matches = typeMatches.stream()
           .filter(candidate -> model.candidateMetadataActive(context, scanner, candidate) != Boolean.FALSE)
           .toList();
+      // CodeRabbit CR-1 (PR #200): a declined candidate removed by the
+      // qualifier filter below is invisible to the round-2 cap (which
+      // reads the post-filter matches). Its unknown qualifier set might
+      // have matched the request, so it must still prevent an unopposed
+      // DEFINITE — capture the decline on the PRE-filter active list.
+      boolean activeTypeMatchDeclined = matches.stream()
+          .anyMatch(candidate -> candidate.qualifierAbstention().present());
       matches = model.qualifierMatches(context, scanner, parameter, injection, matches);
       List<SourceMetadataScannerState.BeanCandidate> qualifiedTypeMatches = model.qualifierMatches(
           context, scanner, parameter, injection, typeMatches);
@@ -235,7 +243,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           metadataOnlyMatches,
           eligibleCandidateCount,
           selectedRows,
-          requestedShape));
+          requestedShape,
+          activeTypeMatchDeclined));
       return selectedFacts(new SelectedFactsRequest(
           model,
           context,
@@ -307,6 +316,16 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       }
       if (uncertainMetadata(request)) {
         return SemanticCallFacts.Certainty.UNRESOLVED;
+      }
+      // CodeRabbit CR-1 (PR #200): a competitor rejected after its
+      // qualifiers became unknown must still prevent a DEFINITE result.
+      // If the declined candidate survived the filter it is in
+      // request.matches() and the cap above already fired (UNRESOLVED);
+      // reaching here means it was filtered out — the matched
+      // candidate's own answer is clean, only competitor uniqueness is
+      // unproven, which POSSIBLE expresses exactly.
+      if (request.activeTypeMatchDeclined()) {
+        return SemanticCallFacts.Certainty.POSSIBLE;
       }
       return exactBindingSelection(request)
               || exactCandidateSelection(request)
