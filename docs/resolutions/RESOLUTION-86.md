@@ -44,7 +44,8 @@ nondeterminism, never on real drift).
 **Inventory-only; no license allow-list gate.** An allow-list requires a
 legal-policy decision the repo cannot make in a code change — the tree
 already contains GPL-class components (graph4j version-unspecified GPL,
-sootup LGPL-2.1, jgrapht dual LGPL/EPL), and whether they are acceptable
+sootup LGPL-2.1, jgrapht carrying two license entries: LGPL-2.1-only and
+an EPL name-form, relationship not stated by the BOM), and whether they are acceptable
 for the adapter's distribution model is a maintainer/legal question. The
 inventory makes the exposure visible and current (CM-8 / SA-9(4) /
 ASVS V14.1.2: an accurate, current inventory first); the license histogram
@@ -57,7 +58,8 @@ policy would manufacture a false DEFINITE — the repo's primary bug class.
   Adapter-tree license histogram (computed from the BOM, review round 2
   corrected the earlier hand-count): Apache-2.0 ×14, BSD-3-Clause ×5,
   LGPL-2.1 name-form ×6 (sootup, flagged "name not SPDX-normalized"), MIT ×2,
-  dual LGPL-2.1-only OR EPL-2.0 ×1 (jgrapht), GPL name-form ×1 (graph4j,
+  two-entry LGPL-2.1-only + EPL name-form ×1 (jgrapht; the BOM states no
+  relationship between the entries), GPL name-form ×1 (graph4j,
   flagged). Components present in BOTH trees (jackson ×3) render once per
   section deliberately — each artifact redistributes them — so the total
   across sections counts them twice.
