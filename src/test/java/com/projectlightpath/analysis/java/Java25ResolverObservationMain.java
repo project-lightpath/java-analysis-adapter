@@ -45,7 +45,16 @@ public final class Java25ResolverObservationMain {
       throw new IllegalStateException(
           "the 25 observation is not deterministic; refusing to record");
     }
+    Java25ResolverObservationHarness.requireDeterministicMessages(first, second);
     Java25ResolverObservationHarness.write(first, report);
     System.out.println("wrote " + report);
+    // Issue #192: the message-churn signal. The compared view is blind
+    // to diagnostic message text by design (#187 r1 F1); these lines
+    // and the record's additive messageDigest fields are the only
+    // places message churn is visible — diff them in the pin-advance
+    // PR (never across pins).
+    for (String line : Java25ResolverObservationHarness.messageDigestReport(first)) {
+      System.out.println(line);
+    }
   }
 }
