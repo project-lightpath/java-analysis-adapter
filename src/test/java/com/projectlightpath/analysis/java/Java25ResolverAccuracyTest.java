@@ -151,7 +151,7 @@ class Java25ResolverAccuracyTest {
     JsonNode constructor = null;
     for (JsonNode candidate : plain.get("members")) {
       if ("Plain".equals(candidate.get("name").asText())
-          && "CONSTRUCTOR".equals(candidate.get("kind").asText())) {
+          && "constructor".equals(candidate.get("kind").asText())) {
         constructor = candidate;
       }
     }

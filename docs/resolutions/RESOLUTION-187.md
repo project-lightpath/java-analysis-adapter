@@ -7,7 +7,7 @@ folded; r2 verdict: no third round needed for mechanical folds).
 
 ## What changed (all test-scope + wiring; zero production changes)
 
-1. **`Java25ResolverObservationCatalog`** — the frozen 17-cell matrix
+1. **`Java25ResolverObservationCatalog`** — the frozen 18-cell matrix
    across three families: IMPLICIT (ic1-ic7: compact files, rich and
    nested variants, classic/instance-main contrasts, file-base
    boundary cells `record.java` and `A.java`), POSITION (ps1-ps6:
@@ -61,8 +61,21 @@ folded; r2 verdict: no third round needed for mechanical folds).
   position-span and error-recovery oracles passed on the first run
   (annotation-start offsets, same-line ordering, er1/er2a clean
   acceptance, er2b/er3/er4 error rows — the r2 R2-1 prediction held).
+  The tracked `tools/gates/__pycache__` bytes churned in this commit
+  (compiled current source; the files are tracked by pre-existing
+  convention) — the REFACTOR commit message misattributed this churn
+  (implementation review r2 F2; branch state verified correct).
 - GREEN_187_01 (27d09234): the record, recorded via the Main under the
   pinned 25.
+- Implementation review r2 (session ses_dac33d2abffe8yHeVDbmCtmosi):
+  SHIP. F1 folded (the matrix is 18 cells, not 17 — the count predated
+  the er2a/er2b split); the ps4 implicit-constructor point-span check's
+  kind string corrected from "CONSTRUCTOR" to the index's lowercase
+  "constructor", making the previously unreachable block live (r1
+  finding 2's mitigation was the record compare; the assertion now
+  holds directly too); F3 (exception masking in the finally) accepted
+  as a test-scope over-approximation — dual failure is unreachable for
+  self-written regular files, single caller audited.
 
 ## Evidence (final gates, 2026-12-07)
 

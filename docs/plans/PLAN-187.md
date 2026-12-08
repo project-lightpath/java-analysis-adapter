@@ -279,7 +279,7 @@ text, or documented 25 probe receipts).
   methods; the RED run confirms the indexed `startOffset` ordering
   oracle, and the ps6 offset-oracle arithmetic is probed empirically
   before commit (AGENTS boundary rule).
-- Heap: 17 tiny cells under `-Xmx4g`, parallelism 1 — well inside the
+- Heap: 18 tiny cells under `-Xmx4g`, parallelism 1 — well inside the
   lane's measured envelope.
 
 Review round 1 (session ses_dac4d18a8ffeuN9Dri7VxT6HdI): PLAN-REVISE —
