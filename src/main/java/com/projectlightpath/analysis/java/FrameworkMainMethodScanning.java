@@ -205,7 +205,11 @@ final class FrameworkMainMethodScanning {
    * something else) shadows identically — the candidate scan iterates
    * the declared TypeInfos and keeps unenclosed ones of any declaration
    * kind (class/interface/record/enum). A String NESTED inside another
-   * same-package type is not in scope (j28c). Blank==blank package
+   * same-package type is not in scope (j28c). Compact units are
+   * skipped entirely ({@link #isCompactUnit} — their textual types are
+   * members of the implicit class, and the implicit class itself does
+   * not shadow a sibling CU, CodeRabbit PR #189 round 1, both shapes
+   * javac-probed; j28g). Blank==blank package
    * equality is load-bearing: a compact receiver and a no-package
    * String.java share the unnamed package (j28f). The declaring file
    * itself is excluded for clarity only — its own top-level String is
@@ -219,7 +223,8 @@ final class FrameworkMainMethodScanning {
       SourceMetadataScannerState.SourceFile file) {
     for (SourceMetadataScannerState.SourceFile other : scanner.files()) {
       if (other == file
-          || !other.packageName().equals(file.packageName())) {
+          || !other.packageName().equals(file.packageName())
+          || isCompactUnit(scanner, other)) {
         continue;
       }
       if (declaresTopLevelString(other)) {
@@ -227,6 +232,30 @@ final class FrameworkMainMethodScanning {
       }
     }
     return false;
+  }
+
+  /**
+   * True when the file was routed as a compact source file (JEP 512,
+   * the TextLayer07 routing conditions replicated exactly): its
+   * textual types are MEMBERS of the implicitly declared class, not
+   * top-level types of the package, so they never shadow a sibling
+   * CU's main (CodeRabbit PR #189 round 1, javac-probed: a compact
+   * Holder.java's member {@code class String} does not affect a
+   * sibling App.java's classic main, which launches). The mirror
+   * shape — a compact String.java whose IMPLICIT class is named
+   * String — also launches (javac-probed: the implicit class does not
+   * shadow java.lang.String for a sibling CU), so compact units are
+   * skipped entirely.
+   */
+  private static boolean isCompactUnit(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    return CompactSourceFileDetection.implicitlyDeclaredClassName(file.path())
+            != null
+        && scanner.context.javaRelease() >= 25
+        && file.packageName().isEmpty()
+        && CompactSourceFileDetection.hasUnenclosedMethodDeclaration(
+            JavaSourceText.maskStringLiterals(file.structuralSource()));
   }
 
   /**
