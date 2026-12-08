@@ -108,7 +108,7 @@ class JavacQualifierDeclineAuthorityTest {
         "the parameter-site decline carries evidence on the point: " + on);
     assertEquals("qualifier_mirror_unattributed",
         on.qualifierAbstention().code());
-    assertEquals("demo.EscapedParam#<init>(1)",
+    assertEquals("demo.EscapedParam#EscapedParam(1)",
         on.qualifierAbstention().member());
     // End to end: the fact is UNRESOLVED with the abstention attribute —
     // never a wrong DEFINITE built on the blind textual family (an empty
@@ -118,7 +118,7 @@ class JavacQualifierDeclineAuthorityTest {
         fact.toString());
     assertEquals("qualifier_mirror_unattributed",
         attribute(fact, "javacQualifierAbstention"), fact.evidence().toString());
-    assertEquals("demo.EscapedParam#<init>(1)",
+    assertEquals("demo.EscapedParam#EscapedParam(1)",
         attribute(fact, "javacQualifierAbstentionMember"),
         fact.evidence().toString());
   }
@@ -173,10 +173,24 @@ class JavacQualifierDeclineAuthorityTest {
     AnalysisContext context = springContext("escape-bean", Map.of(
         "org/springframework/stereotype/Component.java",
         "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
         "demo/EscapedBean.java", """
             package demo;
             import org.springframework.stereotype.Component;
             @Component @Fo\\u006f("x") public class EscapedBean { }
+            """,
+        // The consumer makes the candidate-side decline observable at
+        // the fact level: its injection fact's candidate evidence
+        // carries the abstention under its own keys.
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(EscapedBean bean) { }
+            }
             """,
         "demo/Foo.java", """
             package demo;
@@ -195,7 +209,7 @@ class JavacQualifierDeclineAuthorityTest {
     assertEquals("qualifier_mirror_unattributed",
         on.qualifierAbstention().code());
     assertEquals("qualifier_mirror_unattributed",
-        attribute(beanFact(context, "demo.EscapedBean").orElseThrow(),
+        attribute(injectionFact(context, "demo.Consumer"),
             "javacQualifierAbstention"),
         "the candidate evidence carries the decline under its own key");
   }
@@ -274,14 +288,6 @@ class JavacQualifierDeclineAuthorityTest {
         "dependency_injection");
     assertFalse(matches.isEmpty(), "no injection fact for " + owner);
     return matches.get(0);
-  }
-
-  private java.util.Optional<SemanticCallFacts.Fact> beanFact(
-      AnalysisContext context, String candidateId) {
-    return new JavaAnalysisAdapter().analyze(context).frameworkFacts()
-        .stream()
-        .filter(item -> item.callee().contains(candidateId))
-        .findFirst();
   }
 
   private List<SemanticCallFacts.Fact> facts(

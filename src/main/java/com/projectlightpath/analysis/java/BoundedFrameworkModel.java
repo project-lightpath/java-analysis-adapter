@@ -288,6 +288,12 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
     }
 
     private static SemanticCallFacts.Certainty certainty(CertaintyRequest request) {
+      // Issue #197 slice 1: a declined qualifier site is authoritative —
+      // the empty requested set must not relax Spring matching into a
+      // wrong DEFINITE (the A5 no-bypass precedent).
+      if (request.injection().qualifierAbstention().present()) {
+        return SemanticCallFacts.Certainty.UNRESOLVED;
+      }
       if (uncertainMetadata(request)) {
         return SemanticCallFacts.Certainty.UNRESOLVED;
       }
@@ -469,16 +475,20 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       String displayedQualifiers = String.join(",", model.displayQualifiers(
           model.mergeQualifiers(injection.qualifiers(), parameter.qualifiers())));
       List<SemanticCallFacts.Evidence> evidence = new ArrayList<>();
+      Map<String, String> siteAttributes = new java.util.LinkedHashMap<>();
+      siteAttributes.put("parameter", parameter.type());
+      siteAttributes.put("parameterIndex", parameterIndex == null ? "" : parameterIndex.toString());
+      siteAttributes.put("injectionKind", injection.kind());
+      siteAttributes.put("qualifiers", displayedQualifiers);
+      // Issue #197 slice 1: the qualifier decline's fail-closed evidence
+      // rides the injection-point attributes under its own keys.
+      siteAttributes.putAll(injection.qualifierAbstention().qualifierAttributes());
       evidence.add(new SemanticCallFacts.Evidence(
           model.framework == AnalysisContext.Framework.QUARKUS ? "injection_point" : "constructor_injection",
           injection.file().displayPath(),
           List.of(owner + "#" + injection.member() + "(" + parameter.type() + ")"),
           injection.line(),
-          Map.of(
-              "parameter", parameter.type(),
-              "parameterIndex", parameterIndex == null ? "" : parameterIndex.toString(),
-              "injectionKind", injection.kind(),
-              "qualifiers", displayedQualifiers)));
+          siteAttributes));
       if (candidate != null) {
         evidence.add(candidateEvidence(model, scanner, candidate, candidateCount, registryMetadata,
             candidateMetadata, binding));
@@ -527,6 +537,11 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       attributes.put("qualifiers", String.join(",", candidate.qualifiers()));
       attributes.put("profiles", String.join(",", candidate.profiles()));
       attributes.put("conditions", String.join(",", candidate.conditions()));
+      // Issue #197 slice 1: the candidate-side qualifier decline is
+      // fail-closed (empty qualifiers) and visible under its own keys —
+      // class-level candidates are not producers, so this sits outside
+      // the producer gate.
+      attributes.putAll(candidate.qualifierAbstention().qualifierAttributes());
       if (candidate.producer()) {
         JavacDescriptorOutcome descriptor = model.producerDescriptor(scanner, candidate);
         descriptor.descriptor()

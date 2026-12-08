@@ -68,9 +68,27 @@ final class FrameworkInjectionScanning {
             == constructors.size();
         InjectionSite site = new InjectionSite(
             file, owner, file.simpleTypeName(), "constructor");
-        List<Parameter> parameters = injectionParameters(
+        ParametersOutcome outcome = injectionParameters(
             scanner, javac, framework, site, constructorInfo.parameters(), countsMatch);
+        List<Parameter> parameters = outcome.parameters();
         if (!parameters.isEmpty()) {
+          // Issue #197 slice 1: the seam's decline is authoritative —
+          // no textual re-guess; the site fails closed with abstention
+          // evidence (member identity owner#name(arity)). Member- and
+          // parameter-level declines both attach, member-level first.
+          Optional<List<String>> families = JavacFrameworkQualifierFamilies
+              .qualifiers(
+                  file, constructorInfo.annotations(),
+                  countsMatch
+                      ? javac.memberAnnotations(
+                          site.owner(), site.memberName(), site.kind(),
+                          JavacFrameworkAnnotations.parameterArity(constructorInfo.parameters()))
+                          .orElse(List.of())
+                      : List.of(),
+                  false);
+          JavacAbstentionEvidence memberAbstention = qualifierAbstention(
+              families, JavacAbstentionEvidence.memberIdentity(
+                  owner, "<init>", parameters.size()));
           result.add(new InjectionPoint(
               file,
               parameters,
@@ -79,17 +97,9 @@ final class FrameworkInjectionScanning {
               owner,
               "<init>",
               "constructor",
-              JavacFrameworkQualifierFamilies.qualifiers(
-                  file, constructorInfo.annotations(),
-                  countsMatch
-                      ? javac.memberAnnotations(
-                          site.owner(), site.memberName(), site.kind(),
-                          JavacFrameworkAnnotations.parameterArity(constructorInfo.parameters()))
-                          .orElse(List.of())
-                      : List.of(),
-                  false)
-                  .orElseGet(() -> scanner.qualifierNames(constructorInfo.annotations())),
-              JavacAbstentionEvidence.NONE));
+              families.orElse(List.of()),
+              memberAbstention.present() ? memberAbstention
+                  : outcome.abstention()));
         }
       }
       return result;
@@ -114,14 +124,15 @@ final class FrameworkInjectionScanning {
           continue;
         }
         String owner = scanner.typeContaining(file, matcher.start());
-        List<String> qualifiers = JavacFrameworkQualifierFamilies.injectionQualifiers(
-            file, annotations,
-            javac.memberAnnotations(owner, matcher.group(3), "field", -1)
-                .orElse(List.of()),
-            matcher.group(3), framework == AnalysisContext.Framework.QUARKUS, false)
-            .orElseGet(() -> scanner.injectionQualifiers(
-                annotations, matcher.group(3),
-                framework == AnalysisContext.Framework.QUARKUS, false));
+        // Issue #197 slice 1: the decline is authoritative (fail closed,
+        // no textual re-guess); the field arity is unknown (*).
+        Optional<List<String>> families = JavacFrameworkQualifierFamilies
+            .injectionQualifiers(
+                file, annotations,
+                javac.memberAnnotations(owner, matcher.group(3), "field", -1)
+                    .orElse(List.of()),
+                matcher.group(3), framework == AnalysisContext.Framework.QUARKUS, false);
+        List<String> qualifiers = families.orElse(List.of());
         result.add(new InjectionPoint(
             file,
             List.of(new Parameter(matcher.group(2), matcher.group(3), qualifiers)),
@@ -131,7 +142,9 @@ final class FrameworkInjectionScanning {
             matcher.group(3),
             "field",
             qualifiers,
-            JavacAbstentionEvidence.NONE));
+            qualifierAbstention(families,
+                JavacAbstentionEvidence.memberIdentity(
+                    owner, matcher.group(3), -1))));
       }
       return result;
     }
@@ -151,9 +164,24 @@ final class FrameworkInjectionScanning {
         // start anchored on.
         String owner = scanner.ownerTypeFor(file, method);
         InjectionSite site = new InjectionSite(file, owner, method.name(), "method");
-        List<Parameter> parameters = injectionParameters(
+        ParametersOutcome outcome = injectionParameters(
             scanner, javac, framework, site, method.parameters(), true);
+        List<Parameter> parameters = outcome.parameters();
         if (!parameters.isEmpty()) {
+          // Issue #197 slice 1: the decline is authoritative (fail
+          // closed, no textual re-guess); member- and parameter-level
+          // declines both attach to the point, member-level first.
+          Optional<List<String>> families = JavacFrameworkQualifierFamilies
+              .injectionQualifiers(
+                  file, method.annotationBlock(),
+                  javac.memberAnnotations(
+                      owner, method.name(), "method",
+                      JavacFrameworkAnnotations.parameterArity(method.parameters()))
+                      .orElse(List.of()),
+                  method.name(), framework == AnalysisContext.Framework.QUARKUS, true);
+          JavacAbstentionEvidence memberAbstention = qualifierAbstention(
+              families, JavacAbstentionEvidence.memberIdentity(
+                  owner, method.name(), parameters.size()));
           result.add(new InjectionPoint(
               file,
               parameters,
@@ -162,17 +190,9 @@ final class FrameworkInjectionScanning {
               owner,
                method.name(),
                "method",
-               JavacFrameworkQualifierFamilies.injectionQualifiers(
-                   file, method.annotationBlock(),
-                   javac.memberAnnotations(
-                       owner, method.name(), "method",
-                       JavacFrameworkAnnotations.parameterArity(method.parameters()))
-                       .orElse(List.of()),
-                   method.name(), framework == AnalysisContext.Framework.QUARKUS, true)
-                   .orElseGet(() -> scanner.injectionQualifiers(
-                       method.annotationBlock(), method.name(),
-                       framework == AnalysisContext.Framework.QUARKUS, true)),
-                JavacAbstentionEvidence.NONE));
+               families.orElse(List.of()),
+               memberAbstention.present() ? memberAbstention
+                   : outcome.abstention()));
         }
       }
       return result;
@@ -182,8 +202,30 @@ final class FrameworkInjectionScanning {
     private record InjectionSite(
         SourceFile file, String owner, String memberName, String kind) {}
 
+    /** Injection parameters plus any parameter-site qualifier decline. */
+    private record ParametersOutcome(
+        List<Parameter> parameters, JavacAbstentionEvidence abstention) {
+
+      static ParametersOutcome textual(List<Parameter> parameters) {
+        return new ParametersOutcome(parameters, JavacAbstentionEvidence.NONE);
+      }
+    }
+
+    /**
+     * The evidence for one declined qualifier site (issue #197 slice 1):
+     * the seam's {@code Optional.empty()} is the authoritative decline;
+     * the caller fails closed instead of re-guessing textually.
+     */
+    private static JavacAbstentionEvidence qualifierAbstention(
+        Optional<List<String>> families, String member) {
+      return families.isPresent()
+          ? JavacAbstentionEvidence.NONE
+          : new JavacAbstentionEvidence(
+              "qualifier_mirror_unattributed", member, List.of());
+    }
+
     /** Parses injection parameters, repairing qualifiers from the index. */
-    private static List<Parameter> injectionParameters(
+    private static ParametersOutcome injectionParameters(
         SourceMetadataScanner scanner,
         JavacFrameworkAnnotations javac,
         AnalysisContext.Framework framework,
@@ -193,7 +235,7 @@ final class FrameworkInjectionScanning {
       List<Parameter> textual =
           scanner.parameters(framework, site.file(), rawParameters);
       if (textual.isEmpty() || !allowIndex) {
-        return textual;
+        return ParametersOutcome.textual(textual);
       }
       boolean spring = framework == AnalysisContext.Framework.SPRING_BOOT;
       List<String> raws = SourceMetadataScanner.splitArguments(rawParameters.trim());
@@ -202,20 +244,28 @@ final class FrameworkInjectionScanning {
               site.owner(), site.memberName(), site.kind(),
               JavacFrameworkAnnotations.parameterArity(rawParameters), textual.size());
       if (perParameter.isEmpty() || raws.size() != textual.size()) {
-        return textual;
+        return ParametersOutcome.textual(textual);
       }
       List<Parameter> result = new ArrayList<>();
+      JavacAbstentionEvidence abstention = JavacAbstentionEvidence.NONE;
       for (int index = 0; index < textual.size(); index++) {
         Parameter parameter = textual.get(index);
         String raw = raws.get(index);
-        List<String> qualifiers = JavacFrameworkQualifierFamilies.qualifiers(
-            site.file(), raw, perParameter.orElseThrow().get(index), spring)
-            .orElseGet(() -> spring
-                ? scanner.qualifierNames(site.file(), raw)
-                : scanner.qualifierNames(raw));
-        result.add(new Parameter(parameter.type(), parameter.name(), qualifiers));
+        // Issue #197 slice 1: a parameter-site decline is authoritative
+        // (no textual re-guess) and aggregates onto the enclosing point
+        // (plan review round 1, finding 1) — an uncapped empty requested
+        // set would RELAX Spring matching.
+        Optional<List<String>> families = JavacFrameworkQualifierFamilies
+            .qualifiers(site.file(), raw, perParameter.orElseThrow().get(index), spring);
+        if (families.isEmpty() && !abstention.present()) {
+          abstention = qualifierAbstention(families,
+              JavacAbstentionEvidence.memberIdentity(
+                  site.owner(), site.memberName(), textual.size()));
+        }
+        result.add(new Parameter(
+            parameter.type(), parameter.name(), families.orElse(List.of())));
       }
-      return List.copyOf(result);
+      return new ParametersOutcome(List.copyOf(result), abstention);
     }
 
     /** One constructor site; package-private for the shape seam's guard. */
