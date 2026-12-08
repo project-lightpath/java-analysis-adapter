@@ -1715,7 +1715,7 @@ class Java25LaneWiringTest(unittest.TestCase):
             '"$${JDK25_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk25.sh)}")"',
             'export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH"',
             "-B -ntp test -f pom.xml -Djava25.skip=false",
-            "-Dtest=Java25EndToEndTest",
+            "-Dtest=Java25EndToEndTest,Java25ResolverAccuracyTest",
             "tools/gates/check_surefire_lane.py",
         ]
         positions = []
@@ -1733,22 +1733,31 @@ class Java25LaneWiringTest(unittest.TestCase):
             "the java25 lane must fail loudly when -Dtest matches nothing")
 
     def test_expected_tests_matches_test_method_count(self):
-        # The sync rule, encoded as a test: adding a @Test to
-        # Java25EndToEndTest requires bumping --expected-tests in the same
-        # change (and never weakening the guard to a >= bound).
+        # The sync rule, encoded as a test: adding a @Test to the lane's
+        # test classes requires bumping --expected-tests in the same
+        # change (and never weakening the guard to a >= bound). Issue
+        # #187 extended the lane to Java25ResolverAccuracyTest, so the
+        # count is the SUM across both classes.
         makefile = (self.REPOSITORY_ROOT / "Makefile").read_text(encoding="utf-8")
         body = self.recipe(makefile, "java25-e2e")
         match = re.search(r"--expected-tests (\d+)", body)
         self.assertIsNotNone(match, "java25-e2e must pass --expected-tests")
-        test_class = (
-            self.REPOSITORY_ROOT / "src" / "test" / "java"
-            / "com" / "projectlightpath" / "analysis" / "java"
-            / "Java25EndToEndTest.java").read_text(encoding="utf-8")
-        test_count = len(re.findall(r"^\s*@Test\b", test_class, re.MULTILINE))
+        test_count = 0
+        for class_name in (
+            "Java25EndToEndTest",
+            "Java25ResolverAccuracyTest",
+        ):
+            test_class = (
+                self.REPOSITORY_ROOT / "src" / "test" / "java"
+                / "com" / "projectlightpath" / "analysis" / "java"
+                / f"{class_name}.java").read_text(encoding="utf-8")
+            test_count += len(
+                re.findall(r"^\s*@Test\b", test_class, re.MULTILINE))
         self.assertEqual(
             int(match.group(1)), test_count,
-            "java25-e2e --expected-tests must equal the @Test count of "
-            "Java25EndToEndTest (bump both in the same change)")
+            "java25-e2e --expected-tests must equal the summed @Test count "
+            "of Java25EndToEndTest and Java25ResolverAccuracyTest (bump "
+            "both in the same change)")
 
     def test_pom_excludes_and_skips_the_lane_by_default(self):
         pom = (self.REPOSITORY_ROOT / "pom.xml").read_text(encoding="utf-8")

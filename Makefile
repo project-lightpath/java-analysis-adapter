@@ -41,9 +41,9 @@ java25-e2e:
 	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
 	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Djava25.skip=false \
-	  -Dtest=Java25EndToEndTest && \
+	  -Dtest=Java25EndToEndTest,Java25ResolverAccuracyTest && \
 	python3 tools/gates/check_surefire_lane.py \
-	  --reports target/surefire-reports-java25 --expected-tests 6
+	  --reports target/surefire-reports-java25 --expected-tests 11
 
 manual-analysis:
 	@test -n "$(CONTEXT)" || (echo 'CONTEXT is required' >&2; exit 2)
