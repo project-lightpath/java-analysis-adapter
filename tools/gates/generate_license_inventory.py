@@ -68,6 +68,16 @@ KNOWN_SPDX_IDS = {
 }
 
 
+KNOWN_SPDX_EXCEPTIONS = {
+    # License-exception ids known to this dependency set (extend when a
+    # new id appears in a BOM): the token after WITH must match one of
+    # these — anything else (including digits) is flagged, not laundered.
+    "Classpath-exception-2.0",
+}
+
+_SPDX_OPERATORS = {"AND", "OR", "WITH"}
+
+
 class InventoryError(Exception):
     """A fail-closed condition of the inventory generator."""
 
@@ -130,26 +140,46 @@ def render_cell(text: str) -> str:
     return flattened.replace("|", "\\|")
 
 
-def _valid_spdx_grammar(tokens: list[str]) -> bool:
-    """Alternating operand/operator check over a paren-stripped token stream.
+def _valid_spdx_expression(tokens: list[str]) -> bool:
+    """Paren-aware SPDX grammar check (recursive descent, #162 F2).
 
-    Every operator (AND/OR/WITH) must have an operand on both sides;
-    leading/trailing/doubled operators fail. WITH's exception argument
-    (a license-exception id) occupies the operand slot.
+    An operand is a parenthesized group (which must contain a COMPLETE
+    expression — a group never opens with an operator and never directly
+    follows an operand) or a license id optionally followed by WITH and
+    its exception argument. A paren-stripped alternation check cannot see
+    these shapes: 'MIT (OR Apache-2.0)' strips to a valid alternation but
+    is not valid SPDX. All tokens must be consumed.
     """
-    if not tokens:
-        return False
-    expect_operand = True
-    for token in tokens:
-        if expect_operand:
-            if token in {"AND", "OR", "WITH"}:
-                return False
-        else:
-            if token not in {"AND", "OR", "WITH"}:
-                return False
-        expect_operand = not expect_operand
-    # A trailing operator leaves the stream waiting for an operand.
-    return not expect_operand
+    return _parse_spdx_operand(tokens, 0) == len(tokens)
+
+
+def _parse_spdx_operand(tokens: list[str], pos: int) -> int:
+    """Parse one operand plus its trailing AND/OR chain.
+
+    Returns the next unconsumed position, or -1 on any structural error.
+    """
+    if pos >= len(tokens):
+        return -1
+    if tokens[pos] == "(":
+        inner = _parse_spdx_operand(tokens, pos + 1)
+        if inner == -1 or inner >= len(tokens) or tokens[inner] != ")":
+            return -1
+        pos = inner + 1
+    elif tokens[pos] in _SPDX_OPERATORS or tokens[pos] == ")":
+        return -1
+    else:
+        pos += 1
+        if pos < len(tokens) and tokens[pos] == "WITH":
+            pos += 1
+            if (pos >= len(tokens) or tokens[pos] in _SPDX_OPERATORS
+                    or tokens[pos] in {"(", ")"}):
+                return -1
+            pos += 1
+    while pos < len(tokens) and tokens[pos] in {"AND", "OR"}:
+        pos = _parse_spdx_operand(tokens, pos + 1)
+        if pos == -1:
+            return -1
+    return pos
 
 
 def _valid_parens(expression: str) -> bool:
@@ -171,20 +201,25 @@ def expression_display(expression: str, component_name: str) -> str:
     """Validate an SPDX expression's license tokens against the known set.
 
     Untrusted expression strings must not be laundered into SPDX-labeled rows:
-    every license token must be a known SPDX id AND the grammar must be a
-    valid operand/operator alternation; anything else renders with a
-    not-normalized or not-valid marker instead.
+    every license token must be a known SPDX id, the token after WITH must be
+    a known SPDX exception id (never an arbitrary number, #162 F3), and the
+    grammar — including grouping parentheses — must be valid (#162 F2);
+    anything else renders with a not-normalized or not-valid marker instead.
     """
-    tokens = expression.replace("(", " ").replace(")", " ").split()
-    unknown = [
-        token for token in tokens
-        if token not in {"AND", "OR", "WITH"}
-        and token not in KNOWN_SPDX_IDS
-        and not token.isdigit()  # WITH's license exception arguments
-    ]
+    tokens = expression.replace("(", " ( ").replace(")", " ) ").split()
+    unknown = []
+    for index, token in enumerate(tokens):
+        if token in _SPDX_OPERATORS or token in {"(", ")"}:
+            continue
+        previous = tokens[index - 1] if index else None
+        if previous == "WITH":
+            if token not in KNOWN_SPDX_EXCEPTIONS:
+                unknown.append(token)
+        elif token not in KNOWN_SPDX_IDS:
+            unknown.append(token)
     if unknown or not _valid_parens(expression):
         return f"{expression} (name not SPDX-normalized)"
-    if not _valid_spdx_grammar(tokens):
+    if not _valid_spdx_expression(tokens):
         return f"{expression} (not a valid SPDX expression)"
     return f"{expression} (SPDX expression)"
 
@@ -235,6 +270,25 @@ def component_licenses(component: dict) -> list[str]:
     return displays
 
 
+def _licenses_with_annotation_fallback(
+    component: dict, annotations: dict
+) -> list[str]:
+    """component_licenses with annotation recovery for unusable entries.
+
+    A matching annotation is authoritative human triage (load_annotations
+    already failed the run if it is expired or malformed), so unusable POM
+    license data must not strand it — the annotation check comes before
+    the raise (#162 F4). Without an annotation the original failure
+    stands: fail-closed is preserved.
+    """
+    try:
+        return component_licenses(component)
+    except InventoryError:
+        if str(component.get("purl", "")) in annotations:
+            return []
+        raise
+
+
 def render_from_components(
     components: list[dict],
     annotations: dict | None = None,
@@ -260,7 +314,7 @@ def render_from_components(
         name = str(component.get("name", ""))
         version = str(component.get("version", ""))
         purl = str(component.get("purl", ""))
-        displays = component_licenses(component)
+        displays = _licenses_with_annotation_fallback(component, annotations)
         note = ""
         if not displays and purl in annotations:
             entry = annotations[purl]
@@ -320,7 +374,7 @@ def validate_inventory(bom_paths: list[Path], annotations_path: Path | None) -> 
     missing = []
     for path in bom_paths:
         for component in load_bom_components(path):
-            if not component_licenses(component) and str(
+            if not _licenses_with_annotation_fallback(component, annotations) and str(
                     component.get("purl", "")) not in annotations:
                 missing.append(
                     f"{component.get('name')} {component.get('version')} "
