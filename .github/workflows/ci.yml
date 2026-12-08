@@ -141,6 +141,21 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  validator-tests:
+    name: validator-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Pure-stdlib Python regression suite for the gate scripts (#190):
+      # no JDK, no pip dependencies — ubuntu-latest ships python3.
+      - name: Run gate-script regression suite
+        run: make validator-test
+
   supply-chain:
     name: supply-chain
     runs-on: ubuntu-latest
