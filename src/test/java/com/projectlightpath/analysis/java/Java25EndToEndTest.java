@@ -266,6 +266,9 @@ class Java25EndToEndTest {
     assertTrue(Files.exists(classes.resolve("Nested$Helper.class")),
         "javac compiles the member type of the implicit class to its"
             + " binary name; class files: " + classes);
+    assertTrue(Files.exists(classes.resolve("MemberLaunch$Helper.class")),
+        "the launch-protocol member fixture compiles to its binary name"
+            + " too; class files: " + classes);
     Launch member = launch(classes, "Nested$Helper");
     assertEquals(0, member.exitValue(), member.output());
     assertMarkerLine(member.output(), "nested-helper-classic-ok");
@@ -277,6 +280,12 @@ class Java25EndToEndTest {
     assertEquals(1, entrypointFacts(facts, "Helper#main",
         "jvm-main-entrypoint").size(), "facts: " + facts.frameworkFacts());
     assertLaunchProtocolRoot(facts, "Nested#main", List.of("void main()"));
+    // Plan review r1 finding 3: the launch-protocol arm newly resolves
+    // the member owner through the same-file index lookup — the member's
+    // instance no-arg main emits under its binary name.
+    assertLaunchProtocolRoot(facts, "MemberLaunch$Helper#main",
+        List.of("void main()"));
+    assertLaunchProtocolRoot(facts, "MemberLaunch#main", List.of("void main()"));
   }
 
   /** The entrypoint facts for one callee and model rule. */

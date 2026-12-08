@@ -103,32 +103,113 @@ Non-implicit files keep the existing rendering byte-for-byte.
 - `isLocalType`: a type with NO textual enclosing type in an
   implicit-class file is LOCAL iff `braceDepthAt(file, type.start()) > 0`
   (depth 0 = member of the implicit class; depth > 0 = inside a
-  method/initializer body of it).
+  method/initializer body of it) AND it is not inside an anonymous-class
+  body (`anonymousTypeContaining(file, type.start()) == null` — review
+  r1 finding 4: without the guard, a local class inside an anonymous
+  body would flow into `localTypeCandidates` and resolve to the
+  spelling `"unknown"`; with the guard it stays unresolvable-abstain,
+  today's behavior).
 - `localTypeOrdinal` (null-enclosing branch): count same-named
   null-enclosing local types declared earlier in the file + 1 — the
-  javac `$1L, $2L` discipline within the implicit class scope.
+  javac `$1L, $2L` discipline, probe-verified per-name-per-class by the
+  plan reviewer (a different-named local restarts at 1: `Nested$1L2`).
+  `braceDepthAt` reads literal-masked source (string/char/text-block
+  literals masked), so literal braces cannot corrupt the depth.
 
-### 2.4 `FrameworkMainMethodScanning.chainTypeNames` joins the choke point
+### 2.4 `FrameworkMainMethodScanning.chainTypeNames` joins the choke point (rev r1, single-name reading)
 
-The shadow-scope chain names are derived through
-`scanner.typeContaining(file, chain.get(i).start())` instead of the flat
-`chain.get(0).name()` fold, so `inheritedMemberTypeCandidates` receives
-`Nested$Helper` (resolves nothing cross-file) instead of the flat
-`Helper` (resolves the real top-level Helper's supertypes). Closes
-manifestation 3.
+The shadow-scope chain name is derived as ONE name —
+`typeContaining(file, innermostChainType.start())` — replacing the flat
+`pkg.Outer$Inner` fold. Consequences, stated explicitly (review r1
+finding 2):
 
-### 2.5 What does NOT change
+- Non-local chains: byte-identical to today's fold.
+- LOCAL classes in the chain now render with the `$`-ordinal
+  (`Outer$1L`), which — unlike today's `Outer$L` — RESOLVES in
+  `declaredTypeNames`, so the local class's inherited member types are
+  newly consulted by `inheritedMemberTypeCandidates`. This is a
+  deliberate, correct widening of the #186 shadow space: JLS 6.5/8.1
+  puts a local class's inherited members in scope at declarations
+  inside it, so a classic main inside a local class whose supertype
+  declares a member `String` is shadowed and must DECLINE — today it
+  wrongly EMITS (a latent false fact of exactly the primary bug class).
+  Pinned by j29j. No per-level widening: only the innermost chain name
+  is consulted, as today.
+- Compact files: the member chain resolves `Nested$Helper`, so a
+  sibling top-level `Helper`'s supertypes no longer shadow-decline the
+  compact member's main (manifestation 3, pinned by j29h).
+
+### 2.5 `SourceFile`-derived fact identities outside the choke point (rev r1, finding 1 — the "one choke point" correction)
+
+Bean/route/generated fact identities are derived from
+`file.typeName()`, NOT `typeContaining` — for a producer declared
+inside a member type of a compact file they name the implicit class
+(`Nested#produce`), a wrong-owner attribution of the issue's bug
+class. Fix, uniform and implicit-gated (normal files byte-identical):
+
+- New scanner helper `factOwner(SourceFile, MethodInfo)`:
+  `file.implicitClass() ? ownerTypeFor(file, method) : file.typeName()`.
+- `BeanCandidate` carries its `ownerType` (set at construction);
+  the identity sites switch to it: `FrameworkBeanScanning:147`
+  (candidateId), `SourceMetadataScannerState.BeanCandidate.target()`,
+  `BoundedFrameworkModelSpringFacts:51,71,72,115,166`,
+  `BoundedFrameworkModelIdentity:224,231,243,251`,
+  `SootUpRepositoryDeclaredInvokes:33`.
+- `BoundedFrameworkModelRouteFacts:55` (route callee) switches to
+  `factOwner`.
+- Route scanning in compact files has a SEPARATE, safe-direction
+  visibility gap enumerated as a residual: `classAnnotationBlock()` is
+  the prefix before `typeDeclarationStart` (0 for compact files), so a
+  member type's class-level `@RestController`/`@Path` is invisible to
+  `classIsRouteable` and route candidates from compact member types
+  DECLINE (abstention, never a wrong-owner fact). The `factOwner`
+  switch keeps the spelling correct should that gap close.
+- Comparison sites keep `typeName()` (file-identity equality):
+  `BoundedFrameworkModel:617`, `BoundedFrameworkModelCandidateMetadata:55`.
+- Enumerated residuals of the same family (documented in
+  RESOLUTION-191 with manifestations): generated-source facts
+  (`BoundedFrameworkModelGeneratedFacts:43`), the `ProxyTarget`
+  default candidateId, and Quarkus registrar sites — all
+  metadata-gated or graph-matched seams where a compact-file member
+  type requires framework metadata rows or SootUp graph nodes that do
+  not exist for implicit classes in the current fixtures; wrong-owner
+  risk bounded to UNRESOLVED abstentions there.
+
+Pinned by j29i (Spring producer fact caller `Nested$Helper#produce`)
+and j29i2 (route fact callee `Nested$Helper#get`, emitted UNRESOLVED
+without metadata — the spelling is the pinned behavior).
+
+### 2.6 What does NOT change (rev r1, corrected)
 
 - The javac index (no baseline re-record; ic3 already pins the MEMBER
-  binary name — the textual fix JOINS to it, the issue's framing).
-- `singleTypeFile` correlation guard, launch-protocol arm, #186
-  String-shadow space (chain membership, not spelling, drives those
-  gates), `typeHeader`'s name-resolved lookup (resolves `Nested$Helper`
+  binary name — the textual fix JOINS to it).
+- `singleTypeFile` correlation guard and the #186 shadow-space chain
+  MEMBERSHIP rules (spelling only joins; j24 and the existing shadow
+  suite stay green).
+- `typeHeader`'s name-resolved lookup (resolves `Nested$Helper`
   to Helper's own header — strictly more precise than today's flat
   match), anonymous-class `"unknown"`, pre-25 routing (flag false).
 - `FrameworkMainMethodScanning.isCompactUnit` keeps its own derivation
   (documented equivalent of the routing conditions; not on the
   `typeContaining` path).
+
+### 2.7 What NEWLY EMITS (rev r1, finding 3 — the corrected "unchanged" claim)
+
+- The launch-protocol arm: `JavacLaunchProtocol.launchableMain`
+  resolves the owner through the SAME-file-filtered index lookup
+  (JavacLaunchProtocol:80-88) — NOT through the `multi_type_file`
+  correlation guard. Pre-fix, flat `Helper` resolved no same-file
+  index entry, so a non-classic main inside a compact member type
+  DECLINED; post-fix `Nested$Helper` resolves (dual-keyed index, same
+  file, unique) and the `jep512` fact emits with callee
+  `Nested$Helper#main`. The emission is CORRECT (javac compiles and
+  launches `Nested$Helper`; pinned by the e2e member-launch cell).
+- Mirror lookups through `JavacFrameworkMemberLookup`
+  (`FrameworkBeanScanning:176`, `FrameworkRouteScanning:192`) newly
+  resolve for compact member declarations — same-file shape truth,
+  correct direction, enumerated here.
+- The default lane (pre-25 runtime, release_clamped index) sees none
+  of these: the index declines before owner resolution.
 
 ## 3. Test matrix (pyramid: business-level fact assertions)
 
@@ -139,26 +220,43 @@ runs under any lane JVM):
 |---|---|---|
 | j29 | `Nested.java`: member `class Helper { public static void main(String[] a) {} }` + unenclosed `void main()` | exactly 1 classic fact callee `Nested$Helper#main`; ZERO facts with flat `Helper#main` |
 | j29b | nested-in-nested `Helper.Inner` classic main | callee `Nested$Helper$Inner#main` |
-| j29c | member type NAMED like the implicit class (`class Nested {}` in `Nested.java`, javac-invalid duplicate) | no crash; callee `Nested$Nested#main` (chain must not collapse) |
+| j29c | member type NAMED like the implicit class (`class Nested {}` in `Nested.java` — javac-LEGAL, compiles to `Nested.class` + `Nested$Nested.class`, reviewer probe) | no collapse: callee `Nested$Nested#main`, and the implicit class's own classic identity stays distinct |
 | j29d | j29 + sibling real top-level `Helper.java` with its own classic main | BOTH facts present, distinct callees `Nested$Helper#main` / `Helper#main`, each exactly once |
 | j29e | annotated member main (`@Deprecated`) | callee `Nested$Helper#main` (declarationStart/annotation-block interplay) |
 | j29f | local class in the implicit main: `void main() { class L { public static void main(String[] a) {} } }` | callee `Nested$1L#main` (the javac binary discipline) |
+| j29f2 | TWO same-named locals in two implicit-class methods, each with a classic main | callees `Nested$1L#main` AND `Nested$2L#main` (the per-name counter; probe-verified javac discipline) |
+| j29f3 | local class inside a MEMBER type's method | callee `Nested$Helper$1L#main` (the enclosing-aware machinery under the new root) |
 | j29g | second fact family through the choke point: reflection `Class.forName` inside `Helper.go()` | reflection fact's caller/site carries `Nested$Helper#go`, never flat `Helper` |
 | j29h | j29 shape where the REAL top-level `Helper` extends a type declaring a member `String` | the compact member's classic main is NOT shadow-declined by the sibling's supertype (manifestation 3; pre-fix false decline) |
+| j29i | Spring `@Bean` producer inside the compact member `Helper`, surfaced through an `@Autowired` injection binding (bean metadata OBSERVED) | the bean-candidate id is `Nested$Helper#produce(…)`, never `Nested#produce(…)` (§2.5 finding 1; non-vacuity guarded) |
+| j29j | NORMAL file (release 17): classic main inside a LOCAL class whose supertype declares a member `String` | the main DECLINES (the local class's inherited String is in scope, JLS 6.5/8.1; pre-fix wrongly emits through the unresolvable flat fold `Outer$L` — review r1 finding 2's delta cell) |
+| j29k | `Class.forName("Helper")` inside the compact implicit main + sibling real `Helper.java` | the resolved target names the in-scope member (`Nested$Helper`), not the sibling (manifestation 1) |
 
-java25 lane (`Java25EndToEndTest`, new fixture `compact-member-classic`,
+java25 lane (`Java25EndToEndTest`, fixture `compact-member-classic`,
 pinned Temurin 25.0.5.1+2): `Nested.java` (member Helper classic main +
-implicit no-arg main) + sibling `Helper.java` classic main. Asserts the
-compiled binary `Nested$Helper.class` exists (the wrong-owner risk is
-real) and the analyze output carries `Nested$Helper#main` as
-`jvm-main-entrypoint` distinct from `Helper#main`. No observation-record
-change (index side untouched).
+implicit no-arg main) + sibling `Helper.java` classic main +
+`MemberLaunch.java` (member Helper with an instance no-arg main). Asserts
+the compiled binaries `Nested$Helper.class` /
+`MemberLaunch$Helper.class` exist (the wrong-owner risk is real), the
+member classic main is launchable by binary name, and the analyze output
+carries `Nested$Helper#main` as `jvm-main-entrypoint` distinct from
+`Helper#main`, plus the NEWLY-EMITTING launch-protocol fact
+`MemberLaunch$Helper#main` (§2.7, review r1 finding 3). No
+observation-record change (index side untouched).
 
 No new count gates anywhere (owner policy 2026-12-08).
 
 ## 4. TDD
 
-- PLAN_191: this document.
+- PLAN_191: this document. Rev r1 folds the adversarial plan review
+  (session ses_da9b8082fffeBtcu719oLsurMZ, verdict PLAN-REWORK):
+  finding 1 (bean producer identities, §2.5), finding 2
+  (chainTypeNames single-name reading + the normal-file local-class
+  delta, §2.4/j29j), finding 3 (launch-protocol/mirror seams newly
+  emit, §2.7 + e2e member-launch cell), finding 4 (anonymous-body
+  guard in isLocalType), finding 5 (j29c shape is javac-LEGAL —
+  reviewer probe: compiles to `Dup.class` + `Dup$Dup.class`), finding 6
+  (matrix cells j29f2/f3/i/i2/j/k).
 - RED_191_01: all cells above, failing against this head (j29/d/f/h fail
   on spelling or presence; j29b/c/e/g fail on spelling).
 - GREEN_191_01: §2.1–2.4, minimal.

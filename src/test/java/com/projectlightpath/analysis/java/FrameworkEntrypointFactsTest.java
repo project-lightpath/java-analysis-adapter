@@ -2483,7 +2483,8 @@ final class FrameworkEntrypointFactsTest {
 
   /**
    * J29c: boundary — a member type named exactly like the implicit
-   * class. javac rejects the duplicate, but the adapter's textual fold
+   * class. The shape is javac-LEGAL (it compiles to {@code Nested.class}
+   * + {@code Nested$Nested.class}, plan-review probe); the textual fold
    * must neither crash nor collapse the chain: the owner is
    * {@code Nested$Nested}, distinct from the implicit class
    * {@code Nested} itself.
@@ -2592,6 +2593,65 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * J29f2: the per-name local counter — two same-named local classes
+   * in two methods of the implicit class render {@code Nested$1L} and
+   * {@code Nested$2L} (javac's binary discipline, probe-verified by
+   * the plan review).
+   */
+  @Test
+  void j29f2TwoSameNamedLocalsInImplicitMethodsCountPerName() throws IOException {
+    Path root = springRoot("jep512-member-owner-local-two/src/main/java");
+    write(root, "Nested.java", """
+        void first() {
+          class L {
+            public static void main(String[] args) { }
+          }
+        }
+        void second() {
+          class L {
+            public static void main(String[] args) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$1L#main").size(),
+        "the first same-named local renders $1; facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "Nested$2L#main").size(),
+        "the second same-named local renders $2; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J29f3: a local class inside a MEMBER type's method keeps the
+   * enclosing-aware ordinal under the new implicit root:
+   * {@code Nested$Helper$1L}.
+   */
+  @Test
+  void j29f3LocalClassInsideMemberMethodChainsOrdinal() throws IOException {
+    Path root = springRoot("jep512-member-owner-local-in-member/src/main/java");
+    write(root, "Nested.java", """
+        class Helper {
+          void go() {
+            class L {
+              public static void main(String[] args) { }
+            }
+          }
+        }
+        void main() { }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$Helper$1L#main").size(),
+        "a local class inside a member type's method chains the member"
+            + " qualifier and its own ordinal; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
    * J29g: the choke point covers more than mains — a reflection
    * {@code Class.forName} site inside a member type of an implicit
    * class carries the qualified owner on the fact's caller identity.
@@ -2654,6 +2714,136 @@ final class FrameworkEntrypointFactsTest {
             + " compact member Helper's main — the chain must resolve"
             + " Nested$Helper, not the flat sibling; facts: "
             + facts.frameworkFacts());
+  }
+
+  /**
+   * J29i (plan review r1 finding 1): a Spring {@code @Bean} producer
+   * inside a member type of an implicit class names its TRUE owner
+   * {@code Nested$Helper#produce(...)} in the bean-candidate identity —
+   * the candidate id derives from {@code file.typeName()}
+   * ({@code Nested}), a wrong-owner attribution of the issue's bug
+   * class. Surfaced through a sibling component's injection binding
+   * (the candidateId is the fact's reachability content; the compact
+   * file itself declines the component gate — its class annotation
+   * block is empty, the documented visibility gap).
+   */
+  @Test
+  void j29iBeanProducerInsideMemberNamesTrueOwner() throws IOException {
+    Path root = springRoot("jep512-member-owner-bean/src/main/java");
+    write(root, "Widget.java", """
+        public class Widget { }
+        """);
+    write(root, "Nested.java", """
+        import org.springframework.context.annotation.Bean;
+
+        class Helper {
+          @Bean
+          Widget produce() { return new Widget(); }
+        }
+
+        void main() { }
+        """);
+    write(root, "App.java", """
+        import org.springframework.beans.factory.annotation.Autowired;
+        import org.springframework.stereotype.Component;
+
+        @Component
+        public class App {
+          @Autowired
+          Widget widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        root, List.of(new AnalysisContext.FrameworkMetadata(
+            "spring-bean-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java")), 25);
+    List<String> producerIds = facts.frameworkFacts().stream()
+        .flatMap(item -> item.evidence().stream())
+        .map(evidence -> evidence.attributes().get("candidateId"))
+        .filter(id -> id != null && id.contains("produce"))
+        .toList();
+    assertFalse(producerIds.isEmpty(),
+        "the injection binding must surface the producer candidate"
+            + " (non-vacuity guard); facts: " + facts.frameworkFacts());
+    assertTrue(producerIds.stream()
+            .allMatch(id -> id.startsWith("Nested$Helper#produce")),
+        "the producer inside the member type names its true owner; ids: "
+            + producerIds);
+  }
+
+  /**
+   * J29j (plan review r1 finding 2 delta cell, NORMAL file): a classic
+   * main inside a LOCAL class whose supertype declares a member
+   * {@code String} — the local class's inherited members ARE in scope
+   * (JLS 6.5/8.1), so the main must DECLINE. Pre-fix, the flat fold
+   * {@code Outer$L} matched nothing in the declared-name set, the
+   * inherited String was never consulted, and the main wrongly
+   * EMITTED.
+   */
+  @Test
+  void j29jLocalClassInheritedStringShadowsNormalFile() throws IOException {
+    Path root = springRoot("jep512-local-chain-shadow/src/main/java");
+    write(root, "Base.java", """
+        class Base {
+          class String { }
+        }
+        """);
+    write(root, "Outer.java", """
+        class Outer {
+          void m() {
+            class L extends Base {
+              public static void main(String[] args) { }
+            }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .noneMatch(item -> item.modelRule().equals("jvm-main-entrypoint")),
+        "the local class's inherited String shadows java.lang.String at"
+            + " the main's parameter — the classic fact must decline;"
+            + " facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J29k (manifestation 1): in-scope simple-name resolution — inside
+   * the compact file, {@code Class.forName("Helper")} must resolve the
+   * in-scope MEMBER type ({@code Nested$Helper}), not the sibling
+   * top-level {@code Helper} (JLS 6.5: enclosing-scope members beat
+   * same-package top-level types).
+   */
+  @Test
+  void j29kInScopeSimpleNameResolvesMemberNotSibling() throws IOException {
+    Path root = springRoot("jep512-member-owner-resolution/src/main/java");
+    write(root, "Nested.java", """
+        class Helper { }
+        void main() throws ClassNotFoundException {
+          Class.forName("Helper");
+        }
+        """);
+    write(root, "Helper.java", """
+        public class Helper { }
+        """);
+
+    SemanticCallFacts facts = analyzeWithDynamicFeatures(root, 25);
+    assertTrue(facts.providerFacts().stream()
+            .anyMatch(item -> item.relationshipType().equals("reflection")
+                && item.evidence().get(0).symbols().contains("Class.forName")
+                && item.callee().startsWith("Nested$Helper#")),
+        "the in-scope member resolves, not the sibling top-level; facts: "
+            + facts.providerFacts());
+    assertTrue(facts.providerFacts().stream()
+            .noneMatch(item -> item.relationshipType().equals("reflection")
+                && item.evidence().get(0).symbols().contains("Class.forName")
+                && item.callee().startsWith("Helper#")),
+        "the sibling top-level Helper must not own the member's"
+            + " reflection target; facts: " + facts.providerFacts());
   }
 
   // ------------------------------------------------------------------
