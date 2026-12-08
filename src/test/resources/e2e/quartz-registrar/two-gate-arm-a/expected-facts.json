@@ -1,0 +1,47 @@
+{
+  "scenarioId": "quartz-registrar/two-gate-arm-a",
+  "matrixProvenance": {
+    "caseId": "two-gate-arm-a",
+    "expectedRelationship": "framework_owned",
+    "note": "Z1: arm A \u2014 implements Job (job file) + cross-file @Bean JobDetail JobBuilder.newJob registrar (config file). POSSIBLE with both evidence kinds: registrar_call_site (mechanism QuartzJob, the observed spring-quartz-job-registrations family) and job_entry_method anchored on the job's own file. The job and registrar live in separate files, pinning the cross-file shape. The @Bean registrar method also emits a lifecycle_callback fact (caller 'Spring ApplicationContext', certainty UNRESOLVED \u2014 spring-bean-annotations is not observed under this context kind); it is pinned here so the fixture documents every fact it produces (implementation review round 1, finding 3)."
+  },
+  "analysisContext": {
+    "kind": "spring-quartz",
+    "note": "Spring Boot 2.7.18 with spring-quartz-job-registrations observed (gates the quartz ladder at POSSIBLE). Fixture-declared stubs at canonical Quartz/Spring FQNs."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quartz scheduler (Spring SchedulerFactoryBean)",
+      "callee": "demo.MyJob#execute",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "registrar_call_site",
+          "attributes": {
+            "mechanism": "QuartzJob",
+            "kind": "quartz_job",
+            "registrationMetadata": "spring-quartz-job-registrations",
+            "registrationMetadataObserved": "true"
+          }
+        },
+        {
+          "kind": "job_entry_method"
+        }
+      ]
+    },
+    {
+      "relationshipType": "lifecycle_callback",
+      "caller": "Spring ApplicationContext",
+      "callee": "demo.Config#myJobDetail",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "bean_factory_annotation"
+        }
+      ]
+    }
+  ]
+}

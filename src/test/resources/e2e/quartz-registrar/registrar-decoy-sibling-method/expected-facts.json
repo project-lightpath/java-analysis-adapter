@@ -1,0 +1,53 @@
+{
+  "scenarioId": "quartz-registrar/registrar-decoy-sibling-method",
+  "matrixProvenance": {
+    "caseId": "registrar-decoy-sibling-method",
+    "expectedRelationship": "framework_owned",
+    "note": "Z23b: registrar body containment \u2014 the @Bean method registers MyJob; the identical newJob call in the SIBLING plain method (decoy, no @Bean) is not a registration, so MyJob emits and OtherJob is fully absent. The @Bean registrar method also emits a lifecycle_callback fact (caller 'Spring ApplicationContext', certainty UNRESOLVED \u2014 spring-bean-annotations is not observed under this context kind); it is pinned here so the fixture documents every fact it produces (implementation review round 1, finding 3)."
+  },
+  "analysisContext": {
+    "kind": "spring-quartz",
+    "note": "Spring Boot 2.7.18 with spring-quartz-job-registrations observed. Fixture-declared stubs at canonical FQNs."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quartz scheduler (Spring SchedulerFactoryBean)",
+      "callee": "demo.MyJob#execute",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "registrar_call_site",
+          "attributes": {
+            "mechanism": "QuartzJob",
+            "kind": "quartz_job",
+            "registrationMetadata": "spring-quartz-job-registrations",
+            "registrationMetadataObserved": "true"
+          }
+        },
+        {
+          "kind": "job_entry_method"
+        }
+      ]
+    },
+    {
+      "relationshipType": "lifecycle_callback",
+      "caller": "Spring ApplicationContext",
+      "callee": "demo.Config#myJobDetail",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "bean_factory_annotation"
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "callee": "demo.OtherJob#execute"
+    }
+  ]
+}

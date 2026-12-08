@@ -1,0 +1,47 @@
+{
+  "scenarioId": "quartz-registrar/two-gate-arm-b",
+  "matrixProvenance": {
+    "caseId": "two-gate-arm-b",
+    "expectedRelationship": "framework_owned",
+    "note": "Z3: arm B \u2014 extends the canonical org.springframework.scheduling.quartz.QuartzJobBean + registrar. The entry method is #executeInternal (QuartzJobBean's execute is final and delegates to it), mechanism QuartzJobBean, both evidence kinds. The @Bean registrar method also emits a lifecycle_callback fact (caller 'Spring ApplicationContext', certainty UNRESOLVED \u2014 spring-bean-annotations is not observed under this context kind); it is pinned here so the fixture documents every fact it produces (implementation review round 1, finding 3)."
+  },
+  "analysisContext": {
+    "kind": "spring-quartz",
+    "note": "Spring Boot 2.7.18 with spring-quartz-job-registrations observed. The QuartzJobBean stub contract is pinned by PLAN-166 \u00a74."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quartz scheduler (Spring SchedulerFactoryBean)",
+      "callee": "demo.MyBeanJob#executeInternal",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "registrar_call_site",
+          "attributes": {
+            "mechanism": "QuartzJobBean",
+            "kind": "quartz_job",
+            "registrationMetadata": "spring-quartz-job-registrations",
+            "registrationMetadataObserved": "true"
+          }
+        },
+        {
+          "kind": "job_entry_method"
+        }
+      ]
+    },
+    {
+      "relationshipType": "lifecycle_callback",
+      "caller": "Spring ApplicationContext",
+      "callee": "demo.Config#myJobDetail",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "bean_factory_annotation"
+        }
+      ]
+    }
+  ]
+}
