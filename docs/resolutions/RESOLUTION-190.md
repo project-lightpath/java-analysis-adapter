@@ -1,0 +1,59 @@
+# RESOLUTION-190 — `make validator-test` runs in CI
+
+Issue: #190. Branch: `issue-190-validator-ci`. Plan: `docs/plans/PLAN-190.md`.
+
+## What changed
+
+1. **RED_01 (`483f1cb0`)** — `ValidatorLaneWiringTest` added to
+   `tools/gates/test_validators.py`: pins a `validator-tests` job in
+   `.github/workflows/ci.yml` that runs `make validator-test`, with
+   `runs-on` / `timeout-minutes` / `persist-credentials: false` anchors
+   and a no-count-based-gate policy pin (owner policy 2026-12-08).
+   Verified failing before the fix (1 failure of 105).
+2. **GREEN_01 (`6ba20935`)** — the `validator-tests` CI job added to
+   `.github/workflows/ci.yml`: `ubuntu-latest`, 5-minute timeout, checkout
+   with `persist-credentials: false`, `run: make validator-test`. The suite
+   is pure-stdlib Python — no JDK, no pip deps, no `setup-python` needed.
+3. **REVIEW_01 (`40bd4ffb`)** — review round 1 hardening: the
+   `make validator-test` pin binds to an extracted `run:` command (exact
+   match), `run: |` block scalars rejected, job must not be conditional or
+   `continue-on-error`, count-policy regex tightened to word-boundary
+   forms. All fail-open shapes probed empirically and verified to FAIL.
+
+## Evidence receipts (gates, 2026-12-08)
+
+- `make validator-test` — **OK, 105 tests, 0 failures** (was 104 before
+  this change; the +1 is the new wiring test — a coverage receipt, not a
+  count gate).
+- `make java-lint` (JDK_BOOTSTRAP = Temurin 17.0.21.1 pinned home) —
+  **PASS**: PMD new findings 0, CPD new duplications 0, baseline findings
+  allowed 21, BUILD SUCCESS.
+- `make adapter-test` — **PASS**: 196 tests, Failures 0, Errors 0,
+  Skipped 0, BUILD SUCCESS (7:40).
+- CI YAML validated (`yaml.safe_load`) and the job block matches the
+  wiring anchors.
+
+## Adversarial review disposition (round 1)
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | `make validator-test` pin satisfiable by a comment (major) | Fixed in REVIEW_01 — pin binds to extracted run commands, exact match |
+| 2 | count-policy blind to `run: \|` block scalars (minor) | Fixed in REVIEW_01 — block scalars rejected outright |
+| 3 | job can be made conditional / continue-on-error silently (minor) | Fixed in REVIEW_01 — both shapes pinned absent |
+| 4 | count regex false positive on `2>&1` (nit) | Fixed in REVIEW_01 — word-boundary regex; command pin exact-match fails closed |
+| 5 | PRE-EXISTING: `persist-credentials: false` missing on adapter-tests / service-loader-e2e / java-lint checkouts | Out of scope for #190 — recorded as a follow-up candidate for the owner (separate hygiene commit/issue) |
+| 6 | PRE-EXISTING: action version drift in java25-e2e (setup-java@v4, upload-artifact@v4) | Out of scope for #190 — follow-up candidate |
+| 7 | EVIDENCE_01 outstanding | This document |
+
+## Owner actions (not automatable in-tree)
+
+- Mark the `validator-tests` check **required** in branch protection
+  (recommended in the issue scope: same standing as the lanes it guards).
+- Optional follow-up issues for the two pre-existing findings above.
+
+## Constraints honored
+
+- No count-based gate anywhere; test counts appear only as evidence
+  receipts above, never as pass conditions.
+- java-lint Temurin 17.0.21.1 pin untouched; java25 lane stays a behavior
+  lane (no PMD/lint text in the new job).
