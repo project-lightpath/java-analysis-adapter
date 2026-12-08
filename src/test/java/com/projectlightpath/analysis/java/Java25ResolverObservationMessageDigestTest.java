@@ -79,6 +79,21 @@ class Java25ResolverObservationMessageDigestTest {
     assertEquals(
         Java25ResolverObservationHarness.messageDigest(er2bLikeCell()),
         Java25ResolverObservationHarness.messageDigest(structural));
+    // Review r1 F1: structural drift that reassigns the rows' keys (the
+    // same message multiset attached to exchanged code/path/line/
+    // column — routine drift when a pin advance shifts two positions)
+    // must not reorder the canonical input. Sorting by structural key
+    // made the digest a function of keys x messages and fired a false
+    // message-churn alarm; the canonical order is the message text.
+    JsonNode swapped = cell("er2b",
+        row("compiler.err.expected",
+            "reached end of file while parsing", "Broken.java", 3, 1),
+        row("compiler.err.premature.eof", "<identifier> expected",
+            "Broken.java", 2, 3));
+    assertEquals(
+        Java25ResolverObservationHarness.messageDigest(er2bLikeCell()),
+        Java25ResolverObservationHarness.messageDigest(swapped),
+        "structural key swaps must not change the message digest");
   }
 
   @Test
@@ -178,6 +193,25 @@ class Java25ResolverObservationMessageDigestTest {
             + refused.getMessage());
     assertFalse(refused.getMessage().contains("er4"),
         "converging cells must not be named: " + refused.getMessage());
+  }
+
+  @Test
+  void requireDeterministicMessagesRefusesCellsOnlyInTheSecondRun() {
+    // Review r1 F2: the guard is a standalone, unit-tested contract —
+    // a cell the FIRST run lacks must refuse too, not just a cell the
+    // second run lacks (one-directional iteration silently accepted
+    // run-2-only cells).
+    JsonNode first = observation(
+        cell("er3", row("compiler.err.x", "m", "E.java", 1, 1)));
+    JsonNode second = observation(
+        cell("er3", row("compiler.err.x", "m", "E.java", 1, 1)),
+        cell("er4", row("compiler.err.x", "m", "F.java", 1, 1)));
+    IllegalStateException refused = assertThrows(
+        IllegalStateException.class,
+        () -> Java25ResolverObservationHarness
+            .requireDeterministicMessages(first, second));
+    assertTrue(refused.getMessage().contains("er4"),
+        "a second-run-only cell must be named: " + refused.getMessage());
   }
 
   // === synthetic-tree builders (no JDK 25, no javac — pyramid base) ===
