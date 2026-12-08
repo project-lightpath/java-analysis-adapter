@@ -57,6 +57,12 @@ folded; r2 verdict "ships if folded", doc-only findings).
 - A single-static-import of a static FIELD named `String` also declines
   (textual type/field indistinguishability) — the safe direction;
   documented on `singleStaticImportNamesString` since #165 appendix D.
+- A local `class String {}` declared inside the main's own body
+  over-declines (the pre-existing #165 declaration-site check treats it
+  as shadowing, though JLS 6.3 scopes a local class to the block, which
+  the parameter site precedes — javac launches such a main): safe
+  direction, pre-existing, untouched by this change (change-review
+  finding 3).
 
 ## Residuals
 
@@ -71,6 +77,15 @@ folded; r2 verdict "ships if folded", doc-only findings).
   fault.
 - Two same-package CUs each declaring a top-level String (javac
   duplicate-class error): the gate declines — safe direction.
+- Kind coverage: the arm matches any declaration kind through the
+  shared `TYPE_DECLARATION` pattern (class/interface/record/enum/
+  @interface); class (j28/j28f) and enum (j28e) are pinned, interface
+  and record are covered by the same mechanism but not separately
+  pinned (change-review finding 1).
+- Blank==blank package equality folds a same-package file whose
+  package statement failed to parse into the unnamed package,
+  over-declining an unnamed-package main it shadows: safe direction
+  (change-review finding 2).
 - Multi-level inheritance outside the lexical machinery's followed set
   (unchanged, FLPATH-5124).
 
@@ -89,6 +104,18 @@ added to or removed from Java25EndToEndTest).
 RED_186_01 (58a86a9: j28/j28e/j28f failing on the fabricated
 `jvm-main-entrypoint` fact; j28b/j28c pins green) → GREEN_186_01
 (c007f15).
+
+## Reviews
+
+- Plan: 2 session-dispatched adversarial rounds (Engram-grounded), all
+  findings folded (PLAN_186_02/PLAN_186_03).
+- Change: 1 session-dispatched adversarial round (Engram-grounded),
+  verdict SHIP — 5 NITs, none gating; findings 1-3 folded below and
+  here, finding 4 (probe-receipt naming for the copied enclosure
+  arithmetic — substantively met by j28c/j28e exercising both boundary
+  outcomes end-to-end) and finding 5 (O(mains × files) scan cost,
+  matching the established resolveContractType pattern) dispositioned
+  as no-action.
 
 ## Gates
 
