@@ -185,11 +185,18 @@ safe direction per AGENTS.md.
   blast-radius e2e pins for `descriptor_read_error`): on the
   matching-scope control context, resolve the prebuilt edge against
   `ServiceLoaderDescriptorScanner.scan(context)` — DEFINITE — and
-  against the same scan with
-  `withAdditionalDiagnostics(List.of(zero-roots diagnostic))` —
-  POSSIBLE. The diagnostic is the ONLY delta, so the
-  `scan.diagnostics().isEmpty()` clause of `isUnique` is pinned in
-  isolation.
+  against the same scan with one injected
+  `ServiceLoaderDescriptorScanner.Diagnostic` carrying the zero-roots
+  diagnostic's code/path/detail (mirroring the production conversion at
+  ProviderFactNormalizer.java:47-51) via
+  `withAdditionalDiagnostics` — POSSIBLE. The diagnostic is the ONLY
+  delta, so the `scan.diagnostics().isEmpty()` clause of `isUnique` is
+  pinned in isolation. (The four-arg package-private `resolve(context,
+  edge, scan, scanner)` overload builds its own evidence cache;
+  precedents: ServiceLoaderSafetyLifetimeTest.java:128-139 pins the
+  strip-direction, Z8 pins the inject-direction. The prebuilt edge's
+  certaintyHint must not be UNRESOLVED,
+  ServiceLoaderDescriptorScanner.java:153-158.)
 - Z4 non-service_loader facts are NOT downgraded under the mismatch
   (isUnique gates only service_loader promotion; the plain invokes fact
   stays DEFINITE, and the degraded interface_dispatch fact keeps its
@@ -237,7 +244,13 @@ the empty source scan.) Consequences:
 - New context kind `scope-mismatch` in `E2eFixtureSupport`
   (serviceLoaderContext shape — QUARKUS, services framework metadata —
   but `analysisScope(TEST)` and ONLY the PRODUCTION `src/main/java` root
-  declared) + runner switch case + `KNOWN_CONTEXT_KINDS` entry.
+  declared) + runner switch case + `KNOWN_CONTEXT_KINDS` entry. Harness
+  edits fully enumerated: the sidecar's ROOT-level field allowlist
+  (E2eScenarioSidecar.java:77-79) gains `expectedDiagnostics`; the new
+  section's entry allowlist is {code, path, detail} with `code`
+  required; the asserts-nothing guard extends to all three sections;
+  `assertMatches` asserts each pinned entry against
+  `facts.diagnostics()` (code exact; path and detail optional exact).
 - Fixture mirrors `diagnostics/blast-radius`: `demo/App` calls
   `ServiceLoader.load(Provider.class)`, `demo.DefaultProvider`
   implements it, `META-INF/services/demo.Provider` names it.
@@ -301,6 +314,14 @@ level via withAdditionalDiagnostics; (2) MEDIUM — e2e expectedAbsent
 for service_loader switched to the full-absence form; (3) LOW — D6
 reworded to keep the blast-radius note scenario-locally true; (4) LOW —
 harness guard extended so an expectedDiagnostics-only sidecar is legal.
+
+Plan review round 3 (session ses_da9a63764ffeSiwvpuSpE3eCg1, against
+37f4e40b): VERDICT PLAN-SHIP with two LOW one-line amendments, both
+folded: (1) Z8 names the injected scanner `Diagnostic` type and the
+production conversion it mirrors; (2) the sidecar root-level allowlist
+edit is enumerated among the harness changes. Nothing falsified; Z8
+constructibility, Z1 reachability, assertion placement, gates, and
+pyramid shape all verified sound.
 
 ## Confidence
 
