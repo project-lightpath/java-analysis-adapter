@@ -1,0 +1,32 @@
+{
+  "scenarioId": "quartz-registrar/registrar-lookalike-receiver",
+  "matrixProvenance": {
+    "caseId": "registrar-lookalike-receiver",
+    "expectedRelationship": null,
+    "note": "Z20: the newJob receiver is the demo.JobBuilder lookalike (single-type import of the demo spelling) \u2014 the registration seam requires the canonical org.quartz.JobBuilder receiver, so nothing emits (over-declaration guard for the receiver arm). The @Bean registrar method also emits a lifecycle_callback fact (caller 'Spring ApplicationContext', certainty UNRESOLVED \u2014 spring-bean-annotations is not observed under this context kind); it is pinned here so the fixture documents every fact it produces (implementation review round 1, finding 3)."
+  },
+  "analysisContext": {
+    "kind": "spring-quartz",
+    "note": "Spring Boot 2.7.18 with spring-quartz-job-registrations observed. The lookalike receiver is fixture-declared in the demo package; the config class lives in a separate app package so the import is load-bearing."
+  },
+  "expectedAbsent": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "callee": "demo.MyJob#execute"
+    }
+  ],
+  "expectedFacts": [
+    {
+      "relationshipType": "lifecycle_callback",
+      "caller": "Spring ApplicationContext",
+      "callee": "app.Config#myJobDetail",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "bean_factory_annotation"
+        }
+      ]
+    }
+  ]
+}

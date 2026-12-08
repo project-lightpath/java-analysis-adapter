@@ -1,0 +1,15 @@
+{
+  "scenarioId": "quartz-registrar/registrar-in-plain-method",
+  "matrixProvenance": {
+    "caseId": "registrar-in-plain-method",
+    "expectedRelationship": null,
+    "note": "Z18: newJob in a plain (non-@Bean) method of a @Configuration — the seam gate requires the @Bean registration seam, so the call site is not a registration."
+  },
+  "analysisContext": {
+    "kind": "spring-quartz",
+    "note": "Spring Boot 2.7.18 with spring-quartz-job-registrations observed. The registrar method deliberately carries no @Bean."
+  },
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.MyJob#execute" }
+  ]
+}
