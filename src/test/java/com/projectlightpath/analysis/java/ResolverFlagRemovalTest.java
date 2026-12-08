@@ -31,6 +31,7 @@ class ResolverFlagRemovalTest {
 
   @Test
   void rollbackFlagNameAppearsNowhereInSourcesOrUserGuide() throws IOException {
+    requireRepoRoot();
     List<String> violations = new ArrayList<>();
     scanDirectory(Path.of("src"), violations);
     scanFile(Path.of("docs/user-guide.md"), violations);
@@ -39,9 +40,26 @@ class ResolverFlagRemovalTest {
             + violations);
   }
 
+  /**
+   * Fails fast with an explanation when the working directory is not the
+   * repo root, the same discipline {@code ManualAnalysisMakeRecipeTest}
+   * applies — a future CWD change must fail visibly, not scan nothing and
+   * pass. (The {@code tools/java-lint-maven-plugin} module runs its tests
+   * under a different CWD; this guard lives in the adapter module, which is
+   * the repo root.)
+   */
+  private static void requireRepoRoot() {
+    assertTrue(Files.isRegularFile(Path.of("pom.xml"))
+            && Files.isDirectory(Path.of("src")),
+        "ResolverFlagRemovalTest must run from the adapter repo root "
+            + "(user.dir=" + System.getProperty("user.dir")
+            + "); surefire's default working directory is the module base "
+            + "directory — see ManualAnalysisMakeRecipeTest for the same "
+            + "assumption");
+  }
+
   private static void scanDirectory(Path root, List<String> violations)
       throws IOException {
-    assertTrue(Files.isDirectory(root), "missing scan root: " + root);
     try (Stream<Path> paths = Files.walk(root)) {
       for (Path path : paths.filter(Files::isRegularFile).sorted().toList()) {
         scanFile(path, violations);
