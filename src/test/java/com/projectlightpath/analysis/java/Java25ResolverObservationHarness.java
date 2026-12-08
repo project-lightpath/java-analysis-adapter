@@ -9,8 +9,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -27,7 +31,11 @@ import java.util.Map;
  * pins. Diagnostic {@code message} text is stored for forensics but is
  * EXCLUDED from the compared view (plan review r1 F1), which is a
  * projection RULE: drop exactly the message, then re-canonicalize the
- * diagnostics by code|path|line|column.
+ * diagnostics by code|path|line|column. Issue #192 adds the visibility
+ * this exclusion cost at re-record time: an additive per-cell
+ * {@code messageDigest} (SHA-256 over the sorted message list) stored
+ * in the record and printed by the recording Main — never compared by
+ * a routine run.
  */
 final class Java25ResolverObservationHarness {
 
@@ -58,6 +66,7 @@ final class Java25ResolverObservationHarness {
           .of(context(workRoot, cell, sourceRoot)).orElseThrow();
       item.set("types", types(index, cell, sourceRoot));
       item.set("diagnostics", diagnostics(index));
+      item.put("messageDigest", messageDigest(item));
     }
     return root;
   }
@@ -109,6 +118,100 @@ final class Java25ResolverObservationHarness {
           name -> assertNoAbsolutePaths(node.get(name), violations));
     } else if (node.isArray()) {
       node.forEach(item -> assertNoAbsolutePaths(item, violations));
+    }
+  }
+
+  /**
+   * Issue #192: the per-cell message-churn signal. SHA-256 (lowercase
+   * hex) over the diagnostic MESSAGE multiset only — rows sorted by
+   * message text (review r1 F1: NOT by the structural key, whose
+   * reorder under structural drift would fire a false churn alarm),
+   * each message prefixed with its UTF-16 code-unit count so adjacent
+   * boundaries cannot collide ({@code "ab","c"} vs {@code "a","bc"}).
+   * Structural-only drift (code/path/line/column with unchanged text)
+   * leaves the digest unchanged: a digest change always means message
+   * churn, never a red herring that {@link #comparedView(JsonNode)}
+   * already reports. Stored additively in the record, printed at
+   * record time, NEVER compared by a routine run.
+   */
+  static String messageDigest(JsonNode cell) {
+    List<JsonNode> rows = new ArrayList<>();
+    cell.get("diagnostics").forEach(rows::add);
+    rows.sort(Comparator.comparing(
+        row -> row.get("message").asText()));
+    StringBuilder canonical = new StringBuilder();
+    for (JsonNode row : rows) {
+      String message = row.get("message").asText();
+      canonical.append(message.length()).append(':')
+          .append(message).append('\u0000');
+    }
+    return sha256Hex(canonical.toString());
+  }
+
+  /**
+   * Issue #192: one {@code message digest <id> <hex>} line per cell,
+   * in record order — the stdout half of the re-record-time signal.
+   */
+  static List<String> messageDigestReport(JsonNode observation) {
+    List<String> lines = new ArrayList<>();
+    for (JsonNode cell : observation.get("cells")) {
+      lines.add("message digest " + cell.get("id").asText() + " "
+          + messageDigest(cell));
+    }
+    return lines;
+  }
+
+  /**
+   * Issue #192: a digest over nondeterministic message text would be
+   * noise, so the recording entry refuses to record when two same-pin
+   * runs disagree on any cell's messages — same spirit as the
+   * comparedView determinism guard (r2 R2-3). Bidirectional (review
+   * r1 F2): a cell present in only one of the two runs refuses too.
+   */
+  static void requireDeterministicMessages(JsonNode first, JsonNode second) {
+    Map<String, String> firstDigests = messageDigestsById(first);
+    Map<String, String> secondDigests = messageDigestsById(second);
+    List<String> diverged = new ArrayList<>();
+    for (Map.Entry<String, String> entry : firstDigests.entrySet()) {
+      if (!entry.getValue().equals(secondDigests.get(entry.getKey()))) {
+        diverged.add(entry.getKey());
+      }
+    }
+    for (String id : secondDigests.keySet()) {
+      if (!firstDigests.containsKey(id)) {
+        diverged.add(id);
+      }
+    }
+    if (!diverged.isEmpty()) {
+      throw new IllegalStateException(
+          "the 25 observation's diagnostic messages are not "
+              + "deterministic for cells " + diverged
+              + "; refusing to record");
+    }
+  }
+
+  private static Map<String, String> messageDigestsById(JsonNode observation) {
+    Map<String, String> digests = new LinkedHashMap<>();
+    for (JsonNode cell : observation.get("cells")) {
+      String id = cell.get("id").asText();
+      if (digests.putIfAbsent(id, messageDigest(cell)) != null) {
+        // Review r2 F2: a duplicate id is a malformed observation —
+        // silently keeping the last digest could pass the guard on a
+        // survivor match.
+        throw new IllegalStateException(
+            "the observation carries a duplicate cell id " + id
+                + "; refusing to treat it as deterministic");
+      }
+    }
+    return digests;
+  }
+
+  private static String sha256Hex(String input) {
+    try {
+      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+          .digest(input.getBytes(StandardCharsets.UTF_8)));
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException("SHA-256 is unavailable", e);
     }
   }
 
