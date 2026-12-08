@@ -8,7 +8,6 @@ import static com.projectlightpath.analysis.java.JavacResolverCell.Expectation.N
 import static com.projectlightpath.analysis.java.JavacResolverCell.Expectation.UNRESOLVED_FORNAME;
 import static com.projectlightpath.analysis.java.JavacResolverCell.Expectation.POSSIBLE;
 import static com.projectlightpath.analysis.java.JavacResolverCell.Expectation.SHADOWED;
-import static com.projectlightpath.analysis.java.JavacResolverCell.BaselineMode.LIVE_TEXTUAL;
 import static com.projectlightpath.analysis.java.JavacResolverCell.BaselineMode.NONE;
 import static com.projectlightpath.analysis.java.JavacResolverCell.Family.ANNOTATION_ARGUMENT;
 import static com.projectlightpath.analysis.java.JavacResolverCell.Family.ANNOTATION_NAME;
@@ -19,9 +18,6 @@ import static com.projectlightpath.analysis.java.JavacResolverCell.Family.REFLEC
 import static com.projectlightpath.analysis.java.JavacResolverCell.Family.STATIC_OWNER;
 import static com.projectlightpath.analysis.java.JavacResolverCell.Family.TYPE_SHAPE;
 import static com.projectlightpath.analysis.java.JavacResolverCell.Family.TYPE_USE;
-import static com.projectlightpath.analysis.java.JavacResolverCell.TextualProbe.Kind.ANNOTATION_ARGUMENT_TEXT;
-import static com.projectlightpath.analysis.java.JavacResolverCell.TextualProbe.Kind.ANNOTATION_NAME_TOKEN;
-import static com.projectlightpath.analysis.java.JavacResolverCell.TextualProbe.Kind.PARAMETER_TYPE;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -58,22 +54,17 @@ final class JavacResolverFixtureCatalog {
   }
 
   /**
-   * One annotation/type-shape parity cell: a probe class in one site file, the
-   * live-textual probes in javac-fact ordinal order, and the spec expectations.
+   * One annotation/type-shape parity cell: a probe class in one site file and
+   * the spec expectations. (The live-textual probe pairing was removed with
+   * issue #152; these cells record no textual baseline.)
    */
   private static JavacResolverCell shapeCell(
       String id, JavacResolverCell.Family family, String source,
-      List<JavacResolverCell.TextualProbe> probes,
       JavacResolverCell.ExpectedSite... expected) {
     return new JavacResolverCell(
         id, family, "demo/Probe.java", "demo.Probe", "audit", 17,
         sources("demo/Probe.java", source), List.of(),
-        probes.isEmpty() ? NONE : LIVE_TEXTUAL, probes, List.of(expected));
-  }
-
-  private static JavacResolverCell.TextualProbe probe(
-      JavacResolverCell.TextualProbe.Kind kind, String raw) {
-    return new JavacResolverCell.TextualProbe(kind, raw);
+        NONE, List.of(expected));
   }
 
   private static List<JavacResolverCell> annotationNameCells() {
@@ -85,7 +76,6 @@ final class JavacResolverFixtureCatalog {
             }
             @interface Route { }
             """,
-            List.of(probe(ANNOTATION_NAME_TOKEN, "@Route void audit()")),
             site(DEFINITE, "demo.Route")),
         shapeCell("AN2", ANNOTATION_NAME, """
             package demo;
@@ -94,7 +84,6 @@ final class JavacResolverFixtureCatalog {
             }
             @interface $Mark { }
             """,
-            List.of(probe(ANNOTATION_NAME_TOKEN, "@$Mark void audit()")),
             site(DEFINITE, "demo.$Mark")),
         shapeCell("AN3", ANNOTATION_NAME, """
             package demo;
@@ -103,7 +92,6 @@ final class JavacResolverFixtureCatalog {
             }
             @interface Über { }
             """,
-            List.of(probe(ANNOTATION_NAME_TOKEN, "@Über void audit()")),
             site(DEFINITE, "demo.Über")),
         shapeCell("AN4", ANNOTATION_NAME, """
             package demo;
@@ -112,7 +100,6 @@ final class JavacResolverFixtureCatalog {
             }
             class Outer { @interface Inner { } }
             """,
-            List.of(probe(ANNOTATION_NAME_TOKEN, "@demo.Outer.Inner void audit()")),
             site(DEFINITE, "demo.Outer.Inner")),
         shapeCell("AN5", ANNOTATION_NAME, """
             package demo;
@@ -120,7 +107,6 @@ final class JavacResolverFixtureCatalog {
               @missing.Route void audit() { }
             }
             """,
-            List.of(probe(ANNOTATION_NAME_TOKEN, "@missing.Route void audit()")),
             site(MISSING_INPUT, "missing.Route")),
         shapeCell("AN6", ANNOTATION_NAME, """
             package demo;
@@ -129,7 +115,6 @@ final class JavacResolverFixtureCatalog {
             }
             @interface Param { }
             """,
-            List.of(probe(ANNOTATION_NAME_TOKEN, "@Param String p")),
             site(DEFINITE, "demo.Param")),
         shapeCell("AN7", ANNOTATION_NAME, """
             package demo;
@@ -139,7 +124,6 @@ final class JavacResolverFixtureCatalog {
             }
             @Target(ElementType.TYPE_USE) @interface Marker { }
             """,
-            List.of(probe(ANNOTATION_NAME_TOKEN, "java.lang.@Marker String p")),
             site(DEFINITE, "demo.Marker")));
   }
 
@@ -152,8 +136,6 @@ final class JavacResolverFixtureCatalog {
             }
             @interface Items { Class<?>[] value(); }
             """,
-            List.of(probe(ANNOTATION_ARGUMENT_TEXT,
-                "@Items({Object.class, String.class}) void audit()")),
             site(DEFINITE, "value=java.lang.Object,java.lang.String")),
         shapeCell("AA2", ANNOTATION_ARGUMENT, """
             package demo;
@@ -163,7 +145,6 @@ final class JavacResolverFixtureCatalog {
             enum Severity { LOW, HIGH }
             @interface Level { Severity value(); }
             """,
-            List.of(probe(ANNOTATION_ARGUMENT_TEXT, "@Level(Severity.HIGH) void audit()")),
             site(DEFINITE, "value=demo.Severity.HIGH")),
         shapeCell("AA3", ANNOTATION_ARGUMENT, """
             package demo;
@@ -173,7 +154,6 @@ final class JavacResolverFixtureCatalog {
             @interface Outer { Inner value(); }
             @interface Inner { int value(); }
             """,
-            List.of(probe(ANNOTATION_ARGUMENT_TEXT, "@Outer(@Inner(1)) void audit()")),
             site(DEFINITE, "value=@demo.Inner(value=1)")),
         shapeCell("AA4", ANNOTATION_ARGUMENT, """
             package demo;
@@ -184,9 +164,6 @@ final class JavacResolverFixtureCatalog {
             @interface Ann { int value(); }
             @interface Name { String value(); }
             """,
-            List.of(
-                probe(ANNOTATION_ARGUMENT_TEXT, "@Ann(value = 1) void first()"),
-                probe(ANNOTATION_ARGUMENT_TEXT, "@Name(\"x\") void second()")),
             site(DEFINITE, "value=1"),
             site(DEFINITE, "value=x")));
   }
@@ -201,7 +178,6 @@ final class JavacResolverFixtureCatalog {
             }
             @Target(ElementType.TYPE_USE) @interface Route { }
             """,
-            List.of(probe(PARAMETER_TYPE, "@Route String p")),
             site(DEFINITE, "java.lang.String")),
         shapeCell("TU2", TYPE_USE, """
             package demo;
@@ -211,7 +187,6 @@ final class JavacResolverFixtureCatalog {
             }
             @Target(ElementType.TYPE_USE) @interface Route { }
             """,
-            List.of(probe(PARAMETER_TYPE, "String @Route [] p")),
             site(DEFINITE, "java.lang.String[]")),
         shapeCell("TU3", TYPE_USE, """
             package demo;
@@ -221,7 +196,6 @@ final class JavacResolverFixtureCatalog {
             }
             @Target(ElementType.TYPE_USE) @interface $Mark { }
             """,
-            List.of(probe(PARAMETER_TYPE, "String @$Mark... args")),
             site(DEFINITE, "java.lang.String[]")),
         shapeCell("TU4", TYPE_USE, """
             package demo;
@@ -231,7 +205,6 @@ final class JavacResolverFixtureCatalog {
             }
             @Target(ElementType.TYPE_USE) @interface Ann { int value(); }
             """,
-            List.of(probe(PARAMETER_TYPE, "@Ann(value = 1) String p")),
             site(DEFINITE, "java.lang.String")));
   }
 
@@ -243,7 +216,6 @@ final class JavacResolverFixtureCatalog {
               void shape(java.util.List<String> p) { }
             }
             """,
-            List.of(probe(PARAMETER_TYPE, "java.util.List<String> p")),
             site(DEFINITE, "java.util.List")),
         shapeCell("TS2", TYPE_SHAPE, """
             package demo;
@@ -251,7 +223,6 @@ final class JavacResolverFixtureCatalog {
               void shape(java.util.List<?> p) { }
             }
             """,
-            List.of(probe(PARAMETER_TYPE, "java.util.List<?> p")),
             site(DEFINITE, "java.util.List")),
         shapeCell("TS3", TYPE_SHAPE, """
             package demo;
@@ -259,7 +230,6 @@ final class JavacResolverFixtureCatalog {
               void shape(String[] p) { }
             }
             """,
-            List.of(probe(PARAMETER_TYPE, "String[] p")),
             site(DEFINITE, "java.lang.String[]")),
         shapeCell("TS4", TYPE_SHAPE, """
             package demo;
@@ -267,7 +237,6 @@ final class JavacResolverFixtureCatalog {
               void shape(String[][] p) { }
             }
             """,
-            List.of(probe(PARAMETER_TYPE, "String[][] p")),
             site(DEFINITE, "java.lang.String[][]")),
         shapeCell("TS5", TYPE_SHAPE, """
             package demo;
@@ -275,7 +244,6 @@ final class JavacResolverFixtureCatalog {
               void shape(int p) { }
             }
             """,
-            List.of(probe(PARAMETER_TYPE, "int p")),
             site(DEFINITE, "int")),
         shapeCell("TS6", TYPE_SHAPE, """
             package demo;
@@ -284,7 +252,6 @@ final class JavacResolverFixtureCatalog {
             }
             class Outer { static class Inner { } }
             """,
-            List.of(probe(PARAMETER_TYPE, "Outer.Inner p")),
             site(DEFINITE, "demo.Outer.Inner")),
         shapeCell("TS7", TYPE_SHAPE, """
             package demo;
@@ -294,9 +261,6 @@ final class JavacResolverFixtureCatalog {
               void audit() { shape("x"); shape(1); }
             }
             """,
-            List.of(
-                probe(PARAMETER_TYPE, "String p"),
-                probe(PARAMETER_TYPE, "Integer p")),
             site(DEFINITE, "java.lang.String"),
             site(DEFINITE, "java.lang.Integer"),
             site(DEFINITE, "demo.Probe.shape(java.lang.String)"),
@@ -309,7 +273,6 @@ final class JavacResolverFixtureCatalog {
               void audit() { new Probe(1); new Probe("x"); }
             }
             """,
-            List.of(),
             site(DEFINITE, "demo.Probe.<init>(int)"),
             site(DEFINITE, "demo.Probe.<init>(java.lang.String)")),
         shapeCell("TS9", TYPE_SHAPE, """
@@ -318,7 +281,6 @@ final class JavacResolverFixtureCatalog {
               java.util.List<String> audit() { return null; }
             }
             """,
-            List.of(probe(PARAMETER_TYPE, "java.util.List<String> audit()")),
             site(DEFINITE, "java.util.List")));
   }
 
@@ -333,7 +295,6 @@ final class JavacResolverFixtureCatalog {
             }
             class Present { }
             """,
-            List.of(),
             site(DEFINITE, "demo.Present")),
         shapeCell("R2", REFLECTION_SOURCE_BOUND, """
             package demo;
@@ -343,7 +304,6 @@ final class JavacResolverFixtureCatalog {
               }
             }
             """,
-            List.of(),
             site(POSSIBLE, "java.lang.String")),
         shapeCell("R3", REFLECTION_SOURCE_BOUND, """
             package demo;
@@ -355,7 +315,6 @@ final class JavacResolverFixtureCatalog {
             }
             class Present { }
             """,
-            List.of(),
             site(MISSING_INPUT, "demo.Present")),
         shapeCell("R4", REFLECTION_SOURCE_BOUND, """
             package demo;
@@ -365,7 +324,6 @@ final class JavacResolverFixtureCatalog {
               }
             }
             """,
-            List.of(),
             site(POSSIBLE, "no.such.Type")),
         shapeCell("R5", REFLECTION_SOURCE_BOUND, """
             package demo;
@@ -376,7 +334,6 @@ final class JavacResolverFixtureCatalog {
               }
             }
             """,
-            List.of(),
             site(NON_LITERAL_FORNAME, "")),
         shapeCell("R6", REFLECTION_SOURCE_BOUND, """
             package demo;
@@ -387,7 +344,6 @@ final class JavacResolverFixtureCatalog {
             }
             class Present { }
             """,
-            List.of(),
             site(UNRESOLVED_FORNAME, "")),
         shapeCell("R7", REFLECTION_SOURCE_BOUND, """
             package demo;
@@ -398,7 +354,6 @@ final class JavacResolverFixtureCatalog {
             }
             class Outer { static class Inner { } }
             """,
-            List.of(),
             site(POSSIBLE, "demo.Outer.Inner")),
         shapeCell("R8", REFLECTION_SOURCE_BOUND, """
             package demo;
@@ -409,7 +364,6 @@ final class JavacResolverFixtureCatalog {
             }
             class Outer { static class Inner { } }
             """,
-            List.of(),
             site(DEFINITE, "demo.Outer$Inner")));
   }
 
@@ -1200,7 +1154,7 @@ final class JavacResolverFixtureCatalog {
         baselineAvailable
             ? JavacResolverCell.BaselineMode.FROZEN
             : JavacResolverCell.BaselineMode.NONE,
-        List.of(), List.of(expected));
+        List.of(expected));
   }
 
   private static JavacResolverCell.ExpectedSite site(
