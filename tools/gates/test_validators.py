@@ -1196,6 +1196,131 @@ class LicenseInventoryGeneratorTest(unittest.TestCase):
                 self.assertNotIn("(SPDX expression)", output,
                     f"unbalanced parens must not get SPDX label: {expr}")
 
+    @staticmethod
+    def _render_expression(expression: str) -> str:
+        inventory = LicenseInventoryGeneratorTest.inventory
+        return inventory.render_from_components([{
+            "name": "x", "version": "1", "purl": "pkg:maven/x@1",
+            "licenses": [{"expression": expression}],
+        }])
+
+    def test_paren_wrapping_operator_is_not_spdx(self):
+        # RED_162 F2 (CodeRabbit on abandoned #148, finding 2): stripping
+        # parens before the alternation check launders invalid SPDX — a
+        # group must contain a complete expression, so a paren directly
+        # after an operand (or opening with an operator) is invalid.
+        for expr in (
+            "MIT (OR Apache-2.0)",      # group opens with an operator
+            "(OR MIT)",                 # top-level group opens with an operator
+            "MIT(Apache-2.0)",          # adjacency: paren after operand
+            "MIT WITH (Apache-2.0)",    # exception slot is not a group
+        ):
+            with self.subTest(expr=expr):
+                output = self._render_expression(expr)
+                self.assertNotIn("(SPDX expression)", output,
+                    f"paren-misplaced expression must not get SPDX label: {expr}")
+
+    def test_grouped_valid_expressions_are_spdx(self):
+        # RED_162 F2 counter-cells: real grouping keeps the marker.
+        for expr in (
+            "MIT AND (Apache-2.0 OR GPL-2.0-only)",
+            "(MIT OR Apache-2.0) AND GPL-2.0-only",
+            "MIT OR (Apache-2.0)",
+            "((MIT OR Apache-2.0))",
+            "(MIT) OR Apache-2.0",
+        ):
+            with self.subTest(expr=expr):
+                output = self._render_expression(expr)
+                self.assertIn("(SPDX expression)", output,
+                    f"valid grouped expression must keep the SPDX label: {expr}")
+
+    def test_numeric_operand_is_not_spdx(self):
+        # RED_162 F3 (CodeRabbit on abandoned #148, finding 3): arbitrary
+        # numbers are not SPDX identifiers; the blanket digit exemption
+        # laundered them through the known-id gate.
+        for expr in ("MIT OR 2", "2", "MIT OR (2)", "Apache-2.0 AND 2"):
+            with self.subTest(expr=expr):
+                output = self._render_expression(expr)
+                self.assertNotIn("(SPDX expression)", output,
+                    f"numeric operand must not get the SPDX label: {expr}")
+
+    def test_with_exception_argument_is_a_known_exception(self):
+        # RED_162 F3: the token after WITH is a license-exception id and
+        # must be validated as one — a known exception keeps the label,
+        # anything else (including digits) is flagged.
+        output = self._render_expression(
+            "GPL-2.0-only WITH Classpath-exception-2.0")
+        self.assertIn("(SPDX expression)", output,
+            "a known license exception must keep the SPDX label")
+        for expr in ("GPL-2.0-only WITH 2", "GPL-2.0-only WITH Some-Fake-Exception"):
+            with self.subTest(expr=expr):
+                output = self._render_expression(expr)
+                self.assertNotIn("(SPDX expression)", output,
+                    f"unknown exception argument must not get the SPDX label: {expr}")
+
+    def test_annotation_recovers_unusable_license_entry(self):
+        # RED_162 F4 (CodeRabbit on abandoned #148, finding 4): unusable
+        # POM license data must not strand a matching unexpired
+        # annotation — the annotation check has to come before the raise.
+        unusable = [{"license": {"name": None}}]
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            bom_path = directory / "bom.json"
+            bom_path.write_text(self.bom([{
+                "name": "broken", "version": "1", "purl": "pkg:maven/broken@1",
+                "licenses": unusable,
+            }]), encoding="utf-8")
+            annotations = directory / "annotations.json"
+            annotations.write_text(json.dumps({
+                "pkg:maven/broken@1": {
+                    "license": "Apache-2.0",
+                    "rationale": "POM publishes unusable license data",
+                    "expired_at": FUTURE},
+            }), encoding="utf-8")
+            with patch.object(sys, "argv", [
+                    "generate_license_inventory.py", str(bom_path),
+                    "--annotations", str(annotations)]):
+                self.assertEqual(0, self.inventory.main())
+            output = self.inventory.render_inventory(
+                [bom_path], annotations_path=annotations)
+            self.assertIn("Apache-2.0", output)
+            self.assertIn("(annotated)", output)
+
+    def test_annotation_recovers_unusable_license_id(self):
+        # RED_162 F4: same recovery for a non-string 'id' (the other
+        # unusable-entry shape component_licenses raises on).
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            bom_path = directory / "bom.json"
+            bom_path.write_text(self.bom([{
+                "name": "broken", "version": "1", "purl": "pkg:maven/broken@1",
+                "licenses": [{"license": {"id": 7}}],
+            }]), encoding="utf-8")
+            annotations = directory / "annotations.json"
+            annotations.write_text(json.dumps({
+                "pkg:maven/broken@1": {
+                    "license": "MIT",
+                    "rationale": "POM publishes unusable license data",
+                    "expired_at": FUTURE},
+            }), encoding="utf-8")
+            with patch.object(sys, "argv", [
+                    "generate_license_inventory.py", str(bom_path),
+                    "--annotations", str(annotations)]):
+                self.assertEqual(0, self.inventory.main())
+
+    def test_unusable_license_entry_without_annotation_fails(self):
+        # RED_162 F4 counter-cell: no annotation -> the failure stands.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            bom_path = directory / "bom.json"
+            bom_path.write_text(self.bom([{
+                "name": "broken", "version": "1", "purl": "pkg:maven/broken@1",
+                "licenses": [{"license": {"name": None}}],
+            }]), encoding="utf-8")
+            with patch.object(sys, "argv", [
+                    "generate_license_inventory.py", str(bom_path)]):
+                self.assertEqual(1, self.inventory.main())
+
 class LicenseInventoryWiringTest(unittest.TestCase):
     """The license-inventory lane must stay wired (#86)."""
 
