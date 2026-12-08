@@ -1483,12 +1483,17 @@ class CoverageLaneWiringTest(unittest.TestCase):
 
 
 class SurefireLaneCheckTest(unittest.TestCase):
-    """Boundary matrix for the surefire lane zero-test guard (issue #164).
+    """Boundary matrix for the surefire lane visibility guard (#164, #187).
 
-    The guard's core operations are glob filtering (TEST-*.xml only) and
-    count SUMMATION across files; the matrix covers each operation alone and
-    their pairwise interaction, plus the attribute boundaries (missing,
-    empty, non-numeric) the repo's own CoverageFloorTest analogs cover.
+    Policy (owner direction, 2026-12-08): the NUMBER of tests is not a
+    quality measure anywhere — adequacy is the coverage floor's job — so
+    the guard's only contract is VISIBILITY: the lane's execution is
+    present, ran at least one test, and nothing failed or was skipped.
+    The guard's core operations are glob filtering (TEST-*.xml only)
+    and count SUMMATION across files; the matrix covers each operation
+    alone and their pairwise interaction, plus the attribute boundaries
+    (missing, empty, non-numeric) the repo's own CoverageFloorTest
+    analogs cover.
     """
 
     @classmethod
@@ -1506,11 +1511,10 @@ class SurefireLaneCheckTest(unittest.TestCase):
             f"</testsuite>"
         )
 
-    def run_lane(self, directory: Path | None, expected: int = 3) -> int:
+    def run_lane(self, directory: Path | None) -> int:
         argv = [
             "check_surefire_lane.py",
             "--reports", str(directory),
-            "--expected-tests", str(expected),
         ]
         with patch.object(sys, "argv", argv):
             return self.lane.main()
@@ -1563,21 +1567,17 @@ class SurefireLaneCheckTest(unittest.TestCase):
                 encoding="utf-8")
             self.assertEqual(1, self.run_lane(directory))
 
-    def test_undercount_fails(self):
-        # Cell 7: a dropped @Test.
-        with tempfile.TemporaryDirectory() as name:
-            directory = Path(name)
-            (directory / "TEST-com.example.LaneTest.xml").write_text(
-                self.report("2"), encoding="utf-8")
-            self.assertEqual(1, self.run_lane(directory))
-
-    def test_overcount_fails(self):
-        # Cell 8: an un-bumped Makefile constant.
-        with tempfile.TemporaryDirectory() as name:
-            directory = Path(name)
-            (directory / "TEST-com.example.LaneTest.xml").write_text(
-                self.report("4"), encoding="utf-8")
-            self.assertEqual(1, self.run_lane(directory))
+    def test_any_nonzero_count_passes(self):
+        # Cells 7-8 (policy change, 2026-12-08): the COUNT is not a
+        # quality measure — a smaller or larger lane is not a guard
+        # failure. Two files and four files both pass; only a ZERO-test
+        # run is a silently skipped lane.
+        for counts in ("2", "4"):
+            with tempfile.TemporaryDirectory() as name:
+                directory = Path(name)
+                (directory / "TEST-com.example.LaneTest.xml").write_text(
+                    self.report(counts), encoding="utf-8")
+                self.assertEqual(0, self.run_lane(directory), counts)
 
     def test_malformed_xml_fails(self):
         # Cell 9.
@@ -1659,30 +1659,27 @@ class SurefireLaneCheckTest(unittest.TestCase):
                 "not a report", encoding="utf-8")
             self.assertEqual(0, self.run_lane(directory))
 
-    def test_negative_expected_tests_fails(self):
+    def test_zero_tests_fails(self):
+        # The retained core of the old cells 7-8 and the
+        # negative/zero-expected cells: a well-formed report with ZERO
+        # tests is a silently skipped lane, not a green one — the count
+        # is not a quality measure, but EMPTINESS is a visibility
+        # failure.
         with tempfile.TemporaryDirectory() as name:
             directory = Path(name)
             (directory / "TEST-com.example.LaneTest.xml").write_text(
                 self.report("0"), encoding="utf-8")
-            self.assertEqual(1, self.run_lane(directory, expected=-1))
-
-    def test_zero_expected_tests_fails(self):
-        # Implementation-review F4: --expected-tests 0 with a well-formed
-        # zero-test report must not claim success.
-        with tempfile.TemporaryDirectory() as name:
-            directory = Path(name)
-            (directory / "TEST-com.example.LaneTest.xml").write_text(
-                self.report("0"), encoding="utf-8")
-            self.assertEqual(1, self.run_lane(directory, expected=0))
+            self.assertEqual(1, self.run_lane(directory))
 
 
 class Java25LaneWiringTest(unittest.TestCase):
     """The JDK 25 lane must stay wired: pin, recipe, pom, CI (#164).
 
     Textual-anchor regressions in the Jdk17LintPinConsistencyTest /
-    CoverageLaneWiringTest style, including the @Test-count sync rule (the
-    Makefile's --expected-tests must equal the number of @Test methods in
-    Java25EndToEndTest) so the exact-count guard can never silently rot.
+    CoverageLaneWiringTest style. The lane guard is VISIBILITY-only
+    (fail on a zero-test run; #187 policy change, 2026-12-08): the
+    number of tests is not a quality measure, so the recipe pins the
+    ABSENCE of an exact expected-test count, never its value.
     """
 
     REPOSITORY_ROOT = ROOT.parent.parent
@@ -1731,33 +1728,14 @@ class Java25LaneWiringTest(unittest.TestCase):
         self.assertNotIn(
             "failIfNoSpecifiedTests=false", body,
             "the java25 lane must fail loudly when -Dtest matches nothing")
-
-    def test_expected_tests_matches_test_method_count(self):
-        # The sync rule, encoded as a test: adding a @Test to the lane's
-        # test classes requires bumping --expected-tests in the same
-        # change (and never weakening the guard to a >= bound). Issue
-        # #187 extended the lane to Java25ResolverAccuracyTest, so the
-        # count is the SUM across both classes.
-        makefile = (self.REPOSITORY_ROOT / "Makefile").read_text(encoding="utf-8")
-        body = self.recipe(makefile, "java25-e2e")
-        match = re.search(r"--expected-tests (\d+)", body)
-        self.assertIsNotNone(match, "java25-e2e must pass --expected-tests")
-        test_count = 0
-        for class_name in (
-            "Java25EndToEndTest",
-            "Java25ResolverAccuracyTest",
-        ):
-            test_class = (
-                self.REPOSITORY_ROOT / "src" / "test" / "java"
-                / "com" / "projectlightpath" / "analysis" / "java"
-                / f"{class_name}.java").read_text(encoding="utf-8")
-            test_count += len(
-                re.findall(r"^\s*@Test\b", test_class, re.MULTILINE))
-        self.assertEqual(
-            int(match.group(1)), test_count,
-            "java25-e2e --expected-tests must equal the summed @Test count "
-            "of Java25EndToEndTest and Java25ResolverAccuracyTest (bump "
-            "both in the same change)")
+        # Policy (owner direction, 2026-12-08): the NUMBER of tests is
+        # not a quality measure — the guard is visibility-only (fail on
+        # a zero-test run), so the recipe must not pass an exact
+        # expected-test count.
+        self.assertNotIn(
+            "--expected-tests", body,
+            "the java25 lane guard is visibility-only; an exact test "
+            "count is a quality measure and belongs to no gate")
 
     def test_pom_excludes_and_skips_the_lane_by_default(self):
         pom = (self.REPOSITORY_ROOT / "pom.xml").read_text(encoding="utf-8")
