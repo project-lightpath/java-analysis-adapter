@@ -23,13 +23,16 @@ java.lang on-demand import, which never shadows anything). The classic
 arm currently emits `jvm-main-entrypoint` for such a main — a false
 root.
 
-## Probe receipts (pinned Temurin 25.0.5.1+2, scratch dir, 2026-12-07)
+## Probe receipts (pinned Temurin 25.0.5.1+2, scratch dirs, 2026-12-07)
 
 | Shape | Launcher | Gate must |
 |---|---|---|
 | `demo/String.java` top-level `public class String {}` + `demo/App.java` classic main, no import | "Main method not found", exit 1 | decline |
 | Same + `import java.lang.String;` in the main's file | launchable, exit 0 | emit |
 | `demo/Holder.java` with only a NESTED `class String {}` (no top-level String anywhere), classic main in sibling CU | launchable, exit 0 | emit |
+| `demo/Holder.java` = `public class Holder {}` + SECONDARY top-level `class String {}`, classic main in sibling CU | "Main method not found" | decline |
+| `demo/S.java` = `enum String { A }`, classic main in sibling CU | "Main method not found" | decline |
+| Root `String.java` (`class String {}`, unnamed package) + compact `App.java` classic-shaped unenclosed main | javac: "compact source file does not have main method in the form of void main()" | decline |
 | Same-package type named something else | launchable | emit |
 
 The second row is the JLS 6.4.1 precedence pin: a single-type import
@@ -47,14 +50,28 @@ String exists):
 
 - **Same-package top-level String over `files()`** (the
   `resolveContractType` same-package arm in SourceMetadataScannerTextLayer21
-  is the established pattern): any OTHER selected file in the same
-  package that declares a TOP-LEVEL type named `String` (a TypeInfo not
-  enclosed by any other declared type in that file — nested String in a
-  sibling CU's type is NOT in scope, the cross-file j21b/j27 analogue).
-  Only top-level types of the package's CUs are in scope per JLS 6.5;
-  the same-file case is already declined by
+  is the established pattern — with ONE deliberate divergence): any OTHER
+  selected file in the same package that declares a TOP-LEVEL type named
+  `String` (a TypeInfo not enclosed by any other declared type in that
+  file — nested String in a sibling CU's type is NOT in scope, the
+  cross-file j21b/j27 analogue). The divergence from the cited pattern:
+  `resolveContractType` filters by `file.simpleTypeName()`, which is the
+  file's FIRST top-level type — insufficient here, because a secondary
+  top-level `class String` in `demo/Holder.java` (whose first type is
+  Holder) shadows exactly like a file-primary one (review r1 finding 1,
+  javac-probed). The candidate scan therefore iterates
+  `typeDeclarations(file)` and keeps unenclosed TypeInfos of any
+  declaration kind (class/interface/record/enum — an `enum String`
+  declines too, review r1 finding 4, javac-probed), not the
+  simpleTypeName shortcut. Only top-level types of the package's CUs are
+  in scope per JLS 6.5; the same-file case is already declined by
   `stringShadowedAtDeclarationSite` (j26), so the declaring file itself
   is excluded from the scan for clarity, not for correctness.
+  Blank==blank `packageName()` equality is load-bearing (review r1
+  finding 2): a compact receiver and a no-package `String.java` both
+  live in the unnamed package, and javac itself refuses the main there
+  (probe receipt below) — the equality must NOT be guarded away with an
+  `isBlank()` special case.
 
 The existing arms and their order are untouched: qualified spelling →
 method type parameter → single-static-import → declaration-site shadow
@@ -63,21 +80,34 @@ method type parameter → single-static-import → declaration-site shadow
 ## Cells (FrameworkEntrypointFactsTest, j-series continuation)
 
 - **j28** (the residual): `demo/String.java` + `demo/App.java` classic
-  main, no import ⇒ no `jvm-main-entrypoint` fact. RED.
+  main, no import ⇒ NO entrypoint fact for `demo.App#main` at ANY
+  mechanism — asserted as `entrypoints(facts, "demo.App#main")` empty at
+  release 25, which closes the classic arm AND the jep512 launch arm in
+  one assertion (review r1 finding 3; the launch arm's descriptor truth
+  is `java.lang.String[]`, so `demo.String[]` must decline there too).
+  RED.
 - **j28b** (import-precedence interaction): same fixture plus
   `import java.lang.String;` in App ⇒ the classic fact EMITS (probe exit
-  0; JLS 6.4.1 single-type import beats same-package). RED (today's
-  code already emits here — this cell PINS the ordering so the new arm
-  cannot be mis-placed before the import branch; verified green
-  pre-change and must stay green post-change).
-- **j28c** (nesting complement): `demo/Holder.java` with a nested
-  `class String {}` and NO top-level String in the package ⇒ the
-  classic fact EMITS (probe exit 0). PIN (green pre- and post-change;
-  kills a file-wide "any String in any same-package file" mutant).
-- **j28d** (name complement): same-package `demo/Other.java` (no String
-  at all) ⇒ emits. Folded into j28c's fixture to keep the cell count
-  down (one scan, one assertion set) — the issue's "named something
-  else" pin.
+  0; JLS 6.4.1 single-type import beats same-package). PIN — today's
+  code already emits here; the cell exists so the new arm cannot be
+  mis-placed before the import branch (verified green pre-change and
+  must stay green post-change).
+- **j28c** (nesting + name complements): `demo/Holder.java` with a
+  nested `class String {}` (no top-level String in the package) and a
+  same-package `demo/Other.java` named something else ⇒ the classic
+  fact EMITS (probe exit 0). PIN (green pre- and post-change; kills a
+  file-wide "any String in any same-package file" mutant and the
+  name-complement dimension).
+- **j28e** (secondary top-level + type-kind, review r1 findings 1+4):
+  `demo/Holder.java` = `public class Holder {}` with a SECONDARY
+  top-level `enum String { A }` ⇒ decline. RED — kills the
+  simpleTypeName-pattern-copy mutant (String is not the file's first
+  type) and pins the enum declaration kind.
+- **j28f** (unnamed-package receiver, review r1 finding 2): compact
+  `App.java` (no package, unenclosed classic-shaped main) + root
+  `String.java` (`class String {}`, no package) ⇒ no `jvm-main-entrypoint`
+  fact (blank==blank packageName equality; javac itself refuses the
+  main). RED.
 
 All j20–j27 cells stay green (the gate is shared; j21's
 canonical-import-rescues pin is the ordering hazard and j28b is its
@@ -98,6 +128,14 @@ RESOLUTION-186.
 - The static-field single-static-import over-approximation (above).
 - Multi-level inheritance outside the lexical machinery's followed set
   (unchanged, FLPATH-5124).
+- Illegal-input classes, both declining (the safe direction, the
+  appendix D cell 3b over-emission class does NOT apply): two
+  same-package CUs each declaring a top-level `String` (javac
+  duplicate-class error — the gate declines, never fabricates); an
+  on-demand import of a package that also supplies `String` alongside
+  the same-package one (JLS 6.5.5 ambiguity compile error — no
+  single-type import exists, so the same-package arm fires and
+  declines).
 
 ## Counter hygiene (fold-in): MOOT
 
@@ -113,7 +151,7 @@ Disposition: nothing to do; recorded in RESOLUTION-186.
 
 ## TDD and gates
 
-- RED_186_01: j28 failing (plus j28b/j28c/j28d pins, verified
+- RED_186_01: j28, j28e, j28f failing (plus j28b/j28c pins, verified
   green pre-change where they pin current behavior).
 - GREEN_186_01: the same-package arm, minimal.
 - EVIDENCE_186_01: `make adapter-test` (zero failures, all three lanes),
@@ -121,15 +159,17 @@ Disposition: nothing to do; recorded in RESOLUTION-186.
   /Users/jgil/.cache/project-lightpath/jdk-17.0.21.1+2/Contents/Home,
   `make adapter-coverage` (floor 85.0 must hold — the new arm and cells
   are inside the measured denominator), `make validator-test`.
-- Coverage: the new helper is fully exercised by j28 (true branch,
-  top-level hit), j28c (nested hit, enclosed branch), j28b (import
-  short-circuit), j28d (package-complement loop iterations); the
-  business-level behavior is the decline/emit contract, not line
-  coverage for its own sake.
-- Review: session-dispatched adversarial plan review and change review
-  (Engram-grounded) per the owner's workflow; CodeRabbit on the PR,
-  findings dispositioned with commit-anchored receipts; PR stays lean
-  (≈4 files: gate, test, plan, resolution).
+- Coverage: the new helper is fully exercised by j28 (top-level hit,
+  file-primary), j28e (top-level hit, secondary + enum kind), j28f
+  (blank-package equality), j28c (nested hit, enclosed branch + name
+  complement), j28b (import short-circuit); the business-level behavior
+  is the decline/emit contract, not line coverage for its own sake.
+- Review: session-dispatched adversarial plan review (r1 findings 1-6
+  all folded: secondary top-level, unnamed-package receiver, j28
+  assertion scope, enum kind, j28b PIN label, illegal-input residuals)
+  and change review (Engram-grounded) per the owner's workflow;
+  CodeRabbit on the PR, findings dispositioned with commit-anchored
+  receipts; PR stays lean (≈4 files: gate, test, plan, resolution).
 
 ## Confidence
 
