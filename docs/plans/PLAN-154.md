@@ -341,7 +341,7 @@ itself (small, allowlist-disciplined).
 CR-1 (Minor, valid): `SourceTreeZeroRootsDiagnosticTest` Z1/Z4/Z5/Z6/Z7
 call the one-arg `analyze`, which builds a full SootUp scene
 (`SootUpBaseGraphProvider.analyze` → `createView` + CHA,
-SootUpBaseGraphProvider.java:18-47), but the class ran in `default-test`
+SootUpBaseGraphProvider.java:15-48), but the class ran in `default-test`
 — violating the lane convention every other scene-building class
 follows (`@Tag("sootup")` on JavaAnalysisAdapterTest,
 ServiceLoaderSafetyLifetimeTest, both SootUp integration tests,
@@ -352,18 +352,35 @@ Change plan:
 - A1 Tag the whole class `@Tag("sootup")` — minimal, matches the
   convention and the finding. Z2/Z3/Z8 (prebuilt-graph/resolve cells,
   no scene) move lanes too; accepted for class cohesion.
-- A2 Consequence to verify empirically: the sootup surefire execution
-  omits the JaCoCo agent (pom.xml comment, sootup-test precedent), so
-  the zero-roots firing-branch lines lose measurement coverage (they
-  stay TESTED, unmeasured — exactly like the e2e scenario, which also
-  covers the branch from the sootup lane). Gate: re-run
-  `make adapter-coverage` and confirm the 85.0 floor still holds;
-  if it did not (not expected — the branch is ~15 of 15,436 lines),
-  fall back to splitting the scene cells into a sootup-tagged class
-  while keeping Z2 (firing branch via prebuilt graph, no scene) in the
-  default lane.
-- A3 Gates re-run after the change: adapter-test (execution counts
-  shift lanes: default 1188→1179, sootup 197→206), java-lint,
-  adapter-coverage, e2e-test unchanged.
+- A2 Consequence — CORRECTED after implementation-review bisection
+  (the predicted mechanism was wrong): the sootup surefire execution
+  omits the JaCoCo agent (pom.xml comment, sootup-test precedent), but
+  the zero-roots FIRING branch (`AdapterScanDiagnostics.java:63-72`)
+  STAYS measured-covered in the default lane — the manual-analysis CLI
+  cells (`ManualAnalysisAdvisoryTest` C9/C9b, which run the real
+  `ManualAnalysisMain` → one-arg `analyze` → `enrich`) execute it.
+  What actually lost measurement: the `declared.isEmpty()` defensive
+  sub-branch (`:61`, plan-sanctioned D2 guard) and the `excluded` side
+  of the inclusion ternary (`:65`) — the Z7 excluded-root cell moved
+  lanes. Gate outcome: 86.92% (13417/15436) vs floor 85.0, PASS.
+- A3 Gates re-run after the change: adapter-test lane counts shifted
+  exactly as planned (default 1188→1179, sootup 197→206, 1386 total,
+  zero failures), java-lint zero findings, adapter-coverage PASS,
+  e2e-test 79/79 unchanged.
 - A4 Reply inline to the CodeRabbit comment with the action and the
-  coverage-disposition rationale.
+  corrected coverage disposition (citing the correct method span,
+  SootUpBaseGraphProvider.java:15-48 — plan-review subagent round 1
+  nit).
+- Residuals named by implementation review (pre-existing, follow-up
+  candidates, NOT this change): (a) `ManualAnalysisAdvisoryTest`
+  serializedContext builds its `sourceRoots` JSON with two
+  `putArray("sourceRoots")` calls — Jackson replaces the first array,
+  so the C9/C9b serialized context accidentally drops the
+  `src/main/java` root and is an accidental scope mismatch (which is
+  incidentally why the firing branch keeps default-lane coverage; if
+  that test bug is ever fixed, the firing branch loses ~10 measured
+  lines and the floor still holds); (b) two pre-existing untagged
+  scene-building classes run in the default lane
+  (`ManualAnalysisAdvisoryTest` CLI cells,
+  `SerializedDependencyCoordinateHandoffTest:561`) — same lane
+  convention violation CR-1 flagged, out of this PR's diff.

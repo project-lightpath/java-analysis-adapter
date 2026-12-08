@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Set;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,8 +27,11 @@ import org.junit.jupiter.api.io.TempDir;
  * never look like a clean one): Z1/Z5/Z7 pin the emitted diagnostic,
  * Z2/Z3/Z8 pin the scan-global blast radius on service_loader promotion
  * (the {@code isUnique} diagnostics clause), Z4/Z6 pin non-firing and
- * non-downgrade controls.
+ * non-downgrade controls. Scene-building cells (Z1/Z4/Z5/Z6/Z7, the
+ * one-arg analyze path) place this class in the sootup surefire
+ * execution per the lane convention.
  */
+@Tag("sootup")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class SourceTreeZeroRootsDiagnosticTest {
   private static final String CODE = "source_tree_zero_included_source_roots";
