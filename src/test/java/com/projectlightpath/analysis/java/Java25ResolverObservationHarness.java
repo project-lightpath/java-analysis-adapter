@@ -170,7 +170,8 @@ final class Java25ResolverObservationHarness {
    */
   static void requireDeterministicMessages(JsonNode first, JsonNode second) {
     Map<String, String> firstDigests = messageDigestsById(first);
-    Map<String, String> secondDigests = messageDigestsById(second);    List<String> diverged = new ArrayList<>();
+    Map<String, String> secondDigests = messageDigestsById(second);
+    List<String> diverged = new ArrayList<>();
     for (Map.Entry<String, String> entry : firstDigests.entrySet()) {
       if (!entry.getValue().equals(secondDigests.get(entry.getKey()))) {
         diverged.add(entry.getKey());
