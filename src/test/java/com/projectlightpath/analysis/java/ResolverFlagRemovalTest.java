@@ -73,10 +73,11 @@ class ResolverFlagRemovalTest {
   }
 
   /**
-   * Scans the top-level documents under {@code docs/} only: {@code docs/plans}
-   * and {@code docs/resolutions} are historical records that legitimately
-   * keep the flag's mentions (per the issue), and spike records live under
-   * {@code spike/}, outside current-behavior docs entirely.
+   * Scans the top-level documents under {@code docs/} only: {@code docs/plans},
+   * {@code docs/resolutions}, and {@code docs/evidence} are historical
+   * records that legitimately keep the flag's mentions (per the issue), and
+   * spike records live under {@code spike/}, outside current-behavior docs
+   * entirely.
    */
   private static void scanDirectoryShallow(Path root, List<String> violations)
       throws IOException {
