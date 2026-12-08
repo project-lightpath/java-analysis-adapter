@@ -1826,13 +1826,19 @@ class ValidatorLaneWiringTest(unittest.TestCase):
         block = job.group(0)
         self.assertIn("runs-on:", block)
         self.assertIn("timeout-minutes:", block)
-        # Bind to an actual key line, not a comment anywhere in the block
-        # (review round 5, finding 2: the substring form was satisfiable by
-        # `# persist-credentials: false` with no with: block at all).
+        # Bind the anchor to the CHECKOUT step's with: block, not to any
+        # step's key line (review round 6, finding 1: a decoy with: block
+        # on an unrelated action previously satisfied the pin while the
+        # checkout persisted its credentials — the non-comment analogue
+        # of round-5 finding 2).
         self.assertIsNotNone(
-            re.search(r"^\s*-?\s*persist-credentials:\s*false\s*$",
-                      block, re.MULTILINE),
-            "checkout steps must set persist-credentials: false")
+            re.search(
+                r"^\s*-?\s*uses:\s*actions/checkout[^\n]*\n"
+                r"\s*with:\s*\n(?:\s+[^\s#][^\n]*\n)*?"
+                r"\s*persist-credentials:\s*false\s*$",
+                block, re.MULTILINE),
+            "the checkout step must set persist-credentials: false "
+            "in its with: block")
         # Block scalars and plain multi-line scalars hide command text from
         # the run: extraction below (a `run: |` script or a folded plain
         # scalar like `run:\n  make validator-test\n  || true` would make

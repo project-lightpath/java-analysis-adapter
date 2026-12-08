@@ -44,6 +44,10 @@ Issue: #190. Branch: `issue-190-validator-ci`. Plan: `docs/plans/PLAN-190.md`.
    `persist-credentials: false` anchor bound to a key-line regex instead
    of a comment-satisfiable substring; resolution-doc structure fixed
    (round-1 rows 5–7 restored, REVIEW_04 changelog entry added).
+8. **REVIEW_06** — review round 6 hardening: the `persist-credentials:
+   false` anchor bound to the checkout step's own `with:` block — a decoy
+   `with:` block on an unrelated action previously satisfied the pin
+   while the checkout left the auth token in `.git/config`.
 
 ## Evidence receipts (gates, 2026-12-08)
 
@@ -111,6 +115,12 @@ on conformant parsers — not exploitable on GitHub, no pin needed.
 | 2 | `persist-credentials: false` anchor comment-satisfiable (nit) | Fixed in REVIEW_05 — anchored key-line regex `^\s*-?\s*persist-credentials:\s*false\s*$` |
 | 3 | round-4 note paragraph split the round-1 table, orphaning rows 5–7 (minor, docs) | Fixed in REVIEW_05 — rows restored to the round-1 table, note moved below the round-4 table |
 | 4 | REVIEW_04 missing from the changelog (nit, docs) | Fixed in REVIEW_05 — item 6 added |
+
+## Adversarial review disposition (round 6)
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | `persist-credentials: false` key in ANY step's `with:` satisfies the pin while the checkout persists its token (minor) | Fixed in REVIEW_06 — the anchor now requires `uses: actions/checkout` followed by a `with:` block containing the key; decoy probe fails closed. Not probed earlier: run-before-checkout ordering fails loudly at the platform (empty workspace), fail-closed, no pin needed |
 
 ## Owner actions (not automatable in-tree)
 
