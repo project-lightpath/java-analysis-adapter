@@ -1,0 +1,66 @@
+{
+  "scenarioId": "spring-listeners/transactional-event-listener-coexistence",
+  "matrixProvenance": {
+    "caseId": "transactional-event-listener-coexistence",
+    "expectedRelationship": "framework_owned",
+    "note": "E2 + E3 + E4 — the suffix-overlap family. E2: TransactionalEventListener-only method emits exactly one fact (the absent-with-caller entry pins that no EventListener fact is fabricated for the same callee; certainty omitted because the listener ladder never emits DEFINITE). E4: both annotations on one method emit two facts with distinct callers. E3: a demo.TransactionalEventListener lookalike emits nothing."
+  },
+  "analysisContext": {
+    "kind": "spring-listener",
+    "note": "Spring Boot 2.7.18 with spring-listener-annotations observed. The lookalike is fixture-declared in the demo package."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Spring transaction event dispatcher",
+      "callee": "demo.TransactionalHandler#onTransaction",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "listener_annotation",
+          "attributes": {
+            "mechanism": "TransactionalEventListener",
+            "kind": "message_listener",
+            "annotationMetadata": "spring-listener-annotations",
+            "registrationMetadataObserved": "false"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Spring ApplicationContext event",
+      "callee": "demo.DualHandler#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "listener_annotation",
+          "attributes": { "mechanism": "EventListener" }
+        }
+      ]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Spring transaction event dispatcher",
+      "callee": "demo.DualHandler#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "listener_annotation",
+          "attributes": { "mechanism": "TransactionalEventListener" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "callee": "demo.TransactionalHandler#onTransaction",
+      "caller": "Spring ApplicationContext event"
+    },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.LookalikeHandler#onTransaction" }
+  ]
+}

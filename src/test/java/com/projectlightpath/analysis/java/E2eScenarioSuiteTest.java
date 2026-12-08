@@ -101,6 +101,10 @@ class E2eScenarioSuiteTest {
       case "quarkus-event-bus" ->
           E2eFixtureSupport.quarkusEventBusContext(scenarioId, fixtureRoot, classes);
       case "spring" -> E2eFixtureSupport.springContext(scenarioId, fixtureRoot, classes);
+      case "spring-listener" ->
+          E2eFixtureSupport.springListenerContext(scenarioId, fixtureRoot, classes);
+      case "spring-quartz" ->
+          E2eFixtureSupport.springQuartzContext(scenarioId, fixtureRoot, classes);
       case "generated" ->
           E2eFixtureSupport.generatedContext(scenarioId, fixtureRoot, classes,
               sidecar.includeGeneratedRoot());

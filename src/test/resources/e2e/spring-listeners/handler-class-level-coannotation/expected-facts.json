@@ -1,0 +1,50 @@
+{
+  "scenarioId": "spring-listeners/handler-class-level-coannotation",
+  "matrixProvenance": {
+    "caseId": "handler-class-level-coannotation",
+    "expectedRelationship": "framework_owned",
+    "note": "E1b: @RabbitHandler and @KafkaHandler are method-level mechanisms gated by their CLASS-level co-annotations — both canonical class-level listeners present, so both handlers emit at POSSIBLE with their container identities."
+  },
+  "analysisContext": {
+    "kind": "spring-listener",
+    "note": "Spring Boot 2.7.18 with spring-listener-annotations observed. Fixture-declared stubs at canonical framework FQNs."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "external RabbitMQ listener",
+      "callee": "demo.MultiMethodListener#onRabbit",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "listener_annotation",
+          "attributes": {
+            "mechanism": "RabbitHandler",
+            "kind": "message_listener",
+            "annotationMetadata": "spring-listener-annotations",
+            "registrationMetadataObserved": "false"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "external Kafka listener",
+      "callee": "demo.MultiMethodListener#onKafka",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "listener_annotation",
+          "attributes": {
+            "mechanism": "KafkaHandler",
+            "kind": "message_listener",
+            "annotationMetadata": "spring-listener-annotations",
+            "registrationMetadataObserved": "false"
+          }
+        }
+      ]
+    }
+  ]
+}

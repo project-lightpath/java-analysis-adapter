@@ -1,0 +1,44 @@
+{
+  "scenarioId": "aws-eras/aws-bean-registered",
+  "matrixProvenance": {
+    "caseId": "aws-bean-registered",
+    "expectedRelationship": "framework_owned",
+    "note": "E20: @SqsListener (3.x FQN) on a @Bean-registered type with no stereotype \u2014 the bean arm is source-based (Bean/Configuration declarations), so the listener emits at POSSIBLE without any @Component. The @Bean registrar method also emits a lifecycle_callback fact (caller 'Spring ApplicationContext', certainty UNRESOLVED \u2014 spring-bean-annotations is not observed under this context kind); it is pinned here so the fixture documents every fact it produces (implementation review round 1, finding 3)."
+  },
+  "analysisContext": {
+    "kind": "spring-listener",
+    "note": "Spring Boot 2.7.18 with spring-listener-annotations observed; the bean arm is not metadata-gated. Fixture-declared stubs at canonical FQNs."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "external SQS listener",
+      "callee": "demo.SqsHandler#onSqs",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "listener_annotation",
+          "attributes": {
+            "mechanism": "SqsListener",
+            "kind": "message_listener",
+            "annotationMetadata": "spring-listener-annotations",
+            "registrationMetadataObserved": "false"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "lifecycle_callback",
+      "caller": "Spring ApplicationContext",
+      "callee": "demo.Config#sqsHandler",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "bean_factory_annotation"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "scenarioId": "spring-listeners/wildcard-import-decline",
+  "matrixProvenance": {
+    "caseId": "wildcard-import-decline",
+    "expectedRelationship": null,
+    "note": "L8 (round-1 review promotion): an on-demand import (org.springframework.kafka.annotation.*) never resolves a canonical occurrence — a type-import-on-demand declaration shadows nothing (JLS 6.4.1), so the @KafkaListener occurrence is not canonical and emits no fact (false-DEFINITE guard for name resolution)."
+  },
+  "analysisContext": {
+    "kind": "spring-listener",
+    "note": "Spring Boot 2.7.18 with spring-listener-annotations observed. The Kafka annotations are reached only through the on-demand import."
+  },
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.Wildcard#onKafka" }
+  ]
+}

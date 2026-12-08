@@ -1,0 +1,16 @@
+{
+  "scenarioId": "spring-listeners/handler-without-class-listener",
+  "matrixProvenance": {
+    "caseId": "handler-without-class-listener",
+    "expectedRelationship": null,
+    "note": "E1c + E1d: @RabbitHandler without a class-level @RabbitListener and @KafkaHandler without a class-level @KafkaListener — the co-annotation gates fail on both arms, so neither handler method becomes a framework root (full absence, the over-declaration guard for multi-method listeners)."
+  },
+  "analysisContext": {
+    "kind": "spring-listener",
+    "note": "Spring Boot 2.7.18 with spring-listener-annotations observed. Fixture-declared stubs at canonical framework FQNs."
+  },
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.NoRabbitClassListener#onRabbit" },
+    { "relationshipType": "framework_entrypoint", "callee": "demo.NoKafkaClassListener#onKafka" }
+  ]
+}

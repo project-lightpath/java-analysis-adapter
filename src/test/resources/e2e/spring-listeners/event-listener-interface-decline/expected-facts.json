@@ -1,0 +1,15 @@
+{
+  "scenarioId": "spring-listeners/event-listener-interface-decline",
+  "matrixProvenance": {
+    "caseId": "event-listener-interface-decline",
+    "expectedRelationship": null,
+    "note": "E26 (round-1 review promotion): @EventListener on a @Component interface — Spring stereotypes never register interfaces, so no fact (fabrication guard for the stereotype arm; the @Bean-registration counterweight is pinned by event-listener-bean-registered-interface)."
+  },
+  "analysisContext": {
+    "kind": "spring-listener",
+    "note": "Spring Boot 2.7.18 with spring-listener-annotations observed. Fixture-declared stubs at canonical framework FQNs."
+  },
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.ListenerContract#onEvent" }
+  ]
+}

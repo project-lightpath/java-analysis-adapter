@@ -1,0 +1,50 @@
+{
+  "scenarioId": "spring-listeners/stream-service-activator",
+  "matrixProvenance": {
+    "caseId": "stream-service-activator",
+    "expectedRelationship": "framework_owned",
+    "note": "E1: StreamListener and ServiceActivator on one @Component bean — two POSSIBLE facts, each with its framework caller identity and mechanism evidence. Both stay POSSIBLE because listener registration is runtime container state (registrationMetadataObserved=false)."
+  },
+  "analysisContext": {
+    "kind": "spring-listener",
+    "note": "Spring Boot 2.7.18 with spring-listener-annotations observed; the family gates the listener certainty ladder. Annotations are fixture-declared stubs at canonical framework FQNs."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Spring Cloud Stream input binding",
+      "callee": "demo.OrderHandler#onStream",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "listener_annotation",
+          "attributes": {
+            "mechanism": "StreamListener",
+            "kind": "message_listener",
+            "annotationMetadata": "spring-listener-annotations",
+            "registrationMetadataObserved": "false"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Spring Integration message channel",
+      "callee": "demo.OrderHandler#onChannel",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "listener_annotation",
+          "attributes": {
+            "mechanism": "ServiceActivator",
+            "kind": "message_listener",
+            "annotationMetadata": "spring-listener-annotations",
+            "registrationMetadataObserved": "false"
+          }
+        }
+      ]
+    }
+  ]
+}

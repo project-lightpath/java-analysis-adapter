@@ -1,0 +1,44 @@
+{
+  "scenarioId": "spring-listeners/event-listener-bean-registered-interface",
+  "matrixProvenance": {
+    "caseId": "event-listener-bean-registered-interface",
+    "expectedRelationship": "framework_owned",
+    "note": "E30 (round-2 review finding 4): @EventListener on a @Bean-registered interface emits \u2014 Spring's listener post-processors select methods through interfaces, so the @Bean arm is deliberately exempt from the interface filter. This is the emit counterweight of event-listener-interface-decline (E26); together they pin both arms of the interface x bean-evidence interaction. The @Bean registrar method also emits a lifecycle_callback fact (caller 'Spring ApplicationContext', certainty UNRESOLVED \u2014 spring-bean-annotations is not observed under this context kind); it is pinned here so the fixture documents every fact it produces (implementation review round 1, finding 3)."
+  },
+  "analysisContext": {
+    "kind": "spring-listener",
+    "note": "Spring Boot 2.7.18 with spring-listener-annotations observed; the bean-registration arm is source-based (Bean/Configuration declarations), not metadata-gated. Fixture-declared stubs at canonical framework FQNs."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Spring ApplicationContext event",
+      "callee": "demo.Contract#onEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "listener_annotation",
+          "attributes": {
+            "mechanism": "EventListener",
+            "kind": "message_listener",
+            "annotationMetadata": "spring-listener-annotations",
+            "registrationMetadataObserved": "false"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "lifecycle_callback",
+      "caller": "Spring ApplicationContext",
+      "callee": "demo.Config#contract",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "bean_factory_annotation"
+        }
+      ]
+    }
+  ]
+}
