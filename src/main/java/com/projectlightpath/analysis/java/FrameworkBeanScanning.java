@@ -254,14 +254,18 @@ final class FrameworkBeanScanning {
           .toList();
       // Issue #197 slice 1: a decline at either the class- or the
       // method-level block is authoritative for the producer candidate
-      // (fail closed, member identity on the producer method).
+      // (fail closed). The class-level decline keeps the TYPE identity
+      // (the qualifierOutcome spelling); the method-level decline is
+      // re-identified on the producer method with its KNOWN arity.
       JavacAbstentionEvidence abstention = classOutcome.abstention().present()
           ? classOutcome.abstention()
           : methodOutcome.abstention().present()
               ? new JavacAbstentionEvidence(
                   methodOutcome.abstention().code(),
                   JavacAbstentionEvidence.memberIdentity(
-                      site.file().typeName(), site.method().name(), -1),
+                      site.file().typeName(), site.method().name(),
+                      JavacFrameworkAnnotations.parameterArity(
+                          site.method().parameters())),
                   List.of())
               : JavacAbstentionEvidence.NONE;
       return new QualifierOutcome(

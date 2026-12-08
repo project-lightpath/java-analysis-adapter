@@ -88,7 +88,7 @@ final class FrameworkInjectionScanning {
                   false);
           JavacAbstentionEvidence memberAbstention = qualifierAbstention(
               families, JavacAbstentionEvidence.memberIdentity(
-                  owner, "<init>", parameters.size()));
+                  owner, site.memberName(), parameters.size()));
           result.add(new InjectionPoint(
               file,
               parameters,
