@@ -1,0 +1,1069 @@
+{
+  "schema" : "javac-25-resolver-observation.v1",
+  "javaVersion" : "25.0.5.1+2-LTS",
+  "runtimeFeature" : 25,
+  "cells" : [ {
+    "id" : "ic1",
+    "family" : "IMPLICIT",
+    "types" : [ {
+      "canonicalName" : "Compact",
+      "binaryName" : "Compact",
+      "nestingKind" : "TOP_LEVEL",
+      "declarationKind" : "class",
+      "errorType" : false,
+      "duplicateBinaryName" : false,
+      "staticType" : false,
+      "publicType" : false,
+      "abstractType" : false,
+      "supertypes" : [ ],
+      "annotations" : [ ],
+      "members" : [ {
+        "name" : "Compact",
+        "kind" : "constructor",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 1,
+          "endLine" : 1,
+          "startOffset" : 0,
+          "endOffset" : -1
+        }
+      }, {
+        "name" : "main",
+        "kind" : "method",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 1,
+          "endLine" : 3,
+          "startOffset" : 0,
+          "endOffset" : 44
+        }
+      } ]
+    } ],
+    "diagnostics" : [ ]
+  }, {
+    "id" : "ic2",
+    "family" : "IMPLICIT",
+    "types" : [ {
+      "canonicalName" : "Rich",
+      "binaryName" : "Rich",
+      "nestingKind" : "TOP_LEVEL",
+      "declarationKind" : "class",
+      "errorType" : false,
+      "duplicateBinaryName" : false,
+      "staticType" : false,
+      "publicType" : false,
+      "abstractType" : false,
+      "supertypes" : [ ],
+      "annotations" : [ ],
+      "members" : [ {
+        "name" : "Rich",
+        "kind" : "constructor",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 1,
+          "endLine" : 1,
+          "startOffset" : 0,
+          "endOffset" : -1
+        }
+      }, {
+        "name" : "factor",
+        "kind" : "field",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "int",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "int",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 1,
+          "endLine" : 1,
+          "startOffset" : 0,
+          "endOffset" : 15
+        }
+      }, {
+        "name" : "main",
+        "kind" : "method",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 3,
+          "endLine" : 5,
+          "startOffset" : 17,
+          "endOffset" : 61
+        }
+      }, {
+        "name" : "scale",
+        "kind" : "method",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ "int" ],
+        "returnType" : "int",
+        "parameterBinaryTypes" : [ "int" ],
+        "returnBinaryType" : "int",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ [ ] ],
+        "position" : {
+          "startLine" : 7,
+          "endLine" : 9,
+          "startOffset" : 63,
+          "endOffset" : 112
+        }
+      } ]
+    } ],
+    "diagnostics" : [ ]
+  }, {
+    "id" : "ic3",
+    "family" : "IMPLICIT",
+    "types" : [ {
+      "canonicalName" : "Nested",
+      "binaryName" : "Nested",
+      "nestingKind" : "TOP_LEVEL",
+      "declarationKind" : "class",
+      "errorType" : false,
+      "duplicateBinaryName" : false,
+      "staticType" : false,
+      "publicType" : false,
+      "abstractType" : false,
+      "supertypes" : [ ],
+      "annotations" : [ ],
+      "members" : [ {
+        "name" : "Nested",
+        "kind" : "constructor",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 1,
+          "endLine" : 1,
+          "startOffset" : 0,
+          "endOffset" : -1
+        }
+      }, {
+        "name" : "main",
+        "kind" : "method",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 1,
+          "endLine" : 4,
+          "startOffset" : 0,
+          "endOffset" : 84
+        }
+      } ]
+    }, {
+      "canonicalName" : "Nested.Helper",
+      "binaryName" : "Nested$Helper",
+      "nestingKind" : "MEMBER",
+      "declarationKind" : "class",
+      "errorType" : false,
+      "duplicateBinaryName" : false,
+      "staticType" : false,
+      "publicType" : false,
+      "abstractType" : false,
+      "supertypes" : [ ],
+      "annotations" : [ ],
+      "members" : [ {
+        "name" : "Helper",
+        "kind" : "constructor",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 6,
+          "endLine" : 6,
+          "startOffset" : 86,
+          "endOffset" : -1
+        }
+      }, {
+        "name" : "mark",
+        "kind" : "method",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "java.lang.String",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "java.lang.String",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 7,
+          "endLine" : 9,
+          "startOffset" : 103,
+          "endOffset" : 140
+        }
+      } ]
+    } ],
+    "diagnostics" : [ ]
+  }, {
+    "id" : "ic4",
+    "family" : "IMPLICIT",
+    "types" : [ {
+      "canonicalName" : "demo.App",
+      "binaryName" : "demo.App",
+      "nestingKind" : "TOP_LEVEL",
+      "declarationKind" : "class",
+      "errorType" : false,
+      "duplicateBinaryName" : false,
+      "staticType" : false,
+      "publicType" : true,
+      "abstractType" : false,
+      "supertypes" : [ ],
+      "annotations" : [ ],
+      "members" : [ {
+        "name" : "App",
+        "kind" : "constructor",
+        "access" : "public",
+        "publicMember" : true,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 3,
+          "endLine" : 3,
+          "startOffset" : 22,
+          "endOffset" : -1
+        }
+      }, {
+        "name" : "main",
+        "kind" : "method",
+        "access" : "public",
+        "publicMember" : true,
+        "staticMember" : true,
+        "errorType" : false,
+        "parameterTypes" : [ "java.lang.String[]" ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ "java.lang.String[]" ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ [ ] ],
+        "position" : {
+          "startLine" : 4,
+          "endLine" : 6,
+          "startOffset" : 36,
+          "endOffset" : 111
+        }
+      } ]
+    } ],
+    "diagnostics" : [ ]
+  }, {
+    "id" : "ic5",
+    "family" : "IMPLICIT",
+    "types" : [ {
+      "canonicalName" : "demo.InstanceMain",
+      "binaryName" : "demo.InstanceMain",
+      "nestingKind" : "TOP_LEVEL",
+      "declarationKind" : "class",
+      "errorType" : false,
+      "duplicateBinaryName" : false,
+      "staticType" : false,
+      "publicType" : true,
+      "abstractType" : false,
+      "supertypes" : [ ],
+      "annotations" : [ ],
+      "members" : [ {
+        "name" : "InstanceMain",
+        "kind" : "constructor",
+        "access" : "public",
+        "publicMember" : true,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 3,
+          "endLine" : 3,
+          "startOffset" : 22,
+          "endOffset" : -1
+        }
+      }, {
+        "name" : "main",
+        "kind" : "method",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 4,
+          "endLine" : 6,
+          "startOffset" : 45,
+          "endOffset" : 93
+        }
+      } ]
+    } ],
+    "diagnostics" : [ ]
+  }, {
+    "id" : "ic6",
+    "family" : "IMPLICIT",
+    "types" : [ {
+      "canonicalName" : "record",
+      "binaryName" : "record",
+      "nestingKind" : "TOP_LEVEL",
+      "declarationKind" : "class",
+      "errorType" : false,
+      "duplicateBinaryName" : false,
+      "staticType" : false,
+      "publicType" : false,
+      "abstractType" : false,
+      "supertypes" : [ ],
+      "annotations" : [ ],
+      "members" : [ {
+        "name" : "main",
+        "kind" : "method",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 1,
+          "endLine" : 3,
+          "startOffset" : 0,
+          "endOffset" : 44
+        }
+      }, {
+        "name" : "record",
+        "kind" : "constructor",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 1,
+          "endLine" : 1,
+          "startOffset" : 0,
+          "endOffset" : -1
+        }
+      } ]
+    } ],
+    "diagnostics" : [ ]
+  }, {
+    "id" : "ic7",
+    "family" : "IMPLICIT",
+    "types" : [ {
+      "canonicalName" : "A",
+      "binaryName" : "A",
+      "nestingKind" : "TOP_LEVEL",
+      "declarationKind" : "class",
+      "errorType" : false,
+      "duplicateBinaryName" : false,
+      "staticType" : false,
+      "publicType" : false,
+      "abstractType" : false,
+      "supertypes" : [ ],
+      "annotations" : [ ],
+      "members" : [ {
+        "name" : "A",
+        "kind" : "constructor",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 1,
+          "endLine" : 1,
+          "startOffset" : 0,
+          "endOffset" : -1
+        }
+      }, {
+        "name" : "main",
+        "kind" : "method",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 1,
+          "endLine" : 3,
+          "startOffset" : 0,
+          "endOffset" : 44
+        }
+      } ]
+    } ],
+    "diagnostics" : [ ]
+  }, {
+    "id" : "ps1",
+    "family" : "POSITION",
+    "types" : [ {
+      "canonicalName" : "demo.Spans",
+      "binaryName" : "demo.Spans",
+      "nestingKind" : "TOP_LEVEL",
+      "declarationKind" : "class",
+      "errorType" : false,
+      "duplicateBinaryName" : false,
+      "staticType" : false,
+      "publicType" : true,
+      "abstractType" : false,
+      "supertypes" : [ ],
+      "annotations" : [ ],
+      "members" : [ {
+        "name" : "Spans",
+        "kind" : "constructor",
+        "access" : "public",
+        "publicMember" : true,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 3,
+          "endLine" : 3,
+          "startOffset" : 22,
+          "endOffset" : -1
+        }
+      }, {
+        "name" : "first",
+        "kind" : "method",
+        "access" : "public",
+        "publicMember" : true,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "java.lang.String",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "java.lang.String",
+        "annotations" : [ {
+          "canonicalName" : "java.lang.Deprecated",
+          "values" : { }
+        }, {
+          "canonicalName" : "java.lang.SuppressWarnings",
+          "values" : {
+            "value" : "{\"x\"}"
+          }
+        } ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 4,
+          "endLine" : 8,
+          "startOffset" : 38,
+          "endOffset" : 122
+        }
+      } ]
+    } ],
+    "diagnostics" : [ ]
+  }, {
+    "id" : "ps2",
+    "family" : "POSITION",
+    "types" : [ {
+      "canonicalName" : "demo.Fields",
+      "binaryName" : "demo.Fields",
+      "nestingKind" : "TOP_LEVEL",
+      "declarationKind" : "class",
+      "errorType" : false,
+      "duplicateBinaryName" : false,
+      "staticType" : false,
+      "publicType" : true,
+      "abstractType" : false,
+      "supertypes" : [ ],
+      "annotations" : [ ],
+      "members" : [ {
+        "name" : "Fields",
+        "kind" : "constructor",
+        "access" : "public",
+        "publicMember" : true,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 3,
+          "endLine" : 3,
+          "startOffset" : 22,
+          "endOffset" : -1
+        }
+      }, {
+        "name" : "count",
+        "kind" : "field",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "int",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "int",
+        "annotations" : [ {
+          "canonicalName" : "java.lang.Deprecated",
+          "values" : { }
+        } ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 4,
+          "endLine" : 4,
+          "startOffset" : 39,
+          "endOffset" : 61
+        }
+      }, {
+        "name" : "use",
+        "kind" : "method",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ "java.lang.String" ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ "java.lang.String" ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ [ {
+          "canonicalName" : "java.lang.Deprecated",
+          "values" : { }
+        } ] ],
+        "position" : {
+          "startLine" : 6,
+          "endLine" : 6,
+          "startOffset" : 65,
+          "endOffset" : 102
+        }
+      } ]
+    } ],
+    "diagnostics" : [ ]
+  }, {
+    "id" : "ps3",
+    "family" : "POSITION",
+    "types" : [ {
+      "canonicalName" : "demo.SameLine",
+      "binaryName" : "demo.SameLine",
+      "nestingKind" : "TOP_LEVEL",
+      "declarationKind" : "class",
+      "errorType" : false,
+      "duplicateBinaryName" : false,
+      "staticType" : false,
+      "publicType" : true,
+      "abstractType" : false,
+      "supertypes" : [ ],
+      "annotations" : [ ],
+      "members" : [ {
+        "name" : "SameLine",
+        "kind" : "constructor",
+        "access" : "public",
+        "publicMember" : true,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 3,
+          "endLine" : 3,
+          "startOffset" : 22,
+          "endOffset" : -1
+        }
+      }, {
+        "name" : "alpha",
+        "kind" : "method",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 4,
+          "endLine" : 4,
+          "startOffset" : 41,
+          "endOffset" : 56
+        }
+      }, {
+        "name" : "beta",
+        "kind" : "method",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 4,
+          "endLine" : 4,
+          "startOffset" : 57,
+          "endOffset" : 71
+        }
+      } ]
+    } ],
+    "diagnostics" : [ ]
+  }, {
+    "id" : "ps4",
+    "family" : "POSITION",
+    "types" : [ {
+      "canonicalName" : "demo.Plain",
+      "binaryName" : "demo.Plain",
+      "nestingKind" : "TOP_LEVEL",
+      "declarationKind" : "class",
+      "errorType" : false,
+      "duplicateBinaryName" : false,
+      "staticType" : false,
+      "publicType" : true,
+      "abstractType" : false,
+      "supertypes" : [ ],
+      "annotations" : [ ],
+      "members" : [ {
+        "name" : "Plain",
+        "kind" : "constructor",
+        "access" : "public",
+        "publicMember" : true,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 3,
+          "endLine" : 3,
+          "startOffset" : 22,
+          "endOffset" : -1
+        }
+      }, {
+        "name" : "value",
+        "kind" : "method",
+        "access" : "public",
+        "publicMember" : true,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "int",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "int",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 4,
+          "endLine" : 6,
+          "startOffset" : 38,
+          "endOffset" : 76
+        }
+      } ]
+    } ],
+    "diagnostics" : [ ]
+  }, {
+    "id" : "ps5",
+    "family" : "POSITION",
+    "types" : [ {
+      "canonicalName" : "Annotated",
+      "binaryName" : "Annotated",
+      "nestingKind" : "TOP_LEVEL",
+      "declarationKind" : "class",
+      "errorType" : false,
+      "duplicateBinaryName" : false,
+      "staticType" : false,
+      "publicType" : false,
+      "abstractType" : false,
+      "supertypes" : [ ],
+      "annotations" : [ ],
+      "members" : [ {
+        "name" : "Annotated",
+        "kind" : "constructor",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 1,
+          "endLine" : 1,
+          "startOffset" : 0,
+          "endOffset" : -1
+        }
+      }, {
+        "name" : "main",
+        "kind" : "method",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ {
+          "canonicalName" : "java.lang.Deprecated",
+          "values" : { }
+        } ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 1,
+          "endLine" : 4,
+          "startOffset" : 0,
+          "endOffset" : 56
+        }
+      } ]
+    } ],
+    "diagnostics" : [ ]
+  }, {
+    "id" : "ps6",
+    "family" : "POSITION",
+    "types" : [ {
+      "canonicalName" : "demo.Pair",
+      "binaryName" : "demo.Pair",
+      "nestingKind" : "TOP_LEVEL",
+      "declarationKind" : "class",
+      "errorType" : false,
+      "duplicateBinaryName" : false,
+      "staticType" : false,
+      "publicType" : true,
+      "abstractType" : false,
+      "supertypes" : [ ],
+      "annotations" : [ ],
+      "members" : [ {
+        "name" : "Pair",
+        "kind" : "constructor",
+        "access" : "public",
+        "publicMember" : true,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 3,
+          "endLine" : 3,
+          "startOffset" : 22,
+          "endOffset" : -1
+        }
+      }, {
+        "name" : "one",
+        "kind" : "method",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ {
+          "canonicalName" : "java.lang.Deprecated",
+          "values" : { }
+        } ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 3,
+          "endLine" : 3,
+          "startOffset" : 35,
+          "endOffset" : 60
+        }
+      }, {
+        "name" : "two",
+        "kind" : "method",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ {
+          "canonicalName" : "java.lang.Deprecated",
+          "values" : { }
+        } ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 3,
+          "endLine" : 3,
+          "startOffset" : 61,
+          "endOffset" : 86
+        }
+      } ]
+    } ],
+    "diagnostics" : [ ]
+  }, {
+    "id" : "er1",
+    "family" : "ERROR_RECOVERY",
+    "types" : [ ],
+    "diagnostics" : [ ]
+  }, {
+    "id" : "er2a",
+    "family" : "ERROR_RECOVERY",
+    "types" : [ ],
+    "diagnostics" : [ ]
+  }, {
+    "id" : "er2b",
+    "family" : "ERROR_RECOVERY",
+    "types" : [ ],
+    "diagnostics" : [ {
+      "code" : "compiler.err.expected",
+      "message" : "<identifier> expected",
+      "path" : "src/main/java/demo/Garbage.java",
+      "line" : 3,
+      "column" : 2
+    }, {
+      "code" : "compiler.err.expected",
+      "message" : "<identifier> expected",
+      "path" : "src/main/java/demo/Garbage.java",
+      "line" : 3,
+      "column" : 3
+    }, {
+      "code" : "compiler.err.premature.eof",
+      "message" : "reached end of file while parsing",
+      "path" : "src/main/java/demo/Garbage.java",
+      "line" : 3,
+      "column" : 4
+    }, {
+      "code" : "compiler.err.premature.eof",
+      "message" : "reached end of file while parsing",
+      "path" : "src/main/java/demo/Garbage.java",
+      "line" : 4,
+      "column" : 1
+    } ]
+  }, {
+    "id" : "er3",
+    "family" : "ERROR_RECOVERY",
+    "types" : [ {
+      "canonicalName" : "FieldOnly",
+      "binaryName" : "FieldOnly",
+      "nestingKind" : "TOP_LEVEL",
+      "declarationKind" : "class",
+      "errorType" : false,
+      "duplicateBinaryName" : false,
+      "staticType" : false,
+      "publicType" : false,
+      "abstractType" : false,
+      "supertypes" : [ ],
+      "annotations" : [ ],
+      "members" : [ {
+        "name" : "FieldOnly",
+        "kind" : "constructor",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 1,
+          "endLine" : 1,
+          "startOffset" : 0,
+          "endOffset" : -1
+        }
+      }, {
+        "name" : "count",
+        "kind" : "field",
+        "access" : "package",
+        "publicMember" : false,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "int",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "int",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 1,
+          "endLine" : 1,
+          "startOffset" : 0,
+          "endOffset" : 14
+        }
+      } ]
+    } ],
+    "diagnostics" : [ {
+      "code" : "compiler.err.implicit.class.does.not.have.main.method",
+      "message" : "compact source file does not have main method in the form of void main() or void main(String[] args)",
+      "path" : "src/main/java/FieldOnly.java",
+      "line" : 1,
+      "column" : 1
+    } ]
+  }, {
+    "id" : "er4",
+    "family" : "ERROR_RECOVERY",
+    "types" : [ {
+      "canonicalName" : "demo.Broken",
+      "binaryName" : "demo.Broken",
+      "nestingKind" : "TOP_LEVEL",
+      "declarationKind" : "class",
+      "errorType" : false,
+      "duplicateBinaryName" : false,
+      "staticType" : false,
+      "publicType" : true,
+      "abstractType" : false,
+      "supertypes" : [ ],
+      "annotations" : [ ],
+      "members" : [ {
+        "name" : "Broken",
+        "kind" : "constructor",
+        "access" : "public",
+        "publicMember" : true,
+        "staticMember" : false,
+        "errorType" : false,
+        "parameterTypes" : [ ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ ],
+        "returnBinaryType" : "void",
+        "annotations" : [ ],
+        "parameterAnnotations" : [ ],
+        "position" : {
+          "startLine" : 3,
+          "endLine" : 3,
+          "startOffset" : 22,
+          "endOffset" : -1
+        }
+      }, {
+        "name" : "m",
+        "kind" : "method",
+        "access" : "public",
+        "publicMember" : true,
+        "staticMember" : false,
+        "errorType" : true,
+        "parameterTypes" : [ "Missing" ],
+        "returnType" : "void",
+        "parameterBinaryTypes" : [ "" ],
+        "returnBinaryType" : "void",
+        "annotations" : [ {
+          "canonicalName" : "java.lang.Deprecated",
+          "values" : { }
+        } ],
+        "parameterAnnotations" : [ [ ] ],
+        "position" : {
+          "startLine" : 4,
+          "endLine" : 5,
+          "startOffset" : 39,
+          "endOffset" : 80
+        }
+      } ]
+    } ],
+    "diagnostics" : [ {
+      "code" : "compiler.err.cant.resolve.location",
+      "message" : "cannot find symbol\n  symbol:   class Missing\n  location: class demo.Broken",
+      "path" : "src/main/java/demo/Broken.java",
+      "line" : 5,
+      "column" : 17
+    } ]
+  } ]
+}
