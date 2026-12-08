@@ -50,6 +50,29 @@ evidence anchor re-anchored to lines 166-238 (#165 shifted the file).
 F6 the "149 cells" metric dropped (undefined basis; the file carries 210
 @Test methods and the derivation cites cell IDs directly).
 
+Revision 5 (retroactive — provenance: the closed pre-split branch's
+EVIDENCE_166 commit, e7962a26, where this disposition was recorded —
+in the commit message and in a plan-file edit that died with the closed
+branch — but never landed in this living file): the planned Makefile
+counter raise was
+DROPPED. Open PR #179 removed the surefire test-count floor (counter
+report-only), and the counter is a floor, so main's untouched 1361
+baseline passed with the 27 new scenarios — the #166 branches carry no
+Makefile change. Recorded retroactively because RESOLUTION-166.md
+already cites "(plan revision 5)".
+
+Revision 6 — after revision 5, #179 merged (counter report-only) and
+#185 (owner direction: minimum code coverage, not test count) removed
+`SurefireTestCounter` entirely — class, test, Makefile invocation, and
+coverage-floor exclusion. The §0 Makefile-pin statement, the §1 pin
+arithmetic, §3 step 3's counter raise, and the Commits paragraph's
+EVIDENCE_166 parenthetical are SUPERSEDED: the `adapter-coverage` lane
+(85% line floor) is the sole test-adequacy regression gate, `make
+adapter-test` is just the surefire run (zero failures is the pass
+condition), and the EVIDENCE receipts quote the per-lane "Tests run"
+lines (e2e 85/85, sootup lane 203). The revision-2 through revision-4
+paragraphs above stay as history, superseded by this note.
+
 ## 0. Verified preflight facts (code-anchored)
 
 Every claim below was read from source on this branch (base = main @
@@ -64,6 +87,8 @@ and by the round-1 review session:
   adapter-test pin is `Makefile:28` (`SurefireTestCounter 1361` after the
   rebase onto main @ 8b9d783) and must
   be raised by exactly the number of added scenarios.
+  (SUPERSEDED by revision 6 in the header — SurefireTestCounter no
+  longer exists; #185 removed it and the coverage floor is the gate.)
 - `E2eScenarioSidecar.KNOWN_CONTEXT_KINDS` = {plain, service-loader, cdi,
   quarkus-rest, spring, generated, scoped, quarkus-consume-event,
   quarkus-observer, quarkus-scheduler, quarkus-event-bus} (11 kinds on
@@ -180,6 +205,8 @@ per scenario:
 | `quartz-quarkus-decline` | Z26 | Z1 shape under the EXISTING `plain` kind (QUARKUS framework): full absence |
 
 27 scenarios → +27 dynamic tests → adapter-test pin 1361 → 1388
+(SUPERSEDED by revision 6 — no counter exists; the per-lane "Tests run"
+lines are the count evidence.)
 (revision 1 said 19 with 20 rows listed — round-1 finding 1; revision 2
 adds Z2/Z13/Z17/Z18 per finding 2 and E26/L8 per finding 3; revision 4
 adds E30 per round-2 finding 4; the arithmetic matches the tables, and
@@ -281,11 +308,15 @@ unit matrix already pins. Sequence:
 3. EVIDENCE: raise the Makefile counter 1361 → 1388, run the gates
    (`make e2e-test`, `make adapter-test`, `make java-lint`), record
    receipts in the commit message.
+   (SUPERSEDED by revision 6 — no counter raise; run the gates and
+   record the receipts, which quote the per-lane "Tests run" lines.)
 
 Commits: PLAN_166 (this plan; revision 2 = REVIEW_166P round 1
 dispositions), SCENARIOS_166 (harness extensions + fixtures + sidecars,
 one commit per group or one commit — review will adjudicate
-granularity), EVIDENCE_166 (counter raise + gate receipts). If a defect
+granularity), EVIDENCE_166 (counter raise + gate receipts; SUPERSEDED by
+revision 6 — the landed EVIDENCE commits carry gate receipts only, no
+counter raise). If a defect
 surfaces: RED_166 / GREEN_166 before EVIDENCE_166.
 
 ## 4. Fixture stub inventory (all fixture-declared, canonical FQNs)

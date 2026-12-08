@@ -54,16 +54,13 @@ final class JavacResolverAccuracyHarness {
 
   /**
    * Returns the textual baseline for one cell. FROZEN reads the pre-removal
-   * JSON capture; LIVE_TEXTUAL runs the production textual heuristics now,
-   * anchored to the javac result's offsets; NONE records no measurement.
+   * JSON capture; NONE records no measurement. (The LIVE_TEXTUAL mode that
+   * re-ran the production textual heuristics was removed with issue #152.)
    */
   static JavacResolverResult baseline(
       JavacResolverCell cell, Path cellRoot, JavacResolverResult javacResult) {
     if (!cell.baselineAvailable()) {
       return JavacResolverResult.empty(cell.id());
-    }
-    if (cell.baselineMode() == JavacResolverCell.BaselineMode.LIVE_TEXTUAL) {
-      return TextualShapeBaseline.run(cell, javacResult);
     }
     JsonNode entry = frozenBaseline().path("cells").path(cell.id());
     if (entry.isMissingNode()) {
