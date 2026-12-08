@@ -1321,6 +1321,102 @@ class LicenseInventoryGeneratorTest(unittest.TestCase):
                     "generate_license_inventory.py", str(bom_path)]):
                 self.assertEqual(1, self.inventory.main())
 
+    def test_mixed_operator_chain_is_not_spdx(self):
+        # RED_162 review round 1: the SPDX ABNF restricts an
+        # unparenthesized compound expression to ONE operator type, so
+        # 'A OR B AND C' is not valid SPDX and must not carry the marker.
+        output = self._render_expression(
+            "MIT OR Apache-2.0 AND GPL-2.0-only")
+        self.assertNotIn("(SPDX expression)", output,
+            "mixed AND/OR chains must be parenthesized to be valid SPDX")
+        # Counter-cells: single-operator chains and parenthesized mixes
+        # keep the label.
+        for expr in (
+            "MIT AND Apache-2.0 AND GPL-2.0-only",
+            "MIT OR Apache-2.0 OR GPL-2.0-only",
+            "MIT OR (Apache-2.0 AND GPL-2.0-only)",
+            "(MIT OR Apache-2.0) AND GPL-2.0-only",
+        ):
+            with self.subTest(expr=expr):
+                self.assertIn(
+                    "(SPDX expression)", self._render_expression(expr))
+
+    def test_deeply_nested_expression_fails_typed_not_recursion(self):
+        # RED_162 review round 1: pathological nesting must fail as a
+        # flagged expression, not an uncaught RecursionError traceback
+        # from the gate.
+        expression = "(" * 2000 + "MIT" + ")" * 2000
+        try:
+            output = self._render_expression(expression)
+        except RecursionError:
+            self.fail("deep nesting must not raise RecursionError")
+        self.assertNotIn("(SPDX expression)", output)
+
+    def test_annotation_recovers_unusable_expression_entries(self):
+        # RED_162 review round 1 (F4 open cells): the expression raise
+        # shapes in component_licenses recover through an annotation the
+        # same way unusable license entries do.
+        for licenses in (None, [{"expression": "  "}], [{"expression": 5}]):
+            with self.subTest(licenses=licenses):
+                component_licenses = licenses if licenses is not None \
+                    else [{"license": {"id": None}}]
+                with tempfile.TemporaryDirectory() as name:
+                    directory = Path(name)
+                    bom_path = directory / "bom.json"
+                    bom_path.write_text(self.bom([{
+                        "name": "broken", "version": "1",
+                        "purl": "pkg:maven/broken@1",
+                        "licenses": component_licenses,
+                    }]), encoding="utf-8")
+                    annotations = directory / "annotations.json"
+                    annotations.write_text(json.dumps({
+                        "pkg:maven/broken@1": {
+                            "license": "MIT",
+                            "rationale": "POM publishes unusable data",
+                            "expired_at": FUTURE},
+                    }), encoding="utf-8")
+                    with patch.object(sys, "argv", [
+                            "generate_license_inventory.py", str(bom_path),
+                            "--annotations", str(annotations)]):
+                        self.assertEqual(0, self.inventory.main())
+
+    def test_unknown_exception_inside_group_is_flagged(self):
+        # RED_162 review round 1 (F2 x F3 interaction): an unknown
+        # exception argument is flagged even inside a parenthesized group,
+        # and a doubled WITH is structurally rejected.
+        for expr in (
+            "MIT OR (GPL-2.0-only WITH 2)",
+            "MIT WITH Classpath-exception-2.0 WITH 2",
+        ):
+            with self.subTest(expr=expr):
+                output = self._render_expression(expr)
+                self.assertNotIn("(SPDX expression)", output)
+
+    def test_empty_annotation_key_fails(self):
+        # RED_162 review round 1: an annotation keyed by the empty string
+        # would match every purl-less component; it is meaningless and
+        # must be rejected at load time.
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            bom_path = directory / "bom.json"
+            bom_path.write_text(self.bom([{
+                # purl-less: str(component.get("purl", "")) is "", the
+                # key an empty-string annotation would match.
+                "name": "mystery", "version": "1",
+                "licenses": [],
+            }]), encoding="utf-8")
+            annotations = directory / "annotations.json"
+            annotations.write_text(json.dumps({
+                "": {
+                    "license": "MIT",
+                    "rationale": "empty key",
+                    "expired_at": FUTURE},
+            }), encoding="utf-8")
+            with patch.object(sys, "argv", [
+                    "generate_license_inventory.py", str(bom_path),
+                    "--annotations", str(annotations)]):
+                self.assertEqual(1, self.inventory.main())
+
 class LicenseInventoryWiringTest(unittest.TestCase):
     """The license-inventory lane must stay wired (#86)."""
 
