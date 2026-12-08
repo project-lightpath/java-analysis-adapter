@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Enforce that a surefire lane actually ran its expected tests (issue #164).
+"""Enforce that a surefire lane actually ran (issue #164; #187 policy change).
 
 Reads every ``TEST-*.xml`` in a surefire report directory, sums the
 ``tests``/``failures``/``errors``/``skipped`` attributes across files, and
-fails unless the totals are EXACTLY the expected test count with zero
-failures, errors, and skips. Exact (not ``>=``) by design: a dropped or
-silently skipped test must fail the lane loudly, never pass it — the
-"incomplete scans must be visible" rule.
+fails unless the lane VISIBLY ran: at least one test, zero failures,
+errors, and skips. This is a visibility guard, not a quality measure
+(owner direction, 2026-12-08): the NUMBER of tests a lane runs is not a
+quality signal — code coverage (the adapter-coverage floor) is the
+adequacy gate — so no exact expected count is taken or enforced. Only
+EMPTINESS is a guard failure: a lane that ran zero tests is a silently
+skipped lane, never a green one ("incomplete scans must be visible").
 
 Fails closed on: an absent report directory (the lane's execution was skipped
 or miswired), a directory with no ``TEST-*.xml`` files, malformed or
@@ -70,15 +73,7 @@ def parse_counts(report: Path) -> dict[str, int]:
     return totals
 
 
-def check_lane(report: Path, expected_tests: int) -> dict[str, int]:
-    if expected_tests < 1:
-        # A zero-test lane is never a legitimate pass: without this guard the
-        # CLI contract would let `--expected-tests 0` claim success on an
-        # empty (but well-formed) report.
-        raise SurefireLaneError(
-            f"--expected-tests must be at least 1 (got {expected_tests}): "
-            "a zero-test lane is a silently skipped lane, not a green one"
-        )
+def check_lane(report: Path) -> dict[str, int]:
     totals = parse_counts(report)
     if totals["failures"] or totals["errors"]:
         raise SurefireLaneError(
@@ -89,11 +84,13 @@ def check_lane(report: Path, expected_tests: int) -> dict[str, int]:
             f"lane skipped {totals['skipped']} test(s): a skipped test is a "
             "silent lane reduction"
         )
-    if totals["tests"] != expected_tests:
+    if totals["tests"] < 1:
+        # A zero-test lane is never a legitimate pass: the guard's one
+        # count-shaped rule is EMPTINESS, not adequacy (a count is not a
+        # quality measure; coverage is the adequacy gate).
         raise SurefireLaneError(
-            f"lane ran {totals['tests']} test(s), expected exactly {expected_tests}: "
-            "bump --expected-tests in the Makefile recipe in the same change "
-            "that added or removed a @Test (never weaken the guard to a >= bound)"
+            "lane ran 0 test(s): a zero-test lane is a silently skipped "
+            "lane, not a green one"
         )
     return totals
 
@@ -102,11 +99,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reports", required=True, type=Path,
                         help="surefire report directory for the lane")
-    parser.add_argument("--expected-tests", required=True, type=int,
-                        help="exact number of tests the lane must run")
     arguments = parser.parse_args()
     try:
-        totals = check_lane(arguments.reports, arguments.expected_tests)
+        totals = check_lane(arguments.reports)
     except SurefireLaneError as error:
         print(f"check_surefire_lane: FAIL: {error}", file=sys.stderr)
         return 1

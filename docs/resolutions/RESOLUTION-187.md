@@ -91,6 +91,22 @@ folded; r2 verdict: no third round needed for mechanical folds).
   exercising the fail path, not the adapter tree).
 - `make validator-test`: 107/107 OK (wiring regressions in lockstep).
 
+## Policy change (owner direction, 2026-12-08): visibility-only lane guard
+
+The exact expected-test count was deprecated lane-locally too — the
+number of tests is not a quality measure anywhere; code coverage is the
+adequacy gate, and the java25 lane is deliberately outside the coverage
+denominator. `check_surefire_lane.py` no longer takes
+`--expected-tests`; its contract is visibility only: reports present,
+at least one test ran, zero failures/errors/skips. The Makefile recipe
+dropped the flag, the `Java25LaneWiringTest` count-sync test was
+removed (replaced by a pin that the recipe must NOT pass
+`--expected-tests`), and AGENTS.md records the policy. TDD:
+RED_187_04 (validator cells failing against the count-taking guard) →
+GREEN_187_04 (the guard, recipe, and docs). The earlier wiring
+description in this record (the `--expected-tests 11` bump) is
+superseded by this section.
+
 ## Residuals (documented, deliberately unfixed)
 
 - The record's diagnostic `message` text is JDK-build-specific; it is

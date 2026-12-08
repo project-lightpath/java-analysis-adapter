@@ -32,9 +32,10 @@ e2e-test:
 # (instance main, compact source files) and runs the javac CHA over the same
 # sources under the digest-pinned Temurin 25, asserting the
 # framework_entrypoint roots emit. The reports directory is cleaned first so
-# the zero-test guard can never pass on a stale run, and the guard requires
-# the exact expected test count (bump --expected-tests in the same change
-# that adds or removes a @Test in Java25EndToEndTest).
+# the guard can never pass on a stale run; the guard is VISIBILITY-only
+# (fail on a zero-test run — the NUMBER of tests is not a quality measure,
+# owner direction 2026-12-08; coverage is the adequacy gate, and this lane
+# is deliberately outside the coverage denominator).
 java25-e2e:
 	rm -rf target/surefire-reports-java25
 	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk25.sh --verify-home "$${JDK25_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk25.sh)}")" && \
@@ -43,7 +44,7 @@ java25-e2e:
 	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Djava25.skip=false \
 	  -Dtest=Java25EndToEndTest,Java25ResolverAccuracyTest && \
 	python3 tools/gates/check_surefire_lane.py \
-	  --reports target/surefire-reports-java25 --expected-tests 11
+	  --reports target/surefire-reports-java25
 
 manual-analysis:
 	@test -n "$(CONTEXT)" || (echo 'CONTEXT is required' >&2; exit 2)
