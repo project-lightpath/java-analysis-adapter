@@ -77,6 +77,11 @@ KNOWN_SPDX_EXCEPTIONS = {
 
 _SPDX_OPERATORS = {"AND", "OR", "WITH"}
 
+# Real BOM expressions nest at most 2-3 groups; anything deeper is
+# pathological input, rejected so the check fails typed (flagged row)
+# instead of raising RecursionError through the gate.
+_MAX_SPDX_NESTING = 64
+
 
 class InventoryError(Exception):
     """A fail-closed condition of the inventory generator."""
@@ -111,6 +116,9 @@ def load_annotations(path: Path | None) -> dict:
         raise InventoryError("annotations must be a mapping of purl -> entry")
     today = dt.date.today()
     for purl, entry in raw.items():
+        if not str(purl).strip():
+            # An empty key would match every purl-less component.
+            raise InventoryError("annotation keys must be non-empty purls")
         if purl.startswith("_") or purl == "schemaVersion":
             continue  # documentation/schema keys, not annotations
         if not isinstance(entry, dict):
@@ -146,39 +154,52 @@ def _valid_spdx_expression(tokens: list[str]) -> bool:
     An operand is a parenthesized group (which must contain a COMPLETE
     expression — a group never opens with an operator and never directly
     follows an operand) or a license id optionally followed by WITH and
-    its exception argument. A paren-stripped alternation check cannot see
-    these shapes: 'MIT (OR Apache-2.0)' strips to a valid alternation but
-    is not valid SPDX. All tokens must be consumed.
+    its exception argument. An unparenthesized compound chain uses ONE
+    operator type (SPDX ABNF): 'A OR B AND C' must be parenthesized to be
+    valid. Nesting deeper than _MAX_SPDX_NESTING is rejected so the check
+    fails typed instead of raising RecursionError. All tokens must be
+    consumed.
     """
-    return _parse_spdx_operand(tokens, 0) == len(tokens)
+    return _parse_spdx_operand(tokens, 0, 0) == len(tokens)
 
 
-def _parse_spdx_operand(tokens: list[str], pos: int) -> int:
-    """Parse one operand plus its trailing AND/OR chain.
+def _parse_spdx_operand(tokens: list[str], pos: int, depth: int) -> int:
+    """Parse one unit plus its single-operator trailing chain.
 
     Returns the next unconsumed position, or -1 on any structural error.
     """
-    if pos >= len(tokens):
+    pos = _parse_spdx_unit(tokens, pos, depth)
+    if pos == -1:
+        return -1
+    if pos < len(tokens) and tokens[pos] in {"AND", "OR"}:
+        operator = tokens[pos]
+        while pos < len(tokens) and tokens[pos] == operator:
+            pos = _parse_spdx_unit(tokens, pos + 1, depth)
+            if pos == -1:
+                return -1
+    return pos
+
+
+def _parse_spdx_unit(tokens: list[str], pos: int, depth: int) -> int:
+    """Parse one operand with NO trailing chain: a parenthesized group
+    (which itself contains a complete expression) or a license id
+    optionally followed by WITH and its exception argument."""
+    if pos >= len(tokens) or depth > _MAX_SPDX_NESTING:
         return -1
     if tokens[pos] == "(":
-        inner = _parse_spdx_operand(tokens, pos + 1)
+        inner = _parse_spdx_operand(tokens, pos + 1, depth + 1)
         if inner == -1 or inner >= len(tokens) or tokens[inner] != ")":
             return -1
-        pos = inner + 1
-    elif tokens[pos] in _SPDX_OPERATORS or tokens[pos] == ")":
+        return inner + 1
+    if tokens[pos] in _SPDX_OPERATORS or tokens[pos] == ")":
         return -1
-    else:
+    pos += 1
+    if pos < len(tokens) and tokens[pos] == "WITH":
         pos += 1
-        if pos < len(tokens) and tokens[pos] == "WITH":
-            pos += 1
-            if (pos >= len(tokens) or tokens[pos] in _SPDX_OPERATORS
-                    or tokens[pos] in {"(", ")"}):
-                return -1
-            pos += 1
-    while pos < len(tokens) and tokens[pos] in {"AND", "OR"}:
-        pos = _parse_spdx_operand(tokens, pos + 1)
-        if pos == -1:
+        if (pos >= len(tokens) or tokens[pos] in _SPDX_OPERATORS
+                or tokens[pos] in {"(", ")"}):
             return -1
+        pos += 1
     return pos
 
 
