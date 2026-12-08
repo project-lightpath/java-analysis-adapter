@@ -13,9 +13,25 @@ import java.util.Map;
  * scan diagnostics), downgrading certainty for every archive and entry
  * from unrelated abstentions.
  *
- * <p>The evidence is visibility-only: it never changes a fact's
- * certainty, status, limitation, or ID — the abstaining consumer keeps
- * its textual fallback answer and this record says WHY.
+ * <p>The evidence channel is blast-radius-safe: it attaches to the
+ * affected fact's evidence attributes and NEVER enters
+ * {@code scan.diagnostics()} — routing it there would block DEFINITE
+ * promotion for the WHOLE scan
+ * ({@code ServiceLoaderDescriptorScanner.isUnique} requires empty
+ * scan diagnostics), downgrading certainty for every archive and entry
+ * from unrelated abstentions.
+ *
+ * <p>Contract (issue #197 slice 1): the pre-existing families
+ * ({@code attributes()}, {@code callerAttributes()},
+ * {@code producerTypeAttributes()}) are visibility-only — they never
+ * change a fact's certainty, status, limitation, or ID, and the
+ * abstaining consumer keeps its textual fallback answer. The
+ * {@code qualifier_*} family is deliberately FAIL-CLOSED: a
+ * {@code qualifier_mirror_unattributed} decline IS the answer (no
+ * textual re-guess), and the consumer caps its certainty ladder at
+ * UNRESOLVED — the textual occurrence set was disproven by the mirror
+ * set, so a textual guess would be a wrong-answer risk, not a safe
+ * fallback.
  */
 record JavacAbstentionEvidence(
     String code,
@@ -111,6 +127,28 @@ record JavacAbstentionEvidence(
     attributes.put("javacProducerTypeAbstentionMember", member);
     if (!indexDiagnostics.isEmpty()) {
       attributes.put("javacProducerTypeAbstentionDiagnostics",
+          String.join(",", indexDiagnostics));
+    }
+    return attributes;
+  }
+
+  /**
+   * The evidence attributes contributed under the QUALIFIER keys
+   * ({@code javacQualifierAbstention} family): the qualifier seam's
+   * correlation decline, distinct from the descriptor-member
+   * {@code javacAbstention} family because it describes a different
+   * lookup (the site's annotation-mirror-to-occurrence correlation, not
+   * a member lookup). Fail-closed by contract (issue #197 slice 1).
+   */
+  Map<String, String> qualifierAttributes() {
+    if (!present()) {
+      return Map.of();
+    }
+    Map<String, String> attributes = new java.util.LinkedHashMap<>();
+    attributes.put("javacQualifierAbstention", code);
+    attributes.put("javacQualifierAbstentionMember", member);
+    if (!indexDiagnostics.isEmpty()) {
+      attributes.put("javacQualifierAbstentionDiagnostics",
           String.join(",", indexDiagnostics));
     }
     return attributes;

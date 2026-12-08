@@ -61,13 +61,18 @@ final class FrameworkBeanScanning {
       }
       Optional<List<JavacSourceSymbolIndex.AnnotationInfo>> mirrors =
           javac.typeAnnotations(file);
+      // Issue #197 slice 1: the class-level qualifier decline is
+      // authoritative — fail closed, no textual re-guess; the evidence
+      // rides the candidate (member identity is the type, the
+      // mirror_type_absent precedent).
+      QualifierOutcome outcome = qualifierOutcome(framework, file, block, mirrors);
       result.add(new BeanCandidate(
           file,
           scanner.contracts(file),
           repository ? "repository_interface" : scanner.beanKind(file, block, framework),
           file.typeName(),
           file.typeName(),
-          beanValues(scanner, javac, framework, file, block, mirrors, "qualifier"),
+          outcome.qualifiers(),
           beanValues(scanner, javac, framework, file, block, mirrors, "profile"),
           beanValues(scanner, javac, framework, file, block, mirrors, "condition"),
           scanner.hasAnnotation(block, "Alternative"),
@@ -76,7 +81,29 @@ final class FrameworkBeanScanning {
           null,
           null,
           JavacAbstentionEvidence.NONE,
-          JavacAbstentionEvidence.NONE));
+          JavacAbstentionEvidence.NONE,
+          outcome.abstention()));
+    }
+
+    /** Qualifier families plus the decline evidence (issue #197 slice 1). */
+    private record QualifierOutcome(
+        List<String> qualifiers, JavacAbstentionEvidence abstention) {}
+
+    /** The fail-closed qualifier outcome for one annotation block. */
+    private static QualifierOutcome qualifierOutcome(
+        AnalysisContext.Framework framework,
+        SourceFile file,
+        String block,
+        Optional<List<JavacSourceSymbolIndex.AnnotationInfo>> mirrors) {
+      boolean quarkus = framework == AnalysisContext.Framework.QUARKUS;
+      Optional<List<String>> families =
+          JavacFrameworkQualifierFamilies.qualifiers(
+              file, block, mirrors.orElse(List.of()), !quarkus);
+      if (families.isPresent()) {
+        return new QualifierOutcome(families.orElseThrow(), JavacAbstentionEvidence.NONE);
+      }
+      return new QualifierOutcome(List.of(), new JavacAbstentionEvidence(
+          "qualifier_mirror_unattributed", file.typeName(), List.of()));
     }
 
     /** Extracts one bean annotation-value family, index first. */
@@ -90,10 +117,8 @@ final class FrameworkBeanScanning {
         String kind) {
       boolean quarkus = framework == AnalysisContext.Framework.QUARKUS;
       return switch (kind) {
-        case "qualifier" -> JavacFrameworkQualifierFamilies.qualifiers(file, block, mirrors.orElse(List.of()), !quarkus)
-            .orElseGet(() -> quarkus
-                ? scanner.qualifierNames(block)
-                : scanner.qualifierNames(file, block));
+        // The "qualifier" family is not extracted here: it fails closed
+        // through qualifierOutcome (issue #197 slice 1).
         case "profile" -> JavacFrameworkAnnotationValues.values(mirrors.orElse(List.of()), file, block,
                 "Profile", null, !quarkus)
             .orElseGet(() -> quarkus
@@ -183,13 +208,15 @@ final class FrameworkBeanScanning {
           methodMirrors.member()
               .map(member -> Optional.of(member.annotations()))
               .orElse(Optional.empty()));
+      QualifierOutcome qualifierOutcome =
+          producerQualifiers(scanner, javac, framework, site);
       return new BeanCandidate(
           file,
           Set.of(),
           "producer",
           candidateId,
           producerType,
-          producerQualifiers(scanner, javac, framework, site),
+          qualifierOutcome.qualifiers(),
           mergeAnnotationValues(scanner, javac, framework, site, "profile"),
           mergeAnnotationValues(scanner, javac, framework, site, "condition"),
           scanner.hasAnnotation(block, "Alternative")
@@ -199,7 +226,8 @@ final class FrameworkBeanScanning {
           method.returnType(),
           method.parameters(),
           producerTypeAbstention,
-          mirrorAbstention);
+          mirrorAbstention,
+          qualifierOutcome.abstention());
     }
 
     /** One producer-method site and its class- and method-level mirrors. */
@@ -211,21 +239,38 @@ final class FrameworkBeanScanning {
         Optional<List<JavacSourceSymbolIndex.AnnotationInfo>> methodMirrors) {}
 
     /** Keeps a configuration class's bean name separate from its produced bean. */
-    private static List<String> producerQualifiers(
+    private static QualifierOutcome producerQualifiers(
         SourceMetadataScanner scanner,
         JavacFrameworkAnnotations javac,
         AnalysisContext.Framework framework,
         ProducerSite site) {
-      List<String> factoryQualifiers = beanValues(
-          scanner, javac, framework, site.file(), site.classBlock(),
-          site.classMirrors(), "qualifier")
-          .stream()
+      QualifierOutcome classOutcome = qualifierOutcome(
+          framework, site.file(), site.classBlock(), site.classMirrors());
+      QualifierOutcome methodOutcome = qualifierOutcome(
+          framework, site.file(), site.method().annotationBlock(),
+          site.methodMirrors());
+      List<String> factoryQualifiers = classOutcome.qualifiers().stream()
           .filter(value -> !value.startsWith("BeanName:"))
           .toList();
-      return scanner.mergeValues(
-          factoryQualifiers,
-          beanValues(scanner, javac, framework, site.file(),
-              site.method().annotationBlock(), site.methodMirrors(), "qualifier"));
+      // Issue #197 slice 1: a decline at either the class- or the
+      // method-level block is authoritative for the producer candidate
+      // (fail closed). The class-level decline keeps the TYPE identity
+      // (the qualifierOutcome spelling); the method-level decline is
+      // re-identified on the producer method with its KNOWN arity.
+      JavacAbstentionEvidence abstention = classOutcome.abstention().present()
+          ? classOutcome.abstention()
+          : methodOutcome.abstention().present()
+              ? new JavacAbstentionEvidence(
+                  methodOutcome.abstention().code(),
+                  JavacAbstentionEvidence.memberIdentity(
+                      site.file().typeName(), site.method().name(),
+                      JavacFrameworkAnnotations.parameterArity(
+                          site.method().parameters())),
+                  List.of())
+              : JavacAbstentionEvidence.NONE;
+      return new QualifierOutcome(
+          scanner.mergeValues(factoryQualifiers, methodOutcome.qualifiers()),
+          abstention);
     }
 
     private static List<String> mergeAnnotationValues(
