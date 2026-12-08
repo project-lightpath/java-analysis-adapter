@@ -85,6 +85,16 @@ PLAN-REWORK → all findings folded).
   symbol), RED-first via j29n (`Gen#go` DEFINITE pre-fix →
   `Gen$Helper#go` post-fix); the residual's blanket "never a
   wrong-owner fact" claim corrected to cover route/proxy only.
+- Implementation review r3 (session ses_a92b20f6ffeiWHtGnxwOSlk2R,
+  verdict REWORK — docs-and-residual only, no code defect; the
+  round-2 fold itself verified complete and j29n re-run green):
+  finding 1 folded (PLAN-191 §2.5's stale generated-source residual
+  bullet removed — it contradicted the round-2 fix in the same
+  section); finding 2 folded (the reactive-contract delegation
+  spelling joins `ownerType`; the fragment-map type-identity keying
+  enumerated as consistent-by-construction); finding 3 folded (the
+  Quarkus constructor-injection seam on compact member classes
+  enumerated — safe-direction absence, annotation-only gate).
 - j29k re-scoped in GREEN: the reflection-target surface stays
   UNPROVEN on the colliding simple name (clamped default-lane index
   reads the compact member as a top-level duplicate →
@@ -161,6 +171,26 @@ PLAN-REWORK → all findings folded).
   abstains (`findTypeReference("unknown")` is null), but the
   implicit-file guard's rationale applies equally — a follow-up
   candidate.
+- **Quarkus constructor injection on compact member classes
+  (enumerated, safe-direction)**: `constructorInfos` anchors its
+  constructor regex on `file.simpleTypeName()` — the IMPLICIT class
+  name for a compact file, which has no constructors — so an
+  `@Inject` constructor on a member class (`class Helper { @Inject
+  Helper(Dep d) {} }`) is never extracted. The Quarkus selection gate
+  is annotation-only (NOT the component/`classAnnotationBlock` gap
+  above), so this seam is not covered by that wording; the direction
+  is safe (the fact is absent, not wrong-owner; the site owner is
+  already `typeContaining`-derived). A follow-up candidate
+  (implementation review r3 finding 3).
+- **Fragment-target map keying (enumerated, consistent by
+  construction)**: `RepositoryFragment.repositoryType` is the
+  interface's TYPE identity (`file.typeName()`), while the consumer
+  lookup keys `candidate.ownerType()` — identical for
+  repository-interface candidates (type candidates carry
+  `ownerType == file.typeName()`), and unreachable for implicit files
+  today. The reactive-contract delegation spelling joins `ownerType`
+  for symmetry (r3 finding 2); revisit both if the component gate
+  ever opens for implicit files.
 - Local classes inside ANONYMOUS bodies in implicit files stay
   unresolvable (the finding-4 guard preserves pre-fix abstention;
   pinned non-vacuously — deletion fails

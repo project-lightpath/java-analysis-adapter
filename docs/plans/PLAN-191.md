@@ -181,13 +181,17 @@ class. Fix, uniform and implicit-gated (normal files byte-identical):
 - Comparison sites keep `typeName()` (file-identity equality):
   `BoundedFrameworkModel:617`, `BoundedFrameworkModelCandidateMetadata:55`.
 - Enumerated residuals of the same family (documented in
-  RESOLUTION-191 with manifestations): generated-source facts
-  (`BoundedFrameworkModelGeneratedFacts:43`), the `ProxyTarget`
-  default candidateId, and Quarkus registrar sites — all
-  metadata-gated or graph-matched seams where a compact-file member
-  type requires framework metadata rows or SootUp graph nodes that do
-  not exist for implicit classes in the current fixtures; wrong-owner
-  risk bounded to UNRESOLVED abstentions there.
+  RESOLUTION-191 with manifestations): the `ProxyTarget`
+  default candidateId and Quarkus registrar sites — metadata-gated
+  or graph-matched seams where a compact-file member type requires
+  framework metadata rows or SootUp graph nodes that do not exist
+  for implicit classes in the current fixtures. The fragment-target
+  map keys (`SourceMetadataScannerFragmentLayer`'s
+  `RepositoryFragment.repositoryType`) are TYPE identities, not
+  member-method owners: repository candidates carry
+  `ownerType == file.typeName()` by construction, so the
+  `fragmentTargetsByRepository` lookup is consistent today; revisit
+  if the component gate ever opens for implicit files.
 
 Pinned by j29i (Spring producer fact caller `Nested$Helper#produce`)
 — the route/generated sites are NOT cell-pinnable today (see §2.5:

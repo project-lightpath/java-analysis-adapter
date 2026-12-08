@@ -214,7 +214,7 @@ abstract class BoundedFrameworkModelSpringFacts extends BoundedFrameworkModelDyn
     }
     if (reactiveContract(delegation.repositoryContract())) {
       return new DelegationSelection(
-          "spring-data-proxy:" + delegation.candidate().file().typeName()
+          "spring-data-proxy:" + delegation.candidate().ownerType()
               + "#" + delegation.repositoryMethod().name(),
           SemanticCallFacts.Certainty.UNRESOLVED,
           "Reactive repository backing is module-specific and outside"
