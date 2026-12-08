@@ -14,7 +14,12 @@ fail=0
 
 cell() { # cell <name> <expect: pass|fail>
   local name="$1" expect="$2" result
-  if awk -f "$GUARD" "$TMP/$1.yaml" >/dev/null 2>&1; then result=pass; else result=fail; fi
+  if [ ! -f "$TMP/$1.yaml" ]; then
+    echo "trivyignore-guard-test: missing fixture [$1]" >&2
+    fail=$((fail + 1))
+    return
+  fi
+  if LC_ALL=C awk -f "$GUARD" "$TMP/$1.yaml" >/dev/null 2>&1; then result=pass; else result=fail; fi
   if [ "$result" = "$expect" ]; then
     pass=$((pass + 1))
   else
@@ -336,6 +341,14 @@ vulnerabilities:
       rationale — see https://example.com/advisory?a=1&b=2 for details
 EOF
 
+# ---- cell 14c2: second header BEFORE entries ----
+cat > "$TMP/c14c2.yaml" <<'EOF'
+vulnerabilities:
+vulnerabilities:
+  - id: CVE-1
+    expired_at: 2027-06-30
+EOF
+
 cell c01a pass;  cell c01b pass;  cell c01c pass
 cell c02 pass;   cell c03 pass
 cell c04 fail;   cell c05 fail;  cell c06 fail;  cell c07 fail
@@ -346,7 +359,7 @@ cell c12b1 pass; cell c12b2 pass
 cell c12c fail;  cell c12d pass; cell c12e fail; cell c12f fail
 cell c12g fail;  cell c12h fail; cell c12i fail; cell c12j fail
 cell c12k fail;  cell c12l fail; cell c12m fail
-cell c13 fail;   cell c14a fail; cell c14b fail; cell c14c fail
+cell c13 fail;   cell c14a fail; cell c14b fail; cell c14c fail; cell c14c2 fail
 cell c15 fail;   cell c16 pass
 cell c17 pass;   cell c18 pass
 cell c19a fail;  cell c19b fail

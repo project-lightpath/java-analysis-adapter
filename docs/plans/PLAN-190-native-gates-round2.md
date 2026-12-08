@@ -32,7 +32,7 @@ IN THIS PRECEDENCE ORDER:
    scalars, `-  id:`, `- id :`, anchors, `- {…}`).
 3. **Entry keys**: exactly `^(id|expired_at|statement|paths|purls):`
    at exactly the entry key indent (dash offset + the `id:` column),
-   followed by `[[:space:]]+` and, for SCALAR-valued keys (`id`,
+   followed by a literal space and, for SCALAR-valued keys (`id`,
    `expired_at`, `statement`), a NON-EMPTY value (a colon with zero
    following space is not a YAML key separator; an empty value after
    comment stripping — including `statement: #124 …` — is
@@ -63,7 +63,7 @@ IN THIS PRECEDENCE ORDER:
      (A value-less `statement: #124 …` decodes to null — warned about
      in the `.trivyignore.yaml` header, not guarded.)
    - **`expired_at` value shape (local, no reliance on scanner
-     behavior)**: `^expired_at:[[:space:]]+[0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]*$`
+     behavior)**: `^expired_at: [0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]*$`
      after \r- and trailing-comment-stripping — an UNQUOTED bare date
      (at least one space after the colon; zero-space colons are not
      YAML). Quoted dates, block scalars, garbage → FAIL. Restores the

@@ -138,7 +138,7 @@ supply-chain-scan:
 	TRIVY_BIN="$${TRIVY_BIN:-trivy}" && \
 	command -v "$$TRIVY_BIN" >/dev/null 2>&1 || { \
 	  echo 'supply-chain-scan: trivy is not installed (or TRIVY_BIN is wrong); the scan is CI-authoritative — install trivy or set TRIVY_BIN to reproduce locally' >&2; exit 2; } && \
-	awk -f tools/gates/trivyignore_guard.awk .trivyignore.yaml; \
+	LC_ALL=C awk -f tools/gates/trivyignore_guard.awk .trivyignore.yaml; \
 	TRIAGE_STATUS=$$?; \
 	if [ "$$TRIAGE_STATUS" -ne 0 ]; then \
 	  echo "supply-chain-scan: triage file guard failed (exit $$TRIAGE_STATUS) — every entry must carry an unquoted yyyy-mm-dd expired_at (see .trivyignore.yaml header)" >&2; \

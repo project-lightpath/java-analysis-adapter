@@ -13,7 +13,8 @@
 # colon; expired_at an unquoted yyyy-mm-dd date; multi-line text as block
 # scalars `|`/`|-`/`|+` only (no folded `>`, no digit indicators), whose
 # content must not begin with a quote character; sequence items strictly
-# deeper than their key; trailing comments allowed. `statement` is a
+# deeper than their key; trailing comments allowed on entry lines (not on
+# the `vulnerabilities:` header). `statement` is a
 # reviewed-by-convention field.
 #
 # There is currently nothing triaged: every known MEDIUM/HIGH/CRITICAL finding

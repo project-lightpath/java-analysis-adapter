@@ -75,7 +75,7 @@ NR == 1 { if (substr($0, 1, 3) == "\357\273\277") $0 = substr($0, 4) }  # UTF-8 
   if (ind > key_indent) {
     c = line
     sub(/^[ ]*/, "", c)
-    sub(/^-[ ]*/, "", c)
+    sub(/^-[[:space:]]*/, "", c)
     if (c ~ /^["']/) fail("quoted scalar opened on a continuation line")
     next
   }
