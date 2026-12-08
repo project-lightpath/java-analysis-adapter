@@ -80,11 +80,23 @@ method type parameter → single-static-import → declaration-site shadow
 ## Cells (FrameworkEntrypointFactsTest, j-series continuation)
 
 - **j28** (the residual): `demo/String.java` + `demo/App.java` classic
-  main, no import ⇒ NO entrypoint fact for `demo.App#main` at ANY
-  mechanism — asserted as `entrypoints(facts, "demo.App#main")` empty at
-  release 25, which closes the classic arm AND the jep512 launch arm in
-  one assertion (review r1 finding 3; the launch arm's descriptor truth
-  is `java.lang.String[]`, so `demo.String[]` must decline there too).
+  main, no import but WITH `import other.*;` and `other/String.java` in
+  the fixture (review r2 finding 1: JLS 6.5 gives the same-package type
+  precedence over on-demand imports — javac-probed, it compiles and the
+  launcher declines — so this is a LEGAL fabrication-class cell whose
+  safety depends entirely on the new arm, not an illegal-input one;
+  no fixture collision, different package) ⇒ NO entrypoint fact for
+  `demo.App#main` at ANY mechanism — asserted as
+  `entrypoints(facts, "demo.App#main")` empty at release 25, which
+  closes the classic arm AND the jep512 launch arm in one assertion
+  (review r1 finding 3; the launch arm's descriptor truth is
+  `java.lang.String[]`, so `demo.String[]` must decline there too).
+  The unconditional `isEmpty` needs no j20-style runtime guard (review
+  r2 finding 4): the classic decline is pure lexical logic
+  (runtime-independent), and post-fix the launch arm cannot emit for
+  this main under a 25 runtime (descriptor truth) nor under a 17
+  runtime (j20's guard establishes context-25-under-runtime-17 as a
+  supported configuration where the launch arm yields no fact).
   RED.
 - **j28b** (import-precedence interaction): same fixture plus
   `import java.lang.String;` in App ⇒ the classic fact EMITS (probe exit
@@ -100,14 +112,17 @@ method type parameter → single-static-import → declaration-site shadow
   name-complement dimension).
 - **j28e** (secondary top-level + type-kind, review r1 findings 1+4):
   `demo/Holder.java` = `public class Holder {}` with a SECONDARY
-  top-level `enum String { A }` ⇒ decline. RED — kills the
-  simpleTypeName-pattern-copy mutant (String is not the file's first
-  type) and pins the enum declaration kind.
+  top-level `enum String { A }` ⇒ decline. Release 17 (the decline-cell
+  convention, j22-j27). RED — kills the simpleTypeName-pattern-copy
+  mutant (String is not the file's first type) and pins the enum
+  declaration kind.
 - **j28f** (unnamed-package receiver, review r1 finding 2): compact
   `App.java` (no package, unenclosed classic-shaped main) + root
   `String.java` (`class String {}`, no package) ⇒ no `jvm-main-entrypoint`
   fact (blank==blank packageName equality; javac itself refuses the
-  main). RED.
+  main under 25, but the cell's mechanism — the classic-arm lexical
+  decline — is release-independent, so it runs at release 17 like its
+  decline-cell siblings). RED.
 
 All j20–j27 cells stay green (the gate is shared; j21's
 canonical-import-rescues pin is the ordering hazard and j28b is its
@@ -128,14 +143,22 @@ RESOLUTION-186.
 - The static-field single-static-import over-approximation (above).
 - Multi-level inheritance outside the lexical machinery's followed set
   (unchanged, FLPATH-5124).
-- Illegal-input classes, both declining (the safe direction, the
-  appendix D cell 3b over-emission class does NOT apply): two
-  same-package CUs each declaring a top-level `String` (javac
-  duplicate-class error — the gate declines, never fabricates); an
-  on-demand import of a package that also supplies `String` alongside
-  the same-package one (JLS 6.5.5 ambiguity compile error — no
-  single-type import exists, so the same-package arm fires and
-  declines).
+- Illegal-input class, declining (the safe direction): two same-package
+  CUs each declaring a top-level `String` (javac duplicate-class error —
+  the gate declines, never fabricates).
+- LEGAL decline cell adjacent to this space (review r2 finding 1,
+  javac-probed: same-package String + `import other.*;` supplying
+  another String COMPILES — JLS 6.5 same-package beats on-demand — and
+  the launcher declines; the new arm is what makes the gate decline;
+  pinned inside j28's fixture).
+- Pure on-demand ambiguity over-emission (review r2 finding 2,
+  javac-probed: `import other.*;` supplying String with NO same-package
+  String and no single-type import is a javac "reference to String is
+  ambiguous" compile error, yet the gate falls through the empty import
+  branch to `return true` and emits the classic fact on input that
+  cannot compile): another manifestation of the appendix D cell 3b
+  illegal-input over-emission class, recorded here; the same-package
+  arm is not at fault.
 
 ## Counter hygiene (fold-in): MOOT
 
