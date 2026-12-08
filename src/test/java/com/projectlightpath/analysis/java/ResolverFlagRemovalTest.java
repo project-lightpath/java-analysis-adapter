@@ -22,19 +22,24 @@ import org.junit.jupiter.api.Test;
  * <p>The needle is composed at runtime so this guard's own source is not a
  * self-match. Working directory is the repo root, the same assumption
  * {@code ManualAnalysisMakeRecipeTest} makes when it reads the Makefile.
- * Historical records ({@code docs/plans}, {@code docs/resolutions}) keep
- * their mentions and are deliberately not scanned.
+ * Scanned: {@code src/} recursively, {@code README.md}, {@code AGENTS.md},
+ * and the top-level documents under {@code docs/}. Historical records
+ * ({@code docs/plans}, {@code docs/resolutions}) keep their mentions and are
+ * deliberately not scanned.
  */
 class ResolverFlagRemovalTest {
   /** The removed flag's name, split so this file does not contain it. */
   private static final String FLAG_NAME = "flpath.java." + "resolver";
 
   @Test
-  void rollbackFlagNameAppearsNowhereInSourcesOrUserGuide() throws IOException {
+  void rollbackFlagNameAppearsNowhereInSourcesOrCurrentBehaviorDocs()
+      throws IOException {
     requireRepoRoot();
     List<String> violations = new ArrayList<>();
     scanDirectory(Path.of("src"), violations);
-    scanFile(Path.of("docs/user-guide.md"), violations);
+    scanFile(Path.of("README.md"), violations);
+    scanFile(Path.of("AGENTS.md"), violations);
+    scanDirectoryShallow(Path.of("docs"), violations);
     assertTrue(violations.isEmpty(),
         "the removed textual-resolver rollback flag must stay removed: "
             + violations);
@@ -61,6 +66,22 @@ class ResolverFlagRemovalTest {
   private static void scanDirectory(Path root, List<String> violations)
       throws IOException {
     try (Stream<Path> paths = Files.walk(root)) {
+      for (Path path : paths.filter(Files::isRegularFile).sorted().toList()) {
+        scanFile(path, violations);
+      }
+    }
+  }
+
+  /**
+   * Scans the top-level documents under {@code docs/} only: {@code docs/plans}
+   * and {@code docs/resolutions} are historical records that legitimately
+   * keep the flag's mentions (per the issue), and spike records live under
+   * {@code spike/}, outside current-behavior docs entirely.
+   */
+  private static void scanDirectoryShallow(Path root, List<String> violations)
+      throws IOException {
+    assertTrue(Files.isDirectory(root), "missing docs root: " + root);
+    try (Stream<Path> paths = Files.list(root)) {
       for (Path path : paths.filter(Files::isRegularFile).sorted().toList()) {
         scanFile(path, violations);
       }

@@ -58,7 +58,8 @@ Test-and-docs-only removal; zero production edits.
 
 New test `ResolverFlagRemovalTest` (in
 `src/test/java/com/projectlightpath/analysis/java/`): walks `src/`
-recursively plus `docs/user-guide.md` and asserts the literal rollback-flag
+recursively plus the current-behavior docs (`README.md`, `AGENTS.md`, and
+the top-level documents under `docs/`) and asserts the literal rollback-flag
 name appears nowhere. The needle is composed at runtime
 (`"flpath.java." + "resolver"`) so the guard's own source is not a
 self-match; `docs/plans` and `docs/resolutions` are deliberately NOT scanned
