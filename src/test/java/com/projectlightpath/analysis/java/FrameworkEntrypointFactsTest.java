@@ -2385,6 +2385,46 @@ final class FrameworkEntrypointFactsTest {
             + " compact receiver; facts: " + facts.frameworkFacts());
   }
 
+  /**
+   * J28g (CodeRabbit PR #189 round 1): a compact source file's textual
+   * types are MEMBERS of its implicitly declared class, not top-level
+   * types of the package — a compact {@code Holder.java} with a member
+   * {@code class String {}} must not shadow a sibling CU's classic
+   * main (javac-probed: App launches, exit 0). The mirror shape is in
+   * the same fixture: a compact {@code String.java} whose IMPLICIT
+   * class is named String does not shadow either (javac-probed: App
+   * still launches) — so compact units are skipped entirely by the
+   * same-package arm, and the classic fact must EMIT.
+   */
+  @Test
+  void j28gCompactUnitTypesDoNotShadowSiblingMain() throws IOException {
+    Path root = springRoot("jep512-compact-unit-shadow/src/main/java");
+    write(root, "Holder.java", """
+        class String {}
+        void main() {}
+        """);
+    write(root, "String.java", """
+        void main() {}
+        """);
+    write(root, "App.java", """
+        public class App {
+          public static void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().equals("App#main"))
+            .filter(item -> item.modelRule().equals("jvm-main-entrypoint"))
+            .count(),
+        "a compact unit's member String and implicit-class String are"
+            + " not top-level package types — the CLASSIC fact must emit,"
+            + " not a launch-protocol mis-attribution; facts: "
+            + facts.frameworkFacts());
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
