@@ -82,6 +82,15 @@ could turn a previously-declined match into a wrong DEFINITE. Therefore:
   `JavacAbstentionEvidence qualifierAbstention` field (normalized NONE on
   null, same pattern as `BeanCandidate.mirrorAbstention`). Three
   production construction sites + the convenience constructor.
+- **Parameter-site declines aggregate onto the enclosing point** (plan
+  review round 1, finding 1 — BLOCKER): the per-parameter decline at
+  `injectionParameters` writes `Parameter.qualifiers`, and
+  `qualifierMatches` merges `parameter.qualifiers()` into the requested
+  set, so an uncapped parameter decline would relax Spring matching
+  exactly like an uncapped member decline. `injectionParameters` returns
+  a small `(parameters, abstention)` record; both the constructor and
+  method callers attach any per-parameter decline to the point's
+  `qualifierAbstention` (member identity `owner#name(arity)`).
 - `BoundedFrameworkModel.certainty(...)`: a present
   `injection.qualifierAbstention()` forces
   `SemanticCallFacts.Certainty.UNRESOLVED` (first check, before
@@ -95,6 +104,17 @@ could turn a previously-declined match into a wrong DEFINITE. Therefore:
   `JavacAbstentionEvidence.qualifierAttributes()` — the blast-radius-safe
   visibility channel (never `scan.diagnostics()`; per AGENTS.md a
   diagnostic would downgrade the WHOLE scan).
+
+### 3.2.1 Contract amendment (plan review round 1, finding 3)
+
+`JavacAbstentionEvidence`'s javadoc currently documents the record as
+visibility-only ("the abstaining consumer keeps its textual fallback
+answer"). The GREEN commit amends that javadoc: the
+`qualifier_mirror_unattributed` family is deliberately FAIL-CLOSED (issue
+#197 — the decline is authoritative), while the existing
+`attributes()`/`callerAttributes()`/`producerTypeAttributes()` families
+stay visibility-only. The amendment is explicit so no falsified
+invariant comment ships.
 
 ### 3.3 Candidate side (bean candidates) — fail closed, safe by construction
 
@@ -155,12 +175,13 @@ answer anyway.
 ## 6. Pin disposition policy (sanctioned test edits, enumerated by the
 RED run)
 
-Existing tests that pin the decline→textual re-guess under flag-on are
-edited ONLY where the pinned behavior is the inversion this issue
-retires; each edit keeps the cell non-vacuous (the flag-off golden arm
-stays) and documents the disposition in the test comment. Parity cells
-that never exercise the decline must stay green UNTOUCHED. The RED run
-enumerates the exact set; zero edits beyond that set.
+The §10 spike (all five re-guesses fail-closed, full suite EXIT=0) means
+the EXPECTED enumerated set of existing pins exercising the
+decline→textual re-guess is **empty** — the RED run's enumeration is a
+checkable expectation of zero, not an open-ended license (plan review
+round 1, finding 4). Any failure surfaced by the RED/GREEN runs outside
+the new cells is a dispositioned deviation, documented in the commit
+message. Zero edits to existing tests are planned.
 
 ## 7. Pyramid invariant / control-objective tie
 
@@ -201,34 +222,57 @@ dispositions) → GREEN_197_01 (minimal fix) → REFACTOR_197_01 (if needed)
 → EVIDENCE_197_01 (gate receipts) → REVIEW_197_nn implementation review
 rounds to zero new addressable findings.
 
-## 10. Planning spike (measured 2026-12-08, scratch probe, not committed)
+## 10. Planning spike (measured 2026-12-08, scratch probes, not committed)
 
-Probe: all five decline re-guesses replaced with `List.of()` (fail-closed,
-no evidence plumbing), full `make adapter-test` run.
+Probe 1: all five decline re-guesses replaced with `List.of()`
+(fail-closed, no evidence plumbing), full `make adapter-test` run.
 **Result: EXIT=0, zero failures** — no existing cell in the corpus
 exercises the correlation-decline → textual re-guess path. The flip is
 behavior-preserving on the entire suite; the blast radius is exactly the
 new RED cells.
 
-Reachability of the decline (the wrong-answer risk being retired): a
-member mirror whose textual occurrence the `TEXTUAL_ANNOTATION_NAME`
-capture cannot denote. Reachable production shape: a JLS §3.3
-unicode-escape-spelled annotation name — source `@Fo\u006f("x")` (javac
-reads `@Foo("x")`, mirror simple name `Foo`; the textual capture stops at
-the backslash and reads `Fo` with non-blank arguments, so the prefix
-pairing rule rejects it and the ASCII mirror stays unconsumed → decline).
-Today the decline is erased by the textual re-guess, which answers from
-the same blind capture and emits the WRONG canonical family `Fo` — the
-exact wrong-canonical-value defect class the frozen record pins for
-textual capture ($/non-ASCII family, AN cells). Flag-off keeps the
-textual `Fo` answer (opt-out golden, non-vacuous).
+Probe 2 (plan review round 1, finding 2 — empirical reachability per the
+AGENTS.md boundary-conditions rule): JLS §3.3 unicode-escape-spelled
+annotation names. Measured per discovery layer:
+
+- **Bean class-level site: REACHABLE.** Source
+  `@Component @Fo\u006f("x") public class E { }` — the class annotation
+  block tolerates the escape spelling; javac mirrors `Foo`; the textual
+  capture reads `Fo` with non-blank arguments; the prefix pairing rule
+  rejects; the ASCII mirror stays unconsumed → decline; today's re-guess
+  emits the WRONG canonical family `[Fo]` (probe-observed).
+- **Constructor-parameter site: REACHABLE.** A BARE escape-spelled
+  annotation (no arguments — argument parentheses would truncate the
+  unparen-aware `([^)]*)` parameter slice):
+  `@Autowired public E(@Fo\u006f Plain g) { }` — the site is discovered,
+  the decline fires, and today's re-guess emits `[Fo]` on the parameter
+  (probe-observed).
+- **Field site: NOT reachable via this shape.** `INJECT_FIELD`'s
+  annotation-name class `[A-Za-z_][\w.]*` and type class both exclude
+  the backslash — the field is never discovered (probe-observed; also
+  `maskAnnotationArguments` is escape-blind). The `$`-nested alternative
+  (`@Family$k("y")`) is equally undiscoverable at field position (the
+  existing `dollarNamedWithArgumentsAtFieldSiteIsUndiscoverable` pin).
+- **Method site: NOT reachable via these shapes** (probe-observed:
+  neither the escape spelling nor `$`-with-arguments survives `methods()`
+  extraction).
+
+Consequence: the field/method call-site flips are
+correct-by-construction and protective (they close the wrong-DEFINITE
+channel should discovery ever tolerate these shapes), but only the
+constructor-parameter and bean sites are exercisable at business level —
+the RED cells target exactly those two, and the unreachability of the
+other two sites is recorded here as the measured boundary.
+
+Flag-off keeps the textual `[Fo]` answer on both reachable sites
+(opt-out golden, non-vacuous).
 
 ## 11. Confidence score
 
-**0.82** — raised from 0.78 by the planning spike: the flip is
-zero-failure on the entire adapter suite, so the only behavior changes
-are the new RED cells; the decline trigger (unicode-escape-spelled
-annotation names) is a real JLS §3.3 production shape, not a synthetic
-one. Residual risk: the exact rendering of the corrupted textual family
-and the discovery-regex tolerance of the escape spelling are to be
-confirmed empirically by the RED run.
+**0.85** — raised by the plan-review round (findings 1-5 addressed:
+parameter-site aggregation and certainty cap added, reachability
+re-anchored on probe-measured shapes, the `JavacAbstentionEvidence`
+contract amendment made explicit, the empty pin-disposition expectation
+stated). Residual risk: the corrupted parameter TYPE spelling on the
+constructor-parameter cell (the textual stripper leaves `\u006f` residue)
+may interact with type matching in ways the RED run will pin exactly.
