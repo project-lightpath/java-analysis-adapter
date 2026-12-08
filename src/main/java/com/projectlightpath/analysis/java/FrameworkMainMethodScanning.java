@@ -222,24 +222,47 @@ final class FrameworkMainMethodScanning {
           || !other.packageName().equals(file.packageName())) {
         continue;
       }
-      for (SourceMetadataScannerState.TypeInfo candidate
-          : SourceMetadataScanner.typeDeclarations(other)) {
-        if (!candidate.name().equals("String")) {
-          continue;
-        }
-        boolean enclosed = false;
-        for (SourceMetadataScannerState.TypeInfo enclosing
-            : SourceMetadataScanner.typeDeclarations(other)) {
-          if (enclosing.start() != candidate.start()
-              && enclosing.start() <= candidate.start()
-              && candidate.start() < enclosing.end()) {
-            enclosed = true;
-            break;
-          }
-        }
-        if (!enclosed) {
-          return true;
-        }
+      if (declaresTopLevelString(other)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * True when the file declares an unenclosed (top-level) type named
+   * {@code String}, of any declaration kind — the secondary-top-level
+   * and enum shapes are the point (j28e), which a first-type
+   * ({@code simpleTypeName}) filter would miss.
+   */
+  private static boolean declaresTopLevelString(
+      SourceMetadataScannerState.SourceFile file) {
+    for (SourceMetadataScannerState.TypeInfo candidate
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (candidate.name().equals("String")
+          && !isEnclosedBy(candidate, file)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * True when the candidate type declaration sits inside another
+   * declared type's body (JLS 6.5: only TOP-LEVEL types of the
+   * package's compilation units are in scope at a sibling CU's main —
+   * a String nested in another same-package type does not shadow,
+   * j28c).
+   */
+  private static boolean isEnclosedBy(
+      SourceMetadataScannerState.TypeInfo candidate,
+      SourceMetadataScannerState.SourceFile file) {
+    for (SourceMetadataScannerState.TypeInfo enclosing
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (enclosing.start() != candidate.start()
+          && enclosing.start() <= candidate.start()
+          && candidate.start() < enclosing.end()) {
+        return true;
       }
     }
     return false;
