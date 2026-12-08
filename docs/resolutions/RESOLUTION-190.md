@@ -61,6 +61,14 @@ Issue: #190. Branch: `issue-190-validator-ci`. Plan: `docs/plans/PLAN-190.md`.
    `with:` key (`persist-credentials:false` folded into a `foo: bar`
    value — valid YAML, accepted by GitHub, leaving the input unset and
    the checkout persisting its token) can no longer satisfy the anchor.
+11. **REVIEW_09** — review round 9 hardening: the pure-regex
+   checkout-with anchor replaced with a per-checkout min-indent pin —
+   a block-scalar value inside `with:` (e.g. `ssh-known-hosts: |`)
+   could host a decoy `persist-credentials: false` while the real input
+   regressed to `true`, and a hardened second checkout could redeem a
+   token-persisting first one. Every checkout step's `with:` block now
+   must carry the key at its minimum key indent (block-scalar content is
+   always strictly deeper).
 
 ## Evidence receipts (gates, 2026-12-08)
 
@@ -146,6 +154,14 @@ on conformant parsers — not exploitable on GitHub, no pin needed.
 | # | Finding | Disposition |
 |---|---------|-------------|
 | 1 | `persist-credentials` anchor satisfiable by a no-space plain-scalar continuation of another `with:` key (`foo: bar` + deeper `persist-credentials:false` — valid YAML/GitHub, input unset, token persisted) (major) | Fixed in REVIEW_08 — `[ \t]+` after the colon; probe FAILS, real and double-space shapes PASS. Fail-closed residuals dispositioned, no pin needed: `uses:` comment adjacency breaks, decoy `with:` in another step, tab/space mixes, `False` capitalization, nested map under `with:` (GitHub schema rejects non-scalar `with:` values), quoted `"false"`, `persist-credentials_extra`, CRLF (normalized by `read_text`), `run: >` folded scalars (exact-match pin), `uses: actions/checkout @v7` (GitHub grammar rejects) |
+
+## Adversarial review disposition (round 9)
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | block-scalar value inside the checkout `with:` (e.g. `ssh-known-hosts: \|`) hosts a decoy `persist-credentials: false` while the real input is `true` (major) | Fixed in REVIEW_09 — regex replaced with a per-checkout min-indent pin; block-scalar content is strictly deeper than the key level, so a decoy line cannot satisfy the key-level requirement. Probed: decoy shape FAILS, real shapes PASS |
+| 2 | a second, pinned checkout satisfies the anchor while a first checkout persists its token (minor) | Fixed in REVIEW_09 — the pin iterates over ALL checkout steps; the true-then-false sequence FAILS |
+| 3 | round-8 disposition overstated coverage (nit, docs) | Fixed here — the round-8 residual list covered nested maps but not block-scalar hosts or multi-checkout shapes; rounds 8/9 cells recorded separately |
 
 ## Owner actions (not automatable in-tree)
 

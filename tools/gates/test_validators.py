@@ -1830,21 +1830,55 @@ class ValidatorLaneWiringTest(unittest.TestCase):
         # step's key line (review round 6, finding 1: a decoy with: block
         # on an unrelated action previously satisfied the pin while the
         # checkout persisted its credentials — the non-comment analogue
-        # of round-5 finding 2). Round 7, finding 1 tightened the regex:
-        # with: must be the line immediately after the checkout uses:
-        # line, keys inside the block must be strictly deeper than the
-        # with: line (backreference-bounded), and the action name is
-        # word-boundary matched so a fork like actions/checkout-evil@v1
-        # cannot satisfy the anchor.
-        self.assertIsNotNone(
-            re.search(
-                r"^(?P<u>[ \t]*)-?[ \t]*uses:[ \t]*actions/checkout(?:@|[ \t])[^\n]*\n"
-                r"(?P<i>[ \t]*)with:[ \t]*\n"
-                r"(?:(?P=i)[ \t]+[^\n]*\n)*?"
-                r"(?P=i)[ \t]+persist-credentials:[ \t]+false[ \t]*$",
-                block, re.MULTILINE),
-            "the checkout step must set persist-credentials: false "
-            "in its with: block")
+        # of round-5 finding 2). Rounds 7-9 tightened the shape: with:
+        # must be the line immediately after the checkout uses: line, and
+        # the pinned key must sit at the with: block's MINIMUM key indent
+        # — strictly deeper lines may be block-scalar content (e.g. an
+        # ssh-known-hosts: | value can host a decoy
+        # `persist-credentials: false` line), so a pure regex anchor is
+        # not sufficient. Every checkout step in the job must satisfy the
+        # pin (a hardened second checkout does not redeem a token-persisting
+        # first one).
+        lines = block.splitlines()
+        checkout_steps: list[tuple[int, str]] = [
+            (i, line) for i, line in enumerate(lines)
+            if re.search(r"^\s*-?\s*uses:\s*actions/checkout(?:@|\s)", line)
+        ]
+        self.assertTrue(
+            checkout_steps,
+            "the validator-tests job must check out the repository")
+        for i, uses_line in checkout_steps:
+            with_line = lines[i + 1] if i + 1 < len(lines) else ""
+            self.assertRegex(
+                with_line, r"^\s*with:\s*$",
+                "the checkout step's with: block must start on the line "
+                "immediately after uses:")
+            with_indent = len(with_line) - len(with_line.lstrip())
+            # Collect the with: block: strictly deeper non-blank lines,
+            # stopping at the first non-blank line at or shallower than
+            # the with: indent.
+            body: list[str] = []
+            for nxt in lines[i + 2:]:
+                if not nxt.strip():
+                    body.append(nxt)
+                    continue
+                indent = len(nxt) - len(nxt.lstrip())
+                if indent <= with_indent:
+                    break
+                body.append(nxt)
+            key_lines = [l for l in body if l.strip()]
+            self.assertTrue(
+                key_lines, "the checkout step's with: block must not be empty")
+            key_indent = min(len(l) - len(l.lstrip()) for l in key_lines)
+            self.assertTrue(
+                any(
+                    re.fullmatch(
+                        r" " * key_indent + r"persist-credentials:[ \t]+false[ \t]*",
+                        l.rstrip("\r"))
+                    for l in key_lines
+                ),
+                "the checkout step must set persist-credentials: false "
+                "at its with: block's key level")
         # Block scalars and plain multi-line scalars hide command text from
         # the run: extraction below (a `run: |` script or a folded plain
         # scalar like `run:\n  make validator-test\n  || true` would make
