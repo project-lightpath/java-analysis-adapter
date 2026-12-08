@@ -158,11 +158,13 @@ final class FrameworkMainMethodScanning {
    * declared or inherited type named String shadows (checked BEFORE the
    * import, per CodeRabbit round 7 finding 5 — a canonical import does
    * not rescue a shadow); an explicit single-type import must then be
-   * the canonical one (any other, or an ambiguous set, declines); with
-   * no import the implicit java.lang on-demand import governs.
-   * Same-package shadowing (a same-package type named String with no
-   * import) and multi-level inheritance outside the lexical machinery's
-   * followed set are recorded residuals.
+   * the canonical one (any other, or an ambiguous set, declines) — a
+   * canonical import also beats a SAME-PACKAGE top-level String in
+   * another compilation unit (j28b); with no import, a same-package
+   * top-level String (issue #186) shadows the implicit java.lang
+   * on-demand import and declines; only then does the implicit import
+   * govern. Multi-level inheritance outside the lexical machinery's
+   * followed set is a recorded residual.
    */
   private static boolean resolvesToJavaLangString(
       SourceMetadataScanner scanner,
@@ -185,7 +187,114 @@ final class FrameworkMainMethodScanning {
     if (!imported.isEmpty()) {
       return imported.size() == 1 && imported.get(0).equals("java.lang.String");
     }
+    if (samePackageDeclaresTopLevelString(scanner, file)) {
+      return false;
+    }
     return true;
+  }
+
+  /**
+   * True when another selected compilation unit of the SAME package
+   * declares a TOP-LEVEL type named {@code String} (JLS 6.5: every
+   * top-level type of the package's CUs is in scope, and JLS 6.4.1:
+   * same-package beats the implicit java.lang on-demand import —
+   * javac-probed: the main is not launchable). Deliberately DIVERGES
+   * from the {@code resolveContractType} same-package arm's
+   * {@code simpleTypeName} filter: that is the file's FIRST top-level
+   * type, and a secondary top-level String (whose file-primary type is
+   * something else) shadows identically — the candidate scan iterates
+   * the declared TypeInfos and keeps unenclosed ones of any declaration
+   * kind (class/interface/record/enum). A String NESTED inside another
+   * same-package type is not in scope (j28c). Compact units are
+   * skipped entirely ({@link #isCompactUnit} — their textual types are
+   * members of the implicit class, and the implicit class itself does
+   * not shadow a sibling CU, CodeRabbit PR #189 round 1, both shapes
+   * javac-probed; j28g). Blank==blank package
+   * equality is load-bearing: a compact receiver and a no-package
+   * String.java share the unnamed package (j28f). The declaring file
+   * itself is excluded for clarity only — its own top-level String is
+   * already declined by {@code stringShadowedAtDeclarationSite} (j26).
+   * Called only when no single-type import named String exists: a
+   * canonical {@code import java.lang.String;} beats the same-package
+   * type (j28b), so this arm sits AFTER the import branch.
+   */
+  private static boolean samePackageDeclaresTopLevelString(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    for (SourceMetadataScannerState.SourceFile other : scanner.files()) {
+      if (other == file
+          || !other.packageName().equals(file.packageName())
+          || isCompactUnit(scanner, other)) {
+        continue;
+      }
+      if (declaresTopLevelString(other)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * True when the file was routed as a compact source file (JEP 512,
+   * the TextLayer07 routing conditions replicated exactly): its
+   * textual types are MEMBERS of the implicitly declared class, not
+   * top-level types of the package, so they never shadow a sibling
+   * CU's main (CodeRabbit PR #189 round 1, javac-probed: a compact
+   * Holder.java's member {@code class String} does not affect a
+   * sibling App.java's classic main, which launches). The mirror
+   * shape — a compact String.java whose IMPLICIT class is named
+   * String — also launches (javac-probed: the implicit class does not
+   * shadow java.lang.String for a sibling CU), so compact units are
+   * skipped entirely.
+   */
+  private static boolean isCompactUnit(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    return CompactSourceFileDetection.implicitlyDeclaredClassName(file.path())
+            != null
+        && scanner.context.javaRelease() >= 25
+        && file.packageName().isEmpty()
+        && CompactSourceFileDetection.hasUnenclosedMethodDeclaration(
+            JavaSourceText.maskStringLiterals(file.structuralSource()));
+  }
+
+  /**
+   * True when the file declares an unenclosed (top-level) type named
+   * {@code String}, of any declaration kind — the secondary-top-level
+   * and enum shapes are the point (j28e), which a first-type
+   * ({@code simpleTypeName}) filter would miss.
+   */
+  private static boolean declaresTopLevelString(
+      SourceMetadataScannerState.SourceFile file) {
+    for (SourceMetadataScannerState.TypeInfo candidate
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (candidate.name().equals("String")
+          && !isEnclosedBy(candidate, file)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * True when the candidate type declaration sits inside another
+   * declared type's body (JLS 6.5: only TOP-LEVEL types of the
+   * package's compilation units are in scope at a sibling CU's main —
+   * a String nested in another same-package type does not shadow,
+   * j28c).
+   */
+  private static boolean isEnclosedBy(
+      SourceMetadataScannerState.TypeInfo candidate,
+      SourceMetadataScannerState.SourceFile file) {
+    for (SourceMetadataScannerState.TypeInfo enclosing
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (enclosing.start() != candidate.start()
+          && enclosing.start() <= candidate.start()
+          && candidate.start() < enclosing.end()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

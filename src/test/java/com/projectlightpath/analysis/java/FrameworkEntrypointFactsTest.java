@@ -2222,6 +2222,209 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
+  /**
+   * J28 (issue #186, the residual): a same-package top-level type named
+   * {@code String} in ANOTHER compilation unit, with no single-type
+   * import, shadows {@code java.lang.String} at a classic main's
+   * parameter site (JLS 6.4.1: same-package beats the implicit
+   * java.lang on-demand import) — the main is NOT launchable
+   * (javac-probed: "Main method not found"). The fixture also carries
+   * {@code other/String.java} behind {@code import other.*;} — a LEGAL
+   * shape (JLS 6.5: the same-package type beats on-demand imports;
+   * javac-probed, it compiles) — so the cell pins that the same-package
+   * arm, not the compiler, is what declines. The all-mechanism absence
+   * needs no j20-style runtime guard: the classic decline is lexical,
+   * and the launch arm cannot emit for a {@code demo.String[]}
+   * parameter under any runtime (descriptor truth).
+   */
+  @Test
+  void j28SamePackageStringShadows() throws IOException {
+    Path root = springRoot("jep512-same-package-shadow/src/main/java");
+    write(root, "demo/String.java", """
+        package demo;
+        public class String { }
+        """);
+    write(root, "other/String.java", """
+        package other;
+        public class String { }
+        """);
+    write(root, "demo/App.java", """
+        package demo;
+        import other.*;
+        public class App {
+          public static void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertTrue(entrypoints(facts, "demo.App#main").isEmpty(),
+        "the same-package demo.String shadows java.lang.String and beats"
+            + " the other.* on-demand import; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J28b (issue #186, import-precedence interaction): an explicit
+   * canonical {@code import java.lang.String;} beats the same-package
+   * type (JLS 6.4.1 — javac-probed: the main launches, exit 0), so the
+   * classic fact must EMIT. The mirror image of j21 (where the stronger
+   * same-CU shadow beats the import): pins that the same-package arm
+   * sits AFTER the import branch, never before it.
+   */
+  @Test
+  void j28bCanonicalImportBeatsSamePackageString() throws IOException {
+    Path root = springRoot("jep512-same-package-import/src/main/java");
+    write(root, "demo/String.java", """
+        package demo;
+        public class String { }
+        """);
+    write(root, "demo/App.java", """
+        package demo;
+        import java.lang.String;
+        public class App {
+          public static void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertEquals(1, entrypoints(facts, "demo.App#main").size(),
+        "the single-type import java.lang.String beats the same-package"
+            + " demo.String; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J28c (issue #186, nesting + name complements): a String NESTED in a
+   * same-package type is not in scope at a sibling CU's main (JLS 6.5 —
+   * only top-level types of the package's CUs are; javac-probed: the
+   * main launches), and a same-package type named something else is
+   * irrelevant — the classic fact must EMIT. Kills the file-wide "any
+   * String in any same-package file" mutant.
+   */
+  @Test
+  void j28cNestedSamePackageStringDoesNotShadow() throws IOException {
+    Path root = springRoot("jep512-same-package-nested/src/main/java");
+    write(root, "demo/Holder.java", """
+        package demo;
+        public class Holder {
+          class String { }
+        }
+        """);
+    write(root, "demo/Other.java", """
+        package demo;
+        public class Other { }
+        """);
+    write(root, "demo/App.java", """
+        package demo;
+        public class App {
+          public static void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertEquals(1, entrypoints(facts, "demo.App#main").size(),
+        "Holder.String is not in scope at App.main and Other is"
+            + " irrelevant; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J28e (issue #186, review r1 findings 1+4): a SECONDARY top-level
+   * {@code enum String} in a same-package file whose first type is
+   * Holder shadows exactly like a file-primary one (JLS 6.5 — every
+   * top-level type of the package's CUs is in scope; javac-probed: the
+   * main is not launchable). Kills the simpleTypeName-pattern-copy
+   * mutant (the resolveContractType arm's first-type filter is
+   * insufficient here) and pins the enum declaration kind.
+   */
+  @Test
+  void j28eSecondaryTopLevelEnumStringShadows() throws IOException {
+    Path root = springRoot("jep512-same-package-secondary/src/main/java");
+    write(root, "demo/Holder.java", """
+        package demo;
+        public class Holder { }
+        enum String { A }
+        """);
+    write(root, "demo/App.java", """
+        package demo;
+        public class App {
+          public static void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertTrue(entrypoints(facts, "demo.App#main").isEmpty(),
+        "the secondary top-level enum String is a same-package"
+            + " demo.String; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J28f (issue #186, review r1 finding 2): a compact receiver and a
+   * no-package {@code String.java} both live in the UNNAMED package —
+   * blank==blank packageName equality — and the same-package rule
+   * applies there exactly as in the packaged case (javac-probed under
+   * 25: the compact file's main is refused). Runs at release 25 like
+   * its compact siblings (j20/j21): compact-file scanning is
+   * release-25-gated in the scanner.
+   */
+  @Test
+  void j28fUnnamedPackageStringShadowsCompactMain() throws IOException {
+    Path root = springRoot("jep512-unnamed-package-shadow/src/main/java");
+    write(root, "String.java", """
+        class String { }
+        """);
+    write(root, "App.java", """
+        public static void main(String[] args) {}
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertTrue(entrypoints(facts, "App#main").isEmpty(),
+        "the unnamed-package String shadows java.lang.String for the"
+            + " compact receiver; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J28g (CodeRabbit PR #189 round 1): a compact source file's textual
+   * types are MEMBERS of its implicitly declared class, not top-level
+   * types of the package — a compact {@code Holder.java} with a member
+   * {@code class String {}} must not shadow a sibling CU's classic
+   * main (javac-probed: App launches, exit 0). The mirror shape is in
+   * the same fixture: a compact {@code String.java} whose IMPLICIT
+   * class is named String does not shadow either (javac-probed: App
+   * still launches) — so compact units are skipped entirely by the
+   * same-package arm, and the classic fact must EMIT.
+   */
+  @Test
+  void j28gCompactUnitTypesDoNotShadowSiblingMain() throws IOException {
+    Path root = springRoot("jep512-compact-unit-shadow/src/main/java");
+    write(root, "Holder.java", """
+        class String {}
+        void main() {}
+        """);
+    write(root, "String.java", """
+        void main() {}
+        """);
+    write(root, "App.java", """
+        public class App {
+          public static void main(String[] args) {}
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().equals("App#main"))
+            .filter(item -> item.modelRule().equals("jvm-main-entrypoint"))
+            .count(),
+        "a compact unit's member String and implicit-class String are"
+            + " not top-level package types — the CLASSIC fact must emit,"
+            + " not a launch-protocol mis-attribution; facts: "
+            + facts.frameworkFacts());
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
