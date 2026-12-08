@@ -1,0 +1,86 @@
+# RESOLUTION-190-native-gates — Python gate layer replaced by native tool enforcement
+
+Issue: #190 (owner re-scope, 2026-12-08). Branch: `issue-190-native-gates`.
+Plan: `docs/plans/PLAN-190-native-gates.md`. Supersedes PR #196 (closed).
+
+## What changed
+
+Single implementation commit `NATIVE_GATES_01`:
+
+1. **pom.xml** — `jacoco-maven-plugin` 0.8.13 with a `coverage-floor`
+   `check` execution (BUNDLE LINE COVEREDRATIO >= 0.85, excluding
+   `ManualAnalysisMain` per the #75 rationale); `failIfNoTests` pinned on
+   the `java25-test` surefire execution.
+2. **Makefile** — `adapter-coverage` invokes `check@coverage-floor` after
+   the report step; `java25-e2e` and `supply-chain-scan` drop the Python
+   guard invocations; `validator-test` target removed.
+3. **Deleted** — `tools/gates/check_coverage_floor.py` (258 ln),
+   `check_surefire_lane.py` (117 ln), `check_trivyignore.py` (169 ln),
+   `test_validators.py` (1,966 ln), `config/coverage-floor.json`.
+4. **Kept** — `tools/gates/generate_license_inventory.py`: it *generates*
+   the license inventory from SBOMs (no tool-native equivalent) and feeds
+   the required `make license-inventory` drift gate. Its unit tests lived
+   in the deleted `test_validators.py`; the drift gate remains the CI
+   enforcement (verified green below).
+5. ci.yml — retired the `target/coverage-floor.json` artifact path;
+   AGENTS.md gate descriptions updated.
+
+## Evidence receipts (2026-12-08, pinned Temurin 17.0.21.1 unless noted)
+
+Mandatory gates:
+- `make adapter-coverage` — **PASS**: `jacoco:0.8.13:check (coverage-floor)`:
+  "All coverage checks have been met." Parity with the retired checker:
+  BUNDLE line ratio computed from the generated report = **86.88%**
+  (baseline 86.07%, floor 85.0) — same denominator (agent on default +
+  large-archive executions only), same exclusion.
+- `make java25-e2e` (pinned Temurin 25) — **PASS**: 13 tests, 0 failures.
+- `make adapter-test` — **PASS**: 203 tests, 0 failures.
+- `make java-lint` — **PASS** (0 new findings).
+- `make supply-chain-scan` — **PASS** (SBOMs + both Trivy scans, exit 0,
+  without the deleted triage validator).
+- `make license-inventory` — **PASS** ("THIRD-PARTY-NOTICES.md is current").
+
+Negative probes (fail-closed verification of the native guards):
+- **A — coverage floor**: floor temporarily raised to 0.99 →
+  `check@coverage-floor` **FAILED (exit 1)**: "Rule violated for bundle
+  flpath-java-analysis-adapter: lines covered ratio is 0.86, but expected
+  minimum is 0.99". Pom restored byte-identical after the probe.
+- **B — pattern matches nothing**: `mvn test -Djava25.skip=false
+  -Dtest=NoSuchTestHere` → **FAILED (exit 1)**: surefire
+  `failIfNoSpecifiedTests`: "No tests matching pattern were executed!"
+- **C — silent lane reduction** (tag renamed so the java25 execution runs
+  zero tests): `groups` temporarily set to a nonexistent tag → **FAILED
+  (exit 1)**: surefire `failIfNoTests` on the `java25-test` execution:
+  "No tests were executed!" — exactly the class of silent reduction the
+  retired `check_surefire_lane.py` existed to catch. Pom restored after.
+
+Operational note: the first `java25-e2e` run failed with 100 compilation
+errors because it was launched concurrently with `adapter-coverage` — the
+two lanes share `target/` and the coverage lane's `clean` raced the java25
+compile. Not a change defect; the serial rerun is green. CI runs lanes as
+separate runner jobs, so the race is local-only.
+
+## Policy disposition (supply-chain triage)
+
+`statement` is now a reviewed-by-convention field: Trivy 0.72 natively
+honors `expired_at` (#74 probe-verified: an entry dated 2020-01-01 did not
+suppress its CVE), and the triage file is a small reviewed diff — the
+kubernaut precedent (`.govulncheck-ignore.yaml`, tool-native reason+expiry
+enforcement, zero repo-owned validation code) shows the policy holds
+without a validator. Residual accepted by the owner: an entry without a
+statement is no longer machine-rejected.
+
+## Enforcement model
+
+Branch protection (set 2026-12-08, all 7 lanes required, strict): lane
+failure, lane deletion, and lane weakening are all merge-blocking. The
+required-check list is the wiring guard; PR review is the trust root for
+config weakening (trivially reviewable diffs).
+
+## Constraints honored
+
+- No count-based gates (owner policy 2026-12-08) — `failIfNoTests` is a
+  visibility guard: only absence is fatal, never the number.
+- java-lint Temurin 17.0.21.1 pin untouched; java25 stays a behavior lane
+  (no PMD/lint text added to it).
+- Coverage denominator unchanged from #75.
