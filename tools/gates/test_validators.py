@@ -1847,7 +1847,7 @@ class ValidatorLaneWiringTest(unittest.TestCase):
         # escaped the pin entirely, mirroring the run: guard of rounds
         # 1-3).
         self.assertIsNone(
-            re.search(r"^\s*-?\s*uses:\s*(?:$|[>|][+-]?\s*(?:#.*)?$)",
+            re.search(r"^\s*-?\s*uses:\s*(?:$|[>|][0-9+-]{0,2}\s*(?:#.*)?$)",
                       block, re.MULTILINE),
             "uses: steps must carry their value on the same line")
         lines = block.splitlines()
@@ -1855,7 +1855,7 @@ class ValidatorLaneWiringTest(unittest.TestCase):
             (i, line) for i, line in enumerate(lines)
             if re.search(
                 r"^\s*-?\s*uses:\s*['\"]?\s*actions/checkout(?:@|\s|['\"]|$)",
-                line)
+                line, re.IGNORECASE)
         ]
         self.assertTrue(
             checkout_steps,

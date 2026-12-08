@@ -80,6 +80,11 @@ Issue: #190. Branch: `issue-190-validator-ci`. Plan: `docs/plans/PLAN-190.md`.
    receives but evaded checkout detection, letting a token-persisting
    checkout hide next to a hardened one (continuation × multi-checkout,
    the `uses:` analogue of the round-3 `run:` guard).
+14. **REVIEW_12** — review round 12 hardening: the `uses:` same-line
+   guard covers block-scalar indentation indicators (`|2`, `>-2`, …),
+   and checkout detection is case-insensitive — GitHub action refs are
+   case-insensitive, so `Actions/Checkout@v7` was a working unpinned
+   checkout.
 
 ## Evidence receipts (gates, 2026-12-08)
 
@@ -184,7 +189,14 @@ on conformant parsers — not exploitable on GitHub, no pin needed.
 
 | # | Finding | Disposition |
 |---|---------|-------------|
-| 1 | off-line `uses:` value (plain continuation or block scalar) evades checkout detection, letting a token-persisting checkout hide next to a pinned one (major; continuation × multi-checkout — the `uses:` analogue of the round-3 `run:` guard) | Fixed in REVIEW_11 — `uses:` must carry its value on the same line (empty value and `\|`/`>` indicators rejected); both off-line shapes FAIL, real/quoted controls PASS, multi-checkout regression still FAILS |
+| 1 | off-line `uses:` value (plain continuation or block scalar) evades checkout detection, letting a token-persisting checkout hide next to a pinned one (major; continuation × multi-checkout — the `uses:` analogue of the round-3 `run:` guard) | Fixed in REVIEW_11 — `uses:` must carry its value on the same line; round 12 later showed the indicator class `[+-]?` missed explicit indentation indicators (`\|2`, `>-2`, …), closed in REVIEW_12 |
+
+## Adversarial review disposition (round 12)
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | block-scalar `uses:` with an explicit indentation indicator (`\|2`, `>-2`, `\-2`, `\|2-`, `\|2 # comment`) escapes the round-11 guard and checkout detection (major) | Fixed in REVIEW_12 — `[+-]?` → `[0-9+-]{0,2}`; all five indicator shapes FAIL, real shapes PASS |
+| 2 | case-variant action ref `Actions/Checkout@v7` evades case-sensitive checkout detection (minor; GitHub owner/repo names are case-insensitive — the case analogue of round-10's quoting cell) | Fixed in REVIEW_12 — detection compiled with `re.IGNORECASE`; case-variant sneaky second checkout FAILS, case-variant hardened checkout PASSES |
 
 ## Owner actions (not automatable in-tree)
 
