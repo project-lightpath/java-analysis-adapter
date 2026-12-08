@@ -72,7 +72,39 @@ and the comment states that the class-level decline keeps the TYPE
 identity while the method-level decline is re-identified on the
 producer method.
 
+## CodeRabbit PR-review round (RED_197_03 / GREEN_197_03 / REVIEW_197_04)
+
+**CR-1 (MAJOR) — hidden declined competitor could yield an unopposed
+DEFINITE.** Triage: valid (the round-2 cap read the post-filter
+`matches`; a declined competitor removed by the non-empty-request
+qualifier filter deflated `matches`, `qualifiedTypeMatches`, and
+`eligibleCandidateCount`, letting `exactCandidateSelection` grant
+DEFINITE). Fixed red-first: `activeTypeMatchDeclined` captured on the
+pre-filter active list, passed through `CertaintyRequest`; `certainty()`
+returns POSSIBLE (after the UNRESOLVED caps and `uncertainMetadata`) —
+never DEFINITE; the matched candidate's own answer is clean, only
+competitor uniqueness is unproven. Plan §12 records the design, the
+bean-name-fallback re-admission arm, the fixture constraint, and the
+accepted over-approximation residual.
+
+**CR-2 (MINOR) — plan opt-out example.** `=off` corrected to `=false`
+in PLAN-197 §3.4.
+
+**Implementation-review findings on the follow-up (REVIEW_197_04):**
+finding 1 (mandatory gates not yet receipted for GREEN_197_03) —
+satisfied by the final four-gate run recorded below (the intermediate
+coverage failure was the gate racing the in-progress finding-2 edits in
+the working tree, not a GREEN_197_03 defect); finding 2 (the POSSIBLE
+grade's limitation string was inaccurate and the cap was silent) —
+fixed: dedicated limitation arm ("A same-type candidate's qualifier set
+is unknown (javac qualifier decline); competitor uniqueness is
+unproven.") and a `javacCompetitorQualifierDeclined=true` site
+attribute; the cell pins both. Finding 3 (qualifiedTypeMatches lacks
+the active filter — eligibleCandidateCount can count inactive
+candidates) is pre-existing, untouched, recorded to avoid rediscovery.
+
 ## Implementation review round 2 (RED_197_02 / GREEN_197_02)
+
 
 **Finding 1 (MAJOR) — the candidate-side decline could fabricate a
 DEFINITE at an unqualified Quarkus injection point.** The round-1

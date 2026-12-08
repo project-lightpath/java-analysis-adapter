@@ -85,7 +85,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         int typeMatchCount,
         List<AnalysisContext.ResolvedBindingMetadata> bindingRows,
         SemanticCallFacts.Certainty certainty,
-        boolean legacyIdAllowed) {}
+        boolean legacyIdAllowed,
+        boolean competitorQualifierDeclined) {}
 
     private static List<SemanticCallFacts.Fact> injectionFacts(
         BoundedFrameworkModel model,
@@ -229,7 +230,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
             null,
             scanner,
             legacyIdAllowed,
-            "No active bounded bean candidate matches the injection type, qualifiers, profile, or binding metadata.")));
+            "No active bounded bean candidate matches the injection type, qualifiers, profile, or binding metadata.",
+            false)));
       }
       SemanticCallFacts.Certainty certainty = certainty(new CertaintyRequest(
           model,
@@ -257,7 +259,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           typeMatches.size(),
           bindingRows,
           certainty,
-          legacyIdAllowed));
+          legacyIdAllowed,
+          activeTypeMatchDeclined));
     }
 
     private static List<SourceMetadataScannerState.BeanCandidate> applyBindingSelection(
@@ -428,7 +431,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         AnalysisContext.ResolvedBindingMetadata binding = bindingForCandidate(
             candidate, candidateMetadata, bindingRows);
         String limitation = limitation(
-            certainty, conditionUnknown, profileUnknown, matches.size());
+            certainty, conditionUnknown, profileUnknown, matches.size(),
+            request.competitorQualifierDeclined());
         facts.add(model.injectionFact(new InjectionFactRequest(
             context,
             injection,
@@ -443,7 +447,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
             parameterIndex,
             scanner,
             legacyIdAllowed,
-            limitation)));
+            limitation,
+            request.competitorQualifierDeclined())));
       }
       return facts;
     }
@@ -467,7 +472,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         SemanticCallFacts.Certainty certainty,
         boolean conditionUnknown,
         boolean profileUnknown,
-        int matchCount) {
+        int matchCount,
+        boolean competitorQualifierDeclined) {
       if (certainty == SemanticCallFacts.Certainty.DEFINITE) {
         return null;
       }
@@ -476,6 +482,12 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       }
       if (certainty == SemanticCallFacts.Certainty.UNRESOLVED) {
         return "The selected framework source or binding metadata is incomplete.";
+      }
+      if (competitorQualifierDeclined) {
+        // CodeRabbit CR-1: the certainty drop is explainable, not
+        // silent — a same-type competitor's qualifier set is unknown.
+        return "A same-type candidate's qualifier set is unknown (javac "
+            + "qualifier decline); competitor uniqueness is unproven.";
       }
       return matchCount > 1
           ? "Multiple active bounded bean candidates remain after source-level filtering."
@@ -513,6 +525,11 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // Issue #197 slice 1: the qualifier decline's fail-closed evidence
       // rides the injection-point attributes under its own keys.
       siteAttributes.putAll(injection.qualifierAbstention().qualifierAttributes());
+      // CodeRabbit CR-1: the hidden-competitor cap's visibility — the
+      // certainty drop is explainable, not silent.
+      if (request.competitorQualifierDeclined()) {
+        siteAttributes.put("javacCompetitorQualifierDeclined", "true");
+      }
       evidence.add(new SemanticCallFacts.Evidence(
           model.framework == AnalysisContext.Framework.QUARKUS ? "injection_point" : "constructor_injection",
           injection.file().displayPath(),
@@ -796,7 +813,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       Integer parameterIndex,
       SourceMetadataScanner scanner,
       boolean legacyIdAllowed,
-      String limitation) {}
+      String limitation,
+      boolean competitorQualifierDeclined) {}
 
   /** Enriches the provider graph with framework-owned facts without replacing it. */
   @Override

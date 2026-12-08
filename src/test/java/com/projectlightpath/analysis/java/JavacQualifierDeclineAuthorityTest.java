@@ -394,6 +394,14 @@ class JavacQualifierDeclineAuthorityTest {
     assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
         "a competitor rejected after its qualifiers became unknown must "
             + "still prevent a DEFINITE result: " + fact);
+    // The certainty drop is explainable, not silent: the site evidence
+    // carries the hidden-competitor flag and the limitation names the
+    // unknown qualifier set (implementation review round, finding 2).
+    assertEquals("true",
+        attribute(fact, "javacCompetitorQualifierDeclined"),
+        fact.evidence().toString());
+    assertTrue(fact.limitation().contains("qualifier set is unknown"),
+        fact.limitation());
   }
 
   // ------------------------------------------------------------------
