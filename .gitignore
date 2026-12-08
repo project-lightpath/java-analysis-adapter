@@ -14,6 +14,10 @@ spike/java21-quarkus/.project
 spike/java21-quarkus/.settings/
 spike/scripts/__pycache__/
 
+# Python bytecode (compiled gate scripts churn on every validator run)
+*.pyc
+__pycache__/
+
 # Local files
 .DS_Store
 analysis/java-callgraph-adjudication/fixture/out/
