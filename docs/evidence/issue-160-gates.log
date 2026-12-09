@@ -34,7 +34,9 @@ Post-merge gates (main advanced to 8a06f913 — #190 native-gates,
 this branch at 04611ec6 on 2026-12-09; `make validator-test` ceased
 to exist with #190):
   make adapter-test — BUILD SUCCESS, zero failures at the merge head
-    and again at the final doc-only head
+    04611ec6 (the final head 4c50d4ae is content-identical for
+    execution purposes — the post-merge delta is doc-only, and the
+    83ed489b reconciliation commit changed no branch-owned file)
   make java-lint — "java lint gate: PASS (no findings outside the
     reviewed baseline)"
   make adapter-coverage — native JaCoCo check@coverage-floor (the

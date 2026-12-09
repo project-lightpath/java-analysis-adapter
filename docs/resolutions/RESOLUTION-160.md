@@ -132,8 +132,9 @@ ruling** (or an explicit let-the-default-stand).
   (thread 4852238916): the Quartz-ceiling statements originally said
   "a JobDetail without an observed Trigger never fires" — an
   over-claim in the false-negative direction (an unobserved Trigger
-  is absence of evidence, not evidence of absence). Fixed red-first
-  in wording at d029f730 in the three primary places (the §2 matrix
+  is absence of evidence, not evidence of absence). Fixed at d029f730
+  (a doc-only wording change — no red state exists for prose) in the
+  three primary places (the §2 matrix
   row here, the seam javadoc row, this record's E2 paragraph); an
   engram triage then found the pre-fix phrasing surviving in
   PLAN-160 §2's "Why even E2" mirror, aligned in the follow-up commit
