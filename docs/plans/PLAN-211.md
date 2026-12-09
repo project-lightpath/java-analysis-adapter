@@ -741,6 +741,99 @@ GREEN_211_03):
   descriptor fallback on correlation declines (the recorded
   follow-up candidate is the certainty cap)".
 
+### Round 2 (7 new minor findings, all in the §3.3 advisory surface)
+
+Reviewer follow-up at 0e80ea94 — consolidated here, verified against
+the code, fixed red-first (RED_211_04 / GREEN_211_04):
+
+- **7O5T** the recovery path lacked the index-side exact-name-first
+  precedence: a secondary top-level type literally named
+  `Tool$Config` resolved false (the `$`-split sent the query to the
+  nested ladder, which discarded the TOP_LEVEL exact hit) — fixed
+  with an exact TOP_LEVEL hit check on the raw query before the
+  split shape applies.
+- **7O6D** `joinedSites` joined against the CACHED index's build-time
+  walk, so a file deleted between two lookups on the same context
+  still reported as a site — fixed by joining each hit's file against
+  the CURRENT lookup's walk (`filesByIdentity`), stable trees
+  unaffected.
+- **7O56** `memberChainHits` matched the hit's BINARY name alone, so
+  a single member literally named `B$C` confirmed the DOTTED chain
+  query `demo.Outer.B.C` (a regression of the pre-flip textual
+  verdict, which refutes: the segment chain is [B, C], not the one
+  member `B$C`) — fixed by matching the requested SEGMENTS against
+  the hit's CANONICAL declaration chain (`canonicalName` equals
+  topLevel + '.' + the dot-joined requested segments), which
+  preserves the literal member under its own spellings and never
+  collides.
+- **7O5i** a textual-hit answer dropped index-visible DUPLICATE
+  enclosing sites (a test-root secondary `Outer` that verified the
+  chain) — fixed by merging the keyed walk sites with the index's
+  enclosing hits, deduplicated by walked-file identity (agreement
+  fixtures: merged == walk sites, byte-identity preserved).
+- **7O5z** the first-`$` split mis-derived the top-level owner for
+  `$`-named top-level types (secondary `A$B` with member `C`:
+  derivedTop `demo.A` does not exist) — fixed by deriving the owner
+  from the hit's binary name through the index's own TOP_LEVEL
+  declarations: the `$`-prefixes of the binary name, filtered to
+  TOP_LEVEL hits, longest first — `demo.A$B` wins over the
+  non-existent `demo.A`, and a nested `A.B`'s owner resolves because
+  `demo.A$B` is MEMBER-kind, not TOP_LEVEL.
+- **7O5t** mixed spellings of multi-level chains
+  (`demo.Secondary.Middle$Leaf`) recovered nothing (no candidate
+  normalization on the re-derivation path) — fixed with the
+  binary-normalized candidate spelling (keep the first `.`, replace
+  every later `.` with `$`), which is the index's binary key for
+  every mixed separator sequence.
+- **7O5c** a group-capped / duplicate-poisoned advisory index
+  REFUTED chains the textual walk can verify (the coverage
+  degradations `advisory_group_cap` / `duplicate_binary_name` /
+  `advisory_group_failed` leave members unrecorded) — fixed per the
+  per-answer-fallback discipline: when the index carries a coverage
+  degradation, a nested MISS does not refute the textual verdict
+  (positive member hits still confirm); complete indexes keep
+  refuting.
+
+## 14. Owner round (PR #220 handoff, the twin PR #222 closed in favor of this branch)
+
+Two steering directives (the owner's comment, 2026-12-09), both
+landed red-first (RED_211_05 / GREEN_211_05):
+
+- **D14-1 — shared-seam positional identity.** The round-1
+  declaration-identity window closed only the classic-gate arm; the
+  group-scoped correlation itself
+  (`JavacMemberCorrelation.correlatedMethod` — owner + name + kind +
+  arity, unique → correlated) has no positional identity check, and
+  EVERY consumer (proxy descriptors, producer types, injection
+  shapes, the bijection's selection) shares the exposure. The clean
+  close: the window check moves INTO the correlation — every outcome
+  carrying a member is validated against the launch-arm
+  `withinDeclarationWindow` discipline
+  (`JavacLaunchProtocol.java:163-171`, offset window [candidate
+  start, match end)); a mismatch abstains with the new
+  `declaration_window_mismatch` evidence code (the #62
+  blast-radius-safe channel, never `scan.diagnostics()`), and every
+  consumer's existing decline path (the textual ladders) takes over.
+  The authority-local window from the round-1 fix comes OUT (single
+  authority, no duplicated evidence); the classic gate's LADDER
+  fallback is unchanged by construction. RED cell: the
+  unicode-escape fixture through `correlatedMethod` directly
+  (a correlated member today → the abstention after).
+- **D14-2 — the R1 certainty cap (BLOCKING, the #202 cap pattern).**
+  PLAN-211 §5-R1's wrong-row defect class is constructible (S3: a
+  wrong TEXTUAL rendering of method M equals the TRUE descriptor of a
+  same-name sibling N; rows are user-supplied JSON, not javac truth),
+  and an exact-selection rule on that match grants an unfounded
+  DEFINITE. The targeted cure (the empty-the-ladder S1 measurement is
+  the documented NON-fix — 12 pins broken): when the selected
+  candidate's producer-signature row match rested on a descriptor the
+  correlation DECLINED (`producerDescriptor(...).abstention()`
+  present — the textual ladder's output), the exact rules cap at
+  UNRESOLVED. Flag-off unchanged (no abstentions exist; the goldens
+  keep their DEFINITE — the #66 opt-out discipline). RED cell: the
+  doubly-inherited-shadow producer overload shape with a matching
+  user-supplied row; blast radius measured at the full-suite run.
+
 ## 12. Confidence score**0.82** (re-scored at REVIEW_211_plan_05, the §11 integration round,
 from 0.78 — S2 re-run zero-failure on aa0210b3, audit rows re-derived
 against the real diff, deletion set measured; the original round-2
