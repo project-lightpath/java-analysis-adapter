@@ -8,10 +8,19 @@ updates:
       maven-dependencies:
         patterns:
           - "*"
-  # The java-lint gate tool is a separate Maven project (the root pom has no
-  # <modules>); without its own entry its jackson/plexus pins get no ratchet.
+  # The gate tools are separate Maven projects (the root pom has no
+  # <modules>); without their own entries their jackson/plexus pins get
+  # no ratchet.
   - package-ecosystem: maven
     directory: /tools/java-lint-maven-plugin
+    schedule:
+      interval: weekly
+    groups:
+      maven-dependencies:
+        patterns:
+          - "*"
+  - package-ecosystem: maven
+    directory: /tools/license-inventory
     schedule:
       interval: weekly
     groups:

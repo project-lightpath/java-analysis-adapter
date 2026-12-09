@@ -122,11 +122,13 @@ green in isolation do not prove their composition.
   `adapter-coverage` job is a merge-blocking required check. The former
   Python gate scripts were REMOVED at the owner's direction (#190,
   2026-12-08): hand-rolled enforcement was replaced by the tools' native
-  features; `tools/gates/` now holds the license-inventory generator,
-  the awk triage-guard program (`trivyignore_guard.awk`, invoked by
-  `make supply-chain-scan`), and its bash matrix runner
-  (`test_trivyignore_guard.sh`, `make trivyignore-guard-test`) — a test
-  harness, not a validator replacement.
+  features; `tools/gates/` now holds the awk triage-guard program
+  (`trivyignore_guard.awk`, invoked by `make supply-chain-scan`) and its
+  bash matrix runner (`test_trivyignore_guard.sh`,
+  `make trivyignore-guard-test`) — a test harness, not a validator
+  replacement. The license inventory (the one tool with no native
+  equivalent) moved to the `tools/license-inventory` Java module in
+  #203.
 - `make supply-chain-scan` (#74) is the supply-chain lane: it generates
   CycloneDX SBOMs for BOTH poms and runs Trivy against the
   with-tests SBOMs, failing on MEDIUM/HIGH/CRITICAL. The scan definition
@@ -140,15 +142,16 @@ green in isolation do not prove their composition.
   enforcement) shows the policy holds with zero repo-owned validation
   code, and the triage file is a small reviewed diff.
 
-- `make license-inventory` (#86) is the license attribution drift gate: it
-  regenerates `THIRD-PARTY-NOTICES.md` in memory from the CycloneDX SBOMs
-  and fails if the committed file has drifted; `make license-inventory-write`
-  updates it deliberately. The generator is
-  `tools/gates/generate_license_inventory.py` — the one Python tool kept
-  after the #190 native-gates removal: it GENERATES the inventory from
-  SBOMs (no tool-native equivalent); it is not a hand-rolled validator.
-  Its former unit tests (in the deleted `test_validators.py`) went with
-  the #190 removal; the drift gate itself remains the CI enforcement.
+- `make license-inventory` (#86, ported to Java in #203 — single-language
+  policy, completing the #190 native-gates direction) is the license
+  attribution drift gate: it regenerates `THIRD-PARTY-NOTICES.md` in
+  memory from the CycloneDX SBOMs and fails if the committed file has
+  drifted; `make license-inventory-write` updates it deliberately. The
+  generator is the `tools/license-inventory` Maven module
+  (`LicenseInventoryGate`, invoked as a shaded jar under the pinned
+  JDK); its behavior cells and wiring regressions live in the module's
+  JUnit suite. `make license-inventory-test` runs that suite in its own
+  lane.
 
   `make adapter-test` is the only JUnit gate target (adapter-coverage runs the
   same suite for measurement, not as an extra gate): JUnit schedules the test methods

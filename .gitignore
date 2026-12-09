@@ -1,6 +1,7 @@
 # Java/Maven build output
 /target/
 tools/java-lint-maven-plugin/target/
+tools/license-inventory/target/
 
 # FLPATH-5000 disposable analysis output
 spike/runs/

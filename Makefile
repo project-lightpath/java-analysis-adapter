@@ -220,9 +220,17 @@ license-inventory-boms:
 	"$${MAVEN_BIN}" -B -ntp org.cyclonedx:cyclonedx-maven-plugin:$(CYCLONEDX_VERSION):makeAggregateBom -f tools/java-lint-maven-plugin/pom.xml -DskipTests -DincludeProvidedScope=false -DincludeSystemScope=false
 
 license-inventory: license-inventory-boms
-	python3 tools/gates/generate_license_inventory.py target/bom.json tools/java-lint-maven-plugin/target/bom.json \
+	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
+	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
+	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
+	"$${MAVEN_BIN}" -B -ntp -f tools/license-inventory/pom.xml -DskipTests package && \
+	"$$JDK_HOME/bin/java" -jar tools/license-inventory/target/license-inventory-gate.jar target/bom.json tools/java-lint-maven-plugin/target/bom.json \
 	  --annotations config/license-annotations.json --check THIRD-PARTY-NOTICES.md
 
 license-inventory-write: license-inventory-boms
-	python3 tools/gates/generate_license_inventory.py target/bom.json tools/java-lint-maven-plugin/target/bom.json \
+	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
+	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
+	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
+	"$${MAVEN_BIN}" -B -ntp -f tools/license-inventory/pom.xml -DskipTests package && \
+	"$$JDK_HOME/bin/java" -jar tools/license-inventory/target/license-inventory-gate.jar target/bom.json tools/java-lint-maven-plugin/target/bom.json \
 	  --annotations config/license-annotations.json --write THIRD-PARTY-NOTICES.md
