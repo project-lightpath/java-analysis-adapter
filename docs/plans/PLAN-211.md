@@ -65,7 +65,7 @@ authority today, and this slice's disposition:
 | A3 | Launch-main shape (JEP 512) | javac (`JavacLaunchProtocol`), silent decline | unchanged |
 | A4 | Proxy/producer JVM + comma-canonical descriptors | correlated member first; textual ladder on correlation decline (pinned) | **documented residual R1** (§5) |
 | A5 | Producer bean type | correlated canonical return first; textual `resolveReferenceType` on decline | **documented residual R1** |
-| A6 | Producer-signature / proxy-metadata descriptor matching | descriptor match on A4 values | **documented residual R1** (harm direction derived: misses, never wrong matches) |
+| A6 | Producer-signature / proxy-metadata descriptor matching | descriptor match on A4 values | **documented residual R1** (§5; wrong-row attribution is the constructible harm — §5-R1's corrected defect class, round 1 finding 3) |
 | A7 | Reflection parameter-type match | shape-PRIMARY ladder with textual vacuum-fill (slice 4, PLAN-210 §3.1/§3.2 — re-derived §11) | slice-4 surface — landed, no conflict (boundary PASS, §11) |
 | A8 | Advisory type-name / nested-chain answers | textual walk keys (`AdvisoryTypeLookup.resolve` over `SourceFile.typeName()`, `JvmDeclarationChains.declaresDirectChain`) | **FLIP (§3.3)**: javac-first lookup/verification via `AdvisoryJavacIndex` when healthy |
 | A9 | Advisory member shapes | javac (`AdvisoryJavacMemberLookup`, test-only today) | unchanged; gains a production consumer only if §3.3 wiring needs it |

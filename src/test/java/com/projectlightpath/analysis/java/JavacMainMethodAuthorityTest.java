@@ -202,7 +202,8 @@ class JavacMainMethodAuthorityTest {
             "member_absent", "demo.NoMain#main(1)", List.of()));
     assertEquals(
         JavacMainMethodAuthority.Decision.DECLINE,
-        JavacMainMethodAuthority.decide(scanner, file, "demo.NoMain", memberAbsent),
+        JavacMainMethodAuthority.decide(scanner, file, "demo.NoMain",
+            memberAbsent, firstMethod(scanner, file)),
         "owner resolved in the candidate's own file + no index member "
             + "named main: the textual candidate is a false attribution "
             + "and declines");
@@ -236,7 +237,8 @@ class JavacMainMethodAuthorityTest {
             "member_absent", "demo.X#main(2)", List.of()));
     assertEquals(
         JavacMainMethodAuthority.Decision.LADDER,
-        JavacMainMethodAuthority.decide(scanner, file, "demo.X", mismatchedGroup),
+        JavacMainMethodAuthority.decide(scanner, file, "demo.X",
+            mismatchedGroup, firstMethod(scanner, file)),
         "a same-named member outside the correlation group keeps the "
             + "textual ladder (the name-level condition)");
   }
@@ -577,6 +579,13 @@ class JavacMainMethodAuthorityTest {
 
   private static String ownerOf(String callee) {
     return callee.substring(0, callee.lastIndexOf('#'));
+  }
+
+  /** The fixture file's first textual method (the seam's window input). */
+  private static SourceMetadataScannerState.MethodInfo firstMethod(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    return SourceMetadataScanner.methods(file).get(0);
   }
 
   private SemanticCallFacts.Fact classicMain(

@@ -80,40 +80,71 @@ public final class AdvisoryTypeLookup {
         walk.walked().get(shape.topLevel());
     List<AdvisoryDeclaredRootWalk.WalkedFile> sites =
         declarations == null ? List.of() : declarations;
-    // Issue #211 (PLAN-211 §3.3): the advisory index answers the NAME
-    // questions when it is healthy; the walk stays the sole source of
-    // SITE truth. The index positively resolving the query's top-level
-    // type makes its verdict authoritative — the whole spelling hit
-    // CONFIRMS the nested chain (clearing a textual unverified flag),
-    // a top-level hit with a whole-spelling miss REFUTES it; a
-    // top-level MISS keeps the textual verdict entirely (the
-    // per-answer fallback: partially-degraded indexes degrade to
-    // today's behavior, never to extra abstention). A textual-key MISS
-    // with an index hit becomes a resolved answer (the recovery) with
-    // sites joined through the index's walked-file identity; an index
-    // hit with no walk site contributes no site (a javac name answer
-    // never fabricates a site), and an answer whose every hit fails
-    // the join falls back to the textual verdict.
+    // Issue #211 (PLAN-211 §3.3 + §13, the CodeRabbit round): the
+    // index answers the NAME questions when it is healthy, DERIVED
+    // FROM THE HIT'S STRUCTURE — never from the query's spelling.
+    // The whole-spelling verdict requires a MEMBER-nested hit whose
+    // binary-name chain equals the query's normalized segments
+    // (nesting ownership: a top-level type literally named Outer$Inner
+    // is not Outer's member); the whole-spelling lookup tries the raw
+    // AND the normalized spelling; the answer's sites come from the
+    // ENCLOSING top-level hits (walk sites when the textual key hit —
+    // byte-identity for agreement fixtures; every duplicate retained
+    // on the recovery), with the chain verdict computed independently;
+    // a top-level MISS keeps the textual verdict entirely (the
+    // per-answer fallback); an index hit with no walk site contributes
+    // no site (a name answer never fabricates a site).
     Optional<AdvisoryJavacIndex> index = advisoryIndex();
     if (index.isPresent()) {
-      List<JavacSourceSymbolIndex.TypeInfo> topHits =
-          index.orElseThrow().resolve(shape.topLevel());
-      if (!topHits.isEmpty()) {
-        boolean wholeSpellingHit =
-            !index.orElseThrow().resolve(query).isEmpty();
-        boolean nestedUnverified = shape.nested() != null
-            && !wholeSpellingHit;
+      AdvisoryJavacIndex idx = index.orElseThrow();
+      List<JavacSourceSymbolIndex.TypeInfo> enclosing =
+          topLevelHits(idx, shape.topLevel());
+      if (enclosing.isEmpty()) {
+        // The query's top-level spelling resolves no TOP-LEVEL index
+        // type: either the index genuinely misses the top level, or
+        // the spelling-derived shape went nowhere reachable (a dotted
+        // nested query whose progressive cut had no textual key to
+        // stop at — the A10 envelope). A MEMBER whole-spelling hit
+        // re-derives the decomposition from the hit's own binary name
+        // (top-level = the prefix before the first $, nested remainder
+        // $-normalized), so both query spellings produce the same
+        // answer; otherwise the textual verdict stands.
+        List<JavacSourceSymbolIndex.TypeInfo> memberHit =
+            idx.resolve(query).stream()
+                .filter(type -> "MEMBER".equals(type.nestingKind()))
+                .toList();
+        if (!memberHit.isEmpty() && sites.isEmpty()) {
+          JavacSourceSymbolIndex.TypeInfo hit = memberHit.get(0);
+          int split = hit.binaryName().indexOf('$');
+          String derivedTop = split < 0
+              ? hit.binaryName() : hit.binaryName().substring(0, split);
+          String derivedNested = split < 0
+              ? null : hit.binaryName().substring(split + 1);
+          List<JavacSourceSymbolIndex.TypeInfo> derivedEnclosing =
+              topLevelHits(idx, derivedTop);
+          List<AdvisoryDeclaredRootWalk.WalkedFile> derivedSites =
+              joinedSites(idx, derivedEnclosing);
+          if (!derivedSites.isEmpty()) {
+            return Optional.of(new AdvisoryTypeAnswer(
+                query, derivedTop, derivedNested, false,
+                orderedSites(derivedSites)));
+          }
+        }
+      }
+      if (!enclosing.isEmpty()) {
+        boolean chainConfirmed = shape.nested() == null
+            || !memberChainHits(idx, shape, wholeSpellings(shape, query))
+                .isEmpty();
         if (!sites.isEmpty()) {
           return Optional.of(new AdvisoryTypeAnswer(
-              query, shape.topLevel(), shape.nested(), nestedUnverified,
+              query, shape.topLevel(), shape.nested(), !chainConfirmed,
               orderedSites(sites)));
         }
-        List<AdvisoryDeclaredRootWalk.WalkedFile> joined = joinedSites(
-            index.orElseThrow(),
-            wholeSpellingHit ? index.orElseThrow().resolve(query) : topHits);
+        List<AdvisoryDeclaredRootWalk.WalkedFile> joined =
+            joinedSites(idx, enclosing);
         if (!joined.isEmpty()) {
           return Optional.of(new AdvisoryTypeAnswer(
-              query, shape.topLevel(), shape.nested(), nestedUnverified,
+              query, shape.topLevel(), shape.nested(), !chainConfirmed,
               orderedSites(joined)));
         }
       }
@@ -127,6 +158,58 @@ public final class AdvisoryTypeLookup {
     return Optional.of(new AdvisoryTypeAnswer(
         query, shape.topLevel(), shape.nested(), nestedUnverified,
         orderedSites(sites)));
+  }
+
+  /**
+   * The whole spellings one query resolves under: the raw spelling,
+   * plus the ${@code QueryShape}-normalized {@code topLevel$nested}
+   * spelling when a nested remainder exists (the mixed
+   * {@code demo.A$B.C} shape normalizes to {@code demo.A$B$C}).
+   */
+  private static List<String> wholeSpellings(QueryShape shape, String query) {
+    if (shape.nested() == null
+        || query.equals(shape.topLevel() + "$" + shape.nested())) {
+      return List.of(query);
+    }
+    return List.of(query, shape.topLevel() + "$" + shape.nested());
+  }
+
+  /**
+   * The index's TOP-LEVEL hits for one name spelling: the enclosing
+   * declarations for the sites — a MEMBER-nested hit (a nested type's
+   * canonical spelling is dotted, so a mis-cut query can resolve only
+   * the nested type) is not an enclosing declaration.
+   */
+  private static List<JavacSourceSymbolIndex.TypeInfo> topLevelHits(
+      AdvisoryJavacIndex index, String name) {
+    return index.resolve(name).stream()
+        .filter(type -> "TOP_LEVEL".equals(type.nestingKind()))
+        .toList();
+  }
+
+  /**
+   * The whole-spelling hits that prove the queried nested chain: hits
+   * whose INDEX-DECLARED nesting is MEMBER and whose binary-name chain
+   * equals the query's normalized segments — ownership proven by the
+   * index's own nesting, never by the spelling (a top-level type
+   * literally named {@code Outer$Inner} does not confirm Outer's
+   * chain). Empty when the query claims no nested remainder — the
+   * caller treats that as the trivial confirm.
+   */
+  private static List<JavacSourceSymbolIndex.TypeInfo> memberChainHits(
+      AdvisoryJavacIndex index, QueryShape shape, List<String> spellings) {
+    if (shape.nested() == null) {
+      return List.of();
+    }
+    List<JavacSourceSymbolIndex.TypeInfo> answers = spellings.stream()
+        .map(spelling -> index.resolve(spelling))
+        .flatMap(List::stream)
+        .filter(type -> "MEMBER".equals(type.nestingKind()))
+        .toList();
+    return answers.stream()
+        .filter(type -> type.binaryName()
+            .equals(shape.topLevel() + "$" + shape.nested()))
+        .toList();
   }
 
   /**

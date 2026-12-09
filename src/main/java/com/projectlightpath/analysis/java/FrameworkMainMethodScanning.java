@@ -68,7 +68,7 @@ final class FrameworkMainMethodScanning {
     JavacCorrelation correlation = JavacMemberCorrelation.of(scanner)
         .correlatedMethod(file, ownerType, method);
     switch (JavacMainMethodAuthority.decide(
-        scanner, file, ownerType, correlation)) {
+        scanner, file, ownerType, correlation, method)) {
       case CLASSIC -> result.add(classicMain(file, method, declaringType,
           usesQuarkusRunner(scanner, file, method)));
       case LAUNCH_ONLY -> addLaunchProtocol(scanner, file, method, declaringType, result);

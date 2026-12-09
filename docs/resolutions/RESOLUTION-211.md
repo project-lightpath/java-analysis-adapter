@@ -169,5 +169,8 @@ recorded here):
   the production-path re-measurement the AC asks for; TS6/TS7/TS9 map
   to R1's documented display-spelling class; TS7/TS8's lost-shape
   cells map to the bijection's fail-closed-to-textual (pinned); AN5
-  was the values/matching side (slices 3-4). No wrong-DEFINITE or
-  wrong-canonical-value answers remain in production paths.
+  was the values/matching side (slices 3-4). No wrong-canonical-value
+  answers remain in production paths; wrong-DEFINITE answers remain
+  constructible through R1's documented descriptor fallback on
+  correlation declines (§5-R1's wrong-row defect class — the recorded
+  follow-up candidate is the exact-selection certainty cap).
