@@ -35,20 +35,33 @@ non-conflict declines (flag-off, plain spellings, D3) are untouched
 because the conflict precondition never fires there.
 
 **Mirror-answer semantics (the §5-R3 recovery):** when the conflict
-mirror can PROVABLY yield the answer — unique, covering, render usable
-(and, for literal path values, literals present) — the seam returns the
+mirror can PROVABLY yield the answer — unique, covering,
+**value-bearing**, render usable (and, for Quarkus literal path
+values, literals present) — the seam returns the
 mirror's rendered answer through exactly the code path a clean
 (count-parity-satisfying) site uses. The trust argument is symmetry: a
 mirror-answered conflict site passes the same uniqueness check, the
 same render, and the same usability guard as a plain mirror site; the
-conflict disqualified the TEXTUAL set, which is not consulted. The
-consumer treats it as a normal mirror answer: no `values_*` abstention,
-no values-side certainty cap. The fail-close of slice 2 (empty +
+conflict disqualified the TEXTUAL set, which is not consulted.
+**Value-bearing is part of provability on EVERY conflict arm (plan
+review round 2, finding 1):** an empty render is vacuously usable
+(`renderIsUsable("")` is true), so render usability alone cannot
+detect the value-less mirror (an unresolved annotation type — javac
+dropped the element values); without the value-bearing requirement
+the presence-gate arm (and the count-parity arm over a BLANK textual
+set, where `mirrorCovers` is vacuous) would mirror-answer
+`@CanonicalName` with silently dropped values, where the clean
+equivalent declines through D3. Cost, accepted: an escape-spelled
+BARE marker annotation (legitimately no arguments, resolved type) has
+an empty values map and now fail-closes with evidence instead of
+answering `@Name` — the safe direction. The consumer treats a provable
+answer as a normal mirror answer: no `values_*` abstention, no
+values-side certainty cap. The fail-close of slice 2 (empty +
 `profile_mirror_unattributed`/`condition_mirror_unattributed` evidence +
 UNRESOLVED caps on both lanes) remains for the UNPROVABLE conflict:
-mirror present, covering, but the render is unusable (the #48/#85-1
-decoded-quote guard) or the value cannot be extracted — javac asserted
-a value we cannot read, so the site abstains.
+mirror present, covering, but value-less, or the render is unusable
+(the #48/#85-1 decoded-quote guard), or the value cannot be extracted
+— javac asserted a value we cannot read, so the site abstains.
 
 **Condition-set controller (the CR-1 preservation, §9 spike 1 finding):**
 a mirror-ANSWERED conflict must still count as "conflict present" for
@@ -74,11 +87,16 @@ its provability:
 ### 3.1 Seam: `JavacFrameworkAnnotationValues`
 
 - `arguments(...)`: on the count-parity conflict arm (unique covering
-  mirror present), attempt the render; usable → return the mirror's
-  arguments as a normal answer (`mirrorUnattributed` false); unusable →
-  the conflict outcome (fail-close flag) exactly as today.
+  mirror present), attempt the answer; value-bearing mirror + usable
+  render → return the mirror's arguments as a normal answer
+  (`mirrorUnattributed` false); otherwise (value-less mirror — the
+  vacuous-`mirrorCovers` shapes included — or unusable render) → the
+  conflict outcome (fail-close flag) exactly as today.
 - `conditionName(...)`: same treatment on BOTH conflict arms (the
-  presence-gate arm and the count-parity arm); a provable conflict
+  presence-gate arm and the count-parity arm), with the same
+  value-bearing provability requirement (round 2, finding 1 — the
+  presence-gate arm's `mirrorCovers` is vacuous, so value-bearing is
+  the only D3 guard there); a provable conflict
   returns the mirror-rendered evidence string marked CONFLICT-ANSWERED
   (a new `ConditionName` state distinct from clean, so the §2 controller
   can apply the CR-1 dominance); an unprovable conflict returns the
@@ -87,8 +105,19 @@ its provability:
   (conflict presence dominates ordinary declines; provable-only
   conflict sets answer).
 - `pathValues(...)`: on the count-parity conflict arm, attempt
-  render + literals; both usable → answer; otherwise decline (the
-  caller's textual re-guess continues, now MARKED per §3.2).
+  value-bearing check + render + literals; all pass → answer;
+  otherwise decline (the caller's textual re-guess continues, now
+  MARKED per §3.2 — for the QUARKUS kind, literals-absent is
+  UNPROVABLE: javac asserted a path value we cannot read as literals,
+  so the conflict outcome carries the flag). For the SPRING
+  `mappingPaths` kind the taxonomy differs (round 2, finding 2): a
+  non-literal explicit value (`${base}`) is a PROVABLE F8 empty answer
+  (the mirror asserts the attribute exists with no literals —
+  `Optional.of(List.of())`), dropping per §5-R1a with NO evidence,
+  exactly as the clean site and exactly as the textual F8 guard
+  (`SourceMetadataScannerTextLayer18` empties the union on the same
+  shape); only render-unusable and value-less mirrors are unprovable
+  there.
 - New outcome exposure for the route callers (§3.2):
   `argumentsOutcome(...)` (package-private; the existing private
   `arguments` outcome), `pathValuesOutcome(...)` returning
@@ -135,6 +164,19 @@ The visibility channel (the issue's precondition):
 - Code: `route_values_mirror_unattributed`; member identity:
   class-block conflicts keep the TYPE identity, method-block conflicts
   are `owner#method(arity)` (the producerQualifiers spelling).
+  **Merge policy (plan review round 2, finding 3):** one route can
+  accumulate unprovable conflicts from several kinds and blocks at
+  once (class paths, class http-methods, method paths, method
+  http-methods, consumes/produces, headers, params — each with
+  class-block and method-block arms). The single `valuesAbstention`
+  field keeps the FIRST-present evidence in a fixed evaluation order —
+  class-block before method-block, paths before http-methods before
+  media before headers before params, within a block in call order —
+  and the drop of subsequent evidence is documented (the
+  `producerQualifiers` first-present precedent; the code and the
+  per-block identity carry the discrimination a consumer needs, and
+  per-kind fields would grow `Route` by seven components for a
+  visibility-only channel).
 - `FrameworkRouteScanning`: class-level questions (`classPaths`,
   `classHttpMethods`) compute their outcome once in `routesForFile`;
   method-level questions (`methodPaths`, `methodHttpMethods`,
@@ -242,43 +284,65 @@ dedicated pin anywhere but is covered transitively by the escape cells
 ## 5. Documented residuals (defect class + disposition)
 
 - **R1a — provable mirror-answers with EMPTY values flow into the
-  pre-existing route-drop semantics (plan review round 1, finding 1).**
+  pre-existing route-drop semantics (plan review round 1, finding 1;
+  trigger family corrected by round 2, finding 2).**
   When the mirror's true answer is an EMPTY list, three pre-existing
   arms drop routes: (i) Spring class routeability — `mappingPaths`
-  legitimately answers `Optional.of(List.of())` for an explicit
-  `value`/`path` attribute with non-literal values (`${base}`,
-  constants; `JavacFrameworkAnnotationValues.java:103-115`), and
+  answers `Optional.of(List.of())` for an explicit `value`/`path`
+  attribute whose literals are an EMPTY ARRAY (`value={}`:
+  `literalPathValues` returns present-but-empty), and
   `classIsRouteable`'s `!classPaths.isEmpty()` arm
   (`FrameworkRouteScanning.java:152-154`) then drops EVERY method
   route of the class; (ii) the Spring explicit-path gate
   (`methodPathsAllowed`, `FrameworkRouteScanning.java:310-316`) with
   empty mirror method-paths; (iii) an emptied `httpMethods`
-  intersection (`FrameworkRouteScanning.java:232-235`). Each drop is
+  intersection (`FrameworkRouteScanning.java:232-235`, the
+  `method={}` shape). The DISCRIMINATING family is the explicit empty
+  array literal: the TEXTUAL union keeps the fabricated nested
+  `/inner` on that shape (the textual `literalPathValues` accepts the
+  nested occurrence's literals and the union stays non-empty), so
+  today the class is routeable with the fabricated variant in BOTH
+  flag states — while the mirror's true answer (explicit empty set)
+  drops it. The NON-LITERAL family (`${base}`) has NO flag-on delta:
+  the textual F8 guard empties the union on non-literals exactly like
+  the mirror path (`SourceMetadataScannerTextLayer18` returns
+  `List.of()` for the whole union), so all four states (flag
+  off/on, pre/post) drop identically — it is not a boundary of this
+  slice. Each R1a drop is
   CORRECT-BY-SYMMETRY: a clean site (count-parity satisfied) holding
   the same true values drops identically through the pre-existing
   F8/gate/intersection semantics — this slice changes the VALUE to the
   true one, not the drop semantics, and no decline is involved (no
   `route_values_mirror_unattributed`, correctly: javac answered).
-  The flag-on delta versus today is real (today's fabricated textual
-  union can keep such a class routeable); RED cell 7b pins the sharpest
-  shape (class-level drop, no sibling survives) so the boundary is
-  visible in the suite, and this entry is the documented disposition
-  for the other two arms. Not a silent-skip defect of THIS slice: the
+  RED cell 7b pins the sharpest shape (class-level drop, no sibling
+  survives); this entry is the documented disposition for the other
+  two arms. Not a silent-skip defect of THIS slice: the
   identical drop on clean sites predates it and is the F8 semantics'
   own disposition.
 - **R1 — unprovable route conflicts keep the textual union, marked.**
   Defect class: the count parity disproved the occurrence set but the
-  mirror's value is unreadable (decoded-quote render, absent literals);
-  the surviving textual union is known-contaminated (`/inner` survives
-  under a render-unusable mirror). Disposition: visibility over drop —
+  mirror's value is unreadable (decoded-quote render, value-less
+  mirror, Quarkus literals-absent); the surviving textual union is
+  known-contaminated (`/inner` survives under a render-unusable
+  mirror). Disposition: visibility over drop —
   the affected route facts carry `route_values_mirror_unattributed`
   evidence. The drop-safe alternative (fail-close paths/http-methods →
   route/variant drop) was measured unsafe for AGENTS visibility: a
-  dropped route leaves NO fact to carry evidence (no sibling survives
-  when a class-level paths conflict drops the whole class), which is a
-  silent skip — the primary defect class this repo forbids. Recorded
-  for the follow-up candidate: a fact-bearing abstention surface for
-  fully-dropped route classes.
+  dropped route leaves NO fact to carry evidence. ALL manifestations
+  of the no-surviving-fact state on this arm (plan review round 2,
+  finding 4, the AGENTS weakness rule): (a) the class-level-paths
+  conflict dropping the whole class's routes (Quarkus
+  `classIsRouteable`/Spring `classIsRouteable` empty-paths arms);
+  (b) the httpMethods INTERSECTION arm (`FrameworkRouteScanning.java:
+  232-235`) — an unprovable class-level `method=` conflict whose
+  textual re-guess intersects empty against a fixed-method mapping;
+  (c) the `methodPathsAllowed` explicit-gate arms (Quarkus 304-309,
+  Spring 310-316) — e.g. a method-level unprovable conflict whose
+  textual `mappingPaths` re-guess empties while the kept textual gate
+  is explicit. Each is correct-by-symmetry with its clean-site
+  equivalent and carries the F8/gate semantics' own disposition;
+  recorded for the follow-up candidate: a fact-bearing abstention
+  surface for fully-dropped route classes.
 - **R2 — D3/D4 non-conflict declines keep the textual re-guess**
   (slice-2 R1, unchanged: the textual answer is unchallenged, not
   disproven).
@@ -356,13 +420,21 @@ sanctioned §4 edits:
    TYPE member identity; flag-off golden unchanged (no evidence with
    the flag off).
 7b. `routeEmptyMirrorAnswerDropsLikeTheCleanSite` — plan review round
-   1, finding 1 (§5-R1a): the Spring class-level nested conflict whose
-   covering mirror holds an EXPLICIT but non-literal path
-   (`@Wrapper(@RequestMapping("/inner")) @RequestMapping(path="${base}")`):
-   flag-on drops every method route of the class (the F8/gate
-   semantics on the mirror's true empty answer, identical to the clean
-   `${base}` site — pin the drop AS the symmetric boundary); flag-off
-   golden keeps the fabricated `/inner`-prefixed routes.
+   1 finding 1, trigger family corrected by round 2 finding 2
+   (§5-R1a): the Spring class-level nested conflict whose covering
+   mirror holds an EXPLICIT EMPTY ARRAY path — the fixture needs
+   `@RestController` (the Spring routeability gate), the class-level
+   `@Wrapper(@RequestMapping("/inner")) @RequestMapping(value={})`,
+   and at least one method-level mapping: flag-on drops every method
+   route of the class (the F8/gate semantics on the mirror's true
+   empty answer, identical to the clean `value={}` site — pin the
+   drop AS the symmetric boundary); flag-off golden keeps the
+   fabricated `/inner`-prefixed routes (the textual union accepts the
+   nested occurrence's literals). RED must verify the mirror's
+   empty-array render spelling (`value={}`) answers
+   `Optional.of(List.of())` through `mappingPaths` — if the render
+   declines instead, the shape moves to the unprovable arm and the
+   cell pins THAT boundary (disclosed in the RED message).
 8. `routeMethodValuesConflictAnswersFromTheMirror` — a Spring
    method-level nested mapping (`@Wrapper(@RequestMapping("/inner"))
    @RequestMapping(path="/real")`-shape): mirror-answered path/methods,
@@ -452,26 +524,53 @@ the change also toggles escape/whitespace families, and e2e was
 asserted not run: §4 extended to all three families with the R1a
 transitive-coverage note, `make e2e-test` now runs during RED.
 
+## 10b. Plan review round 2 (REVIEW_209_plan_02, findings folded)
+
+Four findings, all addressed above: (1) MAJOR — the presence-gate arm
+(and the count-parity arm over a blank textual set, where
+`mirrorCovers` is vacuous) would mirror-answer VALUE-LESS mirrors
+(an empty render is vacuously usable), dropping unreadable values
+where the clean equivalent declines through D3: value-bearing is now
+part of provability on EVERY conflict arm (§2, §3.1), with the
+bare-marker-annotation cost documented; (2) MAJOR — §5-R1a/cell 7b
+were built on the `${base}` family, which has NO flag-on delta (the
+textual F8 guard empties the union identically) and a false flag-off
+golden: the discriminating family is the explicit EMPTY-ARRAY literal
+(`value={}`), fixture corrected with the `@RestController` gate and a
+method mapping, and the Spring-vs-Quarkus literals taxonomy
+reconciled in §3.1; (3) MINOR — the single `Route.valuesAbstention`
+field now has an explicit first-present merge policy in a fixed
+evaluation order (§3.2, the producerQualifiers precedent); (4) MINOR —
+R1's no-surviving-fact manifestations fully enumerated (class-paths
+drop, httpMethods intersection, methodPathsAllowed explicit-gate
+arms). Attack surfaces verified clean: the null-attribute
+`values(args, null)` leak (unreachable — single-attribute callers
+only), PMD/GodClass headroom, and the double-attachment check.
+
 ## 11. Confidence score
 
-**0.87** (raised from 0.84 by the plan-review round: the three
-empty-answer drop arms are enumerated with the clean-site-symmetry
-disposition and a boundary cell, the proxy-lane mechanism is
-identified as ordinary profile uncertainty with the spurious-cap
-contingency removed, and the pin-disposition justification covers the
-escape/whitespace families the change actually toggles). Residual
-risks: (i) the §2 controller's conflict-answered state must not leak
-the CR-1 dominance on flag-off mixed sets (RED must cover the flag-off
-arm of the mixed shape); (ii) the Route/request-record growth under
-PMD GodClass; (iii) the route method-level Spring mapping fixture
-(cell 8) needs the `routeAnnotations` discovery to tolerate the
-wrapper shape — if the method-extraction layer is wrapper-blind there,
-the cell degrades to the class-level Quarkus shape and the
-method-level arm is recorded as discovery-blind (the PLAN-197 §10
-precedent); (iv) the certainty grade of the recovered nested-profile
-cell (DEFINITE vs UNRESOLVED) must be pinned at the measured grade
-with its semantics stated, not assumed; (v) RED cell 7b's `${base}`
-fixture must render through the mirror path exactly as a clean
-non-literal site does — if the render itself declines (D4-class), the
-cell pins the unprovable arm instead and §5-R1a's symmetry claim
-narrows to the arms that do render.
+**0.88** (0.84 → 0.87 by round 1: the empty-answer drop arms
+enumerated with the clean-site-symmetry disposition and a boundary
+cell, the proxy-lane mechanism identified as ordinary profile
+uncertainty with the spurious-cap contingency removed, the
+pin-disposition justification covering the escape/whitespace families;
+→ 0.88 by round 2: value-bearing provability closes the value-less
+mirror hole on the vacuous-`mirrorCovers` arms, cell 7b moved to the
+discriminating empty-array family with a feasible fixture, the route
+evidence merge policy and R1 manifestation enumeration made
+explicit). Residual risks: (i) the §2 controller's conflict-answered
+state must not leak the CR-1 dominance on flag-off mixed sets (RED
+must cover the flag-off arm of the mixed shape); (ii) the
+Route/request-record growth under PMD GodClass; (iii) the route
+method-level Spring mapping fixture (cell 8) needs the
+`routeAnnotations` discovery to tolerate the wrapper shape — if the
+method-extraction layer is wrapper-blind there, the cell degrades to
+the class-level Quarkus shape and the method-level arm is recorded as
+discovery-blind (the PLAN-197 §10 precedent; round 2 verified
+feasibility, the risk is render-spelling only); (iv) the certainty
+grade of the recovered nested-profile cell (DEFINITE vs UNRESOLVED)
+must be pinned at the measured grade with its semantics stated, not
+assumed; (v) RED cell 7b must verify the mirror's empty-array render
+spelling (`value={}`) answers `Optional.of(List.of())` — if the
+render declines instead, the shape moves to the unprovable arm and
+the cell pins THAT boundary (disclosed in the RED message).
