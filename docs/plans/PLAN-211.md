@@ -66,7 +66,7 @@ authority today, and this slice's disposition:
 | A4 | Proxy/producer JVM + comma-canonical descriptors | correlated member first; textual ladder on correlation decline (pinned) | **documented residual R1** (§5) |
 | A5 | Producer bean type | correlated canonical return first; textual `resolveReferenceType` on decline | **documented residual R1** |
 | A6 | Producer-signature / proxy-metadata descriptor matching | descriptor match on A4 values | **documented residual R1** (harm direction derived: misses, never wrong matches) |
-| A7 | Reflection parameter-type match | javac disjunct + textual ladder | slice-4 surface; coordinate (§11) |
+| A7 | Reflection parameter-type match | shape-PRIMARY ladder with textual vacuum-fill (slice 4, PLAN-210 §3.1/§3.2 — re-derived §11) | slice-4 surface — landed, no conflict (boundary PASS, §11) |
 | A8 | Advisory type-name / nested-chain answers | textual walk keys (`AdvisoryTypeLookup.resolve` over `SourceFile.typeName()`, `JvmDeclarationChains.declaresDirectChain`) | **FLIP (§3.3)**: javac-first lookup/verification via `AdvisoryJavacIndex` when healthy |
 | A9 | Advisory member shapes | javac (`AdvisoryJavacMemberLookup`, test-only today) | unchanged; gains a production consumer only if §3.3 wiring needs it |
 | A10 | Type binary names | `JvmBinaryNames`: index rule 1 first, file-set chains, guarded abstentions | **documented residual R2** (§5) |
@@ -201,15 +201,50 @@ No fact ID changes in this slice, by construction and by measurement:
 ### 3.5 Post-slice-3/4 deletion audit (§11 protocol)
 
 At rebase time: enumerate textual arms whose consumers slices 3-4
-removed (expected candidates: route textual re-guesses if #209 flips
-route values; bounded-model textual disjunct helpers if #210 flips
-matching; `JavacAnnotationAccess` fallback arms if #210 takes them).
-Delete only provably-dead code (zero remaining references,
-`safe_delete` verification), as behavior-identical REFACTOR-class
-commits under green gates. Also: `SourceMetadataScannerState
-.ConstructorInfo` is orphaned today (zero production references,
-`FrameworkInjectionScanning` uses its own private record) — deletion
-candidate verified at implementation time. The "mostly deletion"
+removed. **AUDITED at aa0210b3 (REVIEW_211_plan_05, reference counts
+measured over src/main + src/test, re-verified by the implementation
+session with git grep):**
+
+- **DELETABLE (zero references anywhere, one REFACTOR-class commit,
+  `safe_delete`-verified):**
+  1. `SourceMetadataScannerState.ConstructorInfo`
+     (`SourceMetadataScannerState.java:535`) — orphaned exactly as the
+     plan predicted; `FrameworkInjectionScanning` uses its own private
+     record (`FrameworkInjectionScanning.java:284`).
+  2. `JavacFrameworkAnnotationValues.mediaValues` (`:159`) — zero
+     callers; superseded by the #202/#209 outcome seam
+     (`FrameworkRouteValues` calls `scanner.mediaValues` textual
+     fallbacks and `valuesOutcome`, never this wrapper).
+  3. `JavacFrameworkAnnotationValues.pathValues` (`:170`) — zero
+     callers; route callers use `pathValuesOutcome`
+     (`FrameworkRouteValues.java:71`).
+  4. `JavacFrameworkAnnotationValues.values` (`:76`) — sole caller is
+     the dead `mediaValues` wrapper; transitively dead, deleted
+     together with #2.
+  5. Unused import blocks: `FrameworkRouteScanning` (16 imports;
+     partly slice-3-stranded — the `Pattern`/`Optional`-using arms
+     moved to `FrameworkRouteValues` — partly a pre-existing copied
+     header, verified UNCHANGED between 512a3c91 and aa0210b3 by the
+     real diff), `BoundedFrameworkModelTypeMatching` (10, pre-existing
+     copied header), `FrameworkInjectionScanning` (9, pre-existing).
+     Zero body references today; behavior-identical removal, with the
+     provenance stated honestly in the commit message.
+- **NOT deletable (verified LIVE — the R1/R5 residuals):** every route
+  textual re-guess fallback (`scanner.pathValues`, `scanner.values`,
+  `scanner.mediaValues`, `scanner.mappingPaths`, … consumed at
+  `FrameworkRouteValues.java:75-190`), the pre-#210 textual replicas
+  (`textualErasedRaw`, `textualInjectionTypesMatch`,
+  `identityDivergent` — load-bearing divergence predicates in
+  `BoundedFrameworkModelTypeSupport`), the
+  `JavacAnnotationAccess.methodDescriptor` textual fallback arms
+  (slice 4 did not take them), and the test-referenced
+  `JavacAnnotationAccess` members (`repairedParameterType`, `member`,
+  `enabled` — zero production but nonzero test references; the plan
+  sanctions deleting zero-reference code only).
+
+Slice 4's own `indexContract` disjunct removal left no stranded
+helpers (`contractShapes` is consumed by the replacement shape arm at
+`BoundedFrameworkModelTypeMatching.java:143`). The "mostly deletion"
 expectation from the issue is realized HERE, conditionally on what
 slices 3-4 actually remove; this plan sanctions deleting dead code
 only, never live behavior.
@@ -479,26 +514,50 @@ follow-up rounds per the #200/#208 precedent → RESOLUTION_211_01
 RESOLUTION-202 precedent, written with the review rounds' final
 dispositions before merge).
 
-## 11. Integration protocol (post-slice-3/4 rebase)
+## 11. Integration protocol (post-slice-3/4 rebase) — EXECUTED at aa0210b3
 
 1. Rebase onto post-slice-3/4 main; re-run S2 verbatim (crude flip,
-   full suite) — any new failure names a slice-3/4 interaction and
-   is dispositioned BEFORE RED.
+   full suite) — any new failure names a slice-3/4 interaction and is
+   dispositioned BEFORE RED. **DONE (REVIEW_211_plan_05): the branch
+   was cut fresh from origin/main aa0210b3 (the slice-4 merge); the S2
+   crude flip re-applied verbatim on a scratch copy ran the FULL suite
+   — BUILD SUCCESS, zero failures across the default + large-archive +
+   213 sootup executions, e2e 86/86 in-suite. No slice-3/4 interaction;
+   the 512a3c91 measurement reproduces on the updated tree.**
 2. Re-derive the §2 audit table rows A4-A7, R1 against the landed
-   slice-3/4 code (their flips may have removed or renamed the
-   textual arms this plan documents); amend §5 residuals to the
-   post-rebase truth.
-3. Run the §3.5 deletion audit on the rebased tree.
-4. Boundary check with slice 4's landed `JavacAnnotationAccess`
-   changes: the §3.1 gate must sit BEFORE their flipped arms, and
-   the shared correlation call must not double-construct evidence.
-5. Slice-3 route evidence channel: if routes gained an abstention
-   channel, confirm no classic-main cell needs the same (R4 records
-   the deliberate difference).
+   slice-3/4 code. **DONE: A4/A5/A6 exist-as-documented — the real
+   `git diff --stat 512a3c91..aa0210b3` proves
+   `JavacAnnotationAccess`, `FrameworkBeanScanning`,
+   `BoundedFrameworkModelCandidateMetadata`, `JavacOverloadBijection`
+   untouched by slices 3-4; R1's four ladders and both matching
+   consumers keep-textual on decline, intact. A7's "Today" cell
+   amended: slice 4 landed shape-PRIMARY `erasedRaw` with textual
+   vacuum-fill (`BoundedFrameworkModelTypeSupport.java:62-72`), while
+   the descriptor matching arms (`producerSignatureMatches`,
+   `matchingProxyMetadata`) were NOT flipped — R1's wrong-row defect
+   class applies verbatim.**
+3. Run the §3.5 deletion audit on the rebased tree. **DONE — the
+   measured deletion set is recorded in §3.5.**
+4. Boundary check with slice 4's landed changes. **DONE: PASS —
+   slices 3-4 did not touch `FrameworkMainMethodScanning` or
+   `JavacLaunchProtocol` (diff-proven); the §3.1 gate decides in
+   `mainMethods` before any bounded-model consumer runs, so it cannot
+   sit after a slice-4-flipped arm; `JavacMemberCorrelation.of` is a
+   stateless cheap constructor, so the shared correlation call adds no
+   evidence double-construction hazard.**
+5. Slice-3 route evidence channel. **DONE: confirmed
+   `route_values_mirror_unattributed` is VISIBILITY-ONLY
+   (`JavacAbstentionEvidence.routeAttributes`, `FrameworkRouteValues`);
+   the classic-main lane's divergent outcomes are byte-identical
+   control facts or candidate declines with no surviving fact to mark
+   — R4's deliberate difference (pin, not channel) stands.**
 
 ## 12. Confidence score
 
-**0.78** (re-scored after review round 2: the classic-main
+**0.82** (re-scored at REVIEW_211_plan_05, the §11 integration round,
+from 0.78 — S2 re-run zero-failure on aa0210b3, audit rows re-derived
+against the real diff, deletion set measured; the original round-2
+scoring follows: the classic-main
 wrong-emission retire premise was falsified by probe — the ladder's
 transitive BFS already declines in-file-set multi-level shadows — so
 the slice's fact-level deliverables are the advisory recovery, the
@@ -506,8 +565,9 @@ javac-primary gate flips (protective, S2-measured zero-failure), and
 the residual documentation; the classpath-supertype retire cell
 carries an explicit degradation path). Raised by the spike and review
 probes (S2 zero-failure full suite; S4 falsification table; the
-round-1 F1-F4 corrections). Residual risks: (i) slices 3-4 are
-unseen — the §11 protocol mitigates but the audit table may shift;
+round-1 F1-F4 corrections). Residual risks: (i) RESOLVED by the
+executed §11 protocol (slices 3-4 verified against the landed tree,
+REVIEW_211_plan_05);
 (ii) cell 2's classpath-dependency fixture constructibility is
 probed at RED, not pre-flighted; (iii) the §3.3 advisory recovery
 changes answers beyond decline sites — bounded to the advisory
