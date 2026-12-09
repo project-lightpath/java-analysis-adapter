@@ -572,13 +572,24 @@ class JavacFrameworkAnnotationMigrationTest {
     System.setProperty(FLAG, "false"); // opt-out golden (#66)
     List<String> off = profilesOf(new SourceMetadataScanner(context), "demo.Wrapped");
     System.setProperty(FLAG, "true");
-    List<String> on = profilesOf(new SourceMetadataScanner(context), "demo.Wrapped");
-    // The textual consumers union over every occurrence, including the one
-    // nested inside @Wrapper's arguments; the index path answers from the
-    // single declaration mirror, so it must decline, not drop the inner
-    // value.
-    assertEquals(off, on);
-    assertEquals(List.of("inner", "prod"), on);
+    SourceMetadataScanner onScanner = new SourceMetadataScanner(context);
+    List<String> on = profilesOf(onScanner, "demo.Wrapped");
+    // Flag-off golden: the textual consumers union over every
+    // occurrence, including the one nested inside @Wrapper's arguments.
+    assertEquals(List.of("inner", "prod"), off);
+    // Issue #209 slice 3: the conflict mirror HOLDS the true value, so
+    // the seam answers from it (the same render a clean site uses) —
+    // "prod" is recovered, the fabricated "inner" (an ARGUMENT of
+    // @Wrapper, not an annotation on the bean) never enters the
+    // answer, and a provable conflict constructs no abstention.
+    assertEquals(List.of("prod"), on,
+        "the provable conflict answers from the covering mirror: " + on);
+    SourceMetadataScannerState.BeanCandidate bean = onScanner
+        .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.Wrapped"))
+        .findFirst().orElseThrow();
+    assertFalse(bean.profileAbstention().present(),
+        "a provable conflict constructs no values abstention: " + bean);
   }
 
   @Test
@@ -760,14 +771,35 @@ class JavacFrameworkAnnotationMigrationTest {
     System.setProperty(FLAG, "false"); // opt-out golden (#66)
     List<String> offConditions = conditionsOf(
         new SourceMetadataScanner(spring), "demo.WrappedConditions");
-    List<String> offPaths = pathsOf(new SourceMetadataScanner(quarkus));
+    List<String> offPaths = pathsOf(new SourceMetadataScanner(quarkus),
+        AnalysisContext.Framework.QUARKUS);
     System.setProperty(FLAG, "true");
-    // The textual consumers union over the nested occurrence; the index
-    // path must decline rather than drop it.
-    assertEquals(offConditions, conditionsOf(
-        new SourceMetadataScanner(spring), "demo.WrappedConditions"));
-    assertEquals(offPaths, pathsOf(new SourceMetadataScanner(quarkus)));
+    SourceMetadataScanner onSpring = new SourceMetadataScanner(spring);
+    List<String> onConditions = conditionsOf(onSpring, "demo.WrappedConditions");
+    // Issue #209 slice 3: the conflict mirror HOLDS the real condition,
+    // so the seam answers from it — the REAL condition string is
+    // recovered, the fabricated nested "inner" condition never enters
+    // the answer, and a provable conflict constructs no abstention.
+    assertEquals(
+        List.of("@org.springframework.boot.autoconfigure.condition"
+            + ".ConditionalOnProperty(name=\"real\")"),
+        onConditions,
+        "the provable condition conflict answers from the mirror: "
+            + onConditions);
+    SourceMetadataScannerState.BeanCandidate bean = onSpring
+        .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.WrappedConditions"))
+        .findFirst().orElseThrow();
+    assertFalse(bean.conditionAbstention().present(),
+        "a provable conflict constructs no values abstention: " + bean);
     assertEquals(2, offConditions.size(), offConditions.toString());
+    // Issue #209 slice 3: the route side answers from the mirror too —
+    // the fabricated "/inner" class-path variant never enters the
+    // flag-on routes; the flag-off golden keeps the textual union.
+    List<String> onPaths = pathsOf(new SourceMetadataScanner(quarkus),
+        AnalysisContext.Framework.QUARKUS);
+    assertEquals(List.of("/real"), onPaths,
+        "the provable route conflict answers from the mirror: " + onPaths);
     assertTrue(offPaths.contains("/real") && offPaths.contains("/inner"),
         offPaths.toString());
   }
@@ -778,8 +810,9 @@ class JavacFrameworkAnnotationMigrationTest {
         .findFirst().orElseThrow().conditions();
   }
 
-  private List<String> pathsOf(SourceMetadataScanner scanner) {
-    return scanner.routes(AnalysisContext.Framework.QUARKUS).stream()
+  private List<String> pathsOf(
+      SourceMetadataScanner scanner, AnalysisContext.Framework framework) {
+    return scanner.routes(framework).stream()
         .map(SourceMetadataScannerState.Route::path)
         .distinct()
         .toList();

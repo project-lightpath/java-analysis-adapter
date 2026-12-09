@@ -1,0 +1,48 @@
+{
+  "scenarioId": "diagnostics/source-tree-zero-roots",
+  "analysisContext": {
+    "kind": "scope-mismatch",
+    "note": "The issue #154 leg: analysisScope=TEST with only the PRODUCTION src/main/java root declared — strict-equality root filtering (AnalysisContextAccessors.includedSourceRoots) includes zero roots. Empirical pin (PLAN-154 spike, 2026-12-08): the graph edge set is scope-invariant, but the ServiceLoader call-site classification is source-tagged, so the service_loader edge degrades to interface_dispatch POSSIBLE with path=unknown and NO service_loader fact exists at all; the plain invokes facts stay DEFINITE (isUnique gates only ServiceLoader-edge promotion). The source_tree_zero_included_source_roots scan-global diagnostic makes the empty source scan visible on the top-level SemanticCallFacts.diagnostics() channel (the control leg — matching scope — promotes service_loader to DEFINITE with selection=unique, pinned at unit level in SourceTreeZeroRootsDiagnosticTest Z3/Z8)."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "interface_dispatch",
+      "caller": "demo.App#lambda$run$0",
+      "callee": "demo.DefaultProvider#record",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "path": "unknown",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    },
+    {
+      "relationshipType": "invokes",
+      "caller": "demo.Other#call",
+      "callee": "demo.DefaultProvider#record",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "sootup_call",
+          "attributes": { "basis": "SootUp CHA application call" }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    {
+      "relationshipType": "service_loader",
+      "callee": "demo.DefaultProvider#record"
+    }
+  ],
+  "expectedDiagnostics": [
+    {
+      "code": "source_tree_zero_included_source_roots",
+      "path": "src/main/java"
+    }
+  ]
+}

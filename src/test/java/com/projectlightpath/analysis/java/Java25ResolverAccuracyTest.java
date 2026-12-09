@@ -195,6 +195,49 @@ class Java25ResolverAccuracyTest {
     assertTrue(hasMember(broken, "m"));
   }
 
+  @Test
+  void observedCellsCarryAFaithfulMessageDigest() throws IOException {
+    requireLaneJdk25();
+    // Issue #192: every observed cell carries the additive
+    // messageDigest field, faithful to the harness computation — the
+    // re-record-time message-churn signal. Never compared against the
+    // committed record by a routine run (comparedView stays blind).
+    for (JsonNode cell : observed().get("cells")) {
+      String id = cell.get("id").asText();
+      assertTrue(cell.has("messageDigest"),
+          id + " must carry the additive messageDigest field");
+      String digest = cell.get("messageDigest").asText();
+      assertEquals(64, digest.length(), id + " digest is SHA-256 hex");
+      assertEquals(Java25ResolverObservationHarness.messageDigest(cell),
+          digest, id + " digest must be faithful to the messages");
+    }
+  }
+
+  @Test
+  void committedRecordMessageDigestsAreSelfConsistent() throws IOException {
+    requireLaneJdk25();
+    // Review r1 F3: the stored digest must stay faithful to the
+    // COMMITTED messages — a hand-edited or badly merged messageDigest
+    // would otherwise emit a false churn signal at the next pin
+    // advance with no gate failing. This compares the record with
+    // ITSELF (digest vs its own messages), never against a fresh
+    // run's message text, so the #187 exclusion contract is untouched.
+    assertTrue(Files.exists(COMMITTED_RECORD),
+        "committed 25 observation is missing (record it under the pinned "
+            + "Temurin 25 with Java25ResolverObservationMain)");
+    JsonNode committed = MAPPER.readTree(COMMITTED_RECORD.toFile());
+    for (JsonNode cell : committed.get("cells")) {
+      String id = cell.get("id").asText();
+      assertTrue(cell.has("messageDigest"),
+          id + " in the committed record must carry messageDigest");
+      assertEquals(
+          Java25ResolverObservationHarness.messageDigest(cell),
+          cell.get("messageDigest").asText(),
+          id + " committed digest is not faithful to the committed "
+              + "messages; re-record under the pinned Temurin 25");
+    }
+  }
+
   // === helpers ===
 
   private static synchronized JsonNode observed() throws IOException {

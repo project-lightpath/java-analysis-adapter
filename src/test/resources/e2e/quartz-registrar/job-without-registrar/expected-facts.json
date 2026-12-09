@@ -1,0 +1,15 @@
+{
+  "scenarioId": "quartz-registrar/job-without-registrar",
+  "matrixProvenance": {
+    "caseId": "job-without-registrar",
+    "expectedRelationship": null,
+    "note": "Z2: the job gate is satisfied (implements Job with an execute method) but NO registrar exists — the two-gate model's abstention direction. An unregistered job is dead code, not a framework root (the primary false-DEFINITE guard for this family)."
+  },
+  "analysisContext": {
+    "kind": "spring-quartz",
+    "note": "Spring Boot 2.7.18 with spring-quartz-job-registrations observed. No @Bean JobDetail registrar anywhere in the fixture."
+  },
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.MyJob#execute" }
+  ]
+}

@@ -57,7 +57,8 @@
         }
       } ]
     } ],
-    "diagnostics" : [ ]
+    "diagnostics" : [ ],
+    "messageDigest" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }, {
     "id" : "ic2",
     "family" : "IMPLICIT",
@@ -151,7 +152,8 @@
         }
       } ]
     } ],
-    "diagnostics" : [ ]
+    "diagnostics" : [ ],
+    "messageDigest" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }, {
     "id" : "ic3",
     "family" : "IMPLICIT",
@@ -258,7 +260,8 @@
         }
       } ]
     } ],
-    "diagnostics" : [ ]
+    "diagnostics" : [ ],
+    "messageDigest" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }, {
     "id" : "ic4",
     "family" : "IMPLICIT",
@@ -314,7 +317,8 @@
         }
       } ]
     } ],
-    "diagnostics" : [ ]
+    "diagnostics" : [ ],
+    "messageDigest" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }, {
     "id" : "ic5",
     "family" : "IMPLICIT",
@@ -370,7 +374,8 @@
         }
       } ]
     } ],
-    "diagnostics" : [ ]
+    "diagnostics" : [ ],
+    "messageDigest" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }, {
     "id" : "ic6",
     "family" : "IMPLICIT",
@@ -426,7 +431,8 @@
         }
       } ]
     } ],
-    "diagnostics" : [ ]
+    "diagnostics" : [ ],
+    "messageDigest" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }, {
     "id" : "ic7",
     "family" : "IMPLICIT",
@@ -482,7 +488,8 @@
         }
       } ]
     } ],
-    "diagnostics" : [ ]
+    "diagnostics" : [ ],
+    "messageDigest" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }, {
     "id" : "ps1",
     "family" : "POSITION",
@@ -546,7 +553,8 @@
         }
       } ]
     } ],
-    "diagnostics" : [ ]
+    "diagnostics" : [ ],
+    "messageDigest" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }, {
     "id" : "ps2",
     "family" : "POSITION",
@@ -627,7 +635,8 @@
         }
       } ]
     } ],
-    "diagnostics" : [ ]
+    "diagnostics" : [ ],
+    "messageDigest" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }, {
     "id" : "ps3",
     "family" : "POSITION",
@@ -702,7 +711,8 @@
         }
       } ]
     } ],
-    "diagnostics" : [ ]
+    "diagnostics" : [ ],
+    "messageDigest" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }, {
     "id" : "ps4",
     "family" : "POSITION",
@@ -758,7 +768,8 @@
         }
       } ]
     } ],
-    "diagnostics" : [ ]
+    "diagnostics" : [ ],
+    "messageDigest" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }, {
     "id" : "ps5",
     "family" : "POSITION",
@@ -817,7 +828,8 @@
         }
       } ]
     } ],
-    "diagnostics" : [ ]
+    "diagnostics" : [ ],
+    "messageDigest" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }, {
     "id" : "ps6",
     "family" : "POSITION",
@@ -898,17 +910,20 @@
         }
       } ]
     } ],
-    "diagnostics" : [ ]
+    "diagnostics" : [ ],
+    "messageDigest" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }, {
     "id" : "er1",
     "family" : "ERROR_RECOVERY",
     "types" : [ ],
-    "diagnostics" : [ ]
+    "diagnostics" : [ ],
+    "messageDigest" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }, {
     "id" : "er2a",
     "family" : "ERROR_RECOVERY",
     "types" : [ ],
-    "diagnostics" : [ ]
+    "diagnostics" : [ ],
+    "messageDigest" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }, {
     "id" : "er2b",
     "family" : "ERROR_RECOVERY",
@@ -937,7 +952,8 @@
       "path" : "src/main/java/demo/Garbage.java",
       "line" : 4,
       "column" : 1
-    } ]
+    } ],
+    "messageDigest" : "091c0cb50a995705fb28884fc68d2d1f867a336835e51da0157658625cb1531c"
   }, {
     "id" : "er3",
     "family" : "ERROR_RECOVERY",
@@ -999,7 +1015,8 @@
       "path" : "src/main/java/FieldOnly.java",
       "line" : 1,
       "column" : 1
-    } ]
+    } ],
+    "messageDigest" : "430ef2ed86f13a9bb2b14c91d02b86d44afc549cd6b471bc0b220bc804046d68"
   }, {
     "id" : "er4",
     "family" : "ERROR_RECOVERY",
@@ -1064,6 +1081,7 @@
       "path" : "src/main/java/demo/Broken.java",
       "line" : 5,
       "column" : 17
-    } ]
+    } ],
+    "messageDigest" : "6df2c40c0e221e02760e88549ee5e94842af1e1fae1d7094154ef204cecd28b5"
   } ]
 }
