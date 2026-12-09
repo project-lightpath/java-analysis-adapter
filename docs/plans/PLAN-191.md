@@ -266,8 +266,17 @@ change):
 - `FileExtracts` memoizes the map (synchronized lazy build, like
   `typeContaining`); `localTypeOrdinal` becomes
   `isLocalType(file, type) ? memo.getOrDefault(type.start(), 1) : 1`
-  for both branches (the guard and fallback preserve today's behavior
-  for non-local and member types).
+  for both branches. This is CALL-SITE-identical (both callers guard
+  with `isLocalType` before calling, and no test calls
+  `localTypeOrdinal` directly), but not method-level identical
+  (plan review r7 finding 1): today's enclosing-aware branch has no
+  requested-type guard, so for a member type `H` declared after a
+  same-named local `H` in the same textual enclosing
+  (`class Outer { void m(){class H{}} class H{} }`), the method
+  returns 2 today and 1 under the guarded lookup — dead at every
+  call site, unobserved by any caller, and unpinned by direct units;
+  the method-level contract tightens to 1 for non-locals, stated here
+  rather than claimed away.
 
 Scaling regression cell **j29o** — calibrated by an EMPIRICAL probe
 against the pre-fix head (the r6 review's demand; scratch probe, not
@@ -278,12 +287,14 @@ N=500, 13.4 s at N=1000, 352 s at N=2000** (superlinear, ~26× for
 correct; the original "minutes at N=1000" claim was wrong, so N=1000
 inside a 120 s timeout would guard nothing). The committed cell uses
 **N=2000 with `@Timeout(180)`**: the pre-fix implementation measured
-352 s (fails with ~2× margin) and the post-fix implementation must
-measure well under the timeout before the cell is committed (the
-post-fix number is recorded in the fold commit). The cell asserts all
-2000 callees `Nested$1L#main` … `Nested$2000L#main` are present and
-distinct, with no flat `L#main`. The timeout is the scaling oracle's
-discriminator, not wall-clock precision.
+352 s (fails with ~2× margin) and the post-fix implementation is
+measured UNDER THE `adapter-test` LANE CONDITIONS (parallel surefire
+slots, not a bare serial run — plan review r7 finding 2) with a
+numeric headroom target of **≤ 60 s lane-measured (3× headroom)**,
+recorded in the fold commit before the cell ships. The cell asserts
+all 2000 callees `Nested$1L#main` … `Nested$2000L#main` are present
+and distinct, with no flat `L#main`. The timeout is the scaling
+oracle's discriminator, not wall-clock precision.
 
 ### 8.2 The residual conflates two lookups (RESOLUTION-191:150-157)
 
@@ -298,13 +309,30 @@ ONE residual that separates:
   real-25 index; unproven duplicate_target on the clamped lane.
 - SOURCE-name (simple-name) resolution — the lexical ladders
   (`resolveContractType`/`AdvisoryTypeLookup`) and the index's
-  simple-name class lookup: site-scope-unaware on BOTH arms, the
-  pre-existing residual (a colliding simple name can resolve a
-  sibling over an in-scope member when the other arm declines).
-  Fixing this needs scope-aware resolution on the ladders/index —
-  work outside #191's textual-extraction scope (the disposition
-  clause preserved from the original bullet, plan review r6
-  finding 4).
+  simple-name class lookup (`JavacReflectionTargets.classLookup`):
+  site-scope-unaware on BOTH arms, the pre-existing residual —
+  pre-fix behavior, no regression (a colliding simple name can
+  resolve a sibling over an in-scope member when the other arm
+  declines; the in-scope member should win per JLS 6.5, which is
+  exactly what the ladders do not model). Fixing this needs
+  scope-aware resolution on the ladders/index — work outside #191's
+  textual-extraction scope (the disposition clause preserved from the
+  original bullet, plan review r6 finding 4).
+
+### 8.5 Round-7 plan-review fold
+
+The round-7 review (session ses_da5291b7dffegy1o1LSVhG4Wfe, verdict
+PLAN-REWORK — three MINOR plan-text findings; the unified-table
+semantics, memo placement, j29k amendment, and residual consolidation
+verified correct against the code) folded: finding 1 (the
+"behavior-identical" claim corrected to call-site-identical — the
+method-level contract tightens to 1 for non-locals, dead at every
+call site, stated in §8.1); finding 2 (the post-fix measurement
+pinned to adapter-test lane conditions with a ≤ 60 s / 3× headroom
+numeric budget); finding 3 (the JLS 6.5 citation, the "pre-fix
+behavior, no regression" qualifier, and the
+`JavacReflectionTargets.classLookup` seam symbol carried into the
+§8.2 residual).
 
 The stale PLAN §3 j29k matrix row ("the resolved target names the
 in-scope member") is amended in the same commit (plan review r6
