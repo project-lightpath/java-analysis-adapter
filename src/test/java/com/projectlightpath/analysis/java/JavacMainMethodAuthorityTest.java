@@ -390,6 +390,52 @@ class JavacMainMethodAuthorityTest {
   }
 
   // ------------------------------------------------------------------
+  // Cell 10 (RED_211_02): a release-clamped index keeps the textual
+  // ladder. Under a runtime below the estate's javaRelease the index
+  // compiles at the runtime feature (release_clamped), and the
+  // estate's newer-syntax units (compact source files) poison sibling
+  // name resolution — the correlated member's shape is not provable
+  // at the estate's language level, so the classic gate declines to
+  // the ladder (a degraded index degrades to today's behavior, never
+  // to fact loss). The clamp only arises on a runtime below the
+  // estate release, so the cell is runtime-conditional (the j19
+  // precedent); it is the coverage-lane lesson (JDK 17 lane,
+  // release-25 estate, j28g's fixture shape).
+  // ------------------------------------------------------------------
+
+  @Test
+  void releaseClampedIndexKeepsTheTextualLadder() throws IOException {
+    org.junit.jupiter.api.Assumptions.assumeTrue(
+        Runtime.version().feature() < 25,
+        "the clamp only arises when the runtime is below the estate "
+            + "release (fixture estate is 25)");
+    Path sourceRoot = root("cell10");
+    write(sourceRoot, "Holder.java", """
+        class String {}
+        void main() {}
+        """);
+    write(sourceRoot, "String.java", """
+        void main() {}
+        """);
+    write(sourceRoot, "App.java", """
+        public class App {
+          public static void main(String[] args) {}
+        }
+        """);
+    System.setProperty(FLAG, "true");
+    SemanticCallFacts facts = analyze(sourceRoot, 25);
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().equals("App#main"))
+            .filter(item -> item.modelRule().equals("jvm-main-entrypoint"))
+            .count(),
+        "a compact unit's member String and implicit-class String are"
+            + " not top-level package types — the CLASSIC fact must emit"
+            + " even when the index is release-clamped: "
+            + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
 
