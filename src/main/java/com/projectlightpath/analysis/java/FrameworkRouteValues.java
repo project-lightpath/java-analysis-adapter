@@ -35,13 +35,29 @@ final class FrameworkRouteValues {
       List<String> httpMethods,
       JavacAbstentionEvidence abstention) {}
 
-  /** One values answer plus its unprovable-conflict evidence. */
+  /**
+   * One values answer plus its per-block unprovable-conflict evidence
+   * (CodeRabbit CR-4, PR #216): the caller keeps the first class-block
+   * and first method-block abstentions in separate slots across the
+   * value kinds, and the class slot wins when present.
+   */
   record ValuesArm(
-      List<String> values, JavacAbstentionEvidence abstention) {}
+      List<String> values,
+      JavacAbstentionEvidence classAbstention,
+      JavacAbstentionEvidence methodAbstention) {}
 
-  /** One media answer plus its unprovable-conflict evidence. */
+  /**
+   * One media answer plus its SELECTED block's unprovable-conflict
+   * evidence (CodeRabbit CR-3, PR #216): {@code overrideValues}
+   * selects the method's values when non-empty and the class's
+   * otherwise, so only the selected block's abstention is populated —
+   * the marker reports the textual fallback that contributed to the
+   * route.
+   */
   record MediaValues(
-      List<String> values, JavacAbstentionEvidence abstention) {}
+      List<String> values,
+      JavacAbstentionEvidence classAbstention,
+      JavacAbstentionEvidence methodAbstention) {}
 
   /** Asks the class-level values questions once, flag-first. */
   static ClassValues classValues(
@@ -115,7 +131,8 @@ final class FrameworkRouteValues {
     SourceMetadataScannerState.SourceFile file = question.file();
     SourceMetadataScannerState.MethodInfo method = question.method();
     if (question.framework() != AnalysisContext.Framework.SPRING_BOOT) {
-      return new ValuesArm(List.of(), JavacAbstentionEvidence.NONE);
+      return new ValuesArm(List.of(),
+          JavacAbstentionEvidence.NONE, JavacAbstentionEvidence.NONE);
     }
     String methodIdentity = methodIdentity(scanner, file, method);
     JavacFrameworkAnnotationValues.ValuesOutcome classOutcome =
@@ -134,9 +151,8 @@ final class FrameworkRouteValues {
             file, method.annotationBlock(), question.annotationName(), attribute));
     return new ValuesArm(
         scanner.mergeValues(classValues, methodValues),
-        firstPresent(
-            routeAbstention(file.typeName(), classOutcome.mirrorUnattributed()),
-            routeAbstention(methodIdentity, methodOutcome.mirrorUnattributed())));
+        routeAbstention(file.typeName(), classOutcome.mirrorUnattributed()),
+        routeAbstention(methodIdentity, methodOutcome.mirrorUnattributed()));
   }
 
   static MediaValues mediaValues(ValuesQuestion question, String attribute) {
@@ -174,10 +190,18 @@ final class FrameworkRouteValues {
           .orElseGet(() -> scanner.mediaValues(
               question.file(), methodBlock, annotationName, attribute));
     }
+    // CodeRabbit CR-3: the evidence follows the SELECTED block — the
+    // method's when its values are non-empty (override), the class's
+    // when the route inherits them.
+    boolean methodSelected = !methodValues.isEmpty();
     return new MediaValues(
         scanner.overrideValues(classValues, methodValues),
-        firstPresent(
-            routeAbstention(question.file().typeName(), classOutcome.mirrorUnattributed()),
-            routeAbstention(methodIdentity, methodOutcome.mirrorUnattributed())));
+        methodSelected
+            ? JavacAbstentionEvidence.NONE
+            : routeAbstention(question.file().typeName(),
+                classOutcome.mirrorUnattributed()),
+        methodSelected
+            ? routeAbstention(methodIdentity, methodOutcome.mirrorUnattributed())
+            : JavacAbstentionEvidence.NONE);
   }
 }

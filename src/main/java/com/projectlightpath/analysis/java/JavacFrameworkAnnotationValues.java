@@ -262,12 +262,17 @@ final class JavacFrameworkAnnotationValues {
    * mirror cannot answer (issue #209 slice 3, PLAN-209 §2): the mirror
    * must be VALUE-BEARING (an empty render is vacuously usable, so
    * render usability alone cannot detect the value-less mirror of an
-   * unresolved annotation type) and its render usable — the same
-   * render a clean site uses.
+   * unresolved annotation type), free of javac's {@code <error>}
+   * sentinel (an unresolved CONSTANT renders as the sentinel String —
+   * quoted, so render usability ignores it — and would fabricate an
+   * {@code <error>} value; CodeRabbit CR-1, PR #216), and its render
+   * usable — the same render a clean site uses.
    */
   static Optional<String> mirrorAnswer(
       JavacSourceSymbolIndex.AnnotationInfo mirror) {
-    if (mirror.values().isEmpty()) {
+    if (mirror.values().isEmpty()
+        || mirror.values().values().stream().anyMatch(
+            value -> value.contains("<error>"))) {
       return Optional.empty();
     }
     String args = JavacFrameworkAnnotations.renderedArguments(mirror);

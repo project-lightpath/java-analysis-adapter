@@ -40,7 +40,6 @@ final class FrameworkRouteScanning {
         List<String> classPaths,
         List<String> classHttpMethods,
         MethodInfo method,
-        Set<String> seen,
         JavacAbstentionEvidence classValuesAbstention) {}
 
     private record RouteAnnotationRequest(
@@ -53,7 +52,6 @@ final class FrameworkRouteScanning {
         List<String> classHttpMethods,
         MethodInfo method,
         String annotationName,
-        Set<String> seen,
         List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors,
         List<JavacSourceSymbolIndex.AnnotationInfo> methodMirrors,
         JavacAbstentionEvidence classValuesAbstention) {}
@@ -72,15 +70,13 @@ final class FrameworkRouteScanning {
         List<String> produces,
         List<String> headers,
         List<String> parameters,
-        Set<String> seen,
         JavacAbstentionEvidence valuesAbstention) {}
 
     static List<Route> routes(
         SourceMetadataScanner scanner, AnalysisContext.Framework framework) {
       List<Route> result = new ArrayList<>();
-      Set<String> seen = new LinkedHashSet<>();
       for (SourceFile file : scanner.files()) {
-        result.addAll(routesForFile(scanner, framework, file, seen));
+        result.addAll(routesForFile(scanner, framework, file));
       }
       return List.copyOf(result);
     }
@@ -88,8 +84,7 @@ final class FrameworkRouteScanning {
     private static List<Route> routesForFile(
         SourceMetadataScanner scanner,
         AnalysisContext.Framework framework,
-        SourceFile file,
-        Set<String> seen) {
+        SourceFile file) {
       JavacFrameworkAnnotations javac = JavacFrameworkAnnotations.of(scanner);
       String classBlock = file.classAnnotationBlock();
       boolean quarkusClassPath = scanner.hasAnnotation(classBlock, "Path");
@@ -134,7 +129,6 @@ final class FrameworkRouteScanning {
             classPaths,
             classHttpMethods,
             method,
-            seen,
             classValues.abstention())));
       }
       return result;
@@ -169,7 +163,6 @@ final class FrameworkRouteScanning {
       List<String> classPaths = request.classPaths();
       List<String> classHttpMethods = request.classHttpMethods();
       MethodInfo method = request.method();
-      Set<String> seen = request.seen();
       JavacFrameworkAnnotations javac = JavacFrameworkAnnotations.of(scanner);
       List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors =
           javac.typeAnnotations(file).orElse(List.of());
@@ -184,10 +177,10 @@ final class FrameworkRouteScanning {
               scanner.ownerTypeFor(file, method), method.name(), "method",
               JavacFrameworkAnnotations.parameterArity(method.parameters()))
           .orElse(List.of());
-      List<Route> result = new ArrayList<>();
+      List<Route> collected = new ArrayList<>();
       for (String annotationName : scanner.routeAnnotations(
           file, method.annotationBlock(), framework)) {
-        result.addAll(routesForAnnotation(new RouteAnnotationRequest(
+        collected.addAll(routesForAnnotation(new RouteAnnotationRequest(
             scanner,
             framework,
             file,
@@ -197,12 +190,42 @@ final class FrameworkRouteScanning {
             classHttpMethods,
             method,
             annotationName,
-            seen,
             classMirrors,
             methodMirrors,
             request.classValuesAbstention())));
       }
-      return result;
+      // CodeRabbit CR-2 (PR #216): the route-candidate dedup merges
+      // evidence into the retained candidate instead of discarding the
+      // duplicate's marker. The route key is (file, type, method,
+      // params, httpMethod, path, constraints), so collisions are
+      // within one method's variants; the first candidate is retained
+      // (ID, certainty, symbols) and gains the duplicate's marker when
+      // it carries none.
+      Map<String, Route> byKey = new LinkedHashMap<>();
+      for (Route route : collected) {
+        String key = SourceMetadataScanner.routeKey(
+            route.file(), route.method(), route.httpMethod(), route.path(),
+            route.consumes(), route.produces(), route.headers(),
+            route.parameters());
+        Route retained = byKey.get(key);
+        if (retained == null) {
+          byKey.put(key, route);
+        } else if (!retained.valuesAbstention().present()
+            && route.valuesAbstention().present()) {
+          byKey.put(key, new Route(
+              retained.file(),
+              retained.method(),
+              retained.httpMethod(),
+              retained.path(),
+              retained.consumes(),
+              retained.produces(),
+              retained.headers(),
+              retained.parameters(),
+              retained.symbols(),
+              route.valuesAbstention()));
+        }
+      }
+      return List.copyOf(byKey.values());
     }
 
     private static List<Route> routesForAnnotation(RouteAnnotationRequest request) {
@@ -214,7 +237,6 @@ final class FrameworkRouteScanning {
       List<String> classHttpMethods = request.classHttpMethods();
       MethodInfo method = request.method();
       String annotationName = request.annotationName();
-      Set<String> seen = request.seen();
       List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors = request.classMirrors();
       List<JavacSourceSymbolIndex.AnnotationInfo> methodMirrors = request.methodMirrors();
       // Issue #209 slice 3: the method-block identity is derived from
@@ -223,7 +245,14 @@ final class FrameworkRouteScanning {
       // first-present in the code's call order (class block first).
       String methodIdentity = FrameworkRouteValues.methodIdentity(
           scanner, file, method);
-      JavacAbstentionEvidence abstention = request.classValuesAbstention();
+      // CodeRabbit CR-4 (PR #216): two evidence slots across the value
+      // kinds — the first CLASS-block abstention and the first
+      // METHOD-block abstention are kept separately (within a block,
+      // the code's call order); the class slot wins when present (the
+      // §3.2 class-before-method rule across kinds), and the
+      // class-level paths/http-methods evidence seeds the class slot.
+      JavacAbstentionEvidence classSlot = request.classValuesAbstention();
+      JavacAbstentionEvidence methodSlot = JavacAbstentionEvidence.NONE;
       List<String> methodHttpMethods = scanner.httpMethods(
           file, method.annotationBlock(), annotationName);
       if ("RequestMapping".equals(annotationName)) {
@@ -234,7 +263,7 @@ final class FrameworkRouteScanning {
             .requestMappingHttpMethods(methodMirrors, file, method.annotationBlock())
             .orElseGet(() -> scanner.httpMethods(
                 file, method.annotationBlock(), annotationName));
-        abstention = FrameworkRouteValues.firstPresent(abstention,
+        methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
             FrameworkRouteValues.routeAbstention(methodIdentity, outcome.mirrorUnattributed()));
       }
       List<String> httpMethods = scanner.intersectHttpMethods(methodHttpMethods, classHttpMethods);
@@ -248,7 +277,7 @@ final class FrameworkRouteScanning {
                 methodMirrors, method.annotationBlock(), "Path");
         methodPaths = outcome.value()
             .orElseGet(() -> scanner.pathValues(method.annotationBlock(), "Path"));
-        abstention = FrameworkRouteValues.firstPresent(abstention,
+        methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
             FrameworkRouteValues.routeAbstention(methodIdentity, outcome.mirrorUnattributed()));
       } else {
         JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =
@@ -258,7 +287,7 @@ final class FrameworkRouteScanning {
                 methodMirrors, file, method.annotationBlock(), annotationName)
             .orElseGet(() -> scanner.mappingPaths(
                 file, method.annotationBlock(), annotationName));
-        abstention = FrameworkRouteValues.firstPresent(abstention,
+        methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
             FrameworkRouteValues.routeAbstention(methodIdentity, outcome.mirrorUnattributed()));
       }
       if (!methodPathsAllowed(request, methodPaths)) {
@@ -275,14 +304,20 @@ final class FrameworkRouteScanning {
           FrameworkRouteValues.mediaValues(question, "consumes");
       FrameworkRouteValues.MediaValues produces =
           FrameworkRouteValues.mediaValues(question, "produces");
-      abstention = FrameworkRouteValues.firstPresent(abstention, consumes.abstention());
-      abstention = FrameworkRouteValues.firstPresent(abstention, produces.abstention());
+      classSlot = FrameworkRouteValues.firstPresent(classSlot, consumes.classAbstention());
+      methodSlot = FrameworkRouteValues.firstPresent(methodSlot, consumes.methodAbstention());
+      classSlot = FrameworkRouteValues.firstPresent(classSlot, produces.classAbstention());
+      methodSlot = FrameworkRouteValues.firstPresent(methodSlot, produces.methodAbstention());
       FrameworkRouteValues.ValuesArm headers =
           FrameworkRouteValues.springClassMethodValues(question, "headers");
       FrameworkRouteValues.ValuesArm params =
           FrameworkRouteValues.springClassMethodValues(question, "params");
-      abstention = FrameworkRouteValues.firstPresent(abstention, headers.abstention());
-      abstention = FrameworkRouteValues.firstPresent(abstention, params.abstention());
+      classSlot = FrameworkRouteValues.firstPresent(classSlot, headers.classAbstention());
+      methodSlot = FrameworkRouteValues.firstPresent(methodSlot, headers.methodAbstention());
+      classSlot = FrameworkRouteValues.firstPresent(classSlot, params.classAbstention());
+      methodSlot = FrameworkRouteValues.firstPresent(methodSlot, params.methodAbstention());
+      JavacAbstentionEvidence abstention =
+          classSlot.present() ? classSlot : methodSlot;
       return routeVariants(new RouteVariantsRequest(
           scanner,
           framework,
@@ -297,7 +332,6 @@ final class FrameworkRouteScanning {
           produces.values(),
           headers.values(),
           params.values(),
-          seen,
           abstention));
     }
 
@@ -337,28 +371,23 @@ final class FrameworkRouteScanning {
       List<String> produces = request.produces();
       List<String> headers = request.headers();
       List<String> parameters = request.parameters();
-      Set<String> seen = request.seen();
       List<Route> result = new ArrayList<>();
       for (String httpMethod : httpMethods) {
         for (String classPath : classPaths) {
           for (String methodPath : methodPaths) {
             String path = SourceMetadataScanner.joinPath(classPath, methodPath);
-            String key = SourceMetadataScanner.routeKey(
-                file, method, httpMethod, path, consumes, produces, headers, parameters);
-            if (seen.add(key)) {
-              result.add(new Route(
-                  file,
-                  method,
-                  httpMethod,
-                  path,
-                  consumes,
-                  produces,
-                  headers,
-                  parameters,
-                  scanner.routeSymbols(
-                      file, classBlock, method.annotationBlock(), framework, annotationName),
-                  request.valuesAbstention()));
-            }
+            result.add(new Route(
+                file,
+                method,
+                httpMethod,
+                path,
+                consumes,
+                produces,
+                headers,
+                parameters,
+                scanner.routeSymbols(
+                    file, classBlock, method.annotationBlock(), framework, annotationName),
+                request.valuesAbstention()));
           }
         }
       }
