@@ -572,13 +572,32 @@ class JavacFrameworkAnnotationMigrationTest {
     System.setProperty(FLAG, "false"); // opt-out golden (#66)
     List<String> off = profilesOf(new SourceMetadataScanner(context), "demo.Wrapped");
     System.setProperty(FLAG, "true");
-    List<String> on = profilesOf(new SourceMetadataScanner(context), "demo.Wrapped");
-    // The textual consumers union over every occurrence, including the one
-    // nested inside @Wrapper's arguments; the index path answers from the
-    // single declaration mirror, so it must decline, not drop the inner
-    // value.
-    assertEquals(off, on);
-    assertEquals(List.of("inner", "prod"), on);
+    SourceMetadataScanner onScanner = new SourceMetadataScanner(context);
+    List<String> on = profilesOf(onScanner, "demo.Wrapped");
+    // Flag-off golden: the textual consumers union over every
+    // occurrence, including the one nested inside @Wrapper's arguments.
+    assertEquals(List.of("inner", "prod"), off);
+    // Issue #202 slice 2: the values-seam decline is AUTHORITATIVE. The
+    // index path holds the unique Profile declaration mirror, but the
+    // occurrence-count guard rejects the correlation (two textual
+    // occurrences, one mirror), so the site fails closed — no textual
+    // re-guess: the fabricated "inner" (an ARGUMENT of @Wrapper, not an
+    // annotation on the bean) never enters the answer, and the decline
+    // carries profile_mirror_unattributed evidence (the certainty the
+    // non-empty textual union used to provide is carried by the
+    // abstention cap instead — the safety-preservation argument of
+    // PLAN-202 §4).
+    assertTrue(on.isEmpty(),
+        "the nested values decline must not be re-guessed textually: " + on);
+    SourceMetadataScannerState.BeanCandidate bean = onScanner
+        .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.Wrapped"))
+        .findFirst().orElseThrow();
+    assertTrue(bean.profileAbstention().present(),
+        "the decline carries evidence: " + bean);
+    assertEquals("profile_mirror_unattributed",
+        bean.profileAbstention().code());
+    assertEquals("demo.Wrapped", bean.profileAbstention().member());
   }
 
   @Test
@@ -762,12 +781,30 @@ class JavacFrameworkAnnotationMigrationTest {
         new SourceMetadataScanner(spring), "demo.WrappedConditions");
     List<String> offPaths = pathsOf(new SourceMetadataScanner(quarkus));
     System.setProperty(FLAG, "true");
-    // The textual consumers union over the nested occurrence; the index
-    // path must decline rather than drop it.
-    assertEquals(offConditions, conditionsOf(
-        new SourceMetadataScanner(spring), "demo.WrappedConditions"));
-    assertEquals(offPaths, pathsOf(new SourceMetadataScanner(quarkus)));
+    SourceMetadataScanner onSpring = new SourceMetadataScanner(spring);
+    List<String> onConditions = conditionsOf(onSpring, "demo.WrappedConditions");
+    // Issue #202 slice 2: the condition decline is AUTHORITATIVE — no
+    // textual re-guess, the fabricated nested condition string never
+    // enters the answer, and the decline carries
+    // condition_mirror_unattributed evidence. The flag-off golden
+    // keeps the textual union.
+    assertTrue(onConditions.isEmpty(),
+        "the nested condition decline must not be re-guessed textually: "
+            + onConditions);
+    SourceMetadataScannerState.BeanCandidate bean = onSpring
+        .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.WrappedConditions"))
+        .findFirst().orElseThrow();
+    assertTrue(bean.conditionAbstention().present(),
+        "the decline carries evidence: " + bean);
+    assertEquals("condition_mirror_unattributed",
+        bean.conditionAbstention().code());
+    assertEquals("demo.WrappedConditions", bean.conditionAbstention().member());
     assertEquals(2, offConditions.size(), offConditions.toString());
+    // The route side is a documented residual this slice (PLAN-202
+    // §5-R2): the paths arm keeps the textual re-guess and the
+    // flag-parity assertion stands unchanged.
+    assertEquals(offPaths, pathsOf(new SourceMetadataScanner(quarkus)));
     assertTrue(offPaths.contains("/real") && offPaths.contains("/inner"),
         offPaths.toString());
   }
