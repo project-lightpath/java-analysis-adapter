@@ -1,0 +1,140 @@
+# RESOLUTION-172 — Restore inherited @Observes roots
+
+Issue: #172 (decline-side residual from #159 item 1)
+Plan: `docs/plans/PLAN-172.md` (4 adversarial review rounds, 22 findings,
+all dispositioned; PLAN-SOUND at round 4)
+Commits: RED_172 4939805e → GREEN_172 a1b64d77 → EVIDENCE_172 (this
+commit). No REFACTOR commit: the helpers were split into
+`InheritedObserverScanning` from the start (PMD CognitiveComplexity and
+CPD constraints folded into the plan, round-2 finding 3) and `make
+java-lint` reported zero findings on the GREEN code — there was no
+behavior-identical restructuring left to do.
+
+## What changed
+
+`FrameworkEntrypointScanning.messageListenerMethods` now passes
+`autoAddScopeTypes ∪ InheritedObserverScanning.inheritedObserverBases(...)`
+into the Quarkus `@Observes` scan only. `InheritedObserverScanning`
+promotes a base when: it is a declared `class` (records cannot be
+extended; interfaces/enums cannot be superclasses), abstract,
+CDI bean-annotated (`cdiBeanDeclared`, non-local), declares a canonical
+`@Observes` method of its own, and a selected type's extends-clause FIRST
+name resolves to it (two-arg `resolveReferenceType`, JLS 6.4.1 order,
+`memberTypeShadowsImport`-guarded) while that subclass is bean-declared
+against the UN-WIDENED auto-add-scope set (non-circular, K20). The
+`@Scheduled` and `@ConsumeEvent` scans keep passing `Set.of()` — the
+mechanism-awareness constraint is structural, not conditional (K17).
+
+Attribution decision (issue asked for an explicit call): BASE-declared.
+The fact's callee is `demo.AbstractBase#onBaseEvent` — the method
+declaration exists only there; a subclass-attributed callee would name a
+member with no declaration site, which downstream edge attachment cannot
+resolve. ArC's registration is (bean = ConcreteChild, method =
+AbstractBase#onBaseEvent): the fact names the invoked method, the
+registering bean is gate provenance the bounded fact shape does not carry
+(no mechanism's gate provenance is per-fact evidenced — the auto-add-scope
+promotion is not either). Certainty stays POSSIBLE through the shared
+metadata-gated ladder; no registration is fabricated (the ArC
+registration behavior is javap-verified first-hand, RESOLUTION-159:
+`BeanDeployment.findBeans` walks the superclass chain and adds the
+`@Observes` method to the observer map before the declaring-class
+abstract check, arc-processor 3.40.1, offsets 1033–1057/1183–1221).
+
+Visibility changes (behavior-identical, documented per the plan):
+`cdiBeanDeclared`, `isArcBeanKindDeclaredType`, `CDI_OBSERVES_ANNOTATIONS`
+widened private → package-private for the new class; the shared channel
+parameter renamed `quarkusAutoAddScopeTypes` → `quarkusBeanEvidenceTypes`
+(7 sites — its meaning widened from one build-step promotion to scan-local
+bean evidence; every other caller passes `Set.of()`).
+
+## Receipts
+
+- **RED_172** (4939805e): 11 emission cells red (K16, K17 observer side,
+  K20 middle, K21, K22, K23, K24, K26, K30a, K31, K33) + the e2e scenario
+  `quarkus-event-bus/inherited-observer-base` red; the 9 decline pins
+  green. One RED-fixture defect found and fixed during GREEN: K20's
+  `MiddleBase.java` was missing the `jakarta.enterprise.event.Observes`
+  import, so the fixture did not compile (an empty fact list in a scratch
+  probe located it — the AGENTS boundary discipline; the scratch probe was
+  ephemeral and is not committed). The corrected K20 was red pre-GREEN
+  for the intended reason (no emission) and green post-GREEN.
+- **GREEN_172** (a1b64d77): the 20 K-cells green; full suite green.
+- **Mutation receipts** (temporary production mutations, focused 20-cell
+  run, full red/green partitions):
+  - m1 (union leaks into the scheduled scan) ⇒ red **K17 only** — the
+    base's `tick` emitted as `quarkus-scheduled-task` through the channel.
+  - m2 (base `cdiBeanDeclared` condition dropped) ⇒ red **K27 only**.
+  - m3 (`memberTypeShadowsImport` guard dropped) ⇒ red **K25 only** (an
+    intermediate m2+m3 run also reddened K27 — the combined mutation was
+    discarded and m3 re-run clean after restoring condition 2).
+  - m4 (condition 4, the subclass linkage, dropped) ⇒ red **K18, K19,
+    K20 (top), K24, K25, K29, K30b, K31, K32, K34**; K27 stays green
+    (condition 2 holds it — that is m2's kill); **K30a stays green**
+    (it expects the emission). **Plan-vs-actual divergence, recorded**:
+    PLAN-172 §5 predicted K28 in m4's red set — wrong: K28's fixture has
+    no selected base at all, so there is nothing to promote and the cell
+    cannot redden under m4. K28's decline is pinned by the unresolvable
+    extends clause under the REAL code, which is the meaningful guard.
+    K24/K25/K31/K34 redden under m4 because their namesake bases promote
+    without linkage — a superset effect the plan's partition did not
+    enumerate; the receipts record the actual partition.
+  - m5 (same-package-first extends resolution — the JLS-violating order)
+    ⇒ red **K24 only**.
+  - m6 (condition 4b evaluates the growing bases set — the circular
+    channel) ⇒ red **K20 only** (the TOP starts emitting through the
+    middle's channel membership).
+- **Gates** (after GREEN, production code identical to HEAD):
+  - `make adapter-test`: 1440 tests across the default, large-archive and
+    sootup executions, **zero failures** (FrameworkEntrypointFactsTest
+    235/235; E2eScenarioSuiteTest 86/86 — one fewer scenario than before
+    the rename is expected: `inherited-observer-decline` became
+    `inherited-observer-base`, one-for-one).
+  - `make java-lint`: **PASS**, zero findings outside the reviewed
+    baseline (pinned Temurin 17.0.21.1 via the bootstrap script).
+  - `make adapter-coverage`: **PASS** — JaCoCo `check@coverage-floor`
+    bundle LINE COVEREDRATIO ≥ 0.85 met at **87.24%** (13748/15758;
+    RESOLUTION-159 measured 86.76% pre-#172).
+- **Operational note**: stale `target/test-classes/e2e` artifacts (a git-mv
+  rename is not propagated by incremental resource copying) produced a
+  false 28-failure e2e run mid-GREEN; deleting `target/test-classes/e2e`
+  and re-running produced the true green partition. `make adapter-test`
+  is unaffected (CI builds fresh).
+
+## Residuals (unchanged behavior, documented — PLAN-172 §6)
+
+1. Multi-level chains (K20): ArC registers the top base's observer for
+   the leaf bean too; #172 restores only the middle (single-level
+   linkage). #84/#94 follow-up candidate.
+2. Unselected/ambiguous superclass references (K28, K32): decline.
+3. Nested bases (K29, both the `extends Outer.Base` spelling and a simple
+   import of a nested type) and same-CU bases declared after the file's
+   first top-level type (K30b): decline (under-match only). K30a pins the
+   base-first same-CU order EMITTING (JLS-correct).
+4. Un-annotated base + annotated subclass (K27): #84/#94 family.
+5. Superinterfaces / interface default `@Observes`: unchanged, ArC-faithful.
+6. Non-static member-class subclass shape (K10 family): unchanged, #159.
+7. `@ConsumeEvent` on an abstract base: unchanged (shape-gated).
+8. `@Vetoed` on the subclass: false POSSIBLE (sibling of #159 item 2,
+   tracked there). `@Vetoed` on the BASE is a non-manifestation — ArC
+   registers through the subclass bean regardless; condition 2 must not
+   be "fixed" for it.
+9. Type-annotated superclass spellings (K34): decline (same as Quartz
+   arm B).
+
+## #159 item 1 disposition
+
+The abstract-class/enum shapes named in the issue text are already
+declined (landed in #159, pins K1–K4). The remaining item-1 shape — the
+non-static member class with a bean-defining annotation emitting through
+the bean arm (K10) — does NOT fall out of this change: fixing it needs
+static-member-evidence filtering in `isArcBeanKindDeclaredType`, which
+would also change the direct `@Observes` arm and the inherited arm's
+subclass evidence. Left with #159.
+
+## Coordination
+
+Branch rebased onto origin/main 512a3c91 before implementation (diff over
+the touched files empty). PR #198 (issue #191) adds cells to the same
+test file — a rebase conflict there is expected and mechanical. The
+`inherited-observer-decline` → `inherited-observer-base` e2e rename is
+recorded here; frozen historical docs (PLAN-167.md) keep the old name.

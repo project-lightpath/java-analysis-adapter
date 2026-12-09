@@ -1,9 +1,8 @@
 # PLAN-172 — Restore inherited @Observes roots (abstract bean-annotated base + concrete subclass bean)
 
-Status: REVIEWED (adversarial plan-review rounds 1–3 dispositioned; r3 fixed
-the K30 underdetermination — split into K30a base-first EMITS via the
-incidental same-CU arm of the samePackage resolver / K30b subclass-first
-DECLINED — plus K16 whole-cell sanction, K26 and m4 wording)
+Status: IMPLEMENTED (RED 4939805e → GREEN a1b64d77 → EVIDENCE; 4 adversarial
+review rounds, 22 findings dispositioned; mutation receipts m1–m6 and gates
+in RESOLUTION-172)
 Issue: #172 (decline-side residual from #159 item 1, filed from PR #169 / CodeRabbit round 1)
 Branch: `issue-172-inherited-observes` from `origin/main` @ dcb79f4e
 
