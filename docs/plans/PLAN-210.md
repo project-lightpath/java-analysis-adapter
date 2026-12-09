@@ -118,16 +118,20 @@ eligible at all).
 
 **Scope (the sole-authority condition):** the arm runs in the non-vacuum
 path exactly when the shape is the SOLE authority for the requested
-identity — `requestedShape.isPresent() && !requestedShape.get().equals(
-textualErasedRaw)` where `textualErasedRaw` is
-`canonicalType(eraseGenericArguments(requestedType), file, scanner)`
-(possibly empty). This covers BOTH shapes the S2 runs measured: the
-textual VACUUM (shape filled it — today's vacuum path already runs the
-arm; the CR-8554 fixture is this shape, so the scoping keeps it green)
-and the DIVERGENCE (shape overrode a wrong textual raw — the flip's
-target). At AGREEING sites (textual raw == shape) the non-vacuum path is
-byte-identical to today. The `forCertainty` split (CodeRabbit 4724642492)
-is unchanged: the simple-name fallback stays eligibility-only.
+identity — `requestedShape.isPresent() && !hasGenericArguments(
+requestedType) && !requestedShape.get().equals(textualErasedRaw)` where
+`textualErasedRaw` is `canonicalType(eraseGenericArguments(requestedType),
+file, scanner)` (possibly empty) — the generics gate is part of the
+condition (plan review round 2, finding 1: the vacuum-path arm hard-gates
+generics at TypeMatching.java:138, and the extension must not admit
+erased row-contract comparisons for generic requests). This covers BOTH
+shapes the S2 runs measured: the textual VACUUM (shape filled it —
+today's vacuum path already runs the arm; the CR-8554 fixture is this
+shape, so the scoping keeps it green) and the DIVERGENCE (shape overrode
+a wrong textual raw — the flip's target). At AGREEING sites (textual raw
+== shape) and for GENERIC requests the non-vacuum path is byte-identical
+to today. The `forCertainty` split (CodeRabbit 4724642492) is unchanged:
+the simple-name fallback stays eligibility-only.
 
 **Residual derivation (plan review round 1, finding 1, option (a) + (b)
 hybrid):** at sole-authority sites a candidate admitted ONLY through the
@@ -242,7 +246,9 @@ potentially-DEFINITE fact; (ii) the safety the pins protected (an answer
 at all) is preserved flag-off and at every agreeing site; (iii) the lost
 flag-on match (itemBean/stringBean) is the accepted completeness cost of
 the true identity — no bean actually provides the nested type. The §9 S2
-run is the enumeration boundary: NO other existing test may change.
+runs (BOTH the §3.1/§3.2 run and the S2c full-design run: §3.3 scoping +
+§3.3a + §3.4 cap) are the enumeration boundary: NO other existing test
+may change.
 
 ## 5. Documented residuals (defect class + fail-closed alternative)
 
@@ -309,6 +315,17 @@ run is the enumeration boundary: NO other existing test may change.
   keeps its JLS-wrong answers at divergent sites (the pinned goldens).
   Defect class: the opt-out contract (#66); fail-closed alternative: the
   flag itself.
+- **R7 — divergence is undetectable at shape-DECLINED sites (plan review
+  round 2, finding 4).** `requestedShape` returns empty on explicit
+  receiver parameters, unique-member lookup ambiguity or overload arity
+  mismatch, and the phantom-constructor count mismatch
+  (JavacInjectionTypeShapes.java:56-58, 90-109). At such sites a wrong
+  textual identity stands unchallenged: no divergence evidence, no §3.4
+  generic cap. Defect class: seam declines with no disproof signal (the
+  participation rule: a decline IS the textual fallback — javac asserted
+  nothing). Fail-closed alternative: none short of fixing the decline
+  causes themselves (each guarded for misattribution-prevention
+  reasons); pre-existing, unchanged by this slice.
 
 ## 6. Defect oracle
 
@@ -365,7 +382,7 @@ discipline):
    unresolvable-simple-spelling metadata-only row for the true identity
    is COUNTED (§3.3a) — certainty stays POSSIBLE, never an unopposed
    DEFINITE; and at an AGREEING site the match set is byte-identical to
-   flag-off-today (the §3.3 scoping: no fallback-admitted callee at
+   flag-on-today (the §3.3 scoping: no fallback-admitted callee at
    agreeing sites).
 
 Plus the two §4 pin edits (their flag-on arms flip; flag-off goldens
@@ -405,7 +422,7 @@ regression gate; changed-production lines target ≥90% (owner direction).
   unresolved (textual blind). The flip must not touch this — verified
   unchanged post-mutation.
 
-**S2 — crude flip blast radius (scratch production mutation, reverted).**
+**S2 — crude flip blast radius (scratch production mutations, reverted).**
 `erasedRaw` inverted to shape-first + the §3.2 identity helper in
 `contractMatches`/`metadataCandidateTypeMatches`:
 
@@ -414,12 +431,18 @@ regression gate; changed-production lines target ≥90% (owner direction).
   shape-present path skipped the vacuum path's associated-row arm, so
   the ambiguous-contract producer LEFT the match set — a hidden
   competitor. This measured failure is the §3.3 design requirement.
-- SECOND run (with §3.3): 1211 tests, **exactly the 2 §4 pin failures**
-  — the enumeration boundary for §4. All e2e scenario pins,
-  `JavacResolverAccuracyTest`, and every other suite cell green.
-  Post-mutation probe re-runs: P1 flag-on no-match UNRESOLVED (wrong
-  DEFINITE retired), P2 flag-on `callee=demo.Config#trueBean` (true bean
-  recovered), P1/P2 flag-off byte-identical, P4 unchanged.
+- SECOND run (with the unconditional §3.3 form): 1211 tests, **exactly
+  the 2 §4 pin failures**.
+- **S2c (plan review round 2, finding 2 — the full amended design):**
+  §3.3 SCOPED to the sole-authority condition (generics-gated) +
+  §3.3a's indexMetadataMatch relaxation (shape-presence gate, row
+  counting widened at every shape-present site) + the §3.4
+  generic-identity cap: 1207 + 1 + 203 executions, **exactly the 2 §4
+  pin failures** — the round-1/2 amendments are measured
+  corpus-neutral. Post-mutation probe re-runs: P1 flag-on no-match
+  UNRESOLVED (wrong DEFINITE retired), P2 flag-on
+  `callee=demo.Config#trueBean` (true bean recovered), P1/P2 flag-off
+  byte-identical, P4 unchanged.
 
 **S3 — JLS confirmation (javac scratch compile).**
 `class Consumer extends Outer` with `import other.Inner` and a
@@ -427,16 +450,32 @@ regression gate; changed-production lines target ≥90% (owner direction).
 — the inherited-member shadow over the single-type import is real, javac
 ground truth (the AGENTS JLS 6.4.1 precedence list, rung 4 over rung 3).
 
+**S4 — array/varargs spelling parity (to run before GREEN, plan review
+round 2, finding 5).** Inspection says both divergence-predicate arms
+normalize identically (varargs → `Foo[]`, arrays → `raw + "[]"`, shapes
+render dotted `canonical[]`), but AGENTS forbids inspection-only
+verification of name arithmetic: one scratch probe (array-typed and
+varargs injection parameters at agreeing and divergent nested sites)
+must confirm the predicate classifies them correctly before GREEN.
+
 ## 10. Commit plan
 
 PLAN_210_01 (this document) → adversarial plan-review round(s)
-(REVIEW_210_plan_nn, findings folded here) → RED_210_01 (the §7 cells
-failing + the two §4 pin edits, expected failure set stated) →
-GREEN_210_01 (minimal fix: §3.1-§3.4) → REFACTOR_210_01 (if needed) →
+(REVIEW_210_plan_nn, findings folded here) → RED_210_01 → GREEN_210_01
+(minimal fix: §3.1-§3.4; the now-structurally-dead CodeRabbit 4724039692
+divergence guard in `indexContract` is removed with a comment pointing
+at §3.1, plan review round 2 finding 6) → REFACTOR_210_01 (if needed) →
 EVIDENCE_210_01 (four-gate receipts + changed-line coverage) →
 REVIEW_210_nn implementation review rounds to zero new addressable
 findings → PR (title per the slice-1/2 pattern) → CodeRabbit follow-up
 rounds per the #200/#208 precedent.
+
+**RED_210_01 expected failure set (plan review round 2, finding 3):**
+failing at HEAD — cells 1, 3, 4, 5, 8, 9 (divergent half) + the two §4
+pin edits (D8p, D10); green-at-HEAD regression guards, committed in RED
+and labeled as such — cells 2, 6, 7, and cell 9's agreeing-site half.
+The S4 array/varargs probe runs before GREEN (its outcome may add a RED
+cell; if so, the addition is disclosed in the GREEN message).
 
 ## 11. Confidence score
 
