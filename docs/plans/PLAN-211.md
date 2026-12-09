@@ -115,6 +115,20 @@ classic-main emission when the index resolves the true canonical
 parameter vector; that shape is cell 2's RED target, with an explicit
 degradation path if it is not constructible at business level.
 
+Varargs policy (review round 6, finding 2 — probe-verified in-tree):
+the canonical shape gate `parameterTypes().equals(List.of(
+"java.lang.String[]"))` and the textual ladder AGREE on the varargs
+spelling `main(String... args)`: the textual parameter parser folds
+`...` to `[]` (`SourceMetadataScannerTextLayer19.java:193-196`, so
+`commandLineRunnerParameters` accepts it and
+`resolvesToJavaLangString` sees `String[]`), and javac models the
+varargs parameter as an ArrayTypeMirror that
+`MemberTypeShapes.canonicalType` erases to `java.lang.String[]`. The
+flip is therefore invisible on the shape; cell 1's RED set pins it
+empirically (a varargs fixture asserted byte-identical across both
+flag states) rather than by inspection.
+
+
 ### 3.2 `member_absent` candidate decline — owner-conditioned, protective (review round 1, findings 1-2)
 
 `correlatedWithIndex` returns `member_absent` whenever the
@@ -132,7 +146,16 @@ textual ladder (javac has no provable opinion about THIS declaration);
 owner resolved in-file + empty group → the textual candidate is a
 false attribution and is declined, following the launch-arm precedent
 (no fact, no diagnostic — R4; the `withSilencedEvidence` guard already
-protects build-failed indexes).
+protects build-failed indexes). Review round 6, finding 1: the decline
+is further conditioned on NAME-LEVEL absence — the owner's index
+member list for the name `main` (unfiltered by kind or arity,
+`index.members(ownerType, "main")`) must be empty. The correlation
+group's kind+arity filter can surface `member_absent` for a member
+that EXISTS with a different recorded arity or kind (an error member
+whose recorded arity diverges from the textual count is excluded at
+the group stage), and for that shape the "false attribution"
+derivation does not hold — it keeps the textual ladder exactly as
+any other abstention does.
 
 Measured boundary (review round 1, finding 1): this flip is
 PROTECTIVE on the current corpus — no known wrong emission rides
@@ -159,11 +182,23 @@ takes the NAME answers from javac when the advisory index
   javac hit becomes a resolved answer (recovery — e.g. an
   escape-spelled package directive defeats the textual
   `SourceFile.typeName()` key but not javac). Sites join through the
-  walk's `filesByIdentity` (real-path keyed).
+  walk's `filesByIdentity` (real-path keyed). Join-miss fallback
+  (round 6, finding 5: the lookup walk and the index's build walk are
+  two constructions; a file added/removed between them yields an index
+  hit with no lookup-walk site): an index declaration with no walk
+  site contributes NO site and does not by itself answer the query —
+  the answer falls back to the textual verdict for that declaration
+  (a javac name answer never fabricates a site).
 - **Nested chains:** when the index is healthy, the nested-spelling
-  verification uses the index's type nesting; divergence sets the
-  EXISTING `nestedTypeUnverified` flag (fail-visible, never a
-  fabricated confirmation). PER-ANSWER FALLBACK (review round 2,
+  verification uses the index's type nesting; the EXISTING
+  `nestedTypeUnverified` flag carries the index verdict in BOTH
+  directions (round 6, finding 4a: an index-confirmed chain CLEARS a
+  textual unverified flag; an index-refuted chain SETS it — the flag
+  is the verdict channel, never a fabricated confirmation). A nested
+  spelling resolved by the index as a WHOLE (e.g. byBinary
+  `demo.Outer$Inner`) decomposes into the existing record shape via
+  the same QueryShape semantics (finding 4b: `typeName` = the
+  top-level, `nestedTypeName` = the `$`-normalized remainder). PER-ANSWER FALLBACK (review round 2,
   finding 2): the index flips the flag only when it POSITIVELY
   resolves the query's top-level type (canonical/binary hit) and the
   nested spelling then misses — a top-level MISS keeps the textual
@@ -208,17 +243,17 @@ session with git grep):**
 - **DELETABLE (zero references anywhere, one REFACTOR-class commit,
   `safe_delete`-verified):**
   1. `SourceMetadataScannerState.ConstructorInfo`
-     (`SourceMetadataScannerState.java:535`) — orphaned exactly as the
+     (`SourceMetadataScannerState.java:534`) — orphaned exactly as the
      plan predicted; `FrameworkInjectionScanning` uses its own private
      record (`FrameworkInjectionScanning.java:284`).
-  2. `JavacFrameworkAnnotationValues.mediaValues` (`:159`) — zero
+  2. `JavacFrameworkAnnotationValues.mediaValues` (`:157`) — zero
      callers; superseded by the #202/#209 outcome seam
      (`FrameworkRouteValues` calls `scanner.mediaValues` textual
      fallbacks and `valuesOutcome`, never this wrapper).
-  3. `JavacFrameworkAnnotationValues.pathValues` (`:170`) — zero
+  3. `JavacFrameworkAnnotationValues.pathValues` (`:168`) — zero
      callers; route callers use `pathValuesOutcome`
      (`FrameworkRouteValues.java:71`).
-  4. `JavacFrameworkAnnotationValues.values` (`:76`) — sole caller is
+  4. `JavacFrameworkAnnotationValues.values` (`:74`) — sole caller is
      the dead `mediaValues` wrapper; transitively dead, deleted
      together with #2.
   5. Unused import blocks: `FrameworkRouteScanning` (16 imports;
@@ -371,7 +406,11 @@ flag-off golden per shape):
 
 1. `correlatedClassicMainShapeFollowsTheIndex` — control: plain
    classic main, flag-on fact byte-identical to today (gate flip is
-   invisible on agreeing shapes); flag-off golden identical.
+   invisible on agreeing shapes); flag-off golden identical. Includes
+   the varargs shape `main(String... args)` (round 6, finding 2:
+   both arms canonicalize it to `java.lang.String[]`; asserted
+   byte-identical across both flag states — the empirical pin the
+   in-tree derivation above predicts).
 2. `classpathSuperclassStringShadowDeclinesUnderJavacAuthority` —
    the ladder's remaining escape axis (review round 2, finding 1;
    the in-file-set multi-level shape is FALSIFIED — the transitive
