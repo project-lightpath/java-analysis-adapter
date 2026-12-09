@@ -118,13 +118,52 @@ Round 3: NO NEW ADDRESSABLE FINDINGS (convergence).
   controller + per-name resolution) and `FrameworkRouteValues` (the
   class-level questions, evidence helpers, media/headers/params arms).
 
-## Gates
+## CodeRabbit PR-review round (RED_209_02 / GREEN_209_02 / RED_209_03 / GREEN_209_03)
 
-EVIDENCE_209_01 receipts (final HEAD f6afd2b2 + this commit): `make
-adapter-test` 1217 + 1 + 213 executions, zero failures; `make
-java-lint` PASS (0 findings outside the reviewed baseline, measured
-under the digest-verified Temurin 17.0.21.1); `make e2e-test` 86/86;
-`make adapter-coverage` — JaCoCo `check@coverage-floor` met, bundle
+Four findings (CR-1 MAJOR, CR-2/3/4 MINOR), all triaged Engram-first,
+consolidated in PLAN-209 §12, and reproduced red-first before fixing:
+
+- **CR-1 (MAJOR)** — an unresolved CONSTANT renders as javac's
+  `<error>` sentinel (quoted, so render usability ignores it) and the
+  mirror-answer fabricated `profiles=[<error>]` (empirically observed
+  at RED). Fixed in `mirrorAnswer`, then WIDENED by the follow-up
+  adversarial review (F1, the AGENTS enumerate-all-manifestations
+  rule): the same channel was open on the clean count==1 arms — the
+  shared `mirrorReadable` gate now guards every arm that renders a
+  mirror's arguments as an answer (an ordinary decline on the clean
+  arms, unprovable on the conflict arms). Cross-seam residual PROBED
+  and filed as issue #217 (the qualifier seam's `Qualifier:<error>`
+  fabrication — pre-existing slice-1 behavior, out of scope here).
+- **CR-2 (MINOR)** — the route-candidate dedup discarded a
+  duplicate's abstention marker; fixed by the per-method routeKey-keyed
+  merge (retained candidate keeps ID/certainty/symbols and gains the
+  marker). The scope narrowing versus the old global `seen` set is
+  documented (F3): the old silent drop on non-compiling source was
+  itself an AGENTS silent-skip defect.
+- **CR-3 (MINOR)** — the media evidence now follows the
+  `overrideValues`-selected block; F2 closed the inverse edge (the
+  method abstention kept unconditionally when its empty textual
+  fallback under an unprovable conflict drove the class inheritance).
+- **CR-4 (MINOR)** — two evidence slots (class-block, method-block)
+  across the value kinds, the class slot winning when present.
+
+The CR follow-up review (one round) verdict: the four findings valid
+and fixed; F1's widening and F2 caught by the round itself; F3/F4
+INFO disclosures folded (dedup-scope documentation; cells 7c/7d
+strengthened to pin exact outcomes).
+
+## Gates (superseded by the final receipts below)
+
+GREEN_209_02 receipts: `make adapter-test` 1222 executions, zero
+failures; `make java-lint` PASS; `make e2e-test` green;
+`make adapter-coverage` floor met.
+
+EVIDENCE final receipts (final HEAD 6d2a7c52, post CR-round): `make
+adapter-test` 1224 + 1 + 213 executions, zero failures (the four CR
+cells and the two F1/F2 cells added); `make java-lint` PASS (0
+findings outside the reviewed baseline, measured under the
+digest-verified Temurin 17.0.21.1); `make e2e-test` 86/86; `make
+adapter-coverage` — JaCoCo `check@coverage-floor` met, bundle
 line coverage 87.2451% against the 85.0 floor (no floor change
 warranted). Changed-class line coverage: FrameworkRouteScanning
 100.0%, FrameworkRouteValues 100.0%, JavacFrameworkAnnotationValues
