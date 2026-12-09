@@ -84,6 +84,17 @@ name+void gates and the `declaringType` computation, when
 scanner.ownerTypeFor(file, method), method)` (the shared #77 owner
 normalization).
 
+- **Release-faithfulness precondition (GREEN_211_02, the coverage-lane
+  lesson)**: the gate requires the index to have compiled at the
+  estate's `javaRelease` (no `release_clamped` diagnostic). Under a
+  runtime below the estate release the index clamps, the estate's
+  newer-syntax units (compact source files) poison sibling name
+  resolution, and the correlated shape is not provable at the estate's
+  language level — the ladder decides (a degraded index degrades to
+  today's behavior, never to fact loss). Found by `make
+  adapter-coverage` (pinned Temurin 17, release-25 estate, j28g);
+  the §11.1 S2 re-run covered `adapter-test` (ambient JDK 25) only —
+  the lane-JDK difference was the missed variable, now cell 10's pin.
 - **Member correlates** → the member's canonical shape decides classic
   eligibility: `publicMember() && staticMember() &&
   parameterTypes().equals(List.of("java.lang.String[]"))` (canonical
@@ -522,6 +533,12 @@ flag-off golden per shape):
    the textual verdict by construction of the sites-join code).
 8. `factIdsAreStableAcrossTheAuthorityFlip` — facts emitted in BOTH
    flag runs keep byte-identical IDs on the new fixtures; cell 2's declined fact is ABSENT flag-on, never re-spelled (§3.4; review round 3, finding 1 — the flag-off golden emits what flag-on declines, so the invariant is surviving-facts identity, not set equality).
+9. (added at GREEN_211_02) `releaseClampedIndexKeepsTheTextualLadder`
+   — the §3.1 release-faithfulness precondition: under a runtime
+   below the estate release (runtime-conditional cell, the j19
+   precedent), a release-25 estate with compact-file siblings keeps
+   the classic main fact flag-on (j28g's fixture shape; the
+   coverage-lane JDK-17 lesson).
 
 UT coverage: new branches (correlation gate, member_absent decline,
 advisory javac-first lookup, unhealthy fallbacks) exercised through
