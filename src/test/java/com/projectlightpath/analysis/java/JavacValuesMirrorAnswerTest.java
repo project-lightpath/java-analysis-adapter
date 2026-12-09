@@ -243,6 +243,63 @@ class JavacValuesMirrorAnswerTest {
   }
 
   // ------------------------------------------------------------------
+  // Cell 3b (CodeRabbit CR-1, MAJOR): an unresolved profile CONSTANT
+  // renders as javac's <error> sentinel — the mirror holds no readable
+  // value, so the conflict must stay FAIL-CLOSED (never a fabricated
+  // "<error>" profile).
+  // ------------------------------------------------------------------
+
+  @Test
+  void unresolvedConstantMirrorStaysFailClosed() throws IOException {
+    AnalysisContext context = springContext("error-constant", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/context/annotation/Profile.java",
+        "package org.springframework.context.annotation;"
+            + " public @interface Profile { String[] value() default {}; }",
+        "demo/Wrapper.java", """
+            package demo;
+            import org.springframework.context.annotation.Profile;
+            public @interface Wrapper { Profile value(); }
+            """,
+        // MISSING is deliberately undefined: javac records the element
+        // as the <error> sentinel.
+        "demo/ErrorBean.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.context.annotation.Profile;
+            @Component @Wrapper(@Profile("inner")) @Profile(MISSING)
+            public class ErrorBean { }
+            """,
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(ErrorBean bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate on = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(bean -> bean.candidateId().equals("demo.ErrorBean"))
+        .findFirst().orElseThrow();
+    // The <error> sentinel is not a value javac can read — the mirror
+    // cannot answer, so the conflict is UNPROVABLE and the site fails
+    // closed (never a fabricated "<error>" profile in the answer).
+    assertTrue(on.profiles().isEmpty(),
+        "an <error>-sentinel mirror stays fail-closed: " + on.profiles());
+    assertTrue(on.profileAbstention().present(),
+        "the unprovable conflict carries evidence: " + on);
+    assertEquals("profile_mirror_unattributed",
+        on.profileAbstention().code());
+  }
+
+  // ------------------------------------------------------------------
   // Cell 4: the nested condition conflict answers from the mirror —
   // the REAL condition string is recovered, the fabricated "inner"
   // never enters. The flag-off golden arm pins the textual union (the
@@ -606,6 +663,172 @@ class JavacValuesMirrorAnswerTest {
     assertEquals("demo.EscapedTwo#EscapedTwo(2)[0,1]",
         on.qualifierAbstention().member(),
         "the aggregated identity names BOTH declined parameters: " + on);
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 7c (CodeRabbit CR-2, MINOR): the route-candidate dedup must
+  // not discard a duplicate's abstention marker — when a clean
+  // annotation's variant claims the route key first and a conflicted
+  // annotation's textual fallback produces the SAME key, the retained
+  // fact carries the marker.
+  // ------------------------------------------------------------------
+
+  @Test
+  void duplicateRouteCandidatesMergeTheMarker() throws IOException {
+    Map<String, String> files = Map.of(
+        "org/springframework/web/bind/annotation/RestController.java",
+        "package org.springframework.web.bind.annotation;"
+            + " public @interface RestController {}",
+        "org/springframework/web/bind/annotation/RequestMapping.java",
+        "package org.springframework.web.bind.annotation;"
+            + " public @interface RequestMapping {"
+            + " String[] value() default {}; String[] path() default {};"
+            + " String name() default \"\";"
+            + " org.springframework.web.bind.annotation.RequestMethod[]"
+            + " method() default {}; }",
+        "org/springframework/web/bind/annotation/RequestMethod.java",
+        "package org.springframework.web.bind.annotation;"
+            + " public enum RequestMethod { GET, POST, PUT, PATCH, DELETE,"
+            + " HEAD, OPTIONS }",
+        "org/springframework/web/bind/annotation/GetMapping.java",
+        "package org.springframework.web.bind.annotation;"
+            + " public @interface GetMapping { String[] value() default {}; }",
+        "demo/DedupWrapper.java", """
+            package demo;
+            import org.springframework.web.bind.annotation.RequestMapping;
+            public @interface DedupWrapper { RequestMapping value(); }
+            """,
+        // The clean direct @GetMapping claims GET /x first; the
+        // wrapper-nested + quote-bearing direct @RequestMapping pair
+        // conflicts unprovably, and its GET-only textual fallback
+        // re-guesses the SAME route key — the dedup must keep the
+        // marker.
+        "demo/DedupController.java", """
+            package demo;
+            import org.springframework.web.bind.annotation.RestController;
+            import org.springframework.web.bind.annotation.RequestMapping;
+            import org.springframework.web.bind.annotation.RequestMethod;
+            import org.springframework.web.bind.annotation.GetMapping;
+            @RestController public class DedupController {
+              @GetMapping("/x")
+              @DedupWrapper(@RequestMapping(path = "/x",
+                  method = RequestMethod.GET))
+              @RequestMapping(path = "/x", method = RequestMethod.GET,
+                  name = "a\\"b")
+              public String hello() { return ""; }
+            }
+            """);
+    AnalysisContext context = context(
+        "route-dedup-merge", AnalysisContext.Framework.SPRING_BOOT, files);
+    System.setProperty(FLAG, "true");
+    List<SemanticCallFacts.Fact> on = routes(context);
+    assertFalse(on.isEmpty(), on.toString());
+    boolean marked = false;
+    for (SemanticCallFacts.Fact fact : on) {
+      if (attribute(fact, "javacRouteAbstention") != null) {
+        marked = true;
+      }
+    }
+    assertTrue(marked,
+        "the duplicate's marker survives the dedup (merged into the "
+            + "retained candidate): " + on);
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 7d (CodeRabbit CR-3, MINOR): the media evidence follows the
+  // SELECTED values block — a clean non-empty method @Produces
+  // overrides the class values (overrideValues), so the class's
+  // unprovable conflict does not mark the route.
+  // ------------------------------------------------------------------
+
+  @Test
+  void mediaEvidenceFollowsTheSelectedValuesBlock() throws IOException {
+    Map<String, String> files = Map.of(
+        "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs; public @interface Path { String value() default \"\"; }",
+        "jakarta/ws/rs/POST.java",
+        "package jakarta.ws.rs; public @interface POST {}",
+        "jakarta/ws/rs/Produces.java",
+        "package jakarta.ws.rs; public @interface Produces"
+            + " { String[] value() default {}; }",
+        "demo/ProducesWrapper.java",
+        "package demo; public @interface ProducesWrapper"
+            + " { jakarta.ws.rs.Produces value(); }",
+        "demo/MediaController.java", """
+            package demo;
+            import jakarta.ws.rs.Path;
+            import jakarta.ws.rs.POST;
+            import jakarta.ws.rs.Produces;
+            @Path("/real") @ProducesWrapper(@Produces("text/plain"))
+            @Produces("a\\"b")
+            public class MediaController {
+              @POST @Produces("application/json")
+              public String hello() { return ""; }
+            }
+            """);
+    AnalysisContext context = context(
+        "route-media-block", AnalysisContext.Framework.QUARKUS, files);
+    System.setProperty(FLAG, "true");
+    List<SemanticCallFacts.Fact> on = routes(context);
+    assertFalse(on.isEmpty(), on.toString());
+    for (SemanticCallFacts.Fact fact : on) {
+      assertNull(attribute(fact, "javacRouteAbstention"),
+          "the route uses the METHOD's clean media values (override): "
+              + fact.evidence());
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 7e (CodeRabbit CR-4, MINOR): class-block evidence takes
+  // precedence over method-block evidence across value kinds — when
+  // the class @Produces conflicts unprovably and the method @Consumes
+  // does too, the route's abstention names the TYPE (class block),
+  // not the method, whichever kind is merged first.
+  // ------------------------------------------------------------------
+
+  @Test
+  void classBlockEvidencePrecedesMethodBlockAcrossKinds() throws IOException {
+    Map<String, String> files = Map.of(
+        "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs; public @interface Path { String value() default \"\"; }",
+        "jakarta/ws/rs/POST.java",
+        "package jakarta.ws.rs; public @interface POST {}",
+        "jakarta/ws/rs/Produces.java",
+        "package jakarta.ws.rs; public @interface Produces"
+            + " { String[] value() default {}; }",
+        "jakarta/ws/rs/Consumes.java",
+        "package jakarta.ws.rs; public @interface Consumes"
+            + " { String[] value() default {}; }",
+        "demo/ProducesWrapper.java",
+        "package demo; public @interface ProducesWrapper"
+            + " { jakarta.ws.rs.Produces value(); }",
+        "demo/ConsumesWrapper.java",
+        "package demo; public @interface ConsumesWrapper"
+            + " { jakarta.ws.rs.Consumes value(); }",
+        "demo/SlotController.java", """
+            package demo;
+            import jakarta.ws.rs.Path;
+            import jakarta.ws.rs.POST;
+            import jakarta.ws.rs.Produces;
+            import jakarta.ws.rs.Consumes;
+            @Path("/real") @ProducesWrapper(@Produces("text/plain"))
+            @Produces("a\\"b")
+            public class SlotController {
+              @POST @ConsumesWrapper(@Consumes("x")) @Consumes("a\\"b")
+              public String hello() { return ""; }
+            }
+            """);
+    AnalysisContext context = context(
+        "route-slot-precedence", AnalysisContext.Framework.QUARKUS, files);
+    System.setProperty(FLAG, "true");
+    List<SemanticCallFacts.Fact> on = routes(context);
+    assertFalse(on.isEmpty(), on.toString());
+    for (SemanticCallFacts.Fact fact : on) {
+      assertEquals("demo.SlotController",
+          attribute(fact, "javacRouteAbstentionMember"),
+          "class-block evidence precedes method-block across kinds: "
+              + fact.evidence());
+    }
   }
 
   // ------------------------------------------------------------------

@@ -682,6 +682,53 @@ bit, pathValuesOutcome two-field shape, Route threading, routeFacts
 merge) are implementable exactly as written with no unstated
 dependency; all cross-references and code line citations check out.
 
+## 12. CodeRabbit PR-review round (PR #216)
+
+**CR-1 (MAJOR, `JavacFrameworkAnnotationValues.mirrorAnswer`) — VALID,
+empirically confirmed red-first (cell 3b).** An unresolved profile
+CONSTANT renders as javac's `<error>` sentinel: the mirror's values map
+is non-empty and the sentinel renders QUOTED (render usability ignores
+quoted text), so the mirror-answer fabricates a `<error>` profile —
+observed `[<error>]` at RED, a wrong-value channel that active
+metadata could carry into a DEFINITE. Fix: `mirrorAnswer` abstains
+when any element value contains the `<error>` sentinel (the
+conservative boundary — a literal `"<error>"` String abstains too;
+javac exposes both through `getValue()` the same way), so the conflict
+falls back to the fail-closed result.
+
+**CR-2 (MINOR, `FrameworkRouteScanning` route-candidate dedup) —
+VALID, confirmed red-first (cell 7c).** When a clean annotation's
+variant claims the route key first and a conflicted annotation's
+textual fallback produces the SAME key, `seen.add(key)` discards the
+duplicate's abstention marker — the surviving fact reports a textual
+fallback that did not contribute (observed: the GET /x fact kept the
+clean GetMapping symbols with no marker while the marked RequestMapping
+duplicate vanished). Fix: the dedup merges evidence into the retained
+candidate (one fact, retained ID/certainty/symbols, the marker added) —
+the route key is (file, type, method, params, httpMethod, path,
+constraints), so collisions are within one method's variants and the
+per-method merge subsumes the global seen set.
+
+**CR-3 (MINOR, `FrameworkRouteValues.mediaValues`) — VALID, confirmed
+red-first (cell 7d).** `overrideValues` selects the method's media
+values when non-empty, but the evidence merge still attached the
+CLASS's unprovable-conflict marker — the fact reported a textual
+fallback that did not contribute to the route. Fix: the evidence
+follows the selected block (method evidence when the method list is
+non-empty; class evidence when the route inherits the class values).
+
+**CR-4 (MINOR, `FrameworkRouteScanning` evidence merge) — VALID,
+confirmed red-first (cell 7e).** The first-present merge in call order
+let a METHOD-block marker from an earlier-merged kind (consumes) preempt
+a CLASS-block marker from a later kind (produces), violating §3.2's
+class-before-method rule across kinds (observed: the member named
+`demo.SlotController#hello(0)` where the class Produces conflict should
+have carried `demo.SlotController`). Fix: two slots across the
+media/headers/params arms — the first class-block abstention and the
+first method-block abstention are kept separately, and the class slot
+wins when present; the class-level paths/http-methods evidence seeds
+the class slot (unchanged precedence).
+
 ## 11. Confidence score
 
 **0.88** (0.84 → 0.87 by round 1: the empty-answer drop arms
