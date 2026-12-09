@@ -74,8 +74,8 @@ serve the bean side:
 ### 3.2 Fail-closed answer + evidence
 
 `FrameworkBeanScanning.beanValues` (both arms, both sites): on
-`mirrorUnattributed`, the answer is fail-closed `List.of()` — NO textual
-re-guess — and the caller constructs
+`mirrorUnattributed`, that BLOCK's answer is fail-closed `List.of()` —
+NO textual re-guess for that block — and the caller constructs
 `new JavacAbstentionEvidence(code, identity, List.of())`:
 
 - codes: `profile_mirror_unattributed`, `condition_mirror_unattributed`
@@ -85,6 +85,16 @@ re-guess — and the caller constructs
   re-identified `owner#method(arity)` (the `producerQualifiers`
   spelling from slice 1); first-present merge when both blocks conflict
   (documented drop of the second evidence, slice-1 precedent).
+
+**Producer merge semantics (plan review round 1, finding 2):** the
+fail-close is per BLOCK, not per merged candidate — exactly the
+`producerQualifiers` shape. `mergeAnnotationValues` unions the
+class-block and method-block outcomes: a conflicting block contributes
+`[]` plus its evidence; a CLEAN sibling block's mirror values survive
+the union (e.g. class conflict + clean method block with `@Profile("m")`
+→ merged `["m"]` + `profileAbstention` present). The §3.4 caps protect
+the whole candidate regardless of which block conflicted, so the
+surviving value never carries DEFINITE. Cell 6 pins this merge.
 
 `SourceMetadataScannerState.BeanCandidate` gains two normalized-NONE
 fields, `profileAbstention` and `conditionAbstention` (per-kind fields,
@@ -127,16 +137,35 @@ Derived blast radius, both directions (the PR #200 lesson applied):
   hidden-competitor POSSIBLE cap (`activeTypeMatchDeclined`) has no
   values-side channel to close — not carried over, by derivation not
   omission.
-- **Fabricated certainty: YES — the cap.** Profiles and conditions
-  exist in the model to drive `profileSelectionUnknown` /
+- **Fabricated certainty: YES — the cap, on TWO lanes.** Profiles and
+  conditions exist in the model to drive `profileSelectionUnknown` /
   `hasConditions` uncertainty. Emptying them on a conflict would
   DISPEL that uncertainty (with an all-active metadata row set,
   `uncertainMetadata` goes false and `exactCandidateSelection` can
-  grant DEFINITE — §9 spike 2-P4 measurement). Therefore
-  `certainty(...)`: after the two qualifier caps and BEFORE
-  `uncertainMetadata`, any matched candidate carrying
-  `profileAbstention` or `conditionAbstention` caps the ladder at
-  `UNRESOLVED` — visible, never DEFINITE.
+  grant DEFINITE — §9 spike 2-P4 measurement). Therefore:
+  - **Injection lane:** `certainty(...)` — after the two qualifier
+    caps and BEFORE `uncertainMetadata`, any matched candidate
+    carrying `profileAbstention` or `conditionAbstention` caps the
+    ladder at `UNRESOLVED` — visible, never DEFINITE.
+  - **Proxy lane (plan review round 1, finding 1 — BLOCKER):**
+    `ProxyScanning.proxyFact` (`BoundedFrameworkModel.java:726-730`)
+    computes certainty from `profileSelectionUnknown(beanOwner)`
+    INDEPENDENTLY of the injection ladder. Today the fabricated
+    textual union `[inner, prod]` keeps the proxy fact UNRESOLVED;
+    post-flip emptiness dispels it and, with observed metadata plus
+    an exact active/selected proxy row, `exactTarget` grants a
+    fabricated DEFINITE `proxy_dispatch` — the wrong-DEFINITE class
+    this slice retires, on the one shape (nested) where the qualifier
+    seam does not decline. Fix: `profileUnknown` in `proxyFact` also
+    fires when `beanOwner.profileAbstention().present()`
+    (conditions drive no proxy-lane uncertainty today, so
+    `conditionAbstention` is not consulted there), and the bean
+    owner's `profileAttributes()` merge into the proxy evidence
+    (explainable, not silent — the #62 channel shape). RED cell 8
+    covers this lane red-first. Also recorded: the pre-existing
+    escape-shape analog — the slice-1 qualifier decline caps neither
+    lane's proxy facts — is untouched by this slice and noted here to
+    avoid rediscovery.
 - **Fabricated eligibility: NONE.** Since profiles never exclude, an
   emptied profile set admits no one new (unlike the Quarkus qualifier
   empty-request arm of slice 1).
@@ -200,13 +229,30 @@ failures are flag-off breakage the conflict-conditioning eliminates).
   disproven. Fail-closed alternative: drop the family (would lose
   correct facts on incomplete classpaths); declined deliberately. The
   D4 arm retains the #48/#85-1 quote-distinctness guards' spirit.
+- **R1a — regex-blind legal spellings manifest as conflicts (plan
+  review round 1, finding 3 — enumerated over-approximation).** The
+  textual occurrence regex requires `@` immediately followed by the
+  name; Java legally allows whitespace (`@ Profile("prod")`,
+  `@ ConditionalOnProperty`). javac attributes such spellings; the
+  textual capture is blind → count 0 + covering unique mirror → the
+  §2 conflict fires → fail-closed `[]` + evidence + UNRESOLVED cap on
+  a site where the textual answer already agreed (`[]`). Every
+  manifestation: the profile `values` arm, the condition
+  presence-gate extension (§3.3), and — identically — the
+  `@ Wrapper(...)` wrapper-name shape (the wrapper's own name is
+  irrelevant; only the asked name's count matters). Safe direction per
+  AGENTS (abstention over fabricated certainty); no RED cell — the
+  pre/post answers are identical (`[]`), only the evidence and cap are
+  added, and the escape-spelling cells already pin that channel.
 - **R2 — ALL route callers keep the textual re-guess**
   (`FrameworkRouteScanning`: class/method paths, http methods, media,
   headers, params, `hasExplicitMappingPath`). Measured geometry (§9
   spike 2-P3 and code derivation): (a) escape-spelled route annotations
-  are discovery-blind (method extraction rejects the backslash;
-  class-level `@Path` escape makes `quarkusClassPath` false) — no wrong
-  route fact via escape spellings exists today; (b) the nested-shape
+  are discovery-blind at TWO layers — method-site extraction (the
+  PLAN-197 §10 measurement) AND the textual name gates
+  (`hasAnnotation(classBlock, "Path")` at line 92, `routeAnnotations`
+  discovery at lines 196-197, the `quarkusExplicitPath` guard at line
+  305) — so no wrong route fact via escape spellings exists today; (b) the nested-shape
   route decline re-guesses to a FABRICATED extra path variant
   (`/inner`), the known residual wrong fact; (c) a fail-closed empty on
   paths/http-methods means route-DROP (safe) but on
@@ -269,10 +315,20 @@ shape precedent — same fixture scaffolding, same `@Isolated`/
 5. `nestedConditionDeclineIsFailClosed` — conditions arm of the nested
    shape at business level with the cap asserted.
 6. `producerSiteValuesDeclineIsFailClosed` — method-block conflict on
-   a producer: `owner#method(arity)` identity, merged outcome.
+   a producer with a CLEAN class block: merged profiles keep the clean
+   block's mirror value (the §3.2 per-block merge), `owner#method(arity)`
+   identity, cap UNRESOLVED (plan review round 1, finding 2).
 7. `plainValuesSiteIsUnchangedFlagOn` — no-decline control: plain
    `@Profile("prod")` answers `["prod"]` both flags, no evidence, no
    cap path.
+8. `proxyLaneValuesDeclineCannotFabricateDefinite` — plan review
+   round 1, finding 1 (BLOCKER): the nested-profile shape on a bean
+   owning an advisor-annotated method, with one active+selected proxy
+   metadata row and observed metadata — pre-fix the fabricated textual
+   union holds the proxy fact UNRESOLVED via `profileSelectionUnknown`;
+   post-flip the emptied profiles would dispel it and grant DEFINITE
+   `proxy_dispatch`; the §3.4 proxy-lane cap keeps UNRESOLVED with the
+   `javacProfileAbstention` evidence on the proxy fact.
 
 UT coverage: the new branches (conflict detection per kind, presence-gate
 extension, caps, attribute families, producer merge, flag-off arms) are
@@ -353,18 +409,20 @@ findings → PR → CodeRabbit follow-up rounds per the #200 precedent.
 
 ## 11. Confidence score
 
-**0.82.** Raised from the naive 0.6 by the spikes: the conflict
-definition is empirically grounded (spike 1's flag-off counterfactual
-proves blanket fail-close wrong and pins the exact failure set), the
-blast radius is derived in both directions with cited consumers, and
-the pin flips carry a safety-preservation argument (same certainty
-grade, minus the fabrication). Residual risks: (i) the
+**0.86** (raised from 0.82 by the plan-review round: the proxy-lane
+BLOCKER is closed with a cap + red-first cell, the producer merge
+semantics are pinned per-block, and the regex-blindness manifestation
+is enumerated). Residual risks: (i) the
 presence-gate extension (§3.3) newly constructs evidence where today
-is silence — zero suite impact expected (escape spellings only) but
-the RED run must confirm; (ii) the `BeanCandidate` constructor growth
-under PMD; (iii) the producer-site cell's arity/identity spelling must
-match the `producerQualifiers` precedent exactly (the slice-1
-`<init>`-spelling lesson); (iv) cell 3's pre-fix DEFINITE depends on
-metadata-observed plumbing — if the ladder will not reach DEFINITE on
-the fixture, the cell degrades to pinning UNRESOLVED-with-evidence and
-the wrong-DEFINITE claim narrows to the fabricated-evidence channel.
+is silence — zero suite impact expected (escape/whitespace spellings
+only) but the RED run must confirm; (ii) the `BeanCandidate`
+constructor growth under PMD; (iii) the producer-site cell's
+arity/identity spelling must match the `producerQualifiers` precedent
+exactly (the slice-1 `<init>`-spelling lesson); (iv) cell 3's pre-fix
+DEFINITE depends on metadata-observed plumbing — if the ladder will
+not reach DEFINITE on the fixture, the cell degrades to pinning
+UNRESOLVED-with-evidence and the wrong-DEFINITE claim narrows to the
+fabricated-evidence channel; (v) the proxy-lane cell (8) fixture needs
+advisor-annotated target discovery plus proxy metadata plumbing —
+the scaffolding exists (slice-1 e2e and proxy tests) but the exact
+row shape must be lifted from an existing proxy test during RED.
