@@ -112,7 +112,8 @@ ruling** (or an explicit let-the-default-stand).
   the per-family ceiling table above, so a contract author declaring
   one of the six ids sees what the attestation means and where the
   ceiling sits. Gate wording per family matches the scanning code
-  (review r1 F4): consume-event runs under a declaration-shape gate
+  (implementation-review round 1, finding 4 — commit 33dddff8):
+  consume-event runs under a declaration-shape gate
   (Gate.DECLARED_STATIC, not a bean gate), quarkus @Scheduled under
   bean-or-declared-static, observers under the CDI bean gate.
 - **RESOLUTION-84 amendment** (dated addendum, original ladder rows

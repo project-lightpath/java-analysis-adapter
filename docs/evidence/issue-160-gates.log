@@ -1,6 +1,6 @@
 Issue #160 gate receipts (EVIDENCE_160, recorded 2026-12-09, branch
-issue-160-definite-ceiling at the fix head after implementation-review
-round 1; all commands run in the worktree root)
+issue-160-definite-ceiling at the final head after implementation-
+review rounds 1-2; all commands run in the worktree root)
 
 make adapter-test — BUILD SUCCESS, zero failures
   default execution:    Tests run: 1181, Failures: 0, Errors: 0, Skipped: 0
