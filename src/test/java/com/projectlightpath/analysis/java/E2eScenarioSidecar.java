@@ -41,7 +41,7 @@ final class E2eScenarioSidecar {
   private static final Set<String> KNOWN_CONTEXT_KINDS =
       Set.of("plain", "service-loader", "cdi", "quarkus-rest", "spring", "generated", "scoped",
           "quarkus-consume-event", "quarkus-observer", "quarkus-scheduler", "quarkus-event-bus",
-          "spring-listener", "spring-quartz");
+          "spring-listener", "spring-quartz", "scope-mismatch");
 
   private final String scenarioId;
   private final String contextKind;
@@ -50,10 +50,11 @@ final class E2eScenarioSidecar {
   private final JsonNode provenance;
   private final List<ExpectedFact> expectedFacts;
   private final List<ExpectedAbsent> expectedAbsent;
+  private final List<ExpectedDiagnostic> expectedDiagnostics;
 
   private E2eScenarioSidecar(String scenarioId, String contextKind, boolean includeGeneratedRoot,
       String contextScope, JsonNode provenance, List<ExpectedFact> expectedFacts,
-      List<ExpectedAbsent> expectedAbsent) {
+      List<ExpectedAbsent> expectedAbsent, List<ExpectedDiagnostic> expectedDiagnostics) {
     this.scenarioId = scenarioId;
     this.contextKind = contextKind;
     this.includeGeneratedRoot = includeGeneratedRoot;
@@ -61,6 +62,7 @@ final class E2eScenarioSidecar {
     this.provenance = provenance;
     this.expectedFacts = expectedFacts;
     this.expectedAbsent = expectedAbsent;
+    this.expectedDiagnostics = expectedDiagnostics;
   }
 
   static E2eScenarioSidecar load(Path scenarioDirectory) throws IOException {
@@ -74,15 +76,20 @@ final class E2eScenarioSidecar {
     for (Iterator<JsonNode> it = root.path("expectedAbsent").elements(); it.hasNext();) {
       absent.add(ExpectedAbsent.parse(it.next(), scenarioDirectory));
     }
+    List<ExpectedDiagnostic> diagnostics = new ArrayList<>();
+    for (Iterator<JsonNode> it = root.path("expectedDiagnostics").elements(); it.hasNext();) {
+      diagnostics.add(ExpectedDiagnostic.parse(it.next(), scenarioDirectory));
+    }
     rejectUnknownFields(root, scenarioDirectory, "sidecar",
         Set.of("scenarioId", "analysisContext", "matrixProvenance", "expectedFacts",
-            "expectedAbsent"));
+            "expectedAbsent", "expectedDiagnostics"));
     JsonNode analysis = root.path("analysisContext");
     if (!analysis.isMissingNode() && !analysis.isObject()) {
       throw new IllegalStateException("invalid sidecar " + scenarioDirectory
           + ": analysisContext must be an object, got " + analysis.getNodeType());
     }
-    for (String listField : new String[] {"expectedFacts", "expectedAbsent"}) {
+    for (String listField : new String[] {"expectedFacts", "expectedAbsent",
+        "expectedDiagnostics"}) {
       JsonNode list = root.path(listField);
       if (!list.isMissingNode() && !list.isArray()) {
         throw new IllegalStateException("invalid sidecar " + scenarioDirectory
@@ -117,17 +124,17 @@ final class E2eScenarioSidecar {
       throw new IllegalStateException("invalid sidecar " + scenarioDirectory
           + ": scope must be PRODUCTION or TEST, got '" + scope.asText() + "'");
     }
-    if (facts.isEmpty() && absent.isEmpty()) {
-      throw new IllegalStateException("sidecar asserts nothing (expectedFacts and"
-          + " expectedAbsent are both empty — a mistyped key would otherwise pass"
-          + " green): " + scenarioDirectory);
+    if (facts.isEmpty() && absent.isEmpty() && diagnostics.isEmpty()) {
+      throw new IllegalStateException("sidecar asserts nothing (expectedFacts,"
+          + " expectedAbsent, and expectedDiagnostics are all empty — a mistyped"
+          + " key would otherwise pass green): " + scenarioDirectory);
     }
     return new E2eScenarioSidecar(
         root.path("scenarioId").asText(scenarioDirectory.getFileName().toString()),
         root.path("analysisContext").path("kind").asText("plain"),
         root.path("analysisContext").path("includeGeneratedRoot").asBoolean(false),
         root.path("analysisContext").path("scope").asText("PRODUCTION"),
-        root.path("matrixProvenance"), facts, absent);
+        root.path("matrixProvenance"), facts, absent, diagnostics);
   }
 
   /**
@@ -179,6 +186,11 @@ final class E2eScenarioSidecar {
           .toList();
       assertTrue(violations.isEmpty(), () -> scenarioId + ": expected-absent fact is emitted: "
           + violations);
+    }
+    for (ExpectedDiagnostic expected : expectedDiagnostics) {
+      assertTrue(facts.diagnostics().stream().anyMatch(expected::matches), () ->
+          scenarioId + ": no emitted diagnostic matches " + expected
+          + " — emitted: " + facts.diagnostics());
     }
   }
 
@@ -352,6 +364,46 @@ final class E2eScenarioSidecar {
     }
   }
 
+
+  /**
+   * One expected scan-global diagnostic (issue #154): {@code code} is
+   * required; {@code path} and {@code detail} are optional exact matches
+   * against the emitted {@link SemanticCallFacts#diagnostics()} entries.
+   */
+  private static final class ExpectedDiagnostic {
+    private final String code;
+    private final String path;
+    private final String detail;
+
+    private ExpectedDiagnostic(String code, String path, String detail) {
+      this.code = code;
+      this.path = path;
+      this.detail = detail;
+    }
+
+    static ExpectedDiagnostic parse(JsonNode node, Path scenarioDirectory) {
+      rejectUnknownFields(node, scenarioDirectory, "expectedDiagnostic",
+          Set.of("code", "path", "detail"));
+      requireField(node, scenarioDirectory, "expectedDiagnostic", "code");
+      return new ExpectedDiagnostic(
+          requiredText(node, "code"),
+          optionalText(node, "path"),
+          optionalText(node, "detail"));
+    }
+
+    boolean matches(SemanticCallFacts.Diagnostic diagnostic) {
+      return diagnostic.code().equals(code)
+          && (path == null || path.equals(diagnostic.path()))
+          && (detail == null || detail.equals(diagnostic.detail()));
+    }
+
+    @Override
+    public String toString() {
+      return "expectedDiagnostic{" + code
+          + (path == null ? "" : " " + path)
+          + (detail == null ? "" : " " + detail) + "}";
+    }
+  }
 
   /** Rejects fields outside the allowlist — a mistyped key must fail loudly. */
   private static void rejectUnknownFields(JsonNode node, Path scenarioDirectory,
