@@ -515,6 +515,125 @@ class JavacValuesDeclineAuthorityTest {
   }
 
   // ------------------------------------------------------------------
+  // Cell 9: producer CLASS-block conflict — the identity keeps the
+  // TYPE spelling (the producerQualifiers precedent) and the clean
+  // method block's values survive the merge under the cap.
+  // ------------------------------------------------------------------
+
+  @Test
+  void producerClassBlockValuesConflictKeepsTypeIdentity()
+      throws IOException {
+    AnalysisContext context = springContext("producer-class-decline", Map.of(
+        "org/springframework/context/annotation/Configuration.java",
+        "package org.springframework.context.annotation;"
+            + " public @interface Configuration {}",
+        "org/springframework/context/annotation/Bean.java",
+        "package org.springframework.context.annotation;"
+            + " public @interface Bean {}",
+        "org/springframework/context/annotation/Profile.java",
+        "package org.springframework.context.annotation;"
+            + " public @interface Profile { String[] value() default {}; }",
+        "demo/Greeter.java", "package demo; public interface Greeter { }",
+        "demo/Wrapper.java", """
+            package demo;
+            import org.springframework.context.annotation.Profile;
+            public @interface Wrapper { Profile value(); }
+            """,
+        "demo/Config.java", """
+            package demo;
+            import org.springframework.context.annotation.Configuration;
+            import org.springframework.context.annotation.Bean;
+            import org.springframework.context.annotation.Profile;
+            @Configuration @Wrapper(@Profile("inner")) @Profile("conf")
+            public class Config {
+              @Bean @Profile("prod") public Greeter made() { return null; }
+            }
+            """,
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(Greeter bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate on = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(bean -> "made".equals(bean.producerMethod()))
+        .findFirst().orElseThrow();
+    // The clean method block's mirror answer survives the per-block
+    // merge; the class block's conflict contributes no value and keeps
+    // the TYPE identity (not the producer-method re-identification —
+    // that spelling is reserved for method-block conflicts).
+    assertEquals(List.of("prod"), on.profiles(),
+        "the clean method block's mirror value survives the merge: " + on);
+    assertTrue(on.profileAbstention().present(),
+        "the class-block conflict carries evidence: " + on);
+    assertEquals("profile_mirror_unattributed",
+        on.profileAbstention().code());
+    assertEquals("demo.Config", on.profileAbstention().member());
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 10: the D3 residual boundary — a value-less mirror (unresolved
+  // annotation type) over non-blank textual args is a NON-conflict
+  // decline: the textual answer survives and NO evidence is
+  // constructed. Pins that the conflict cannot over-fire on sites
+  // where javac has no values to assert.
+  // ------------------------------------------------------------------
+
+  @Test
+  void conditionUnresolvedTypeDeclineKeepsTheTextualAnswer()
+      throws IOException {
+    // The ConditionalOnProperty stub is deliberately ABSENT: javac
+    // cannot resolve the annotation type, so the mirror is value-less
+    // and the seam declines WITHOUT an authority claim.
+    AnalysisContext context = springContext("condition-d3", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/UnresolvedCond.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+            @Component @ConditionalOnProperty(name = "x")
+            public class UnresolvedCond { }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(UnresolvedCond bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate on = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(bean -> bean.candidateId().equals("demo.UnresolvedCond"))
+        .findFirst().orElseThrow();
+    // javac has no values to assert (the annotation type is
+    // unresolved): the textual answer survives the decline and no
+    // values abstention is constructed — the residual boundary of
+    // PLAN-202 §5-R1.
+    assertEquals(1, on.conditions().size(),
+        "the textual condition answer survives the non-conflict decline: "
+            + on.conditions());
+    assertTrue(on.conditions().get(0).contains("ConditionalOnProperty"),
+        on.conditions().toString());
+    assertFalse(on.conditionAbstention().present(),
+        "a value-less mirror constructs no values abstention: " + on);
+  }
+
+  // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
 

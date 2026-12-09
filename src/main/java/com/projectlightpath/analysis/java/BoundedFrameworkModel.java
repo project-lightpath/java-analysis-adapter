@@ -327,6 +327,19 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           .anyMatch(candidate -> candidate.qualifierAbstention().present())) {
         return SemanticCallFacts.Certainty.UNRESOLVED;
       }
+      // Issue #202 slice 2: the values-seam decline is authoritative —
+      // the emptied profile/condition lists would otherwise DISPEL the
+      // profileSelectionUnknown/hasConditions uncertainty and could
+      // grant a DEFINITE through exactCandidateSelection. Derived
+      // blast radius (PLAN-202 §3.4): profileMatches never returns
+      // FALSE, so values never remove a match or admit anyone new —
+      // the ONLY fabrication direction is certainty, and this cap
+      // closes it.
+      if (request.matches().stream().anyMatch(candidate ->
+          candidate.profileAbstention().present()
+              || candidate.conditionAbstention().present())) {
+        return SemanticCallFacts.Certainty.UNRESOLVED;
+      }
       if (uncertainMetadata(request)) {
         return SemanticCallFacts.Certainty.UNRESOLVED;
       }
@@ -616,6 +629,10 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // class-level candidates are not producers, so this sits outside
       // the producer gate.
       attributes.putAll(candidate.qualifierAbstention().qualifierAttributes());
+      // Issue #202 slice 2: the values declines are fail-closed (empty
+      // values) and visible under their own per-kind keys.
+      attributes.putAll(candidate.profileAbstention().profileAttributes());
+      attributes.putAll(candidate.conditionAbstention().conditionAttributes());
       if (candidate.producer()) {
         JavacDescriptorOutcome descriptor = model.producerDescriptor(scanner, candidate);
         descriptor.descriptor()
@@ -723,8 +740,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           .filter(row -> row.selected() != Boolean.FALSE)
           .toList();
       boolean exact = exactTarget(model, scanner, target, activeRows);
-      boolean profileUnknown = beanOwner != null
-          && model.profileSelectionUnknown(context, scanner, beanOwner);
+      boolean profileUnknown = proxyProfileUnknown(model, context, scanner, beanOwner);
       SemanticCallFacts.Certainty certainty = profileUnknown || !context.metadataObserved(sourceMetadata)
           ? SemanticCallFacts.Certainty.UNRESOLVED
           : exact ? SemanticCallFacts.Certainty.DEFINITE : SemanticCallFacts.Certainty.POSSIBLE;
@@ -739,6 +755,10 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // Issue #62: the descriptor member's javac abstention rides the
       // proxy fact's evidence (never scan.diagnostics()).
       descriptor.mergeAbstentionsInto(attributes);
+      // Issue #202 slice 2: the bean owner's values decline rides the
+      // proxy fact's evidence under its own keys (the #62 channel
+      // shape — explainable, never a scan-global diagnostic).
+      attributes.putAll(ownerProfileAbstention(beanOwner).profileAttributes());
       SemanticCallFacts.Evidence evidence = new SemanticCallFacts.Evidence(
           model.framework == AnalysisContext.Framework.QUARKUS ? "bean_scope" : "advisor_annotation",
           target.file().displayPath(),
@@ -762,6 +782,33 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           "not_evidence_of_absence",
           null,
           model.unambiguousProxyProviderFactId(activeRows, scanner, target));
+    }
+
+    /**
+     * The proxy lane's profile uncertainty (issue #202 slice 2, plan
+     * review round 1 finding 1): the lane computes certainty from
+     * profileSelectionUnknown INDEPENDENTLY of the injection ladder —
+     * the emptied profile list of a values-declined bean owner would
+     * dispel that uncertainty and could grant a fabricated DEFINITE
+     * proxy_dispatch, so the profile decline caps here too (conditions
+     * drive no proxy-lane uncertainty).
+     */
+    private static boolean proxyProfileUnknown(
+        BoundedFrameworkModel model,
+        AnalysisContext context,
+        SourceMetadataScanner scanner,
+        SourceMetadataScannerState.BeanCandidate owner) {
+      if (owner == null) {
+        return false;
+      }
+      return model.profileSelectionUnknown(context, scanner, owner)
+          || owner.profileAbstention().present();
+    }
+
+    /** The bean owner's profile abstention, NONE without an owner. */
+    private static JavacAbstentionEvidence ownerProfileAbstention(
+        SourceMetadataScannerState.BeanCandidate owner) {
+      return owner == null ? JavacAbstentionEvidence.NONE : owner.profileAbstention();
     }
 
     private static boolean inactiveOwner(
