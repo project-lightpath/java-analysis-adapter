@@ -197,17 +197,29 @@ final class JavacFrameworkAnnotationValues {
       List<String> names,
       boolean canonical) {
     List<String> result = new ArrayList<>();
+    // CodeRabbit CR-1 (PR #208): an ordinary decline on ONE name must
+    // not mask a CONFLICT on a LATER name — the conflict is
+    // authoritative for the whole set. Ordinary declines are therefore
+    // sticky flags, and the ordinary decline is returned only after
+    // every name has been checked and none conflicted (the D4-only and
+    // flag-off fallbacks are preserved: a set with ordinary declines
+    // and no conflict still declines to the textual re-guess).
+    boolean declined = false;
     for (String name : names) {
       ConditionName outcome = conditionName(mirrors, file, block, name, canonical);
       if (outcome.conflict()) {
         return new ValuesOutcome(Optional.empty(), true);
       }
       if (outcome.declined()) {
-        return ValuesOutcome.DECLINED;
+        declined = true;
+        continue;
       }
       if (outcome.evidence() != null) {
         result.add(outcome.evidence());
       }
+    }
+    if (declined) {
+      return ValuesOutcome.DECLINED;
     }
     return new ValuesOutcome(Optional.of(List.copyOf(new LinkedHashSet<>(result))), false);
   }
