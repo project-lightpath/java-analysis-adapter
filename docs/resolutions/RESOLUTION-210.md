@@ -1,0 +1,123 @@
+# RESOLUTION-210 — matching-side authority (slice 4) review dispositions
+
+Issue: project-lightpath/java-analysis-adapter#210 (slice 4 of the #197
+umbrella). Commits: PLAN_210_01 (ff050c52), REVIEW_210_plan_01
+(2df2456b), REVIEW_210_plan_02 (17831a05), REVIEW_210_plan_03
+(4bd7b110), REVIEW_210_plan_04 (2d57dfa8), REVIEW_210_plan_05
+(dd4b8828), RED_210_01 (4a0eb93d), GREEN_210_01 (7ef7bb71),
+RED_210_02 (7fda8f6b), GREEN_210_02 (e6de0131), EVIDENCE_210_01.
+
+## Plan review rounds (6, converged)
+
+- **Round 1 (findings folded in REVIEW_210_plan_01):** MAJOR — the
+  §3.3 associated-row arm ran unconditionally at shape-known sites,
+  letting a fallback-admitted candidate become a `exactBindingSelection`
+  DEFINITE at AGREEING sites; scoped to the sole-authority condition.
+  MAJOR — R3's "no fail-closed alternative" was false; the
+  generic-identity divergence channel got a cap + cell 8. MINOR — the
+  metadata-row counting gap (§3.3a) and the seam-multiplicity note.
+- **Round 2 (REVIEW_210_plan_02):** MAJOR — generics gate added to the
+  sole-authority condition; MAJOR — S2c measured the full amended
+  design (exactly the 2 sanctioned pins); MINOR — RED failure-set
+  enumeration, R7 (divergence undetectable at shape-declined sites),
+  S4 array probe scheduled, dead-guard removal scoped, cell-9 wording.
+- **Round 3 (REVIEW_210_plan_03):** MAJOR — the §3.1 flip drops
+  binding rows in BOTH directions; the DESELECTING-row drop fabricates
+  facts against observed deselection → §3.4a (the
+  `javacBindingRowTypeAmbiguous` cap, cell 10) + R4's manifestations
+  enumerated. MAJOR — the 4724039692 guard removal scoped to the dead
+  inequality disjunct only. MINOR — §2 carve-out, javadoc amendment,
+  shared helper.
+- **Round 4 (REVIEW_210_plan_04):** MAJOR — the §3.4a predicate
+  tightened to NEWLY-DROPPED rows (passed the pre-flip filter and every
+  other filter), S2d measured the full design including §3.4a (exactly
+  the 2 pins). MINOR — cap placement before `activeTypeMatchDeclined`;
+  limitation-arm placement; "no-match fact" wording.
+- **Round 5 (REVIEW_210_plan_05):** HIGH — the §3.4 predicate sketch
+  classified textual VACUUM sites as divergent (`equals(null)`
+  negation); the predicate now requires present-and-unequal, and the
+  shared helper's two consumers' OPPOSITE empty-case policies are
+  explicit. LOW — the newly-ADMITTED row direction enumerated with its
+  derivation.
+- **Round 6:** **proceed as-is** — convergence; every citation verified.
+
+## Implementation review rounds (2, converged)
+
+**Round 1 (RED_210_02 / GREEN_210_02):**
+
+- **Finding 1 (MAJOR) — the §3.4a replica was not the pre-flip
+  filter.** `textualInjectionTypesMatch` computed the source side as
+  pure-textual, dropping the pre-flip `.or(shape)` arm; at VACUUM sites
+  the replica fell through to the loose simple-name fallback and
+  classified rows that failed HEAD's filter too — fabricated
+  `javacBindingRowTypeAmbiguous` evidence and a spurious UNRESOLVED cap
+  (deflation-only, hence MAJOR not BLOCKER). Fixed red-first: cell 11
+  (`vacuumRowTypeSpellingDoesNotFabricateAmbiguity`) reproduced the
+  false positive verbatim; the replica now threads `requestedShape` and
+  computes `textual.or(shape)` exactly. PMD/CPD forced the shared
+  `rowTypeComparison` body (behavior-identical; placement documented in
+  the GREEN message per AGENTS).
+- **Finding 2 (MINOR)** — the orphaned "Named inputs" javadoc moved
+  back onto `InjectionFactRequest`. **Finding 3 (MINOR)** —
+  `indexContract`'s javadoc amended to the post-#210 semantics.
+
+**Round 2: NO NEW ADDRESSABLE FINDINGS.** The reviewer verified the
+round-1 fix hunk-by-hunk against the pre-flip code (including the
+dead `!bothGeneric` guard removal being behavior-identical), re-ran
+both affected test classes green at HEAD, and re-ran an empirical red
+probe of cell 11 at the RED commit. Full-pass checks (cap ordering,
+no-match path, `applyBindingSelection`, filter mirror, consumption
+sites, flag-off byte-identity, no `scan.diagnostics()`, TDD/commit
+contract, pin edits) all clean. Two INFO disclosures recorded here to
+avoid rediscovery:
+
+- **INFO-1:** the no-match limitation string has a `divergent()` arm
+  but no `bindingRowTypeAmbiguous()` arm — sound today because
+  newly-dropped implies divergent (the two type filters coincide at
+  vacuum/agreeing sites), so the divergent arm always explains; the
+  invariant is implicit and would need revisiting if the `erasedRaw`
+  fallback semantics ever change.
+- **INFO-2:** cell 8 carries no callee-negation assertion (cells 1/3
+  carry that load); matches the plan's cell-8 spec.
+
+## RED-side fixture corrections (disclosed, the RESOLUTION-197
+finding-1 precedent)
+
+- Cell 10's binding row candidateId was respelled to the producer-id
+  convention `demo.Config#trueBean()` (empty producer parameters) in
+  GREEN_210_01 — the original spelling failed the candidate-link
+  filter at HEAD too, so the row was never in HEAD's `bindingRows` and
+  the cell's premise was broken by the fixture, not the code.
+
+## Gates
+
+GREEN_210_02 receipts (final HEAD e6de0131): `make adapter-test`
+1218 + 1 + 213 executions, zero failures (E2eScenarioSuiteTest 86/86;
+`JavacResolverAccuracyTest` green, the frozen record untouched);
+`make java-lint` PASS (0 new findings; the CPD duplication from the
+first GREEN_210_02 draft was fixed in-place by the shared
+`rowTypeComparison` extraction and is documented above); `make
+adapter-coverage` floor met (JaCoCo-native check@coverage-floor);
+`make e2e-test` 86/86. Changed-class line coverage 90.3% (279/309;
+owner direction ≥90%).
+
+## Deliberate decisions recorded
+
+- **The two pin flips (issue AC):** D8p/D10 pinned the JLS-wrong
+  textual answer as a "documented residual" (their own comments said
+  so). The flip reverses that decision: the textual callee was a WRONG
+  canonical value flowing into a potentially-DEFINITE fact; flag-off
+  goldens and every agreeing site are preserved; the lost flag-on
+  match is the accepted completeness cost of the true identity (no
+  bean provides the nested type).
+- **The shape-primary ladder (vs. fail-closed):** slices 1/2 retired
+  decline-re-guess channels by fail-closing; this slice's channel is
+  an ANSWER conflict (javac HOLDS the true identity), where
+  fail-closing would keep the wrong callee visible and lose the true
+  match. Shape-primary retires the wrong-DEFINITE and the
+  wrong-canonical value simultaneously and recovers the true facts
+  (S1-P2); the unproven residual directions (generic identity,
+  ambiguous rows) abstain.
+- **Residuals R1-R7** (PLAN-210 §5) each carry a defect class and a
+  fail-closed alternative; the umbrella AC ("javac is primary or the
+  residual is documented") is satisfied seam by seam.
