@@ -71,8 +71,19 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         long eligibleCandidateCount,
         List<AnalysisContext.ResolvedBindingMetadata> selectedRows,
         Optional<String> requestedShape,
+        TypeShapeAuthority typeShape,
         boolean activeTypeMatchDeclined) {}
 
+    /**
+     * The shape-authority visibility carrier (issue #210, PLAN-210
+     * §3.4/§3.4a): the requested identity's divergence from the textual
+     * ladder (javac DISPROVED a non-null textual raw), the javac-proven
+     * shape itself, and the newly-dropped binding-row ambiguity. Plain
+     * fact attributes and limitation arms — never
+     * {@code JavacAbstentionEvidence} (the shape is an ANSWER, not an
+     * abstention) and never {@code scan.diagnostics()} (scan-global
+     * blast radius).
+     */
     private record SelectedFactsRequest(
         BoundedFrameworkModel model,
         AnalysisContext context,
@@ -86,6 +97,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         List<AnalysisContext.ResolvedBindingMetadata> bindingRows,
         SemanticCallFacts.Certainty certainty,
         boolean legacyIdAllowed,
+        TypeShapeAuthority typeShape,
         boolean competitorQualifierDeclined) {}
 
     private static List<SemanticCallFacts.Fact> injectionFacts(
@@ -163,6 +175,14 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // flag-off — the textual ladder then answers exactly as before).
       Optional<String> requestedShape = JavacInjectionTypeShapes.of(scanner)
           .requestedShape(injection, parameterIndex);
+      // Issue #210 (PLAN-210 §3.4): the divergence visibility carrier —
+      // javac DISPROVED a non-null textual raw (a vacuum is NOT a
+      // divergence; the repair channel constructs no evidence).
+      TypeShapeAuthority typeShape =
+          BoundedFrameworkModelTypeSupport.identityDivergent(
+                  parameter.type(), injection.file(), scanner, requestedShape)
+              ? TypeShapeAuthority.divergence(requestedShape.orElseThrow())
+              : TypeShapeAuthority.NONE;
       List<SourceMetadataScannerState.BeanCandidate> typeMatches = candidates.stream()
           .filter(candidate -> model.matches(
               context, scanner, injection.file(), parameter.type(), candidate,
@@ -199,6 +219,22 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       List<AnalysisContext.ResolvedBindingMetadata> bindingRows = model.matchingBindings(
           context, scanner, injection, parameter, parameterIndex, candidates,
           requestedShape);
+      // Issue #210 (PLAN-210 §3.4a): binding rows NEWLY DROPPED by the
+      // shape-first type filter — passing every other filter AND the
+      // pre-#210 textual type filter, failing the shape-first one, at a
+      // sole-authority site. Their selection state is unknown, so the
+      // certainty abstains (the flip never silently erases an observed
+      // deselection).
+      boolean bindingRowTypeAmbiguous =
+          BoundedFrameworkModelTypeSupport.shapeSoleAuthority(
+                  parameter.type(), injection.file(), scanner, requestedShape)
+              && newlyDroppedBindingRow(
+                  model, context, scanner, candidates, injection, parameter,
+                  parameterIndex, requestedShape);
+      if (bindingRowTypeAmbiguous) {
+        typeShape = new TypeShapeAuthority(
+            typeShape.divergent(), typeShape.shape(), true);
+      }
       List<AnalysisContext.ResolvedBindingMetadata> selectedRows = bindingRows.stream()
           .filter(row -> row.active() == Boolean.TRUE)
           .filter(row -> row.selected() == Boolean.TRUE)
@@ -240,7 +276,14 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
                     + "type, qualifiers, profile, or binding metadata; a "
                     + "same-type candidate's qualifier set is unknown (javac "
                     + "qualifier decline)."
-                : "No active bounded bean candidate matches the injection type, qualifiers, profile, or binding metadata.",
+                : typeShape.divergent()
+                    ? "No active bounded bean candidate matches the injection "
+                        + "type, qualifiers, profile, or binding metadata; "
+                        + "the injection type resolves to "
+                        + typeShape.shape() + " per the javac index."
+                    : "No active bounded bean candidate matches the injection "
+                        + "type, qualifiers, profile, or binding metadata.",
+            typeShape,
             activeTypeMatchDeclined)));
       }
       SemanticCallFacts.Certainty certainty = certainty(new CertaintyRequest(
@@ -256,6 +299,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           eligibleCandidateCount,
           selectedRows,
           requestedShape,
+          typeShape,
           activeTypeMatchDeclined));
       return selectedFacts(new SelectedFactsRequest(
           model,
@@ -270,6 +314,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           bindingRows,
           certainty,
           legacyIdAllowed,
+          typeShape,
           activeTypeMatchDeclined));
     }
 
@@ -309,6 +354,49 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       return model.bindingPreference(context, scanner, matches);
     }
 
+    /**
+     * Issue #210 (PLAN-210 §3.4a): whether any resolved binding row was
+     * NEWLY DROPPED by the shape-first type filter — it passes the
+     * owner/member/index/qualifier/candidate-link filters and the
+     * PRE-#210 textual type filter, but fails the shape-first one. Only
+     * the type filter is flip-sensitive (the derivation in PLAN-210
+     * §3.4a); a row that failed the textual filter too changed nothing
+     * and must not fire this.
+     */
+    private static boolean newlyDroppedBindingRow(
+        BoundedFrameworkModel model,
+        AnalysisContext context,
+        SourceMetadataScanner scanner,
+        List<SourceMetadataScannerState.BeanCandidate> candidates,
+        SourceMetadataScannerState.InjectionPoint injection,
+        SourceMetadataScannerState.Parameter parameter,
+        int parameterIndex,
+        Optional<String> requestedShape) {
+      return context.resolvedBindings().stream()
+          .filter(row -> model.injectionOwnerMatches(
+              scanner, row.injectionOwner(), injection.ownerType()))
+          .filter(row -> model.memberMatches(
+              row.injectionMember(), injection.member()))
+          .filter(row -> row.parameterIndex() == null
+              || row.parameterIndex() == parameterIndex)
+          .filter(row -> BoundedFrameworkModelMetadataMatching
+              .resolvedQualifiersCompatible(row.qualifiers(),
+                  model.mergeQualifiers(
+                      injection.qualifiers(), parameter.qualifiers())))
+          .filter(row -> candidates.stream().anyMatch(candidate ->
+              row.candidateId().equals(candidate.candidateId())
+                  || model.matchingCandidateMetadata(context, scanner, candidate)
+                      .stream().anyMatch(metadata ->
+                          row.candidateId().equals(metadata.candidateId()))))
+          .filter(row -> BoundedFrameworkModelTypeSupport
+              .textualInjectionTypesMatch(
+                  scanner, injection.file(), row.injectionType(),
+                  parameter.type(), requestedShape))
+          .anyMatch(row -> !model.injectionTypesMatch(
+              scanner, injection.file(), row.injectionType(),
+              parameter.type(), requestedShape));
+    }
+
     private static SemanticCallFacts.Certainty certainty(CertaintyRequest request) {
       // Issue #197 slice 1: a declined qualifier site is authoritative —
       // the empty requested set must not relax Spring matching into a
@@ -338,6 +426,22 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       if (request.matches().stream().anyMatch(candidate ->
           candidate.profileAbstention().present()
               || candidate.conditionAbstention().present())) {
+        return SemanticCallFacts.Certainty.UNRESOLVED;
+      }
+      // Issue #210 (PLAN-210 §3.4): a generic-retaining request at a
+      // divergent site keeps its WRONG textual canonical identity (the
+      // erased shape cannot answer the type arguments) — the generic
+      // comparison is unproven, so certainty abstains. Non-generic
+      // divergent requests need NO cap: the ladder itself is truthful
+      // (the shape answers the identity).
+      if (request.typeShape().genericIdentityUnproven(
+          request.parameter().type())) {
+        return SemanticCallFacts.Certainty.UNRESOLVED;
+      }
+      // Issue #210 (PLAN-210 §3.4a): a binding row newly dropped by the
+      // flip leaves its selection state unknown — the observed
+      // deselection must not be silently erased into a DEFINITE.
+      if (request.typeShape().bindingRowTypeAmbiguous()) {
         return SemanticCallFacts.Certainty.UNRESOLVED;
       }
       if (uncertainMetadata(request)) {
@@ -461,6 +565,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
             candidate, candidateMetadata, bindingRows);
         String limitation = limitation(
             certainty, conditionUnknown, profileUnknown, matches.size(),
+            request.typeShape(), parameter.type(),
             request.competitorQualifierDeclined(), valuesDeclined);
         facts.add(model.injectionFact(new InjectionFactRequest(
             context,
@@ -477,6 +582,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
             scanner,
             legacyIdAllowed,
             limitation,
+            request.typeShape(),
             request.competitorQualifierDeclined())));
       }
       return facts;
@@ -502,6 +608,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         boolean conditionUnknown,
         boolean profileUnknown,
         int matchCount,
+        TypeShapeAuthority typeShape,
+        String requestedType,
         boolean competitorQualifierDeclined,
         boolean valuesDeclined) {
       if (certainty == SemanticCallFacts.Certainty.DEFINITE) {
@@ -520,6 +628,22 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         return "A candidate's profile or condition values are unknown "
             + "(javac values decline); the registration gate cannot be "
             + "evaluated.";
+      }
+      if (typeShape.bindingRowTypeAmbiguous()) {
+        // Issue #210 (PLAN-210 §3.4a): the certainty drop is
+        // explainable — a binding row for this injection was dropped
+        // with its type spelling unresolved against the javac-proven
+        // identity, so its selection state is unknown.
+        return "A binding row for this injection has an unresolved type "
+            + "spelling; its selection state is unknown.";
+      }
+      if (typeShape.genericIdentityUnproven(requestedType)) {
+        // Issue #210 (PLAN-210 §3.4): the certainty drop is
+        // explainable — javac disproved the raw identity the generic
+        // comparison is built on, and the erased shape cannot answer
+        // the type arguments.
+        return "The injection type's raw identity is javac-disproven; "
+            + "the generic identity is unverified.";
       }
       if (certainty == SemanticCallFacts.Certainty.UNRESOLVED) {
         return "The selected framework source or binding metadata is incomplete.";
@@ -567,7 +691,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           // behavior-identical site-attribute construction.
           injectionSiteAttributes(
               injection, parameter, parameterIndex, displayedQualifiers,
-              request.competitorQualifierDeclined())));
+              request.typeShape(), request.competitorQualifierDeclined())));
       if (candidate != null) {
         evidence.add(candidateEvidence(model, scanner, candidate, candidateCount, registryMetadata,
             candidateMetadata, binding));
@@ -602,16 +726,21 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
     /**
      * The injection-point evidence attributes: the four site facts, the
      * qualifier decline's fail-closed evidence under its own keys
-     * (issue #197 slice 1), and the hidden-competitor cap's visibility
+     * (issue #197 slice 1), the hidden-competitor cap's visibility
      * (CodeRabbit CR-1 — the certainty drop is explainable, not
-     * silent). Extracted from {@code injectionFact} for
-     * NPathComplexity; behavior-identical.
+     * silent), and the shape-authority visibility (issue #210): the
+     * requested identity's divergence from the textual ladder and the
+     * newly-dropped binding-row ambiguity ride plain fact attributes —
+     * never JavacAbstentionEvidence (the shape is an ANSWER) and never
+     * scan.diagnostics() (scan-global blast radius). Extracted from
+     * {@code injectionFact} for NPathComplexity; behavior-identical.
      */
     private static Map<String, String> injectionSiteAttributes(
         SourceMetadataScannerState.InjectionPoint injection,
         SourceMetadataScannerState.Parameter parameter,
         Integer parameterIndex,
         String displayedQualifiers,
+        TypeShapeAuthority typeShape,
         boolean competitorQualifierDeclined) {
       Map<String, String> siteAttributes = new java.util.LinkedHashMap<>();
       siteAttributes.put("parameter", parameter.type());
@@ -621,6 +750,13 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       siteAttributes.putAll(injection.qualifierAbstention().qualifierAttributes());
       if (competitorQualifierDeclined) {
         siteAttributes.put("javacCompetitorQualifierDeclined", "true");
+      }
+      if (typeShape.divergent()) {
+        siteAttributes.put("javacTypeShapeDivergence", "true");
+        siteAttributes.put("javacTypeShape", typeShape.shape());
+      }
+      if (typeShape.bindingRowTypeAmbiguous()) {
+        siteAttributes.put("javacBindingRowTypeAmbiguous", "true");
       }
       return siteAttributes;
     }
@@ -890,6 +1026,34 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
     }
   }
 
+  /**
+   * The shape-authority visibility carrier (issue #210, PLAN-210
+   * §3.4/§3.4a): the requested identity's divergence from the textual
+   * ladder (javac DISPROVED a non-null textual raw), the javac-proven
+   * shape itself, and the newly-dropped binding-row ambiguity. Plain
+   * fact attributes and limitation arms — never
+   * {@code JavacAbstentionEvidence} (the shape is an ANSWER, not an
+   * abstention) and never {@code scan.diagnostics()} (scan-global
+   * blast radius).
+   */
+  private record TypeShapeAuthority(
+      boolean divergent,
+      String shape,
+      boolean bindingRowTypeAmbiguous) {
+
+    static final TypeShapeAuthority NONE =
+        new TypeShapeAuthority(false, null, false);
+
+    static TypeShapeAuthority divergence(String shape) {
+      return new TypeShapeAuthority(true, shape, false);
+    }
+
+    /** Reports whether the generic-identity cap applies (§3.4). */
+    boolean genericIdentityUnproven(String requestedType) {
+      return divergent && hasGenericArguments(requestedType);
+    }
+  }
+
   /** Named inputs for one emitted injection fact, avoiding positional arguments. */
   private record InjectionFactRequest(
       AnalysisContext context,
@@ -906,6 +1070,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       SourceMetadataScanner scanner,
       boolean legacyIdAllowed,
       String limitation,
+      TypeShapeAuthority typeShape,
       boolean competitorQualifierDeclined) {}
 
   /** Enriches the provider graph with framework-owned facts without replacing it. */
