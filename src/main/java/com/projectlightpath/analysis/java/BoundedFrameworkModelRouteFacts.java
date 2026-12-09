@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -84,12 +85,8 @@ abstract class BoundedFrameworkModelRouteFacts extends BoundedFrameworkModelType
                   route.file().displayPath(),
                   route.symbols(),
                   route.method().line(),
-                  Map.of(
-                      "annotationMetadata", metadataId,
-                      "registrationMetadata", registrationMetadataId,
-                      "registrationMetadataObserved", Boolean.toString(registrationMetadataAvailable),
-                      "registeredRouteMapping", Boolean.toString(certainty == SemanticCallFacts.Certainty.DEFINITE),
-                      "routeCandidate", "true"))),
+                  routeEvidenceAttributes(metadataId, registrationMetadataId,
+                      registrationMetadataAvailable, certainty, route))),
               limitation));
       facts.add(fact.withFrameworkDetails(
           "registered_route_mapping",
@@ -99,5 +96,30 @@ abstract class BoundedFrameworkModelRouteFacts extends BoundedFrameworkModelType
           null));
     }
     return facts;
+  }
+
+  /**
+   * The fixed route evidence attributes plus the issue #209 route
+   * values abstention (visibility-only: a route fact whose textual
+   * values survived an unprovable conflict carries
+   * {@code route_values_mirror_unattributed} under the
+   * {@code javacRouteAbstention} keys; nothing else changes).
+   */
+  private Map<String, String> routeEvidenceAttributes(
+      String metadataId,
+      String registrationMetadataId,
+      boolean registrationMetadataAvailable,
+      SemanticCallFacts.Certainty certainty,
+      SourceMetadataScannerState.Route route) {
+    Map<String, String> attributes = new LinkedHashMap<>();
+    attributes.put("annotationMetadata", metadataId);
+    attributes.put("registrationMetadata", registrationMetadataId);
+    attributes.put("registrationMetadataObserved",
+        Boolean.toString(registrationMetadataAvailable));
+    attributes.put("registeredRouteMapping",
+        Boolean.toString(certainty == SemanticCallFacts.Certainty.DEFINITE));
+    attributes.put("routeCandidate", "true");
+    attributes.putAll(route.valuesAbstention().routeAttributes());
+    return attributes;
   }
 }
