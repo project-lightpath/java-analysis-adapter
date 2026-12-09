@@ -61,6 +61,35 @@ empty annotation-key rejection, expression-shape annotation recovery.
   build output was purged from the unpushed commits (filter-branch) and
   gitignored.
 
+## CodeRabbit round 1 (all findings dispositioned)
+
+- **Major — scan the module in the Trivy lane**: fixed. The
+  `supply-chain-sbom` recipe generates the module's with-tests BOM and
+  `supply-chain-scan` scans it with the same flags; its exit status joins
+  the lane's final failure check; the report is uploaded as an artifact.
+- **Trailing JSON tokens accepted**: fixed red-first
+  (`FAIL_ON_TRAILING_TOKENS` on the shared mapper; both loaders).
+- **Wiring scope flags checked per command, not per recipe**: fixed
+  (each `makeAggregateBom` command must carry both scope flags and its
+  intended `-f` pom).
+- **Module tests in no maintained lane**: fixed — new
+  `make license-inventory-test` target, run in CI next to the drift
+  check (which skips tests for speed).
+- **Dependabot assertions not stanza-coupled**: fixed (the Python test
+  now parses active stanzas; a commented-out inventory stanza fails).
+- **`dependency-reduced-pom.xml` tracked**: fixed —
+  `createDependencyReducedPom=false`, file untracked and gitignored.
+- **PLAN-203 parity-proof wording**: fixed (parity = same-SBOM
+  comparison allowing only the generator header to differ; the drift
+  check stays separate).
+- **Mixed AND/OR chains vs the Python gate**: retained as an
+  INTENTIONAL divergence. The Python gate accepted unparenthesized mixed
+  chains; the SPDX 2.3 ABNF (Annex D) permits one operator type per
+  unparenthesized compound, and the strict reading is the
+  under-claiming direction (a false "valid SPDX" claim is the repo's
+  primary bug class). No committed inventory row carries an expression,
+  so the rendering is unaffected.
+
 ## Residuals
 
 - The other three `tools/gates/*.py` gates (coverage floor, trivyignore

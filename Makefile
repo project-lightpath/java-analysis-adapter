@@ -1,4 +1,4 @@
-.PHONY: package adapter-test adapter-package java-lint java-lint-report java-lint-test manual-analysis spring-test e2e-test adapter-coverage supply-chain-sbom supply-chain-scan trivyignore-guard-test license-inventory license-inventory-write license-inventory-boms java25-e2e
+.PHONY: package adapter-test adapter-package java-lint java-lint-report java-lint-test manual-analysis spring-test e2e-test adapter-coverage supply-chain-sbom supply-chain-scan trivyignore-guard-test license-inventory license-inventory-write license-inventory-boms license-inventory-test java25-e2e
 
 # JUnit runs the tests; this target only sizes the pool and heap from the host.
 # The default lane is lightweight: SootUp scene tests are tagged 'sootup' and
@@ -132,6 +132,8 @@ supply-chain-sbom:
 	"$${MAVEN_BIN}" -B -ntp org.cyclonedx:cyclonedx-maven-plugin:$(CYCLONEDX_VERSION):makeAggregateBom -f pom.xml -DskipTests \
 	  -DincludeTestScope=true -DoutputName=bom-with-tests && \
 	"$${MAVEN_BIN}" -B -ntp org.cyclonedx:cyclonedx-maven-plugin:$(CYCLONEDX_VERSION):makeAggregateBom -f tools/java-lint-maven-plugin/pom.xml -DskipTests \
+	  -DincludeTestScope=true -DoutputName=bom-with-tests && \
+	"$${MAVEN_BIN}" -B -ntp org.cyclonedx:cyclonedx-maven-plugin:$(CYCLONEDX_VERSION):makeAggregateBom -f tools/license-inventory/pom.xml -DskipTests \
 	  -DincludeTestScope=true -DoutputName=bom-with-tests
 
 supply-chain-scan:
@@ -163,8 +165,16 @@ supply-chain-scan:
 	  --ignorefile .trivyignore.yaml --format json --output target/trivy-report-lint-plugin.json \
 	  --skip-version-check; \
 	SCAN_TOOLS=$$?; \
-	if [ "$$SCAN_ROOT" -ne 0 ] || [ "$$SCAN_TOOLS" -ne 0 ]; then \
-	  echo "supply-chain-scan: FAIL (adapter exit $$SCAN_ROOT, lint-plugin exit $$SCAN_TOOLS)" >&2; \
+	if [ "$$SCAN_TOOLS" -ne 0 ]; then \
+	  echo "supply-chain-scan: lint-plugin scan failed (exit $$SCAN_TOOLS); scanning the inventory-gate tree anyway for diagnosis" >&2; \
+	fi; \
+	"$$TRIVY_BIN" sbom tools/license-inventory/target/bom-with-tests.json \
+	  --scanners vuln --severity $(TRIVY_SEVERITIES) --exit-code 1 \
+	  --ignorefile .trivyignore.yaml --format json --output target/trivy-report-inventory-gate.json \
+	  --skip-version-check; \
+	SCAN_INVENTORY=$$?; \
+	if [ "$$SCAN_ROOT" -ne 0 ] || [ "$$SCAN_TOOLS" -ne 0 ] || [ "$$SCAN_INVENTORY" -ne 0 ]; then \
+	  echo "supply-chain-scan: FAIL (adapter exit $$SCAN_ROOT, lint-plugin exit $$SCAN_TOOLS, inventory-gate exit $$SCAN_INVENTORY)" >&2; \
 	  exit 1; \
 	fi
 
@@ -234,3 +244,12 @@ license-inventory-write: license-inventory-boms
 	"$${MAVEN_BIN}" -B -ntp -f tools/license-inventory/pom.xml -DskipTests package && \
 	"$$JDK_HOME/bin/java" -jar tools/license-inventory/target/license-inventory-gate.jar target/bom.json tools/java-lint-maven-plugin/target/bom.json \
 	  --annotations config/license-annotations.json --write THIRD-PARTY-NOTICES.md
+
+# The gate module's JUnit suite (behavior + wiring cells) runs in its own
+# lane so `make license-inventory` (which skips tests for speed) cannot be
+# the only place the module builds (#204 CR1).
+license-inventory-test:
+	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
+	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
+	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
+	"$${MAVEN_BIN}" -B -ntp -f tools/license-inventory/pom.xml test

@@ -19,6 +19,11 @@ Behavior is ported 1:1 — `THIRD-PARTY-NOTICES.md` must stay byte-identical
   descent parser: unit + single-operator chain, nesting cap 64, marker
   selection), `InventoryRenderer` (BOM/annotation loading, rendering,
   validation, digest), `LicenseInventoryGate` (CLI).
+- Behavior is ported 1:1 with ONE deliberate divergence, documented in
+  RESOLUTION-203: unparenthesized mixed AND/OR chains ("A OR B AND C")
+  are rejected as "(not a valid SPDX expression)" (SPDX 2.3 Annex D /
+  ABNF: one operator type per unparenthesized compound) where the Python
+  gate accepted them — the stricter, under-claiming direction.
 - The #148/#162 finding fixes are part of the port (they were verified
   against the Python in PR #201, closed unmerged):
   - F2 paren-aware grammar (`MIT (OR Apache-2.0)` rejected)
@@ -48,9 +53,18 @@ Behavior is ported 1:1 — `THIRD-PARTY-NOTICES.md` must stay byte-identical
    from the closed #201 branch) + this plan.
 2. `RED_203`: module skeleton (pom, compile-only stubs) + the ported
    JUnit cells, failing.
-3. `GREEN_203`: real implementation; byte-identical inventory proof.
+3. `GREEN_203`: real implementation; migration-parity proof — the Python
+   and Java gates run on the SAME SBOMs and their `--write` outputs
+   differ only in the generator header line (the committed file is then
+   regenerated via `make license-inventory-write`); the drift check
+   (`make license-inventory`) stays separate: Java rendering vs the
+   committed file only.
 4. Wiring: Makefile + CI + delete the Python gate and its validator
    cells.
+5. CodeRabbit round 1 (`RED_203 CR1` / `GREEN_203 CR1` / wiring):
+   trailing-JSON rejection, reduced-POM removal, supply-chain lane
+   coverage for the module, `license-inventory-test` CI lane, per-command
+   scope-flag and Dependabot-stanza wiring checks.
 5. `EVIDENCE_203`: gates + `docs/resolutions/RESOLUTION-203.md`
    (supersedes RESOLUTION-162, which never merged).
 
