@@ -33,8 +33,12 @@ import java.util.Map;
  * the decline IS the answer (no textual re-guess), and the consumer
  * caps its certainty ladder at UNRESOLVED — the textual occurrence set
  * was disproven by the mirror set, so a textual guess would be a
- * wrong-answer risk, not a safe fallback.
- */
+ * wrong-answer risk, not a safe fallback. The {@code route_*} family
+   * ({@code route_values_mirror_unattributed}, issue #209 slice 3) is
+   * visibility-only like the pre-existing families: it marks a route
+   * fact whose textual values survived an UNPROVABLE conflict and
+   * never changes the fact.
+   */
 record JavacAbstentionEvidence(
     String code,
     String member,
@@ -176,6 +180,21 @@ record JavacAbstentionEvidence(
    */
   Map<String, String> conditionAttributes() {
     return keyedAttributes("javacConditionAbstention");
+  }
+
+  /**
+   * The evidence attributes contributed under the ROUTE keys
+   * ({@code javacRouteAbstention} family): the route-values seam's
+   * UNPROVABLE conflict (a unique covering mirror that could not yield
+   * a usable answer), marking the route facts whose textual re-guess
+   * survived it. VISIBILITY-ONLY by contract (issue #209 slice 3, the
+   * #62 channel): the marked facts keep their textual values, their
+   * certainty, status, limitation, and ID — the flag records that the
+   * occurrence set was disproven and the true value is unreadable, it
+   * never changes the fact.
+   */
+  Map<String, String> routeAttributes() {
+    return keyedAttributes("javacRouteAbstention");
   }
 
   /** The fail-closed values-family attributes under one key prefix. */

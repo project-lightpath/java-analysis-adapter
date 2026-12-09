@@ -1,0 +1,183 @@
+package com.projectlightpath.analysis.java;
+
+import java.util.List;
+
+/**
+ * The route-values questions and their unprovable-conflict evidence
+ * (issue #209 slice 3, PLAN-209 §3.2 — the PMD-forced extraction from
+ * {@link FrameworkRouteScanning}, behavior-identical, documented in
+ * GREEN_209_01).
+ *
+ * <p>Provable conflicts mirror-answer inside the seam
+ * ({@link JavacFrameworkAnnotationValues}); UNPROVABLE conflicts (a
+ * unique covering mirror that cannot yield a usable answer) keep the
+ * caller's textual re-guess and mark every route fact built from the
+ * affected block with {@code route_values_mirror_unattributed}
+ * evidence (visibility-only: the route certainty ladder is untouched).
+ */
+final class FrameworkRouteValues {
+  private FrameworkRouteValues() {}
+
+  /** One route annotation's values-question inputs. */
+  record ValuesQuestion(
+      SourceMetadataScanner scanner,
+      AnalysisContext.Framework framework,
+      SourceMetadataScannerState.SourceFile file,
+      String classBlock,
+      SourceMetadataScannerState.MethodInfo method,
+      String annotationName,
+      List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors,
+      List<JavacSourceSymbolIndex.AnnotationInfo> methodMirrors) {}
+
+  /** The class-level values answers plus their conflict evidence. */
+  record ClassValues(
+      List<String> paths,
+      List<String> httpMethods,
+      JavacAbstentionEvidence abstention) {}
+
+  /** One values answer plus its unprovable-conflict evidence. */
+  record ValuesArm(
+      List<String> values, JavacAbstentionEvidence abstention) {}
+
+  /** One media answer plus its unprovable-conflict evidence. */
+  record MediaValues(
+      List<String> values, JavacAbstentionEvidence abstention) {}
+
+  /** Asks the class-level values questions once, flag-first. */
+  static ClassValues classValues(
+      SourceMetadataScanner scanner,
+      AnalysisContext.Framework framework,
+      SourceMetadataScannerState.SourceFile file,
+      String classBlock,
+      List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors) {
+    if (framework == AnalysisContext.Framework.QUARKUS) {
+      JavacFrameworkAnnotationValues.PathValuesOutcome outcome =
+          JavacFrameworkAnnotationValues.pathValuesOutcome(
+              classMirrors, classBlock, "Path");
+      return new ClassValues(
+          outcome.value()
+              .orElseGet(() -> scanner.pathValues(classBlock, "Path")),
+          SourceMetadataScanner.SUPPORTED_HTTP_METHODS,
+          routeAbstention(file.typeName(), outcome.mirrorUnattributed()));
+    }
+    JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =
+        JavacFrameworkAnnotationValues.argumentsOutcome(
+            classMirrors, file, classBlock, "RequestMapping", true);
+    // The class http-methods question flows through the SAME
+    // arguments outcome as the paths question; the flag is shared.
+    return new ClassValues(
+        JavacFrameworkAnnotationValues.mappingPaths(
+                classMirrors, file, classBlock, "RequestMapping")
+            .orElseGet(() -> scanner.mappingPaths(file, classBlock, "RequestMapping")),
+        JavacFrameworkAnnotationValues
+            .requestMappingHttpMethods(classMirrors, file, classBlock)
+            .orElseGet(() -> scanner.httpMethods(file, classBlock, "RequestMapping")),
+        routeAbstention(file.typeName(), outcome.mirrorUnattributed()));
+  }
+
+  /**
+   * The route-values abstention for one unprovable conflict: the
+   * code is visibility-only (the route certainty ladder is
+   * untouched), and the member identity follows the block — the TYPE
+   * for class blocks, {@code owner#method(arity)} for method blocks.
+   */
+  static JavacAbstentionEvidence routeAbstention(
+      String member, boolean unattributable) {
+    return unattributable
+        ? new JavacAbstentionEvidence(
+            "route_values_mirror_unattributed", member, List.of())
+        : JavacAbstentionEvidence.NONE;
+  }
+
+  /** The first-present merge (the producerQualifiers precedent). */
+  static JavacAbstentionEvidence firstPresent(
+      JavacAbstentionEvidence first, JavacAbstentionEvidence second) {
+    return first.present() ? first : second;
+  }
+
+  /**
+   * The method-block identity, derived from the SAME ownerTypeFor
+   * value the mirror lookup used (plan review round 3, finding 2).
+   */
+  static String methodIdentity(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method) {
+    return JavacAbstentionEvidence.memberIdentity(
+        scanner.ownerTypeFor(file, method), method.name(),
+        JavacFrameworkAnnotations.parameterArity(method.parameters()));
+  }
+
+  /** The Spring class+method headers/params merge, flag-first. */
+  static ValuesArm springClassMethodValues(
+      ValuesQuestion question, String attribute) {
+    SourceMetadataScanner scanner = question.scanner();
+    SourceMetadataScannerState.SourceFile file = question.file();
+    SourceMetadataScannerState.MethodInfo method = question.method();
+    if (question.framework() != AnalysisContext.Framework.SPRING_BOOT) {
+      return new ValuesArm(List.of(), JavacAbstentionEvidence.NONE);
+    }
+    String methodIdentity = methodIdentity(scanner, file, method);
+    JavacFrameworkAnnotationValues.ValuesOutcome classOutcome =
+        JavacFrameworkAnnotationValues.valuesOutcome(
+            question.classMirrors(), file, question.classBlock(),
+            "RequestMapping", attribute, true);
+    List<String> classValues = classOutcome.value()
+        .orElseGet(() -> scanner.values(
+            file, question.classBlock(), "RequestMapping", attribute));
+    JavacFrameworkAnnotationValues.ValuesOutcome methodOutcome =
+        JavacFrameworkAnnotationValues.valuesOutcome(
+            question.methodMirrors(), file, method.annotationBlock(),
+            question.annotationName(), attribute, true);
+    List<String> methodValues = methodOutcome.value()
+        .orElseGet(() -> scanner.values(
+            file, method.annotationBlock(), question.annotationName(), attribute));
+    return new ValuesArm(
+        scanner.mergeValues(classValues, methodValues),
+        firstPresent(
+            routeAbstention(file.typeName(), classOutcome.mirrorUnattributed()),
+            routeAbstention(methodIdentity, methodOutcome.mirrorUnattributed())));
+  }
+
+  static MediaValues mediaValues(ValuesQuestion question, String attribute) {
+    SourceMetadataScanner scanner = question.scanner();
+    String classBlock = question.classBlock();
+    String methodBlock = question.method().annotationBlock();
+    String annotationName = question.annotationName();
+    String classAnnotation = attribute.equals("consumes") ? "Consumes" : "Produces";
+    String methodIdentity = methodIdentity(
+        scanner, question.file(), question.method());
+    List<String> classValues;
+    List<String> methodValues;
+    JavacFrameworkAnnotationValues.ValuesOutcome classOutcome;
+    JavacFrameworkAnnotationValues.ValuesOutcome methodOutcome;
+    if (question.framework() == AnalysisContext.Framework.QUARKUS) {
+      classOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
+          question.classMirrors(), question.file(), classBlock, classAnnotation, null, false);
+      methodOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
+          question.methodMirrors(), question.file(), methodBlock, classAnnotation, null, false);
+      classValues = classOutcome.value()
+          .orElseGet(() -> scanner.mediaValues(classBlock, classAnnotation, null));
+      methodValues = methodOutcome.value()
+          .orElseGet(() -> scanner.mediaValues(methodBlock, classAnnotation, null));
+    } else {
+      classOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
+          question.classMirrors(), question.file(), classBlock, "RequestMapping", attribute, true);
+      methodOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
+          question.methodMirrors(), question.file(), methodBlock, annotationName, attribute, true);
+      classValues = classOutcome.value()
+          .map(SourceMetadataScanner::mediaValues)
+          .orElseGet(() -> scanner.mediaValues(
+              question.file(), classBlock, "RequestMapping", attribute));
+      methodValues = methodOutcome.value()
+          .map(SourceMetadataScanner::mediaValues)
+          .orElseGet(() -> scanner.mediaValues(
+              question.file(), methodBlock, annotationName, attribute));
+    }
+    return new MediaValues(
+        scanner.overrideValues(classValues, methodValues),
+        firstPresent(
+            routeAbstention(question.file().typeName(), classOutcome.mirrorUnattributed()),
+            routeAbstention(methodIdentity, methodOutcome.mirrorUnattributed())));
+  }
+}

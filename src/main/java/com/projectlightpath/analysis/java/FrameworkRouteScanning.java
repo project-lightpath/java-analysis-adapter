@@ -40,7 +40,8 @@ final class FrameworkRouteScanning {
         List<String> classPaths,
         List<String> classHttpMethods,
         MethodInfo method,
-        Set<String> seen) {}
+        Set<String> seen,
+        JavacAbstentionEvidence classValuesAbstention) {}
 
     private record RouteAnnotationRequest(
         SourceMetadataScanner scanner,
@@ -54,7 +55,8 @@ final class FrameworkRouteScanning {
         String annotationName,
         Set<String> seen,
         List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors,
-        List<JavacSourceSymbolIndex.AnnotationInfo> methodMirrors) {}
+        List<JavacSourceSymbolIndex.AnnotationInfo> methodMirrors,
+        JavacAbstentionEvidence classValuesAbstention) {}
 
     private record RouteVariantsRequest(
         SourceMetadataScanner scanner,
@@ -70,7 +72,8 @@ final class FrameworkRouteScanning {
         List<String> produces,
         List<String> headers,
         List<String> parameters,
-        Set<String> seen) {}
+        Set<String> seen,
+        JavacAbstentionEvidence valuesAbstention) {}
 
     static List<Route> routes(
         SourceMetadataScanner scanner, AnalysisContext.Framework framework) {
@@ -94,20 +97,25 @@ final class FrameworkRouteScanning {
           && scanner.canonicalSpringAnnotation(file, classBlock, "RestController");
       List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors =
           javac.typeAnnotations(file).orElse(List.of());
+      // Issue #209 slice 3: the class-level values questions are asked
+      // ONCE here (value plus the unprovable-conflict flag) — the
+      // classIsRouteable gate consumes the computed list instead of
+      // re-asking, and an unprovable conflict marks every route fact
+      // of the class with route_values_mirror_unattributed evidence
+      // (the first-present merge: class block before method block).
+      FrameworkRouteValues.ClassValues classValues =
+          FrameworkRouteValues.classValues(
+              scanner, framework, file, classBlock, classMirrors);
       if (!classIsRouteable(
-          scanner, javac, framework, file, classBlock, quarkusClassPath, springController,
-          classMirrors)) {
+          scanner, framework, file, classBlock, quarkusClassPath, springController,
+          classValues.paths())) {
         return List.of();
       }
-      List<String> classPaths = classPaths(
-          scanner, javac, framework, file, classBlock, classMirrors);
+      List<String> classPaths = classValues.paths();
       if (classPaths.isEmpty()) {
         classPaths = List.of("");
       }
-      List<String> classHttpMethods = framework == AnalysisContext.Framework.SPRING_BOOT
-          ? JavacFrameworkAnnotationValues.requestMappingHttpMethods(classMirrors, file, classBlock)
-              .orElseGet(() -> scanner.httpMethods(file, classBlock, "RequestMapping"))
-          : SourceMetadataScanner.SUPPORTED_HTTP_METHODS;
+      List<String> classHttpMethods = classValues.httpMethods();
       List<Route> result = new ArrayList<>();
       TypeInfo topLevelType = scanner.innermostType(file, file.typeDeclarationStart());
       for (MethodInfo method : SourceMetadataScanner.methods(file)) {
@@ -126,25 +134,23 @@ final class FrameworkRouteScanning {
             classPaths,
             classHttpMethods,
             method,
-            seen)));
+            seen,
+            classValues.abstention())));
       }
       return result;
     }
 
     private static boolean classIsRouteable(
         SourceMetadataScanner scanner,
-        JavacFrameworkAnnotations javac,
         AnalysisContext.Framework framework,
         SourceFile file,
         String classBlock,
         boolean quarkusClassPath,
         boolean springController,
-        List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors) {
+        List<String> classPaths) {
       if (framework == AnalysisContext.Framework.SPRING_BOOT && !springController) {
         return false;
       }
-      List<String> classPaths = classPaths(
-          scanner, javac, framework, file, classBlock, classMirrors);
       if (framework == AnalysisContext.Framework.QUARKUS
           && quarkusClassPath && classPaths.isEmpty()) {
         return false;
@@ -152,20 +158,6 @@ final class FrameworkRouteScanning {
       return framework != AnalysisContext.Framework.SPRING_BOOT
           || !scanner.canonicalSpringAnnotation(file, classBlock, "RequestMapping")
           || !classPaths.isEmpty();
-    }
-
-    private static List<String> classPaths(
-        SourceMetadataScanner scanner,
-        JavacFrameworkAnnotations javac,
-        AnalysisContext.Framework framework,
-        SourceFile file,
-        String classBlock,
-        List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors) {
-      return framework == AnalysisContext.Framework.QUARKUS
-          ? JavacFrameworkAnnotationValues.pathValues(classMirrors, classBlock, "Path")
-              .orElseGet(() -> scanner.pathValues(classBlock, "Path"))
-          : JavacFrameworkAnnotationValues.mappingPaths(classMirrors, file, classBlock, "RequestMapping")
-              .orElseGet(() -> scanner.mappingPaths(file, classBlock, "RequestMapping"));
     }
 
     private static List<Route> routesForMethod(RouteMethodRequest request) {
@@ -207,7 +199,8 @@ final class FrameworkRouteScanning {
             annotationName,
             seen,
             classMirrors,
-            methodMirrors)));
+            methodMirrors,
+            request.classValuesAbstention())));
       }
       return result;
     }
@@ -224,45 +217,72 @@ final class FrameworkRouteScanning {
       Set<String> seen = request.seen();
       List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors = request.classMirrors();
       List<JavacSourceSymbolIndex.AnnotationInfo> methodMirrors = request.methodMirrors();
-      List<String> methodHttpMethods = "RequestMapping".equals(annotationName)
-          ? JavacFrameworkAnnotationValues.requestMappingHttpMethods(methodMirrors, file, method.annotationBlock())
-              .orElseGet(() -> scanner.httpMethods(
-                  file, method.annotationBlock(), annotationName))
-          : scanner.httpMethods(file, method.annotationBlock(), annotationName);
+      // Issue #209 slice 3: the method-block identity is derived from
+      // the SAME ownerTypeFor value the mirror lookup used (plan
+      // review round 3, finding 2), and the evidence merge is
+      // first-present in the code's call order (class block first).
+      String methodIdentity = FrameworkRouteValues.methodIdentity(
+          scanner, file, method);
+      JavacAbstentionEvidence abstention = request.classValuesAbstention();
+      List<String> methodHttpMethods = scanner.httpMethods(
+          file, method.annotationBlock(), annotationName);
+      if ("RequestMapping".equals(annotationName)) {
+        JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =
+            JavacFrameworkAnnotationValues.argumentsOutcome(
+                methodMirrors, file, method.annotationBlock(), annotationName, true);
+        methodHttpMethods = JavacFrameworkAnnotationValues
+            .requestMappingHttpMethods(methodMirrors, file, method.annotationBlock())
+            .orElseGet(() -> scanner.httpMethods(
+                file, method.annotationBlock(), annotationName));
+        abstention = FrameworkRouteValues.firstPresent(abstention,
+            FrameworkRouteValues.routeAbstention(methodIdentity, outcome.mirrorUnattributed()));
+      }
       List<String> httpMethods = scanner.intersectHttpMethods(methodHttpMethods, classHttpMethods);
       if (httpMethods.isEmpty()) {
         return List.of();
       }
-      List<String> methodPaths = methodPaths(scanner, framework, file, method,
-          annotationName, methodMirrors);
+      List<String> methodPaths;
+      if (framework == AnalysisContext.Framework.QUARKUS) {
+        JavacFrameworkAnnotationValues.PathValuesOutcome outcome =
+            JavacFrameworkAnnotationValues.pathValuesOutcome(
+                methodMirrors, method.annotationBlock(), "Path");
+        methodPaths = outcome.value()
+            .orElseGet(() -> scanner.pathValues(method.annotationBlock(), "Path"));
+        abstention = FrameworkRouteValues.firstPresent(abstention,
+            FrameworkRouteValues.routeAbstention(methodIdentity, outcome.mirrorUnattributed()));
+      } else {
+        JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =
+            JavacFrameworkAnnotationValues.argumentsOutcome(
+                methodMirrors, file, method.annotationBlock(), annotationName, true);
+        methodPaths = JavacFrameworkAnnotationValues.mappingPaths(
+                methodMirrors, file, method.annotationBlock(), annotationName)
+            .orElseGet(() -> scanner.mappingPaths(
+                file, method.annotationBlock(), annotationName));
+        abstention = FrameworkRouteValues.firstPresent(abstention,
+            FrameworkRouteValues.routeAbstention(methodIdentity, outcome.mirrorUnattributed()));
+      }
       if (!methodPathsAllowed(request, methodPaths)) {
         return List.of();
       }
       if (methodPaths.isEmpty()) {
         methodPaths = List.of("");
       }
-      List<String> consumes = mediaValues(request, "consumes");
-      List<String> produces = mediaValues(request, "produces");
-      List<String> headers = framework == AnalysisContext.Framework.SPRING_BOOT
-          ? scanner.mergeValues(
-              JavacFrameworkAnnotationValues.values(classMirrors, file, classBlock, "RequestMapping", "headers", true)
-                  .orElseGet(() -> scanner.values(
-                      file, classBlock, "RequestMapping", "headers")),
-              JavacFrameworkAnnotationValues.values(methodMirrors, file, method.annotationBlock(),
-                  annotationName, "headers", true)
-                  .orElseGet(() -> scanner.values(
-                      file, method.annotationBlock(), annotationName, "headers")))
-          : List.of();
-      List<String> parameters = framework == AnalysisContext.Framework.SPRING_BOOT
-          ? scanner.mergeValues(
-              JavacFrameworkAnnotationValues.values(classMirrors, file, classBlock, "RequestMapping", "params", true)
-                  .orElseGet(() -> scanner.values(
-                      file, classBlock, "RequestMapping", "params")),
-              JavacFrameworkAnnotationValues.values(methodMirrors, file, method.annotationBlock(),
-                  annotationName, "params", true)
-                  .orElseGet(() -> scanner.values(
-                      file, method.annotationBlock(), annotationName, "params")))
-          : List.of();
+      FrameworkRouteValues.ValuesQuestion question =
+          new FrameworkRouteValues.ValuesQuestion(
+              scanner, framework, file, classBlock, method, annotationName,
+              classMirrors, methodMirrors);
+      FrameworkRouteValues.MediaValues consumes =
+          FrameworkRouteValues.mediaValues(question, "consumes");
+      FrameworkRouteValues.MediaValues produces =
+          FrameworkRouteValues.mediaValues(question, "produces");
+      abstention = FrameworkRouteValues.firstPresent(abstention, consumes.abstention());
+      abstention = FrameworkRouteValues.firstPresent(abstention, produces.abstention());
+      FrameworkRouteValues.ValuesArm headers =
+          FrameworkRouteValues.springClassMethodValues(question, "headers");
+      FrameworkRouteValues.ValuesArm params =
+          FrameworkRouteValues.springClassMethodValues(question, "params");
+      abstention = FrameworkRouteValues.firstPresent(abstention, headers.abstention());
+      abstention = FrameworkRouteValues.firstPresent(abstention, params.abstention());
       return routeVariants(new RouteVariantsRequest(
           scanner,
           framework,
@@ -273,26 +293,12 @@ final class FrameworkRouteScanning {
           httpMethods,
           classPaths,
           methodPaths,
-          consumes,
-          produces,
-          headers,
-          parameters,
-          seen));
-    }
-
-    private static List<String> methodPaths(
-        SourceMetadataScanner scanner,
-        AnalysisContext.Framework framework,
-        SourceFile file,
-        MethodInfo method,
-        String annotationName,
-        List<JavacSourceSymbolIndex.AnnotationInfo> methodMirrors) {
-      return framework == AnalysisContext.Framework.QUARKUS
-          ? JavacFrameworkAnnotationValues.pathValues(methodMirrors, method.annotationBlock(), "Path")
-              .orElseGet(() -> scanner.pathValues(method.annotationBlock(), "Path"))
-          : JavacFrameworkAnnotationValues.mappingPaths(methodMirrors, file, method.annotationBlock(), annotationName)
-              .orElseGet(() -> scanner.mappingPaths(
-                  file, method.annotationBlock(), annotationName));
+          consumes.values(),
+          produces.values(),
+          headers.values(),
+          params.values(),
+          seen,
+          abstention));
     }
 
     private static boolean methodPathsAllowed(
@@ -315,33 +321,6 @@ final class FrameworkRouteScanning {
         return false;
       }
       return framework != AnalysisContext.Framework.QUARKUS || request.quarkusClassPath();
-    }
-
-    private static List<String> mediaValues(
-        RouteAnnotationRequest request, String attribute) {
-      SourceMetadataScanner scanner = request.scanner();
-      AnalysisContext.Framework framework = request.framework();
-      String classBlock = request.classBlock();
-      String methodBlock = request.method().annotationBlock();
-      String annotationName = request.annotationName();
-      String classAnnotation = attribute.equals("consumes") ? "Consumes" : "Produces";
-      List<String> classValues = framework == AnalysisContext.Framework.QUARKUS
-          ? JavacFrameworkAnnotationValues.values(
-              request.classMirrors(), request.file(), classBlock, classAnnotation, null, false)
-              .orElseGet(() -> scanner.mediaValues(classBlock, classAnnotation, null))
-          : JavacFrameworkAnnotationValues.mediaValues(
-              request.classMirrors(), request.file(), classBlock, "RequestMapping", attribute)
-              .orElseGet(() -> scanner.mediaValues(
-                  request.file(), classBlock, "RequestMapping", attribute));
-      List<String> methodValues = framework == AnalysisContext.Framework.QUARKUS
-          ? JavacFrameworkAnnotationValues.values(
-              request.methodMirrors(), request.file(), methodBlock, classAnnotation, null, false)
-              .orElseGet(() -> scanner.mediaValues(methodBlock, classAnnotation, null))
-          : JavacFrameworkAnnotationValues.mediaValues(
-              request.methodMirrors(), request.file(), methodBlock, annotationName, attribute)
-              .orElseGet(() -> scanner.mediaValues(
-                  request.file(), methodBlock, annotationName, attribute));
-      return scanner.overrideValues(classValues, methodValues);
     }
 
     private static List<Route> routeVariants(RouteVariantsRequest request) {
@@ -377,7 +356,8 @@ final class FrameworkRouteScanning {
                   headers,
                   parameters,
                   scanner.routeSymbols(
-                      file, classBlock, method.annotationBlock(), framework, annotationName)));
+                      file, classBlock, method.annotationBlock(), framework, annotationName),
+                  request.valuesAbstention()));
             }
           }
         }
