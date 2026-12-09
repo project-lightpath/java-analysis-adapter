@@ -616,6 +616,69 @@ class JavacTypeShapeAuthorityTest {
   }
 
   // ------------------------------------------------------------------
+  // Cell 11 (implementation review round 1, finding 1): a binding row
+  // at a VACUUM site that failed HEAD's type filter too is NOT newly
+  // dropped — the flip changed nothing there, so no ambiguity evidence
+  // and no cap may fire. Guards the §3.4a predicate's pre-flip replica
+  // against dropping the shape arm (the AGENTS boundary rule).
+  // ------------------------------------------------------------------
+
+  @Test
+  void vacuumRowTypeSpellingDoesNotFabricateAmbiguity() throws IOException {
+    AnalysisContext context = context("cell11", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "org/springframework/context/annotation/Bean.java",
+        "package org.springframework.context.annotation;"
+            + " public @interface Bean {}",
+        "demo/Outer.java", """
+            package demo;
+            public class Outer { public static class Inner { } }
+            """,
+        "other/Inner.java", """
+            package other;
+            public class Inner { }
+            """,
+        "demo/Config.java", """
+            package demo;
+            import org.springframework.context.annotation.Bean;
+            public class Config {
+              @Bean public Outer.Inner trueBean() { return new Outer.Inner(); }
+            }
+            """,
+        // The request is a textual VACUUM (the qualified nested spelling
+        // "Outer.Inner" does not resolve textually); the shape fills it.
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            import other.Inner;
+            @Component public class Consumer {
+              @Autowired public Consumer(Outer.Inner inner) { }
+            }
+            """),
+        // The row's "Inner" spelling resolved to the import
+        // (other.Inner) differs from the shape — it failed HEAD's type
+        // filter (HEAD's source side was the shape: the #61 vacuum
+        // repair) and fails the shape-first one identically. NOT newly
+        // dropped.
+        List.of(new AnalysisContext.ResolvedBindingMetadata(
+            "binding-1", "demo.Consumer", "<init>", "Inner", 0,
+            List.of(), "demo.Config#trueBean()",
+            false, true, "observed deselection", null, null)));
+    System.setProperty(FLAG, "true");
+    SemanticCallFacts.Fact fact = injectionFact(context, "demo.Consumer");
+    assertNull(attribute(fact, "javacBindingRowTypeAmbiguous"),
+        "a row that failed the type filter at HEAD too is not newly "
+            + "dropped — no fabricated ambiguity: " + fact.evidence());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+        "the vacuum site carries no §3.4a cap: " + fact);
+  }
+
+  // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
 
