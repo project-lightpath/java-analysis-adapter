@@ -866,6 +866,36 @@ No thread requires a new behavior change; the implementation step of
 this round is VERIFICATION-ONLY (the fixes landed in
 GREEN_211_03/04/05 under the four-gate receipts EVIDENCE_211_02..04).
 
+### Round-1 verification amendments (the adversarial §15 review)
+
+- **7O5c — why `missing_classpath` is NOT in the suppression
+  (review finding 1, MINOR):** the advisory partitioner's
+  `missing_classpath` row (`AdvisoryJavacPartitioner.java:224-236`)
+  is a walk-time diagnostic recorded while the compilation
+  PROCEEDS — javac's enter phase still records every declaration,
+  and the advisory index keeps error-typed members in its maps
+  (`AdvisoryJavacIndex.resolve` filters only LOCAL/ANONYMOUS
+  nesting). The code degrades member TYPE RESOLUTION, never
+  declaration recording, so it cannot cause a whole-spelling MISS;
+  it stays out of `coverageDegraded`, whose three codes
+  (`advisory_group_cap`, `duplicate_binary_name`,
+  `advisory_group_failed`) are the ones that can un-record members.
+- **7O5t — the get(0) ambiguity note (review finding 2, INFO):** in
+  the exotic overlap where a member is LITERALLY named
+  `Middle$Leaf` (canonical `demo.Secondary.Middle$Leaf` — the raw
+  spelling) while a genuine `Middle`→`Leaf` chain also exists (the
+  normalized spelling), `memberHit.get(0)` picks by
+  candidate-spelling order. Both referents exist in such a fixture,
+  so no wrong-existence answer is constructible; recorded as the one
+  `$`/dot prefix/suffix-overlap cell without a dedicated pin.
+- **Receipt-currency note (review finding 3, INFO):** the commits
+  between the receipt HEAD (cdadbaba) and this section are PLAN
+  documentation only (verified: `git diff --stat cdadbaba..HEAD` =
+  docs/plans/PLAN-211.md only) — the receipts stand; the final
+  four-gate run of this round re-executes the suites on the final
+  HEAD.
+
+
 ## 12. Confidence score**0.82** (re-scored at REVIEW_211_plan_05, the §11 integration round,
 from 0.78 — S2 re-run zero-failure on aa0210b3, audit rows re-derived
 against the real diff, deletion set measured; the original round-2
