@@ -26,3 +26,4 @@ analysis/java-callgraph-adjudication/fixture/out/
 # Local tool caches (never commit)
 .serena/
 .zvec-grep/
+tools/license-inventory/dependency-reduced-pom.xml

@@ -1,5 +1,6 @@
 package org.projectlightpath.licenseinventory;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -51,7 +52,10 @@ public final class InventoryRenderer {
             self-reported by upstream POMs; license texts live at the recorded URLs.
             """;
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = new ObjectMapper()
+            // Fail-closed on unparsable input: trailing tokens after the
+            // first JSON document are not silent whitespace (#204 CR1).
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     private InventoryRenderer() {
     }

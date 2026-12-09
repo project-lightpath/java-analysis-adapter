@@ -55,6 +55,9 @@
                   <mainClass>org.projectlightpath.licenseinventory.LicenseInventoryGate</mainClass>
                 </transformer>
               </transformers>
+              <!-- Never write dependency-reduced-pom.xml: it is a build
+                   byproduct that would churn a tracked file (#204 CR1). -->
+              <createDependencyReducedPom>false</createDependencyReducedPom>
             </configuration>
           </execution>
         </executions>
