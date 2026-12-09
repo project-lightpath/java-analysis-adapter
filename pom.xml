@@ -139,8 +139,58 @@
             <configuration>
               <groups>java25</groups>
               <skip>${java25.skip}</skip>
+              <!-- Visibility guard (#190 native-gates, owner policy
+                   2026-12-08): a zero-test run of this lane must fail.
+                   Surefire's native failIfNoTests (explicitly pinned here)
+                   plus failIfNoSpecifiedTests (native default, covers the
+                   -Dtest= filter matching nothing) replace the retired
+                   check_surefire_lane.py. The NUMBER of tests is not a
+                   quality measure — only absence is fatal. -->
+              <failIfNoTests>true</failIfNoTests>
               <argLine>-Xmx4g -Djunit.jupiter.execution.parallel.config.fixed.parallelism=1</argLine>
               <reportsDirectory>${project.build.directory}/surefire-reports-java25</reportsDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- Coverage floor (#190 native-gates): the 85.0 business-logic LINE
+           floor, enforced by JaCoCo's native check goal. Replaces
+           tools/gates/check_coverage_floor.py + config/coverage-floor.json
+           (owner direction 2026-12-08: no hand-rolled gate scripts). Invoked
+           by make adapter-coverage as check@coverage-floor after the report
+           step; it reads the same target/jacoco.exec the agent wrote (the
+           default and large-archive surefire executions only — the sootup
+           scene execution deliberately omits the agent, so scene code stays
+           outside the measured denominator, unchanged from #75).
+           ManualAnalysisMain stays excluded (manual-analysis CLI entry
+           point; #75 rationale). -->
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>0.8.13</version>
+        <executions>
+          <execution>
+            <id>coverage-floor</id>
+            <goals>
+              <goal>check</goal>
+            </goals>
+            <configuration>
+              <haltOnFailure>true</haltOnFailure>
+              <excludes>
+                <exclude>com/projectlightpath/analysis/java/ManualAnalysisMain.class</exclude>
+              </excludes>
+              <rules>
+                <rule>
+                  <element>BUNDLE</element>
+                  <limits>
+                    <limit>
+                      <counter>LINE</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>0.85</minimum>
+                    </limit>
+                  </limits>
+                </rule>
+              </rules>
             </configuration>
           </execution>
         </executions>

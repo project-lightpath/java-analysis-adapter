@@ -105,7 +105,6 @@ jobs:
           name: adapter-coverage-reports
           path: |
             target/site/jacoco
-            target/coverage-floor.json
           if-no-files-found: warn
           retention-days: 7
 
