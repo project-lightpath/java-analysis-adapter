@@ -16,7 +16,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.TreeSet;
@@ -38,12 +37,6 @@ class JavacResolverAccuracyTest {
   private static final Set<JavacResolverCell.Family> SERVICE_LOADER_FAMILIES =
       Set.of(JavacResolverCell.Family.PRECEDENCE, JavacResolverCell.Family.STATIC_OWNER,
           JavacResolverCell.Family.DOLLAR_OWNER, JavacResolverCell.Family.INCOMPLETE);
-  private static final Set<String> NEW_BASELINE_WRONG_TYPE = Set.of(
-      "AN1", "AN2", "AN3", "AN6", "AN7", "AA1", "AA2", "AA3", "AA4",
-      "TU1", "TU2", "TU3", "TU4",
-      "TS1", "TS2", "TS3", "TS4", "TS6", "TS7", "TS9");
-  private static final Set<String> NEW_BASELINE_WRONG_DEFINITE = Set.of("AN5");
-  private static final Set<String> NEW_BASELINE_LOST = Set.of("TS7");
   private static final Set<String> NEW_FAMILIES_ALL_ZERO = Set.of(
       "AN1", "AN2", "AN3", "AN4", "AN5", "AN6", "AN7", "AA1", "AA2", "AA3", "AA4",
       "TU1", "TU2", "TU3", "TU4", "TS1", "TS2", "TS3", "TS4", "TS5", "TS6", "TS7",
@@ -180,7 +173,7 @@ class JavacResolverAccuracyTest {
             import java.util.*;
             class Bridge { void audit() { ServiceLoader.load(Object.class); } }
             """),
-        List.of(), JavacResolverCell.BaselineMode.NONE, List.of(),
+        List.of(), JavacResolverCell.BaselineMode.NONE,
         List.of(new JavacResolverCell.ExpectedSite(
             JavacResolverCell.Expectation.DEFINITE, "java.lang.Object")));
     JavacResolverAccuracyHarness.Report report =
@@ -241,22 +234,6 @@ class JavacResolverAccuracyTest {
   }
 
   @Test
-  void textualDefectsStayPinnedOnNewFamilyCells() throws IOException {
-    JavacResolverAccuracyHarness.Report report =
-        JavacResolverAccuracyHarness.run(temp.resolve("defect-work"), JavacResolverFixtureCatalog.cells());
-    List<JavacResolverAccuracyHarness.CellReport> newCells = report.cells().stream()
-        .filter(item -> isNewFamily(item.cell().family()))
-        .toList();
-    assertEquals(NEW_BASELINE_WRONG_TYPE, cellsWithMetrics(newCells, "wrongServiceType"),
-        "the live textual path's wrong canonical values must stay pinned");
-    assertEquals(NEW_BASELINE_WRONG_DEFINITE, cellsWithMetrics(newCells, "wrongDefinite"),
-        "the live textual path's wrong DEFINITE must stay pinned");
-    assertEquals(NEW_BASELINE_LOST, cellsWithMetrics(newCells, "lost"),
-        "the live textual path's lost facts must stay pinned");
-    assertFalse(NEW_BASELINE_WRONG_TYPE.isEmpty(), "pinned defect sets must be non-empty");
-  }
-
-  @Test
   void reflectionCellsAbstainFromUnprovenTargets() throws IOException {
     JavacResolverAccuracyHarness.Report report =
         JavacResolverAccuracyHarness.run(temp.resolve("reflection-work"), JavacResolverFixtureCatalog.cells());
@@ -303,202 +280,6 @@ class JavacResolverAccuracyTest {
             && "demo.Outer$Inner".equals(fact.serviceType())
             && "source-bound".equals(fact.promotion())),
         "R8 must bind the binary-spelled nested target DEFINITE");
-  }
-
-  /**
-   * Order-independent resolver-flag leak guard (issue #163). Both halves —
-   * the flag assertion and the before/after canaries — run in a FORKED child
-   * JVM seeded with {@code -Dflpath.java.resolver=flag-guard-sentinel}: the
-   * parent JVM's system properties are not inherited, so a sibling test in
-   * the parallel pool transiently holding {@code textual} cannot fail this
-   * guard, and this test writes no parent-JVM property either. The flag
-   * assertion and the canaries must STAY in a child JVM; an in-JVM
-   * before/after property comparison is racy against
-   * {@code JavacServiceLoaderSiteResolverTest} by construction.
-   */
-  @Test
-  void harnessRunLeavesResolverFlagAndDefaultSelectionUnchanged() throws IOException {
-    FlagGuardReport guard = runFlagGuard(temp, temp.resolve("flag-guard-report.txt"));
-    assertEquals(FLAG_GUARD_SENTINEL, guard.flag(),
-        "the harness must not touch the production resolver flag");
-    assertTrue(guard.answered(),
-        "the production default (flag-off) scan must keep answering");
-    assertFalse(guard.beforeSites().isEmpty(),
-        "the flag-off canary must produce a real site, not a fail-closed empty scan");
-    assertEquals(guard.beforeSites(), guard.afterSites(),
-        "the production default output must be identical before and after a harness run");
-  }
-
-  private static final String RESOLVER_FLAG = "flpath.java.resolver";
-  private static final String FLAG_GUARD_SENTINEL = "flag-guard-sentinel";
-
-  private static List<JavacResolverCell> newFamilyCells() {
-    return JavacResolverFixtureCatalog.cells().stream()
-        .filter(item -> isNewFamily(item.family()))
-        .toList();
-  }
-
-  /**
-   * Child-JVM main for the flag guard: runs the new-family harness cells and
-   * both canary scans inside a forked JVM (seeded with the sentinel by the
-   * launcher), then writes the report the parent asserts on. A static
-   * nested class can reach the outer class's private statics and is not
-   * discovered by JUnit, so the suite's execution count is unchanged.
-   */
-  public static final class FlagGuardMain {
-    public static void main(String[] args) throws IOException {
-      Path root = Path.of(args[0]);
-      Optional<Map<Path, List<ServiceLoaderCallSite>>> before =
-          JavacServiceLoaderSiteResolver.sites(flagGuardScanner(root, "before"));
-      JavacResolverAccuracyHarness.run(root.resolve("flag-guard-work"), newFamilyCells());
-      Optional<Map<Path, List<ServiceLoaderCallSite>>> after =
-          JavacServiceLoaderSiteResolver.sites(flagGuardScanner(root, "after"));
-      List<String> lines = new ArrayList<>();
-      lines.add("flag=" + System.getProperty(RESOLVER_FLAG));
-      lines.add("answered=" + (before.isPresent() && after.isPresent()));
-      addSites(lines, "before-site=", before);
-      addSites(lines, "after-site=", after);
-      Files.write(Path.of(args[1]), lines, StandardCharsets.UTF_8);
-    }
-
-    private static void addSites(List<String> lines, String prefix,
-        Optional<Map<Path, List<ServiceLoaderCallSite>>> sites) {
-      sites.map(JavacResolverAccuracyTest::canarySites)
-          .ifPresent(view -> view.forEach(site -> lines.add(prefix + site)));
-    }
-  }
-
-  /** The flag guard child's report, parsed from its exact-key report lines. */
-  private record FlagGuardReport(
-      String flag, boolean answered, List<String> beforeSites, List<String> afterSites) {
-
-    static FlagGuardReport parse(List<String> lines, String log) {
-      String flag = null;
-      boolean answered = false;
-      List<String> before = new ArrayList<>();
-      List<String> after = new ArrayList<>();
-      for (String line : lines) {
-        int separator = line.indexOf('=');
-        if (separator < 0) {
-          continue;
-        }
-        String key = line.substring(0, separator);
-        String value = line.substring(separator + 1);
-        switch (key) {
-          case "flag" -> flag = value;
-          case "answered" -> answered = Boolean.parseBoolean(value);
-          case "before-site" -> before.add(value);
-          case "after-site" -> after.add(value);
-          default -> throw new AssertionError(
-              "unexpected flag-guard report key '" + key + "'; child log:\n" + log);
-        }
-      }
-      return new FlagGuardReport(flag, answered, List.copyOf(before), List.copyOf(after));
-    }
-  }
-
-  /**
-   * Forks the flag-guard child. The report and log live directly in the
-   * parent's {@code @TempDir} (already created, so the {@code ProcessBuilder}
-   * redirects never create directories); the child's harness work dir is a
-   * sibling of the canary roots, never nested inside one.
-   */
-  private FlagGuardReport runFlagGuard(Path root, Path report) throws IOException {
-    String classpath = System.getProperty(
-        "surefire.test.class.path", System.getProperty("java.class.path"));
-    Path java = Path.of(System.getProperty("java.home"), "bin", "java");
-    Path log = temp.resolve("flag-guard-child.log");
-    List<String> command = new ArrayList<>();
-    command.add(java.toString());
-    command.add("-Xmx256m");
-    command.add("-D" + RESOLVER_FLAG + "=" + FLAG_GUARD_SENTINEL);
-    command.add("-cp");
-    command.add(classpath);
-    command.add(FlagGuardMain.class.getName());
-    command.add(root.toString());
-    command.add(report.toString());
-    Process process = new ProcessBuilder(command)
-        .redirectErrorStream(true)
-        .redirectOutput(log.toFile())
-        .start();
-    int exit;
-    try {
-      if (!process.waitFor(5, TimeUnit.MINUTES)) {
-        process.destroyForcibly();
-        throw new IOException("flag-guard child exceeded its 5-minute deadline");
-      }
-      exit = process.exitValue();
-    } catch (InterruptedException error) {
-      process.destroyForcibly();
-      Thread.currentThread().interrupt();
-      throw new IOException("interrupted while running the flag-guard child", error);
-    }
-    String logText = Files.exists(log)
-        ? Files.readString(log, StandardCharsets.UTF_8) : "";
-    assertEquals(0, exit, logText);
-    List<String> lines;
-    try {
-      lines = Files.readAllLines(report, StandardCharsets.UTF_8);
-    } catch (IOException error) {
-      throw new AssertionError("flag-guard child wrote no readable report; child log:\n"
-          + logText, error);
-    }
-    return FlagGuardReport.parse(lines, logText);
-  }
-
-  private static SourceMetadataScanner flagGuardScanner(Path root, String id)
-      throws IOException {
-    Path scannerRoot = root.resolve("flag-guard-" + id);
-    Path sourceRoot = scannerRoot.resolve("src/main/java");
-    Path bridge = sourceRoot.resolve("demo/Bridge.java");
-    Files.createDirectories(bridge.getParent());
-    Files.writeString(bridge, """
-        package demo;
-        import java.util.ServiceLoader;
-        class Bridge { void audit() { ServiceLoader.load(Object.class); } }
-        """);
-    AnalysisContext context = AnalysisContext.builder()
-        .id("flag-guard-" + id)
-        .framework(AnalysisContext.Framework.QUARKUS)
-        .frameworkVersion("3.40.1")
-        .fixtureId("javac-resolver-accuracy-test")
-        .javaRelease(17)
-        .repositoryRoot(scannerRoot)
-        .applicationClasses(scannerRoot.resolve("classes"))
-        .selectedProfile("test")
-        .analysisScope(AnalysisContext.Scope.PRODUCTION)
-        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
-        .dependencyClasspathRequired(false)
-        .provenance(AnalysisContext.Provenance.forTesting())
-        .build();
-    return new SourceMetadataScanner(context);
-  }
-
-  /** Position-independent canary view: one entry per site, no absolute paths. */
-  private static List<String> canarySites(Map<Path, List<ServiceLoaderCallSite>> sites) {
-    return sites.values().stream()
-        .flatMap(List::stream)
-        .map(site -> site.serviceType() + "|" + site.explicitClassLoader())
-        .sorted()
-        .toList();
-  }
-
-  private static Set<String> cellsWithMetrics(
-      List<JavacResolverAccuracyHarness.CellReport> cells, String metric) {
-    Set<String> ids = new TreeSet<>();
-    for (JavacResolverAccuracyHarness.CellReport cell : cells) {
-      JavacResolverMetrics metrics = cell.baselineMetrics();
-      int value = switch (metric) {
-        case "wrongDefinite" -> metrics.wrongDefinite();
-        case "wrongServiceType" -> metrics.wrongServiceType();
-        case "lost" -> metrics.lost();
-        default -> throw new IllegalArgumentException(metric);
-      };
-      if (value > 0) {
-        ids.add(cell.cell().id());
-      }
-    }
-    return ids;
   }
 
   private static JavacResolverMetrics serviceLoaderBaselineTotals(
@@ -609,6 +390,15 @@ class JavacResolverAccuracyTest {
     return value.toString();
   }
 
+  /**
+   * The compared view of the frozen record (issue #152): the JAVAC path for
+   * every cell, plus the FROZEN textual baseline for the ServiceLoader
+   * families only. The annotation/type-shape families' textual baseline was
+   * the removed LIVE_TEXTUAL arm, so the frozen record's textual facts for
+   * those cells have no fresh counterpart; the ServiceLoader families'
+   * baseline still reads the frozen capture deterministically and stays
+   * compared at fact level.
+   */
   private static String evidenceView(JsonNode report, Set<String> excludedCells) {
     ObjectNode view = MAPPER.createObjectNode();
     view.put("schema", report.get("schema").asText());
@@ -622,23 +412,36 @@ class JavacResolverAccuracyTest {
       item.put("family", cell.get("family").asText());
       item.put("release", cell.get("release").asInt());
       item.set("expected", cell.get("expected"));
-      item.set("baselineMetrics", cell.get("baseline").get("metrics"));
       item.set("javacMetrics", cell.get("javac").get("metrics"));
-      item.set("baselineFacts", stableSites(cell.get("baseline").get("facts"), true));
       item.set("javacFacts", stableSites(cell.get("javac").get("facts"), true));
-      item.set("baselineAbstentions", stableSites(cell.get("baseline").get("abstentions"), false));
       item.set("javacAbstentions", stableSites(cell.get("javac").get("abstentions"), false));
+      if (SERVICE_LOADER_FAMILIES.contains(familyOf(cell))) {
+        item.set("baselineMetrics", cell.get("baseline").get("metrics"));
+        item.set("baselineFacts", stableSites(cell.get("baseline").get("facts"), true));
+        item.set("baselineAbstentions",
+            stableSites(cell.get("baseline").get("abstentions"), false));
+      }
     }
-    view.set("baselineTotals", sumMetrics(report, "baseline", excludedCells));
-    view.set("javacTotals", sumMetrics(report, "javac", excludedCells));
+    view.set("baselineTotals",
+        sumMetrics(report, "baseline", excludedCells, SERVICE_LOADER_FAMILIES));
+    view.set("javacTotals", sumMetrics(report, "javac", excludedCells, null));
     return view.toString();
   }
 
-  private static ObjectNode sumMetrics(JsonNode report, String path, Set<String> excludedCells) {
+  private static JavacResolverCell.Family familyOf(JsonNode cell) {
+    return JavacResolverCell.Family.valueOf(cell.get("family").asText());
+  }
+
+  private static ObjectNode sumMetrics(
+      JsonNode report, String path, Set<String> excludedCells,
+      Set<JavacResolverCell.Family> families) {
     ObjectNode totals = MAPPER.createObjectNode();
     java.util.Map<String, Integer> values = new java.util.LinkedHashMap<>();
     for (JsonNode cell : report.get("cells")) {
       if (excludedCells.contains(cell.get("id").asText())) {
+        continue;
+      }
+      if (families != null && !families.contains(familyOf(cell))) {
         continue;
       }
       JsonNode metrics = cell.get(path).get("metrics");

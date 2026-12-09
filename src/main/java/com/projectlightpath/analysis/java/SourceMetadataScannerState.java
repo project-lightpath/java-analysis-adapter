@@ -431,14 +431,18 @@ static final List<String> SUPPORTED_HTTP_METHODS =
       String ownerType,
       String member,
       String kind,
-      List<String> qualifiers) {
+      List<String> qualifiers,
+      JavacAbstentionEvidence qualifierAbstention) {
     InjectionPoint(SourceFile file, List<Parameter> parameters, int line) {
-      this(file, parameters, line, 0, file.typeName(), "<init>", "constructor", List.of());
+      this(file, parameters, line, 0, file.typeName(), "<init>", "constructor",
+          List.of(), JavacAbstentionEvidence.NONE);
     }
 
     InjectionPoint {
       parameters = List.copyOf(parameters == null ? List.of() : parameters);
       qualifiers = List.copyOf(qualifiers == null ? List.of() : qualifiers);
+      qualifierAbstention = qualifierAbstention == null
+          ? JavacAbstentionEvidence.NONE : qualifierAbstention;
     }
   }
 
@@ -458,6 +462,7 @@ static final List<String> SUPPORTED_HTTP_METHODS =
       String producerParameters,
       JavacAbstentionEvidence producerTypeAbstention,
       JavacAbstentionEvidence mirrorAbstention,
+      JavacAbstentionEvidence qualifierAbstention,
       String ownerType) {
     BeanCandidate(SourceFile file, Set<String> contracts, String kind) {
       this(
@@ -476,6 +481,7 @@ static final List<String> SUPPORTED_HTTP_METHODS =
           null,
           JavacAbstentionEvidence.NONE,
           JavacAbstentionEvidence.NONE,
+          JavacAbstentionEvidence.NONE,
           file.typeName());
     }
 
@@ -488,6 +494,8 @@ static final List<String> SUPPORTED_HTTP_METHODS =
           ? JavacAbstentionEvidence.NONE : producerTypeAbstention;
       mirrorAbstention =
           mirrorAbstention == null ? JavacAbstentionEvidence.NONE : mirrorAbstention;
+      qualifierAbstention =
+          qualifierAbstention == null ? JavacAbstentionEvidence.NONE : qualifierAbstention;
     }
 
     boolean producer() {

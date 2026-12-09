@@ -1,4 +1,4 @@
-.PHONY: package adapter-test adapter-package java-lint java-lint-report java-lint-test manual-analysis spring-test e2e-test adapter-coverage supply-chain-sbom supply-chain-scan validator-test license-inventory license-inventory-write license-inventory-boms java25-e2e
+.PHONY: package adapter-test adapter-package java-lint java-lint-report java-lint-test manual-analysis spring-test e2e-test adapter-coverage supply-chain-sbom supply-chain-scan trivyignore-guard-test license-inventory license-inventory-write license-inventory-boms java25-e2e
 
 # JUnit runs the tests; this target only sizes the pool and heap from the host.
 # The default lane is lightweight: SootUp scene tests are tagged 'sootup' and
@@ -32,19 +32,21 @@ e2e-test:
 # (instance main, compact source files) and runs the javac CHA over the same
 # sources under the digest-pinned Temurin 25, asserting the
 # framework_entrypoint roots emit. The reports directory is cleaned first so
-# the guard can never pass on a stale run; the guard is VISIBILITY-only
-# (fail on a zero-test run — the NUMBER of tests is not a quality measure,
-# owner direction 2026-12-08; coverage is the adequacy gate, and this lane
-# is deliberately outside the coverage denominator).
+# no stale run can influence anything. The visibility guard is Surefire-native
+# (#190 native-gates): failIfNoTests is pinned in the pom's java25-test
+# execution and failIfNoSpecifiedTests (native default) fails a -Dtest=
+# filter matching nothing — a zero-test run fails the lane. The NUMBER of
+# tests is not a quality measure (owner direction 2026-12-08); coverage is
+# the adequacy gate, and this lane is deliberately outside the coverage
+# denominator.
 java25-e2e:
 	rm -rf target/surefire-reports-java25
 	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk25.sh --verify-home "$${JDK25_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk25.sh)}")" && \
 	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
 	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Djava25.skip=false \
-	  -Dtest=Java25EndToEndTest,Java25ResolverAccuracyTest && \
-	python3 tools/gates/check_surefire_lane.py \
-	  --reports target/surefire-reports-java25
+	  -Dtest=Java25EndToEndTest,Java25ResolverAccuracyTest \
+	  -DskipTests=false -Dmaven.test.skip=false
 
 manual-analysis:
 	@test -n "$(CONTEXT)" || (echo 'CONTEXT is required' >&2; exit 2)
@@ -113,8 +115,11 @@ java-lint-report:
 spring-test:
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && "$${MAVEN_BIN}" -B -ntp test -f ../spring-boot-example-application/pom.xml
 
-validator-test:
-	python3 -m unittest tools/gates/test_validators.py
+# Triage-guard matrix runner (#199 RED_02/GREEN_02): the 44-cell probe
+# matrix for tools/gates/trivyignore_guard.awk. Manual + EVIDENCE-receipted;
+# wiring it into CI is an owner decision (no lane added unilaterally).
+trivyignore-guard-test:
+	bash tools/gates/test_trivyignore_guard.sh
 
 supply-chain-sbom:
 	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
@@ -133,10 +138,10 @@ supply-chain-scan:
 	TRIVY_BIN="$${TRIVY_BIN:-trivy}" && \
 	command -v "$$TRIVY_BIN" >/dev/null 2>&1 || { \
 	  echo 'supply-chain-scan: trivy is not installed (or TRIVY_BIN is wrong); the scan is CI-authoritative — install trivy or set TRIVY_BIN to reproduce locally' >&2; exit 2; } && \
-	python3 tools/gates/check_trivyignore.py --ignorefile .trivyignore.yaml; \
+	LC_ALL=C awk -f tools/gates/trivyignore_guard.awk .trivyignore.yaml; \
 	TRIAGE_STATUS=$$?; \
 	if [ "$$TRIAGE_STATUS" -ne 0 ]; then \
-	  echo "supply-chain-scan: triage file validation failed (exit $$TRIAGE_STATUS)" >&2; \
+	  echo "supply-chain-scan: triage file guard failed (exit $$TRIAGE_STATUS) — every entry must carry an unquoted yyyy-mm-dd expired_at (see .trivyignore.yaml header)" >&2; \
 	  exit 1; \
 	fi; \
 	$(MAKE) supply-chain-sbom; \
@@ -187,13 +192,18 @@ adapter-coverage:
 	if [ "$$PREP" != "ok" ]; then echo "adapter-coverage: preparation failed (bootstrap, agent copy, or clean)" >&2; exit 2; fi; \
 	JAVA_TOOL_OPTIONS="$${JAVA_TOOL_OPTIONS:-} -Djunit.jupiter.execution.parallel.config.fixed.parallelism=$(ADAPTER_TEST_PARALLELISM)" \
 	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Dtest.heap=-Xmx$$(($(ADAPTER_TEST_PARALLELISM) * 1536))m \
-	-Djacoco.agent="-javaagent:target/jacoco/org.jacoco.agent-$(JACOCO_VERSION)-runtime.jar=destfile=target/jacoco.exec"; \
+	-Djacoco.agent="-javaagent:target/jacoco/org.jacoco.agent-$(JACOCO_VERSION)-runtime.jar=destfile=target/jacoco.exec" \
+	-DskipTests=false -Dmaven.test.skip=false; \
 	TEST_STATUS=$$?; \
 	if [ "$$TEST_STATUS" -ne 0 ]; then \
 	  echo "adapter-coverage: test run failed (exit $$TEST_STATUS); generating the coverage report anyway for diagnosis" >&2; \
 	fi; \
+	if [ ! -s target/jacoco.exec ]; then \
+	  echo "adapter-coverage: no execution data (target/jacoco.exec missing or empty) — tests were skipped or the agent never wrote data; the floor cannot be enforced" >&2; \
+	  exit 1; \
+	fi; \
 	"$${MAVEN_BIN}" -B -ntp org.jacoco:jacoco-maven-plugin:$(JACOCO_VERSION):report -f pom.xml && \
-	python3 tools/gates/check_coverage_floor.py --report target/site/jacoco/jacoco.xml --floor-config config/coverage-floor.json --evidence target/coverage-floor.json --repo-root . --jacoco-version $(JACOCO_VERSION); \
+	"$${MAVEN_BIN}" -B -ntp org.jacoco:jacoco-maven-plugin:$(JACOCO_VERSION):check@coverage-floor -f pom.xml; \
 	GATE_STATUS=$$?; \
 	if [ "$$TEST_STATUS" -ne 0 ] || [ "$$GATE_STATUS" -ne 0 ]; then \
 	  echo "adapter-coverage: FAIL (test exit $$TEST_STATUS, report/floor exit $$GATE_STATUS)" >&2; \

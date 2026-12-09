@@ -23,31 +23,6 @@ class JavacServiceLoaderSiteResolverTest {
   @TempDir Path temp;
 
   @Test
-  void textualRollbackFlagNoLongerDisablesJavac() throws IOException {
-    SourceMetadataScanner scanner = scanner("flag-off", """
-        package demo;
-        import java.util.*;
-        class Bridge { void audit() { ServiceLoader.load(Object.class); } }
-        """);
-    String previous = System.getProperty("flpath.java.resolver");
-    System.setProperty("flpath.java.resolver", "textual");
-    try {
-      Optional<Map<Path, List<ServiceLoaderCallSite>>> sites =
-          JavacServiceLoaderSiteResolver.sites(scanner);
-      assertTrue(sites.isPresent());
-      Path bridge = temp.resolve("flag-off/src/main/java/demo/Bridge.java")
-          .toAbsolutePath().normalize();
-      assertFalse(sites.get().getOrDefault(bridge, List.of()).isEmpty());
-    } finally {
-      if (previous == null) {
-        System.clearProperty("flpath.java.resolver");
-      } else {
-        System.setProperty("flpath.java.resolver", previous);
-      }
-    }
-  }
-
-  @Test
   void usesCompilerBoundSites() throws IOException {
     SourceMetadataScanner scanner = scanner("flag-on", """
         package demo;

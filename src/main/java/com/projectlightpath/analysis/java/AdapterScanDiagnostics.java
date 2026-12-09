@@ -1,0 +1,131 @@
+package com.projectlightpath.analysis.java;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Adapter-level scan-global diagnostics (issue #154 placement: extracted
+ * from {@link JavaAnalysisAdapter} so the integration boundary stays under
+ * the PMD GodClass budget — behavior identical). Scan-global diagnostics
+ * block DEFINITE promotion for the whole scan
+ * ({@code ServiceLoaderDescriptorScanner.isUnique} requires an empty
+ * diagnostics channel) and stay visible on the facts output.
+ */
+final class AdapterScanDiagnostics {
+  private AdapterScanDiagnostics() {}
+
+  /**
+   * Computes the adapter-level scan-global diagnostics once, from the
+   * (derived) context: the Spring Data diagnostics (SPRING_BOOT only) and
+   * the input-mode diagnostics (every framework).
+   */
+  static List<SemanticCallFacts.Diagnostic> scanDiagnostics(AnalysisContext context) {
+    List<SemanticCallFacts.Diagnostic> diagnostics =
+        new ArrayList<>(sourceTreeZeroRootsDiagnostics(context));
+    diagnostics.addAll(springDataDiagnostics(context));
+    return List.copyOf(diagnostics);
+  }
+
+  /**
+   * Issue #154: a SOURCE_TREE run whose analysisScope includes none of the
+   * declared source roots would silently scan zero sources (strict-equality
+   * root filtering in {@code AnalysisContextAccessors.includedSourceRoots})
+   * — an incomplete scan that must be visible, never clean. The diagnostic
+   * is scan-global (it blocks DEFINITE promotion for the whole scan) and
+   * fires for the unset input mode too, which reads as SOURCE_TREE: unlike
+   * {@code SourceArchiveDescriptorRouting.modeLimitations} (a non-blocking
+   * limitation deliberately restricted to the explicit mode), this is a
+   * real silent skip that occurs identically either way.
+   *
+   * <p>SOURCE_ARCHIVE is unreachable here, by construction: the scope is
+   * non-null on every built context ({@code Objects.requireNonNull} in the
+   * {@code AnalysisContextAccessors} constructor), a SOURCE_ARCHIVE run at
+   * TEST scope is rejected at build time (issue #42 review F2), and a
+   * SOURCE_ARCHIVE run at PRODUCTION scope always includes the extracted
+   * PRODUCTION roots, so the empty-set condition cannot hold. BINARY_ARCHIVE
+   * cannot declare source roots at all. (Implementation-review round 1
+   * finding 1 asked whether a null scope reaches this code — it cannot;
+   * the null-scope build failure is pinned in
+   * {@code SourceTreeZeroRootsDiagnosticTest.z9NullScopeCannotBuild}.)
+   */
+  private static List<SemanticCallFacts.Diagnostic> sourceTreeZeroRootsDiagnostics(
+      AnalysisContext context) {
+    if (context.inputMode() != AnalysisContext.InputMode.SOURCE_TREE
+        || !context.includedSourceRoots().isEmpty()) {
+      return List.of();
+    }
+    List<AnalysisContext.SourceRoot> declared = new ArrayList<>(context.sourceRoots());
+    declared.addAll(context.generatedSourceRoots());
+    if (declared.isEmpty()) {
+      return List.of();
+    }
+    String roots = declared.stream()
+        .map(root -> root.declaredPath() + " [" + root.scope() + ", "
+            + (root.included() ? "included" : "excluded") + "]")
+        .collect(java.util.stream.Collectors.joining(", "));
+    return List.of(new SemanticCallFacts.Diagnostic(
+        "source_tree_zero_included_source_roots",
+        declared.get(0).declaredPath(),
+        "analysisScope " + context.analysisScope() + " includes none of the "
+            + declared.size() + " declared source roots (" + roots
+            + "); zero source roots are included and the source-backed scan is empty"));
+  }
+
+  /**
+   * Computes the Spring Data scan-global diagnostics once, from the (derived)
+   * context: an out-of-scope repository base class blocks DEFINITE promotion
+   * for the whole scan and must stay visible on the facts output.
+   */
+  private static List<SemanticCallFacts.Diagnostic> springDataDiagnostics(
+      AnalysisContext context) {
+    if (context.framework() != AnalysisContext.Framework.SPRING_BOOT) {
+      return List.of();
+    }
+    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    List<SourceMetadataScannerState.RepositoryBaseClass> baseClasses =
+        scanner.springRepositoryBaseClasses();
+    List<SemanticCallFacts.Diagnostic> result = new ArrayList<>();
+    for (SourceMetadataScannerState.RepositoryBaseClass baseClass : baseClasses) {
+      if (!baseClass.referenceResolved()) {
+        result.add(new SemanticCallFacts.Diagnostic(
+            "spring_data_repository_base_class_unresolved",
+            baseClass.sourcePath(),
+            "repositoryBaseClass reference " + baseClass.sourceSpelling()
+                + " cannot be resolved from the analyzed sources"));
+      } else if (!baseClass.applicationScoped()) {
+        result.add(new SemanticCallFacts.Diagnostic(
+            "spring_data_backing_selection_out_of_scope",
+            baseClass.sourcePath(),
+            "repositoryBaseClass " + baseClass.configuredType()
+                + " is outside the analysis scope"));
+      }
+    }
+    for (Map.Entry<String, String> unresolved : scanner.unresolvedRepositoryExtensions()) {
+      result.add(new SemanticCallFacts.Diagnostic(
+          "spring_data_repository_fragment_unresolved",
+          unresolved.getKey(),
+          "repository extends-clause reference " + unresolved.getValue()
+              + " resolves to no type"));
+    }
+    for (Map.Entry<String, String> unconfirmed : scanner.unconfirmedFragmentImplementations()) {
+      result.add(new SemanticCallFacts.Diagnostic(
+          "spring_data_repository_fragment_impl_unconfirmed",
+          unconfirmed.getKey(),
+          "the conventional Impl class does not name fragment interface "
+              + unconfirmed.getValue() + " in its implements clause"));
+    }
+    if (baseClasses.stream()
+        .map(SourceMetadataScannerState.RepositoryBaseClass::configuredType)
+        .distinct().count() > 1) {
+      result.add(new SemanticCallFacts.Diagnostic(
+          "spring_data_backing_selection_ambiguous",
+          baseClasses.get(0).sourcePath(),
+          "multiple repositoryBaseClass values are configured: "
+              + baseClasses.stream()
+                  .map(SourceMetadataScannerState.RepositoryBaseClass::configuredType)
+                  .distinct().toList()));
+    }
+    return result;
+  }
+}
