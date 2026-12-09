@@ -53,7 +53,8 @@ abstract class BoundedFrameworkModelRouteFacts extends BoundedFrameworkModelType
       SemanticCallFacts.Certainty certainty = !metadataAvailable
           ? SemanticCallFacts.Certainty.UNRESOLVED
           : SemanticCallFacts.Certainty.POSSIBLE;
-      String callee = route.file().typeName() + "#" + route.method().name();
+      String callee = scanner.factOwner(route.file(), route.method())
+          + "#" + route.method().name();
       String id = routeFactId(route);
       String rule = framework == AnalysisContext.Framework.QUARKUS
           ? "quarkus-unique-rest-route"
