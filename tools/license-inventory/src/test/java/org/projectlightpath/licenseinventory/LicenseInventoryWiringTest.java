@@ -132,5 +132,67 @@ class LicenseInventoryWiringTest {
         assertTrue(makefile.contains(
                 "sbom tools/license-inventory/target/bom-with-tests.json"));
         assertTrue(makefile.contains("SCAN_INVENTORY=$$?"));
+        // Ported from the (main-deleted) Python wiring tests: the scan
+        // commands are ordered, and EVERY scan invocation carries the
+        // gate flags — one command cannot silently drop them.
+        String body = recipe("supply-chain-scan");
+        String[] orderedAnchors = {
+                "command -v",
+                "$(MAKE) supply-chain-sbom",
+                "SBOM_STATUS=$$?",
+                "sbom target/bom-with-tests.json",
+                "SCAN_ROOT=$$?",
+                "sbom tools/java-lint-maven-plugin/target/bom-with-tests.json",
+                "SCAN_TOOLS=$$?",
+                "sbom tools/license-inventory/target/bom-with-tests.json",
+                "SCAN_INVENTORY=$$?",
+        };
+        int previous = -1;
+        for (String anchor : orderedAnchors) {
+            int position = body.indexOf(anchor);
+            assertTrue(position >= 0, "supply-chain-scan lost wiring: " + anchor);
+            assertTrue(position > previous, "supply-chain-scan wiring out of order: " + anchor);
+            previous = position;
+        }
+        for (String flag : List.of(
+                "--severity $(TRIVY_SEVERITIES)",
+                "--exit-code 1",
+                "--ignorefile .trivyignore.yaml --format json")) {
+            assertEquals(3, body.split(java.util.regex.Pattern.quote(flag), -1).length - 1,
+                    "all three scan invocations must carry " + flag);
+        }
+    }
+
+    @Test
+    void dependabotCoversTheModuleInAnActiveStanza() throws Exception {
+        // Ported from the (main-deleted) Python wiring tests, #204 CR1: a
+        // directory substring alone can be satisfied by a commented-out
+        // stanza; each gate-tool directory must appear in the SAME active
+        // (uncommented) maven stanza as the ecosystem key.
+        String dependabot = Files.readString(
+                REPOSITORY_ROOT.resolve(".github").resolve("dependabot.yml"));
+        java.util.List<String[]> entries = new ArrayList<>();
+        String[] current = null;
+        for (String line : dependabot.split("\n")) {
+            String stripped = line.strip();
+            if (stripped.startsWith("- package-ecosystem:")) {
+                current = new String[] {stripped.split(":", 2)[1].strip(), ""};
+                entries.add(current);
+            } else if (current != null && !stripped.startsWith("#")) {
+                current[1] = current[1] + "\n" + stripped;
+            }
+        }
+        java.util.List<String[]> maven = entries.stream()
+                .filter(entry -> entry[0].equals("maven")).toList();
+        assertEquals(3, maven.size(), "three maven stanzas (root + 2 gate tools)");
+        for (String directory : List.of(
+                "/", "/tools/java-lint-maven-plugin", "/tools/license-inventory")) {
+            assertTrue(
+                    maven.stream().anyMatch(entry ->
+                            entry[1].contains("directory: " + directory + "\n")),
+                    "no active maven stanza covers " + directory);
+        }
+        assertTrue(entries.stream().anyMatch(entry -> entry[0].equals("github-actions")),
+                "github-actions ecosystem must be covered");
     }
 }
