@@ -213,9 +213,10 @@ abstract class BoundedFrameworkModelTypeSupport extends BoundedFrameworkModelTyp
     }
     Optional<String> requestedRaw = erasedRaw(
         requestedType, injectionFile, scanner, () -> requestedShape);
+    Optional<String> candidateShape = JavacInjectionTypeShapes.of(scanner)
+        .candidateShape(candidate);
     Optional<String> candidateRaw = erasedRaw(
-        candidateType, candidate.file(), scanner,
-        () -> JavacInjectionTypeShapes.of(scanner).candidateShape(candidate));
+        candidateType, candidate.file(), scanner, () -> candidateShape);
     if (requestedRaw.isEmpty() || candidateRaw.isEmpty()) {
       return null;
     }
@@ -228,6 +229,36 @@ abstract class BoundedFrameworkModelTypeSupport extends BoundedFrameworkModelTyp
     if (!candidate.producer() || !hasGenericArguments(candidate.producerSignature())) {
       return null;
     }
+    // PMD-forced extraction (CyclomaticComplexity after the CodeRabbit
+    // CR-1 guard): behavior-identical generic tail.
+    return genericArgumentsCompatible(
+        scanner, injectionFile, requestedType, candidate,
+        candidateType, candidateShape);
+  }
+
+  /**
+   * The producer generic tail of {@code directTypeCompatibility}: the
+   * full canonical comparison, guarded by the CR-1 disproven-raw check.
+   */
+  private static Boolean genericArgumentsCompatible(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile injectionFile,
+      String requestedType,
+      SourceMetadataScannerState.BeanCandidate candidate,
+      String candidateType,
+      Optional<String> candidateShape) {
+    // CodeRabbit CR-1 (PR #215): when the candidate's textual raw is
+    // DISPROVEN by its javac shape, the textual full identities the
+    // generic tail compares are unproven — the generic comparison is
+    // UNKNOWN (null), never a definite FALSE. Returning FALSE here
+    // would reject the candidate without the contract arm (the raws
+    // compare EQUAL through the shapes, so
+    // directTypesHaveDifferentRawTypes stays false) and hide a real
+    // competitor behind an unopposed DEFINITE for a clean producer.
+    if (candidateRawDisproven(
+            candidateType, candidate.file(), scanner, candidateShape)) {
+      return null;
+    }
     Optional<String> requestedCanonical = canonicalType(requestedType, injectionFile, scanner);
     Optional<String> candidateCanonical = canonicalType(
         candidate.producerSignature(), candidate.file(), scanner);
@@ -235,6 +266,26 @@ abstract class BoundedFrameworkModelTypeSupport extends BoundedFrameworkModelTyp
       return null;
     }
     return requestedCanonical.get().equals(candidateCanonical.get());
+  }
+
+  /**
+   * Whether the candidate's own javac shape DISPROVES its textual erased
+   * raw (CodeRabbit CR-1): the shape is present, the textual raw is
+   * present, and they differ — every textual comparison built on that
+   * raw (the generic full identities) is unproven. A vacuum (textual
+   * raw empty) is NOT a disproven raw.
+   */
+  private static boolean candidateRawDisproven(
+      String candidateType,
+      SourceMetadataScannerState.SourceFile candidateFile,
+      SourceMetadataScanner scanner,
+      Optional<String> candidateShape) {
+    if (candidateShape.isEmpty()) {
+      return false;
+    }
+    return textualErasedRaw(candidateType, candidateFile, scanner)
+        .map(raw -> !raw.equals(candidateShape.get()))
+        .orElse(false);
   }
 
   /** Checks whether candidate and requested types have different resolved raw types. */
