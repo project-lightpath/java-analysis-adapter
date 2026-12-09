@@ -68,10 +68,30 @@ abstract class BoundedFrameworkModelCandidateMetadata extends BoundedFrameworkMo
   }
 
   /** Distinguishes producer metadata from ordinary component/class registration rows. */
-  static boolean producerMetadataRow(AnalysisContext.BindingCandidateMetadata row) {
-    return row.producerMethod() != null && !row.producerMethod().isBlank()
+  static boolean producerMetadataRow(AnalysisContext.BindingCandidateMetadata row) {    return row.producerMethod() != null && !row.producerMethod().isBlank()
         || row.producerSignature() != null && !row.producerSignature().isBlank()
         || row.kind() != null && row.kind().toLowerCase(Locale.ROOT).contains("producer");
+  }
+
+  /**
+   * Issue #211 D14-2 (PLAN-211 §14, the BLOCKING R1 finding, the #202
+   * cap pattern): the candidate's producer-signature row match rested
+   * on a descriptor the correlation DECLINED — the row match used the
+   * textual ladder's rendering, which javac disproves at the shape it
+   * resolved (a wrong textual rendering of one method can equal the
+   * TRUE descriptor of a same-name sibling), and rows are
+   * user-supplied JSON, not javac truth. An exact-selection rule
+   * grounded on that match caps at UNRESOLVED. Flag-off constructs no
+   * abstentions; the opt-out golden keeps its DEFINITE.
+   */
+  static boolean signatureRowMatchedOnTextualDescriptor(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.BeanCandidate candidate,
+      List<AnalysisContext.BindingCandidateMetadata> matchedRows) {
+    boolean signatureRow = matchedRows.stream().anyMatch(row ->
+        row.producerSignature() != null && !row.producerSignature().isBlank());
+    return signatureRow
+        && producerDescriptor(scanner, candidate).abstention().present();
   }
 
   /** Matches a producer metadata descriptor without conflating overloaded methods. */

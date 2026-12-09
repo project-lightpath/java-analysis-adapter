@@ -56,15 +56,11 @@ final class JavacMainMethodAuthority {
   /**
    * The javac-authority decision for one classic-main candidate whose
    * correlation was computed through the shared owner normalization.
-   * The CLASSIC/LAUNCH_ONLY authority additionally requires the
-   * correlated member to BE the candidate's own declaration — the
-   * launch-arm offset window ({@link JavacLaunchProtocol}'s
-   * {@code withinDeclarationWindow} semantics): name+arity correlation
-   * alone is not declaration identity (the CodeRabbit round: a
-   * unicode-escape comment hides a {@code void main(int n)} from
-   * javac but not from the textual scanner, and the group-scoped rule
-   * would let the fake candidate borrow the real member's shape). An
-   * identity miss keeps the textual ladder — never a borrowed shape.
+   * Declaration identity is enforced by the shared correlation seam
+   * itself (issue #211 D14-1: a member-carrying outcome is always
+   * the candidate's own declaration — a {@code
+   * declaration_window_mismatch} abstention never reaches the member
+   * half here and keeps the textual ladder).
    */
   static Decision decide(
       SourceMetadataScanner scanner,
@@ -78,9 +74,6 @@ final class JavacMainMethodAuthority {
     Optional<JavacSourceSymbolIndex.MemberInfo> member =
         correlation.memberOptional();
     if (member.isPresent()) {
-      if (!withinDeclarationWindow(member.orElseThrow(), method)) {
-        return Decision.LADDER;
-      }
       return isClassicShape(member.orElseThrow())
           ? Decision.CLASSIC
           : Decision.LAUNCH_ONLY;
@@ -88,24 +81,6 @@ final class JavacMainMethodAuthority {
     return declinesOnMemberAbsence(scanner, file, ownerType, correlation)
         ? Decision.DECLINE
         : Decision.LADDER;
-  }
-
-  /**
-   * The launch-arm offset window: the correlated member's declaration
-   * starts within the textual candidate's own window
-   * {@code [method.start(), method.end())} — the same identity
-   * discipline {@link JavacLaunchProtocol#launchableMain} applies. An
-   * UNKNOWN position (null or a non-positive start offset) declines —
-   * identity not proven, the ladder decides.
-   */
-  private static boolean withinDeclarationWindow(
-      JavacSourceSymbolIndex.MemberInfo member,
-      SourceMetadataScannerState.MethodInfo method) {
-    if (member.position() == null || member.position().startOffset() < 0) {
-      return false;
-    }
-    long start = member.position().startOffset();
-    return start >= method.start() && start < method.end();
   }
 
   /**

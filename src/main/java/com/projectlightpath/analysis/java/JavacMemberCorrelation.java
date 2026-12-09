@@ -162,9 +162,57 @@ final class JavacMemberCorrelation {
     if (index.isEmpty()) {
       return JavacCorrelation.empty();
     }
+    int arity =
+        SourceMetadataScanner.parameters(declaration.parameters()).size();
+    String identity =
+        JavacAbstentionEvidence.memberIdentity(ownerType, indexName, arity);
     return withSilencedEvidence(index.orElseThrow(),
-        correlatedWithIndex(file, ownerType, declaration, declarations, kind, indexName,
-            index.orElseThrow()));
+        windowed(declaration, identity,
+            correlatedWithIndex(file, ownerType, declaration, declarations, kind, indexName,
+                index.orElseThrow())));
+  }
+
+  /**
+   * Issue #211 D14-1 (PLAN-211 §14, the owner round): validates the
+   * correlation outcome's member as the declaration's OWN member —
+   * the launch-arm offset-window discipline ({@code
+   * JavacLaunchProtocol.withinDeclarationWindow}, [declaration start,
+   * match end)). Name+kind+arity group uniqueness is NOT declaration
+   * identity: a textual scanner's non-unicode-decoding can see a
+   * declaration javac does not (an escaped-comment lookalike), which
+   * must not borrow the real member's shape — every consumer shares
+   * the exposure, so the check lives in the shared seam and a
+   * mismatch abstains with the {@code declaration_window_mismatch}
+   * evidence code (the #62 blast-radius-safe channel, never
+   * {@code scan.diagnostics()}), handing the declaration to each
+   * consumer's own decline path.
+   */
+  private static JavacCorrelation windowed(
+      SourceMetadataScannerState.MethodInfo declaration,
+      String identity,
+      JavacCorrelation outcome) {
+    if (outcome.member() == null
+        || withinDeclarationWindow(outcome.member(), declaration)) {
+      return outcome;
+    }
+    return JavacCorrelation.abstained(new JavacAbstentionEvidence(
+        "declaration_window_mismatch", identity, List.of()));
+  }
+
+  /**
+   * The launch-arm offset window: the member's declaration starts
+   * within the textual declaration's own window {@code [declaration
+   * start, match end)}. An UNKNOWN position (null or a non-positive
+   * start offset) is identity not proven — the correlation declines.
+   */
+  private static boolean withinDeclarationWindow(
+      JavacSourceSymbolIndex.MemberInfo member,
+      SourceMetadataScannerState.MethodInfo declaration) {
+    if (member.position() == null || member.position().startOffset() < 0) {
+      return false;
+    }
+    long start = member.position().startOffset();
+    return start >= declaration.start() && start < declaration.end();
   }
 
   /**
