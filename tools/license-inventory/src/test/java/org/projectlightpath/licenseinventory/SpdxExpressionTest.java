@@ -87,16 +87,23 @@ class SpdxExpressionTest {
     }
 
     @Test
-    void mixedOperatorChainIsNotSpdx() {
-        // Review round 1: the SPDX ABNF restricts an unparenthesized
-        // compound expression to ONE operator type.
-        assertFalse(spdxLabeled("MIT OR Apache-2.0 AND GPL-2.0-only"));
+    void mixedOperatorChainIsSpdx() {
+        // Thread-7 correction (adversarial plan review round 1): the
+        // SPDX 2.3 ABNF recurses on BOTH operators
+        // (compound-expression "AND"/"OR" compound-expression) and D.4.5
+        // defines their precedence (WITH < AND < OR), giving
+        // 'LGPL-2.1-only OR BSD-3-Clause AND MIT' as an explicit VALID
+        // example — so an unparenthesized mixed chain is valid SPDX and
+        // keeps the marker (1:1 Python-gate parity). The former
+        // single-operator restriction was a false negative about
+        // spec-valid input.
+        assertTrue(spdxLabeled("MIT OR Apache-2.0 AND GPL-2.0-only"));
         for (String expr : List.of(
                 "MIT AND Apache-2.0 AND GPL-2.0-only",
                 "MIT OR Apache-2.0 OR GPL-2.0-only",
                 "MIT OR (Apache-2.0 AND GPL-2.0-only)",
                 "(MIT OR Apache-2.0) AND GPL-2.0-only")) {
-            assertTrue(spdxLabeled(expr), "single-operator / parenthesized: " + expr);
+            assertTrue(spdxLabeled(expr), "still-valid forms: " + expr);
         }
     }
 
