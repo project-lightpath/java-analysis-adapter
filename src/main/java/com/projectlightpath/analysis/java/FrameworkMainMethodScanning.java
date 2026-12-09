@@ -437,7 +437,7 @@ final class FrameworkMainMethodScanning {
     // members are in scope at the declaration (the existing lexical
     // machinery resolves extends AND implements, cross-file, with
     // accessibility checks — appendix D, shadow-space cells 2 and 4).
-    for (String owner : chainTypeNames(file, chain)) {
+    for (String owner : chainTypeNames(scanner, file, chain)) {
       if (!scanner.inheritedMemberTypeCandidates(owner, "String", file)
           .isEmpty()) {
         return true;
@@ -446,22 +446,24 @@ final class FrameworkMainMethodScanning {
     return false;
   }
 
-  /** The rendered names of the enclosing chain, outermost first. */
+  /** The rendered name of the enclosing chain, outermost first. */
   private static List<String> chainTypeNames(
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       List<SourceMetadataScannerState.TypeInfo> chain) {
     if (chain.isEmpty()) {
       return List.of();
     }
-    StringBuilder name = new StringBuilder();
-    if (!file.packageName().isBlank()) {
-      name.append(file.packageName()).append('.');
-    }
-    name.append(chain.get(0).name());
-    for (int index = 1; index < chain.size(); index++) {
-      name.append('$').append(chain.get(index).name());
-    }
-    return List.of(name.toString());
+    // Issue #191: the chain name joins the typeContaining spelling —
+    // ONE name for the innermost type, which renders the full chain
+    // (pkg.Outer$Inner, or Nested$Helper in an implicit-class file).
+    // The previous flat fold could not express local-class ordinals
+    // (Outer$L matched nothing in the declared-name set, so a local
+    // class's inherited members were never consulted — j29j) and
+    // resolved a compact member type's FLAT name against a same-named
+    // real top-level type (j29h).
+    return List.of(scanner.typeContaining(
+        file, chain.get(chain.size() - 1).start()));
   }
 
   /** Runner evidence bounded to the main method's own body, literal-masked. */

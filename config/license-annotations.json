@@ -1,4 +1,0 @@
-{
-  "schemaVersion": 1,
-  "_comment": "Escape hatch for dependencies whose upstream POM omits <licenses> (issue #86): purl -> license (SPDX id or name), rationale, and a near-term expired_at. Annotations expire (the generator fails the gate on stale entries, mirroring .trivyignore.yaml). Currently empty: every component carries POM license data."
-}

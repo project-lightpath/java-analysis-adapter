@@ -365,7 +365,8 @@ static final List<String> SUPPORTED_HTTP_METHODS =
       String typeName,
       String simpleTypeName,
       int typeDeclarationStart,
-      boolean generated) {
+      boolean generated,
+      boolean implicitClass) {
     String classAnnotationBlock() {
       return structuralSource.substring(0, Math.min(typeDeclarationStart, structuralSource.length()));
     }
@@ -470,7 +471,8 @@ static final List<String> SUPPORTED_HTTP_METHODS =
       JavacAbstentionEvidence mirrorAbstention,
       JavacAbstentionEvidence qualifierAbstention,
       JavacAbstentionEvidence profileAbstention,
-      JavacAbstentionEvidence conditionAbstention) {
+      JavacAbstentionEvidence conditionAbstention,
+      String ownerType) {
     BeanCandidate(SourceFile file, Set<String> contracts, String kind) {
       this(
           file,
@@ -490,7 +492,8 @@ static final List<String> SUPPORTED_HTTP_METHODS =
           JavacAbstentionEvidence.NONE,
           JavacAbstentionEvidence.NONE,
           JavacAbstentionEvidence.NONE,
-          JavacAbstentionEvidence.NONE);
+          JavacAbstentionEvidence.NONE,
+          file.typeName());
     }
 
     BeanCandidate {
@@ -516,8 +519,8 @@ static final List<String> SUPPORTED_HTTP_METHODS =
 
     String target() {
       return producer()
-          ? file.typeName() + "#" + producerMethod
-          : file.typeName() + "#<init>";
+          ? ownerType + "#" + producerMethod
+          : ownerType + "#<init>";
     }
   }
 

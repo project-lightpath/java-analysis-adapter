@@ -91,7 +91,8 @@ final class FrameworkBeanScanning {
           JavacAbstentionEvidence.NONE,
           outcome.abstention(),
           valuesAbstention(profiles, "profile_mirror_unattributed", file.typeName()),
-          valuesAbstention(conditions, "condition_mirror_unattributed", file.typeName())));
+          valuesAbstention(conditions, "condition_mirror_unattributed", file.typeName()),
+          file.typeName()));
     }
 
     /** The fail-closed abstention for one conflicted values block. */
@@ -209,7 +210,15 @@ final class FrameworkBeanScanning {
         String block,
         MethodInfo method,
         JavacFrameworkAnnotations javac) {
-      String candidateId = file.typeName() + "#" + method.name() + "("
+      // Issue #191 (plan review r1 finding 1): the producer's identity
+      // names its TRUE owner. For a member type of an implicit class
+      // that is the implicit-class-qualified binary name
+      // (Nested$Helper), derived through the same ownerTypeFor
+      // normalization the correlation below applies; for every other
+      // file factOwner is exactly file.typeName(), so only implicit
+      // files change behavior.
+      String ownerType = scanner.factOwner(file, method);
+      String candidateId = ownerType + "#" + method.name() + "("
           + method.parameters().replaceAll("\\s+", " ").trim() + ")";
       String producerType = scanner.resolveReferenceType(method.returnType(), file).orElse("");
       JavacAbstentionEvidence producerTypeAbstention = JavacAbstentionEvidence.NONE;
@@ -278,7 +287,8 @@ final class FrameworkBeanScanning {
           mirrorAbstention,
           qualifierOutcome.abstention(),
           profiles.abstention(),
-          conditions.abstention());
+          conditions.abstention(),
+          ownerType);
     }
 
     /** One producer-method site and its class- and method-level mirrors. */
