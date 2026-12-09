@@ -227,6 +227,13 @@ class JavacValuesDeclineAuthorityTest {
             + "reach DEFINITE through the emptied list: " + fact);
     assertEquals("profile_mirror_unattributed",
         attribute(fact, "javacProfileAbstention"), fact.evidence().toString());
+    // Implementation review round 1, finding 1: the certainty drop is
+    // explainable, not silent — the limitation must name the javac
+    // values decline, not the generic incomplete-metadata string
+    // (metadata here is complete; the decline is the reason).
+    assertTrue(fact.limitation().contains("values decline"),
+        "the limitation must name the javac values decline: "
+            + fact.limitation());
   }
 
   // ------------------------------------------------------------------
