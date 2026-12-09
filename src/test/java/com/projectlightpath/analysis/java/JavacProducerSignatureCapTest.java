@@ -137,6 +137,200 @@ class JavacProducerSignatureCapTest {
             + "documented opt-out: " + off.frameworkFacts());
   }
 
+  /**
+   * PLAN-211 §16 cell 27 (CodeRabbit B-69j, the MAJOR): the D14-2 cap
+   * bypassed through evidence SILENCE. On the cell-24 fixture plus an
+   * additional MISSING included source root, the index is buildFailed
+   * with members preserved; withSilencedEvidence strips the
+   * multi_type_file abstention while the descriptor still comes from
+   * the textual ladder — the gate (which reads the abstention) returns
+   * false and exactBindingSelection grants a javac-disprovable
+   * DEFINITE. The construction-site signal (§16 T6, R2-F2) closes it:
+   * the row match rested on a textual rendering regardless of whether
+   * its evidence survived silencing.
+   */
+  @Test
+  void silencedEvidenceCannotBypassTheTextualDescriptorCap()
+      throws IOException {
+    Path project = temp.resolve("r1silence");
+    Path sourceRoot = project.resolve("src/main/java");
+    Path classes = Files.createDirectories(project.resolve("classes"));
+    Path external = Files.createDirectories(project.resolve("external-src"));
+    write(external, "demo/Base.java",
+        "package demo; public class Base { public class String { } }\n");
+    write(sourceRoot, "demo/Shared.java",
+        "package demo; public class Shared { }\n");
+    write(sourceRoot, "demo/Consumer.java", """
+        package demo;
+        import org.springframework.beans.factory.annotation.Autowired;
+        import org.springframework.stereotype.Component;
+        @Component public class Consumer {
+          @Autowired public Consumer(Shared shared) { }
+        }
+        """);
+    write(sourceRoot, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        public class Config extends Base {
+          @Bean public Shared make(String s) { return null; }
+          public Shared make(java.lang.String s) { return null; }
+          class Helper { }
+        }
+        """);
+    write(sourceRoot, "org/springframework/context/annotation/Bean.java",
+        "package org.springframework.context.annotation;"
+            + " public @interface Bean { }");
+    write(sourceRoot, "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component { }");
+    write(sourceRoot, "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired { }");
+    org.junit.jupiter.api.Assertions.assertEquals(0,
+        javax.tools.ToolProvider.getSystemJavaCompiler().run(
+            null, null, null, "--release", "17", "-d", classes.toString(),
+            external.resolve("demo/Base.java").toString()),
+        "classpath dependency compile failed");
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id("r1silence")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("javac-producer-signature-cap-test")
+        .javaRelease(17)
+        .repositoryRoot(project)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        // The additional MISSING included source root: the index build
+        // fails with members preserved; withSilencedEvidence strips the
+        // multi_type_file abstention the cap's gate currently reads.
+        .sourceRoot("src/extra/java", project.resolve("src/extra/java"),
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspath(List.of(classes))
+        .dependencyClasspathRequired(false)
+        .frameworkBindingMetadata(new AnalysisContext.FrameworkBindingMetadata(
+            "0.1.0",
+            List.of(new AnalysisContext.BindingCandidateMetadata(
+                "makeRow", "demo.Shared", List.of(), List.of(), "producer",
+                "demo.Config", "make",
+                "(Ljava/lang/String;)Ldemo/Shared;",
+                List.of(), List.of(), true, false, false, null, null)),
+            List.of(new AnalysisContext.ResolvedBindingMetadata(
+                "binding1", "demo.Consumer", "<init>", "Shared", 0,
+                List.of(), "makeRow", true, true,
+                "exact framework selection", null, null)),
+            List.of()))
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "spring-bean-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+
+    System.setProperty(FLAG, "true");
+    SemanticCallFacts on = new JavaAnalysisAdapter()
+        .analyze(context, AnalysisGraph.empty());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        SemanticCallFacts.Certainty.UNRESOLVED,
+        injectionCertainty(on),
+        "silencing the abstention evidence never silences the FACT it "
+            + "records — the row match still rests on a textual "
+            + "rendering javac disproves, so no DEFINITE: "
+            + on.frameworkFacts());
+  }
+
+  /**
+   * PLAN-211 §16 cell 28 (R3-F1), as constructed at RED time: the
+   * error-parameter render boundary. The intended member-present /
+   * render-abstain state is NOT reachable through this construction —
+   * the member LOOKUP guards reject the error-typed member, so the
+   * correlation declines WITH evidence present and the old gate caps.
+   * The R3-F1 fallback applies (the 26b defensive-branch precedent):
+   * the state stays covered by the construction-site signal
+   * defensively, and this cell pins the reachable boundary — an
+   * unresolvable parameter type never yields a DEFINITE on its
+   * textual rendering, whatever arm of the ladder renders it.
+   * Disclosed green-at-HEAD (the RESOLUTION-202 findings-2
+   * precedent).
+   */
+  @Test
+  void renderAbstainTextualDescriptorCannotBeDefinite() throws IOException {
+    Path project = temp.resolve("r1render");
+    Path sourceRoot = project.resolve("src/main/java");
+    Path classes = Files.createDirectories(project.resolve("classes"));
+    write(sourceRoot, "demo/Shared.java",
+        "package demo; public class Shared { }\n");
+    write(sourceRoot, "demo/Consumer.java", """
+        package demo;
+        import org.springframework.beans.factory.annotation.Autowired;
+        import org.springframework.stereotype.Component;
+        @Component public class Consumer {
+          @Autowired public Consumer(Shared shared) { }
+        }
+        """);
+    // make(missing.Type): the member correlates (unique name+arity),
+    // but the parameter type does not resolve — the binary render
+    // abstains on the blank component, and the TEXTUAL ladder renders
+    // (Lmissing/Type;)Ldemo/Shared;.
+    write(sourceRoot, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        public class Config {
+          @Bean public Shared make(missing.Type t) { return null; }
+        }
+        """);
+    write(sourceRoot, "org/springframework/context/annotation/Bean.java",
+        "package org.springframework.context.annotation;"
+            + " public @interface Bean { }");
+    write(sourceRoot, "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component { }");
+    write(sourceRoot, "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired { }");
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id("r1render")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("javac-producer-signature-cap-test")
+        .javaRelease(17)
+        .repositoryRoot(project)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .frameworkBindingMetadata(new AnalysisContext.FrameworkBindingMetadata(
+            "0.1.0",
+            List.of(new AnalysisContext.BindingCandidateMetadata(
+                "makeRow", "demo.Shared", List.of(), List.of(), "producer",
+                "demo.Config", "make",
+                "(Lmissing/Type;)Ldemo/Shared;",
+                List.of(), List.of(), true, false, false, null, null)),
+            List.of(new AnalysisContext.ResolvedBindingMetadata(
+                "binding1", "demo.Consumer", "<init>", "Shared", 0,
+                List.of(), "makeRow", true, true,
+                "exact framework selection", null, null)),
+            List.of()))
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "spring-bean-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+
+    System.setProperty(FLAG, "true");
+    SemanticCallFacts on = new JavaAnalysisAdapter()
+        .analyze(context, AnalysisGraph.empty());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        SemanticCallFacts.Certainty.UNRESOLVED,
+        injectionCertainty(on),
+        "an unresolvable parameter type never grounds a DEFINITE on its "
+            + "textual rendering, whatever arm of the ladder rendered "
+            + "it: " + on.frameworkFacts());
+  }
+
   private static SemanticCallFacts.Certainty injectionCertainty(
       SemanticCallFacts facts) {
     return facts.frameworkFacts().stream()

@@ -347,6 +347,97 @@ class AdvisoryTypeLookupTest {
     assertFalse(site.admittedToDefaultFacts());
   }
 
+  /**
+   * PLAN-211 §16 cell 25 (CodeRabbit B-69Q, main-path half): a cached
+   * index member hit from a DELETED source file must not confirm a
+   * nested chain the current walk does not declare. The walk keys
+   * FIRST types only, so after deleting the test duplicate that
+   * declared Inner, the surviving production Outer carries no such
+   * declaration — the stale member hit keeps the chain UNVERIFIED.
+   */
+  @Test
+  void staleMemberHitCannotConfirmAChain() throws IOException {
+    Path root = temp.resolve("c25");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/Outer.java",
+        "package demo; public class Outer {}");
+    write(testRoot, "demo/Duplicate.java", """
+        package demo;
+        class Outer {
+          class Inner {}
+        }
+        """);
+    AnalysisContext context = baseBuilder("c25", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot,
+            AnalysisContext.Scope.TEST, true)
+        .build();
+    // Warm the advisory index cache with both declarations.
+    AdvisoryTypeLookup before = AdvisoryTypeLookup.of(context);
+    assertTrue(before.resolve("demo.Outer$Inner").isPresent());
+    assertTrue(before.resolve("demo.Outer$Inner")
+        .filter(answer -> !answer.nestedTypeUnverified()).isPresent());
+
+    // Delete the file whose member proved the chain; a NEW lookup on
+    // the SAME context walks the current roots but reuses the cached
+    // index: the stale member hit must not confirm the chain.
+    Files.delete(testRoot.resolve("demo/Duplicate.java"));
+    AdvisoryTypeLookup after = AdvisoryTypeLookup.of(context);
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> stale =
+        after.resolve("demo.Outer$Inner");
+    assertTrue(stale.isPresent(), "the surviving enclosing declaration "
+        + "still answers");
+    assertTrue(stale.get().nestedTypeUnverified(),
+        "the chain is confirmed only by a hit in a file the current "
+            + "walk does not contain — unverified, never a confirmed "
+            + "declaration fact: " + stale.get());
+  }
+
+  /**
+   * PLAN-211 §16 cell 26 (CodeRabbit B-69a): a coverage-degraded
+   * index cannot REFUTE a chain, but it still owns the
+   * enclosing-declaration sites it saw — the degraded branch retains
+   * the enclosing sites with the chain unverified instead of
+   * collapsing to resolved=false while the control top-level query
+   * answers with both sites.
+   */
+  @Test
+  void degradedIndexKeepsEnclosingSitesForNestedQueries() throws IOException {
+    Path root = temp.resolve("c26");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/First.java",
+        "package demo; public class First {} class Second {}");
+    // Second is SECONDARY in both files: the walk's first-type key has
+    // no demo.Second entry — only the javac index sees the enclosing
+    // declarations (the CodeRabbit 69a shape).
+    write(sourceRoot, "demo/Second.java",
+        "package demo; public class Holder {} class Second {}");
+    AnalysisContext context = baseBuilder("c26", root, sourceRoot).build();
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    // Control: the top-level duplicate answers with both sites.
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> control =
+        lookup.resolve("demo.Second");
+    assertTrue(control.isPresent());
+    assertEquals(2, control.get().sites().size(),
+        control.get().toString());
+
+    // The nested query: the index is duplicate_binary_name-degraded
+    // (never refutes the chain) — but the two enclosing declarations
+    // still carry the answer's sites where the walk's first-type key
+    // cannot.
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> nested =
+        lookup.resolve("demo.Second$Missing");
+    assertTrue(nested.isPresent(),
+        "the degraded index retains the enclosing sites — the walk "
+            + "keys First-type names only, so falling to the textual "
+            + "verdict would lose them");
+    assertEquals("demo.Second", nested.get().typeName());
+    assertTrue(nested.get().nestedTypeUnverified(),
+        "the poisoned duplicate group never refutes or confirms the "
+            + "chain: " + nested.get());
+  }
+
   /** A14: a top-level type whose name contains `$` resolves exactly. */
   @Test
   void dollarNamedTopLevelTypeResolvesExactly() throws IOException {
