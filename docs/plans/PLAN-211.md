@@ -682,9 +682,66 @@ dispositions before merge).
    control facts or candidate declines with no surviving fact to mark
    — R4's deliberate difference (pin, not channel) stands.**
 
-## 12. Confidence score
+## 13. CodeRabbit round (PR #220, reviewed at 9df6b980) — triage and fixes
 
-**0.82** (re-scored at REVIEW_211_plan_05, the §11 integration round,
+Seven findings (1 MAJOR, 6 MINOR), all probe-verified on HEAD before
+acceptance; the two production fixes land red-first (RED_211_03 /
+GREEN_211_03):
+
+- **CR-1 (MAJOR, §3.3) + CR-M2 + CR-M3 + CR-M-ownership — the index
+  branch derives the answer from the QUERY'S SPELLING instead of the
+  INDEX HIT'S STRUCTURE.** Four measured manifestations: (a) a dotted
+  nested query over a secondary top-level type
+  (`demo.Secondary.Inner`) leaves `<code>deriveQuery`'s progressive
+  cut nowhere to stop (the walk keys only primary types — the A10
+  envelope), so the whole query becomes `typeName` with
+  `nestedTypeName=null`, while the binary equivalent decomposes
+  correctly (CR-1, breaks `namedByFacts`); (b) a mixed spelling
+  `demo.A$B.C` verifies textually today (`B$C` normalized) but the
+  whole-spelling lookup misses both index spellings and DEGRADES the
+  answer to `nestedTypeUnverified=true` (CR-M2); (c) an unrelated
+  top-level type literally named `Outer$Inner` (a legal identifier)
+  matches the whole-spelling lookup and FABRICATES chain
+  confirmation for an empty `demo.Outer` (CR-M-ownership); (d) a
+  nested-query recovery joins only the whole-spelling hit's file and
+  DROPS sibling declarations of the enclosing type (CR-M3). THE FIX:
+  the whole-spelling verdict requires a MEMBER-nested hit whose
+  BINARY-NAME CHAIN equals the query's normalized segments (nesting
+  ownership proven by the index's own nestingKind + binaryName, never
+  by spelling); the whole-spelling lookup tries the raw AND the
+  normalized spelling; the answer's sites come from the ENCLOSING
+  top-level hits (walk sites when the textual key hit — byte-identity
+  for agreement fixtures; every duplicate retained on the recovery),
+  with the chain verdict computed independently; and when the query's
+  top-level spelling resolves only MEMBER hits (the CR-1 shape), the
+  answer's decomposition is re-derived from the hit's binary name
+  (top-level = prefix before the first `$`, nested remainder
+  `$`-normalized) so both query spellings produce the same answer.
+- **CR-M6 (§3.1) — name+arity correlation is not declaration
+  identity.** A `\u002f\u002a … \u002a\u002f` unicode-escape comment
+  hides `void main(int n)` from javac but not from the textual
+  scanner (it does not decode unicode escapes); the fake candidate
+  (void, arity 1) correlates to the REAL `main(String[])` member in
+  the name+kind+arity group and BORROWS its classic shape — the gate
+  emits a fabricated classic fact for the commented-out declaration
+  (probe-measured: flag-on emits `demo.App#main` with the fake
+  declaration's line and the real shape's symbols; flag-off correctly
+  declines — the flip regressed the pre-slice behavior). THE FIX: the
+  CLASSIC/LAUNCH_ONLY authority requires the correlated member to BE
+  the candidate's own declaration — the launch-arm offset window
+  (`position().startOffset()` within `[method.start(),
+  method.end())`, the `withinDeclarationWindow` semantics) — an
+  identity miss keeps the textual ladder.
+- **CR-M4 (plan §2-A6) and CR-M5 (RESOLUTION-211)** — documentation
+  corrections: the A6 row's "misses, never wrong matches" harm
+  direction contradicts R1's corrected wrong-row defect class
+  (round 1, finding 3, §5-R1); the resolution's umbrella-AC sentence
+  overclaims — narrowed to "no wrong-canonical-value answers remain;
+  wrong-DEFINITE answers remain constructible through R1's documented
+  descriptor fallback on correlation declines (the recorded
+  follow-up candidate is the certainty cap)".
+
+## 12. Confidence score**0.82** (re-scored at REVIEW_211_plan_05, the §11 integration round,
 from 0.78 — S2 re-run zero-failure on aa0210b3, audit rows re-derived
 against the real diff, deletion set measured; the original round-2
 scoring follows: the classic-main
