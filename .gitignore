@@ -25,3 +25,5 @@ analysis/java-callgraph-adjudication/fixture/out/
 # Local tool caches (never commit)
 .serena/
 .zvec-grep/
+*.generated
+target/generated-sources/

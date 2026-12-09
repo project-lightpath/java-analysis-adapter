@@ -7234,6 +7234,140 @@ final class FrameworkEntrypointFactsTest {
             + "facts: " + facts.frameworkFacts());
   }
 
+
+  // ------------------------------------------------------------------
+  // C cells (issue #160: contract-level DEFINITE ceiling pins)
+  // ------------------------------------------------------------------
+
+  private static final List<AnalysisContext.FrameworkMetadata> ALL_SPRING_ENTRYPOINT_METADATA =
+      List.of(
+          metadata("spring-listener-annotations"),
+          metadata("spring-scheduling-annotations"),
+          metadata("spring-quartz-job-registrations"));
+
+  /**
+   * C1 (PIN, issue #160): the spring kitchen-sink context — listener,
+   * scheduling, AND quartz families all observed together, a context no
+   * earlier cell declares — still caps every framework_entrypoint fact
+   * at POSSIBLE. The ceiling is intrinsic to the certainty semantics
+   * (registration and activation are runtime container state, the E4
+   * gap in PLAN-160 §1), not an artifact of partial metadata: no
+   * source-annotation contract, however complete, promotes these
+   * families to DEFINITE. Resolves the #160 re-evaluation per family.
+   */
+  @Test
+  void c1AllSpringFamiliesObservedStillCapsAtPossible() throws IOException {
+    Path root = springRoot("c1-kitchen-sink/src/main/java");
+    write(root, "demo/OrderListener.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.kafka.annotation.KafkaListener;
+        @Component
+        public class OrderListener {
+          @KafkaListener(topics = "orders", groupId = "g")
+          public void onKafka(String message) { }
+        }
+        """);
+    write(root, "demo/BatchScheduler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.scheduling.annotation.Scheduled;
+        @Component
+        public class BatchScheduler {
+          @Scheduled(fixedRate = 5000)
+          public void tick() { }
+        }
+        """);
+    writeQuartzPair(root, "return JobBuilder.newJob(MyJob.class).build();");
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, ALL_SPRING_ENTRYPOINT_METADATA);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.OrderListener#onKafka").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.BatchScheduler#tick").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.MyJob#execute").certainty());
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .noneMatch(item -> item.certainty() == SemanticCallFacts.Certainty.DEFINITE),
+        "the entrypoint ladder never reaches DEFINITE (#160); facts: "
+            + facts.frameworkFacts());
+    assertEquals("false", entrypoint(facts, "demo.OrderListener#onKafka")
+        .evidence().get(0).attributes().get("registrationMetadataObserved"));
+    assertEquals("spring-listener-annotations", entrypoint(facts, "demo.OrderListener#onKafka")
+        .evidence().get(0).attributes().get("annotationMetadata"));
+    assertEquals("true", quartzEntrypoints(facts).get(0)
+        .evidence().get(0).attributes().get("registrationMetadataObserved"));
+    assertTrue(entrypoint(facts, "demo.MyJob#execute").limitation()
+        .contains("runtime container state"),
+        "the quartz limitation names the runtime gap; facts: " + facts.frameworkFacts());
+  }
+
+  private static final List<AnalysisContext.FrameworkMetadata> ALL_QUARKUS_ENTRYPOINT_METADATA =
+      List.of(
+          metadata("quarkus-cdi-observer-annotations"),
+          metadata("quarkus-consume-event-annotations"),
+          metadata("quarkus-scheduler-annotations"));
+
+  /**
+   * C2 (PIN, issue #160): the quarkus kitchen-sink context — observer,
+   * consume-event, AND scheduler families all observed together
+   * ({@code quarkus-scheduler-annotations} is never combined in any
+   * earlier cell) — still caps every framework_entrypoint fact at
+   * POSSIBLE. The Quarkus build-time augmentation nuance (registration
+   * baked at build, activation still runtime) does not change the
+   * ceiling; see PLAN-160 §2.
+   */
+  @Test
+  void c2AllQuarkusFamiliesObservedStillCapsAtPossible() throws IOException {
+    Path root = quarkusRoot("c2-kitchen-sink/src/main/java");
+    write(root, "demo/DualScoped.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        @ApplicationScoped
+        public class DualScoped {
+          @ConsumeEvent("orders")
+          public void onConsume(String message) { }
+          public void onObserve(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/RecordScheduled.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.scheduler.Scheduled;
+        @ApplicationScoped
+        public record RecordScheduled(String name) {
+          @Scheduled(every = "5s")
+          public void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.QUARKUS, root, ALL_QUARKUS_ENTRYPOINT_METADATA);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.DualScoped#onConsume").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.DualScoped#onObserve").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.RecordScheduled#tick").certainty());
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .noneMatch(item -> item.certainty() == SemanticCallFacts.Certainty.DEFINITE),
+        "the entrypoint ladder never reaches DEFINITE (#160); facts: "
+            + facts.frameworkFacts());
+    assertEquals("false", entrypoint(facts, "demo.DualScoped#onConsume")
+        .evidence().get(0).attributes().get("registrationMetadataObserved"));
+    assertEquals("quarkus-consume-event-annotations",
+        entrypoint(facts, "demo.DualScoped#onConsume")
+            .evidence().get(0).attributes().get("annotationMetadata"));
+    assertTrue(entrypoint(facts, "demo.DualScoped#onConsume").limitation()
+        .contains("runtime container state"),
+        "the listener limitation names the runtime gap; facts: " + facts.frameworkFacts());
+  }
+
   /** Writes the canonical arm-A job + registrar pair with a custom call. */
   private void writeQuartzPair(Path root, String registrarCall) throws IOException {
     write(root, "demo/MyJob.java", """

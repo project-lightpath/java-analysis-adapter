@@ -74,6 +74,10 @@ green in isolation do not prove their composition.
   REFACTOR commits contain behavior-identical restructuring under green
   tests (never mixed into GREEN or EVIDENCE); EVIDENCE commits contain
   the gates run, floor raise, and evidence receipts.
+  TDD applies to production code and its tests only; documentation
+  commits (plans, resolution records, evidence receipts, AGENTS.md) need
+  no red-first cell and land as ordinary commits (owner direction,
+  2026-12-08).
 - Gates after every item, mandatory: `make adapter-test` (zero
   failures), `make java-lint` (zero findings). SurefireTestCounter was
   REMOVED entirely at the owner's direction: the intent of the former
@@ -136,15 +140,21 @@ green in isolation do not prove their composition.
   enforcement) shows the policy holds with zero repo-owned validation
   code, and the triage file is a small reviewed diff.
 
-- `make license-inventory` (#86) is the license attribution drift gate: it
-  regenerates `THIRD-PARTY-NOTICES.md` in memory from the CycloneDX SBOMs
-  and fails if the committed file has drifted; `make license-inventory-write`
-  updates it deliberately. The generator is
-  `tools/gates/generate_license_inventory.py` — the one Python tool kept
-  after the #190 native-gates removal: it GENERATES the inventory from
-  SBOMs (no tool-native equivalent); it is not a hand-rolled validator.
-  Its former unit tests (in the deleted `test_validators.py`) went with
-  the #190 removal; the drift gate itself remains the CI enforcement.
+- `make license-inventory` (#86, native-tool direction #205) is the license
+  attribution drift gate: the MojoHaus `license-maven-plugin`
+  (`add-third-party`, pinned `LICENSE_PLUGIN_VERSION` in the Makefile)
+  regenerates the third-party list directly from each pom's resolved
+  runtime dependency tree — no repo-owned generator. The drift check
+  diffs the committed `THIRD-PARTY-NOTICES.md` against a fresh
+  regeneration and never writes it;
+  `make license-inventory-write` updates it deliberately.
+  `config/license-missing.properties` is the plugin's missing-file triage
+  for dependencies whose POM omits `<licenses>`; `failOnMissing` keeps
+  the gate fail-closed. The former Python generator (and, before that,
+  the reviewed Java port in the closed PR #204) was removed at the
+  owner's direction: the plugin's native output lists POM-declared
+  license names as-is and makes no SPDX-validity claims, which removes
+  the entire marker/validation surface by design.
 
   `make adapter-test` is the only JUnit gate target (adapter-coverage runs the
   same suite for measurement, not as an extra gate): JUnit schedules the test methods

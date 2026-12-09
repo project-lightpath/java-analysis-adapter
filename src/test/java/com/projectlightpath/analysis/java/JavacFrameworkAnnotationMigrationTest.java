@@ -577,27 +577,19 @@ class JavacFrameworkAnnotationMigrationTest {
     // Flag-off golden: the textual consumers union over every
     // occurrence, including the one nested inside @Wrapper's arguments.
     assertEquals(List.of("inner", "prod"), off);
-    // Issue #202 slice 2: the values-seam decline is AUTHORITATIVE. The
-    // index path holds the unique Profile declaration mirror, but the
-    // occurrence-count guard rejects the correlation (two textual
-    // occurrences, one mirror), so the site fails closed — no textual
-    // re-guess: the fabricated "inner" (an ARGUMENT of @Wrapper, not an
-    // annotation on the bean) never enters the answer, and the decline
-    // carries profile_mirror_unattributed evidence (the certainty the
-    // non-empty textual union used to provide is carried by the
-    // abstention cap instead — the safety-preservation argument of
-    // PLAN-202 §4).
-    assertTrue(on.isEmpty(),
-        "the nested values decline must not be re-guessed textually: " + on);
+    // Issue #209 slice 3: the conflict mirror HOLDS the true value, so
+    // the seam answers from it (the same render a clean site uses) —
+    // "prod" is recovered, the fabricated "inner" (an ARGUMENT of
+    // @Wrapper, not an annotation on the bean) never enters the
+    // answer, and a provable conflict constructs no abstention.
+    assertEquals(List.of("prod"), on,
+        "the provable conflict answers from the covering mirror: " + on);
     SourceMetadataScannerState.BeanCandidate bean = onScanner
         .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
         .filter(candidate -> candidate.candidateId().equals("demo.Wrapped"))
         .findFirst().orElseThrow();
-    assertTrue(bean.profileAbstention().present(),
-        "the decline carries evidence: " + bean);
-    assertEquals("profile_mirror_unattributed",
-        bean.profileAbstention().code());
-    assertEquals("demo.Wrapped", bean.profileAbstention().member());
+    assertFalse(bean.profileAbstention().present(),
+        "a provable conflict constructs no values abstention: " + bean);
   }
 
   @Test
@@ -779,32 +771,35 @@ class JavacFrameworkAnnotationMigrationTest {
     System.setProperty(FLAG, "false"); // opt-out golden (#66)
     List<String> offConditions = conditionsOf(
         new SourceMetadataScanner(spring), "demo.WrappedConditions");
-    List<String> offPaths = pathsOf(new SourceMetadataScanner(quarkus));
+    List<String> offPaths = pathsOf(new SourceMetadataScanner(quarkus),
+        AnalysisContext.Framework.QUARKUS);
     System.setProperty(FLAG, "true");
     SourceMetadataScanner onSpring = new SourceMetadataScanner(spring);
     List<String> onConditions = conditionsOf(onSpring, "demo.WrappedConditions");
-    // Issue #202 slice 2: the condition decline is AUTHORITATIVE — no
-    // textual re-guess, the fabricated nested condition string never
-    // enters the answer, and the decline carries
-    // condition_mirror_unattributed evidence. The flag-off golden
-    // keeps the textual union.
-    assertTrue(onConditions.isEmpty(),
-        "the nested condition decline must not be re-guessed textually: "
+    // Issue #209 slice 3: the conflict mirror HOLDS the real condition,
+    // so the seam answers from it — the REAL condition string is
+    // recovered, the fabricated nested "inner" condition never enters
+    // the answer, and a provable conflict constructs no abstention.
+    assertEquals(
+        List.of("@org.springframework.boot.autoconfigure.condition"
+            + ".ConditionalOnProperty(name=\"real\")"),
+        onConditions,
+        "the provable condition conflict answers from the mirror: "
             + onConditions);
     SourceMetadataScannerState.BeanCandidate bean = onSpring
         .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
         .filter(candidate -> candidate.candidateId().equals("demo.WrappedConditions"))
         .findFirst().orElseThrow();
-    assertTrue(bean.conditionAbstention().present(),
-        "the decline carries evidence: " + bean);
-    assertEquals("condition_mirror_unattributed",
-        bean.conditionAbstention().code());
-    assertEquals("demo.WrappedConditions", bean.conditionAbstention().member());
+    assertFalse(bean.conditionAbstention().present(),
+        "a provable conflict constructs no values abstention: " + bean);
     assertEquals(2, offConditions.size(), offConditions.toString());
-    // The route side is a documented residual this slice (PLAN-202
-    // §5-R2): the paths arm keeps the textual re-guess and the
-    // flag-parity assertion stands unchanged.
-    assertEquals(offPaths, pathsOf(new SourceMetadataScanner(quarkus)));
+    // Issue #209 slice 3: the route side answers from the mirror too —
+    // the fabricated "/inner" class-path variant never enters the
+    // flag-on routes; the flag-off golden keeps the textual union.
+    List<String> onPaths = pathsOf(new SourceMetadataScanner(quarkus),
+        AnalysisContext.Framework.QUARKUS);
+    assertEquals(List.of("/real"), onPaths,
+        "the provable route conflict answers from the mirror: " + onPaths);
     assertTrue(offPaths.contains("/real") && offPaths.contains("/inner"),
         offPaths.toString());
   }
@@ -815,8 +810,9 @@ class JavacFrameworkAnnotationMigrationTest {
         .findFirst().orElseThrow().conditions();
   }
 
-  private List<String> pathsOf(SourceMetadataScanner scanner) {
-    return scanner.routes(AnalysisContext.Framework.QUARKUS).stream()
+  private List<String> pathsOf(
+      SourceMetadataScanner scanner, AnalysisContext.Framework framework) {
+    return scanner.routes(framework).stream()
         .map(SourceMetadataScannerState.Route::path)
         .distinct()
         .toList();

@@ -840,6 +840,13 @@ final class JavacSourceSymbolIndex {
      * and the comparison is on the erased mirror's CANONICAL rendering, so
      * a type-annotated superclass ({@code extends @Marker Object}) cannot
      * slip past a raw toString check (review rounds 1 and 2).
+     *
+     * <p>#210 CR-2 interaction: the unconditional omission makes a
+     * published list INCOMPLETE whenever a candidate mixes an omitted
+     * and a published supertype — the matching ladder's veto arm
+     * therefore skips the shape comparison for the implicitly-omitted
+     * names ({@link #isImplicitSupertype}), preserving this method's
+     * "omission can only lose matches" invariant under the veto.
      */
     private List<String> supertypes(TypeElement element) {
       List<String> result = new ArrayList<>();
@@ -1206,6 +1213,19 @@ final class JavacSourceSymbolIndex {
   /** Supertypes omitted from {@link TypeInfo#supertypes()}, implicit or explicit. */
   private static final java.util.Set<String> IMPLICIT_SUPERTYPES =
       java.util.Set.of("java.lang.Object", "java.lang.annotation.Annotation");
+
+  /**
+   * Reports whether one canonical name is an implicitly-omitted
+   * supertype ({@code Object}, {@code Annotation}). Package-private:
+   * the #210 CR-2 veto arm skips the shape comparison for these —
+   * the omission is unconditional (a candidate mixing an omitted and a
+   * published supertype publishes an incomplete list), so a veto here
+   * would selectively hide the candidates whose TRUE supertype is the
+   * omitted one.
+   */
+  static boolean isImplicitSupertype(String canonicalName) {
+    return IMPLICIT_SUPERTYPES.contains(canonicalName);
+  }
 
   /** One indexed type declaration. */
   record TypeInfo(

@@ -86,12 +86,18 @@ abstract class BoundedFrameworkModelTypeMatching extends BoundedFrameworkModelMe
       SourceMetadataScannerState.BeanCandidate candidate,
       Optional<String> requestedShape,
       boolean forCertainty) {
-    Optional<String> requested = canonicalType(requestedType, injectionFile, scanner);
+    // Issue #210 (PLAN-210 §3.2): the requested identity answers by the
+    // javac-proven shape (generics-gated); the textual canonical fills
+    // the vacuum and serves generic-retaining questions.
+    Optional<String> requested = requestedIdentity(
+        requestedType, injectionFile, scanner, requestedShape);
     if (requested.isEmpty()) {
-      // Issue #61: the index contract disjunct is evaluated BEFORE this
-      // early return can preempt it — the shape arm fires precisely in
-      // this textual-vacuum case. CodeRabbit 4724438561: the vacuum path
-      // must also run the ASSOCIATED-ROW contract arm the textual path
+      // The textual-vacuum path (the requested shape is absent or the
+      // request is generic with an unresolvable canonical — under
+      // PLAN-210 §3.2 a present non-generic shape always fills the
+      // request, so the shape-based sourceContract arm below is
+      // unreachable from here). CodeRabbit 4724438561: the vacuum path
+      // still runs the ASSOCIATED-ROW contract arm the textual path
       // runs (a scanned producer whose binding row declares the
       // requested contract stays in the match set, so a competitor is
       // never hidden and an unopposed DEFINITE is never emitted).
@@ -100,25 +106,66 @@ abstract class BoundedFrameworkModelTypeMatching extends BoundedFrameworkModelMe
       // competitor is retained), while the CERTAINTY role requires the
       // row contract to RESOLVE to the shape (an unresolved contract
       // must never prove a match).
-      return indexContract(scanner, injectionFile, requestedType,
-          requestedShape, candidate)
-          || associatedContractMatches(
-              context, scanner, requestedType, requestedShape, candidate,
-              forCertainty);
+      return associatedContractMatches(
+          context, scanner, requestedType, requestedShape, candidate,
+          forCertainty);
     }
-    boolean sourceContract = candidate.contracts().stream()
-        .anyMatch(contract -> contractMatchesType(
-            requestedType, requested, contract, candidate.file(), scanner));
+    // CodeRabbit CR-2 (PR #215): when BOTH sides are javac-proven (the
+    // candidate's supertype shapes and the requested shape) and the
+    // request is non-generic, the SHAPES decide the source-contract
+    // identity — the textual contract spellings resolve without static
+    // imports (TextLayer06) and can mis-bind a simple name to the
+    // same-package type, accepting an incompatible candidate under a
+    // shape-proven request. An ABSENT requested shape keeps the
+    // CodeRabbit 4724438566 decline: the unverified textual identity
+    // must not match the candidate's supertype shapes, and the textual
+    // contract ladder answers (producers, declines, error-shaped
+    // chains). An EMPTY supertype list is a DECLINE too, not a proof
+    // of nothing: error-tolerant indexing publishes the empty list for
+    // an unresolvable supertype chain (the omission-is-conservative
+    // design, JavacSourceSymbolIndex.supertypes) and a healthy
+    // no-interface candidate publishes it legitimately — neither can
+    // override the textual contract ladder. The metadata-contract arm
+    // below is independent (row spellings resolve on their own ladder)
+    // and unchanged.
+    // An implicitly-omitted supertype (Object, Annotation) also skips
+    // the shape comparison: the omission is unconditional, so a
+    // candidate mixing an omitted and a published supertype publishes
+    // an INCOMPLETE list, and a veto there would selectively hide the
+    // candidates whose true supertype is the omitted one (CR-2
+    // follow-up round, finding 2; cell 14).
+    boolean sourceContract;
+    Optional<List<String>> contractShapes =
+        hasGenericArguments(requestedType) || requestedShape.isEmpty()
+            || JavacSourceSymbolIndex.isImplicitSupertype(
+                requestedShape.orElseThrow())
+            ? Optional.empty()
+            : JavacInjectionTypeShapes.of(scanner).contractShapes(candidate)
+                .filter(shapes -> !shapes.isEmpty());
+    if (contractShapes.isPresent()) {
+      sourceContract = requested.isPresent()
+          && contractShapes.orElseThrow().contains(requested.orElseThrow());
+    } else {
+      sourceContract = candidate.contracts().stream()
+          .anyMatch(contract -> contractMatchesType(
+              requestedType, requested, contract, candidate.file(), scanner));
+    }
     boolean metadataContract = matchingCandidateMetadata(context, scanner, candidate).stream()
         .flatMap(row -> row.contracts().stream())
         .anyMatch(contract -> contractMatchesType(
             requestedType, requested, contract, candidate.file(), scanner));
-    // The textual arms run first; the index disjunct is consulted only
-    // when they decline (review round 1, finding 1 — no eager seam lookup
-    // on the textual-answer path).
+    // The source-contract identity arm runs first (shape-based when
+    // both sides are proven, textual otherwise), then the independent
+    // metadata-contract arm; the associated-row arm runs when the shape
+    // is the SOLE authority for the requested identity (§3.3) — a
+    // competitor is never hidden behind the flip; the forCertainty
+    // split above governs it identically.
+    boolean soleAuthority = shapeSoleAuthority(
+        requestedType, injectionFile, scanner, requestedShape);
     return sourceContract || metadataContract
-        || indexContract(scanner, injectionFile, requestedType,
-            requestedShape, candidate);
+        || (soleAuthority && associatedContractMatches(
+            context, scanner, requestedType, requestedShape, candidate,
+            forCertainty));
   }
 
   /**
@@ -145,50 +192,15 @@ abstract class BoundedFrameworkModelTypeMatching extends BoundedFrameworkModelMe
                 requestedShape.get(), !forCertainty));
   }
 
-  /**
-   * The index contract comparison (issue #61): the candidate's direct
-   * supertype shapes contain the requested type's repair-only erased raw
-   * resolution. Both sides are canonical, erased, and javac-resolved —
-   * this answers exactly the case the textual contract resolution cannot
-   * (an implements spelling that is a textual vacuum). Generics-gated
-   * (the shapes are erased; a generic requested type keeps the
-   * generic-retaining textual semantics, which alone can compare type
-   * arguments). CodeRabbit 4724039692: when javac's requested shape is
-   * KNOWN and diverges from the textual identity (a nested-type shadow
-   * over an imported name — the 2-arg resolver has no nested rung), the
-   * disjunct declines: no index match is built on a divergent identity.
-   */
-  private static boolean indexContract(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile injectionFile,
-      String requestedType,
-      Optional<String> requestedShape,
-      SourceMetadataScannerState.BeanCandidate candidate) {
-    if (hasGenericArguments(requestedType)) {
-      return false;
-    }
-    Optional<String> requestedRaw = erasedRaw(
-        requestedType, injectionFile, scanner, () -> requestedShape);
-    if (requestedRaw.isEmpty()) {
-      return false;
-    }
-    // CodeRabbit 4724039692 / 4724438566: the index arm admits a match
-    // only when javac's requested shape is KNOWN and agrees with the
-    // resolved identity. A divergent shape (a nested-type shadow over an
-    // imported name) or an ABSENT shape (a declined lookup — e.g. a
-    // same-arity overload ambiguity) leaves the requested identity
-    // unverified, and an unverified identity must not build an index
-    // match: abstention is the safe result.
-    if (requestedShape.isEmpty()
-        || !requestedRaw.get().equals(requestedShape.get())) {
-      return false;
-    }
-    return JavacInjectionTypeShapes.of(scanner)
-        .contractShapes(candidate)
-        .map(supertypes -> supertypes.contains(requestedRaw.get()))
-        .orElse(false);
-  }
-
+  // Issue #61's indexContract disjunct is REMOVED (CodeRabbit CR-2,
+  // PR #215): under the §3.2 shape-primary requested identity its
+  // comparison — the candidate's direct supertype shapes contain the
+  // requested raw — is exactly the shape-based sourceContract arm
+  // above whenever it fires (both shapes present, non-generic), and
+  // false whenever it does not (a declined or generic requested shape,
+  // a declined lookup or producer candidate publishing no contract
+  // shapes). The 4724438566 absent-shape decline is preserved by the
+  // arm's own gate.
   /** Compares generic contract arguments whenever either side provides them. */
   private static boolean contractMatchesType(
       String requestedType,

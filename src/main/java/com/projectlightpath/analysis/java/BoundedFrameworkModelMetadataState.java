@@ -106,7 +106,11 @@ abstract class BoundedFrameworkModelMetadataState extends BoundedFrameworkModelC
       String requestedType,
       AnalysisContext.BindingCandidateMetadata row,
       Optional<String> requestedShape) {
-    Optional<String> requested = canonicalType(requestedType, injectionFile, scanner);
+    // Issue #210 (PLAN-210 §3.2): the requested identity answers by the
+    // javac-proven shape (generics-gated); the textual canonical fills
+    // the vacuum and serves generic-retaining questions.
+    Optional<String> requested = requestedIdentity(
+        requestedType, injectionFile, scanner, requestedShape);
     if (requested.isEmpty()) {
       // Issue #61: the index metadata disjunct is evaluated BEFORE this
       // early return can preempt it — the shape arm fires precisely in
@@ -131,13 +135,15 @@ abstract class BoundedFrameworkModelMetadataState extends BoundedFrameworkModelC
   }
 
   /**
-   * The index metadata comparison (issue #61): the row's concrete type or
-   * contract spellings against the requested type's index shape. The
-   * disjunct fires ONLY when the requested side is a textual VACUUM
-   * filled by the shape (review round 3: the row side is purely textual,
-   * so without the vacuum requirement a raw requested type could match a
-   * generic row FLAG-OFF — a byte-identity violation). Generics-gated on
-   * BOTH sides — the requested type AND the row spelling (CodeRabbit
+   * The index metadata comparison (issue #61, amended #210 PLAN-210
+   * §3.3a): the row's concrete type or contract spellings against the
+   * requested type's index shape. The disjunct fires when the requested
+   * side is javac-PROVEN (the shape is present) — the former
+   * textual-vacuum requirement covered exactly the shape-present sites
+   * before #210 (a present shape filled the vacuum), and the relaxation
+   * extends the same row-counting to divergent sites where the textual
+   * arms cannot vouch for the TRUE-identity competitors. Generics-gated
+   * on BOTH sides — the requested type AND the row spelling (CodeRabbit
    * 4724039721: a parameterized row must be rejected identically under
    * every import form — the shape must not erase the row's type
    * arguments into an admission the explicit-import form refuses).
@@ -151,10 +157,15 @@ abstract class BoundedFrameworkModelMetadataState extends BoundedFrameworkModelC
     if (hasGenericArguments(requestedType) || requestedShape.isEmpty()) {
       return false;
     }
-    if (canonicalType(eraseGenericArguments(requestedType), injectionFile, scanner)
-        .isPresent()) {
-      return false;
-    }
+    // Issue #210 (PLAN-210 §3.3a): the former textual-vacuum gate
+    // relaxes to SHAPE-PRESENCE — at a shape-proven requested identity
+    // the row spellings compare against the shape regardless of the
+    // textual vacuum. Safety: metadata-only rows feed ONLY competitor
+    // counting (eligibleCandidateCount, metadataOnlyCandidatesInactive)
+    // — they never become callees and never establish certainty, so the
+    // widened counting strictly DEFLATES certainty (the opposite
+    // direction of the §3.3 match-set widening; the reason the two arms
+    // get opposite treatments).
     String shape = requestedShape.get();
     // CodeRabbit 4724039678: the CONTRACT arm — a row matching only
     // through its declared contracts must be honestly counted when the

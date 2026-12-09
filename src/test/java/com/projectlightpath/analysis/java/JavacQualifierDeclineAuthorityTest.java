@@ -108,7 +108,9 @@ class JavacQualifierDeclineAuthorityTest {
         "the parameter-site decline carries evidence on the point: " + on);
     assertEquals("qualifier_mirror_unattributed",
         on.qualifierAbstention().code());
-    assertEquals("demo.EscapedParam#EscapedParam(1)",
+    // Issue #209 rider: the aggregated identity carries the declined
+    // parameter index ([0] — the single declined parameter).
+    assertEquals("demo.EscapedParam#EscapedParam(1)[0]",
         on.qualifierAbstention().member());
     // End to end: the fact is UNRESOLVED with the abstention attribute —
     // never a wrong DEFINITE built on the blind textual family (an empty
@@ -118,7 +120,7 @@ class JavacQualifierDeclineAuthorityTest {
         fact.toString());
     assertEquals("qualifier_mirror_unattributed",
         attribute(fact, "javacQualifierAbstention"), fact.evidence().toString());
-    assertEquals("demo.EscapedParam#EscapedParam(1)",
+    assertEquals("demo.EscapedParam#EscapedParam(1)[0]",
         attribute(fact, "javacQualifierAbstentionMember"),
         fact.evidence().toString());
   }
@@ -467,11 +469,16 @@ class JavacQualifierDeclineAuthorityTest {
 
   private List<SemanticCallFacts.Fact> facts(
       AnalysisContext context, String owner, String relationship) {
+    // Issue #209 rider (PLAN-209 §3.4): owner-exact ANCHORED matching —
+    // the injection caller is "prefix:injection:owner#member(type)"
+    // and the callee "owner#<init>"/"owner#method", so the anchors
+    // (":" before, "#" after) match the owner exactly where plain
+    // contains() also matched demo.Owner2.
     return new JavaAnalysisAdapter().analyze(context).frameworkFacts()
         .stream()
         .filter(item -> item.relationshipType().equals(relationship))
-        .filter(item -> item.caller().contains(owner)
-            || item.callee().contains(owner))
+        .filter(item -> item.callee().startsWith(owner + "#")
+            || item.caller().contains(":" + owner + "#"))
         .toList();
   }
 
