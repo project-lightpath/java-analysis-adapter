@@ -195,7 +195,7 @@ No fact ID changes in this slice, by construction and by measurement:
   spellings). Documented; no new ID namespace is needed because no
   fact's identity spelling changes.
 - A RED cell pins ID stability explicitly on the new fixtures
-  (§3.4): facts emitted in BOTH flag runs keep byte-identical IDs;
+  (§7 cell 8): facts emitted in BOTH flag runs keep byte-identical IDs;
   cell 2's declined fact is absent flag-on, never re-spelled.
 
 ### 3.5 Post-slice-3/4 deletion audit (§11 protocol)
@@ -474,7 +474,10 @@ failing, expected failure set stated) → GREEN_211_01 (minimal fix)
 → REFACTOR_211_nn (the §3.5 deletion audit, behavior-identical) →
 EVIDENCE_211_01 (four-gate receipts) → REVIEW_211_nn implementation
 review rounds to zero new addressable findings → PR → CodeRabbit
-follow-up rounds per the #200/#208 precedent.
+follow-up rounds per the #200/#208 precedent → RESOLUTION_211_01
+(the §5 dispositions record, per the issue's AC-5 and the
+RESOLUTION-202 precedent, written with the review rounds' final
+dispositions before merge).
 
 ## 11. Integration protocol (post-slice-3/4 rebase)
 
