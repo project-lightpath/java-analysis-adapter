@@ -89,17 +89,33 @@ finding-1 precedent)
   filter at HEAD too, so the row was never in HEAD's `bindingRows` and
   the cell's premise was broken by the fixture, not the code.
 
+## CodeRabbit PR-review round (RED_210_03 / GREEN_210_03)
+
+**CR-1 (MAJOR) — a hidden generic competitor on a disproven candidate
+raw.** Triage: valid (Engram-grounded, consolidated in PLAN-210 §12;
+reproduced red-first before the fix). At a fully-qualified generic
+request (textual raw agreeing with the shape — the §3.4 cap does not
+apply) plus a shadow-spelled producer whose row declares the TRUE
+contract, the post-flip generic tail compared the DISPROVEN textual
+full identities into a definite FALSE while the shape-equal raws
+suppressed the contract arm — the shadow competitor was hidden and the
+clean producer carried an unopposed DEFINITE (cell 12 observed
+`callee=cleanBean certainty=DEFINITE, matches=1`). Fixed red-first:
+`candidateRawDisproven` (shape present, textual raw present, unequal)
+guards the producer generic tail — the comparison returns null
+(UNKNOWN), eligibility falls to the contract arm, and both producers
+stay visible at POSSIBLE. PMD forced the `genericArgumentsCompatible`
+extraction (CyclomaticComplexity 15 after the guard); behavior
+-identical, placement documented in the GREEN message. The
+requested-side analog stays covered by the §3.4 generic cap and R3.
+
 ## Gates
 
-GREEN_210_02 receipts (final HEAD e6de0131): `make adapter-test`
-1218 + 1 + 213 executions, zero failures (E2eScenarioSuiteTest 86/86;
-`JavacResolverAccuracyTest` green, the frozen record untouched);
-`make java-lint` PASS (0 new findings; the CPD duplication from the
-first GREEN_210_02 draft was fixed in-place by the shared
-`rowTypeComparison` extraction and is documented above); `make
-adapter-coverage` floor met (JaCoCo-native check@coverage-floor);
-`make e2e-test` 86/86. Changed-class line coverage 90.3% (279/309;
-owner direction ≥90%).
+GREEN_210_03 receipts (final HEAD): `make adapter-test` 1219 + 1 + 213
+executions, zero failures; `make java-lint` PASS (0 new findings; the
+CyclomaticComplexity finding on the first CR-1 draft was fixed
+in-place by the documented `genericArgumentsCompatible` extraction);
+`make adapter-coverage` floor met; `make e2e-test` 86/86.
 
 ## Deliberate decisions recorded
 

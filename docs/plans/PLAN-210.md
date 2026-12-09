@@ -594,6 +594,45 @@ RED and labeled as such — cells 2, 6, 7, and cell 9's agreeing-site
 half. The S4 array/varargs probe runs before GREEN (its outcome may add
 a RED cell; if so, the addition is disclosed in the GREEN message).
 
+## 12. CodeRabbit PR-review round (PR #215)
+
+**CR-1 (MAJOR, `BoundedFrameworkModelTypeSupport.java` — the generic
+tail of `directTypeCompatibility`) — VALID.** Triage (Engram-grounded,
+probe-observed red-first): a fully-qualified GENERIC request (textual
+raw agrees with the shape, so the §3.4 requested-side cap does not
+apply) plus a shadow-spelled producer (return `Inner<String>` in a
+class extending `Outer` with the shadow import: textual raw
+`other.Inner`, javac shape `demo.Outer.Inner`) whose active row
+declares the TRUE contract `demo.Outer.Inner<java.lang.String>`.
+Post-§3.1 the raws compare EQUAL (both shapes), the generic tail
+compares the DISPROVEN textual full identities into a definite FALSE,
+and the equal raws keep `directTypesHaveDifferentRawTypes` false — so
+`matches()` rejects the producer WITHOUT the contract arm, its
+(represented) row leaves the metadata-only count too, and a clean
+second producer carries an unopposed DEFINITE: the hidden-competitor
+wrong-DEFINITE class (the PR #200 CR-1 lesson) on the candidate-side
+generic tail.
+
+Fix design (CodeRabbit's suggestion — treat the generic comparison as
+UNKNOWN when it relies on a javac-disproven candidate raw):
+`candidateRawDisproven` (shape present, textual raw present, unequal —
+a vacuum is NOT a disproven raw) guards the generic tail: the
+comparison returns null, eligibility falls to the contract arm (the
+row contract resolves independently and retains the competitor), and
+`typeMatchCertain` cannot grant through a null direct compatibility.
+RED cell 12 (`genericCompetitorWithDisprovenCandidateRawStaysVisible`)
+reproduced the unopposed DEFINITE verbatim; post-fix both producers
+stay visible at POSSIBLE. The requested-side analog (a divergent
+requested raw making the generic identity wrong) stays covered by the
+§3.4 generic cap and R3's lost-match residual — the cap fires exactly
+there, which is why CR-1's shape needed the requested side clean.
+
+Scope check (the AGENTS weakness rule): the guard sits only in the
+producer generic tail — the one place a disproven raw feeds a DEFINITE
+negative; the non-generic arms compare the (now shape-first, truthful)
+raws directly, and `directTypesHaveDifferentRawTypes` is unreachable
+behind a null direct compatibility.
+
 ## 11. Confidence score
 
 **0.87** — raised by the plan-review round (findings 1-4 addressed: the
