@@ -81,5 +81,6 @@ the module.)
 
 ## Residuals
 
-- The other three `tools/gates/*.py` gates remain Python pending a
-  separate owner decision (noted in the issue).
+- The former `tools/gates/*.py` gates (coverage floor, trivyignore,
+  surefire lane) were removed natively on main by #190/#199 mid-port;
+  with this port the repository holds zero Python.

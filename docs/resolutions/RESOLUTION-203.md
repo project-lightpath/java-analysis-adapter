@@ -18,7 +18,7 @@ fixes landed during this port instead.
    `tools/java-lint-maven-plugin/`): `SpdxExpressions` (known-id and
    known-exception validation, paren-aware recursive-descent grammar
    with an operator chain and a nesting cap — mixed AND/OR chains are
-   valid SPDX, see the thread-disposition round below), 
+   valid SPDX, see the thread-disposition round below),
    `InventoryRenderer`
    (fail-closed BOM/annotation loading, deterministic rendering, sha256
    content digest, annotation recovery before the raise),
@@ -104,8 +104,10 @@ CodeRabbit round 1 section.)
 
 ## Residuals
 
-- The other three `tools/gates/*.py` gates (coverage floor, trivyignore
-  triage, surefire lane) remain Python — a separate owner decision,
-  explicitly out of scope for #203.
+- The former `tools/gates/*.py` gates (coverage floor, trivyignore
+  triage, surefire lane) were removed natively on main by #190/#199
+  mid-port; with this port the repository holds zero Python
+  (`tools/gates/` retains only `trivyignore_guard.awk` and its bash
+  matrix runner, both non-Python).
 - `RESOLUTION-162.md` (written on the closed PR #201 branch) never
   merged; this record supersedes it.
