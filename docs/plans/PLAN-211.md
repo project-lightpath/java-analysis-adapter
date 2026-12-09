@@ -48,7 +48,7 @@ authority today, and this slice's disposition:
 | # | Question | Today | Slice-5 disposition |
 |---|---|---|---|
 | A1 | Classic-main shape (`public static void main(String[])`) | `FrameworkMainMethodScanning.isClassicMain` decides textually (the #186 String-shadow ladder, PR #189); javac launch arm only sees rejects | **FLIP (§3.1)**: correlated member's canonical shape decides; ladder = decline/flag-off fallback |
-| A2 | Classic-main candidate existence | textual `methods()` discovery, no javac existence check | **FLIP (§3.2)**: `member_absent` declines the candidate |
+| A2 | Classic-main candidate existence | textual `methods()` discovery, no javac existence check | **FLIP (§3.2)**: owner-conditioned `member_absent` decline, protective |
 | A3 | Launch-main shape (JEP 512) | javac (`JavacLaunchProtocol`), silent decline | unchanged |
 | A4 | Proxy/producer JVM + comma-canonical descriptors | correlated member first; textual ladder on correlation decline (pinned) | **documented residual R1** (§5) |
 | A5 | Producer bean type | correlated canonical return first; textual `resolveReferenceType` on decline | **documented residual R1** |
@@ -93,20 +93,36 @@ the ladder's documented residuals (multi-level inherited member types,
 FLPATH-5124) stop producing wrong classic-main emissions — javac's
 canonical parameter vector is the truth.
 
-### 3.2 `member_absent` candidate decline (spike-measured)
+### 3.2 `member_absent` candidate decline — owner-conditioned, protective (review round 1, findings 1-2)
 
-A textual main candidate whose owner type resolves in a healthy index
-but has no `main` method member of matching kind+arity is a textual
-false attribution (e.g. a `main` declared in a LOCAL class: textual
-`methods()` finds it, `typeContaining` attributes it to the enclosing
-top-level type, and today's ladder emits a classic entrypoint fact for
-a type javac knows has no main — the classic-arm twin of the launch
-arm's j7c wrong-attribution guard). Decline follows the launch-arm
-precedent: no fact, no diagnostic (invariant: no new
-`scan.diagnostics()`); the decline is pinned by RED cells, not by a
-diagnostic. The `withSilencedEvidence` guard already protects partial
-indexes: a build-failed index returns the empty correlation (no
-abstention), so the textual ladder keeps deciding.
+`correlatedWithIndex` returns `member_absent` whenever the
+name+kind+arity group is empty — INCLUDING owner-key misses (the owner
+never resolved in the index; there is no owner-resolution check before
+the empty-group return). A blind decline there would silently drop
+legitimate mains on any owner-spelling divergence between the textual
+dialect and the index (e.g. an escape-spelled package directive
+defeats the textual `packageName` read but not javac — the §3.3 cell-5
+fixture class). The decline is therefore CONDITIONED on the launch
+arm's owner discipline (`JavacLaunchProtocol.java:80-89`): the owner
+key must resolve to exactly one index type AND that type must be
+declared in the candidate's own file. Owner miss/ambiguity → the
+textual ladder (javac has no provable opinion about THIS declaration);
+owner resolved in-file + empty group → the textual candidate is a
+false attribution and is declined, following the launch-arm precedent
+(no fact, no diagnostic — R4; the `withSilencedEvidence` guard already
+protects build-failed indexes).
+
+Measured boundary (review round 1, finding 1): this flip is
+PROTECTIVE on the current corpus — no known wrong emission rides
+`member_absent` today. The local-class shape does NOT reach it: a file
+with a local class has ≥2 indexed types (the index's TreePathScanner
+records local and anonymous ClassTrees), so `multi_type_file`
+abstains and the ladder decides; and today's local-class classic main
+is attributed to the ordinal spelling `pkg.Outer$NLocal`
+(`TextLayer16`), not the enclosing top-level type — whether that
+emission is wrong is unproven, recorded as R3a, unchanged by this
+slice. The wrong-emission RETIRE cell of this slice is §3.1's shape
+authority (cell 2), not this decline.
 
 ### 3.3 Advisory lane: javac-first type answers (design, cells measured at RED)
 
@@ -195,19 +211,27 @@ to existing tests are planned; any RED-run surprise gets the PLAN-197
   fail-closed alternative to wrong canonical attribution: the
   bijection would derange vectors, `typeVariableParameters
   FailClosedInTheBijection` and `commentCorruptedOverloadStaysTextual
-  WhileCleanSiblingUpgrades` pin exactly this). Defect class:
-  non-canonical display spelling on UNPROMOTED features (TS6/TS9
-  spelling-drift class) — the carrying facts (`DynamicFeature`
-  proxy features, bean-candidate evidence) are never DEFINITE without
-  independent registration evidence. Harm-direction derivation for
-  the one DEFINITE-adjacent consumer (metadata descriptor matching,
-  A6): metadata rows carry javac-derived, method-identifying
-  descriptors; a wrong textual rendering therefore MISSES its row
-  (conservative) — two different methods cannot share a descriptor,
-  so a wrong match is not constructible. Fail-closed alternative
-  (empty descriptor) measured to lose correct facts and break the
-  pins — declined deliberately, with the derivation above recorded
-  for review attack.
+  WhileCleanSiblingUpgrades` pin exactly this). Defect class
+  (corrected, review round 1, finding 3): (i) non-canonical display
+  spelling on UNPROMOTED features (TS6/TS9 spelling-drift class);
+  (ii) WRONG-ROW ATTRIBUTION on the metadata-matching consumers —
+  the "two methods cannot share a descriptor" argument holds only
+  for TRUE descriptors: a wrong TEXTUAL rendering of method M can
+  equal the true descriptor of a same-name sibling N (constructible:
+  `produce(String s)` under a doubly-inherited shadow the
+  `resolveReferenceType` tail arms render as `java.lang.String`, next
+  to `produce(java.lang.String s)` — both render
+  `(Ljava/lang/String;)…`, and the shadowed candidate matches the
+  java.lang row via `producerSignatureMatches`). The collision needs
+  the FLPATH-5124 unfollowed-shadow shape on a same-name producer
+  overload pair plus a matching user-supplied row (rows are
+  user-supplied JSON, not javac-derived — the earlier "javac-derived"
+  premise is retracted). Fail-closed alternative measured to lose
+  correct facts and break the pins (S1) — declined deliberately; the
+  targeted cure (cap exact-selection certainty at UNRESOLVED when the
+  selection rested on a textual-on-decline descriptor match) is
+  recorded as a FOLLOW-UP CANDIDATE with its own blast-radius
+  measurement, the PLAN-202 §5-R3 → slice-3 precedent.
 - **R2 — `JvmBinaryNames` textual-dialect rendering** stays: rule 1
   is already index-first (`TypeInfo.binaryName()`), rules 2-4 abstain
   rather than guess. Defect class: binary-name rendering when the
@@ -222,6 +246,15 @@ to existing tests are planned; any RED-run surprise gets the PLAN-197
   decline the candidate (fact loss on shapes javac cannot attribute);
   declined — the ladder is javac-probed on its followed set, the
   unfollowed set is the documented FLPATH-5124 policy work.
+- **R3a — local-class classic mains keep today's attribution**
+  (review round 1, finding 1): a `main` in a local class emits a
+  classic fact attributed to the ordinal spelling
+  `pkg.Outer$NLocal`; the correlation abstains `multi_type_file` (the
+  index records local ClassTrees), so neither §3.1 nor §3.2 touches
+  it, and the launch arm declines the shape via its own
+  `$<digit>` guard. Whether the classic emission is wrong (can the
+  launcher run a local class by binary name?) is unproven — no flip
+  without a wrongness proof; recorded here to avoid rediscovery.
 - **R4 — `member_absent` declines are silent** (no fact, no
   diagnostic): follows the launch-arm precedent (j6 lookalikes
   decline silently). The AGENTS incomplete-scan-visibility rule is
@@ -248,8 +281,8 @@ to existing tests are planned; any RED-run surprise gets the PLAN-197
 `spike/results/javac-symbol-resolver-observation.json` stays frozen;
 `JavacResolverAccuracyTest` untouched and green. The re-measurement
 AC: the TS6/TS7/TS9 wrong-canonical-spelling cells map to R1's
-documented display-spelling class (never wrong-DEFINITE, §5-R1
-derivation); TS7's lost-overload-shapes and TS8's lost-constructor
+documented display-spelling class (with R1's corrected wrong-row
+defect class on the metadata-matching consumers, §5-R1); TS7's lost-overload-shapes and TS8's lost-constructor
 shapes map to the bijection's fail-closed-to-textual (the shapes are
 EMITTED textually rather than lost — the pins assert this); the
 AN5 wrong-DEFINITE cell is the values/matching side (slices 3-4).
@@ -268,9 +301,13 @@ flag-off golden per shape):
    classic main, flag-on fact byte-identical to today (gate flip is
    invisible on agreeing shapes); flag-off golden identical.
 2. `multiLevelInheritedStringShadowDeclinesUnderJavacAuthority` —
-   the FLPATH-5124 residual closed: `class A { class String {} }`,
-   `class B extends A {}`, `class C extends B { public static void
-   main(String[] args) {} }` — today the ladder misses the two-level
+   the FLPATH-5124 residual closed: THREE FILES, one top-level type
+   each (`demo/A.java` with `class A { class String {} }`,
+   `demo/B.java` with `class B extends A {}`, `demo/C.java` with
+   `class C extends B { public static void main(String[] args) {} }`
+   — one file per type, or the `multi_type_file` guard abstains and
+   the cell cannot go green through the designed mechanism, review
+   round 1 finding 4) — today the ladder misses the two-level
    inherited `A.String` and emits a classic main for a main whose
    parameter is NOT `java.lang.String[]`; post-flip the correlated
    member's canonical vector (`demo.A$String[]`) declines it.
@@ -278,22 +315,32 @@ flag-off golden per shape):
    following happens to catch this shape, the cell degrades to the
    next-depth chain that escapes it and the commit message records
    the measured depth.)
-3. `localClassMainIsNotTheEnclosingTypesEntrypoint` — §3.2: a main
-   declared in a local class inside a method; today's textual walk
-   attributes a classic main to the enclosing top-level type (wrong
-   fact); post-flip `member_absent` declines it. Flag-off keeps the
-   textual (wrong-but-golden) emission — the opt-out golden.
-4. `memberAbsentDeclineKeepsLaunchArmSemantics` — the declined
-   candidate never reaches the launch arm either (both arms decline).
-5. `advisoryLookupAnswersFromTheIndexOnTextualKeyMiss` — §3.3
+3. `ownerMissKeepsTheTextualLadder` — §3.2's owner-conditioning: an
+   escape-spelled package directive (`pack\u0061ge demo;`) defeats
+   the textual `packageName` read, so the owner key misses the index
+   — flag-on MUST keep the classic main fact (owner-conditioned
+   decline would silently drop a legitimate main; review round 1,
+   finding 2). Flag-off golden identical.
+4. `memberAbsentWithResolvedOwnerDeclinesTheCandidate` — the
+   owner-resolved false-attribution decline: owner resolves uniquely
+   in the candidate's own file, index group empty → no classic fact,
+   no launch fact (both arms decline). (Shape constructed at RED from
+   the reachable false-attribution set; if none is constructible at
+   business level, the cell pins the decline unit-level through the
+   business entry and the commit message records the boundary — the
+   flip is protective, slice-1 field/method-site precedent.)
+5. `localClassMainKeepsTodaySAttribution` — R3a boundary pin: the
+   local-class main keeps its `demo.App$1Local` classic fact in both
+   flag states (documents the deliberate non-change).
+6. `advisoryLookupAnswersFromTheIndexOnTextualKeyMiss` — §3.3
    recovery: escape-spelled package directive fixture; today
    `resolved=false`; post-flip resolved with javac-true typeName and
    walk-supplied sites. Index-unhealthy control keeps
    `resolved=false`.
-6. `advisoryNestedChainVerificationFollowsTheIndex` — nested chain
+7. `advisoryNestedChainVerificationFollowsTheIndex` — nested chain
    confirmed/unverified per the index when healthy; textual chain
    check when unhealthy.
-7. `factIdsAreStableAcrossTheAuthorityFlip` — flag-on vs flag-off
+8. `factIdsAreStableAcrossTheAuthorityFlip` — flag-on vs flag-off
    fact IDs byte-identical on the new fixtures (§3.4).
 
 UT coverage: new branches (correlation gate, member_absent decline,
@@ -339,13 +386,18 @@ Conclusion: the flip is behavior-preserving on the entire corpus;
 the blast radius is exactly the new RED cells; the ladder and the
 index agree everywhere both speak (the ladder was javac-probed).
 
-**S3 (design derivation, code-cited).** The R1 harm-direction
-derivation (§5-R1): metadata descriptor rows are javac-derived and
-method-identifying; `producerSignatureMatches` /
-`BoundedFrameworkModelMetadataMatching` compare by equality, so a
-wrong textual rendering misses (conservative) — a wrong match needs
-two methods sharing one descriptor, which the JVM descriptor
-dialect precludes.
+**S3 (design derivation, CORRECTED by review round 1, finding 3).**
+The original harm-direction derivation ("a wrong textual rendering
+only misses, never matches wrongly") was FALSIFIED: descriptor
+uniqueness holds for TRUE descriptors only — a wrong textual
+rendering of method M can equal the TRUE descriptor of a same-name
+sibling N (the doubly-inherited-shadow + java.lang overload pair),
+and metadata rows are user-supplied JSON, not javac-derived. R1's
+defect class is amended accordingly (§5-R1), and the targeted cure
+(exact-selection certainty cap on textual-on-decline descriptor
+matches) is recorded as a follow-up candidate — the S1 measurement
+(empty-the-descriptor) does not measure the cap and the cap is NOT
+part of this slice.
 
 ## 10. Commit plan
 
@@ -377,7 +429,11 @@ follow-up rounds per the #200/#208 precedent.
 
 ## 12. Confidence score
 
-**0.82.** Raised by the spike measurements (S2's zero-failure full
+**0.80** (re-scored after review round 1: the §3.2 flagship decline
+was redesignated owner-conditioned/protective — its wrong-emission
+claim was falsified and the retire weight now rests on §3.1's shape
+authority; the R1 harm-direction derivation was corrected rather than
+flipped). Raised by the spike measurements (S2's zero-failure full
 suite is a strong behavior-preservation proof; S1's 12-failure
 enumeration grounds the R1 disposition). Residual risks: (i) slices
 3-4 are unseen — the §11 protocol mitigates but the audit table may
@@ -387,6 +443,7 @@ changes answers beyond decline sites (mirrors slice-3's
 mirror-answer pattern) — its blast radius is bounded to the
 advisory section but is measured only at RED; (iv) PMD GodClass on
 `FrameworkMainMethodScanning` after the gate insertion (the #94
-extraction precedent is the fallback); (v) the R1 harm-direction
-derivation is code-cited but not probe-executed — offered to the
-adversarial review for attack.
+extraction precedent is the fallback); (v) the owner-conditioning
+check must reuse the launch arm's owner discipline without
+double-building evidence — the shared-helper extraction is PMD
+territory.
