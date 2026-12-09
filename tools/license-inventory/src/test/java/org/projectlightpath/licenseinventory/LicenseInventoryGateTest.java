@@ -384,22 +384,31 @@ class LicenseInventoryGateTest {
                     + blank + "\"}]}]}");
             assertEquals(1, LicenseInventoryGate.run(new String[] {bom.toString()}),
                     "blank expression: " + escape(blank));
-            // 4. blank annotation field (license)
+            // 4. blank annotation field (license) — the key matches the
+            // purl, so exit 1 already identifies this rejection; the
+            // direct call pins the mechanism (adversarial review).
             Path cleanBom = tempDir.resolve("clean.json");
             Files.writeString(cleanBom, "{\"components\":[{\"name\":\"x\",\"version\":\"1\","
                     + "\"purl\":\"pkg:maven/x@1\"}]}");
             Path annotations = tempDir.resolve("annotations.json");
             Files.writeString(annotations, "{\"pkg:maven/x@1\":{\"license\":\"" + blank
                     + "\",\"rationale\":\"r\",\"expired_at\":\"" + FUTURE + "\"}}");
-            assertEquals(1, LicenseInventoryGate.run(new String[] {
-                    cleanBom.toString(), "--annotations", annotations.toString()}),
+            InventoryRenderer.InventoryError blankLicense = assertThrows(
+                    InventoryRenderer.InventoryError.class,
+                    () -> InventoryRenderer.loadAnnotations(annotations),
                     "blank annotation license: " + escape(blank));
-            // 5. blank annotation KEY (would match purl-less components)
+            assertTrue(blankLicense.getMessage().contains("missing non-empty string 'license'"),
+                    "the rejection must name the missing field: " + blankLicense.getMessage());
+            // 5. blank annotation KEY — run()==1 alone is ambiguous with
+            // the missing-license failure (CodeRabbit), so the rejection
+            // is asserted directly with its message pinned.
             Files.writeString(annotations, "{\"" + blank + "\":{\"license\":\"MIT\","
                     + "\"rationale\":\"r\",\"expired_at\":\"" + FUTURE + "\"}}");
-            assertEquals(1, LicenseInventoryGate.run(new String[] {
-                    cleanBom.toString(), "--annotations", annotations.toString()}),
+            InventoryRenderer.InventoryError blankKey = assertThrows(
+                    InventoryRenderer.InventoryError.class,
+                    () -> InventoryRenderer.loadAnnotations(annotations),
                     "blank annotation key: " + escape(blank));
+            assertEquals("annotation keys must be non-empty purls", blankKey.getMessage());
         }
         // Counter-cell: real values still pass.
         assertTrue(SpdxExpressions.display("MIT").contains("(SPDX expression)"));
