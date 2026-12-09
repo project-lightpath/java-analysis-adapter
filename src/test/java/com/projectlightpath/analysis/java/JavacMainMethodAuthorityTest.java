@@ -756,6 +756,52 @@ class JavacMainMethodAuthorityTest {
             + "what it could not see: " + answer);
   }
 
+  /**
+   * Cell 23 (D14-1, the owner round): the shared correlation seam
+   * enforces declaration identity. The unicode-escape fixture from
+   * cell 11, driven through {@code correlatedMethod} DIRECTLY: today
+   * the group-scoped rule correlates the fake candidate
+   * {@code void main(int n)} to the REAL {@code main(String[])} member
+   * (unique in the name+kind+arity group) — every consumer shares the
+   * exposure; after the seam fix the outcome abstains
+   * {@code declaration_window_mismatch} and every consumer's own
+   * decline path takes over.
+   */
+  @Test
+  void correlatedMethodRequiresDeclarationIdentity() throws IOException {
+    Path sourceRoot = root("cell23");
+    String backslash = String.valueOf((char) 92);
+    write(sourceRoot, "demo/App.java",
+        "package demo;\n"
+            + "public class App {\n"
+            + "  public static int main(String[] args) { return 0; }\n"
+            + "  " + backslash + "u002f" + backslash + "u002a\n"
+            + "  void main(int n) {}\n"
+            + "  " + backslash + "u002a" + backslash + "u002f\n"
+            + "}\n");
+    System.setProperty(FLAG, "true");
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(context(sourceRoot, null, 17));
+    SourceMetadataScannerState.SourceFile file = scanner.files().stream()
+        .filter(item -> item.path().endsWith("App.java"))
+        .findFirst().orElseThrow();
+    SourceMetadataScannerState.MethodInfo fake = SourceMetadataScanner
+        .methods(file).stream()
+        .filter(method -> method.parameters().contains("int n"))
+        .findFirst().orElseThrow();
+    JavacCorrelation correlation = JavacMemberCorrelation.of(scanner)
+        .correlatedMethod(file, "demo.App", fake);
+    assertTrue(correlation.memberOptional().isEmpty(),
+        "name+arity is not declaration identity — the fake candidate "
+            + "must not correlate to the real main(String[]) member: "
+            + correlation);
+    assertTrue(correlation.abstentionOptional()
+            .map(evidence -> "declaration_window_mismatch".equals(evidence.code()))
+            .orElse(false),
+        "the identity miss abstains with the declaration_window_mismatch "
+            + "code: " + correlation);
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
