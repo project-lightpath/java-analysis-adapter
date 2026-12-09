@@ -1,5 +1,7 @@
 package com.projectlightpath.analysis.java;
 
+import java.util.Optional;
+
 /**
  * Issue #211 (slice 5, PLAN-211 §3.1/§3.2): the javac verdict on one
  * textual classic-main candidate. Extracted from
@@ -44,6 +46,23 @@ final class JavacMainMethodGate {
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.MethodInfo method) {
     if (!JavacSourceSymbolIndex.enabled()) {
+      return Verdict.UNDECIDED;
+    }
+    // A release-clamped index compiled the estate under an OLDER
+    // Java's name resolution (Inputs.clampedRelease: context release
+    // above the runtime feature): its member shapes are not the
+    // estate's truth — e.g. a compact unit's implicit class shadows
+    // differently under the clamped release than under the estate's
+    // release (j28g, probe-measured under the pinned Temurin 17
+    // coverage lane) — so the gate abstains and the textual ladder
+    // (javac-probed on the estate's release shapes) keeps the
+    // authority. The safe direction per AGENTS: abstention over a
+    // release-divergent canonical answer.
+    Optional<JavacSourceSymbolIndex> index =
+        JavacSourceSymbolIndex.of(scanner.context);
+    if (index.isEmpty()
+        || index.orElseThrow().diagnostics().stream()
+            .anyMatch(diagnostic -> "release_clamped".equals(diagnostic.code()))) {
       return Verdict.UNDECIDED;
     }
     String ownerType = scanner.ownerTypeFor(file, method);
