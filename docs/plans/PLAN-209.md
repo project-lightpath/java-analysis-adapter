@@ -729,6 +729,42 @@ first method-block abstention are kept separately, and the class slot
 wins when present; the class-level paths/http-methods evidence seeds
 the class slot (unchanged precedence).
 
+**CR follow-up round (REVIEW_209_03 findings, folded):**
+
+- **F1 (MAJOR) — the sentinel guard now covers the CLEAN arms.** The
+  `<error>` fabrication channel was open one arm over: a clean
+  count==1 `@Profile(MISSING)` (no wrapper, no escape) answered
+  `["<error>"]` with no abstention, because the clean arms never call
+  `mirrorAnswer`. Fix: the shared `mirrorReadable` gate (free of the
+  `<error>` sentinel) now guards every arm that renders a mirror's
+  arguments as an answer — `argumentsOutcome` clean arm,
+  `pathValuesOutcome` clean arm, `conditionName` clean arm (an
+  ordinary decline), and `mirrorAnswer` (unprovable on the conflict
+  arms). Recorded residual: the QUALIFIER seam's own render chain
+  (`JavacFrameworkQualifierFamilies`/`mirrorCanReplace`) is a
+  different seam's authority question and predates this slice — a
+  sentinel-bearing `@Named(MISSING)` mirror there is a follow-up
+  candidate, recorded to avoid rediscovery.
+- **F2 (MINOR) — the method media marker is always kept.** CR-3's
+  selected-block rule zeroed the method abstention when the class
+  values were inherited, but the method's EMPTY textual fallback under
+  an unprovable conflict is exactly what drove that inheritance (the
+  method's true media values are unreadable and may have overridden).
+  Fix: only the CLASS abstention follows the selection; the method
+  abstention is unconditional, and the two-slot merge decides
+  precedence.
+- **F3 (INFO) — the dedup scope narrowing documented.** The per-method
+  merge subsumes the old global `seen` set for compiling single-root
+  inputs; for NON-compiling source (duplicate method headers) or the
+  legal constructor/method name+params twin, the old global set
+  silently dropped the later candidate — itself an AGENTS silent-skip
+  defect — while the new code emits both facts (the visible
+  direction, fabricating nothing). Documented here in lieu of a cell.
+- **F4 (INFO) — cells 7c/7d strengthened** to pin the exact dedup
+  outcome (one GET /x route, merged marker, method identity) and the
+  selected media values (`application/json`), not just marker
+  presence/absence.
+
 ## 11. Confidence score
 
 **0.88** (0.84 → 0.87 by round 1: the empty-answer drop arms

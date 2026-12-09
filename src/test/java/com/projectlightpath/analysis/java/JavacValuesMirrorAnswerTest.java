@@ -300,6 +300,105 @@ class JavacValuesMirrorAnswerTest {
   }
 
   // ------------------------------------------------------------------
+  // Cell 3c (CR-round follow-up F1, MAJOR): the <error> sentinel
+  // fabricates on the CLEAN count==1 arm too — a single plainly-spelled
+  // @Profile(MISSING) must not answer [<error>] (the ordinary decline
+  // fires instead: javac holds an unreadable value, the textual
+  // re-guess keeps the site's pre-existing behavior).
+  // ------------------------------------------------------------------
+
+  @Test
+  void unresolvedConstantOnCleanSiteDeclines() throws IOException {
+    AnalysisContext context = springContext("error-constant-clean", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/context/annotation/Profile.java",
+        "package org.springframework.context.annotation;"
+            + " public @interface Profile { String[] value() default {}; }",
+        // No wrapper, no escape: a single plainly-spelled occurrence
+        // with an unresolved CONSTANT — the clean count==1 arm.
+        "demo/CleanErrorBean.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.context.annotation.Profile;
+            @Component @Profile(MISSING)
+            public class CleanErrorBean { }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate on = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(bean -> bean.candidateId().equals("demo.CleanErrorBean"))
+        .findFirst().orElseThrow();
+    // The sentinel is not a value: the mirror cannot answer, the seam
+    // declines (no authority claim), and the textual re-guess keeps
+    // the site's pre-existing answer — never a fabricated "<error>".
+    assertFalse(on.profiles().contains("<error>"),
+        "a clean-site <error> sentinel must not become a profile: "
+            + on.profiles());
+    assertFalse(on.profileAbstention().present(),
+        "the sentinel decline is ordinary (no authority claim): " + on);
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 7f (CR-round follow-up F2, MINOR): when the method's textual
+  // media fallback is EMPTY under an unprovable conflict (the
+  // contamination drove the class inheritance), the method-block
+  // marker must survive — the method's true media values are
+  // unreadable and may have overridden.
+  // ------------------------------------------------------------------
+
+  @Test
+  void methodMarkerSurvivesEmptyMediaFallback() throws IOException {
+    Map<String, String> files = Map.of(
+        "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs; public @interface Path { String value() default \"\"; }",
+        "jakarta/ws/rs/POST.java",
+        "package jakarta.ws.rs; public @interface POST {}",
+        "jakarta/ws/rs/Produces.java",
+        "package jakarta.ws.rs; public @interface Produces"
+            + " { String[] value() default {}; }",
+        "jakarta/ws/rs/Consumes.java",
+        "package jakarta.ws.rs; public @interface Consumes"
+            + " { String[] value() default {}; }",
+        "demo/ConsumesWrapper.java",
+        "package demo; public @interface ConsumesWrapper"
+            + " { jakarta.ws.rs.Consumes value(); }",
+        // The class produces CLEAN values (inherited); the method's
+        // consumes conflict is unprovable and BOTH occurrences carry
+        // EMPTY argument lists, so the textual media fallback is EMPTY
+        // — the method marker must still mark the route.
+        "demo/EmptyFallbackController.java", """
+            package demo;
+            import jakarta.ws.rs.Path;
+            import jakarta.ws.rs.POST;
+            import jakarta.ws.rs.Produces;
+            import jakarta.ws.rs.Consumes;
+            @Path("/real") @Produces("application/json")
+            public class EmptyFallbackController {
+              @POST @ConsumesWrapper(@Consumes()) @Consumes()
+              public String hello() { return ""; }
+            }
+            """);
+    AnalysisContext context = context(
+        "route-empty-fallback", AnalysisContext.Framework.QUARKUS, files);
+    System.setProperty(FLAG, "true");
+    List<SemanticCallFacts.Fact> on = routes(context);
+    assertFalse(on.isEmpty(), on.toString());
+    boolean marked = false;
+    for (SemanticCallFacts.Fact fact : on) {
+      if (attribute(fact, "javacRouteAbstention") != null) {
+        marked = true;
+        assertEquals("demo.EmptyFallbackController#hello(0)",
+            attribute(fact, "javacRouteAbstentionMember"),
+            "the method-block marker survives the empty fallback: "
+                + fact.evidence());
+      }
+    }
+    assertTrue(marked, "the method's unprovable conflict is visible: " + on);
+  }
+
+  // ------------------------------------------------------------------
   // Cell 4: the nested condition conflict answers from the mirror —
   // the REAL condition string is recovered, the fabricated "inner"
   // never enters. The flag-off golden arm pins the textual union (the
@@ -721,17 +820,24 @@ class JavacValuesMirrorAnswerTest {
     AnalysisContext context = context(
         "route-dedup-merge", AnalysisContext.Framework.SPRING_BOOT, files);
     System.setProperty(FLAG, "true");
-    List<SemanticCallFacts.Fact> on = routes(context);
-    assertFalse(on.isEmpty(), on.toString());
-    boolean marked = false;
-    for (SemanticCallFacts.Fact fact : on) {
-      if (attribute(fact, "javacRouteAbstention") != null) {
-        marked = true;
-      }
-    }
-    assertTrue(marked,
+    // CR-round follow-up F4: the dedup outcome is pinned exactly — ONE
+    // GET /x route, carrying the merged marker with the method
+    // identity (not just "some fact is marked").
+    List<SourceMetadataScannerState.Route> onRoutes = new SourceMetadataScanner(
+        context).routes(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(route -> route.path().equals("/x"))
+        .toList();
+    assertEquals(1, onRoutes.size(), onRoutes.toString());
+    assertTrue(onRoutes.get(0).valuesAbstention().present(),
         "the duplicate's marker survives the dedup (merged into the "
-            + "retained candidate): " + on);
+            + "retained candidate): " + onRoutes.get(0));
+    assertEquals("demo.DedupController#hello(0)",
+        onRoutes.get(0).valuesAbstention().member());
+    List<SemanticCallFacts.Fact> on = routes(context);
+    assertEquals(1, on.size(), on.toString());
+    assertEquals("route_values_mirror_unattributed",
+        attribute(on.get(0), "javacRouteAbstention"),
+        on.get(0).evidence().toString());
   }
 
   // ------------------------------------------------------------------
@@ -769,6 +875,14 @@ class JavacValuesMirrorAnswerTest {
     AnalysisContext context = context(
         "route-media-block", AnalysisContext.Framework.QUARKUS, files);
     System.setProperty(FLAG, "true");
+    // CR-round follow-up F4: the selected values are pinned too — the
+    // route's produces are the METHOD's clean application/json, not
+    // just "no marker".
+    List<SourceMetadataScannerState.Route> onRoutes = new SourceMetadataScanner(
+        context).routes(AnalysisContext.Framework.QUARKUS);
+    assertFalse(onRoutes.isEmpty(), onRoutes.toString());
+    assertEquals(List.of("application/json"), onRoutes.get(0).produces(),
+        onRoutes.toString());
     List<SemanticCallFacts.Fact> on = routes(context);
     assertFalse(on.isEmpty(), on.toString());
     for (SemanticCallFacts.Fact fact : on) {
