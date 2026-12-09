@@ -391,7 +391,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           .filter(row -> BoundedFrameworkModelTypeSupport
               .textualInjectionTypesMatch(
                   scanner, injection.file(), row.injectionType(),
-                  parameter.type()))
+                  parameter.type(), requestedShape))
           .anyMatch(row -> !model.injectionTypesMatch(
               scanner, injection.file(), row.injectionType(),
               parameter.type(), requestedShape));
@@ -1026,7 +1026,6 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
     }
   }
 
-  /** Named inputs for one emitted injection fact, avoiding positional arguments. */
   /**
    * The shape-authority visibility carrier (issue #210, PLAN-210
    * §3.4/§3.4a): the requested identity's divergence from the textual
@@ -1055,6 +1054,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
     }
   }
 
+  /** Named inputs for one emitted injection fact, avoiding positional arguments. */
   private record InjectionFactRequest(
       AnalysisContext context,
       SourceMetadataScannerState.InjectionPoint injection,

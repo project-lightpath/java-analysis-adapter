@@ -147,29 +147,52 @@ abstract class BoundedFrameworkModelTypeSupport extends BoundedFrameworkModelTyp
 
   /**
    * The PRE-#210 textual {@code injectionTypesMatch} (PLAN-210 §3.4a):
-   * the row-type comparison the binding filter ran before the flip.
-   * Package-private for the newly-dropped row detection — a row that
-   * passed THIS filter and fails the shape-first one was in HEAD's
-   * {@code bindingRows}, and dropping it changes its selection state.
+   * the row-type comparison the binding filter ran before the flip —
+   * the source side is the textual raw with the shape filling VACUUMS
+   * ({@code textual.or(shape)}), exactly the pre-#210
+   * {@code erasedRaw}. Package-private for the newly-dropped row
+   * detection — a row that passed THIS filter and fails the shape-first
+   * one was in HEAD's {@code bindingRows}, and dropping it changes its
+   * selection state. A replica without the shape arm would classify
+   * vacuum-site rows through the loose simple-name fallback and
+   * fabricate ambiguity where the flip changed nothing (implementation
+   * review round 1, finding 1; cell 11).
    */
   static boolean textualInjectionTypesMatch(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile sourceFile,
       String metadataType,
-      String sourceType) {
-    Optional<String> metadata = canonicalType(metadataType, sourceFile, scanner);
-    Optional<String> source = canonicalType(sourceType, sourceFile, scanner);
+      String sourceType,
+      Optional<String> requestedShape) {
+    return rowTypeComparison(
+        scanner, sourceFile, metadataType, sourceType,
+        textualErasedRaw(sourceType, sourceFile, scanner)
+            .or(() -> requestedShape));
+  }
+
+  /**
+   * One row-type comparison over an explicit source-side raw (CPD: the
+   * shape-first filter and its pre-#210 replica share this body; only
+   * the source raw's ladder differs).
+   */
+  private static boolean rowTypeComparison(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile sourceFile,
+      String metadataType,
+      String sourceType,
+      Optional<String> sourceRaw) {
     boolean bothGeneric = hasGenericArguments(metadataType) && hasGenericArguments(sourceType);
     if (bothGeneric) {
+      Optional<String> metadata = canonicalType(metadataType, sourceFile, scanner);
+      Optional<String> source = canonicalType(sourceType, sourceFile, scanner);
       return metadata.isPresent() && source.isPresent() && metadata.get().equals(source.get());
     }
     Optional<String> metadataRaw = canonicalType(
         eraseGenericArguments(metadataType), sourceFile, scanner);
-    Optional<String> sourceRaw = textualErasedRaw(sourceType, sourceFile, scanner);
     if (metadataRaw.isPresent() && sourceRaw.isPresent()) {
       return metadataRaw.get().equals(sourceRaw.get());
     }
-    return !bothGeneric && metadataTypeMatches(scanner, metadataType, sourceType);
+    return metadataTypeMatches(scanner, metadataType, sourceType);
   }
 
   /** Compares erased raw types before checking known generic arguments. */
@@ -246,19 +269,9 @@ abstract class BoundedFrameworkModelTypeSupport extends BoundedFrameworkModelTyp
       String metadataType,
       String sourceType,
       Optional<String> requestedShape) {
-    Optional<String> metadata = canonicalType(metadataType, sourceFile, scanner);
-    Optional<String> source = canonicalType(sourceType, sourceFile, scanner);
-    boolean bothGeneric = hasGenericArguments(metadataType) && hasGenericArguments(sourceType);
-    if (bothGeneric) {
-      return metadata.isPresent() && source.isPresent() && metadata.get().equals(source.get());
-    }
-    Optional<String> metadataRaw = canonicalType(
-        eraseGenericArguments(metadataType), sourceFile, scanner);
-    Optional<String> sourceRaw = erasedRaw(
-        sourceType, sourceFile, scanner, () -> requestedShape);
-    if (metadataRaw.isPresent() && sourceRaw.isPresent()) {
-      return metadataRaw.get().equals(sourceRaw.get());
-    }
-    return !bothGeneric && metadataTypeMatches(scanner, metadataType, sourceType);
+    // Issue #210 (PLAN-210 §3.1): the source side is shape-first.
+    return rowTypeComparison(
+        scanner, sourceFile, metadataType, sourceType,
+        erasedRaw(sourceType, sourceFile, scanner, () -> requestedShape));
   }
 }

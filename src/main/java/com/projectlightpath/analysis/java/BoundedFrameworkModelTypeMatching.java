@@ -159,17 +159,19 @@ abstract class BoundedFrameworkModelTypeMatching extends BoundedFrameworkModelMe
   }
 
   /**
-   * The index contract comparison (issue #61): the candidate's direct
-   * supertype shapes contain the requested type's repair-only erased raw
-   * resolution. Both sides are canonical, erased, and javac-resolved —
-   * this answers exactly the case the textual contract resolution cannot
-   * (an implements spelling that is a textual vacuum). Generics-gated
-   * (the shapes are erased; a generic requested type keeps the
-   * generic-retaining textual semantics, which alone can compare type
-   * arguments). CodeRabbit 4724039692: when javac's requested shape is
-   * KNOWN and diverges from the textual identity (a nested-type shadow
-   * over an imported name — the 2-arg resolver has no nested rung), the
-   * disjunct declines: no index match is built on a divergent identity.
+   * The index contract comparison (issue #61, amended #210 PLAN-210
+   * §3.1): the candidate's direct supertype shapes contain the
+   * requested type's repair-only erased raw resolution. Both sides are
+   * canonical, erased, and javac-resolved — this answers exactly the
+   * case the textual contract resolution cannot (an implements spelling
+   * that is a textual vacuum). Generics-gated (the shapes are erased; a
+   * generic requested type keeps the generic-retaining textual
+   * semantics, which alone can compare type arguments). Issue #210:
+   * with the shape present the shape-first {@code erasedRaw} IS the
+   * shape, so a present shape is trusted by construction and only the
+   * ABSENT-shape decline remains (CodeRabbit 4724039692 / 4724438566) —
+   * a declined lookup leaves the requested identity unverified, and an
+   * unverified identity must not build an index match.
    */
   private static boolean indexContract(
       SourceMetadataScanner scanner,
