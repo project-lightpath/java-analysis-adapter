@@ -337,6 +337,25 @@ class LicenseInventoryGateTest {
     }
 
     @Test
+    void trailingContentAfterFirstJsonDocumentFails() throws Exception {
+        // CodeRabbit CR1 on #204: readTree accepts trailing tokens after
+        // the first document; both BOM and annotation loaders must reject
+        // them (fail-closed on unparsable input).
+        Path bom = tempDir.resolve("bom.json");
+        Files.writeString(bom, "{\"components\":[{\"name\":\"g\",\"version\":\"1\","
+                + "\"purl\":\"pkg:maven/g@1\",\"licenses\":[{\"license\":{\"id\":\"MIT\"}}]}]}"
+                + " {\"second\":\"document\"}");
+        assertEquals(1, LicenseInventoryGate.run(new String[] {bom.toString()}));
+        Path annotations = tempDir.resolve("annotations.json");
+        Files.writeString(annotations, "{} garbage");
+        Path clean = writeBom("clean.json", List.of(
+                component("g", "1", "pkg:maven/g@1")
+                        .set("licenses", JsonNodeFactory.instance.arrayNode().add(licenseId("MIT")))));
+        assertEquals(1, LicenseInventoryGate.run(new String[] {
+                clean.toString(), "--annotations", annotations.toString()}));
+    }
+
+    @Test
     void annotationRecoversUnusableLicenseEntry() {
         // RED_162 F4: unusable POM license data must not strand a matching
         // unexpired annotation — the annotation check comes before the raise.
