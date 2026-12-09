@@ -18,6 +18,12 @@ erased raw identity.** The seams in the issue's inventory:
    the seam's own decline guards (flag, arity, receiver, phantom, unique
    member, usable shape) are UNTOUCHED — a decline still means "javac has
    no proven shape", and the textual ladder then answers exactly as today.
+   (Plan review round 3, finding 5: `FrameworkInjectionScanning` itself
+   is NOT edited by this slice — the participation rule lives entirely
+   in the TypeSupport/TypeMatching ladder; the scanning class is involved
+   only through the `constructorInfos` guard the seam re-applies. The
+   seam inventory names it because the issue's inventory groups the
+   requested-side discovery with the shape seam.)
 2. Bounded-model matching disjuncts — `BoundedFrameworkModelTypeMatching`
    / `MetadataMatching` / `MetadataState` / `TypeSupport`: the erased-raw
    ladder (`erasedRaw`), the contract `requested` identity, and the
@@ -57,7 +63,12 @@ to retire, on the one ladder the qualifier/values slices did not touch.
 The flip set is exactly the divergent sites: where the shape and the
 textual resolution AGREE (every mainline site), shape-first is
 byte-identical by construction; where the shape is ABSENT (flag off,
-declines), the textual ladder answers exactly as today.
+declines), the textual ladder answers exactly as today. ONE deliberate
+carve-out (plan review round 3, finding 3): §3.3a widens metadata-only
+row counting at every shape-PRESENT site (including agreeing ones,
+deflation-only — unresolvable simple row spellings become counted
+competitors); that widening is sanctioned by §3.3a's derivation, not a
+deviation from this section's claim.
 
 ## 3. Design (RED targets)
 
@@ -193,7 +204,15 @@ textual raw.)
   and a no-match fact's limitation names the javac-proven identity.
   Plain fact attributes (the `javac`-prefixed camelCase convention), NOT
   `JavacAbstentionEvidence` — the shape is an ANSWER; the fail-closed
-  family is untouched; no `scan.diagnostics()`.
+  family is untouched; no `scan.diagnostics()`. Attached through
+  `injectionSiteAttributes` (where `javacCompetitorQualifierDeclined`
+  rides today; attached unconditionally including the no-match path).
+- **Shared helper (plan review round 3, finding 6):** the divergence
+  predicate and the §3.3 sole-authority condition derive the SAME
+  `textualErasedRaw`; GREEN computes it through ONE package-private
+  helper on TypeSupport (used by `contractMatches`'s scoping, the §3.4
+  predicate/cap, and the §3.4a row-ambiguity detection), so their
+  agreement is structural, not incidental.
 - **Generic-identity cap (plan review round 1, finding 2):** a
   generic-retaining request at a divergent site keeps its WRONG textual
   canonical identity (§3.2 generics gate — the erased shape cannot
@@ -208,6 +227,35 @@ textual raw.)
   the generic identity is unverified"). Non-generic divergent requests
   need NO cap: the ladder itself is truthful (the shape answers the
   identity, §3.1/§3.2).
+
+### 3.4a Type-ambiguous binding rows (plan review round 3, finding 1)
+
+The §3.1 flip changes `injectionTypesMatch`'s SOURCE side (shape-first)
+inside `matchingBindings`' row filter. At a sole-authority site, a
+binding row that matches owner+member+parameterIndex but whose
+`injectionType` spelling fails the type filter is dropped from
+`bindingRows`. Both drop directions derive:
+
+- *Vouching rows dropped* — `exactBindingSelection` denied: deflation,
+  safe. (This drop is the mechanism that retires the S1-P1
+  wrong-DEFINITE: the wrong bean's vouching row stops vouching.)
+- *Deselecting rows dropped* (`selected()==FALSE`/`active()==FALSE`) —
+  the all-deselected early return (BoundedFrameworkModel.java:305-308)
+  no longer fires, matches survive, and `exactCandidateSelection` can
+  grant DEFINITE where HEAD emitted no fact at all: a fabricated-fact
+  channel. Runtime-observed rows denote the TRUE (javac) injection;
+  their loose type spellings must not silently erase a deselection.
+
+GREEN: at a sole-authority site, an owner/member/index-matching row that
+fails ONLY the type filter marks the parameter
+`javacBindingRowTypeAmbiguous` — the row is still dropped from
+`bindingRows` (no row-semantics change, no overload cross-talk), but
+`certainty(...)` caps at UNRESOLVED (with the §3.4 evidence channel and
+a dedicated limitation arm: "a binding row for this injection has an
+unresolved type spelling; its selection state is unknown"). The fact
+HEAD suppressed is emitted UNRESOLVED-and-explained instead — the
+AGENTS visibility principle over silent suppression. RED cell 10 pins
+the deselecting shape.
 
 ### 3.5 Flag semantics
 
@@ -285,27 +333,30 @@ may change.
   Fail-closed alternative beyond the cap: a parameterized-type index —
   recorded, not planned.
 - **R4 — metadata ROW spellings resolve textually (amended, plan review
-  round 1, finding 3).** Row `candidateType`/`injectionType`/contract
-  spellings resolve through the textual resolver in the injection/candidate
-  file (`nonGenericRawEquals`, `erasedRawContractEquals`,
+  round 1, finding 3; round 3, finding 1).** Row
+  `candidateType`/`injectionType`/contract spellings resolve through the
+  textual resolver in the injection/candidate file
+  (`nonGenericRawEquals`, `erasedRawContractEquals`,
   `injectionTypesMatch`'s metadata arm). Defect class: external metadata
   name resolution by text (rows have no indexed declaration); the
   simple-name fallbacks are already competitor-safe (eligibility-only,
   and §3.3a extends the shape-known row counting so UNRESOLVABLE simple
-  spellings are counted). Residual manifestation: a row spelling that
-  textual-resolves to the WRONG type at a sole-authority site (e.g. a
-  row spelling `Inner` that resolves to the divergent `other.Inner` when
-  the true identity is `demo.Outer.Inner`) is EXCLUDED from competitor
-  counting — a hidden-competitor channel for `exactCandidateSelection`.
-  Reachability: requires a row spelling that is simple, unqualified in
-  intent, and collides with the shadow import — the same collision the
-  flip exists to fix, on the row side; declined this slice because
-  counting a row against a resolution its spelling actively contradicts
-  would fabricate competitors in the opposite direction. Fail-closed
+  spellings are counted). MANIFESTATIONS, enumerated per AGENTS:
+  (i) a row spelling that textual-resolves to the WRONG type at a
+  sole-authority site (e.g. a row spelling `Inner` that resolves to the
+  divergent `other.Inner` when the true identity is `demo.Outer.Inner`)
+  is EXCLUDED from competitor counting — a hidden-competitor channel
+  for `exactCandidateSelection`; declined because counting a row
+  against a resolution its spelling actively contradicts would
+  fabricate competitors in the opposite direction (the fail-closed
   alternative: row-side shape comparison when the row's bean is itself
-  indexed (rows referencing SCANNED candidates correlate through the
-  candidate's shape — the `matchingCandidateMetadata` path already
-  does this); the metadata-ONLY row has no index twin by construction.
+  indexed — the `matchingCandidateMetadata` path already does this —
+  while metadata-ONLY rows have no index twin by construction);
+  (ii) the §3.1 flip drops type-filter-failing rows from `bindingRows`
+  in BOTH directions — vouching-row drops are safe deflation (and the
+  mechanism that retires the S1-P1 wrong-DEFINITE), while
+  DESELECTING-row drops would fabricate facts against observed
+  deselection — closed by the §3.4a type-ambiguous cap, not accepted.
 - **R5 — the candidate-side requested identity in
   `matchingBindings`/`applyBindingSelection`** re-derives
   `model.matches` per row set; it consumes the same flipped ladder, so no
@@ -384,6 +435,14 @@ discipline):
    DEFINITE; and at an AGREEING site the match set is byte-identical to
    flag-on-today (the §3.3 scoping: no fallback-admitted callee at
    agreeing sites).
+10. `deselectedRowWithTypeAmbiguousSpellingCannotFabricateAFact` — plan
+    review round 3, finding 1: at a divergent site, a binding row that
+    matches owner+member+index but whose `injectionType` spelling fails
+    the (shape-first) type filter AND carries `selected=false`: the
+    pre-fix flip would emit a DEFINITE fact the row's deselection should
+    have suppressed; the §3.4a cap keeps the fact UNRESOLVED with the
+    `javacBindingRowTypeAmbiguous` evidence and the dedicated
+    limitation.
 
 Plus the two §4 pin edits (their flag-on arms flip; flag-off goldens
 retained). UT coverage: the new branches (shape-first helper, identity
@@ -462,20 +521,25 @@ must confirm the predicate classifies them correctly before GREEN.
 
 PLAN_210_01 (this document) → adversarial plan-review round(s)
 (REVIEW_210_plan_nn, findings folded here) → RED_210_01 → GREEN_210_01
-(minimal fix: §3.1-§3.4; the now-structurally-dead CodeRabbit 4724039692
-divergence guard in `indexContract` is removed with a comment pointing
-at §3.1, plan review round 2 finding 6) → REFACTOR_210_01 (if needed) →
-EVIDENCE_210_01 (four-gate receipts + changed-line coverage) →
-REVIEW_210_nn implementation review rounds to zero new addressable
-findings → PR (title per the slice-1/2 pattern) → CodeRabbit follow-up
-rounds per the #200/#208 precedent.
+(minimal fix: §3.1-§3.4a; the CodeRabbit 4724039692 guard's INEQUALITY
+disjunct is structurally dead post-§3.1 and is removed with a comment
+pointing at §3.1 — the `requestedShape.isEmpty() → decline` disjunct
+STAYS: at shape-declined sites the textual raw is present and must not
+build an index match against `contractShapes` (plan review round 3,
+finding 2); GREEN also amends `JavacInjectionTypeShapes`'s participation
+-rule javadoc to the shape-first semantics, the PLAN-197 §3.2.1
+no-falsified-invariant precedent, round 3 finding 4) → REFACTOR_210_01
+(if needed) → EVIDENCE_210_01 (four-gate receipts + changed-line
+coverage) → REVIEW_210_nn implementation review rounds to zero new
+addressable findings → PR (title per the slice-1/2 pattern) →
+CodeRabbit follow-up rounds per the #200/#208 precedent.
 
 **RED_210_01 expected failure set (plan review round 2, finding 3):**
-failing at HEAD — cells 1, 3, 4, 5, 8, 9 (divergent half) + the two §4
-pin edits (D8p, D10); green-at-HEAD regression guards, committed in RED
-and labeled as such — cells 2, 6, 7, and cell 9's agreeing-site half.
-The S4 array/varargs probe runs before GREEN (its outcome may add a RED
-cell; if so, the addition is disclosed in the GREEN message).
+failing at HEAD — cells 1, 3, 4, 5, 8, 9 (divergent half), 10, + the two
+§4 pin edits (D8p, D10); green-at-HEAD regression guards, committed in
+RED and labeled as such — cells 2, 6, 7, and cell 9's agreeing-site
+half. The S4 array/varargs probe runs before GREEN (its outcome may add
+a RED cell; if so, the addition is disclosed in the GREEN message).
 
 ## 11. Confidence score
 
