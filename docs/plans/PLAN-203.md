@@ -10,8 +10,11 @@ Owner direction, 2026-12-08: single language — Java — for build tooling.
 module `tools/license-inventory/` (pattern: `tools/java-lint-maven-plugin/`):
 self-contained shaded jar, Jackson for JSON (same 2.23.0 pin as the lint
 plugin), plain `java -jar` invocation with `--annotations/--check/--write`.
-Behavior is ported 1:1 — `THIRD-PARTY-NOTICES.md` must stay byte-identical
-(the port is a language change, not a rendering change).
+Behavior is ported 1:1 — the Python and Java gates, run on the SAME
+SBOMs, must produce identical output except for the generator header
+line (the port is a language change, not a rendering change); the
+committed file is then regenerated with the new header via
+`make license-inventory-write`.
 
 ## Design
 
@@ -73,11 +76,13 @@ Behavior is ported 1:1 — `THIRD-PARTY-NOTICES.md` must stay byte-identical
 
 ## Gates
 
-`make license-inventory` (no-drift receipt is the core proof),
-`make license-inventory-test` (module suite), `make supply-chain-scan`,
-`make adapter-test`, `make java-lint`. (`make validator-test` was
-deleted on main by #190/#199; its license cells had already moved into
-the module.)
+`make license-inventory` (CI drift property: Java rendering matches the
+committed file), `make license-inventory-test` (module suite),
+`make supply-chain-scan`, `make adapter-test`, `make java-lint`.
+(The migration-parity proof — Python vs Java on the same SBOMs, header
+line excepted — is a one-time GREEN_203 receipt, separate from the
+drift gate. `make validator-test` was deleted on main by #190/#199; its
+license cells had already moved into the module.)
 
 ## Residuals
 
