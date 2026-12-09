@@ -355,9 +355,10 @@ unchanged. This is the only deviation in the 1246-test run.
   premise is retracted). Fail-closed alternative measured to lose
   correct facts and break the pins (S1) — declined deliberately; the
   targeted cure (cap exact-selection certainty at UNRESOLVED when the
-  selection rested on a textual-on-decline descriptor match) is
-  recorded as a FOLLOW-UP CANDIDATE with its own blast-radius
-  measurement, the PLAN-202 §5-R3 → slice-3 precedent.
+  selection rested on a textual-on-decline descriptor match) LANDED
+  in this slice at the owner's direction (the D14-2 owner round,
+  §14: red-first as RED_211_05/GREEN_211_05, both exact arms gated,
+  flag-off goldens unchanged).
 - **R2 — `JvmBinaryNames` textual-dialect rendering** stays: rule 1
   is already index-first (`TypeInfo.binaryName()`), rules 2-3 abstain
   when unproven and never fall through to a weaker rule, and rule 4

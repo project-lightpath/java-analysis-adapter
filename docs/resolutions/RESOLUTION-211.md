@@ -140,12 +140,11 @@ A PMD-forced extraction followed (REFACTOR_211_03,
   fact set and `scan.diagnostics()` untouched). The round-7 fixture
   sweep missed this shape (escape-spelled directives checked, not
   secondary-type envelope keys). Only deviation in the 1246-test run.
-- **Residuals R1-R5 + R3a** (PLAN-211 §5, unchanged by
-  implementation): the descriptor/producer-type ladders keep textual
+- **Residuals R1-R5 + R3a** (PLAN-211 §5, amended by the owner round —
+  see below): the descriptor/producer-type ladders keep textual
   on correlation declines (pinned correct behavior — the R1
   wrong-row-attribution defect class applies to the metadata-matching
-  consumers and the certainty-cap cure is recorded as a follow-up
-  candidate); `JvmBinaryNames` rendering; the classic-arm ladder
+  consumers); `JvmBinaryNames` rendering; the classic-arm ladder
   residuals on decline paths (the out-of-file-set superclass escape
   on correlation-decline paths — comment-corrupted, multi-type files —
   stays unprobed, the documented FLPATH-5124 policy work); local-class
@@ -154,6 +153,16 @@ A PMD-forced extraction followed (REFACTOR_211_03,
   diagnostic — the scan-global blast-radius rule); the textual
   discovery pipeline stays (R5 — candidates, not answers; the terminal
   state recorded for the umbrella).
+- **Owner round (D14-1/D14-2, landed red-first as RED_211_05 /
+  GREEN_211_05):** (D14-1) the shared correlation seam now enforces
+  declaration identity (the launch-arm offset window; a mismatch
+  abstains `declaration_window_mismatch` — every consumer protected,
+  the authority-local window removed); (D14-2) the R1 wrong-DEFINITE
+  is now LANDED-CLOSED, not a follow-up: the target certainty cap
+  (the #202 pattern) deflates an exact selection to UNRESOLVED when
+  the producer-signature row match rested on a textual-on-decline
+  descriptor (both exact arms gated; flag-off goldens unchanged) —
+  the S1 empty-the-ladder remains the documented non-fix.
 - **Boundary (stays, per #197 scope question 3):**
   `ServiceLoaderSourceMasker` / `ServiceLoaderCallSiteSource` are
   position correlation (FLPATH-5142), untouched.
@@ -186,7 +195,10 @@ A PMD-forced extraction followed (REFACTOR_211_03,
   to R1's documented display-spelling class; TS7/TS8's lost-shape
   cells map to the bijection's fail-closed-to-textual (pinned); AN5
   was the values/matching side (slices 3-4). No wrong-canonical-value
-  answers remain in production paths; wrong-DEFINITE answers remain
-  constructible through R1's documented descriptor fallback on
-  correlation declines (§5-R1's wrong-row defect class — the recorded
-  follow-up candidate is the exact-selection certainty cap).
+  answers remain in production paths; the R1 wrong-DEFINITE class is
+  CLOSED by the owner round's certainty cap (D14-2: an exact
+  selection resting on a textual-on-correlation-decline descriptor
+  match is UNRESOLVED, both exact arms gated, flag-off goldens
+  unchanged) — on the correlation-decline paths javac cannot disprove
+  the remaining textual completions' VALUES (the R1 display-spelling
+  class), which stay documented residuals.
