@@ -1,8 +1,9 @@
 # PLAN-172 — Restore inherited @Observes roots (abstract bean-annotated base + concrete subclass bean)
 
-Status: REVIEWED (adversarial plan-review round 1 dispositioned; findings 1–9
-folded into §4, §5, §6 — circularity guard, @Vetoed and nested-base
-residuals, mutation m4/m6, K29–K32, coverage gate)
+Status: REVIEWED (adversarial plan-review rounds 1–2 dispositioned; r2 fixed
+the K20 middle-emits contradiction, the m4 partition, helper-access/PMD
+strategy, K33 static × inherited and K34 annotated-spelling cells, nested-
+import residual manifestation, base-side @Vetoed non-manifestation)
 Issue: #172 (decline-side residual from #159 item 1, filed from PR #169 / CodeRabbit round 1)
 Branch: `issue-172-inherited-observes` from `origin/main` @ dcb79f4e
 
@@ -87,6 +88,19 @@ The `@Scheduled` scan therefore cannot see `inheritedObserverBases` — the
 mechanism-awareness constraint is structural (the set never reaches
 `Gate.BEAN_OR_DECLARED_STATIC` with a non-empty channel), not a conditional.
 
+Helper access (plan-review round 2, finding 3): `cdiBeanDeclared` and
+`isArcBeanKindDeclaredType` are private in FrameworkEntrypointScanning —
+they are WIDENED to package-private static for the new class to call
+(behavior-identical visibility change, documented in the GREEN commit
+message). Duplication is rejected: CPD runs at `minimumTokens=100`
+(pom.xml) and RESOLUTION-159 receipt r2 already recorded a mis-targeted
+mutation caused by duplicated filter text. PMD shape: the
+CognitiveComplexity reportLevel is 20 (config/pmd-production.xml) — the
+qualification predicate and the extends-clause extraction are separate
+methods (the Quartz precedent, QuartzJobRegistrationScanning.java:116–159);
+GodClass uses default properties and the comparable 236/259-line Quartz
+classes pass.
+
 ## 4. Qualification matrix (derived, not enumerated)
 
 A base B is promoted iff ALL hold:
@@ -145,10 +159,13 @@ the union.
 - **K19**: abstract bean-annotated subclass (single level) ⇒ declined.
 - **K20**: multi-level chain (leaf concrete annotated extends middle
   abstract annotated extends top abstract annotated) where BOTH the middle
-  and the top carry `@Observes` methods ⇒ BOTH declined — pins the
-  non-circular evaluation of condition 4b (the middle must not become bean
-  evidence for the top through the channel being built) and the residual
-  (ArC registers both; we abstain).
+  and the top carry `@Observes` methods ⇒ the MIDDLE's method EMITS
+  (base-attributed — the leaf is its single-level concrete subclass bean,
+  exactly the sanctioned shape; ArC-faithful) and the TOP's method is
+  DECLINED (its only subclass is the abstract middle, no bean at single
+  level — residual 1). The dual-method fixture pins the non-circular
+  evaluation of condition 4b at the same time: the middle must not become
+  bean evidence for the top through the channel being built.
 - **K21**: cross-package single-type import, extends clause carrying a
   generic argument (`extends AbstractBase<String>`) ⇒ emits (mechanism:
   `typeNames` strips generics — now pinned at this seam).
@@ -180,6 +197,17 @@ the union.
   same-package base only.
 - **K32**: base simple name importable on demand from TWO packages, both
   selected ⇒ ambiguous ⇒ declined.
+- **K33**: STATIC `@Observes` method on the base + qualifying subclass ⇒
+  emits — the pairwise static × inherited cell. Contract: consistency with
+  the direct arm (Gate.BEAN ignores staticness today, so the direct arm
+  emits static `@Observes`; the inherited arm inherits that behavior
+  through the same gate). ArC's treatment of static observer methods on
+  the superclass walk is unverified first-hand — the pin documents the
+  adapter's consistency contract, not an ArC claim.
+- **K34**: type-annotated superclass spelling (`extends @Ann Base`, legal
+  per JLS 9.7.4) ⇒ declined — `typeNames` strips generics but not type
+  annotations, so the spelling resolves to nothing. False decline (safe
+  direction), identical to the Quartz arm-B behavior on the same shape.
 
 ### e2e (quarkus-event-bus group)
 Rename `inherited-observer-decline` → `inherited-observer-base` (sanctioned:
@@ -214,28 +242,39 @@ class header. `typeHeader` is structural source — the probes confirm.
   the scheduled scan too ⇒ red K17; (m2) drop the `cdiBeanDeclared(B)`
   requirement ⇒ red K27; (m3) drop the `memberTypeShadowsImport` guard ⇒
   red K25; (m4) drop condition 4 (the subclass linkage) entirely ⇒ red
-  K18 and K27 (every abstract annotated `@Observes` base promotes);
-  (m5) resolve the extends clause without import precedence (same-package
-  first) ⇒ red K24; (m6) evaluate condition 4b against the widened union
-  (circular channel) ⇒ red K20. Plus gate receipts:
+  K18, K19, K20's TOP assertion, K28, K29, K30, K32 (every abstract
+  annotated `@Observes` base with a resolvable name promotes; K27 stays
+  red-free — its un-annotated base is held by condition 2, which is m2's
+  kill); (m5) resolve the extends clause without import precedence
+  (same-package first) ⇒ red K24; (m6) evaluate condition 4b against the
+  widened union (circular channel: the middle becomes bean evidence for
+  the top) ⇒ red K20's TOP assertion. Plus gate receipts:
   `make adapter-test`, `make java-lint`, AND `make adapter-coverage`
   (merge-blocking required check; `InheritedObserverScanning` enters the
   measured denominator — floor 85.0, RESOLUTION-159 measured 86.76%).
 
 ## 6. Residuals (documented in RESOLUTION-172, not fixed)
 
-1. Multi-level chains (K20): ArC registers the top and middle bases'
-   observers for the leaf bean; we abstain. Follow-up candidate under
-   #84/#94.
+1. Multi-level chains (K20): ArC registers BOTH the middle and top bases'
+   observers for the leaf bean; #172 restores only the MIDDLE (its
+   subclass linkage is single-level and sanctioned) — the TOP (2+ levels
+   up, only an abstract subclass at single level) abstains. Follow-up
+   candidate under #84/#94.
 2. Superclass outside the selected file set (K28) and unresolvable/ambiguous
    extends references (K32): decline (incomplete-scan abstention,
    consistent with the existing seams — no diagnostic, matching the
    site-filter precedent).
-3. Same-compilation-unit second top-level superclass (K30) and
-   nested-type-qualified superclass references (K29, `extends Outer.Base`):
-   the two-arg `resolveReferenceType` has no same-CU or member-type arm ⇒
+3. Nested bases (K29): BOTH reachable spellings decline — the
+   nested-type-qualified `extends Outer.Base` (no member-type arm in the
+   two-arg `resolveReferenceType`) and a legal simple single-type import
+   `import demo.Outer.Base; extends Base` (`importedTypes` returns the
+   dotted `demo.Outer.Base`, which never equals the `$`-joined typeName,
+   and the samePackage arm compares file-level `simpleTypeName` only).
+   K29 pins the qualified spelling; the import manifestation is the same
+   under-match-only dialect mismatch (no false-positive direction). Same-
+   compilation-unit second top-level superclass (K30): no same-CU arm ⇒
    decline. AGENTS names the nested shape explicitly for the site-filter
-   seam; both are false declines (safe direction), follow-up candidates
+   seam; all are false declines (safe direction), follow-up candidates
    under #84/#94.
 4. Un-annotated base + annotated subclass (K27): #84/#94 family.
 5. Superinterfaces / interface default `@Observes` methods: declined by the
@@ -252,14 +291,23 @@ class header. `typeHeader` is structural source — the probes confirm.
    register (false POSSIBLE). Sibling manifestation of #159 item 2 (the
    `@Vetoed` unscoped `@ConsumeEvent` residual, e2e-pinned by
    `consume-event-vetoed-residual`); tracked there, not fixed here —
-   bounded to the same `cdiBean` widening decision.
+   bounded to the same `cdiBean` widening decision. NON-manifestation
+   (plan-review round 2, finding 8): `@Vetoed` on the BASE is not a
+   false-POSSIBLE — ArC registers the inherited observer for the subclass
+   bean regardless of the base's veto — so condition 2 must NOT be
+   "fixed" for it.
 
 ## 7. Coordination
 
 PR #198 (issue #191) adds cells to FrameworkEntrypointFactsTest — expect a
 test-file conflict at rebase; code files do not overlap. K-numbering for new
 cells starts at K17 to leave room for #198's additions; if #198 lands first,
-rebase renumbers.
+rebase renumbers. The branch is already rebased onto current origin/main
+(512a3c91, 7 commits past dcb79f4e): verified safe — the diff over
+FrameworkEntrypointScanning, the text layers, both Quartz classes,
+BoundedFrameworkModelEntrypointFacts, and FrameworkEntrypointFactsTest is
+empty (#200/#208 javac-authority slices touch other classes; #195 added
+`expectedDiagnostics` to E2eScenarioSidecar, harmless to the rename).
 
 ## 8. Confidence
 
