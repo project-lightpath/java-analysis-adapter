@@ -136,7 +136,8 @@ public final class AdvisoryTypeLookup {
    */
   private Optional<AdvisoryJavacIndex> advisoryIndex() {
     return AdvisoryJavacIndex.of(context)
-        .filter(index -> !index.buildFailed());
+        .filter(index -> !index.buildFailed())
+        .filter(index -> !index.releaseClamped());
   }
 
   /**

@@ -59,7 +59,8 @@ final class FrameworkMainMethodScanning {
         String ownerType = scanner.ownerTypeFor(file, method);
         JavacCorrelation correlation = JavacMemberCorrelation.of(scanner)
             .correlatedMethod(file, ownerType, method);
-        if (correlation.memberOptional().isPresent()) {
+        if (correlation.memberOptional().isPresent()
+            && indexCompilesAtEstateRelease(scanner)) {
           JavacSourceSymbolIndex.MemberInfo member =
               correlation.memberOptional().orElseThrow();
           if (member.publicMember() && member.staticMember()
@@ -480,8 +481,26 @@ final class FrameworkMainMethodScanning {
         .isEmpty()) {
       return false;
     }
-    return ownerResolvedInOwnFile(scanner, file, ownerType)
+    return indexCompilesAtEstateRelease(scanner)
+        && ownerResolvedInOwnFile(scanner, file, ownerType)
         && nameLevelMemberAbsent(scanner, ownerType);
+  }
+
+  /**
+   * Whether the index compiled at the estate's java release (no
+   * {@code release_clamped} degradation): a clamped compilation's
+   * member shapes are not provable at the estate's language level —
+   * newer-syntax units (compact source files at a runtime below 25)
+   * poison sibling name resolution — so the classic gate declines to
+   * the ladder. A degraded index degrades to today's behavior, never
+   * to fact loss (the #211 coverage-lane lesson: JDK 17 lane,
+   * release-25 estate).
+   */
+  private static boolean indexCompilesAtEstateRelease(
+      SourceMetadataScanner scanner) {
+    return JavacSourceSymbolIndex.of(scanner.context)
+        .map(index -> !index.releaseClamped())
+        .orElse(false);
   }
 
   /**
