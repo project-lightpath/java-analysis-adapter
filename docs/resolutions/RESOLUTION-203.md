@@ -16,8 +16,10 @@ fixes landed during this port instead.
 
 1. **`tools/license-inventory/`** — a Maven module (pattern:
    `tools/java-lint-maven-plugin/`): `SpdxExpressions` (known-id and
-   known-exception validation, paren-aware recursive-descent grammar with
-   single-operator chains and a nesting cap), `InventoryRenderer`
+   known-exception validation, paren-aware recursive-descent grammar
+   with an operator chain and a nesting cap — mixed AND/OR chains are
+   valid SPDX, see the thread-disposition round below), 
+   `InventoryRenderer`
    (fail-closed BOM/annotation loading, deterministic rendering, sha256
    content digest, annotation recovery before the raise),
    `LicenseInventoryGate` (CLI, exit codes 0/1/2), shaded into
@@ -44,9 +46,11 @@ fixes landed during this port instead.
 | 3 | Arbitrary numbers accepted as SPDX operands | WITH-slot rule against `KNOWN_SPDX_EXCEPTIONS`; `MIT OR 2` → "(name not SPDX-normalized)" |
 | 4 | Annotation recovery unreachable | `licensesWithAnnotationFallback` checks the annotation before propagating the raise, in both validate and render paths |
 
-Plus the PR #201 review-round hardening, also ported: single-operator
-chains (`A OR B AND C` rejected), typed deep-nesting failure (cap 64),
-empty annotation-key rejection, expression-shape annotation recovery.
+Plus the PR #201 review-round hardening, also ported: typed
+deep-nesting failure (cap 64), empty annotation-key rejection,
+expression-shape annotation recovery. (The round's single-operator-chain
+restriction was REVERSED in the thread-disposition round — see the
+CodeRabbit round 1 section.)
 
 ## Evidence
 
@@ -91,11 +95,12 @@ empty annotation-key rejection, expression-shape annotation recovery.
   CR1 single-operator restriction (red-first cell inverted, parser
   relaxed) was a false negative about spec-valid input; no committed
   inventory row carries an expression, so rendering was never affected.
-  The historical CR1 disposition text read: "RETAINED as an INTENTIONAL
+  The historical CR1 disposition text read: "retained as an INTENTIONAL
   divergence. The Python gate accepted unparenthesized mixed chains; the
   SPDX 2.3 ABNF (Annex D) permits one operator type per unparenthesized
-  compound" — the second sentence was factually false and is superseded
-  by this correction.
+  compound, and the strict reading is the under-claiming direction…" —
+  the ABNF sentence was factually false and is superseded by this
+  correction.
 
 ## Residuals
 

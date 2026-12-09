@@ -16,14 +16,12 @@ Behavior is ported 1:1 — `THIRD-PARTY-NOTICES.md` must stay byte-identical
 ## Design
 
 - Classes: `SpdxExpressions` (known ids/exceptions, tokenizer, recursive-
-  descent parser: unit + single-operator chain, nesting cap 64, marker
+  descent parser: unit + operator chain, nesting cap 64, marker
   selection), `InventoryRenderer` (BOM/annotation loading, rendering,
   validation, digest), `LicenseInventoryGate` (CLI).
-- Behavior is ported 1:1 with ONE deliberate divergence, documented in
-  RESOLUTION-203: unparenthesized mixed AND/OR chains ("A OR B AND C")
-  are rejected as "(not a valid SPDX expression)" (SPDX 2.3 Annex D /
-  ABNF: one operator type per unparenthesized compound) where the Python
-  gate accepted them — the stricter, under-claiming direction.
+- Behavior is ported 1:1 — no divergences (the CR1 round's temporary
+  single-operator-chain restriction was reversed in the
+  thread-disposition round; see RESOLUTION-203).
 - The #148/#162 finding fixes are part of the port (they were verified
   against the Python in PR #201, closed unmerged):
   - F2 paren-aware grammar (`MIT (OR Apache-2.0)` rejected)
@@ -44,9 +42,9 @@ Behavior is ported 1:1 — `THIRD-PARTY-NOTICES.md` must stay byte-identical
   (LicenseInventoryGeneratorTest) port to JUnit in the module, plus the
   wiring regressions (LicenseInventoryWiringTest) move there too — this
   gate's tests leave Python entirely.
-- `make validator-test` keeps the remaining Python gates
-  (coverage floor, trivyignore, surefire lane) — those are a separate
-  owner decision, explicitly out of scope here.
+- The other Python gates (coverage floor, trivyignore, surefire lane)
+  were removed natively on main by #190/#199 mid-port; this port
+  completes that direction (zero Python remains).
 
 ## Commits
 
@@ -66,12 +64,12 @@ Behavior is ported 1:1 — `THIRD-PARTY-NOTICES.md` must stay byte-identical
    trailing-JSON rejection, reduced-POM removal, supply-chain lane
    coverage for the module, `license-inventory-test` CI lane, per-command
    scope-flag and Dependabot-stanza wiring checks.
-5. `EVIDENCE_203`: gates + `docs/resolutions/RESOLUTION-203.md`
+6. `EVIDENCE_203`: gates + `docs/resolutions/RESOLUTION-203.md`
    (supersedes RESOLUTION-162, which never merged).
-6. Thread-disposition round (`PLAN-204-thread-disposition`, adversarial
-   plan review): mixed AND/OR chains restored as valid SPDX (the CR1
-   single-operator restriction was based on a false ABNF reading);
-   PLAN/RESOLUTION doc corrections.
+7. Thread-disposition round (`PLAN-204-thread-disposition`, adversarial
+   plan review + implementation review): mixed AND/OR chains restored as
+   valid SPDX (the CR1 single-operator restriction was based on a false
+   ABNF reading); PLAN/RESOLUTION doc corrections.
 
 ## Gates
 
