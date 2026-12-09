@@ -247,7 +247,12 @@ final class FrameworkInjectionScanning {
         return ParametersOutcome.textual(textual);
       }
       List<Parameter> result = new ArrayList<>();
-      JavacAbstentionEvidence abstention = JavacAbstentionEvidence.NONE;
+      // Issue #209 rider (RESOLUTION-197 finding 2): the aggregated
+      // identity carries EVERY declined parameter index — two declined
+      // parameters of one member are distinguishable
+      // (owner#name(arity)[0,1]); member-level sites keep the plain
+      // spelling (one site per member).
+      List<Integer> declinedIndexes = new ArrayList<>();
       for (int index = 0; index < textual.size(); index++) {
         Parameter parameter = textual.get(index);
         String raw = raws.get(index);
@@ -257,13 +262,20 @@ final class FrameworkInjectionScanning {
         // set would RELAX Spring matching.
         Optional<List<String>> families = JavacFrameworkQualifierFamilies
             .qualifiers(site.file(), raw, perParameter.orElseThrow().get(index), spring);
-        if (families.isEmpty() && !abstention.present()) {
-          abstention = qualifierAbstention(families,
-              JavacAbstentionEvidence.memberIdentity(
-                  site.owner(), site.memberName(), textual.size()));
+        if (families.isEmpty()) {
+          declinedIndexes.add(index);
         }
         result.add(new Parameter(
             parameter.type(), parameter.name(), families.orElse(List.of())));
+      }
+      JavacAbstentionEvidence abstention = JavacAbstentionEvidence.NONE;
+      if (!declinedIndexes.isEmpty()) {
+        String indexes = declinedIndexes.stream()
+            .map(String::valueOf)
+            .collect(java.util.stream.Collectors.joining(","));
+        abstention = qualifierAbstention(Optional.empty(),
+            JavacAbstentionEvidence.memberIdentity(
+                site.owner(), site.memberName(), textual.size()) + "[" + indexes + "]");
       }
       return new ParametersOutcome(List.copyOf(result), abstention);
     }
