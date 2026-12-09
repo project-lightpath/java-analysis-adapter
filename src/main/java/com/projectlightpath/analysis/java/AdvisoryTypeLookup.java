@@ -60,6 +60,20 @@ public final class AdvisoryTypeLookup {
   }
 
   /**
+   * The healthy advisory index for this context, or empty when the
+   * shared javac seam is opted out, the build failed, or the
+   * compilation was release-clamped (the scoped #25 contract — a
+   * failed build's empty maps are not answers, and a clamped
+   * compilation's name answers are not provable at the estate's
+   * language level).
+   */
+  private Optional<AdvisoryJavacIndex> advisoryIndex() {
+    return AdvisoryJavacIndex.of(context)
+        .filter(index -> !index.buildFailed())
+        .filter(index -> !index.releaseClamped());
+  }
+
+  /**
    * Resolves a named type wherever it is declared under ANY declared
    * root (included or excluded, any scope). Both nested spellings map
    * to the enclosing top-level declaration: binary
@@ -83,13 +97,14 @@ public final class AdvisoryTypeLookup {
     // Issue #211 (PLAN-211 §3.3 + §13, the CodeRabbit round): the
     // index answers the NAME questions when it is healthy, DERIVED
     // FROM THE HIT'S STRUCTURE — never from the query's spelling
-    // (the decision ladder lives in the javacFirstAnswer helper, the
+    // (the decision ladder lives in AdvisoryJavacNameAnswers, the
     // #94 extraction precedent). Empty means javac has no provable
     // opinion and the textual verdict stands.
+    AdvisoryJavacNameAnswers javac = new AdvisoryJavacNameAnswers(walk, context);
     Optional<AdvisoryJavacIndex> index = advisoryIndex();
     if (index.isPresent()) {
-      Optional<AdvisoryTypeAnswer> answered = javacFirstAnswer(
-          index.orElseThrow(), query, shape, sites);
+      Optional<AdvisoryTypeAnswer> answered = javac.answer(
+          index.orElseThrow(), query, shape.topLevel(), shape.nested(), sites);
       if (answered.isPresent()) {
         return answered;
       }
@@ -102,303 +117,10 @@ public final class AdvisoryTypeLookup {
             declaresNestedChain(file.source(), shape.topLevel(), shape.nested()));
     return Optional.of(new AdvisoryTypeAnswer(
         query, shape.topLevel(), shape.nested(), nestedUnverified,
-        orderedSites(sites)));
+        javac.orderedSites(sites)));
   }
 
-  /**
-   * The javac-first NAME answer for one query, derived from the index
-   * hit's structure (PLAN-211 §3.3 + §13). The whole-spelling verdict
-   * requires a MEMBER-nested hit whose binary-name chain equals the
-   * query's normalized segments (nesting ownership: a top-level type
-   * literally named {@code Outer$Inner} is not Outer's member); the
-   * whole-spelling lookup tries the raw AND the normalized spelling;
-   * the answer's sites come from the ENCLOSING top-level hits (walk
-   * sites when the textual key hit — byte-identity for agreement
-   * fixtures; every duplicate retained on the recovery), with the
-   * chain verdict computed independently. Empty means the textual
-   * verdict stands (a top-level miss, a join miss, or a walk-sites
-   * answer where the index has no top-level opinion).
-   */
-  private Optional<AdvisoryTypeAnswer> javacFirstAnswer(
-      AdvisoryJavacIndex index,
-      String query,
-      QueryShape shape,
-      List<AdvisoryDeclaredRootWalk.WalkedFile> sites) {
-    List<JavacSourceSymbolIndex.TypeInfo> enclosing =
-        topLevelHits(index, shape.topLevel());
-    if (enclosing.isEmpty()) {
-      return reDerivedAnswer(index, query, sites);
-    }
-    boolean chainConfirmed = shape.nested() == null
-        || !memberChainHits(index, shape, candidateSpellings(query))
-            .isEmpty();
-    if (!chainConfirmed && coverageDegraded(index)) {
-      // A coverage degradation (a capped or duplicate-poisoned group
-      // leaves members unrecorded) never REFUTES what the index could
-      // not see: the textual verdict stands (positive hits still
-      // confirm).
-      return Optional.empty();
-    }
-    List<AdvisoryDeclaredRootWalk.WalkedFile> siteFiles =
-        mergeSites(sites, joinedSites(enclosing));
-    if (siteFiles.isEmpty()) {
-      return Optional.empty();
-    }
-    return Optional.of(new AdvisoryTypeAnswer(
-        query, shape.topLevel(), shape.nested(), !chainConfirmed,
-        orderedSites(siteFiles)));
-  }
 
-  /**
-   * The re-derivation branch: the query's top-level spelling resolves
-   * no TOP-LEVEL index type — either the index genuinely misses the
-   * top level, or the spelling-derived shape went nowhere reachable
-   * (a dotted nested query whose progressive cut had no textual key
-   * to stop at — the A10 envelope). A MEMBER whole-spelling hit
-   * re-derives the decomposition from the hit's own binary name
-   * (top-level = the prefix before the first {@code $}, nested
-   * remainder {@code $}-normalized), so both query spellings produce
-   * the same answer; otherwise the textual verdict stands. The
-   * re-derivation answers only when the TEXTUAL key missed (a textual
-   * hit with an index top-level miss is the per-answer fallback, not
-   * a re-derivation).
-   */
-  private Optional<AdvisoryTypeAnswer> reDerivedAnswer(
-      AdvisoryJavacIndex index,
-      String query,
-      List<AdvisoryDeclaredRootWalk.WalkedFile> sites) {
-    if (!sites.isEmpty()) {
-      return Optional.empty();
-    }
-    // Exact-name-first on the index side (deriveQuery's precedence,
-    // mirrored): a TOP_LEVEL hit for the RAW query answers before any
-    // $-split interpretation applies — a secondary top-level type
-    // literally named Tool$Config is that type, not Tool's member.
-    List<JavacSourceSymbolIndex.TypeInfo> exact =
-        topLevelHits(index, query);
-    if (!exact.isEmpty()) {
-      List<AdvisoryDeclaredRootWalk.WalkedFile> exactSites =
-          joinedSites(exact);
-      if (!exactSites.isEmpty()) {
-        return Optional.of(new AdvisoryTypeAnswer(
-            query, query, null, false, orderedSites(exactSites)));
-      }
-      return Optional.empty();
-    }
-    List<JavacSourceSymbolIndex.TypeInfo> memberHit =
-        candidateSpellings(query).stream()
-            .map(index::resolve)
-            .flatMap(List::stream)
-            .filter(type -> "MEMBER".equals(type.nestingKind()))
-            .toList();
-    if (memberHit.isEmpty()) {
-      return Optional.empty();
-    }
-    JavacSourceSymbolIndex.TypeInfo hit = memberHit.get(0);
-    String owner = topLevelOwner(index, hit.binaryName());
-    if (owner == null) {
-      return Optional.empty();
-    }
-    List<AdvisoryDeclaredRootWalk.WalkedFile> ownerSites =
-        joinedSites(topLevelHits(index, owner));
-    if (ownerSites.isEmpty()) {
-      return Optional.empty();
-    }
-    return Optional.of(new AdvisoryTypeAnswer(
-        query, owner, hit.binaryName().substring(owner.length() + 1),
-        false, orderedSites(ownerSites)));
-  }
-
-  /**
-   * The candidate spellings one query resolves under: the raw
-   * spelling plus its BINARY-normalized form (the first {@code .} —
-   * the package/type boundary — kept, every later {@code .} a
-   * {@code $}), which is the index's binary key for every mixed
-   * separator sequence ({@code demo.A$B.C} and
-   * {@code demo.Secondary.Middle$Leaf} both normalize to their
-   * members' binary names).
-   */
-  private static List<String> candidateSpellings(String query) {
-    int firstDot = query.indexOf('.');
-    if (firstDot < 0) {
-      return List.of(query);
-    }
-    String normalized = query.substring(0, firstDot + 1)
-        + query.substring(firstDot + 1).replace('.', '$');
-    return normalized.equals(query)
-        ? List.of(query) : List.of(query, normalized);
-  }
-
-  /**
-   * The hit's top-level OWNER, derived from the index's own
-   * declaration hierarchy: the longest {@code $}-prefix of the
-   * member's binary name that resolves to a TOP-LEVEL index type —
-   * a {@code $}-named top-level ({@code A$B}) wins over the
-   * non-existent {@code demo.A}, and a nested type in the prefix
-   * chain ({@code demo.A$B} when the owner is {@code demo.A}) is
-   * MEMBER-kind and never matches.
-   */
-  private static String topLevelOwner(
-      AdvisoryJavacIndex index, String binaryName) {
-    for (int position = binaryName.length() - 1; position > 0; position--) {
-      if (binaryName.charAt(position) != '$') {
-        continue;
-      }
-      String prefix = binaryName.substring(0, position);
-      if (!topLevelHits(index, prefix).isEmpty()) {
-        return prefix;
-      }
-    }
-    return null;
-  }
-
-  /**
-   * Whether the index's coverage is degraded (a group cap, a
-   * duplicate-binary-name poisoning, or a failed group leaves
-   * declarations unrecorded): such an index's nested MISSes never
-   * override the textual verdict; its positive hits still confirm.
-   */
-  private static boolean coverageDegraded(AdvisoryJavacIndex index) {
-    return index.diagnostics().stream().anyMatch(row ->
-        "advisory_group_cap".equals(row.code())
-            || "duplicate_binary_name".equals(row.code())
-            || "advisory_group_failed".equals(row.code()));
-  }
-
-  /**
-   * The walked sites for the keyed declarations merged with the index's
-   * enclosing hits, deduplicated by walked-file identity — a nested
-   * query retains every distinct enclosing site, including envelope-
-   * hidden duplicates the walk's first-type key cannot see.
-   */
-  private static List<AdvisoryDeclaredRootWalk.WalkedFile> mergeSites(
-      List<AdvisoryDeclaredRootWalk.WalkedFile> sites,
-      List<AdvisoryDeclaredRootWalk.WalkedFile> indexed) {
-    java.util.LinkedHashSet<AdvisoryDeclaredRootWalk.WalkedFile> merged =
-        new java.util.LinkedHashSet<>(sites);
-    merged.addAll(indexed);
-    return List.copyOf(merged);
-  }
-
-  /**
-   * The index's TOP-LEVEL hits for one name spelling: the enclosing
-   * declarations for the sites — a MEMBER-nested hit (a nested type's
-   * canonical spelling is dotted, so a mis-cut query can resolve only
-   * the nested type) is not an enclosing declaration.
-   */
-  private static List<JavacSourceSymbolIndex.TypeInfo> topLevelHits(
-      AdvisoryJavacIndex index, String name) {
-    return index.resolve(name).stream()
-        .filter(type -> "TOP_LEVEL".equals(type.nestingKind()))
-        .toList();
-  }
-
-  /**
-   * The whole-spelling hits that prove the queried nested chain: hits
-   * whose INDEX-DECLARED nesting is MEMBER and whose CANONICAL
-   * declaration chain equals the requested segments — the top-level,
-   * then each {@code $}-separated nested segment as a direct member.
-   * The canonical comparison cannot collide with a literal {@code $}
-   * member name (`B$C` is not the chain [B, C] — its canonical name
-   * keeps the {@code $}), and it preserves the pre-flip textual
-   * verdict for the ambiguous binary spelling. Empty when the query
-   * claims no nested remainder — the caller treats that as the
-   * trivial confirm.
-   */
-  private static List<JavacSourceSymbolIndex.TypeInfo> memberChainHits(
-      AdvisoryJavacIndex index, QueryShape shape, List<String> spellings) {
-    if (shape.nested() == null) {
-      return List.of();
-    }
-    String expectedCanonical = shape.topLevel() + "." + String.join(
-        ".", shape.nested().split("\\$", -1));
-    return spellings.stream()
-        .map(index::resolve)
-        .flatMap(List::stream)
-        .filter(type -> "MEMBER".equals(type.nestingKind()))
-        .filter(type -> expectedCanonical.equals(type.canonicalName()))
-        .toList();
-  }
-
-  /**
-   * The healthy advisory index for this context, or empty when the
-   * shared javac seam is opted out or the build failed (the scoped
-   * #25 contract — a failed build's empty maps are not answers).
-   */
-  private Optional<AdvisoryJavacIndex> advisoryIndex() {
-    return AdvisoryJavacIndex.of(context)
-        .filter(index -> !index.buildFailed())
-        .filter(index -> !index.releaseClamped());
-  }
-
-  /**
-   * The walked files for the index's declarations, joined against
-   * THIS lookup's current walk (its real-path identity map — never
-   * the cached index's build-time walk, so a file deleted between
-   * two lookups on the same context is never a site): an index
-   * declaration with no walk site contributes no site — a javac name
-   * answer never fabricates a site.
-   */
-  private List<AdvisoryDeclaredRootWalk.WalkedFile> joinedSites(
-      List<JavacSourceSymbolIndex.TypeInfo> hits) {
-    // Key re-derived over THIS lookup's current walk (never the cached
-    // index's build-time site map, so a file deleted between two
-    // lookups on the same context is never a site): the
-    // absolute-normalized spelling the extracted TypeInfo.file
-    // carries (the walk's own real-path identity map is re-keyed —
-    // issue #109's real-path keys differ from the index's).
-    Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> byFile =
-        new LinkedHashMap<>();
-    for (AdvisoryDeclaredRootWalk.WalkedFile file
-        : walk.filesByIdentity().values()) {
-      byFile.putIfAbsent(
-          file.source().path().toAbsolutePath().normalize(), file);
-    }
-    List<AdvisoryDeclaredRootWalk.WalkedFile> joined = new ArrayList<>();
-    for (JavacSourceSymbolIndex.TypeInfo hit : hits) {
-      AdvisoryDeclaredRootWalk.WalkedFile site = byFile.get(hit.file());
-      if (site != null) {
-        joined.add(site);
-      }
-    }
-    return joined.stream().distinct().toList();
-  }
-
-  /**
-   * The declaration sites for one walked-file list, ordered by
-   * governing-root specificity, then display path in natural String
-   * order (Path.compareTo is segment-wise and can differ from
-   * display-path string order) — the plan-pinned order, shared by the
-   * walked and the index-joined paths.
-   */
-  private List<AdvisoryTypeAnswer.DeclarationSite> orderedSites(
-      List<AdvisoryDeclaredRootWalk.WalkedFile> files) {
-    List<AnalysisContext.SourceRoot> rootOrder =
-        context.declaredRootsBySpecificity();
-    Map<AnalysisContext.SourceRoot, Integer> rootIndex = new LinkedHashMap<>();
-    for (int index = 0; index < rootOrder.size(); index++) {
-      rootIndex.put(rootOrder.get(index), index);
-    }
-    record OrderedSite(
-        int rootOrderIndex, AdvisoryTypeAnswer.DeclarationSite site) {}
-    List<OrderedSite> sites = new ArrayList<>();
-    for (AdvisoryDeclaredRootWalk.WalkedFile file : files) {
-      AnalysisContext.SourceRoot root = file.governingRoot();
-      sites.add(new OrderedSite(
-          rootIndex.getOrDefault(root, Integer.MAX_VALUE),
-          new AdvisoryTypeAnswer.DeclarationSite(
-              file.source().displayPath(),
-              root.declaredPath(),
-              root.generated(),
-              root.scope().name().toLowerCase(Locale.ROOT)
-                  + "/" + (root.included() ? "included" : "excluded"),
-              file.admittedToDefaultFacts())));
-    }
-    sites.sort(java.util.Comparator
-        .comparingInt((OrderedSite ordered) -> ordered.rootOrderIndex())
-        .thenComparing(ordered -> ordered.site().displayPath()));
-    return sites.stream().map(OrderedSite::site).toList();
-  }
 
   /**
    * Whether one declaring file declares the nested chain as DIRECT
