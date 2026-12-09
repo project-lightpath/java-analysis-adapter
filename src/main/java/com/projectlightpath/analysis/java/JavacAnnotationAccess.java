@@ -126,7 +126,11 @@ final class JavacAnnotationAccess {
         correlated.abstentionOptional().orElse(JavacAbstentionEvidence.NONE);
     String parameters = method.parameters().trim();
     if (parameters.isEmpty()) {
-      return new JavacDescriptorOutcome(Optional.of("()"), abstention, null, false);
+      // A correlation-declined site: the "()" is rendered from the
+      // TEXTUAL signature (there are no index shapes to render from)
+      // — the field carries true (implementation review round 1,
+      // finding 2: the record's own contract).
+      return new JavacDescriptorOutcome(Optional.of("()"), abstention, null, true);
     }
     if (correlation.blocked(file, parameters)) {
       return new JavacDescriptorOutcome(

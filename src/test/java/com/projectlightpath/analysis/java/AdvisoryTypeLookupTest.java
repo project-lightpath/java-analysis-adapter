@@ -394,6 +394,54 @@ class AdvisoryTypeLookupTest {
   }
 
   /**
+   * PLAN-211 §16 cell 25, second half (F1 + R2-F4 — the
+   * re-derivation arm). The arm's home territory is a {@code $}-NAMED
+   * owner: deriveQuery splits "demo.A$B$C" at the FIRST {@code $}, so
+   * topLevel "demo.A" resolves no record and reDerivedAnswer runs. A
+   * duplicate {@code A$B} SURVIVES in a current file while the
+   * member-declaring file is deleted: without the T4 guard the cached
+   * member hit would re-derive the chain through the surviving
+   * owner's sites (confirming a chain the current walk does not
+   * declare, unverified=false); with it, ownership is unproven —
+   * empty, the textual verdict stands (abstention is the safe
+   * direction).
+   */
+  @Test
+  void staleMemberHitCannotReDeriveAChain() throws IOException {
+    Path root = temp.resolve("c25b");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    // A$B is SECONDARY in the surviving file; the walk keys First.
+    write(sourceRoot, "demo/First.java",
+        "package demo; public class First {} class A$B {}");
+    // The duplicate A$B that declares the member C — deleted below.
+    write(testRoot, "demo/Duplicate.java",
+        "package demo; class A$B { class C {} }");
+    AnalysisContext context = baseBuilder("c25b", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot,
+            AnalysisContext.Scope.TEST, true)
+        .build();
+    // Warm the cache: the re-derivation arm answers through the
+    // member hit (the current walk owns the declaring file).
+    AdvisoryTypeLookup before = AdvisoryTypeLookup.of(context);
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> warm =
+        before.resolve("demo.A$B$C");
+    assertTrue(warm.isPresent() && !warm.get().nestedTypeUnverified(),
+        "with the declaring file present the re-derivation arm "
+            + "confirms the chain: " + warm);
+
+    // Delete the member-declaring file; the duplicate owner SURVIVES.
+    // The cached member hit proves nothing about the current walk —
+    // the arm must not re-derive the chain from it.
+    Files.delete(testRoot.resolve("demo/Duplicate.java"));
+    AdvisoryTypeLookup after = AdvisoryTypeLookup.of(context);
+    assertTrue(after.resolve("demo.A$B$C").isEmpty(),
+        "a stale member hit whose file the current walk does not "
+            + "contain never re-derives a chain — the textual verdict "
+            + "stands: " + after.resolve("demo.A$B$C"));
+  }
+
+  /**
    * PLAN-211 §16 cell 26 (CodeRabbit B-69a): a coverage-degraded
    * index cannot REFUTE a chain, but it still owns the
    * enclosing-declaration sites it saw — the degraded branch retains
