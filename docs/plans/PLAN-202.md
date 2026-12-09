@@ -427,8 +427,10 @@ Fix design (CodeRabbit's suggestion, adopted): ordinary declines become
 STICKY FLAGS — the loop continues checking every name after an ordinary
 decline, a conflict on ANY name still returns the fail-closed conflict
 immediately, and the ordinary decline is returned only after every name
-was checked and none conflicted. The D4-only and flag-off fallbacks are
-preserved verbatim (a set with ordinary declines and no conflict still
+was checked and none conflicted. The ordinary-decline fallbacks are
+preserved verbatim (cell 10's D3 unresolved-type boundary, the D4
+render-unusable arm exercised by cell 11's masking decline, and the
+flag-off arms — a set with ordinary declines and no conflict still
 declines to the textual re-guess); the all-or-nothing set semantics are
 unchanged. RED cell 11 (`earlierOrdinaryDeclineMustNotMaskALaterNameConflict`)
 pins the masked shape end to end: fail-closed conditions, evidence,

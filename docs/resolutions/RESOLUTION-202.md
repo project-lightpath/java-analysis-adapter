@@ -85,9 +85,39 @@ rediscovery:
   precedence); the string stays accurate because the decline
   independently forces UNRESOLVED.
 
+## CodeRabbit PR-review round (RED_202_03 / GREEN_202_03)
+
+**CR-1 (MAJOR) — an earlier ordinary condition decline masked a later
+name's conflict.** Triage: valid (Engram-grounded; consolidated in
+PLAN-202 §12, commit c814971a). `conditionAnnotationsOutcome` returned
+`DECLINED` on the first ordinarily-declined name, so a D4
+render-unusable `@ConditionalOnBean(name = "a\"b")` (which sorts before
+`ConditionalOnProperty`) masked a nested occurrence-pair conflict —
+the textual re-guess restored the fabricated `inner` with no evidence
+and no cap. Fixed red-first (cell 11 reproduced the masked union
+verbatim): ordinary declines became sticky flags; a conflict on ANY
+name (including the presence-gate arm) returns the fail-closed conflict
+immediately; the ordinary decline returns only after every name was
+checked and none conflicted. The ordinary-decline fallbacks (D3
+boundary, D4 arm, flag-off) and the all-or-nothing set semantics are
+preserved; the production change is 14 lines confined to the loop
+controller.
+
+The CR follow-up review (plan §12 design + implementation, one round)
+verdict: **NO NEW ADDRESSABLE FINDINGS** — the sticky-decline design
+has no remaining masking or over-fire channel (every controller path
+walked; the presence-gate conflict dominates from any list position;
+the Quarkus arm shares the controller); the scope check was extended to
+the qualifier seam (occurrence-driven, no early-return masking there).
+Two INFO disclosures recorded: (i) a flag-on mixed set with a
+later-name D2 decline discards earlier mirror-answered evidence —
+identical to pre-CR-1 behavior, the whole set declines textually; (ii)
+a §12 wording nit (cell 10 is the D3 boundary, not D4-only) — fixed.
+
 ## Gates
 
-GREEN_202_02 receipts (final HEAD 31a6ef46): `make adapter-test`
+GREEN_202_02 receipts, superseded by GREEN_202_03 below (final HEAD
+0b9b1c7a): `make adapter-test`
 1206 + 1 + 203 executions, zero failures; `make java-lint` PASS
 (0 new findings outside the reviewed baseline, measured under the
 digest-verified Temurin 17.0.21.1 — the 5 PMD findings on the first
@@ -98,6 +128,12 @@ coverage-floor.json unchanged; no floor raise warranted). Changed-class
 line coverage 95.1% (owner direction: ≥90%). The frozen record
 `spike/results/javac-symbol-resolver-observation.json` is untouched;
 its guard `JavacResolverAccuracyTest` ran green inside adapter-test.
+
+GREEN_202_03 receipts (final HEAD 0b9b1c7a): `make adapter-test`
+1207 + 1 + 203 executions, zero failures (cell 11 added); `make
+java-lint` PASS (0 new findings); `make e2e-test` 85/85;
+`make adapter-coverage` business-logic line coverage 87.1770% against
+the 85.0 floor (config/coverage-floor.json unchanged).
 
 ## Deliberate decisions recorded
 
