@@ -246,28 +246,44 @@ cubic shape CodeRabbit flagged survives (1000 locals ≈ 10⁹
 declaration comparisons).
 
 Fix — compute the table ONCE PER FILE, memoized in
-`SourceMetadataScannerFileExtracts` (the `typeContaining` precedent):
+`SourceMetadataScannerFileExtracts` (the `typeContaining` precedent),
+covering BOTH `localTypeOrdinal` branches (plan review r6 finding 2:
+the enclosing-aware branch has the identical per-request O(N·D²)
+shape — N same-named locals inside one textual type of a NORMAL file
+cost the same cubic; closing both cells of the weakness in one
+change):
 
-- TextLayer15 gains `buildImplicitLocalOrdinals(SourceFile)`: one
-  pass over `typeDeclarations(file)` in declaration order; every
-  null-enclosing LOCAL type (implicit file, `isLocalType` true)
-  increments its per-name counter and records
-  `start → ordinal`. Complexity O(D²) ONCE per file (one
-  `enclosingType` scan per declaration), not per request.
+- TextLayer15 gains `buildLocalOrdinals(SourceFile)`: one pass over
+  `typeDeclarations(file)` in declaration order; for every LOCAL type
+  (`isLocalType` true — null-enclosing locals exist only in implicit
+  files, enclosing-aware locals in any file), the per-(scope, name)
+  counter increments and the map records `start → ordinal`, where the
+  SCOPE is `enclosingType(file, type).start()` (null-enclosing → the
+  implicit top scope, keyed apart from any declaration start). This
+  reproduces both branches' exact semantics (same name, isLocalType,
+  same enclosing scope, earlier declaration) in one O(D²) pass per
+  file — one `enclosingType` scan per declaration — not per request.
 - `FileExtracts` memoizes the map (synchronized lazy build, like
-  `typeContaining`); `localTypeOrdinal`'s null-enclosing branch
-  becomes a lookup (missing key → 1).
-- The enclosing-aware branch (locals inside a textual type) is
-  unchanged.
+  `typeContaining`); `localTypeOrdinal` becomes
+  `isLocalType(file, type) ? memo.getOrDefault(type.start(), 1) : 1`
+  for both branches (the guard and fallback preserve today's behavior
+  for non-local and member types).
 
-Scaling regression cell **j29o**: a compact file with 1000 methods,
-each containing a same-named local `L` with a classic main; the test
-carries `@Timeout(120)` and asserts all 1000 callees
-`Nested$1L#main` … `Nested$1000L#main` are present and distinct, with
-no flat `L#main`. Post-fix the scan is near-linear (seconds,
-comfortably inside the timeout); a regression back to the per-request
-pass is cubic (minutes) and fails the timeout. The timeout is the
-scaling check's oracle, not wall-clock precision.
+Scaling regression cell **j29o** — calibrated by an EMPIRICAL probe
+against the pre-fix head (the r6 review's demand; scratch probe, not
+committed): a compact file with N same-named locals, each in its own
+implicit-class method with a classic main, measured **4.7 s at
+N=500, 13.4 s at N=1000, 352 s at N=2000** (superlinear, ~26× for
+2× N — the reviewer's code-traced estimate of 5-60 s at N=1000 was
+correct; the original "minutes at N=1000" claim was wrong, so N=1000
+inside a 120 s timeout would guard nothing). The committed cell uses
+**N=2000 with `@Timeout(180)`**: the pre-fix implementation measured
+352 s (fails with ~2× margin) and the post-fix implementation must
+measure well under the timeout before the cell is committed (the
+post-fix number is recorded in the fold commit). The cell asserts all
+2000 callees `Nested$1L#main` … `Nested$2000L#main` are present and
+distinct, with no flat `L#main`. The timeout is the scaling oracle's
+discriminator, not wall-clock precision.
 
 ### 8.2 The residual conflates two lookups (RESOLUTION-191:150-157)
 
@@ -285,6 +301,14 @@ ONE residual that separates:
   simple-name class lookup: site-scope-unaware on BOTH arms, the
   pre-existing residual (a colliding simple name can resolve a
   sibling over an in-scope member when the other arm declines).
+  Fixing this needs scope-aware resolution on the ladders/index —
+  work outside #191's textual-extraction scope (the disposition
+  clause preserved from the original bullet, plan review r6
+  finding 4).
+
+The stale PLAN §3 j29k matrix row ("the resolved target names the
+in-scope member") is amended in the same commit (plan review r6
+finding 3 — the committed test asserts the opposite, correctly).
 
 ### 8.3 Gate receipts
 
@@ -292,6 +316,18 @@ CodeRabbit asked for confirmation of `make adapter-test` and
 `make java-lint` on the final revision: both passed on `d4a7e5d5`
 (receipts in REVIEW_191_05) and CI is green on that head; they are
 re-run on this fold's head and stated in the inline reply.
+
+### 8.4 Round-6 plan-review fold
+
+The adversarial plan review (session ses_da536f7d0ffeNceL6H4xNAUgLD,
+verdict PLAN-REWORK) folded: finding 1 (the "minutes at N=1000"
+estimate was wrong — the empirical probe measured 13.4 s pre-fix at
+N=1000, so the cell is calibrated to N=2000/@Timeout(180) with the
+measured 352 s pre-fix discriminator); finding 2 (the memo extends to
+the enclosing-aware branch — both `localTypeOrdinal` branches become
+lookups into one unified per-file table); finding 3 (the stale §3 j29k
+matrix row amended); finding 4 (the scope-aware-resolution
+disposition clause preserved on the source-name residual).
 
 ## 3. Test matrix (pyramid: business-level fact assertions)
 
@@ -312,7 +348,7 @@ runs under any lane JVM):
 | j29h | j29 shape where the REAL top-level `Helper` extends a type declaring a member `String` | the compact member's classic main is NOT shadow-declined by the sibling's supertype (manifestation 3; pre-fix false decline) |
 | j29i | Spring `@Bean` producer inside the compact member `Helper`, surfaced through an `@Autowired` injection binding (bean metadata OBSERVED) | the bean-candidate id is `Nested$Helper#produce(…)`, never `Nested#produce(…)` (§2.5 finding 1; non-vacuity guarded) |
 | j29j | NORMAL file (release 17): classic main inside a LOCAL class whose supertype declares a member `String` | the main DECLINES (the local class's inherited String is in scope, JLS 6.5/8.1; pre-fix wrongly emits through the unresolvable flat fold `Outer$L` — review r1 finding 2's delta cell) |
-| j29k | `Class.forName("Helper")` inside the compact implicit main + sibling real `Helper.java` | the resolved target names the in-scope member (`Nested$Helper`), not the sibling (manifestation 1) |
+| j29k | `Class.forName("Helper")` inside the compact implicit main + sibling real `Helper.java` | pre-25 runtime: the colliding literal stays UNPROVEN (duplicate_target); real-25 runtime: the proven target is the top-level `Helper` — CORRECT, the literal is a binary name (manifestation 1; wording amended r6) |
 
 java25 lane (`Java25EndToEndTest`, fixture `compact-member-classic`,
 pinned Temurin 25.0.5.1+2): `Nested.java` (member Helper classic main +
