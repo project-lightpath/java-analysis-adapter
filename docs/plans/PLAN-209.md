@@ -226,9 +226,18 @@ for unprovable conflicts. The `BeanCandidate` record is untouched.
   (`JavacQualifierDeclineAuthorityTest.facts`,
   `JavacValuesDeclineAuthorityTest.facts`) filter facts by
   `caller().contains(owner) || callee().contains(owner)` —
-  `demo.Consumer` also matches `demo.Consumer2`. Replace with exact
-  equality on caller or callee. (The values class's helper is the same
-  shape and gets the same fix; both are sanctioned here.)
+  `demo.Consumer` also matches `demo.Consumer2`. The fix is
+  owner-EXACT anchored matching against the real fact shapes (plan
+  review round 4, finding 1 — literal `equals` matches nothing: the
+  injection caller is `prefix + ":injection:" + owner + "#" + member`
+  and the callee is `owner + "#<init>"` / `owner + "#" + method`):
+  `callee().startsWith(owner + "#")` for the candidate side, and
+  `caller().contains(":" + owner + "#")` for the injection-owner side
+  — both anchored (the `#` terminator makes `demo.Consumer2#` fail
+  `demo.Consumer#`, the `:` anchor blocks prefix-collisions), fixing
+  the partial-name matching without breaking any of the 12 call sites.
+  (Both test classes' helpers get the same fix; both are sanctioned
+  here.)
 
 ### 3.5 Flag semantics
 
@@ -269,10 +278,13 @@ existing cells fail, and each is a deliberate mirror-answer delta:
 4. `JavacQualifierDeclineAuthorityTest` — the parameter-site identity
    pin (two assertions, `demo.EscapedParam#EscapedParam(1)`) moves to
    the indexed spelling `demo.EscapedParam#EscapedParam(1)[0]`; the
-   `facts()` helper containment fix may adjust matching in cells whose
-   owner strings were partial (RED enumerates; expected: none — all
-   call sites pass full type names).
-5. `JavacValuesDeclineAuthorityTest.facts()` — same matcher fix.
+   `facts()` helper anchored-match fix (§3.4) keeps every call site
+   matching (the owner segment is anchored by `:`/`#` in both arms;
+   RED confirms — expected: none break, the anchors match the real
+   `prefix:injection:owner#member(type)` caller and `owner#member`
+   callee shapes).
+5. `JavacValuesDeclineAuthorityTest.facts()` — same anchored-match
+   fix.
 
 Unchanged by construction: values cells 2 (flag-off), 7 (plain
 control), 10 (D3 boundary), 11 (the CR-1 mixed set — the §2 controller
@@ -424,7 +436,12 @@ sanctioned §4 edits:
    TODAY's behavior as the boundary the mirror-answer must not cross —
    it passes at RED by construction and guards the GREEN diff.
 4. `nestedConditionConflictAnswersFromTheMirror` — conditions
-   `["@ConditionalOnProperty(name=\"real\")"]`, no abstention.
+   `["@ConditionalOnProperty(name=\"real\")"]`, no abstention; the
+   cell also carries the flag-off golden arm (the textual union, both
+   condition strings) — pinning the mixed-shape flag-off path
+   non-vacuously (§11 risk (i) is closed by the round-3 fold — flag-off
+   reaches no conflict state — and this arm makes the closure
+   observable).
 5. `producerSiteMirrorAnswerMergesBothBlocks` — method-block conflict
    mirror-answered: merged `["conf","prod"]`, no abstention, the
    per-block merge semantics preserved.
@@ -525,8 +542,31 @@ the new cells; the GREEN-AT-RED boundary cells — §7 cell 3 and cell 10
 findings-2 precedent) → GREEN_209_01 (minimal fix) → REFACTOR_209_01 (if
 needed) → EVIDENCE_209_01 (four-gate receipts + changed-line coverage)
 → REVIEW_209_nn implementation review rounds to zero new addressable
-findings → PR → CodeRabbit follow-up rounds per the #200/#208
+findings → RESOLUTION-209.md (the review-disposition record, the AC
+box-4 obligation) → PR → CodeRabbit follow-up rounds per the #200/#208
 precedent.
+
+## 10d. Plan review round 4 (REVIEW_209_plan_04, findings folded)
+
+Three findings: (1) MAJOR — the rider's matcher fix was specified as
+literal `equals` against fact shapes that do not exist (the injection
+caller is `prefix:injection:owner#member(type)`, the callee
+`owner#<init>`/`owner#method`), which would have broken all 12 helper
+call sites including must-stay-green cell 11: §3.4 now specifies
+owner-exact ANCHORED matching (`callee().startsWith(owner + "#")`,
+`caller().contains(":" + owner + "#")`) and §4's expectations are
+corrected; (2) MINOR — §11(i)'s flag-off mixed-set RED obligation was
+unmet by the cell list: closed by the round-3 fold and made observable
+by cell 4's flag-off golden arm; (3) INFO — §10 now names the
+RESOLUTION-209 record step (AC box 4). Verified clean in the full
+pass: the outcome-variant surface is complete and minimal (every
+Spring-kind route question bottoms out in `arguments(...)`; the seam
+methods have no callers outside route/bean scanning); the RED commit
+compiles with zero production stubs (no cell references
+`Route.valuesAbstention`); the two-field outcome cannot conflate
+clean-F8-empty with conflict-unprovable; values cell 11 stays
+fail-closed under controller rule 2 (its nested conflict is provable
+post-#209 and the D4 ordinary decline triggers the dominance rule).
 
 ## 10a. Plan review round 1 (REVIEW_209_plan_01, findings folded)
 
@@ -598,9 +638,10 @@ pin-disposition justification covering the escape/whitespace families;
 mirror hole on the vacuous-`mirrorCovers` arms, cell 7b moved to the
 discriminating empty-array family with a feasible fixture, the route
 evidence merge policy and R1 manifestation enumeration made
-explicit). Residual risks: (i) the §2 controller's conflict-answered
-state must not leak the CR-1 dominance on flag-off mixed sets (RED
-must cover the flag-off arm of the mixed shape); (ii) the
+explicit). Residual risks: (i) CLOSED by the round-3 fold — flag-off
+reaches no conflict state (conflicts require `uniqueMirror`, both
+lookups flag-gated), and cell 4's flag-off golden arm makes the
+closure observable; (ii) the
 Route/request-record growth under PMD GodClass; (iii) the route
 method-level Spring mapping fixture (cell 8) needs the
 `routeAnnotations` discovery to tolerate the wrapper shape — if the
