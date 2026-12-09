@@ -2812,16 +2812,19 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * J29k (manifestation 1, collision surface): the flat-name collision
-   * cannot fabricate a PROVEN reflection target. With a sibling
+   * J29k (manifestation 1, collision surface): the colliding simple
+   * name cannot fabricate a WRONG proven target. With a sibling
    * top-level {@code Helper}, {@code Class.forName("Helper")} inside
-   * the compact main stays UNPROVEN — the clamped default-lane index
-   * reads the compact member as a top-level duplicate
-   * ({@code duplicate_target}), and no fact claims a DEFINITE owner
-   * for the colliding spelling. The in-scope lexical resolution fix
-   * itself is pinned by j29h (the chain resolves {@code Nested$Helper})
-   * and j29i (the producer identity); the index's simple-name lookup
-   * being site-scope-unaware is a documented residual (RESOLUTION-191).
+   * the compact main is UNPROVEN on the clamped default-lane index
+   * (the compact member reads as a top-level duplicate —
+   * {@code duplicate_target}) and PROVEN on a real-25 index — to the
+   * real top-level {@code Helper}, which is CORRECT: Class.forName
+   * takes a binary name, and "Helper" is that type's binary name (the
+   * compact member is {@code Nested$Helper}). The in-scope lexical
+   * resolution fix itself is pinned by j29h (the chain resolves
+   * {@code Nested$Helper}) and j29i (the producer identity); the
+   * ladders' simple-name lookup being site-scope-unaware is a
+   * documented residual (RESOLUTION-191).
    */
   @Test
   void j29kCollidingSimpleNameStaysUnproven() throws IOException {
@@ -2843,6 +2846,19 @@ final class FrameworkEntrypointFactsTest {
         .toList();
     assertFalse(reflections.isEmpty(),
         "the reflection site must be visible; facts: " + facts.providerFacts());
+    if (Runtime.version().feature() >= 25) {
+      // CodeRabbit PR #198: on a real-25 index the colliding literal
+      // RESOLVES — correctly. Class.forName takes a binary name, and
+      // the binary name "Helper" is the real top-level Helper (the
+      // compact member is Nested$Helper); the proven target is
+      // DEFINITE with the correct spelling.
+      assertTrue(reflections.stream()
+              .anyMatch(item -> item.certainty() == SemanticCallFacts.Certainty.DEFINITE
+                  && item.callee().equals("Helper")),
+          "the binary-name literal resolves to the real top-level"
+              + " Helper under a real-25 index; facts: " + reflections);
+      return;
+    }
     assertTrue(reflections.stream()
             .noneMatch(item -> item.certainty() == SemanticCallFacts.Certainty.DEFINITE),
         "a colliding simple name must not fabricate a proven target; facts: "

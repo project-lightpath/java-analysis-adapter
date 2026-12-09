@@ -104,6 +104,19 @@ PLAN-REWORK → all findings folded).
   constructor IS extracted through the implicit-class anchor when the
   member is named like the implicit class, and is correctly owned via
   the typeContaining site owner).
+- CodeRabbit PR #198 full review (three findings, all folded at
+  REVIEW_191_05): (1) the null-enclosing local-ordinal recount in
+  `localTypeOrdinal` was cubic on many same-named locals — replaced
+  with one declaration-order pass, behavior-identical; (2) j29k was
+  runtime-flaky — under a real-25 runtime the colliding literal
+  correctly resolves DEFINITE to the top-level `Helper` (a binary-name
+  literal), so the cell now branches on the runtime release and the
+  residual wording distinguishes binary-name correctness from the
+  site-scope-unaware SIMPLE-name resolution; (3) the
+  `SourceMetadataScannerFileExtracts` reuse guard validated raw source
+  only, but `typeContaining` is now implicit-class-mode-dependent —
+  the routing flag joined the reuse contract (same bytes route compact
+  at release 25 and normal below it).
 - j29k re-scoped in GREEN: the reflection-target surface stays
   UNPROVEN on the colliding simple name (clamped default-lane index
   reads the compact member as a top-level duplicate →
@@ -209,12 +222,17 @@ PLAN-REWORK → all findings folded).
   unresolvable (the finding-4 guard preserves pre-fix abstention;
   pinned non-vacuously — deletion fails
   `ScannerExtractionCacheTest.implicitFileLocalClassificationExcludesAnonymousBodies`).
-- The site-scope question is not index-only: the index's simple-name
-  class lookup AND the textual fallback ladder are both name-keyed
-  rather than site-scope-aware, so a colliding simple name can resolve
-  a sibling over an in-scope member on either arm when the other
+- The site-scope question is not a wrong-target risk for BINARY-name
+  literals: on a real-25 index `Class.forName("Helper")` with a
+  sibling top-level `Helper` resolves and PROVES the top-level target
+  — correct, because the literal is a binary name and "Helper" is
+  that type's binary name (the compact member is `Nested$Helper`;
+  j29k branches on the runtime release). What remains
+  site-scope-unaware is the ladders' SIMPLE-name resolution on both
+  arms (index and textual fallback): a colliding simple name can
+  resolve a sibling over an in-scope member when the other arm
   declines (pre-fix behavior, no regression; the clamped-lane
-  duplicate_target abstention keeps the collision unproven, j29k).
+  duplicate_target abstention keeps the collision unproven there).
 
 ## Control objectives
 

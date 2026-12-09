@@ -64,6 +64,7 @@ final class SourceMetadataScannerFileExtracts {
       int matchStart, int equalsOffset, int end, int line, String name, String declaration) {}
 
   private final String rawSource;
+  private final boolean implicitClass;
   private final String structuralSource;
   private final String literalMaskedSource;
   private final int[] bracePositions;
@@ -83,6 +84,7 @@ final class SourceMetadataScannerFileExtracts {
 
   private SourceMetadataScannerFileExtracts(SourceFile file) {
     this.rawSource = file.source();
+    this.implicitClass = file.implicitClass();
     this.structuralSource = file.structuralSource();
     this.literalMaskedSource = JavaSourceText.maskStringLiterals(structuralSource);
     List<Integer> positions = new ArrayList<>();
@@ -110,14 +112,20 @@ final class SourceMetadataScannerFileExtracts {
    * <p>A second scanner over the same roots (for example the adapter's own
    * scanner after {@code dynamicFeatures}) reads the same files again and would
    * otherwise rebuild every mask and index. Raw text equality is exact and
-   * subsumes every other component: the structural source is a deterministic
-   * function of it, and the remaining fields derive from the same bytes and
-   * path. Changed content therefore always misses; unchanged content reuses.
+   * subsumes the derived text components: the structural source is a
+   * deterministic function of it, and the remaining fields derive from the
+   * same bytes and path. Changed content therefore always misses; unchanged
+   * content reuses — EXCEPT the implicit-class routing flag (#191,
+   * CodeRabbit PR #198): the same bytes route compact at release 25 and
+   * normal below it, and {@code typeContaining} is mode-dependent, so the
+   * flag is part of the reuse contract.
    */
   static SourceMetadataScannerFileExtracts of(SourceFile file) {
     synchronized (CACHE) {
       SourceMetadataScannerFileExtracts cached = CACHE.get(file.path());
-      if (cached != null && cached.rawSource.equals(file.source())) {
+      if (cached != null
+          && cached.implicitClass == file.implicitClass()
+          && cached.rawSource.equals(file.source())) {
         return cached;
       }
       SourceMetadataScannerFileExtracts created = new SourceMetadataScannerFileExtracts(file);
