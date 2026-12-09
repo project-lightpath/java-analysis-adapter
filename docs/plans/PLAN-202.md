@@ -407,6 +407,38 @@ EVIDENCE_202_01 (four-gate receipts + changed-line coverage) →
 REVIEW_202_nn implementation review rounds to zero new addressable
 findings → PR → CodeRabbit follow-up rounds per the #200 precedent.
 
+## 12. CodeRabbit PR-review round (PR #208)
+
+**CR-1 (MAJOR, `JavacFrameworkAnnotationValues.java:205-206`) — VALID.**
+`conditionAnnotationsOutcome` returned `DECLINED` on the FIRST
+ordinarily-declined condition name, skipping conflict detection on the
+remaining names. Reachable masking shape (RED cell 11): an earlier-listed
+`@ConditionalOnBean(name = "a\"b")` whose decoded-quote value makes the
+mirror's render unusable (the D4 decline, the #48/#85-1 guard) sorts
+before `ConditionalOnProperty` in `CONDITION_ANNOTATION_NAMES`; the
+early ordinary-decline return then masked a nested
+`@ConditionalOnProperty` occurrence-pair conflict, the textual re-guess
+restored the fabricated `inner` (and the quote-bearing value), and no
+`condition_mirror_unattributed` evidence or certainty cap fired — the
+wrong-value channel this slice retires, reintroduced through the
+ordering interaction.
+
+Fix design (CodeRabbit's suggestion, adopted): ordinary declines become
+STICKY FLAGS — the loop continues checking every name after an ordinary
+decline, a conflict on ANY name still returns the fail-closed conflict
+immediately, and the ordinary decline is returned only after every name
+was checked and none conflicted. The D4-only and flag-off fallbacks are
+preserved verbatim (a set with ordinary declines and no conflict still
+declines to the textual re-guess); the all-or-nothing set semantics are
+unchanged. RED cell 11 (`earlierOrdinaryDeclineMustNotMaskALaterNameConflict`)
+pins the masked shape end to end: fail-closed conditions, evidence,
+UNRESOLVED cap, and the values-decline limitation.
+
+Scope check (the AGENTS weakness rule): the analogous early-return in
+`arguments()` is single-name (one annotation per question), so no
+masking channel exists there; `conditionName` is per-name by
+construction. The fix touches only the loop controller.
+
 ## 11. Confidence score
 
 **0.86** (raised from 0.82 by the plan-review round: the proxy-lane
