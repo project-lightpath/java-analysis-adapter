@@ -160,6 +160,18 @@ static boolean hasParameter(MethodInfo owner, String variable) {
     return typeContaining(file, declarationStart(file, owner.start()));
   }
 
+  /**
+   * Issue #191 (plan review r1 finding 1): the fact-identity owner of
+   * one declaration. For a member type of an implicit class this is
+   * the implicit-class-qualified binary name ({@code Nested$Helper},
+   * through the shared {@code ownerTypeFor} normalization); for every
+   * other file it is exactly {@code file.typeName()} — the
+   * file-primary type — so only implicit-class files change behavior.
+   */
+  String factOwner(SourceFile file, MethodInfo method) {
+    return file.implicitClass() ? ownerTypeFor(file, method) : file.typeName();
+  }
+
   boolean parameterMatchesType(
       SourceFile file, MethodInfo owner, String type, String variable, int offset) {
     if (JavacSourceSymbolIndex.enabled()) {

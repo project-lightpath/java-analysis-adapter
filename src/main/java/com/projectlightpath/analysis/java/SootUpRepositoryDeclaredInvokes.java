@@ -30,7 +30,7 @@ final class SootUpRepositoryDeclaredInvokes {
     Set<String> repositoryInterfaces = scanner
         .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
         .filter(candidate -> candidate.kind().equals("repository_interface"))
-        .map(candidate -> candidate.file().typeName())
+        .map(candidate -> candidate.ownerType())
         .collect(Collectors.toCollection(LinkedHashSet::new));
     if (repositoryInterfaces.isEmpty()) {
       return List.of();

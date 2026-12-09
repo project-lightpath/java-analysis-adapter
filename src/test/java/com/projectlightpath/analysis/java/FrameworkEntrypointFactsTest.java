@@ -9,7 +9,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -2423,6 +2427,606 @@ final class FrameworkEntrypointFactsTest {
             + " not top-level package types — the CLASSIC fact must emit,"
             + " not a launch-protocol mis-attribution; facts: "
             + facts.frameworkFacts());
+  }
+
+  /**
+   * J29 (issue #191, ic3 residual): a member type of an implicit class
+   * owns its classic-arm facts under the implicit-class-qualified binary
+   * name — {@code Nested$Helper}, never the flat {@code Helper} spelling
+   * that names a type which does not exist at that spelling. The index
+   * already pins the binary name (Java25ResolverAccuracyTest ic3); this
+   * cell pins the CLASSIC-ARM extraction side.
+   */
+  @Test
+  void j29CompactMemberTypeClassicMainUsesImplicitQualifiedOwner() throws IOException {
+    Path root = springRoot("jep512-member-owner/src/main/java");
+    write(root, "Nested.java", """
+        class Helper {
+          public static void main(String[] args) { }
+        }
+        void main() { }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$Helper#main").stream()
+            .filter(item -> item.modelRule().equals("jvm-main-entrypoint"))
+            .count(),
+        "the compact file's member-type classic main emits under the"
+            + " implicit-class-qualified binary name; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "Helper#main").isEmpty(),
+        "the flat member spelling must not name a fact owner; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J29b: nested-in-nested — a member type declared inside a member type
+   * of an implicit class chains BOTH qualifiers
+   * ({@code Nested$Helper$Inner}), the same fold a normal file applies
+   * to {@code Outer$Helper$Inner}.
+   */
+  @Test
+  void j29bNestedInNestedMemberChainsBothQualifiers() throws IOException {
+    Path root = springRoot("jep512-member-owner-nested/src/main/java");
+    write(root, "Nested.java", """
+        class Helper {
+          static class Inner {
+            public static void main(String[] args) { }
+          }
+        }
+        void main() { }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$Helper$Inner#main").size(),
+        "nested-in-nested chains the implicit and member qualifiers; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J29c: boundary — a member type named exactly like the implicit
+   * class. The shape is javac-LEGAL (it compiles to {@code Nested.class}
+   * + {@code Nested$Nested.class}, plan-review probe); the textual fold
+   * must neither crash nor collapse the chain: the owner is
+   * {@code Nested$Nested}, distinct from the implicit class
+   * {@code Nested} itself.
+   */
+  @Test
+  void j29cMemberNamedLikeImplicitClassDoesNotCollapse() throws IOException {
+    Path root = springRoot("jep512-member-owner-self-named/src/main/java");
+    write(root, "Nested.java", """
+        class Nested {
+          public static void main(String[] args) { }
+        }
+        void main() { }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$Nested#main").size(),
+        "the self-named member keeps its own qualified owner; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "Nested#main").stream()
+            .noneMatch(item -> item.modelRule().equals("jvm-main-entrypoint")),
+        "the member's main must not be attributed to the implicit class"
+            + " itself; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J29d: the collision cell — a real top-level {@code Helper} in a
+   * sibling file. Pre-fix, both classic mains rendered the flat
+   * {@code Helper#main}, making the compact member's fact
+   * indistinguishable from (and falsely matchable with) the real
+   * top-level type's fact — the wrong-owner attribution the issue names.
+   */
+  @Test
+  void j29dMemberOwnerDoesNotCollideWithRealTopLevelType() throws IOException {
+    Path root = springRoot("jep512-member-owner-collision/src/main/java");
+    write(root, "Nested.java", """
+        class Helper {
+          public static void main(String[] args) { }
+        }
+        void main() { }
+        """);
+    write(root, "Helper.java", """
+        public class Helper {
+          public static void main(String[] args) { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$Helper#main").size(),
+        "the compact member's fact keeps its qualified owner; facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "Helper#main").size(),
+        "the real top-level Helper's fact is untouched; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J29e: annotated members — the declarationStart/annotation-block
+   * normalization must survive the implicit-class chain
+   * ({@code Nested$Helper} for an annotated member main).
+   */
+  @Test
+  void j29eAnnotatedMemberMainKeepsQualifiedOwner() throws IOException {
+    Path root = springRoot("jep512-member-owner-annotated/src/main/java");
+    write(root, "Nested.java", """
+        class Helper {
+          @Deprecated
+          public static void main(String[] args) { }
+        }
+        void main() { }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$Helper#main").size(),
+        "an annotated member main keeps its qualified owner; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J29f: a LOCAL class directly inside a method of the implicit class
+   * has no textual enclosing type — it renders with the javac local
+   * binary discipline {@code Nested$1L} (the index's
+   * {@code Elements.getBinaryName} spelling), not the flat {@code L}.
+   */
+  @Test
+  void j29fLocalClassInImplicitMainUsesLocalBinaryDiscipline() throws IOException {
+    Path root = springRoot("jep512-member-owner-local/src/main/java");
+    write(root, "Nested.java", """
+        void main() {
+          class L {
+            public static void main(String[] args) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$1L#main").size(),
+        "a local class in an implicit-class method renders with the"
+            + " $-ordinal binary discipline; facts: " + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "L#main").isEmpty(),
+        "the flat local spelling must not name a fact owner; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J29f2: the per-name local counter — two same-named local classes
+   * in two methods of the implicit class render {@code Nested$1L} and
+   * {@code Nested$2L} (javac's binary discipline, probe-verified by
+   * the plan review).
+   */
+  @Test
+  void j29f2TwoSameNamedLocalsInImplicitMethodsCountPerName() throws IOException {
+    Path root = springRoot("jep512-member-owner-local-two/src/main/java");
+    write(root, "Nested.java", """
+        void first() {
+          class L {
+            public static void main(String[] args) { }
+          }
+        }
+        void second() {
+          class L {
+            public static void main(String[] args) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$1L#main").size(),
+        "the first same-named local renders $1; facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "Nested$2L#main").size(),
+        "the second same-named local renders $2; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J29f3: a local class inside a MEMBER type's method keeps the
+   * enclosing-aware ordinal under the new implicit root:
+   * {@code Nested$Helper$1L}.
+   */
+  @Test
+  void j29f3LocalClassInsideMemberMethodChainsOrdinal() throws IOException {
+    Path root = springRoot("jep512-member-owner-local-in-member/src/main/java");
+    write(root, "Nested.java", """
+        class Helper {
+          void go() {
+            class L {
+              public static void main(String[] args) { }
+            }
+          }
+        }
+        void main() { }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$Helper$1L#main").size(),
+        "a local class inside a member type's method chains the member"
+            + " qualifier and its own ordinal; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J29g: the choke point covers more than mains — a reflection
+   * {@code Class.forName} site inside a member type of an implicit
+   * class carries the qualified owner on the fact's caller identity.
+   */
+  @Test
+  void j29gReflectionSiteInsideMemberUsesQualifiedOwner() throws IOException {
+    Path root = springRoot("jep512-member-owner-reflection/src/main/java");
+    write(root, "Nested.java", """
+        class Helper {
+          void go() throws ClassNotFoundException {
+            Class.forName("Nested");
+          }
+        }
+        void main() { }
+        """);
+
+    SemanticCallFacts facts = analyzeWithDynamicFeatures(root, 25);
+    assertTrue(facts.providerFacts().stream()
+            .anyMatch(item -> item.caller().equals("Nested$Helper#go")
+                && item.relationshipType().equals("reflection")
+                && item.evidence().get(0).symbols().contains("Class.forName")),
+        "the reflection site inside the member type carries the"
+            + " qualified owner; facts: " + facts.providerFacts());
+    assertTrue(facts.providerFacts().stream()
+            .noneMatch(item -> item.caller().startsWith("Helper#")),
+        "the flat member spelling must not name a reflection caller; facts: "
+            + facts.providerFacts());
+  }
+
+  /**
+   * J29h: the shadow-scope chain joins the qualified spelling — a real
+   * top-level {@code Helper} whose supertype declares a member
+   * {@code String} must NOT shadow the COMPACT member Helper's classic
+   * main (the flat chain resolved the sibling's inherited String and
+   * false-declined the main, manifestation 3 of the weakness
+   * disposition).
+   */
+  @Test
+  void j29hSiblingSupertypeStringDoesNotShadowMemberMain() throws IOException {
+    Path root = springRoot("jep512-member-owner-shadow/src/main/java");
+    write(root, "Base.java", """
+        class Base {
+          class String { }
+        }
+        """);
+    write(root, "Helper.java", """
+        class Helper extends Base { }
+        """);
+    write(root, "Nested.java", """
+        class Helper {
+          public static void main(String[] args) { }
+        }
+        void main() { }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$Helper#main").size(),
+        "the sibling Helper's inherited String is not in scope at the"
+            + " compact member Helper's main — the chain must resolve"
+            + " Nested$Helper, not the flat sibling; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J29i (plan review r1 finding 1): a Spring {@code @Bean} producer
+   * inside a member type of an implicit class names its TRUE owner
+   * {@code Nested$Helper#produce(...)} in the bean-candidate identity —
+   * the candidate id derives from {@code file.typeName()}
+   * ({@code Nested}), a wrong-owner attribution of the issue's bug
+   * class. Surfaced through a sibling component's injection binding
+   * (the candidateId is the fact's reachability content; the compact
+   * file itself declines the component gate — its class annotation
+   * block is empty, the documented visibility gap).
+   */
+  @Test
+  void j29iBeanProducerInsideMemberNamesTrueOwner() throws IOException {
+    Path root = springRoot("jep512-member-owner-bean/src/main/java");
+    write(root, "Widget.java", """
+        public class Widget { }
+        """);
+    write(root, "Nested.java", """
+        import org.springframework.context.annotation.Bean;
+
+        class Helper {
+          @Bean
+          Widget produce() { return new Widget(); }
+        }
+
+        void main() { }
+        """);
+    write(root, "App.java", """
+        import org.springframework.beans.factory.annotation.Autowired;
+        import org.springframework.stereotype.Component;
+
+        @Component
+        public class App {
+          @Autowired
+          Widget widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        root, List.of(new AnalysisContext.FrameworkMetadata(
+            "spring-bean-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java")), 25);
+    List<String> producerIds = facts.frameworkFacts().stream()
+        .flatMap(item -> item.evidence().stream())
+        .map(evidence -> evidence.attributes().get("candidateId"))
+        .filter(id -> id != null && id.contains("produce"))
+        .toList();
+    assertFalse(producerIds.isEmpty(),
+        "the injection binding must surface the producer candidate"
+            + " (non-vacuity guard); facts: " + facts.frameworkFacts());
+    assertTrue(producerIds.stream()
+            .allMatch(id -> id.startsWith("Nested$Helper#produce")),
+        "the producer inside the member type names its true owner; ids: "
+            + producerIds);
+  }
+
+  /**
+   * J29j (plan review r1 finding 2 delta cell, NORMAL file): a classic
+   * main inside a LOCAL class whose supertype declares a member
+   * {@code String} — the local class's inherited members ARE in scope
+   * (JLS 6.5/8.1), so the main must DECLINE. Pre-fix, the flat fold
+   * {@code Outer$L} matched nothing in the declared-name set, the
+   * inherited String was never consulted, and the main wrongly
+   * EMITTED.
+   */
+  @Test
+  void j29jLocalClassInheritedStringShadowsNormalFile() throws IOException {
+    Path root = springRoot("jep512-local-chain-shadow/src/main/java");
+    write(root, "Base.java", """
+        class Base {
+          class String { }
+        }
+        """);
+    write(root, "Outer.java", """
+        class Outer {
+          void m() {
+            class L extends Base {
+              public static void main(String[] args) { }
+            }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .noneMatch(item -> item.modelRule().equals("jvm-main-entrypoint")),
+        "the local class's inherited String shadows java.lang.String at"
+            + " the main's parameter — the classic fact must decline;"
+            + " facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J29k (manifestation 1, collision surface): the colliding simple
+   * name cannot fabricate a WRONG proven target. With a sibling
+   * top-level {@code Helper}, {@code Class.forName("Helper")} inside
+   * the compact main is UNPROVEN on the clamped default-lane index
+   * (the compact member reads as a top-level duplicate —
+   * {@code duplicate_target}) and PROVEN on a real-25 index — to the
+   * real top-level {@code Helper}, which is CORRECT: Class.forName
+   * takes a binary name, and "Helper" is that type's binary name (the
+   * compact member is {@code Nested$Helper}). The in-scope lexical
+   * resolution fix itself is pinned by j29h (the chain resolves
+   * {@code Nested$Helper}) and j29i (the producer identity); the
+   * ladders' simple-name lookup being site-scope-unaware is a
+   * documented residual (RESOLUTION-191).
+   */
+  @Test
+  void j29kCollidingSimpleNameStaysUnproven() throws IOException {
+    Path root = springRoot("jep512-member-owner-resolution/src/main/java");
+    write(root, "Nested.java", """
+        class Helper { }
+        void main() throws ClassNotFoundException {
+          Class.forName("Helper");
+        }
+        """);
+    write(root, "Helper.java", """
+        public class Helper { }
+        """);
+
+    SemanticCallFacts facts = analyzeWithDynamicFeatures(root, 25);
+    List<SemanticCallFacts.Fact> reflections = facts.providerFacts().stream()
+        .filter(item -> item.relationshipType().equals("reflection")
+            && item.evidence().get(0).symbols().contains("Class.forName"))
+        .toList();
+    assertFalse(reflections.isEmpty(),
+        "the reflection site must be visible; facts: " + facts.providerFacts());
+    if (Runtime.version().feature() >= 25) {
+      // CodeRabbit PR #198: on a real-25 index the colliding literal
+      // RESOLVES — correctly. Class.forName takes a binary name, and
+      // the binary name "Helper" is the real top-level Helper (the
+      // compact member is Nested$Helper); the proven target is
+      // DEFINITE with the correct spelling.
+      assertTrue(reflections.stream()
+              .anyMatch(item -> item.certainty() == SemanticCallFacts.Certainty.DEFINITE
+                  && item.callee().equals("Helper")),
+          "the binary-name literal resolves to the real top-level"
+              + " Helper under a real-25 index; facts: " + reflections);
+      return;
+    }
+    assertTrue(reflections.stream()
+            .noneMatch(item -> item.certainty() == SemanticCallFacts.Certainty.DEFINITE),
+        "a colliding simple name must not fabricate a proven target; facts: "
+            + reflections);
+  }
+
+  /**
+   * J29l (implementation review r1 finding 3a): the positive control
+   * for NORMAL-file local-class classic mains — the ordinal join that
+   * j29j exercises as a decline must not suppress the emission when
+   * NO shadow exists: {@code Outer$1L#main} still emits.
+   */
+  @Test
+  void j29lNormalFileLocalClassClassicMainStillEmits() throws IOException {
+    Path root = springRoot("jep512-local-chain-positive/src/main/java");
+    write(root, "Outer.java", """
+        class Outer {
+          void m() {
+            class L {
+              public static void main(String[] args) { }
+            }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertEquals(1, entrypoints(facts, "Outer$1L#main").size(),
+        "a normal-file local-class classic main emits under its ordinal"
+            + " binary name; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * J29m (implementation review r1 finding 3c): the lambda × local
+   * pairwise cell — a local class inside a LAMBDA body of an
+   * implicit-class method renders with the same null-enclosing local
+   * discipline ({@code Nested$1L}, probe-verified javac binary).
+   */
+  @Test
+  void j29mLocalClassInsideLambdaBodyUsesLocalDiscipline() throws IOException {
+    Path root = springRoot("jep512-member-owner-local-lambda/src/main/java");
+    write(root, "Nested.java", """
+        void main() {
+          Runnable r = () -> {
+            class L {
+              public static void main(String[] args) { }
+            }
+          };
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    assertEquals(1, entrypoints(facts, "Nested$1L#main").size(),
+        "a local class inside a lambda body renders with the local"
+            + " binary discipline; facts: " + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "L#main").isEmpty(),
+        "the flat local spelling must not name a fact owner; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J29n (implementation review r2 finding 1): a method inside a
+   * member type of an implicit class in a GENERATED source root names
+   * its TRUE owner on the Quarkus generated-source fact — the seam is
+   * gated only on {@code file.generated()} (no component or class
+   * block gate), so the flat {@code Gen#go} spelling was a LIVE
+   * wrong-owner DEFINITE fact ({@code Gen} has no {@code go}).
+   */
+  @Test
+  void j29nGeneratedCompactMemberMethodNamesTrueOwner() throws IOException {
+    Path root = springRoot("jep512-member-owner-generated/src/main/java");
+    write(root, "App.java", """
+        public class App { }
+        """);
+    Path generatedRoot = root.getParent().resolve("generated-src/main/java");
+    write(generatedRoot, "Gen.java", """
+        class Helper {
+          void go() { }
+        }
+        void main() { }
+        """);
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(25)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .generatedSourceRoot("generated-src/main/java", generatedRoot,
+            AnalysisContext.Scope.PRODUCTION, true, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-generated-source-root", "generated_source_root",
+            AnalysisContext.MetadataStatus.OBSERVED, "generated-src/main/java"))
+        .build();
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("generated_implementation"))
+            .anyMatch(item -> item.callee().equals("Gen$Helper#go")),
+        "the generated member method names its true owner; facts: "
+            + facts.frameworkFacts());
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("generated_implementation"))
+            .noneMatch(item -> item.callee().equals("Gen#go")),
+        "the implicit class must not own the member's generated method"
+            + " (Gen has no go — a wrong-owner DEFINITE); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * J29o (CodeRabbit PR #198 round 2, PLAN-191 §8.1): the scaling
+   * regression check for the per-file local-ordinal table — a
+   * large-N CORRECTNESS cell with a hang guard, not a wall-clock
+   * discriminator. Three wall-clock oracle designs were tried and
+   * empirically rejected (receipts in PLAN-191 §8.1): absolute
+   * (N=2000/@Timeout(180): 3.5 s post-fix standalone, 262 s under
+   * the lane at machine load ~120), lane-conditioned, and an in-run
+   * ratio (N=300 vs N=1200) — all defeated by 15× minute-scale load
+   * variance on the dev workstation (the SAME N=2400 run measured
+   * 58.5 s and then 4.1 s minutes apart). The complexity fix itself
+   * is the per-file table; this cell pins that all 2000 ordinal
+   * spellings come out correct at a size where the per-request
+   * implementation took minutes, with the timeout as a hang guard
+   * only (worst observed lane elapsed: 262 s, comfortably inside).
+   */
+  @Test
+  @Timeout(600)
+  void j29oManySameNamedLocalsScaleLinearly() throws IOException {
+    Path root = springRoot("jep512-member-owner-scaling/src/main/java");
+    StringBuilder source = new StringBuilder();
+    for (int index = 1; index <= 2000; index++) {
+      source.append("void m").append(index).append("() {\n")
+          .append("  class L {\n")
+          .append("    public static void main(String[] args) { }\n")
+          .append("  }\n")
+          .append("}\n");
+    }
+    write(root, "Nested.java", source.toString());
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    Set<String> callees = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.modelRule().equals("jvm-main-entrypoint"))
+        .map(SemanticCallFacts.Fact::callee)
+        .collect(Collectors.toSet());
+    Set<String> expected = IntStream.rangeClosed(1, 2000)
+        .mapToObj(index -> "Nested$" + index + "L#main")
+        .collect(Collectors.toSet());
+    assertEquals(expected.size(), callees.size(),
+        "every local's classic main emits under its ordinal binary name");
+    assertTrue(callees.containsAll(expected),
+        "all 2000 ordinal spellings Nested$1L..Nested$2000L are present"
+            + " and distinct");
+    assertFalse(callees.contains("L#main"),
+        "the flat local spelling must not name a fact owner");
   }
 
   // ------------------------------------------------------------------
@@ -7683,6 +8287,140 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(facts, "demo.RecordScheduled#tick").size(),
         "records are Arc bean-candidate kinds through the scheduled gate; "
             + "facts: " + facts.frameworkFacts());
+  }
+
+
+  // ------------------------------------------------------------------
+  // C cells (issue #160: contract-level DEFINITE ceiling pins)
+  // ------------------------------------------------------------------
+
+  private static final List<AnalysisContext.FrameworkMetadata> ALL_SPRING_ENTRYPOINT_METADATA =
+      List.of(
+          metadata("spring-listener-annotations"),
+          metadata("spring-scheduling-annotations"),
+          metadata("spring-quartz-job-registrations"));
+
+  /**
+   * C1 (PIN, issue #160): the spring kitchen-sink context — listener,
+   * scheduling, AND quartz families all observed together, a context no
+   * earlier cell declares — still caps every framework_entrypoint fact
+   * at POSSIBLE. The ceiling is intrinsic to the certainty semantics
+   * (registration and activation are runtime container state, the E4
+   * gap in PLAN-160 §1), not an artifact of partial metadata: no
+   * source-annotation contract, however complete, promotes these
+   * families to DEFINITE. Resolves the #160 re-evaluation per family.
+   */
+  @Test
+  void c1AllSpringFamiliesObservedStillCapsAtPossible() throws IOException {
+    Path root = springRoot("c1-kitchen-sink/src/main/java");
+    write(root, "demo/OrderListener.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.kafka.annotation.KafkaListener;
+        @Component
+        public class OrderListener {
+          @KafkaListener(topics = "orders", groupId = "g")
+          public void onKafka(String message) { }
+        }
+        """);
+    write(root, "demo/BatchScheduler.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.scheduling.annotation.Scheduled;
+        @Component
+        public class BatchScheduler {
+          @Scheduled(fixedRate = 5000)
+          public void tick() { }
+        }
+        """);
+    writeQuartzPair(root, "return JobBuilder.newJob(MyJob.class).build();");
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, ALL_SPRING_ENTRYPOINT_METADATA);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.OrderListener#onKafka").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.BatchScheduler#tick").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.MyJob#execute").certainty());
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .noneMatch(item -> item.certainty() == SemanticCallFacts.Certainty.DEFINITE),
+        "the entrypoint ladder never reaches DEFINITE (#160); facts: "
+            + facts.frameworkFacts());
+    assertEquals("false", entrypoint(facts, "demo.OrderListener#onKafka")
+        .evidence().get(0).attributes().get("registrationMetadataObserved"));
+    assertEquals("spring-listener-annotations", entrypoint(facts, "demo.OrderListener#onKafka")
+        .evidence().get(0).attributes().get("annotationMetadata"));
+    assertEquals("true", quartzEntrypoints(facts).get(0)
+        .evidence().get(0).attributes().get("registrationMetadataObserved"));
+    assertTrue(entrypoint(facts, "demo.MyJob#execute").limitation()
+        .contains("runtime container state"),
+        "the quartz limitation names the runtime gap; facts: " + facts.frameworkFacts());
+  }
+
+  private static final List<AnalysisContext.FrameworkMetadata> ALL_QUARKUS_ENTRYPOINT_METADATA =
+      List.of(
+          metadata("quarkus-cdi-observer-annotations"),
+          metadata("quarkus-consume-event-annotations"),
+          metadata("quarkus-scheduler-annotations"));
+
+  /**
+   * C2 (PIN, issue #160): the quarkus kitchen-sink context — observer,
+   * consume-event, AND scheduler families all observed together
+   * ({@code quarkus-scheduler-annotations} is never combined in any
+   * earlier cell) — still caps every framework_entrypoint fact at
+   * POSSIBLE. The Quarkus build-time augmentation nuance (registration
+   * baked at build, activation still runtime) does not change the
+   * ceiling; see PLAN-160 §2.
+   */
+  @Test
+  void c2AllQuarkusFamiliesObservedStillCapsAtPossible() throws IOException {
+    Path root = quarkusRoot("c2-kitchen-sink/src/main/java");
+    write(root, "demo/DualScoped.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.vertx.ConsumeEvent;
+        @ApplicationScoped
+        public class DualScoped {
+          @ConsumeEvent("orders")
+          public void onConsume(String message) { }
+          public void onObserve(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/RecordScheduled.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.scheduler.Scheduled;
+        @ApplicationScoped
+        public record RecordScheduled(String name) {
+          @Scheduled(every = "5s")
+          public void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.QUARKUS, root, ALL_QUARKUS_ENTRYPOINT_METADATA);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.DualScoped#onConsume").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.DualScoped#onObserve").certainty());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.RecordScheduled#tick").certainty());
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .noneMatch(item -> item.certainty() == SemanticCallFacts.Certainty.DEFINITE),
+        "the entrypoint ladder never reaches DEFINITE (#160); facts: "
+            + facts.frameworkFacts());
+    assertEquals("false", entrypoint(facts, "demo.DualScoped#onConsume")
+        .evidence().get(0).attributes().get("registrationMetadataObserved"));
+    assertEquals("quarkus-consume-event-annotations",
+        entrypoint(facts, "demo.DualScoped#onConsume")
+            .evidence().get(0).attributes().get("annotationMetadata"));
+    assertTrue(entrypoint(facts, "demo.DualScoped#onConsume").limitation()
+        .contains("runtime container state"),
+        "the listener limitation names the runtime gap; facts: " + facts.frameworkFacts());
   }
 
   /** Writes the canonical arm-A job + registrar pair with a custom call. */

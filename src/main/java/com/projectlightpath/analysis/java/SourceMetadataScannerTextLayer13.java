@@ -100,7 +100,20 @@ static boolean isTypeMemberScope(SourceFile file, String source, int index) {
 static boolean isLocalType(SourceFile file, TypeInfo type) {
     TypeInfo enclosing = enclosingType(file, type);
     if (enclosing == null) {
-      return false;
+      // Issue #191: in an implicit-class file a type with NO textual
+      // enclosing type is a member of the implicit class at brace depth
+      // 0, or a LOCAL class inside one of its method/initializer
+      // bodies at depth > 0 (the javac $1L discipline). A type inside
+      // an ANONYMOUS body is excluded: it has no referable binary
+      // spelling of its own, and letting it flow into the local
+      // candidates would resolve the literal "unknown" (plan review r1
+      // finding 4) — it stays unresolvable-abstain, the pre-fix
+      // behavior.
+      return file.implicitClass()
+          && braceDepthAt(file, type.start()) > 0
+          && SourceMetadataScannerFileExtracts.of(file).anonymousTypes().stream()
+              .noneMatch(range -> range.start() <= type.start()
+                  && type.start() <= range.end());
     }
     String source = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     int opening = typeBodyOpening(source, enclosing.start());

@@ -66,6 +66,27 @@ static String computeTypeContaining(SourceFile file, int index) {
     if (!file.packageName().isBlank()) {
       result.append(file.packageName()).append('.');
     }
+    // Issue #191 (ic3 residual): in a compact source file the textual
+    // type declarations are MEMBERS of the implicitly declared class,
+    // which has no declaration of its own — the implicit class is the
+    // chain ROOT (exactly like a normal file's top-level type), so a
+    // member type renders Nested$Helper, nested-in-nested
+    // Nested$Helper$Inner, and a local class Nested$1L (the javac
+    // binary discipline the index already pins, ic3). Without this,
+    // the first textual type rendered FLAT (Helper), naming a type
+    // that does not exist at that spelling — the wrong-owner
+    // attribution risk of the primary bug class.
+    if (file.implicitClass()) {
+      result.append(file.simpleTypeName());
+      for (TypeInfo type : containing) {
+        result.append('$');
+        if (isLocalType(file, type)) {
+          result.append(localTypeOrdinal(file, type));
+        }
+        result.append(type.name());
+      }
+      return result.toString();
+    }
     result.append(containing.get(0).name());
     for (int position = 1; position < containing.size(); position++) {
       TypeInfo type = containing.get(position);
