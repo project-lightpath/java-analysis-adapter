@@ -210,3 +210,69 @@ A PMD-forced extraction followed (REFACTOR_211_03,
   bypassable through evidence silence — both exact arms gated,
   flag-off goldens unchanged); the display-spelling value class stays
   the documented residual.
+
+## Owner round 2: the sixteen unresolved CodeRabbit threads (§15 + §16)
+
+The 10 §15 threads (the 17:24Z and 18:23Z batches): triage completed
+by the predecessor session and verified by its adversarial round
+(REVIEW_211_plan_10) — **all ten ACCEPTED-AT-FILING and
+FIXED-AND-PINNED** within this slice (GREEN_211_03/04/05 under the
+D14 hardenings), each with its pinning cell and fix commit recorded
+in PLAN-211 §15's disposition table; the heavy-lift 7O5c is recorded
+honestly as FIXED-AS-DEFENSIVE. Inline replies carry the per-thread
+receipts.
+
+The 6 §16 threads (the 20:27Z batch): plan triage (5 review rounds,
+converged "proceed as-is"), red-first implementation
+(RED_211_06/GREEN_211_06), implementation review (2 rounds, round 2
+**no new addressable findings**):
+
+- **B-69j (MAJOR, T6)** — the D14-2 cap bypassed through evidence
+  SILENCE: the gate read the (silenceable) abstention; a buildFailed
+  index with members preserved strips the multi_type_file evidence
+  while the textual rendering persists, granting a javac-disprovable
+  DEFINITE (cell 27, red). Fixed with the CONSTRUCTION-SITE signal:
+  JavacDescriptorOutcome.textuallyRendered, set where the textual arm
+  rendered (member-absent, no-index, and render-abstain all
+  instances); silencing can never rewrite a record component. The
+  dead `of` factory deleted.
+- **B-69Q (MINOR, T4)** — stale member hits confirm chains the
+  current walk does not declare: BOTH arms (memberChainHits and the
+  re-derivation memberHit) now validate every confirming hit against
+  the current walk; the re-derivation arm returns empty on a stale
+  hit (ownership unproven). Cells 25 (main arm) + 25b (re-derivation
+  arm, the R2-F4 half added at implementation-review round 1 with
+  retroactively-proven discrimination) pin both.
+- **B-69a (MINOR, T5)** — the degraded branch discards the enclosing
+  sites the walk's first-type key cannot reach: the branch now
+  retains the merged enclosing sites with the chain flag computed
+  from the merged walked sites through resolve's own
+  declaresNestedChain (a textual chain confirmation still verifies —
+  the flag is never unconditional). Cell 26 pins (both-Seconds
+  secondary, no walk key); the non-constructible
+  duplicate-omission state stays a defensive branch (R2-F1, the
+  cell-7 precedent).
+- **B-68g/68v/69C (MINOR, docs)** — the three "follow-up candidate"
+  narratives marked SUPERSEDED in place; the degraded-index property
+  restated as the post-T5 three-condition boundary; the umbrella-AC
+  sentence names the ONE surviving value residual inline
+  (correlation-decline display-spelling — the cap changes certainty,
+  never the rendered value).
+- **B-69i note (implementation review round 1, finding 1)** — the
+  plan-mandated re-derivation half of cell 25 was initially dropped
+  without disclosure; added with a $-named-owner fixture whose
+  retroactive discrimination at the pre-guard tree is recorded in
+  REVIEW_211_06.
+
+Cell 28 (R3-F1) lands as a green-at-HEAD boundary pin, disclosed at
+RED per the plan's pre-authorized fallback: the member-present /
+render-abstain state is unreachable through the error-member
+construction (the member LOOKUP guards decline WITH evidence), so the
+state stays covered defensively by the one construction-site signal.
+
+Final gates at HEAD bae2d4e8 (clean build): adapter-test zero
+failures, java-lint PASS (0 new findings), adapter-coverage floor
+met, e2e-test 86/86. (The first post-GREEN gate run's two e2e
+failures were the stale target/test-classes quarkus-event-bus
+orphan from the #214 rebase — disposed as build-fixture staleness,
+not a code defect.)
