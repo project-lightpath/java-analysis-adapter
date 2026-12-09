@@ -92,10 +92,12 @@ abstract class BoundedFrameworkModelTypeMatching extends BoundedFrameworkModelMe
     Optional<String> requested = requestedIdentity(
         requestedType, injectionFile, scanner, requestedShape);
     if (requested.isEmpty()) {
-      // Issue #61: the index contract disjunct is evaluated BEFORE this
-      // early return can preempt it — the shape arm fires precisely in
-      // this textual-vacuum case. CodeRabbit 4724438561: the vacuum path
-      // must also run the ASSOCIATED-ROW contract arm the textual path
+      // The textual-vacuum path (the requested shape is absent or the
+      // request is generic with an unresolvable canonical — under
+      // PLAN-210 §3.2 a present non-generic shape always fills the
+      // request, so the shape-based sourceContract arm below is
+      // unreachable from here). CodeRabbit 4724438561: the vacuum path
+      // still runs the ASSOCIATED-ROW contract arm the textual path
       // runs (a scanned producer whose binding row declares the
       // requested contract stays in the match set, so a competitor is
       // never hidden and an unopposed DEFINITE is never emitted).
@@ -126,9 +128,17 @@ abstract class BoundedFrameworkModelTypeMatching extends BoundedFrameworkModelMe
     // override the textual contract ladder. The metadata-contract arm
     // below is independent (row spellings resolve on their own ladder)
     // and unchanged.
+    // An implicitly-omitted supertype (Object, Annotation) also skips
+    // the shape comparison: the omission is unconditional, so a
+    // candidate mixing an omitted and a published supertype publishes
+    // an INCOMPLETE list, and a veto there would selectively hide the
+    // candidates whose true supertype is the omitted one (CR-2
+    // follow-up round, finding 2; cell 14).
     boolean sourceContract;
     Optional<List<String>> contractShapes =
         hasGenericArguments(requestedType) || requestedShape.isEmpty()
+            || JavacSourceSymbolIndex.isImplicitSupertype(
+                requestedShape.orElseThrow())
             ? Optional.empty()
             : JavacInjectionTypeShapes.of(scanner).contractShapes(candidate)
                 .filter(shapes -> !shapes.isEmpty());
@@ -144,9 +154,11 @@ abstract class BoundedFrameworkModelTypeMatching extends BoundedFrameworkModelMe
         .flatMap(row -> row.contracts().stream())
         .anyMatch(contract -> contractMatchesType(
             requestedType, requested, contract, candidate.file(), scanner));
-    // The textual arms run first; the associated-row arm runs when the
-    // shape is the SOLE authority for the requested identity (§3.3) —
-    // a competitor is never hidden behind the flip; the forCertainty
+    // The source-contract identity arm runs first (shape-based when
+    // both sides are proven, textual otherwise), then the independent
+    // metadata-contract arm; the associated-row arm runs when the shape
+    // is the SOLE authority for the requested identity (§3.3) — a
+    // competitor is never hidden behind the flip; the forCertainty
     // split above governs it identically.
     boolean soleAuthority = shapeSoleAuthority(
         requestedType, injectionFile, scanner, requestedShape);

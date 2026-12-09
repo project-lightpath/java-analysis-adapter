@@ -125,13 +125,54 @@ true FQN contract — analyzed as evidence-backed (the row resolves
 independently of the disproven spelling), recorded to avoid
 rediscovery.
 
+## CodeRabbit PR-review round, CR-2 (RED_210_04 / GREEN_210_04 / RED_210_05 / GREEN_210_05)
+
+**CR-2 (MAJOR) — the candidate's SOURCE contracts stayed textual while
+the requested identity became shape-primary.** Triage: valid
+(JLS-verified with a javap probe before the cell: `implements Inner`
+under `import static alt.Base.Inner` binds to `alt.Base$Inner` while
+the textual scanner records the same-package `demo.Inner`; a
+type-parameter request `T extends demo.Inner` shadowing
+`import other.T` erases to the shape `demo.Inner`). The source-contract
+arm accepted the incompatible candidate through the mis-resolved
+contract and `exactCandidateSelection` granted DEFINITE (cell 13
+observed `callee=demo.WrongBean certainty=DEFINITE`); neither §3.4/§3.4a
+cap applied (non-generic request, no binding rows). Fixed red-first:
+when BOTH sides are javac-proven (a non-empty candidate supertype shape
+list and a present requested shape, non-generic request), the SHAPES
+decide the source-contract identity; the textual ladder answers
+otherwise. Two guards the development regressions forced, each pinned:
+an ABSENT requested shape keeps the CodeRabbit 4724438566 decline
+(`absentShapeDoesNotAdmitAnUnverifiedIdentity` — the unverified textual
+identity must not match the shapes); an EMPTY supertype list is a
+DECLINE, not a proof of nothing (error-tolerant indexing publishes the
+empty list for unresolvable chains, and a healthy no-interface
+candidate publishes it legitimately —
+`errorSupertypeKeepsTextualLadder` and the JavaAnalysisAdapterTest
+interface fixtures caught the first draft). Issue #61's `indexContract`
+disjunct is REMOVED as exactly subsumed.
+
+**CR-2 follow-up round verdict: findings addressed.** Finding 1 (MINOR,
+stale vacuum-path/arms-order comments) — rewritten. Finding 2 (MINOR —
+the unconditional `IMPLICIT_SUPERTYPES` omission inverts from
+conservative to selective hiding under the veto: a candidate mixing an
+omitted and a published supertype publishes an incomplete list, so its
+true textual match for the omitted name is suppressed while the
+empty-list candidate keeps its own) — fixed red-first (cell 14 observed
+`callee=demo.Y certainty=DEFINITE` with B hidden) by skipping the shape
+comparison for the implicitly-omitted names
+(`JavacSourceSymbolIndex.isImplicitSupertype`), and the `supertypes()`
+javadoc amended to state the veto interaction. Two INFO disclosures
+recorded: (iii) the new eager `contractShapes` seam visit at every
+shape-present non-generic site — map/stream work over the memoized
+index, the PLAN-210 §3.1 accepted-cost class; (iv) this round's
+dispositions folded here per document hygiene.
+
 ## Gates
 
-GREEN_210_03 receipts (final HEAD): `make adapter-test` 1219 + 1 + 213
-executions, zero failures; `make java-lint` PASS (0 new findings; the
-CyclomaticComplexity finding on the first CR-1 draft was fixed
-in-place by the documented `genericArgumentsCompatible` extraction);
-`make adapter-coverage` floor met; `make e2e-test` 86/86.
+GREEN_210_05 receipts (final HEAD): `make adapter-test` 1221 + 1 + 213
+executions, zero failures; `make java-lint` PASS (0 new findings); `make
+adapter-coverage` floor met; `make e2e-test` 86/86.
 
 ## Deliberate decisions recorded
 
