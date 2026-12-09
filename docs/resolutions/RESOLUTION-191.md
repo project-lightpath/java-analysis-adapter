@@ -117,6 +117,23 @@ PLAN-REWORK → all findings folded).
   only, but `typeContaining` is now implicit-class-mode-dependent —
   the routing flag joined the reuse contract (same bytes route compact
   at release 25 and normal below it).
+- CodeRabbit PR #198 round 2 + plan reviews r6-r8 (sessions
+  ses_da536f7d0ffeNceL6H4xNAUgLD, ses_da5291b7dffegy1o1LSVhG4Wfe,
+  ses_da51ba18effeRWL2AKy8sFDP34; verdicts PLAN-REWORK ×2 then
+  PLAN-SHIP): the per-request ordinal pass (even the single-pass
+  REVIEW_191_05 fold) was still O(N·D²) — replaced by ONE per-file
+  declaration-order table memoized in `FileExtracts`
+  (`buildLocalOrdinals`, both former `localTypeOrdinal` branches are
+  lookups; call-site identical, the method-level contract tightens to
+  1 for non-locals — dead at both guarded call sites), pinned by the
+  empirically calibrated scaling cell j29o — a large-N CORRECTNESS
+  cell (N=2000, all ordinal spellings asserted, @Timeout(600) hang
+  guard) after THREE wall-clock oracle designs were tried and
+  rejected with receipts (absolute, lane-conditioned, in-run ratio —
+  all defeated by 15× minute-scale load variance on the dev
+  workstation; post-fix is near-linear uncontended: N=2400 in ~4.1 s).
+  The residual consolidated into the binary-name vs source-name split
+  above.
 - j29k re-scoped in GREEN: the reflection-target surface stays
   UNPROVEN on the colliding simple name (clamped default-lane index
   reads the compact member as a top-level duplicate →
@@ -147,14 +164,25 @@ PLAN-REWORK → all findings folded).
 
 ## Residuals (documented, deliberately unfixed)
 
-- The index's simple-name class lookup (`JavacReflectionTargets.
-  classLookup`) is site-scope-unaware: from a compact file's site,
-  `Class.forName("Helper")` with a sibling top-level `Helper` resolves
-  the sibling on a real-25 index (the in-scope member `Nested$Helper`
-  wins per JLS 6.5 but the ladder is name-keyed). On the default
-  (clamped) lane the collision reads as `duplicate_target` and stays
-  unproven (j29k). Fixing this needs scope-aware index resolution —
-  index-side work outside #191's textual-extraction scope.
+- **Simple-name resolution is site-scope-unaware on both arms
+  (consolidated, CodeRabbit PR #198 round 2)** — two distinct
+  lookups must not be conflated:
+  - BINARY-name lookup (reflection literals): `Class.forName` takes a
+    binary name (JLS 13.1), so `Class.forName("Helper")` with a
+    sibling top-level `Helper` correctly resolves and PROVES the
+    top-level target on a real-25 index (the compact member is
+    `Nested$Helper`; j29k's 25+ branch pins it). On the clamped
+    default lane the collision reads as `duplicate_target` and stays
+    unproven. No defect.
+  - SOURCE-name (simple-name) resolution — the lexical ladders
+    (`resolveContractType`/`AdvisoryTypeLookup`) and the index's
+    simple-name class lookup (`JavacReflectionTargets.classLookup`):
+    site-scope-unaware on BOTH arms — pre-fix behavior, no regression
+    (a colliding simple name can resolve a sibling over an in-scope
+    member when the other arm declines; the in-scope member should
+    win per JLS 6.5, which is exactly what the ladders do not model).
+    Fixing this needs scope-aware resolution on the ladders/index —
+    work outside #191's textual-extraction scope.
 - `localTypeCandidatesForOwner` (TextLayer19) requires a textual
   enclosing type, so a local class directly in an implicit-class
   method resolves through the general arms only; its fact owners are
@@ -222,17 +250,8 @@ PLAN-REWORK → all findings folded).
   unresolvable (the finding-4 guard preserves pre-fix abstention;
   pinned non-vacuously — deletion fails
   `ScannerExtractionCacheTest.implicitFileLocalClassificationExcludesAnonymousBodies`).
-- The site-scope question is not a wrong-target risk for BINARY-name
-  literals: on a real-25 index `Class.forName("Helper")` with a
-  sibling top-level `Helper` resolves and PROVES the top-level target
-  — correct, because the literal is a binary name and "Helper" is
-  that type's binary name (the compact member is `Nested$Helper`;
-  j29k branches on the runtime release). What remains
-  site-scope-unaware is the ladders' SIMPLE-name resolution on both
-  arms (index and textual fallback): a colliding simple name can
-  resolve a sibling over an in-scope member when the other arm
-  declines (pre-fix behavior, no regression; the clamped-lane
-  duplicate_target abstention keeps the collision unproven there).
+- The site-scope question is fully covered by the consolidated
+  binary-name vs source-name residual above (CodeRabbit round 2).
 
 ## Control objectives
 

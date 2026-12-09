@@ -278,23 +278,34 @@ change):
   the method-level contract tightens to 1 for non-locals, stated here
   rather than claimed away.
 
-Scaling regression cell **j29o** — calibrated by an EMPIRICAL probe
-against the pre-fix head (the r6 review's demand; scratch probe, not
-committed): a compact file with N same-named locals, each in its own
-implicit-class method with a classic main, measured **4.7 s at
-N=500, 13.4 s at N=1000, 352 s at N=2000** (superlinear, ~26× for
-2× N — the reviewer's code-traced estimate of 5-60 s at N=1000 was
-correct; the original "minutes at N=1000" claim was wrong, so N=1000
-inside a 120 s timeout would guard nothing). The committed cell uses
-**N=2000 with `@Timeout(180)`**: the pre-fix implementation measured
-352 s (fails with ~2× margin) and the post-fix implementation is
-measured UNDER THE `adapter-test` LANE CONDITIONS (parallel surefire
-slots, not a bare serial run — plan review r7 finding 2) with a
-numeric headroom target of **≤ 60 s lane-measured (3× headroom)**,
-recorded in the fold commit before the cell ships. The cell asserts
-all 2000 callees `Nested$1L#main` … `Nested$2000L#main` are present
-and distinct, with no flat `L#main`. The timeout is the scaling
-oracle's discriminator, not wall-clock precision.
+Scaling regression cell **j29o** — a large-N CORRECTNESS cell with a
+hang guard, after THREE wall-clock oracle designs were tried and
+empirically rejected (all receipts from this fold's runs):
+
+1. **Absolute** (N=2000, `@Timeout(180)`): post-fix measured 3.5 s
+   standalone but 262 s under the parallel lane at machine load ~120
+   (an unrelated build) — timed out; the 352 s pre-fix discriminator
+   was itself measured under load, so a calm fast runner compresses
+   it toward the timeout. Machine-relative in both directions.
+2. **Lane-conditioned** (the r7 design): the lane measurement IS the
+   noisy one above; no stable lane number exists on a shared
+   workstation.
+3. **In-run ratio** (N=300 baseline vs N=1200, 20× threshold):
+   defeated by 15× minute-scale load variance — the SAME N=2400 run
+   measured 58.5 s and 4.1 s minutes apart; consecutive in-test
+   measurements at different sizes land in different load regimes
+   (observed: N=300 at 664 ms, N=1200 at 26.2 s, both post-fix).
+
+Post-fix scaling is near-linear when uncontended (N=2400 in ~4.1 s,
+flag-off serial probe; N=300 in ~0.3 s). The committed cell therefore
+pins CORRECTNESS at N=2000 — all 2000 ordinal spellings
+`Nested$1L#main` … `Nested$2000L#main` present and distinct, no flat
+`L#main` — at a size where the per-request implementation took
+minutes, with `@Timeout(600)` as a hang guard only (worst observed
+lane elapsed 262 s, comfortably inside). A deterministic
+operation-count oracle would need test instrumentation in production
+code — rejected. Pre-fix probe numbers for the record: 4.7 s at
+N=500, 13.4 s at N=1000, 352 s at N=2000, serial, under load.
 
 ### 8.2 The residual conflates two lookups (RESOLUTION-191:150-157)
 

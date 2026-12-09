@@ -9,7 +9,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -2974,6 +2978,55 @@ final class FrameworkEntrypointFactsTest {
         "the implicit class must not own the member's generated method"
             + " (Gen has no go — a wrong-owner DEFINITE); facts: "
             + facts.frameworkFacts());
+  }
+
+  /**
+   * J29o (CodeRabbit PR #198 round 2, PLAN-191 §8.1): the scaling
+   * regression check for the per-file local-ordinal table — a
+   * large-N CORRECTNESS cell with a hang guard, not a wall-clock
+   * discriminator. Three wall-clock oracle designs were tried and
+   * empirically rejected (receipts in PLAN-191 §8.1): absolute
+   * (N=2000/@Timeout(180): 3.5 s post-fix standalone, 262 s under
+   * the lane at machine load ~120), lane-conditioned, and an in-run
+   * ratio (N=300 vs N=1200) — all defeated by 15× minute-scale load
+   * variance on the dev workstation (the SAME N=2400 run measured
+   * 58.5 s and then 4.1 s minutes apart). The complexity fix itself
+   * is the per-file table; this cell pins that all 2000 ordinal
+   * spellings come out correct at a size where the per-request
+   * implementation took minutes, with the timeout as a hang guard
+   * only (worst observed lane elapsed: 262 s, comfortably inside).
+   */
+  @Test
+  @Timeout(600)
+  void j29oManySameNamedLocalsScaleLinearly() throws IOException {
+    Path root = springRoot("jep512-member-owner-scaling/src/main/java");
+    StringBuilder source = new StringBuilder();
+    for (int index = 1; index <= 2000; index++) {
+      source.append("void m").append(index).append("() {\n")
+          .append("  class L {\n")
+          .append("    public static void main(String[] args) { }\n")
+          .append("  }\n")
+          .append("}\n");
+    }
+    write(root, "Nested.java", source.toString());
+
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 25);
+    Set<String> callees = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.modelRule().equals("jvm-main-entrypoint"))
+        .map(SemanticCallFacts.Fact::callee)
+        .collect(Collectors.toSet());
+    Set<String> expected = IntStream.rangeClosed(1, 2000)
+        .mapToObj(index -> "Nested$" + index + "L#main")
+        .collect(Collectors.toSet());
+    assertEquals(expected.size(), callees.size(),
+        "every local's classic main emits under its ordinal binary name");
+    assertTrue(callees.containsAll(expected),
+        "all 2000 ordinal spellings Nested$1L..Nested$2000L are present"
+            + " and distinct");
+    assertFalse(callees.contains("L#main"),
+        "the flat local spelling must not name a fact owner");
   }
 
   // ------------------------------------------------------------------

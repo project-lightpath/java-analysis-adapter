@@ -75,40 +75,45 @@ static List<SourceMetadataScannerFileExtracts.InitializerField> extractInitializ
   }
 
 static int localTypeOrdinal(SourceFile file, TypeInfo type) {
-    TypeInfo enclosing = enclosingType(file, type);
-    if (enclosing == null) {
-      // Issue #191: a null-enclosing LOCAL type exists only in an
-      // implicit-class file (see isLocalType); its ordinal counts
-      // same-named null-enclosing locals declared earlier in the file
-      // — the javac $1L, $2L discipline, per name per class. One pass
-      // in declaration order (CodeRabbit PR #198: the per-type stream
-      // recount was cubic on many same-named locals).
-      if (!file.implicitClass() || !isLocalType(file, type)) {
-        return 1;
-      }
-      int ordinal = 1;
-      for (TypeInfo candidate : typeDeclarations(file)) {
-        if (candidate.start() >= type.start()) {
-          break;
-        }
-        if (candidate.name().equals(type.name())
-            && enclosingType(file, candidate) == null
-            && isLocalType(file, candidate)) {
-          ordinal++;
-        }
-      }
-      return ordinal;
+    // PLAN-191 §8.1 (CodeRabbit PR #198 round 2): both former
+    // per-request branches are lookups into ONE per-file table,
+    // memoized in SourceMetadataScannerFileExtracts — the per-request
+    // rescans were O(N·D²) on many same-named locals. Call-site
+    // identical; the method-level contract tightens to 1 for
+    // non-local requested types (dead at both call sites, which guard
+    // with isLocalType).
+    if (!isLocalType(file, type)) {
+      return 1;
     }
-    return (int) typeDeclarations(file).stream()
-        .filter(candidate -> candidate.start() < type.start())
-        .filter(candidate -> candidate.name().equals(type.name()))
-        .filter(candidate -> isLocalType(file, candidate))
-        .filter(candidate -> {
-          TypeInfo candidateEnclosing = enclosingType(file, candidate);
-          return candidateEnclosing != null
-              && candidateEnclosing.start() == enclosing.start();
-        })
-        .count() + 1;
+    return SourceMetadataScannerFileExtracts.of(file).localTypeOrdinal(file, type.start());
+  }
+
+  /**
+   * The local-type ordinals of one file, computed in a single
+   * declaration-order pass: every LOCAL type records
+   * {@code start → ordinal}, where the ordinal counts same-named
+   * locals in the SAME scope — the enclosing type's start
+   * (null-enclosing locals exist only in implicit-class files and
+   * share the top scope, keyed apart from every declaration start).
+   * This reproduces both former branches of {@code localTypeOrdinal}
+   * exactly: same name, {@code isLocalType}, same enclosing scope,
+   * earlier declaration.
+   */
+  static Map<Integer, Integer> buildLocalOrdinals(SourceFile file) {
+    Map<Integer, Integer> ordinals = new HashMap<>();
+    Map<Integer, Map<String, Integer>> byScope = new HashMap<>();
+    for (TypeInfo type : typeDeclarations(file)) {
+      if (!isLocalType(file, type)) {
+        continue;
+      }
+      TypeInfo enclosing = enclosingType(file, type);
+      int scope = enclosing == null ? -1 : enclosing.start();
+      int ordinal = byScope
+          .computeIfAbsent(scope, ignored -> new HashMap<>())
+          .merge(type.name(), 1, Integer::sum);
+      ordinals.put(type.start(), ordinal);
+    }
+    return Map.copyOf(ordinals);
   }
 
   /** Returns an anonymous-class scope without inventing a source-only binary owner. */

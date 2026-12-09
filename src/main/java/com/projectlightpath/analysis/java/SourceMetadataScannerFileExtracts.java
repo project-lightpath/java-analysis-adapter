@@ -81,6 +81,7 @@ final class SourceMetadataScannerFileExtracts {
   private Set<String> onDemandImportPackages;
   private final Map<Integer, String> typeContaining = new HashMap<>();
   private final Map<Integer, MethodInfo> methodContaining = new HashMap<>();
+  private Map<Integer, Integer> localOrdinals;
 
   private SourceMetadataScannerFileExtracts(SourceFile file) {
     this.rawSource = file.source();
@@ -235,6 +236,20 @@ final class SourceMetadataScannerFileExtracts {
       String previous = typeContaining.putIfAbsent(index, value);
       return previous != null ? previous : value;
     }
+  }
+
+  /**
+   * Memoized local-type ordinal lookup (PLAN-191 §8.1): the table is
+   * built ONCE per file in a single declaration-order pass
+   * (O(D²) total, one enclosingType scan per declaration), replacing
+   * the former per-request rescans; a missing key is 1 (member types
+   * and other non-locals).
+   */
+  synchronized int localTypeOrdinal(SourceFile file, int start) {
+    if (localOrdinals == null) {
+      localOrdinals = SourceMetadataScannerTextLayer15.buildLocalOrdinals(file);
+    }
+    return localOrdinals.getOrDefault(start, 1);
   }
 
   /** Memoized {@code methodContaining} for one offset; the computation is file-local. */
