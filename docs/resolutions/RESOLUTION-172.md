@@ -86,9 +86,11 @@ bean evidence; every other caller passes `Set.of()`).
 - **Gates** (after GREEN, production code identical to HEAD):
   - `make adapter-test`: 1440 tests across the default, large-archive and
     sootup executions, **zero failures** (FrameworkEntrypointFactsTest
-    235/235; E2eScenarioSuiteTest 86/86 — one fewer scenario than before
-    the rename is expected: `inherited-observer-decline` became
-    `inherited-observer-base`, one-for-one).
+    235/235; E2eScenarioSuiteTest 86/86). Sidecar count is **85 before
+    and after** the rename (one-for-one, `git ls-tree` verified); the
+    suite's RED-time count of 87 and the mid-GREEN 28-failure run
+    included the stale `target/test-classes/e2e` double-count described
+    below — the post-cleanup gate run is authoritative.
   - `make java-lint`: **PASS**, zero findings outside the reviewed
     baseline (pinned Temurin 17.0.21.1 via the bootstrap script).
   - `make adapter-coverage`: **PASS** — JaCoCo `check@coverage-floor`
@@ -120,6 +122,34 @@ bean evidence; every other caller passes `Set.of()`).
    be "fixed" for it.
 9. Type-annotated superclass spellings (K34): decline (same as Quartz
    arm B).
+
+## Post-implementation review (independent, round 1)
+
+Verdict **IMPLEMENTATION-SOUND**; findings dispositioned:
+
+1. MINOR — K33 (static inherited `@Observes`) is the one emission in this
+   change without a first-hand ArC receipt (Quarkus #7938 shows ArC
+   historically rejected static observers; Jakarta CDI 4 §10.4 allows
+   them; ArC 3.40.1's superclass walk is unverified for the static
+   shape). Disposition: follow-up issue #213 (javap-verify ArC 3.40.1,
+   then either gate staticness in both arms — the direct arm already
+   emits static `@Observes` pre-#172, so a decline fix must be
+   symmetrical — or keep K33 as the consistency pin). Not fixed here.
+2. MINOR — the K20 fixture correction sits inside GREEN_172 (a one-line
+   test edit in a cell added by this change's own RED, disclosed in the
+   commit message and here). Accepted as documented; convention note for
+   future sessions: amend RED rather than patch a fixture in GREEN.
+3. MINOR — the e2e count explanation in this resolution was
+   self-contradictory ("one fewer … one-for-one"); corrected above with
+   the verified 85/85 sidecar counts.
+4. NIT — malformed-source edges (duplicate type names across selected
+   files; an illegal `extends` on a record) — rejected as residuals of
+   the shared text-layer seam dialect; both fail toward POSSIBLE at
+   worst on non-compiling input.
+5. NIT — `@Observes` on a constructor parameter would satisfy
+   `declaresCanonicalObservesMethod` — rejected: pre-existing shared
+   MethodInfo dialect (the direct arm behaves identically), illegal for
+   real bean registration.
 
 ## #159 item 1 disposition
 
