@@ -1,0 +1,45 @@
+Issue #160 gate receipts (EVIDENCE_160, recorded 2026-12-09, branch
+issue-160-definite-ceiling at the final head after implementation-
+review rounds 1-2; all commands run in the worktree root)
+
+make adapter-test — BUILD SUCCESS, zero failures
+  default execution:    Tests run: 1181, Failures: 0, Errors: 0, Skipped: 0
+  large-archive:        Tests run: 1,    Failures: 0, Errors: 0, Skipped: 0
+  sootup:               Tests run: 196,  Failures: 0, Errors: 0, Skipped: 0
+  FrameworkEntrypointFactsTest: Tests run: 218, Failures: 0 (was 216 at
+    main; +2 = C1/C2 kitchen-sink ceiling pins)
+  Command receipt (per-execution summaries):
+    [INFO] Results:
+    [INFO] Tests run: 1181, Failures: 0, Errors: 0, Skipped: 0   (default)
+    [INFO] Tests run: 1,    Failures: 0, Errors: 0, Skipped: 0   (large-archive)
+    [INFO] Tests run: 196,  Failures: 0, Errors: 0, Skipped: 0   (sootup)
+    [INFO] BUILD SUCCESS
+
+make java-lint (digest-verified Temurin 17.0.21.1 via the bootstrap)
+  java lint gate: PASS (no findings outside the reviewed baseline)
+
+make adapter-coverage (same suite under the JaCoCo agent, pinned JDK)
+  business-logic line coverage: 13393/15416 (86.8773%), floor 85.0
+  (measured at 575a40f0 — doc-only delta from PIN_160 e3467a69,
+  identical executable lines)
+  adapter-test and java-lint were re-run at the fix head (33dddff8)
+  and again after the REVIEW_160_2 limitation assertions; results
+  above reflect the final head.
+
+make validator-test: unaffected by this change (no gate-script change;
+  no run claimed)
+
+Post-merge gates (main advanced to 8a06f913 — #190 native-gates,
+#197/#202/#209 javac-authority slices, #154 diagnostic — merged into
+this branch at 04611ec6 on 2026-12-09; `make validator-test` ceased
+to exist with #190):
+  make adapter-test — BUILD SUCCESS, zero failures at the merge head
+    04611ec6 (the final head 4c50d4ae is content-identical for
+    execution purposes — the post-merge delta is doc-only, and the
+    83ed489b reconciliation commit changed no branch-owned file)
+  make java-lint — "java lint gate: PASS (no findings outside the
+    reviewed baseline)"
+  make adapter-coverage — native JaCoCo check@coverage-floor (the
+    #190 form): "All coverage checks have been met" (bundle of 401
+    classes after the merge; the former Python floor checker and its
+    13393/15416 arithmetic are gone with #190)
