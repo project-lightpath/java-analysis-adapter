@@ -72,7 +72,14 @@ after:  shape.get().or(() -> canonicalType(eraseGenericArguments(spelling), file
 
 The shape supplier's eagerness becomes BY DESIGN (the shape is the primary
 path); the index is memoized per context (`JavacSourceSymbolIndex.of`
-CACHE), so the cost is map/stream work. Callers (all four consumption
+CACHE), so the cost is map/stream work. Multiplicity note (plan review
+round 1, finding 4): `JavacInjectionTypeShapes.of` constructs a fresh seam
+per supplier call and `producerCorrelation` is unmemoized, so
+`candidateShape` runs O(candidates × parameters × ~3 ladder visits) where
+pre-flip it ran only at vacuum sites — measured acceptable (both §9 S2
+full-suite runs, WITH the eager mutation, completed in baseline-comparable
+time); memoization per candidate (the `CONSTRUCTOR_SITES` WeakHashMap
+precedent) is a REFACTOR-phase option only if EVIDENCE timing flags it. Callers (all four consumption
 sites share this ONE policy, the PLAN-61 review-round-1 finding-5 rule):
 `directTypeCompatibility` (both sides), `directTypesHaveDifferentRawTypes`
 (both sides), `indexContract` (requested side), `injectionTypesMatch`
@@ -100,27 +107,103 @@ must not answer a generic-retaining textual semantics).
 Under a shape-proven requested identity the vacuum path
 (`requested.isEmpty()`) no longer runs at divergent sites — but the
 associated-row contract arm (CodeRabbit 4724438561: "a competitor is never
-hidden") must keep counting row-contract competitors. GREEN extends
-`contractMatches`'s non-vacuum path with the SAME disjunct
-(`associatedContractMatches`), so the arm runs whenever the requested
-identity is shape-proven OR the textual resolution is empty (vacuum). The
-arm's own `requestedShape.isEmpty() → false` guard keeps it vacuous at
-shape-absent sites (flag-off byte-identity). The `forCertainty` split
-(CodeRabbit 4724642492) is unchanged: the simple-name fallback stays
-eligibility-only, so an added competitor can deflate certainty but never
-establish it.
+hidden") must keep counting row-contract competitors. Plan review round 1,
+finding 1: the arm must NOT run unconditionally at every shape-known site
+(`exactBindingSelection` grants DEFINITE on `selectedRows == 1 && matches
+== 1` alone, BoundedFrameworkModel.java:377-379, without consulting
+`typeMatchCertain` — an unconditionally widened match set could let a
+candidate admitted only through the unresolvable-simple-name fallback
+become a DEFINITE callee at AGREEING sites, where today it is not
+eligible at all).
 
-### 3.4 Explainability (the #62 channel shape)
+**Scope (the sole-authority condition):** the arm runs in the non-vacuum
+path exactly when the shape is the SOLE authority for the requested
+identity — `requestedShape.isPresent() && !requestedShape.get().equals(
+textualErasedRaw)` where `textualErasedRaw` is
+`canonicalType(eraseGenericArguments(requestedType), file, scanner)`
+(possibly empty). This covers BOTH shapes the S2 runs measured: the
+textual VACUUM (shape filled it — today's vacuum path already runs the
+arm; the CR-8554 fixture is this shape, so the scoping keeps it green)
+and the DIVERGENCE (shape overrode a wrong textual raw — the flip's
+target). At AGREEING sites (textual raw == shape) the non-vacuum path is
+byte-identical to today. The `forCertainty` split (CodeRabbit 4724642492)
+is unchanged: the simple-name fallback stays eligibility-only.
 
-When the requested shape is KNOWN and DIVERGES from the textual erased raw
-(the flip condition), the injection fact's site evidence carries
-`javacTypeShapeDivergence=true` and `javacTypeShape=<shape>`, and a
-no-match fact's limitation names the javac-proven identity ("the injection
-type resolves to <shape> per the javac index; no active bounded bean
-candidate provides it"). The override is never silent — the slice-1/2
-explainability precedent. No `JavacAbstentionEvidence` is constructed: the
-shape is an ANSWER, not an abstention; the fail-closed family
-(`qualifier_*`/`values_*`) is untouched.
+**Residual derivation (plan review round 1, finding 1, option (a) + (b)
+hybrid):** at sole-authority sites a candidate admitted ONLY through the
+fallback can still be uniquely selected by a resolved binding row and
+become DEFINITE via `exactBindingSelection`. Disposition: the selected
+row is OBSERVED resolved-binding metadata that names this candidate for
+this injection — independent external evidence vouching for the callee
+(the grant's design: it trusts selection metadata over type inference,
+and has never consulted `typeMatchCertain`). The vacuum-site half of
+this exposure is pre-existing and unchanged; the divergence-site half is
+new but carries the same vouching evidence. Recorded here as an accepted
+over-approximation; the fallback stays eligibility-only so it can never
+reach DEFINITE through `exactCandidateSelection`/`exactActiveSet` (both
+consult `typeMatchCertain`, whose `forCertainty` arm requires the row
+contract to RESOLVE).
+
+### 3.3a The metadata-only row arm under a shape-proven identity
+(MetadataState, plan review round 1, finding 3)
+
+`indexMetadataMatch`'s textual-vacuum gate ("the row side is the TEXTUAL
+arm only... the disjunct fires ONLY when the requested side is a textual
+VACUUM", MetadataState.java:134-157) is RELAXED to a shape-presence gate:
+when `requestedShape` is present, row spellings are compared against the
+shape through the SAME `nonGenericRawEquals` policy (eligibility
+fallback on) regardless of the textual vacuum — at sole-authority sites
+the textual raw is empty or wrong, so the textual row arms cannot vouch
+for the TRUE-identity competitors the shape proves. Safety derivation:
+`metadataOnlyCandidates` feeds ONLY competitor counting
+(`eligibleCandidateCount`, `metadataOnlyCandidatesInactive`) — metadata
+-only rows never become callees and never establish certainty, so
+counting MORE of them strictly DEFLATES certainty (the opposite of the
+§3.3 match-set direction; the reason the two arms get opposite
+treatments). At AGREEING shape-known sites the relaxation additionally
+counts rows with unresolvable simple spellings (the `nonGenericRawEquals`
+fallback) — same deflation-only direction, derived safe. The
+resolved-to-WRONG-type row spelling (a row spelling that textual-resolves
+to the divergent textual identity at a sole-authority site) stays
+excluded — R4's textual row-resolution residual, with this manifestation
+recorded there.
+
+### 3.4 Divergence evidence and the generic-identity cap
+
+The divergence predicate (ONE computation, in
+`injectionFactsForParameter`, next to the existing `requestedShape`):
+
+```
+requestedShape.isPresent()
+  && !requestedShape.get().equals(
+       canonicalType(eraseGenericArguments(parameter.type()),
+                     injection.file(), scanner).orElse(null))
+```
+
+(textual raw EMPTY → the shape filled a vacuum → NOT divergence; the
+repair channel is untouched. Non-null and unequal → javac DISPROVES the
+textual raw.)
+
+- **Evidence:** on a divergent site the injection fact's site evidence
+  carries `javacTypeShapeDivergence=true` and `javacTypeShape=<shape>`,
+  and a no-match fact's limitation names the javac-proven identity.
+  Plain fact attributes (the `javac`-prefixed camelCase convention), NOT
+  `JavacAbstentionEvidence` — the shape is an ANSWER; the fail-closed
+  family is untouched; no `scan.diagnostics()`.
+- **Generic-identity cap (plan review round 1, finding 2):** a
+  generic-retaining request at a divergent site keeps its WRONG textual
+  canonical identity (§3.2 generics gate — the erased shape cannot
+  answer the type arguments), and `typeMatchCertain`'s contract arm
+  compares against that wrong identity (TypeMatching.java:72-77,
+  204-208) — a wrong-DEFINITE channel that survives the flip. The
+  divergence predicate already disproves the identity's RAW, so the
+  whole generic comparison is unproven: `certainty(...)` caps at
+  UNRESOLVED for a divergent generic request (before `uncertainMetadata`,
+  after the slice-1/2 caps), with the §3.4 evidence and a dedicated
+  limitation arm ("the injection type's raw identity is javac-disproven;
+  the generic identity is unverified"). Non-generic divergent requests
+  need NO cap: the ladder itself is truthful (the shape answers the
+  identity, §3.1/§3.2).
 
 ### 3.5 Flag semantics
 
@@ -184,19 +267,39 @@ run is the enumeration boundary: NO other existing test may change.
   corpus (§9 S1-P3: the comma-in-annotation-value shape keeps parity).
   Fail-closed alternative: a `ParametersOutcome`-style abstention —
   follow-up candidate if a parity-breaking shape is ever measured.
-- **R3 — generics-retaining identity stays textual.** The shapes are
-  erased; every generic-argument comparison (`contractMatchesType`'s
-  generic arm, the producer generic tail) keeps the textual canonical
-  ladder. Defect class: no javac proof of type arguments exists in the
-  index; fail-closed alternative: none short of a parameterized-type
-  index (recorded, not planned).
-- **R4 — metadata ROW spellings resolve textually.** Row
-  `candidateType`/`injectionType`/contract spellings resolve through the
-  textual resolver in the injection/candidate file
-  (`nonGenericRawEquals`, `erasedRawContractEquals`,
+- **R3 — generics-retaining identity stays textual (amended, plan review
+  round 1, finding 2).** The shapes are erased; every generic-argument
+  comparison (`contractMatchesType`'s generic arm, the producer generic
+  tail) keeps the textual canonical ladder. Defect class: at a DIVERGENT
+  site a generic request keeps its WRONG textual identity (the shape
+  disproves the raw but cannot answer the arguments) — a wrong-DEFINITE
+  channel through `typeMatchCertain`'s contract arm; the §3.4 generic
+  -identity CAP closes the certainty half (UNRESOLVED, never DEFINITE)
+  and the residual is the lost/deflected match, not the certainty.
+  Fail-closed alternative beyond the cap: a parameterized-type index —
+  recorded, not planned.
+- **R4 — metadata ROW spellings resolve textually (amended, plan review
+  round 1, finding 3).** Row `candidateType`/`injectionType`/contract
+  spellings resolve through the textual resolver in the injection/candidate
+  file (`nonGenericRawEquals`, `erasedRawContractEquals`,
   `injectionTypesMatch`'s metadata arm). Defect class: external metadata
   name resolution by text (rows have no indexed declaration); the
-  simple-name fallbacks are already competitor-safe (eligibility-only).
+  simple-name fallbacks are already competitor-safe (eligibility-only,
+  and §3.3a extends the shape-known row counting so UNRESOLVABLE simple
+  spellings are counted). Residual manifestation: a row spelling that
+  textual-resolves to the WRONG type at a sole-authority site (e.g. a
+  row spelling `Inner` that resolves to the divergent `other.Inner` when
+  the true identity is `demo.Outer.Inner`) is EXCLUDED from competitor
+  counting — a hidden-competitor channel for `exactCandidateSelection`.
+  Reachability: requires a row spelling that is simple, unqualified in
+  intent, and collides with the shadow import — the same collision the
+  flip exists to fix, on the row side; declined this slice because
+  counting a row against a resolution its spelling actively contradicts
+  would fabricate competitors in the opposite direction. Fail-closed
+  alternative: row-side shape comparison when the row's bean is itself
+  indexed (rows referencing SCANNED candidates correlate through the
+  candidate's shape — the `matchingCandidateMetadata` path already
+  does this); the metadata-ONLY row has no index twin by construction.
 - **R5 — the candidate-side requested identity in
   `matchingBindings`/`applyBindingSelection`** re-derives
   `model.matches` per row set; it consumes the same flipped ladder, so no
@@ -254,7 +357,16 @@ discipline):
    (callee `demo.Greeter`), flag-off golden unchanged.
 8. `genericRequestKeepsTextualIdentity` — a generic requested type at a
    divergent-capable site keeps the textual canonical identity (the
-   generics gate, §3.2).
+   generics gate, §3.2) AND the §3.4 generic-identity cap: the fact is
+   UNRESOLVED with the divergence evidence — never a DEFINITE built on
+   the disproven raw (plan review round 1, finding 2).
+9. `soleAuthorityRowCompetitorsAreCounted` — plan review round 1,
+   findings 1/3: at a divergent site with the true bean matched, an
+   unresolvable-simple-spelling metadata-only row for the true identity
+   is COUNTED (§3.3a) — certainty stays POSSIBLE, never an unopposed
+   DEFINITE; and at an AGREEING site the match set is byte-identical to
+   flag-off-today (the §3.3 scoping: no fallback-admitted callee at
+   agreeing sites).
 
 Plus the two §4 pin edits (their flag-on arms flip; flag-off goldens
 retained). UT coverage: the new branches (shape-first helper, identity
@@ -328,19 +440,23 @@ rounds per the #200/#208 precedent.
 
 ## 11. Confidence score
 
-**0.84** — raised by the measured spikes: the wrong-DEFINITE channel is
-probe-observed (S1-P1/P2), the blast radius is enumerated by two full
-suite runs (exactly 2 sanctioned pin edits after the §3.3 coherence fix
-the first run itself discovered), and the CR-8554 competitor interaction
-was found and closed DURING planning rather than in review. Residual
-risks: (i) the associated-arm extension (§3.3) runs at EVERY shape-known
-site, not just divergent ones — measured green on the corpus, but its
-eligibility widening (unresolvable row contracts counted as potential
-competitors) is an accepted over-approximation the RED cells and review
-must scrutinize; (ii) the divergence-evidence channel (§3.4) is new
+**0.87** — raised by the plan-review round (findings 1-4 addressed: the
+§3.3 associated arm is scoped to the sole-authority condition so
+agreeing sites stay byte-identical while the CR-8554 vacuum shape keeps
+its competitor counting; the generic-identity divergence channel is
+capped with a RED cell; the metadata-row counting gap is closed with a
+deflation-only safety derivation; the seam multiplicity is noted with a
+measured-acceptable claim). The wrong-DEFINITE channel is probe-observed
+(S1-P1/P2), the blast radius is enumerated by two full suite runs
+(exactly 2 sanctioned pin edits after the §3.3 coherence fix the first
+run itself discovered), and the CR-8554 competitor interaction was found
+and closed DURING planning rather than in review. Residual risks: (i)
+the §3.3a row-counting relaxation runs at every shape-present site —
+derived deflation-only, but the RED cells and implementation review must
+verify no `metadataOnlyCandidates` consumer becomes a callee or
+certainty grant; (ii) the divergence-evidence channel (§3.4) is new
 surface — the attribute/limitation spelling must match the #62 channel
 conventions exactly; (iii) the two pin RENAMES touch test names CI might
 key on (none known — the java25-e2e lane's count guard was deprecated);
-(iv) eager shape lookups change performance shape (memoized index; the
-S2 suite runs completed in baseline-comparable time, but the large-archive
-lane timing is watched at EVIDENCE).
+(iv) eager shape lookups change performance shape (measured acceptable
+in both S2 runs; memoization is a REFACTOR option).
