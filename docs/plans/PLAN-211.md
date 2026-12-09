@@ -1007,3 +1007,57 @@ GREEN: four gates, push (including the two unpushed documentation
 commits), then inline replies to ALL SIXTEEN unresolved threads — the
 ten §15 threads with their fixed-and-pinned receipts, the six above
 with these actions.
+
+### §16 amendments (plan-review round 1, REVIEW_211_plan_11)
+
+- **F1 → T4 (MAJOR, corrected):** the thread anchors at the MAIN
+  path's `chainConfirmed` via `memberChainHits` (lines 58-60, its
+  cached-`Outer` fixture keeps `enclosing` non-empty), not only the
+  re-derivation arm. BOTH arms share the exposure — `memberChainHits`
+  (58-60, 155-171) never checks `hit.file()` against the current walk,
+  and the re-derivation `memberHit` (106-127) only joins the OWNER's
+  top-level hits. T4's fix validates EVERY confirming member hit —
+  both `memberChainHits` results and the re-derivation `memberHit` —
+  against the current lookup's walked files (the joinedSites byFile
+  join, the 7O6D identity discipline). Cell 25 pins BOTH arms: the
+  `demo.Outer$Inner`-shaped query exercising the main path, and a
+  spelling reaching the re-derivation arm.
+- **F2 → T5 (MAJOR, respecified):** the flag is NOT set unconditionally.
+  Per the thread's own semantics: the degraded branch retains the
+  enclosing sites and computes `nestedTypeUnverified` from the MERGED
+  WALKED SITES through the same chain check `AdvisoryTypeLookup.resolve`
+  applies (expose/derive `declaresNestedChain`) — a textual chain
+  confirmation by a walked site still yields `nestedTypeUnverified=false`
+  even when the poisoned member is unrecorded. Cell 26 gains a second
+  half (26b): duplicate-degraded index, nested member
+  poisoned-unrecorded but TEXTUALLY declared by a walked site →
+  post-fix resolved with sites and `nestedTypeUnverified=false`
+  (the discriminator the original cell 26 lacked).
+- **F3 → T2 (MAJOR, ordering hazard):** CodeRabbit's literal suggested
+  diff is accurate only PRE-T5 — adopting it verbatim would write a
+  false sentence into the renamed §3.3 note. The replacement describes
+  the post-T5 tree: (i) a non-degraded nested miss with at least one
+  joined site answers with `nestedTypeUnverified=true`; (ii) a javac
+  arm with no walked site falls back to the textual verdict; (iii) the
+  degraded arm retains the enclosing sites with the chain flag
+  computed per F2.
+- **F4 → T6 (MINOR, deliberate disclosure):** the new member-absent
+  signal also fires flag-ON with NO index for the context
+  (`JavacMemberCorrelation.correlated` returns empty; member absent,
+  abstention NONE — the old gate was silent there). Direction safe
+  (UNRESOLVED never upgrades); flag-off structurally safe via the
+  consumer guard at BoundedFrameworkModel.java:481. Recorded
+  deliberately; the four-gate run measures whether any flag-on
+  no-index golden shifts.
+- **F5 → T1 (MINOR):** PLAN-211 line ~743 (the CR-M4/M5 summary's
+  "recorded follow-up candidate is the certainty cap") is the third
+  same-class manifestation — marked superseded alongside ~630/~923.
+
+Verified sound this round (no action): the T6 signal INDEPENDENCE
+(withSilencedEvidence rewrites only member-ABSENT outcomes, so
+silencing can never mask member presence); the abstention check's
+strict-suberset redundancy over the flag-on signatureRow-matched set
+(compact-constructor both-set prohibition); the cap's precedence over
+all three exact arms; cell 27's constructibility (the multi_type_file
+decline persists under buildFailed); cells 25/26 constructibility; T3's
+line targets; the 16-thread accounting completeness.
