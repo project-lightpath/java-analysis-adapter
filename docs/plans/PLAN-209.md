@@ -176,8 +176,12 @@ The visibility channel (the issue's precondition):
   http-methods, consumes/produces, headers, params — each with
   class-block and method-block arms). The single `valuesAbstention`
   field keeps the FIRST-present evidence in a fixed evaluation order —
-  class-block before method-block, paths before http-methods before
-  media before headers before params, within a block in call order —
+  class-block before method-block, and WITHIN a block the actual call
+  order of `routesForAnnotation` governs (plan review round 5, finding
+  3: the method block computes http-methods before paths,
+  `FrameworkRouteScanning.java:227-236`; the class block computes
+  paths before http-methods — the code's call order is the rule, not
+  the kind ranking) —
   and the drop of subsequent evidence is documented (the
   `producerQualifiers` first-present precedent; the code and the
   per-block identity carry the discrimination a consumer needs, and
@@ -250,8 +254,12 @@ flag-off arms). Non-conflict flag-on sites are equally unchanged
 
 ## 4. Pin disposition (sanctioned test edits, enumerated)
 
-The §9 spike-1 crude run IS the enumeration boundary: exactly 10
-existing cells fail, and each is a deliberate mirror-answer delta:
+The §9 spike-1 crude run IS the enumeration boundary: the crude probe
+failed 10 existing cells, and the §2 controller design returns one of
+them (values cell 11) to green — the EXPECTED RED failure set is
+therefore the spike's 10 MINUS cell 11 = 9 existing cells (the two
+migration pins and values cells 1, 3, 4, 5, 6, 8, 9 — plan review
+round 5, finding 2), each a deliberate mirror-answer delta:
 
 1. `JavacFrameworkAnnotationMigrationTest
      .nestedSameSimpleNameAnnotationArgumentFallsBackOnValues` — flag-on
@@ -477,8 +485,13 @@ sanctioned §4 edits:
    no evidence.
 9. `aggregatedParameterDeclineIdentityCarriesTheIndex` — rider: a
    two-parameter constructor with BOTH parameters declined → identity
-   `owner#<init>(2)[0,1]`; single-decline → `[0]`; the member-level
-   (field) decline keeps the plain spelling.
+   `demo.EscapedTwo#EscapedTwo(2)[0,1]` (the SIMPLE-NAME member
+   spelling — `memberIdentity(site.owner(), site.memberName(), arity)`
+   with the constructor site's `memberName` = `file.simpleTypeName()`,
+   the RESOLUTION-197 findings-1(i)/2 spelling; the `<init>` spelling
+   belongs to the injection-fact callee, NOT the abstention identity —
+   plan review round 5, finding 1); single-decline → `[0]`; the
+   member-level (field) decline keeps the plain spelling.
 10. `mixedSetConflictStillFailCloses` — no new cell: slice-2 cell 11
     IS the pin (stays green; the §2 controller).
 
@@ -536,10 +549,10 @@ fact-filter helpers in both test classes.
 
 PLAN_209_01 (this document) → adversarial plan-review round(s)
 (REVIEW_209_plan_nn, findings folded here) → RED_209_01 (the §7 cells
-failing + the §4 pin edits, expected failure set = the spike's 10 plus
-the new cells; the GREEN-AT-RED boundary cells — §7 cell 3 and cell 10
-— are disclosed as passing-by-construction guards, the RESOLUTION-202
-findings-2 precedent) → GREEN_209_01 (minimal fix) → REFACTOR_209_01 (if
+failing + the §4 pin edits; expected failure set = the spike's 10
+minus the controller-returned cell 11 (= 9 existing cells) plus the
+new cells, minus the disclosed green-at-RED boundary cells §7 cell 3
+and cell 10 — the RESOLUTION-202 findings-2 precedent) → GREEN_209_01 (minimal fix) → REFACTOR_209_01 (if
 needed) → EVIDENCE_209_01 (four-gate receipts + changed-line coverage)
 → REVIEW_209_nn implementation review rounds to zero new addressable
 findings → RESOLUTION-209.md (the review-disposition record, the AC
@@ -626,6 +639,24 @@ suffix cannot perturb any identity-string consumer; flag-off reaches
 no conflict state; `routeFactId` excludes the new field; no test
 constructs `Route` directly; the Quarkus pin-2 fixture traces to the
 expected `["/real"]` answer.
+
+## 10e. Plan review round 5 (REVIEW_209_plan_05, findings folded)
+
+Three findings: (1) MAJOR — §7 cell 9's identity used the `<init>`
+spelling, repeating the RESOLUTION-197 constructor-identity mistake
+(the abstention identity uses the SIMPLE-NAME member spelling;
+`<init>` belongs to the fact callee): corrected to
+`demo.EscapedTwo#EscapedTwo(2)[0,1]`; (2) MINOR — the expected RED
+failure set was off by one (the spike's 10 include values cell 11,
+which the §2 controller returns to green): reconciled to 9 existing
+cells across §4/§10; (3) MINOR — §3.2's merge-order clause conflicted
+with the method block's actual call order (http-methods before
+paths): the code's call order now governs. Verified clean in the
+round-5 pass: the anchored matcher holds at all 12 helper call sites
+against the real caller/callee shapes (both prefixes); cell 7b's
+`@RestController` fixture, cell 8's method-level wrapper, and cell 9's
+two-declined-parameter constructor are all feasible as specified;
+AGENTS-mandated plan elements complete.
 
 ## 11. Confidence score
 
