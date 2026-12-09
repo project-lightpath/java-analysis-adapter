@@ -109,6 +109,22 @@ extraction (CyclomaticComplexity 15 after the guard); behavior
 -identical, placement documented in the GREEN message. The
 requested-side analog stays covered by the §3.4 generic cap and R3.
 
+The CR follow-up review round (one round) verdict: **NO NEW ADDRESSABLE
+FINDINGS** — the guard's caller audit (exactly two callers, both
+covered), the no-fabrication derivation (a null direct compatibility
+short-circuits `typeMatchCertain`; `exactBindingSelection`'s bypass was
+traced to the same selected-row evidence standard it always required),
+the non-producer unreachability, the §3.4 cap walk, cell 12's
+regression power, and flag-off byte-identity all verified. Two
+disclosures recorded: (i) MINOR — `candidateRawDisproven` duplicated
+the divergence predicate; fixed by delegation in REFACTOR_210_01 (the
+CR follow-up review's optional finding); (ii) INFO — a retained
+disproven-raw producer can be the sole DEFINITE subject of
+`exactBindingSelection` when its sole selected active row declares the
+true FQN contract — analyzed as evidence-backed (the row resolves
+independently of the disproven spelling), recorded to avoid
+rediscovery.
+
 ## Gates
 
 GREEN_210_03 receipts (final HEAD): `make adapter-test` 1219 + 1 + 213

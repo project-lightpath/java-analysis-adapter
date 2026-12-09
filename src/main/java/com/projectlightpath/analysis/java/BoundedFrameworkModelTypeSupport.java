@@ -273,19 +273,16 @@ abstract class BoundedFrameworkModelTypeSupport extends BoundedFrameworkModelTyp
    * raw (CodeRabbit CR-1): the shape is present, the textual raw is
    * present, and they differ — every textual comparison built on that
    * raw (the generic full identities) is unproven. A vacuum (textual
-   * raw empty) is NOT a disproven raw.
+   * raw empty) is NOT a disproven raw. Delegates to the ONE divergence
+   * predicate (the §3.3/§3.4 shared computation; CR follow-up review
+   * round: two copies of the predicate are a drift surface).
    */
   private static boolean candidateRawDisproven(
       String candidateType,
       SourceMetadataScannerState.SourceFile candidateFile,
       SourceMetadataScanner scanner,
       Optional<String> candidateShape) {
-    if (candidateShape.isEmpty()) {
-      return false;
-    }
-    return textualErasedRaw(candidateType, candidateFile, scanner)
-        .map(raw -> !raw.equals(candidateShape.get()))
-        .orElse(false);
+    return identityDivergent(candidateType, candidateFile, scanner, candidateShape);
   }
 
   /** Checks whether candidate and requested types have different resolved raw types. */
