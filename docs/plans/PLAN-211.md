@@ -1111,3 +1111,35 @@ line targets; the 16-thread accounting completeness.
   would keep spellings the current walk does not contain; abstention
   is the safe direction per AGENTS). Cell 25's second half asserts the
   resolved=false/textual-verdict outcome.
+
+### §16 amendments (plan-review round 3, REVIEW_211_plan_13)
+
+- **R3-F1 → cell 28 (MAJOR, decided):** the render-abstain state
+  (correlated member, blank binary component → jvmDescriptorFromMember
+  abstains → producerDescriptor's textual arm renders with abstention
+  NONE) is an ADMITTED-CONSTRUCTIBLE equivalence class with a pre-fix
+  wrong-DEFINITE that both the old gate and the round-1 predicate miss
+  — per the plan's own precedent it gets a DEDICATED cell, not a
+  defensive-branch hand-wave. **Cell 28:** a correlated producer
+  member whose binary render abstains (the R2 guarded binary-name
+  shape) + a user-supplied row matching the TEXTUAL descriptor + a
+  resolved binding row — pre-fix DEFINITE, post-fix UNRESOLVED
+  (the cell also settles R2-F2's constructibility claim empirically;
+  if RED-time construction fails, the 26b defensive-branch disposition
+  applies verbatim, disclosed in the RED message).
+- **R3-F2 → T6 scope (MINOR, restated):** 11 `new
+  JavacDescriptorOutcome(` sites total (the `of` factory,
+  BoundedFrameworkModelCandidateMetadata :141/:143/:148/:190/:192/:200,
+  JavacAnnotationAccess :121/:129/:132/:152). The gate-relevant arm is
+  producerDescriptor ONLY (:190 index-rendered → flag=false, :192
+  textual arm → flag=true — the only load-bearing assignments); the
+  annotation-access sites, methodDescriptor's three, and the flag-off
+  textual site :200 are gate-unreachable behind the :481 consumer
+  guard (the flag is carried for honesty, never read there).
+- **R3-F3 (INFO):** `JavacDescriptorOutcome.of` is dead code (zero
+  references, main and test) — deleted in GREEN, behavior-neutral.
+- **R3-F4 (INFO):** the base §16 T6 predicate text
+  ("correlated-member presence", above) is SUPERSEDED by R2-F2's
+  construction-site signal (REVIEW_211_plan_12) — this marker prevents
+  an implementer reading only the base block from building the
+  round-1 predicate round 2 proved wrong.
