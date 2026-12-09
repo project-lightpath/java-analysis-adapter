@@ -151,9 +151,7 @@ final class InheritedSuperclassResolution {
     }
     String enclosing = typeName.substring(0, dollar);
     return extendedSuperclass(scanner, file, enclosing)
-        .map(superTypeName -> scanner.files().stream()
-            .filter(superFile -> superFile.typeName().equals(superTypeName))
-            .findFirst()
+        .map(superTypeName -> selectedTypeFile(scanner, superTypeName)
             .map(superFile -> SourceMetadataScanner.typeDeclarations(superFile).stream()
                 .anyMatch(member -> simpleName.equals(member.name())
                     && scanner.typeContaining(superFile, member.start())
@@ -162,6 +160,32 @@ final class InheritedSuperclassResolution {
                         scanner, superFile, member, file.packageName())))
             .orElse(false))
         .orElse(false);
+  }
+
+  /**
+   * The selected file declaring the named type, at ANY declaration
+   * position: {@code SourceFile.typeName()} carries only the file's
+   * FIRST top-level type, so a superclass at a secondary position (or a
+   * nested type) is invisible to a file-level lookup — the same
+   * first-position bias the same-CU and same-package arms close for
+   * direct resolution (plan-review round on the coderabbit dispositions;
+   * K41). Duplicated type names across selected files (illegal Java)
+   * resolve to the first declaring file; both over- and under-shadow
+   * remain possible on that illegal input (the sibling arms abstain on
+   * ambiguity; this lookup cannot, and the shapes are outside the
+   * compilable-input contract).
+   */
+  private static Optional<SourceMetadataScannerState.SourceFile> selectedTypeFile(
+      SourceMetadataScanner scanner, String typeName) {
+    for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(candidate)) {
+        if (scanner.typeContaining(candidate, type.start()).equals(typeName)) {
+          return Optional.of(candidate);
+        }
+      }
+    }
+    return Optional.empty();
   }
 
   /**
@@ -187,13 +211,17 @@ final class InheritedSuperclassResolution {
 
   /**
    * The same compilation unit's top-level type with the simple name, when
-   * exactly one exists: same-CU declarations shadow single-type imports
-   * (JLS 6.4.1) — the import arm of resolveReferenceType is inverted for
-   * them — and, unlike the samePackage arm, this resolves the type at ANY
-   * declaration position, not only the file's first (K30b). Nested
-   * declarations are excluded: a member type of a sibling top-level type
-   * is not in the subclass's scope (the enclosing-scope member guards
-   * handle those). Ambiguous duplicates (illegal Java) abstain as empty.
+   * exactly one exists: same-CU declarations bind before single-type
+   * imports (JLS 6.4.1) — and a single-type-import whose simple name
+   * matches a same-CU top-level declaration is in fact a compile-time
+   * error ("already defined in this compilation unit", the scratch javac
+   * receipt in RESOLUTION-172), so the delegated resolver's import-first
+   * order is inverted for them — and, unlike the samePackage arm, this
+   * resolves the type at ANY declaration position, not only the file's
+   * first (K30b). Nested declarations are excluded: a member type of a
+   * sibling top-level type is not in the subclass's scope (the
+   * enclosing-scope member guards handle those). Ambiguous duplicates
+   * (illegal Java) abstain as empty.
    */
   private static Optional<String> sameCompilationUnitTypeName(
       SourceMetadataScanner scanner,

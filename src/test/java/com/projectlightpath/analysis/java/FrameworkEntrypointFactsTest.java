@@ -7074,10 +7074,11 @@ final class FrameworkEntrypointFactsTest {
 
   /**
    * K30a (#172): base and concrete annotated subclass in the SAME
-   * compilation unit, base declared FIRST ⇒ EMITS. The samePackage arm
-   * of resolveReferenceType iterates the file itself and matches its
-   * FIRST top-level type, so the simple spelling resolves — the
-   * JLS-correct same-CU binding (strongest form) and ArC-faithful.
+   * compilation unit, base declared FIRST ⇒ EMITS. The same-CU arm of
+   * the extends resolution binds the simple spelling to the
+   * compilation unit's top-level type at any declaration position
+   * (JLS 6.4.1: same-CU binds before the import arms; K30b pins the
+   * subclass-first order through the same arm).
    */
   @Test
   void k30aInheritedObserverSameUnitBaseFirstEmits() throws IOException {
@@ -7096,8 +7097,8 @@ final class FrameworkEntrypointFactsTest {
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
     assertEquals(1, entrypoints(facts, "demo.AbstractBase#onBaseEvent").size(),
-        "the samePackage arm resolves the first top-level type of the "
-            + "same compilation unit; facts: " + facts.frameworkFacts());
+        "the same-CU arm resolves top-level types at any position; facts: "
+            + facts.frameworkFacts());
   }
 
   /**
@@ -7374,6 +7375,126 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(facts, "base.AbstractBase#onBaseEvent").size(),
         "a member type nested inside a member type is not inherited, so "
             + "the import binds the extends clause; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K41 (#172, disposition-plan review round): the enclosing type's
+   * superclass sits at a SECONDARY position in its file — the shadow
+   * guard's lookup must find it there (a file-level typeName lookup
+   * sees only each file's first top-level type) ⇒ the inherited member
+   * shadows the import and the imported base DECLINES.
+   */
+  @Test
+  void k41InheritedObserverSecondarySuperclassPositionDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k41/src/main/java");
+    write(root, "base/AbstractBase.java", """
+        package base;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/Holder.java", """
+        package demo;
+        public class Holder { }
+        class Super {
+          /** A plain namesake inherited into subclasses' scopes. */
+          public static class AbstractBase { }
+        }
+        """);
+    write(root, "demo/Outer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import base.AbstractBase;
+        public class Outer extends Super {
+          @ApplicationScoped
+          public static class NestedChild extends AbstractBase { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "base.AbstractBase#onBaseEvent").isEmpty(),
+        "the superclass is found at its secondary position, so the "
+            + "inherited member type shadows the import; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K42 (#172, disposition-plan review round 2): the subclass declares a
+   * PRIVATE method with the observer's exact signature. JLS override
+   * semantics would keep the inherited observer (private methods never
+   * override, JLS 8.4.8) — but ArC 3.40.1's inherited-method walk
+   * dedupes by {@code MethodSignatureKey} (name + parameter types +
+   * return type, visibility IGNORED — Jandex: "everything else is
+   * ignored, including visibility") and SKIPS the base's observer when
+   * the subclass declares a colliding key ⇒ the imported base DECLINES;
+   * emitting here would fabricate a registration ArC never makes.
+   */
+  @Test
+  void k42InheritedObserverPrivateNamesakeSignatureDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k42/src/main/java");
+    write(root, "demo/AbstractBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class ConcreteChild extends AbstractBase {
+          /** A private namesake: not a JLS override, but ArC's signature key collides. */
+          private void onBaseEvent(String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "demo.AbstractBase#onBaseEvent").isEmpty(),
+        "ArC's signature-key dedupe ignores visibility: the private "
+            + "same-signature namesake suppresses the inherited "
+            + "observer; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K43 (#172, disposition-plan review round 2): the subclass declares
+   * an OVERLOAD with the observer's name but a DIFFERENT signature —
+   * ArC's signature key does not collide, so the inherited observer
+   * stays registered and the base's root EMITS; the witness exclusion
+   * is signature-precise, not name-only.
+   */
+  @Test
+  void k43InheritedObserverOverloadKeepsWitnessEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k43/src/main/java");
+    write(root, "demo/AbstractBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class ConcreteChild extends AbstractBase {
+          /** An overload, not an override: the signature key differs. */
+          void onBaseEvent(Integer event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.AbstractBase#onBaseEvent").size(),
+        "a same-name overload does not collide with ArC's signature "
+            + "key, so the base's observer stays registered; facts: "
             + facts.frameworkFacts());
   }
 

@@ -42,12 +42,12 @@ final class InheritedObserverScanning {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(file)) {
         String typeName = scanner.typeContaining(file, type.start());
-        Set<String> observesMethodNames =
-            observesMethodNames(scanner, file, typeName);
+        Set<String> observesMethodSignatureKeys =
+            observesMethodSignatureKeys(scanner, file, typeName);
         if (isAbstractObservesBeanBase(scanner, file, type, typeName)
-            && !observesMethodNames.isEmpty()
+            && !observesMethodSignatureKeys.isEmpty()
             && concreteSubclassBeanExists(
-                scanner, typeName, observesMethodNames, autoAddScopeTypes)) {
+                scanner, typeName, observesMethodSignatureKeys, autoAddScopeTypes)) {
           result.add(typeName);
         }
       }
@@ -77,12 +77,15 @@ final class InheritedObserverScanning {
   }
 
   /**
-   * The names of the type's own methods carrying a canonical
+   * The SIGNATURE KEYS of the type's own methods carrying a canonical
    * {@code @Observes} parameter annotation (jakarta or javax — the
    * CDI_OBSERVES_ANNOTATIONS canonical set); empty when the type
-   * declares none.
+   * declares none. The key mirrors ArC's MethodSignatureKey as far as
+   * the text seam allows: method name, parameter TYPE texts
+   * (annotations and names ignored — the parameters() parser), and the
+   * return type, whitespace-normalized.
    */
-  private static Set<String> observesMethodNames(
+  private static Set<String> observesMethodSignatureKeys(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String typeName) {
@@ -97,10 +100,55 @@ final class InheritedObserverScanning {
       if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
               file, method.parameters(), "Observes", observesCanonicalNames())
           .isEmpty()) {
-        result.add(method.name());
+        result.add(observerSignatureKey(scanner, file, method));
       }
     }
     return result;
+  }
+
+  /**
+   * True when the type declares a method whose signature key collides
+   * with one of the given base keys — ArC's
+   * {@code Methods.isOverridden}-equivalent dedupe (name + parameter
+   * types + return type; visibility and staticness ignored, JLS
+   * override semantics do NOT apply — a private same-signature
+   * namesake still costs the witness because ArC's key ignores
+   * visibility; a same-name OVERLOAD with a different signature does
+   * not). See {@link #concreteSubclassBeanExists}.
+   */
+  private static boolean declaresCollidingMethod(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String typeName,
+      Set<String> baseObserverSignatureKeys) {
+    for (SourceMetadataScannerState.MethodInfo method
+        : SourceMetadataScanner.methods(file)) {
+      if (!baseObserverSignatureKeys.contains(
+              observerSignatureKey(scanner, file, method))) {
+        continue;
+      }
+      if (scanner.typeContaining(
+              file, SourceMetadataScanner.declarationStart(file, method.start()))
+          .equals(typeName)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** The signature key of one method (see {@link #observesMethodSignatureKeys}). */
+  private static String observerSignatureKey(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method) {
+    StringBuilder key = new StringBuilder(method.name()).append('\u0000');
+    for (SourceMetadataScannerState.Parameter parameter
+        : SourceMetadataScanner.parameters(file, method.parameters())) {
+      key.append(parameter.type().replaceAll("\\s+", "")).append(',');
+    }
+    return key.append('\u0000')
+        .append(method.returnType().replaceAll("\\s+", ""))
+        .toString();
   }
 
   /**
@@ -110,15 +158,22 @@ final class InheritedObserverScanning {
    * bean-candidate kind plus a CDI bean-defining annotation. The bases
    * set being built is never consulted here (non-circularity, K20).
    *
-   * <p>A subclass that declares a method NAME-colliding with one of the
-   * base's @Observes methods is not a witness (CodeRabbit round on
-   * #214): CDI does not keep the inherited observer for an overriding
-   * subclass, and a re-declared @Observes override is registered as the
-   * SUBCLASS's observer — which the direct arm emits on its own — so in
-   * both cases the base's declaration is not the invoked root for that
-   * bean. The name collision is a bounded over-approximation of
-   * override detection (an overload with the same name also excludes
-   * the witness — abstention, the safe direction).
+   * <p>A subclass that declares a method with the SAME SIGNATURE KEY as
+   * one of the base's @Observes methods is not a promotion witness
+   * (CodeRabbit round on #214): ArC's inherited-method walk dedupes by
+   * {@code MethodSignatureKey} — name, parameter types, and return
+   * type, with visibility and staticness IGNORED (Jandex: "everything
+   * else is ignored, including visibility") — and skips the inherited
+   * observer when the subclass declares a colliding key; a re-declared
+   * @Observes override is registered as the SUBCLASS's observer (which
+   * the direct arm emits on its own). The key is compared on
+   * parameter/return TYPE TEXT, approximating Jandex's erased types:
+   * the under-match residual is generic specialization (different
+   * text, same erasure keeps the witness — recorded in
+   * PLAN-172-coderabbit-rounds); a PARTIAL override (the subclass
+   * overrides one of several @Observes methods) loses the
+   * non-overridden methods' registration at type granularity — both
+   * bounded residuals of the type-level channel.
    */
   private static boolean concreteSubclassBeanExists(
       SourceMetadataScanner scanner,
@@ -145,28 +200,6 @@ final class InheritedObserverScanning {
                     scanner, file, typeName))) {
           return true;
         }
-      }
-    }
-    return false;
-  }
-
-  /**
-   * True when the type declares a method with one of the given names
-   * (the override-or-overload heuristic; see
-   * {@link #concreteSubclassBeanExists}).
-   */
-  private static boolean declaresCollidingMethod(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String typeName,
-      Set<String> baseObservesMethodNames) {
-    for (SourceMetadataScannerState.MethodInfo method
-        : SourceMetadataScanner.methods(file)) {
-      if (baseObservesMethodNames.contains(method.name())
-          && scanner.typeContaining(
-                  file, SourceMetadataScanner.declarationStart(file, method.start()))
-              .equals(typeName)) {
-        return true;
       }
     }
     return false;

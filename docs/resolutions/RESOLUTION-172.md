@@ -240,6 +240,51 @@ dropped) ⇒ red **K39 only**; m10 (same-package any-position arm dropped)
 **K37a and K37b**; m12 (depth equality reverted to the prefix test) ⇒ red
 **K40 only**.
 
+## Disposition-plan review rounds (on PLAN-172-coderabbit-rounds.md)
+
+Two adversarial rounds reviewed the consolidated dispositions before the
+inline replies; both folded in the same commit.
+
+**Round 1** (4 findings): BLOCKER — the inherited-member shadow guard
+located the enclosing type's superclass by file-level `typeName()`
+(first top-level type only), so a superclass at a SECONDARY file
+position with an inherited member namesake produced a false POSSIBLE
+for the imported base (the same first-position bias the same-CU and
+same-package arms close elsewhere). Fixed with `selectedTypeFile`
+(exact typeName at ANY declaration position, duplicates resolving to
+the first declaring file toward decline); K41 pins the decline.
+MAJOR — the name-only override heuristic missed two manifestations;
+the static/private half was fixed (JLS 8.4.8), the partial-override
+half recorded (type-granularity residual). MINOR — K30a's pin text
+rewritten to the same-CU arm. NIT — same-CU javadoc citation corrected
+(import + same-CU namesake is a compile error, not shadowing).
+
+**Round 2** (4 findings): BLOCKER — the round-1 instance-non-private
+filter was falsified by primary source: ArC 3.40.1's inherited-method
+walk dedupes by `MethodSignatureKey` (name, parameter types, return
+type — "everything else is ignored, including visibility") and skips
+the base's observer on key collision, so a PRIVATE same-signature
+namesake SUPPRESSES the inherited observer and the round-1 K42 emission
+fabricated a registration ArC never makes. Fixed: the witness exclusion
+now implements ArC's actual signature-key rule (name + parameter TYPE
+texts + return type, annotations/parameter names/visibility/staticness
+ignored); K42 re-pinned as a DECLINE with the ArC receipt; new K43 pins
+that a same-name OVERLOAD keeps the witness and the base EMITS. New
+residual: the key is TYPE-TEXT compared, approximating Jandex's erased
+types — generic specialization under-matches and keeps the witness.
+MAJOR — both rounds now recorded here (this section) and the plan's
+Status line separates committed CodeRabbit work from the review-round
+folds. MINOR — the unpinned static branch dissolved (staticness is
+irrelevant to ArC's key; the legal shapes are K43's). NIT —
+`selectedTypeFile`'s duplicate direction documented.
+
+**Mutation receipts** (focused runs): m13 (selectedTypeFile reverted to
+the file-level lookup) ⇒ red **K41 only**; m14 (the signature-key rule
+reverted to name-only) ⇒ red **K43 only** (K42 stays declined under
+both rules — names collide). Gates after the folds: `make adapter-test`
+1479/1479 **zero failures** (29/29 focused K-cells, K16–K43),
+`make java-lint` PASS, `make adapter-coverage` PASS.
+
 ## #159 item 1 disposition
 
 The abstract-class/enum shapes named in the issue text are already
