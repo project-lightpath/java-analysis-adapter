@@ -163,7 +163,13 @@ The visibility channel (the issue's precondition):
   `qualifier_*` and `values_*`.
 - Code: `route_values_mirror_unattributed`; member identity:
   class-block conflicts keep the TYPE identity, method-block conflicts
-  are `owner#method(arity)` (the producerQualifiers spelling).
+  are `owner#method(arity)` — with the owner derived from the SAME
+  `ownerTypeFor(file, method)` value the mirror lookup used (plan
+  review round 3, finding 2 — do not copy the bean-side
+  `site.file().typeName()` spelling literally; for routes the two
+  coincide by construction because the routesForFile filter restricts
+  to the first top-level type's methods, but deriving from the lookup
+  owner keeps them from ever drifting).
   **Merge policy (plan review round 2, finding 3):** one route can
   accumulate unprovable conflicts from several kinds and blocks at
   once (class paths, class http-methods, method paths, method
@@ -343,6 +349,15 @@ dedicated pin anywhere but is covered transitively by the escape cells
   equivalent and carries the F8/gate semantics' own disposition;
   recorded for the follow-up candidate: a fact-bearing abstention
   surface for fully-dropped route classes.
+- **R6 — pre-existing bean nested-producer identity divergence
+  (recorded to avoid rediscovery, plan review round 3, finding 2b).**
+  On the bean producer path the slice-2 evidence identity names
+  `site.file().typeName()` (the top-level owner) while the mirror
+  lookup resolves against `scanner.ownerTypeFor(file, method)` — for
+  a `@Bean` method in a NESTED class the two diverge (the identity
+  under-names the owner). Pre-existing #208 behavior, out of #209's
+  scope by §3.3 (the bean side is untouched); a follow-up candidate
+  only.
 - **R2 — D3/D4 non-conflict declines keep the textual re-guess**
   (slice-2 R1, unchanged: the textual answer is unchallenged, not
   disproven).
@@ -404,6 +419,10 @@ sanctioned §4 edits:
    mirror (`@Wrapper(@Profile("inner")) @Profile("a\"b")`) — render
    unusable → fail-closed `[]` + `profile_mirror_unattributed` +
    UNRESOLVED cap (slice-2 behavior pinned as the unprovable boundary).
+   GREEN-AT-RED, disclosed (plan review round 3, finding 1; the
+   RESOLUTION-202 round-1 findings-2 precedent): this cell pins
+   TODAY's behavior as the boundary the mirror-answer must not cross —
+   it passes at RED by construction and guards the GREEN diff.
 4. `nestedConditionConflictAnswersFromTheMirror` — conditions
    `["@ConditionalOnProperty(name=\"real\")"]`, no abstention.
 5. `producerSiteMirrorAnswerMergesBothBlocks` — method-block conflict
@@ -501,7 +520,9 @@ fact-filter helpers in both test classes.
 PLAN_209_01 (this document) → adversarial plan-review round(s)
 (REVIEW_209_plan_nn, findings folded here) → RED_209_01 (the §7 cells
 failing + the §4 pin edits, expected failure set = the spike's 10 plus
-the new cells) → GREEN_209_01 (minimal fix) → REFACTOR_209_01 (if
+the new cells; the GREEN-AT-RED boundary cells — §7 cell 3 and cell 10
+— are disclosed as passing-by-construction guards, the RESOLUTION-202
+findings-2 precedent) → GREEN_209_01 (minimal fix) → REFACTOR_209_01 (if
 needed) → EVIDENCE_209_01 (four-gate receipts + changed-line coverage)
 → REVIEW_209_nn implementation review rounds to zero new addressable
 findings → PR → CodeRabbit follow-up rounds per the #200/#208
@@ -546,6 +567,25 @@ drop, httpMethods intersection, methodPathsAllowed explicit-gate
 arms). Attack surfaces verified clean: the null-attribute
 `values(args, null)` leak (unreachable — single-attribute callers
 only), PMD/GodClass headroom, and the double-attachment check.
+
+## 10c. Plan review round 3 (REVIEW_209_plan_03, findings folded)
+
+Two MINOR plan-text findings, no design change: (1) §7 cell 3 is
+green-at-RED (it pins today's unprovable boundary as the guard the
+GREEN diff must not cross) — disclosed in §7 and §10 per the
+RESOLUTION-202 findings-2 precedent, with the other new cells
+verified failing today; (2) the route method-block evidence owner is
+derived from the same `ownerTypeFor` value the mirror lookup used
+(§3.2), and the pre-existing bean nested-producer identity divergence
+is recorded as out-of-scope residual R6. Attack surfaces verified
+clean: the two-mirror `uniqueMirror` miss is impossible (declaration
+annotation mirrors only — nested instances render as string values
+inside the wrapper mirror); the mirror-answer flows through the
+identical render/parse code a clean site uses; the rider's `[i]`
+suffix cannot perturb any identity-string consumer; flag-off reaches
+no conflict state; `routeFactId` excludes the new field; no test
+constructs `Route` directly; the Quarkus pin-2 fixture traces to the
+expected `["/real"]` answer.
 
 ## 11. Confidence score
 
