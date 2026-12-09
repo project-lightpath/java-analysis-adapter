@@ -297,6 +297,21 @@ dispositioned deviation documented in the commit message). Zero edits
 to existing tests are planned; any RED-run surprise gets the PLAN-197
 §6 treatment (enumerated expectation, deviation documented).
 
+MEASURED DEVIATION (GREEN full-suite run, sanctioned here): exactly
+ONE existing pin fails under §3.3 — `AdvisoryTypeLookupTest` A10
+`secondaryTopLevelTypeIsInvisible`: the walk's first-type-only
+envelope key made a SECONDARY top-level type (`class Second` in
+`First.java`) invisible to `resolve("demo.Second")`; the §3.3 recovery
+resolves it from the index (typeName `demo.Second`, site `First.java`)
+— the javac-true answer and exactly the umbrella-AC direction for the
+investigation-only advisory lane (the default fact set and
+`scan.diagnostics()` are untouched by §3.3). The round-7 fixture sweep
+missed this shape (it checked escape-spelled directives, not
+secondary-type envelope keys). SANCTIONED EDIT: A10's second assertion
+updates to expect the recovered answer, with the javadoc noting the
+#211 supersession; the first assertion (`demo.First` resolves) is
+unchanged. This is the only deviation in the 1246-test run.
+
 ## 5. Documented residuals (defect class + fail-closed alternative)
 
 - **R1 — descriptor/producer-type ladders keep textual on correlation
@@ -333,8 +348,11 @@ to existing tests are planned; any RED-run surprise gets the PLAN-197
   recorded as a FOLLOW-UP CANDIDATE with its own blast-radius
   measurement, the PLAN-202 §5-R3 → slice-3 precedent.
 - **R2 — `JvmBinaryNames` textual-dialect rendering** stays: rule 1
-  is already index-first (`TypeInfo.binaryName()`), rules 2-4 abstain
-  rather than guess. Defect class: binary-name rendering when the
+  is already index-first (`TypeInfo.binaryName()`), rules 2-3 abstain
+  when unproven and never fall through to a weaker rule, and rule 4
+  keeps the guarded JLS-default rendering (`binary == canonical`
+  unless a `$` precedes the last dot) — the documented residual.
+  Defect class: binary-name rendering when the
   index and file-set chains both abstain (guarded `$` spellings);
   fail-closed alternative: empty descriptor (loses the fact) —
   declined; the guard IS the abstention.
@@ -455,8 +473,8 @@ flag-off golden per shape):
    classic fact is javac-approved); a generic-comma overload pair
    correlates through the bijection (the textual arity splitter does
    not miscount). The decline branch is VACUOUS on constructible
-   input (the slice-1 vacuous-decline precedent): the GREEN
-   implementation extracts the decline decision into a
+   input (the slice-1 vacuous-decline precedent): the decline
+   decision is extracted into a
    package-private seam in `FrameworkMainMethodScanning` (a tiny
    predicate over correlation + owner discipline + name-level
    absence), and the cell pins it UNIT-LEVEL through that seam with
