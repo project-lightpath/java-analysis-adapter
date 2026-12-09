@@ -6998,24 +6998,37 @@ final class FrameworkEntrypointFactsTest {
 
   /**
    * K28 (#172): extends clause referencing a type outside the selected
-   * files ⇒ declined (unresolvable superclass, incomplete-scan
-   * abstention).
+   * files ⇒ declined. CodeRabbit round on #172: the fixture now includes
+   * a SELECTED qualifying base ({@code base.AbstractBase}) that the child
+   * does NOT extend — the child's qualified {@code other.AbstractBase}
+   * clause resolves to no selected file, so the selected base keeps no
+   * subclass and the decline is attributable to the unresolvable clause,
+   * not to the absence of any base (the pre-fix fixture was vacuous).
    */
   @Test
   void k28InheritedObserverSuperclassOutsideSelectionDeclined() throws IOException {
     Path root = quarkusRoot("quarkus-k28/src/main/java");
+    write(root, "base/AbstractBase.java", """
+        package base;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
     write(root, "demo/ConcreteChild.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
-        public class ConcreteChild extends demo2.UnselectedBase { }
+        public class ConcreteChild extends other.AbstractBase { }
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
-    assertTrue(facts.frameworkFacts().stream()
-        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
-        .toList().isEmpty(),
-        "no selected base, no emission; facts: " + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "base.AbstractBase#onBaseEvent").isEmpty(),
+        "the selected base is not the resolved superclass — the qualified "
+            + "clause names an unselected type, so nothing registers the "
+            + "observer; facts: " + facts.frameworkFacts());
   }
 
   /**
@@ -7080,13 +7093,14 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K30b (#172, residual pin): same compilation unit, SUBCLASS declared
-   * first ⇒ declined — the file's simpleTypeName is the child, so the
-   * later-declared base is invisible to every resolution arm (a
-   * documented false-decline residual, PLAN-172 §6.3).
+   * K30b (#172, CodeRabbit round): same compilation unit, SUBCLASS declared
+   * first ⇒ EMITS. Same-CU declarations shadow imports and resolve at ANY
+   * declaration position (JLS 6.4.1; the samePackage arm alone sees only
+   * the file's first top-level type — the pre-fix decline was a false
+   * negative, now closed by the same-CU arm of the extends resolution).
    */
   @Test
-  void k30bInheritedObserverSameUnitChildFirstDeclined() throws IOException {
+  void k30bInheritedObserverSameUnitChildFirstEmits() throws IOException {
     Path root = quarkusRoot("quarkus-k30b/src/main/java");
     write(root, "demo/ConcreteChild.java", """
         package demo;
@@ -7101,10 +7115,54 @@ final class FrameworkEntrypointFactsTest {
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
-    assertTrue(entrypoints(facts, "demo.AbstractBase#onBaseEvent").isEmpty(),
-        "a base declared after the file's first top-level type is "
-            + "invisible to the samePackage arm; facts: "
-            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.AbstractBase#onBaseEvent").size(),
+        "the same-CU arm resolves a top-level type at any declaration "
+            + "position; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K36 (#172, CodeRabbit round): a member type with the base's simple
+   * name INHERITED into the subclass's enclosing type from that type's
+   * selected superclass shadows the single-type import (JLS 6.4.1) ⇒
+   * declined — the extends clause binds to the inherited plain namesake,
+   * so the imported base keeps no subclass and nothing registers its
+   * observer. The in-file memberTypeShadowsImport guard alone cannot see
+   * this (the namesake lives in the superclass's file).
+   */
+  @Test
+  void k36InheritedObserverInheritedMemberTypeShadowsImportDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k36/src/main/java");
+    write(root, "base/AbstractBase.java", """
+        package base;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/Super.java", """
+        package demo;
+        public class Super {
+          /** A plain namesake inherited into subclasses' scopes. */
+          public static class AbstractBase { }
+        }
+        """);
+    write(root, "demo/Outer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import base.AbstractBase;
+        public class Outer extends Super {
+          @ApplicationScoped
+          public static class NestedChild extends AbstractBase { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "base.AbstractBase#onBaseEvent").isEmpty(),
+        "the inherited member type shadows the import (JLS 6.4.1): the "
+            + "clause binds to Super.AbstractBase, not the imported base; "
+            + "facts: " + facts.frameworkFacts());
   }
 
   /**

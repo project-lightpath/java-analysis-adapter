@@ -109,9 +109,11 @@ bean evidence; every other caller passes `Set.of()`).
    linkage). #84/#94 follow-up candidate.
 2. Unselected/ambiguous superclass references (K28, K32): decline.
 3. Nested bases (K29, both the `extends Outer.Base` spelling and a simple
-   import of a nested type) and same-CU bases declared after the file's
-   first top-level type (K30b): decline (under-match only). K30a pins the
-   base-first same-CU order EMITTING (JLS-correct).
+   import of a nested type): decline (under-match only). Same-CU bases
+   now resolve at ANY declaration position (the CodeRabbit-round
+   same-CU arm closed the old declared-after-first residual; K30a/K30b
+   both emit). Deeper enclosing chains and multi-level inherited member
+   types (beyond the K36 single-level guard) remain with #84/#94.
 4. Un-annotated base + annotated subclass (K27): #84/#94 family.
 5. Superinterfaces / interface default `@Observes`: unchanged, ArC-faithful.
 6. Non-static member-class subclass shape (K10 family): unchanged, #159.
@@ -150,6 +152,48 @@ Verdict **IMPLEMENTATION-SOUND**; findings dispositioned:
    `declaresCanonicalObservesMethod` — rejected: pre-existing shared
    MethodInfo dialect (the direct arm behaves identically), illegal for
    real bean registration.
+
+## CodeRabbit PR review (round on #214, 3 MINOR — all addressed in the
+REVIEW_172 coderabbit commit)
+
+1. **Same-CU declarations must bind before an imported superclass**
+   (`InheritedObserverScanning.extendedSuperclass`). Valid per JLS 6.4.1
+   (same-CU type > single-type import); the two-arg resolver is
+   import-first. Empirical boundary receipt (scratch javac probe,
+   ephemeral): importing a simple name that is ALSO declared as a
+   top-level type in the same compilation unit is ILLEGAL Java —
+   "AbstractBase is already defined in this compilation unit" — so the
+   false-POSITIVE direction (imported base promoted while the clause
+   actually binds same-CU) cannot occur in compilable input. The legal
+   FALSE-NEGATIVE direction was real: a same-CU base declared after the
+   file's first top-level type (old K30b) was invisible to every arm.
+   Fix: a `sameCompilationUnitTypeName` arm resolves same-CU top-level
+   types at ANY declaration position before the import arms (ambiguous
+   duplicates — illegal Java — abstain). K30b flipped from a decline pin
+   to an emission pin (JLS-correct); the same-CU part of residual 3 is
+   CLOSED. Malformed-input direction handled by the same arm.
+2. **K28 was vacuous** — the fixture had no selected base at all, so the
+   decline was attributable to base absence, not the unresolvable extends
+   clause. Valid. Fix: the fixture now includes a selected qualifying
+   `base.AbstractBase` that the child does NOT extend (the qualified
+   clause names an unselected `other.AbstractBase`), so the decline is
+   attributable to the resolution. Cell rewritten (sanctioned: a cell
+   added by this PR's own RED).
+3. **Inherited member types can leave an unrelated imported base
+   promoted** — a member type inherited into the subclass's enclosing
+   type from that type's selected superclass also shadows single-type
+   imports (JLS 6.4.1), and `memberTypeShadowsImport` only sees in-file
+   declarations. Valid (legal shape, false-POSSIBLE direction). Fix:
+   `inheritedMemberTypeShadowsImport` follows the enclosing type's
+   superclass single level (the AGENTS site-filter precedent) and
+   abstains when a member with the spelling is declared by it. K36 pins
+   the decline (reddens pre-fix). Residual: deeper enclosing chains and
+   multi-level inherited members stay with the #84/#94 family.
+
+Mutation receipts (focused 21-cell run): m7 (same-CU arm bypassed) ⇒ red
+**K30b only**; m8 (inherited-member-type guard dropped) ⇒ red **K36 only**.
+Gates after the round: `make adapter-test` 1471 tests zero failures,
+`make java-lint` PASS, `make adapter-coverage` PASS.
 
 ## #159 item 1 disposition
 

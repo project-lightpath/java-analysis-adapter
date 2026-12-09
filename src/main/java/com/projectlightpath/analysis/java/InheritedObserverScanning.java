@@ -1,5 +1,6 @@
 package com.projectlightpath.analysis.java;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -172,12 +173,95 @@ final class InheritedObserverScanning {
       return Optional.empty();
     }
     String spelling = superclass.get(0);
-    if (spelling.indexOf('.') < 0
-        && QuartzRegistrarSiteScanning.memberTypeShadowsImport(
-            scanner, file, spelling, typeName)) {
-      return Optional.empty();
+    if (spelling.indexOf('.') < 0) {
+      // JLS 6.4.1 scope precedence for a simple superclass spelling, all
+      // checked BEFORE the import arms of resolveReferenceType:
+      // in-scope member types (declared, then single-level inherited into
+      // the enclosing type — the AGENTS site-filter precedent), then the
+      // same compilation unit's top-level types. CodeRabbit round on #172.
+      if (QuartzRegistrarSiteScanning.memberTypeShadowsImport(
+          scanner, file, spelling, typeName)
+          || inheritedMemberTypeShadowsImport(
+              scanner, file, spelling, typeName)) {
+        return Optional.empty();
+      }
+      Optional<String> sameUnit =
+          sameCompilationUnitTypeName(scanner, file, spelling, typeName);
+      if (sameUnit.isPresent()) {
+        return sameUnit;
+      }
     }
     return scanner.resolveReferenceType(spelling, file);
+  }
+
+  /**
+   * True when a member type with the simple name is inherited into the
+   * subclass's immediately enclosing type from THAT type's selected
+   * superclass (single level, the AGENTS site-filter rule): inherited
+   * member types shadow single-type imports (JLS 6.4.1), so the extends
+   * clause does not reach the imported base and the helper abstains
+   * (CodeRabbit round on #172, K36). Top-level subclasses have no
+   * enclosing type and never match.
+   */
+  private static boolean inheritedMemberTypeShadowsImport(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName,
+      String typeName) {
+    int dollar = typeName.lastIndexOf('$');
+    if (dollar < 0) {
+      return false;
+    }
+    String enclosing = typeName.substring(0, dollar);
+    return extendedSuperclass(scanner, file, enclosing)
+        .map(superTypeName -> scanner.files().stream()
+            .filter(superFile -> superFile.typeName().equals(superTypeName))
+            .findFirst()
+            .map(superFile -> SourceMetadataScanner.typeDeclarations(superFile).stream()
+                .anyMatch(member -> simpleName.equals(member.name())
+                    && scanner.typeContaining(superFile, member.start())
+                        .startsWith(superTypeName + "$")))
+            .orElse(false))
+        .orElse(false);
+  }
+
+  /**
+   * The same compilation unit's top-level type with the simple name, when
+   * exactly one exists: same-CU declarations shadow single-type imports
+   * (JLS 6.4.1) — the import arm of resolveReferenceType is inverted for
+   * them — and, unlike the samePackage arm, this resolves the type at ANY
+   * declaration position, not only the file's first (K30b). Nested
+   * declarations are excluded: a member type of a sibling top-level type
+   * is not in the subclass's scope (the enclosing-scope member guards
+   * handle those). Ambiguous duplicates (illegal Java) abstain as empty.
+   */
+  private static Optional<String> sameCompilationUnitTypeName(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName,
+      String typeName) {
+    List<String> matches = new ArrayList<>();
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (!simpleName.equals(type.name())
+          || isNestedDeclaration(file, type)) {
+        continue;
+      }
+      String candidate = scanner.typeContaining(file, type.start());
+      if (!candidate.equals(typeName)) {
+        matches.add(candidate);
+      }
+    }
+    return matches.size() == 1 ? Optional.of(matches.get(0)) : Optional.empty();
+  }
+
+  /** True when the declaration sits inside another type's body. */
+  private static boolean isNestedDeclaration(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type) {
+    return SourceMetadataScanner.typeDeclarations(file).stream()
+        .anyMatch(outer ->
+            outer.start() < type.start() && type.start() < outer.end());
   }
 
   /** The canonical @Observes spellings, shared with the scan's mechanism map. */
