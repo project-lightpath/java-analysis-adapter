@@ -1,10 +1,22 @@
 # Supply-chain triage file (#74). Trivy's YAML ignore file is EXPERIMENTAL and
 # NOT auto-loaded: the make recipe passes --ignorefile .trivyignore.yaml
 # explicitly. Schema is Trivy-native (id / expired_at / statement). Trivy
-# 0.72.0 HONORS expired_at (probe-verified with a live vulnerable dependency:
-# an entry dated 2020-01-01 does not suppress), and
-# tools/gates/check_trivyignore.py additionally enforces schema
-# completeness (statement/expired_at present) so entries cannot rot silently.
+# 0.72.0 HONORS expired_at when it is PRESENT (probe-verified with a live
+# vulnerable dependency: an entry dated 2020-01-01 does not suppress). An
+# entry WITHOUT expired_at suppresses indefinitely, so make supply-chain-scan
+# enforces expiry presence via an awk line-grammar guard
+# (tools/gates/trivyignore_guard.awk, #190 native-gates; its 44-cell probe
+# matrix is tools/gates/test_trivyignore_guard.sh). CANONICAL FORM the guard
+# accepts: one `vulnerabilities:` header; entries as `- id:` siblings;
+# keys id/expired_at/statement/paths/purls at the entry key indent; values
+# unquoted (a leading quote fails) and non-empty (except paths:/purls:,
+# which may be empty on the key line), with a space after the
+# colon; expired_at an unquoted yyyy-mm-dd date; multi-line text as block
+# scalars `|`/`|-`/`|+` only (no folded `>`, no digit indicators), whose
+# content must not begin with a quote character; sequence items strictly
+# deeper than their key; trailing comments allowed on entry lines (not on
+# the `vulnerabilities:` header). `statement` is a
+# reviewed-by-convention field.
 #
 # There is currently nothing triaged: every known MEDIUM/HIGH/CRITICAL finding
 # is remediated. Add entries ONLY with a rationale and a near-term expiry.

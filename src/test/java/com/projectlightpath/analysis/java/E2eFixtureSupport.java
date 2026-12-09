@@ -198,6 +198,38 @@ final class E2eFixtureSupport {
   }
 
   /**
+   * Builds the issue #154 scope-mismatch e2e {@link AnalysisContext}:
+   * the service-loader context shape, but {@code analysisScope=TEST}
+   * with ONLY the PRODUCTION {@code src/main/java} root declared —
+   * strict-equality root filtering includes zero roots, the condition
+   * the {@code source_tree_zero_included_source_roots} diagnostic makes
+   * visible.
+   */
+  static AnalysisContext scopeMismatchContext(String scenarioId, Path fixtureRoot,
+      Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("scope-mismatch-e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("scope-mismatch-e2e")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("test")
+        .analysisScope(AnalysisContext.Scope.TEST)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "service-loader-resources",
+            "service_loader_descriptor",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/resources/META-INF/services"))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
    * Builds the CDI injection e2e {@link AnalysisContext}: plain context plus
    * the observed Quarkus Arc bean registry declaration and a versioned
    * binding payload selecting the unique bean for the fixture's constructor

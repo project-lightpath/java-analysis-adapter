@@ -111,6 +111,8 @@ class E2eScenarioSuiteTest {
       case "scoped" ->
           E2eFixtureSupport.scopedContext(scenarioId, fixtureRoot, classes,
               sidecar.contextScope());
+      case "scope-mismatch" ->
+          E2eFixtureSupport.scopeMismatchContext(scenarioId, fixtureRoot, classes);
       default -> E2eFixtureSupport.plainContext(scenarioId, fixtureRoot, classes);
     };
     sidecar.assertMatches(new JavaAnalysisAdapter().analyze(context));

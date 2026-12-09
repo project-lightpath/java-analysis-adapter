@@ -1,0 +1,47 @@
+{
+  "scenarioId": "quartz-registrar/quartz-ladder-unresolved",
+  "matrixProvenance": {
+    "caseId": "quartz-ladder-unresolved",
+    "expectedRelationship": null,
+    "note": "Z28: the Z1 shape under the spring context kind \u2014 unrelated Spring families observed, spring-quartz-job-registrations NOT captured. The two-gate shape is found but the family is unobserved, so the ladder abstains: UNRESOLVED / ABSTAINED with registrationMetadataObserved=false (coverage-visible abstention, not silence). The @Bean registrar method also emits a lifecycle_callback fact (caller 'Spring ApplicationContext', certainty POSSIBLE \u2014 the spring-bean-annotations family is observed under the spring kind); it is pinned here so the fixture documents every fact it produces (implementation review round 1, finding 3)."
+  },
+  "analysisContext": {
+    "kind": "spring",
+    "note": "The existing spring context kind: Spring Boot 2.7.18 with spring-bean/web/data-repository families observed and the quartz family deliberately NOT captured."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Quartz scheduler (Spring SchedulerFactoryBean)",
+      "callee": "demo.MyJob#execute",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "registrar_call_site",
+          "attributes": {
+            "mechanism": "QuartzJob",
+            "kind": "quartz_job",
+            "registrationMetadata": "spring-quartz-job-registrations",
+            "registrationMetadataObserved": "false"
+          }
+        },
+        {
+          "kind": "job_entry_method"
+        }
+      ]
+    },
+    {
+      "relationshipType": "lifecycle_callback",
+      "caller": "Spring ApplicationContext",
+      "callee": "demo.Config#myJobDetail",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "bean_factory_annotation"
+        }
+      ]
+    }
+  ]
+}

@@ -16,13 +16,11 @@ record JavacResolverCell(
     Map<String, String> sources,
     List<Map<String, String>> extraUnits,
     BaselineMode baselineMode,
-    List<TextualProbe> textualProbes,
     List<ExpectedSite> expectedSites) {
 
   JavacResolverCell {
     sources = Map.copyOf(sources);
     extraUnits = List.copyOf(extraUnits);
-    textualProbes = List.copyOf(textualProbes);
     expectedSites = List.copyOf(expectedSites);
   }
 
@@ -45,7 +43,7 @@ record JavacResolverCell(
     }
     return new JavacResolverCell(
         id, family, siteFile, owner, method, release, sources, extraUnits,
-        baselineMode, textualProbes, aligned);
+        baselineMode, aligned);
   }
 
   private static int offset(Object site) {
@@ -62,23 +60,16 @@ record JavacResolverCell(
 
   /**
    * How the textual baseline is measured for one cell. FROZEN reads the
-   * pre-removal JSON capture; LIVE_TEXTUAL runs the production textual
-   * heuristics now; NONE records that no textual measurement exists.
+   * pre-removal JSON capture; NONE records that no textual measurement
+   * exists. (The LIVE_TEXTUAL mode — re-running the production textual
+   * heuristics for the annotation/type-shape families — was removed with
+   * issue #152; the frozen record keeps those cells' historical textual
+   * facts, and the committed-record guard compares the javac path only.)
    */
-  enum BaselineMode { FROZEN, LIVE_TEXTUAL, NONE }
+  enum BaselineMode { FROZEN, NONE }
 
   boolean baselineAvailable() {
     return baselineMode != BaselineMode.NONE;
-  }
-
-  /**
-   * One live-textual probe: the raw declaration text handed to the production
-   * heuristic, in the same ordinal order as the cell's javac facts.
-   */
-  record TextualProbe(Kind kind, String raw) {
-
-    /** Which production textual heuristic the raw text is measured with. */
-    enum Kind { PARAMETER_TYPE, ANNOTATION_NAME_TOKEN, ANNOTATION_ARGUMENT_TEXT }
   }
 
   enum Expectation {

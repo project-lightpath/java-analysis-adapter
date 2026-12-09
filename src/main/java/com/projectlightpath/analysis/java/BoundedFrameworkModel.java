@@ -70,7 +70,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         List<AnalysisContext.BindingCandidateMetadata> metadataOnlyMatches,
         long eligibleCandidateCount,
         List<AnalysisContext.ResolvedBindingMetadata> selectedRows,
-        Optional<String> requestedShape) {}
+        Optional<String> requestedShape,
+        boolean activeTypeMatchDeclined) {}
 
     private record SelectedFactsRequest(
         BoundedFrameworkModel model,
@@ -84,7 +85,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         int typeMatchCount,
         List<AnalysisContext.ResolvedBindingMetadata> bindingRows,
         SemanticCallFacts.Certainty certainty,
-        boolean legacyIdAllowed) {}
+        boolean legacyIdAllowed,
+        boolean competitorQualifierDeclined) {}
 
     private static List<SemanticCallFacts.Fact> injectionFacts(
         BoundedFrameworkModel model,
@@ -170,6 +172,13 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       List<SourceMetadataScannerState.BeanCandidate> matches = typeMatches.stream()
           .filter(candidate -> model.candidateMetadataActive(context, scanner, candidate) != Boolean.FALSE)
           .toList();
+      // CodeRabbit CR-1 (PR #200): a declined candidate removed by the
+      // qualifier filter below is invisible to the round-2 cap (which
+      // reads the post-filter matches). Its unknown qualifier set might
+      // have matched the request, so it must still prevent an unopposed
+      // DEFINITE — capture the decline on the PRE-filter active list.
+      boolean activeTypeMatchDeclined = matches.stream()
+          .anyMatch(candidate -> candidate.qualifierAbstention().present());
       matches = model.qualifierMatches(context, scanner, parameter, injection, matches);
       List<SourceMetadataScannerState.BeanCandidate> qualifiedTypeMatches = model.qualifierMatches(
           context, scanner, parameter, injection, typeMatches);
@@ -207,6 +216,11 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           requestedShape));
       boolean legacyIdAllowed = uniqueInjectionSite && matches.size() == 1;
       if (matches.isEmpty()) {
+        // CodeRabbit follow-up round 2: a declined same-type candidate
+        // that was filtered out must remain visible here too — the
+        // no-match fact reports the unknown qualifier set instead of
+        // silently masking a potential competitor. Certainty stays
+        // UNRESOLVED; no filtering change, no diagnostics.
         return List.of(model.injectionFact(new InjectionFactRequest(
             context,
             injection,
@@ -221,7 +235,13 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
             null,
             scanner,
             legacyIdAllowed,
-            "No active bounded bean candidate matches the injection type, qualifiers, profile, or binding metadata.")));
+            activeTypeMatchDeclined
+                ? "No active bounded bean candidate matches the injection "
+                    + "type, qualifiers, profile, or binding metadata; a "
+                    + "same-type candidate's qualifier set is unknown (javac "
+                    + "qualifier decline)."
+                : "No active bounded bean candidate matches the injection type, qualifiers, profile, or binding metadata.",
+            activeTypeMatchDeclined)));
       }
       SemanticCallFacts.Certainty certainty = certainty(new CertaintyRequest(
           model,
@@ -235,7 +255,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           metadataOnlyMatches,
           eligibleCandidateCount,
           selectedRows,
-          requestedShape));
+          requestedShape,
+          activeTypeMatchDeclined));
       return selectedFacts(new SelectedFactsRequest(
           model,
           context,
@@ -248,7 +269,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           typeMatches.size(),
           bindingRows,
           certainty,
-          legacyIdAllowed));
+          legacyIdAllowed,
+          activeTypeMatchDeclined));
     }
 
     private static List<SourceMetadataScannerState.BeanCandidate> applyBindingSelection(
@@ -288,8 +310,48 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
     }
 
     private static SemanticCallFacts.Certainty certainty(CertaintyRequest request) {
+      // Issue #197 slice 1: a declined qualifier site is authoritative —
+      // the empty requested set must not relax Spring matching into a
+      // wrong DEFINITE (the A5 no-bypass precedent).
+      if (request.injection().qualifierAbstention().present()) {
+        return SemanticCallFacts.Certainty.UNRESOLVED;
+      }
+      // Review round 2, finding 1: the SYMMETRIC candidate-side cap. A
+      // declined candidate's emptied qualifier list newly admits it to
+      // an unqualified QUARKUS injection point (the empty-request arm
+      // filters by noneMatch(explicitQualifier)); a bean whose true
+      // qualifier set is unknown-but-nonempty is not provably eligible,
+      // so a matched declined candidate abstains on certainty too —
+      // visible, never DEFINITE.
+      if (request.matches().stream()
+          .anyMatch(candidate -> candidate.qualifierAbstention().present())) {
+        return SemanticCallFacts.Certainty.UNRESOLVED;
+      }
+      // Issue #202 slice 2: the values-seam decline is authoritative —
+      // the emptied profile/condition lists would otherwise DISPEL the
+      // profileSelectionUnknown/hasConditions uncertainty and could
+      // grant a DEFINITE through exactCandidateSelection. Derived
+      // blast radius (PLAN-202 §3.4): profileMatches never returns
+      // FALSE, so values never remove a match or admit anyone new —
+      // the ONLY fabrication direction is certainty, and this cap
+      // closes it.
+      if (request.matches().stream().anyMatch(candidate ->
+          candidate.profileAbstention().present()
+              || candidate.conditionAbstention().present())) {
+        return SemanticCallFacts.Certainty.UNRESOLVED;
+      }
       if (uncertainMetadata(request)) {
         return SemanticCallFacts.Certainty.UNRESOLVED;
+      }
+      // CodeRabbit CR-1 (PR #200): a competitor rejected after its
+      // qualifiers became unknown must still prevent a DEFINITE result.
+      // If the declined candidate survived the filter it is in
+      // request.matches() and the cap above already fired (UNRESOLVED);
+      // reaching here means it was filtered out — the matched
+      // candidate's own answer is clean, only competitor uniqueness is
+      // unproven, which POSSIBLE expresses exactly.
+      if (request.activeTypeMatchDeclined()) {
+        return SemanticCallFacts.Certainty.POSSIBLE;
       }
       return exactBindingSelection(request)
               || exactCandidateSelection(request)
@@ -385,6 +447,12 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
               model.candidateMetadataActive(context, scanner, candidate) == null);
       boolean profileUnknown = matches.stream().anyMatch(candidate ->
           model.profileSelectionUnknown(context, scanner, candidate));
+      // Issue #202 slice 2 (implementation review round 1, finding 1):
+      // the emptied lists above go false on a values-declined match,
+      // so the limitation must carry the decline's own reason.
+      boolean valuesDeclined = matches.stream().anyMatch(candidate ->
+          candidate.profileAbstention().present()
+              || candidate.conditionAbstention().present());
       List<SemanticCallFacts.Fact> facts = new ArrayList<>();
       for (SourceMetadataScannerState.BeanCandidate candidate : matches) {
         AnalysisContext.BindingCandidateMetadata candidateMetadata =
@@ -392,7 +460,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         AnalysisContext.ResolvedBindingMetadata binding = bindingForCandidate(
             candidate, candidateMetadata, bindingRows);
         String limitation = limitation(
-            certainty, conditionUnknown, profileUnknown, matches.size());
+            certainty, conditionUnknown, profileUnknown, matches.size(),
+            request.competitorQualifierDeclined(), valuesDeclined);
         facts.add(model.injectionFact(new InjectionFactRequest(
             context,
             injection,
@@ -407,7 +476,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
             parameterIndex,
             scanner,
             legacyIdAllowed,
-            limitation)));
+            limitation,
+            request.competitorQualifierDeclined())));
       }
       return facts;
     }
@@ -431,15 +501,34 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         SemanticCallFacts.Certainty certainty,
         boolean conditionUnknown,
         boolean profileUnknown,
-        int matchCount) {
+        int matchCount,
+        boolean competitorQualifierDeclined,
+        boolean valuesDeclined) {
       if (certainty == SemanticCallFacts.Certainty.DEFINITE) {
         return null;
       }
       if (conditionUnknown || profileUnknown) {
         return "A profile or conditional bean registration is not resolved in the selected context.";
       }
+      if (valuesDeclined) {
+        // Issue #202 slice 2 (implementation review round 1, finding
+        // 1): the certainty drop is explainable, not silent — the
+        // candidate's profile or condition values are unknown to javac
+        // (the values seam declined), so the registration gate cannot
+        // be evaluated. Never a generic incomplete-metadata string
+        // when the decline is the actual reason.
+        return "A candidate's profile or condition values are unknown "
+            + "(javac values decline); the registration gate cannot be "
+            + "evaluated.";
+      }
       if (certainty == SemanticCallFacts.Certainty.UNRESOLVED) {
         return "The selected framework source or binding metadata is incomplete.";
+      }
+      if (competitorQualifierDeclined) {
+        // CodeRabbit CR-1: the certainty drop is explainable, not
+        // silent — a same-type competitor's qualifier set is unknown.
+        return "A same-type candidate's qualifier set is unknown (javac "
+            + "qualifier decline); competitor uniqueness is unproven.";
       }
       return matchCount > 1
           ? "Multiple active bounded bean candidates remain after source-level filtering."
@@ -474,11 +563,11 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           injection.file().displayPath(),
           List.of(owner + "#" + injection.member() + "(" + parameter.type() + ")"),
           injection.line(),
-          Map.of(
-              "parameter", parameter.type(),
-              "parameterIndex", parameterIndex == null ? "" : parameterIndex.toString(),
-              "injectionKind", injection.kind(),
-              "qualifiers", displayedQualifiers)));
+          // PMD-forced extraction (NPathComplexity on injectionFact):
+          // behavior-identical site-attribute construction.
+          injectionSiteAttributes(
+              injection, parameter, parameterIndex, displayedQualifiers,
+              request.competitorQualifierDeclined())));
       if (candidate != null) {
         evidence.add(candidateEvidence(model, scanner, candidate, candidateCount, registryMetadata,
             candidateMetadata, binding));
@@ -510,6 +599,32 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           providerFactId);
     }
 
+    /**
+     * The injection-point evidence attributes: the four site facts, the
+     * qualifier decline's fail-closed evidence under its own keys
+     * (issue #197 slice 1), and the hidden-competitor cap's visibility
+     * (CodeRabbit CR-1 — the certainty drop is explainable, not
+     * silent). Extracted from {@code injectionFact} for
+     * NPathComplexity; behavior-identical.
+     */
+    private static Map<String, String> injectionSiteAttributes(
+        SourceMetadataScannerState.InjectionPoint injection,
+        SourceMetadataScannerState.Parameter parameter,
+        Integer parameterIndex,
+        String displayedQualifiers,
+        boolean competitorQualifierDeclined) {
+      Map<String, String> siteAttributes = new java.util.LinkedHashMap<>();
+      siteAttributes.put("parameter", parameter.type());
+      siteAttributes.put("parameterIndex", parameterIndex == null ? "" : parameterIndex.toString());
+      siteAttributes.put("injectionKind", injection.kind());
+      siteAttributes.put("qualifiers", displayedQualifiers);
+      siteAttributes.putAll(injection.qualifierAbstention().qualifierAttributes());
+      if (competitorQualifierDeclined) {
+        siteAttributes.put("javacCompetitorQualifierDeclined", "true");
+      }
+      return siteAttributes;
+    }
+
     private static SemanticCallFacts.Evidence candidateEvidence(
         BoundedFrameworkModel model,
         SourceMetadataScanner scanner,
@@ -527,6 +642,15 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       attributes.put("qualifiers", String.join(",", candidate.qualifiers()));
       attributes.put("profiles", String.join(",", candidate.profiles()));
       attributes.put("conditions", String.join(",", candidate.conditions()));
+      // Issue #197 slice 1: the candidate-side qualifier decline is
+      // fail-closed (empty qualifiers) and visible under its own keys —
+      // class-level candidates are not producers, so this sits outside
+      // the producer gate.
+      attributes.putAll(candidate.qualifierAbstention().qualifierAttributes());
+      // Issue #202 slice 2: the values declines are fail-closed (empty
+      // values) and visible under their own per-kind keys.
+      attributes.putAll(candidate.profileAbstention().profileAttributes());
+      attributes.putAll(candidate.conditionAbstention().conditionAttributes());
       if (candidate.producer()) {
         JavacDescriptorOutcome descriptor = model.producerDescriptor(scanner, candidate);
         descriptor.descriptor()
@@ -634,8 +758,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           .filter(row -> row.selected() != Boolean.FALSE)
           .toList();
       boolean exact = exactTarget(model, scanner, target, activeRows);
-      boolean profileUnknown = beanOwner != null
-          && model.profileSelectionUnknown(context, scanner, beanOwner);
+      boolean profileUnknown = proxyProfileUnknown(model, context, scanner, beanOwner);
       SemanticCallFacts.Certainty certainty = profileUnknown || !context.metadataObserved(sourceMetadata)
           ? SemanticCallFacts.Certainty.UNRESOLVED
           : exact ? SemanticCallFacts.Certainty.DEFINITE : SemanticCallFacts.Certainty.POSSIBLE;
@@ -650,6 +773,10 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // Issue #62: the descriptor member's javac abstention rides the
       // proxy fact's evidence (never scan.diagnostics()).
       descriptor.mergeAbstentionsInto(attributes);
+      // Issue #202 slice 2: the bean owner's values decline rides the
+      // proxy fact's evidence under its own keys (the #62 channel
+      // shape — explainable, never a scan-global diagnostic).
+      attributes.putAll(ownerProfileAbstention(beanOwner).profileAttributes());
       SemanticCallFacts.Evidence evidence = new SemanticCallFacts.Evidence(
           model.framework == AnalysisContext.Framework.QUARKUS ? "bean_scope" : "advisor_annotation",
           target.file().displayPath(),
@@ -673,6 +800,33 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           "not_evidence_of_absence",
           null,
           model.unambiguousProxyProviderFactId(activeRows, scanner, target));
+    }
+
+    /**
+     * The proxy lane's profile uncertainty (issue #202 slice 2, plan
+     * review round 1 finding 1): the lane computes certainty from
+     * profileSelectionUnknown INDEPENDENTLY of the injection ladder —
+     * the emptied profile list of a values-declined bean owner would
+     * dispel that uncertainty and could grant a fabricated DEFINITE
+     * proxy_dispatch, so the profile decline caps here too (conditions
+     * drive no proxy-lane uncertainty).
+     */
+    private static boolean proxyProfileUnknown(
+        BoundedFrameworkModel model,
+        AnalysisContext context,
+        SourceMetadataScanner scanner,
+        SourceMetadataScannerState.BeanCandidate owner) {
+      if (owner == null) {
+        return false;
+      }
+      return model.profileSelectionUnknown(context, scanner, owner)
+          || owner.profileAbstention().present();
+    }
+
+    /** The bean owner's profile abstention, NONE without an owner. */
+    private static JavacAbstentionEvidence ownerProfileAbstention(
+        SourceMetadataScannerState.BeanCandidate owner) {
+      return owner == null ? JavacAbstentionEvidence.NONE : owner.profileAbstention();
     }
 
     private static boolean inactiveOwner(
@@ -751,7 +905,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       Integer parameterIndex,
       SourceMetadataScanner scanner,
       boolean legacyIdAllowed,
-      String limitation) {}
+      String limitation,
+      boolean competitorQualifierDeclined) {}
 
   /** Enriches the provider graph with framework-owned facts without replacing it. */
   @Override
