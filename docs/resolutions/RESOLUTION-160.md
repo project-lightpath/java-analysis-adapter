@@ -91,6 +91,16 @@ Both defaults stand until the owner rules in the #160 thread; an
 override amends this record. **The PR does not merge before the
 ruling** (or an explicit let-the-default-stand).
 
+**Owner ruling (2026-12-09, post-merge confirmation):** JC-2(a) is
+explicitly confirmed — DEFINITE keeps invocation semantics. Stated
+rationale: the project's goal is as accurate as possible an assessment
+of whether a public symbol is reachable; a registration-proven
+re-scope would report unreachable symbols (profile-excluded or
+untriggered jobs) as DEFINITE roots, which is the accuracy failure
+the invocation semantics exists to prevent. JC-1(a) stands unchanged
+(runtime-capture contract sketched, not implemented, until an estate
+needs it).
+
 ## What changed
 
 - **PIN_160** (`FrameworkEntrypointFactsTest`, additions only): C1 =
