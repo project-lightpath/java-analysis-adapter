@@ -123,7 +123,7 @@ never resolved in the index; there is no owner-resolution check before
 the empty-group return). A blind decline there would silently drop
 legitimate mains on any owner-spelling divergence between the textual
 dialect and the index (e.g. an escape-spelled package directive
-defeats the textual `packageName` read but not javac — the §3.3 cell-5
+defeats the textual `packageName` read but not javac — the §7 cell-6
 fixture class). The decline is therefore CONDITIONED on the launch
 arm's owner discipline (`JavacLaunchProtocol.java:80-89`): the owner
 key must resolve to exactly one index type AND that type must be
@@ -195,7 +195,8 @@ No fact ID changes in this slice, by construction and by measurement:
   spellings). Documented; no new ID namespace is needed because no
   fact's identity spelling changes.
 - A RED cell pins ID stability explicitly on the new fixtures
-  (flag-on vs flag-off fact IDs identical).
+  (§3.4): facts emitted in BOTH flag runs keep byte-identical IDs;
+  cell 2's declined fact is absent flag-on, never re-spelled.
 
 ### 3.5 Post-slice-3/4 deletion audit (§11 protocol)
 
@@ -269,12 +270,19 @@ to existing tests are planned; any RED-run surprise gets the PLAN-197
   declined; the guard IS the abstention.
 - **R3 — classic-arm ladder residuals on decline paths**: when the
   correlation declines, the #186 ladder (with its FLPATH-5124
-  multi-level-inheritance residual) still decides. Defect class:
-  wrong classic-main emission on doubly-inherited shadowed String in
-  a comment-corrupted or multi-type file. Fail-closed alternative:
-  decline the candidate (fact loss on shapes javac cannot attribute);
-  declined — the ladder is javac-probed on its followed set, the
-  unfollowed set is the documented FLPATH-5124 policy work.
+  residual family) still decides. Defect class (re-worded, review
+  round 3, finding 2 — the S4-falsified in-file-set multi-level
+  qualifier is withdrawn): the ONE surviving escape is the
+  out-of-file-set superclass — a dependency-classpath supertype
+  declaring a member `String` the purely-textual transitive BFS
+  (`TextLayer21.java:155-171`) cannot see — the same axis cell 2
+  targets; on correlation-decline paths (comment-corrupted,
+  multi-type files) that escape stays UNPROBED and is recorded as
+  RED-time probe material, not as a measured wrong emission.
+  Fail-closed alternative: decline the candidate (fact loss on
+  shapes javac cannot attribute); declined — the ladder is
+  javac-probed on its followed set, the unfollowed set is the
+  documented FLPATH-5124 policy work.
 - **R3a — local-class classic mains keep today's attribution**
   (review round 1, finding 1): a `main` in a local class emits a
   classic fact attributed to the ordinal spelling
@@ -315,8 +323,8 @@ defect class on the metadata-matching consumers, §5-R1); TS7's lost-overload-sh
 shapes map to the bijection's fail-closed-to-textual (the shapes are
 EMITTED textually rather than lost — the pins assert this); the
 AN5 wrong-DEFINITE cell is the values/matching side (slices 3-4).
-The classic-main wrong-emission class (this slice's flip target) has
-no frozen-record cell — its RED cells are new business-level pins
+The classic-main wrong-emission class (cell 2's conditional target,
+per the §1 re-scope) has no frozen-record cell — its RED cells are new business-level pins
 (§7), which is the production-path re-measurement the AC asks for.
 
 ## 7. Pyramid invariant / control-objective tie
@@ -352,7 +360,14 @@ flag-off golden per shape):
    the textual `packageName` read, so the owner key misses the index
    — flag-on MUST keep the classic main fact (owner-conditioned
    decline would silently drop a legitimate main; review round 1,
-   finding 2). Flag-off golden identical.
+   finding 2). Flag-off golden identical. (Constructibility note,
+   review round 3 finding 4: the round-2 probe established the
+   escape-spelled directive parses with a BLANK textual package and
+   stays a walkable, index-compiled unit — the classic fact survives
+   flag-off; if the RED run shows the file dropping to
+   `unparsedDeclaredFiles`, the cell's divergence mechanism falls
+   back to any owner-key-vs-index divergence shape and the commit
+   message records which.)
 4. `memberAbsentWithResolvedOwnerDeclinesTheCandidate` — the
    owner-resolved false-attribution decline: owner resolves uniquely
    in the candidate's own file, index group empty → no classic fact,
@@ -368,12 +383,15 @@ flag-off golden per shape):
    recovery: escape-spelled package directive fixture; today
    `resolved=false`; post-flip resolved with javac-true typeName and
    walk-supplied sites. Index-unhealthy control keeps
-   `resolved=false`.
+   `resolved=false`. (Same constructibility note as cell 3: the
+   round-2 probe verified `resolve("demo.App")` is empty TODAY on
+   this fixture shape; a RED surprise falls back to any textual-key
+   miss with an index hit, recorded in the commit message.)
 7. `advisoryNestedChainVerificationFollowsTheIndex` — nested chain
    confirmed/unverified per the index when healthy; textual chain
    check when unhealthy.
-8. `factIdsAreStableAcrossTheAuthorityFlip` — flag-on vs flag-off
-   fact IDs byte-identical on the new fixtures (§3.4).
+8. `factIdsAreStableAcrossTheAuthorityFlip` — facts emitted in BOTH
+   flag runs keep byte-identical IDs on the new fixtures; cell 2's declined fact is ABSENT flag-on, never re-spelled (§3.4; review round 3, finding 1 — the flag-off golden emits what flag-on declines, so the invariant is surviving-facts identity, not set equality).
 
 UT coverage: new branches (correlation gate, member_absent decline,
 advisory javac-first lookup, unhealthy fallbacks) exercised through
