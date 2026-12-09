@@ -278,9 +278,10 @@ round 5, finding 2), each a deliberate mirror-answer delta:
    values recovered (`prod`, the real condition string, merged
    `[conf, prod]`), NO `values_*` abstention, certainty pinned at the
    MEASURED grade (§9 spike 1: the escape cell stays UNRESOLVED via
-   the co-firing qualifier decline; the proxy-lane cell stayed
-   UNRESOLVED in the spike — the mechanism must be identified during
-   RED and pinned explicitly, not relied on as accident; the
+   the co-firing qualifier decline; the proxy-lane cell's UNRESOLVED is
+   carried by the §5-R5 mechanism — `profileSelectionUnknown`'s
+   `rows.isEmpty()` arm on the fixture's absent binding rows — pinned
+   with that disjunct NAMED, not relied on as accident; the
    nested-profile cell's grade with an active binding row is measured
    in RED — if the ladder reaches DEFINITE on the TRUE value, that is
    the recovered-fact outcome this slice exists for, pinned as such).
