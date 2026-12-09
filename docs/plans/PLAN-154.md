@@ -372,7 +372,7 @@ Change plan:
   SootUpBaseGraphProvider.java:15-48 — plan-review subagent round 1
   nit).
 - Residuals named by implementation review (pre-existing, follow-up
-  candidates, NOT this change): (a) `ManualAnalysisAdvisoryTest`
+  issues #205/#206, NOT this change): (a) `ManualAnalysisAdvisoryTest`
   serializedContext builds its `sourceRoots` JSON with two
   `putArray("sourceRoots")` calls — Jackson replaces the first array,
   so the C9/C9b serialized context accidentally drops the
@@ -383,4 +383,5 @@ Change plan:
   scene-building classes run in the default lane
   (`ManualAnalysisAdvisoryTest` CLI cells,
   `SerializedDependencyCoordinateHandoffTest:561`) — same lane
-  convention violation CR-1 flagged, out of this PR's diff.
+  convention violation CR-1 flagged, out of this PR's diff. The
+  missing-on-disk-root residual (D7) is filed as #207.
