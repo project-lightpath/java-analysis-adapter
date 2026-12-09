@@ -197,7 +197,8 @@ The visibility channel (the issue's precondition):
   method's routes). The request records
   (`RouteMethodRequest`/`RouteAnnotationRequest`/`RouteVariantsRequest`)
   thread the evidence; `hasExplicitMappingPath` keeps its gate role
-  (its outcome variant feeds `methodPathsAllowed` unchanged — a
+  (its outcome — the `argumentsOutcome` value it already delegates
+  through — feeds `methodPathsAllowed` unchanged: a
   provable conflict mirror-answers the gate; an unprovable one keeps
   the textual gate, no new drop).
 - `BoundedFrameworkModelRouteFacts.routeFacts`: the fixed evidence
@@ -490,8 +491,14 @@ sanctioned §4 edits:
    with the constructor site's `memberName` = `file.simpleTypeName()`,
    the RESOLUTION-197 findings-1(i)/2 spelling; the `<init>` spelling
    belongs to the injection-fact callee, NOT the abstention identity —
-   plan review round 5, finding 1); single-decline → `[0]`; the
-   member-level (field) decline keeps the plain spelling.
+   plan review round 5, finding 1); single-decline → `[0]`. The
+   member-level (field) decline keeps the plain spelling as a
+   PROTECTIVE-ONLY design statement (plan review round 6, finding 1):
+   no fixture can pin it — every capture-invisible member spelling
+   also breaks that member's discovery regex (the PLAN-197 §10 /
+   RESOLUTION-197 finding-2 boundary; the field and constructor
+   discovery layers are escape-blind), so the clause is verified by
+   design, not by a cell.
 10. `mixedSetConflictStillFailCloses` — no new cell: slice-2 cell 11
     IS the pin (stays green; the §2 controller).
 
@@ -657,6 +664,22 @@ against the real caller/callee shapes (both prefixes); cell 7b's
 `@RestController` fixture, cell 8's method-level wrapper, and cell 9's
 two-declined-parameter constructor are all feasible as specified;
 AGENTS-mandated plan elements complete.
+
+## 10f. Plan review round 6 (REVIEW_209_plan_06, findings folded)
+
+Two one-line folds: (1) MINOR — §7 cell 9's member-level clause is
+PROTECTIVE-ONLY (no fixture can pin it: every capture-invisible member
+spelling also breaks that member's discovery regex — the PLAN-197 §10
+/ RESOLUTION-197 finding-2 boundary); disclosed as design-verified,
+not cell-pinned. (2) INFO — §3.2's `hasExplicitMappingPath` wording
+drift resolved (its outcome is the `argumentsOutcome` value it already
+delegates through). Verified in the round-6 execution-readiness pass:
+every §7 cell's fixture/flag/expectations are implementable from the
+document alone (decision rules present for the measure-in-RED grades);
+the GREEN design flows (outcome records, ConditionName provability
+bit, pathValuesOutcome two-field shape, Route threading, routeFacts
+merge) are implementable exactly as written with no unstated
+dependency; all cross-references and code line citations check out.
 
 ## 11. Confidence score
 
