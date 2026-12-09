@@ -85,7 +85,7 @@ EVIDENCE_211_01.
   `entrypointFactId` derives entirely from textual-dialect spellings
   fed by the unchanged `classicMain` builder).
 
-## Implementation review rounds (1, converged)
+## Implementation review rounds (1 + the CodeRabbit round, converged)
 
 **Round 1: "no new addressable findings"** — both wrong-DEFINITE
 directions verified clean (removed matches: every degradation path
@@ -112,7 +112,23 @@ recorded here):
 3. `wholeSpellingHit` is computed even when `shape.nested() == null`
    (one redundant index lookup, harmless).
 4. `declinesOnMemberAbsence` re-checks `indexCompilesAtEstateRelease`
-   although `decide` already gated on it (defensive redundancy).
+   though `decide` already gated on it (defensive redundancy).
+
+**CodeRabbit round (PR #220, 7 findings at 9df6b980 — consolidated in
+PLAN-211 §13, all probe-verified, fixed red-first as RED_211_03 /
+GREEN_211_03 with 5 new cells, all 7 threads replied inline):** the
+§3.3 index branch now derives the answer from the INDEX HIT'S
+STRUCTURE, never the query's spelling — MEMBER-kind binary-chain
+ownership (`memberChainHits`), raw+normalized whole spellings,
+enclosing-hit sites with duplicates retained, and binary-name
+re-derivation for queries whose spelling-derived shape went nowhere
+(CR-1 MAJOR + CR-M2/M3/M-ownership); the classic gate requires
+DECLARATION IDENTITY — the launch-arm offset window on the correlated
+member, so a unicode-escape comment cannot borrow a real main's shape
+(CR-M6); two documentation corrections (CR-M4, CR-M5 — the A6 harm
+direction and this record's umbrella-AC sentence, narrowed above).
+A PMD-forced extraction followed (REFACTOR_211_03,
+`javacFirstAnswer`/`reDerivedAnswer`, the #94 precedent).
 
 ## Documented deviations and dispositions
 
