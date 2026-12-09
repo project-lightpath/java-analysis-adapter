@@ -340,7 +340,11 @@ verified correct against the code) folded: finding 1 (the
 method-level contract tightens to 1 for non-locals, dead at every
 call site, stated in §8.1); finding 2 (the post-fix measurement
 pinned to adapter-test lane conditions with a ≤ 60 s / 3× headroom
-numeric budget); finding 3 (the JLS 6.5 citation, the "pre-fix
+numeric budget — a figure that died with the r7 wall-clock design it
+calibrated: the shipped correctness cell's lane receipt is 167.3 s,
+meeting the budget's surviving intent, the 3×-headroom reading,
+against the final @Timeout(600) guard — implementation review r9
+finding 1); finding 3 (the JLS 6.5 citation, the "pre-fix
 behavior, no regression" qualifier, and the
 `JavacReflectionTargets.classLookup` seam symbol carried into the
 §8.2 residual).
