@@ -835,6 +835,37 @@ landed red-first (RED_211_05 / GREEN_211_05):
   doubly-inherited-shadow producer overload shape with a matching
   user-supplied row; blast radius measured at the full-suite run.
 
+## 15. CodeRabbit thread triage (the 10 unresolved threads, OWNER round at cdadbaba)
+
+Each thread read in full (GraphQL), verified against the tree at
+cdadbaba, and re-probed (the pinning cells run fresh at HEAD before
+this section). Disposition classes: **FIXED-AND-PINNED** (the finding
+was accepted when filed, fixed red-first in this slice, and the
+pinning cell is green at HEAD — the receipt table below); nothing was
+rejected as still-invalid (every finding reproduced on the tree at
+filing time; the four-round record lives in §13).
+
+| Thread | Finding | Triage verdict | Pinned by (green at cdadbaba) |
+|---|---|---|---|
+| a0l | Check ownership before confirming a nested chain (a literal-named top-level `Outer$Inner` is not Outer's member) | FIXED-AND-PINNED — GREEN_211_03 memberChainHits (nesting-kind ownership), hardened by GREEN_211_04's canonical-chain check | cell 14 `literalDollarTopLevelDoesNotConfirmAChain` |
+| a1M (MAJOR) | Normalize index-only nested hits before constructing the answer (dotted secondary queries mis-decompose; breaks namedByFacts) | FIXED-AND-PINNED — GREEN_211_03/GREEN_211_04 re-derivation from the hit's binary name + the owner hierarchy (`AdvisoryJavacNameAnswers.reDerivedAnswer`) | cell 12 `dottedNestedQueryDerivesTheAnswerFromTheIndexHit` (both spellings agree) |
+| a1Z | Classic authority can attach to a commented-out main (name+arity ≠ declaration identity) | FIXED-AND-PINNED — GREEN_211_03 (gate window) then SUPERSEDED and broadened by GREEN_211_05 D14-1: the identity window lives in the SHARED correlation seam (`declaration_window_mismatch`), protecting every consumer | cells 11 (business: no classic fact either flag) + 23 (seam: the fake candidate abstains) |
+| 7O5T | Check the exact indexed top-level name before splitting (`Tool$Config`) | FIXED-AND-PINNED — GREEN_211_04 exact-name-first on the raw query (`reDerivedAnswer`) | cell 16 `secondaryDollarNameResolvesByExactIndexHit` |
+| 7O5c | Keep textual verification when the index omits a duplicate group member (cap/poison blind spot) | FIXED-AS-DEFENSIVE + PINNED — GREEN_211_04 `coverageDegraded` (a capped/poisoned index never REFUTES; positive hits confirm); measured honestly: the 11-duplicate fixture still records the member, so cell 22 pins the discipline green pre- and post-fix | cell 22 `groupCappedIndexMissDoesNotRefuteTheTextualChain` |
+| 7O5i | Keep indexed duplicate sites when the walk finds only one declaration | FIXED-AND-PINNED — GREEN_211_04 `mergeSites` (walk sites + enclosing hits, deduped by walked-file identity; agreement fixtures byte-identical) | cell 19 `indexedDuplicateEnclosingSitesMergeWithTheWalk` |
+| 7O5t | Resolve mixed spellings when the walk has no enclosing key | FIXED-AND-PINNED — GREEN_211_04 `candidateSpellings` (binary-normalized query: first `.` kept, later `.`→`$`) + the owner-hierarchy re-derivation | cell 21 `mixedMultiLevelSpellingRecovers` |
+| 7O5z | Use the member's declared top-level owner instead of the first `$` | FIXED-AND-PINNED — GREEN_211_04 `topLevelOwner` (longest `$`-prefix resolving to a TOP_LEVEL index type; nested prefixes are MEMBER-kind and never match) | cell 20 `dollarNamedTopLevelOwnerRecovers` |
+| 7O56 | Do not verify a dotted chain through a binary-name collision (a literal member `B$C` is not the chain [B, C]) | FIXED-AND-PINNED — GREEN_211_04 canonical-segment matching (`canonicalName` == topLevel + `.` + dot-joined `$`-segments) | cell 18 `dottedChainIsNotConfirmedByALiteralDollarMember` (both spellings) |
+| 7O6D | Join against the current lookup's walk, not the cached index's | FIXED-AND-PINNED — GREEN_211_04 `joinedSites` re-keys THIS lookup's current walk (absolute-normalized, the TypeInfo.file spelling; the #109 real-path keys re-keyed because they differ) | cell 17 `deletedFileIsNotARecoverySite` |
+
+Fresh verification receipt at cdadbaba (this triage):
+`JavacMainMethodAuthorityTest` 23/23 (1 skip = the JDK-conditional
+clamp cell, thread-unrelated; the 10 threads' cells all ran),
+`JavacProducerSignatureCapTest` 1/1, `AdvisoryTypeLookupTest` 43/43.
+No thread requires a new behavior change; the implementation step of
+this round is VERIFICATION-ONLY (the fixes landed in
+GREEN_211_03/04/05 under the four-gate receipts EVIDENCE_211_02..04).
+
 ## 12. Confidence score**0.82** (re-scored at REVIEW_211_plan_05, the §11 integration round,
 from 0.78 — S2 re-run zero-failure on aa0210b3, audit rows re-derived
 against the real diff, deletion set measured; the original round-2
