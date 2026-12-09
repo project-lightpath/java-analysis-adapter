@@ -17,9 +17,15 @@ import java.util.regex.Pattern;
  * decline (no unique mirror — the flag-off path and index misses; a
  * value-less mirror over unresolved types; an unusable render) keeps
  * the caller's textual answer — the safe direction. A CONFLICT
- * ({@code mirrorUnattributed}: a unique, value-bearing mirror that the
- * textual occurrence set cannot denote) is AUTHORITATIVE — the
- * consumer fails closed with {@code profile_mirror_unattributed} /
+ * ({@code mirrorUnattributed}: a unique mirror that the textual
+ * occurrence set cannot denote) is split by provability (issue #209
+ * slice 3): when the mirror can PROVABLY yield the answer
+ * (value-bearing with a usable render, and literals present for the
+ * Quarkus path kind) the seam ANSWERS FROM THE MIRROR through the
+ * same chain a clean site uses; {@code mirrorUnattributed} fires only
+ * for the UNPROVABLE conflict (a value-less mirror, an unusable
+ * render, or unextractable literals), where the consumer fails closed
+ * with {@code profile_mirror_unattributed} /
  * {@code condition_mirror_unattributed} evidence and no textual
  * re-guess.
  */
