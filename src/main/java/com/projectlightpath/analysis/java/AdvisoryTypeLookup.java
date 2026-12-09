@@ -75,6 +75,24 @@ public final class AdvisoryTypeLookup {
       return Optional.empty();
     }
     String query = canonicalOrBinaryName.trim();
+    // Issue #211 (slice 5, PLAN-211 §3.3): javac-first answers. When
+    // the advisory index positively resolves the query, it supplies
+    // the type-name truth (canonical/binary spellings the textual
+    // walk key cannot denote — e.g. an escape-spelled package
+    // directive defeats the textual packageName read but not javac)
+    // and the nested-chain verification; the walk stays the SITE
+    // truth (governing root, display path, scope, admission). An
+    // index MISS — flag off, failed build, a degraded group's gap,
+    // plain absence — keeps the textual keyed lookup below
+    // byte-identically (per-answer fallback, never extra abstention).
+    Optional<AdvisoryJavacIndex> javac = AdvisoryJavacIndex.of(context);
+    if (javac.isPresent() && !javac.orElseThrow().buildFailed()) {
+      Optional<AdvisoryTypeAnswer> fromIndex =
+          resolveFromIndex(javac.orElseThrow(), query);
+      if (fromIndex.isPresent()) {
+        return fromIndex;
+      }
+    }
     QueryShape shape = deriveQuery(query);
     List<AdvisoryDeclaredRootWalk.WalkedFile> declarations = walk.walked().get(shape.topLevel());
     if (declarations == null || declarations.isEmpty()) {
@@ -137,6 +155,112 @@ public final class AdvisoryTypeLookup {
   }
 
   private record QueryShape(String topLevel, String nested) {}
+
+  /**
+   * Issue #211: the index-keyed resolution of one query — the
+   * top-level entries (never collapsed) plus the nested remainder —
+   * or empty when the index does not positively resolve the query.
+   * The split mirrors {@link #deriveQuery}: the exact spelling is
+   * tried FIRST (a {@code $} is a legal identifier character), then a
+   * binary query splits at the first {@code $} and a dotted query at
+   * progressively earlier segments, keyed against index hits.
+   */
+  private record IndexShape(
+      String topLevel, String nested,
+      List<JavacSourceSymbolIndex.TypeInfo> entries) {}
+
+  /** Whether the entries contain a top-level declaration of the query. */
+  private static boolean hasTopLevelEntry(
+      List<JavacSourceSymbolIndex.TypeInfo> entries) {
+    return entries.stream()
+        .anyMatch(type -> "TOP_LEVEL".equals(type.nestingKind()));
+  }
+
+  /** The index-keyed query shape, or null when the index misses. */
+  private IndexShape deriveIndexShape(AdvisoryJavacIndex index, String query) {
+    if (hasTopLevelEntry(index.resolve(query))) {
+      return new IndexShape(query, null, index.resolve(query));
+    }
+    String topLevel = query;
+    String nested = null;
+    if (query.indexOf('$') >= 0) {
+      topLevel = query.substring(0, query.indexOf('$'));
+      nested = query.substring(query.indexOf('$') + 1).replace('.', '$');
+    } else {
+      int cut = query.lastIndexOf('.');
+      while (cut > 0 && !hasTopLevelEntry(index.resolve(query.substring(0, cut)))) {
+        cut = query.substring(0, cut).lastIndexOf('.');
+      }
+      if (cut > 0) {
+        topLevel = query.substring(0, cut);
+        nested = query.substring(cut + 1).replace('.', '$');
+      }
+    }
+    if (nested != null && nested.isBlank()) {
+      nested = null;
+    }
+    if (nested == null) {
+      return null;
+    }
+    List<JavacSourceSymbolIndex.TypeInfo> entries = index.resolve(topLevel);
+    if (!hasTopLevelEntry(entries)) {
+      return null;
+    }
+    return new IndexShape(topLevel, nested, entries);
+  }
+
+  /**
+   * Issue #211: the javac-first answer for one query. The nested
+   * spelling is verified against the index (a declared member type
+   * with the binary {@code topLevel$nested} is a strictly stronger
+   * chain proof than the textual {@code declaresDirectChain}); a miss
+   * sets the existing unverified flag — fail-visible, never a
+   * fabricated confirmation. Sites join through the index's
+   * build-time-captured declaration-path mapping (the walk's site
+   * truth) and keep the plan-pinned order: governing-root specificity,
+   * then display path.
+   */
+  private Optional<AdvisoryTypeAnswer> resolveFromIndex(
+      AdvisoryJavacIndex index, String query) {
+    IndexShape shape = deriveIndexShape(index, query);
+    if (shape == null) {
+      return Optional.empty();
+    }
+    boolean nestedUnverified = shape.nested() != null
+        && index.resolve(shape.topLevel() + "$" + shape.nested()).isEmpty();
+    List<AnalysisContext.SourceRoot> rootOrder =
+        context.declaredRootsBySpecificity();
+    Map<AnalysisContext.SourceRoot, Integer> rootIndex = new LinkedHashMap<>();
+    for (int position = 0; position < rootOrder.size(); position++) {
+      rootIndex.put(rootOrder.get(position), position);
+    }
+    record OrderedSite(
+        int rootOrderIndex, AdvisoryTypeAnswer.DeclarationSite site) {}
+    List<OrderedSite> sites = new ArrayList<>();
+    for (JavacSourceSymbolIndex.TypeInfo entry : shape.entries()) {
+      AdvisoryDeclaredRootWalk.WalkedFile walked =
+          index.sites().get(entry.file());
+      if (walked == null) {
+        continue;
+      }
+      AnalysisContext.SourceRoot root = walked.governingRoot();
+      sites.add(new OrderedSite(
+          rootIndex.getOrDefault(root, Integer.MAX_VALUE),
+          new AdvisoryTypeAnswer.DeclarationSite(
+              walked.source().displayPath(),
+              root.declaredPath(),
+              root.generated(),
+              root.scope().name().toLowerCase(Locale.ROOT)
+                  + "/" + (root.included() ? "included" : "excluded"),
+              walked.admittedToDefaultFacts())));
+    }
+    sites.sort(java.util.Comparator
+        .comparingInt((OrderedSite ordered) -> ordered.rootOrderIndex())
+        .thenComparing(ordered -> ordered.site().displayPath()));
+    return Optional.of(new AdvisoryTypeAnswer(
+        query, shape.topLevel(), shape.nested(), nestedUnverified,
+        sites.stream().map(OrderedSite::site).toList()));
+  }
 
   /**
    * Derives the top-level FQCN and nested remainder of one query. The

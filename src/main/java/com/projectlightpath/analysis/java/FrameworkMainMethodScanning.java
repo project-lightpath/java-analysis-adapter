@@ -45,6 +45,43 @@ final class FrameworkMainMethodScanning {
         }
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
+        // Issue #211 (slice 5, PLAN-211 §3.1): the correlated member's
+        // CANONICAL shape is the classic-protocol authority — public,
+        // static, one java.lang.String[] parameter — and the #186
+        // String-shadow ladder stays the authority for correlation
+        // declines and the flag-off path. A member_absent decline
+        // (§3.2) fires only when the owner resolves to a unique,
+        // shape-usable index type declared in the candidate's own file
+        // (the launch arm's owner discipline): an owner-key miss keeps
+        // the ladder, so owner-spelling divergences never silently
+        // drop a legitimate main.
+        String ownerType = scanner.ownerTypeFor(file, method);
+        if (ownerType != null && !ownerType.isEmpty()
+            && JavacSourceSymbolIndex.enabled()) {
+          JavacCorrelation correlation = JavacMemberCorrelation.of(scanner)
+              .correlatedMethod(file, ownerType, method);
+          if (correlation.memberOptional().isPresent()) {
+            if (classicShape(correlation.memberOptional().orElseThrow())) {
+              result.add(classicMain(file, method, declaringType,
+                  usesQuarkusRunner(scanner, file, method)));
+            } else {
+              // javac says NOT classic: the ladder is not consulted —
+              // the launch arm sees the reject exactly as a
+              // textual-ladder rejection does (the correlated shape is
+              // the authority, PLAN-211 §3.1).
+              SourceMetadataScannerState.FrameworkEntrypointMethod
+                  launchProtocol =
+                      launchProtocolMain(scanner, file, method, declaringType);
+              if (launchProtocol != null) {
+                result.add(launchProtocol);
+              }
+            }
+            continue;
+          } else if (declinesOnMemberAbsence(
+              scanner, file, ownerType, correlation)) {
+            continue;
+          }
+        }
         if (isClassicMain(scanner, file, method)) {
           result.add(classicMain(file, method, declaringType,
               usesQuarkusRunner(scanner, file, method)));
@@ -58,6 +95,54 @@ final class FrameworkMainMethodScanning {
       }
     }
     return List.copyOf(result);
+  }
+
+  /**
+   * Issue #211: the classic-protocol shape from the index member's
+   * canonical vectors — the exact spelling {@code
+   * MemberTypeShapes.canonicalType} renders for an erased
+   * {@code java.lang.String[]} parameter (varargs erase to the same
+   * spelling, matching the ladder's {@code ...}-normalization).
+   */
+  private static boolean classicShape(
+      JavacSourceSymbolIndex.MemberInfo member) {
+    return member.publicMember()
+        && member.staticMember()
+        && member.parameterTypes().size() == 1
+        && member.parameterTypes().get(0).equals("java.lang.String[]");
+  }
+
+  /**
+   * Issue #211 (§3.2): a {@code member_absent} abstention declines the
+   * candidate only when the owner resolves to a unique, shape-usable
+   * index type declared in the candidate's own file (the launch arm's
+   * owner discipline, {@code JavacLaunchProtocol.launchableMain}):
+   * the abstention fires on owner-key MISSES too (the correlation
+   * checks no owner resolution before the empty-group return), so an
+   * unconditioned decline would drop legitimate mains on any
+   * owner-spelling divergence between the textual dialect and the
+   * index. Protective-only by measurement: no wrong emission is known
+   * to ride this path today (the local-class shape abstains
+   * multi_type_file before the group lookup).
+   */
+  private static boolean declinesOnMemberAbsence(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerType,
+      JavacCorrelation correlation) {
+    if (!correlation.abstentionOptional()
+        .map(evidence -> "member_absent".equals(evidence.code()))
+        .orElse(false)) {
+      return false;
+    }
+    java.nio.file.Path declarationFile =
+        file.path().toAbsolutePath().normalize();
+    return JavacSourceSymbolIndex.of(scanner.context)
+        .map(index -> index.type(ownerType).stream()
+            .filter(JavacFrameworkAnnotations::shapeIsUsable)
+            .filter(type -> declarationFile.equals(type.file()))
+            .count() == 1)
+        .orElse(false);
   }
 
   /** The classic-protocol fact record for one classic main method. */

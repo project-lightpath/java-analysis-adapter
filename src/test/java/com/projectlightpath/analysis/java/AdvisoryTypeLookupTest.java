@@ -233,9 +233,16 @@ class AdvisoryTypeLookupTest {
         lookup.unparsedDeclaredFiles().toString());
   }
 
-  /** A10: secondary top-level types in one file are invisible (envelope pin). */
+  /**
+   * A10 (amended, issue #211): secondary top-level types in one file
+   * RESOLVE from the advisory javac index. The pre-#211 envelope pin
+   * recorded the textual walk's one-key-per-file limitation
+   * (invisible); the javac-first lookup denotes what the walk key
+   * cannot — the site truth still comes from the walk (the declaring
+   * file's root/scope/admission).
+   */
   @Test
-  void secondaryTopLevelTypeIsInvisible() throws IOException {
+  void secondaryTopLevelTypeResolvesFromTheIndex() throws IOException {
     Path root = temp.resolve("a10");
     Path sourceRoot = root.resolve("src/main/java");
     write(sourceRoot, "demo/First.java",
@@ -243,8 +250,15 @@ class AdvisoryTypeLookupTest {
     AnalysisContext context = baseBuilder("a10", root, sourceRoot).build();
 
     assertTrue(AdvisoryTypeLookup.of(context).resolve("demo.First").isPresent());
-    assertEquals(Optional.empty(),
-        AdvisoryTypeLookup.of(context).resolve("demo.Second"));
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> second =
+        AdvisoryTypeLookup.of(context).resolve("demo.Second");
+    assertTrue(second.isPresent(),
+        "the index denotes the secondary top-level type the walk key "
+            + "cannot");
+    assertEquals("demo.Second", second.orElseThrow().typeName());
+    assertEquals(1, second.orElseThrow().sites().size());
+    assertTrue(second.orElseThrow().sites().get(0).displayPath()
+        .endsWith("First.java"));
   }
 
   /** A11: a declared root whose directory is missing is recorded, not silent. */
