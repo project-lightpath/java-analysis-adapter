@@ -40,7 +40,7 @@ implementation → implementation review loop → PR → CodeRabbit.
   coverage claim, not a proxy for runtime invocation. The entrypoint
   families' evidence is a declaration of intent that runtime container
   state can invalidate — the E4 gap below.)
-- #155 LANDED as PR #177 (commit 8b9d783f, "#165 JEP 512 entrypoint
+- #155 LANDED as PR #177 (commit 8b9d783e, "#165 JEP 512 entrypoint
   recognition via the javac index") plus the #187 baseline-record lane
   (PR #188) — but its own scope clause 1 states "Certainty ladder
   unchanged: POSSIBLE bounded candidates." It captures

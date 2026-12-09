@@ -9,7 +9,7 @@ confidence 0.88).
 ## The re-evaluation trigger, checked
 
 The issue held the re-evaluation due when #155 (javac CHA under JDK 25)
-landed. #155 landed as PR #177 (commit 8b9d783f, JEP 512 entrypoint
+landed. #155 landed as PR #177 (commit 8b9d783e, JEP 512 entrypoint
 recognition via the javac index, `javaRelease >= 25` gate) plus the
 #187 baseline-record lane (PR #188). The issue's conditional — "if that
 line also captures registration evidence with completeness guarantees, a
@@ -95,8 +95,11 @@ ruling** (or an explicit let-the-default-stand).
   families all observed together — a context no earlier cell declares)
   and C2 = the quarkus kitchen-sink (observer + consume-event +
   scheduler; `quarkus-scheduler-annotations` never combined before).
-  Both pin: every framework_entrypoint fact POSSIBLE, no fact DEFINITE
-  anywhere in the analysis, `registrationMetadataObserved` accurate
+  Both pin: every framework_entrypoint fact POSSIBLE, no
+  framework_entrypoint fact DEFINITE anywhere in the analysis (scoped
+  to the framework_entrypoint relationship — bean facts in the same
+  context may legitimately be DEFINITE, the exact-selection
+  precedent), `registrationMetadataObserved` accurate
   per family shape ("false" for annotation families, "true" for the
   observed quartz family), metadata-id attributes correct. These are
   regression pins of current behavior (the Z-decline precedent); the
@@ -108,7 +111,10 @@ ruling** (or an explicit let-the-default-stand).
   the declaration surface next to the family constants — now carries
   the per-family ceiling table above, so a contract author declaring
   one of the six ids sees what the attestation means and where the
-  ceiling sits.
+  ceiling sits. Gate wording per family matches the scanning code
+  (review r1 F4): consume-event runs under a declaration-shape gate
+  (Gate.DECLARED_STATIC, not a bean gate), quarkus @Scheduled under
+  bean-or-declared-static, observers under the CDI bean gate.
 - **RESOLUTION-84 amendment** (dated addendum, original ladder rows
   preserved): the ladder record now points here for the per-family
   re-evaluation.
@@ -118,12 +124,14 @@ ruling** (or an explicit let-the-default-stand).
 
 ## Evidence (gates)
 
-- `make adapter-test`: BUILD SUCCESS, zero failures (default 1175 +
+- `make adapter-test`: BUILD SUCCESS, zero failures (default 1181 +
   large-archive 1 + sootup 196; the C cells add 2 to the default
-  execution, FrameworkEntrypointFactsTest 216→218).
-- `make java-lint` (pinned Temurin 17.0.21.1): PASS, zero findings.
-- `make adapter-coverage`: floor 85.0 holds (test-only addition;
-  receipt in the EVIDENCE commit).
+  execution, FrameworkEntrypointFactsTest 216→218; receipts in
+  `docs/evidence/issue-160-gates.log`).
+- `make java-lint` (pinned Temurin 17.0.21.1): PASS, zero findings
+  (receipt in the same log).
+- `make adapter-coverage`: business-logic line coverage 86.88%
+  (13393/15416), floor 85.0 holds (receipt in the same log).
 - `make validator-test`: unaffected (no gate-script change).
 
 ## Confidence score

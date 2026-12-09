@@ -41,12 +41,14 @@ import java.util.Map;
  *       gate</td><td>Arc container activation; event type
  *       resolution</td><td>POSSIBLE</td></tr>
  *   <tr><td>quarkus-consume-event-annotations</td><td>declaration +
- *       bean gate</td><td>event-bus registration is baked at build-time
+ *       Arc bean-class shape gate ({@code Gate.DECLARED_STATIC} — a
+ *       declaration-shape gate, not a bean-defining annotation)</td>
+ *       <td>event-bus registration is baked at build-time
  *       augmentation, but activation (config flags, bus startup) is
  *       runtime</td><td>POSSIBLE</td></tr>
- *   <tr><td>quarkus-scheduler-annotations</td><td>declaration + bean
- *       gate</td><td>scheduler activation is runtime</td>
- *       <td>POSSIBLE</td></tr>
+ *   <tr><td>quarkus-scheduler-annotations</td><td>declaration +
+ *       bean-or-declared-static gate</td><td>scheduler activation is
+ *       runtime</td><td>POSSIBLE</td></tr>
  *   <tr><td>spring-quartz-job-registrations</td><td>declaration + bean
  *       gate + observed registrar call site (the only family with
  *       registration-code evidence)</td><td>registrar bean conditions;

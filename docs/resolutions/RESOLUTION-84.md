@@ -46,10 +46,14 @@ lives in the mechanism attribute and caller string
 > families under source-only contracts — each with its own named E4
 > gap (runtime container state) recorded in RESOLUTION-160's per-family
 > matrix — but it is a per-family disposition, not the blanket claim
-> this table originally made. The #155 premise (compiler-grade
-> registration evidence with completeness guarantees) landed unmet; the
-> two future paths (a runtime-capture input class; a certainty-semantics
-> re-scope) are recorded there as owner judgment calls with defaults.
+> this table originally made. (This table predates two of the six:
+> `quarkus-consume-event-annotations` and
+> `spring-quartz-job-registrations` were added by #94/#158 and have no
+> rows here; RESOLUTION-160 covers them.) The #155 premise
+> (compiler-grade registration evidence with completeness guarantees)
+> landed unmet; the two future paths (a runtime-capture input class; a
+> certainty-semantics re-scope) are recorded there as owner judgment
+> calls with defaults.
 
 | Family | UNRESOLVED | POSSIBLE | DEFINITE |
 |---|---|---|---|

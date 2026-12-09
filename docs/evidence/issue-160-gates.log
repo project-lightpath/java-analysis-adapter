@@ -1,0 +1,27 @@
+Issue #160 gate receipts (EVIDENCE_160, recorded 2026-12-09, branch
+issue-160-definite-ceiling at the fix head after implementation-review
+round 1; all commands run in the worktree root)
+
+make adapter-test — BUILD SUCCESS, zero failures
+  default execution:    Tests run: 1181, Failures: 0, Errors: 0, Skipped: 0
+  large-archive:        Tests run: 1,    Failures: 0, Errors: 0, Skipped: 0
+  sootup:               Tests run: 196,  Failures: 0, Errors: 0, Skipped: 0
+  FrameworkEntrypointFactsTest: Tests run: 218, Failures: 0 (was 216 at
+    main; +2 = C1/C2 kitchen-sink ceiling pins)
+  Command receipt (per-execution summaries):
+    [INFO] Results:
+    [INFO] Tests run: 1181, Failures: 0, Errors: 0, Skipped: 0   (default)
+    [INFO] Tests run: 1,    Failures: 0, Errors: 0, Skipped: 0   (large-archive)
+    [INFO] Tests run: 196,  Failures: 0, Errors: 0, Skipped: 0   (sootup)
+    [INFO] BUILD SUCCESS
+
+make java-lint (digest-verified Temurin 17.0.21.1 via the bootstrap)
+  java lint gate: PASS (no findings outside the reviewed baseline)
+
+make adapter-coverage (same suite under the JaCoCo agent, pinned JDK)
+  business-logic line coverage: 13393/15416 (86.8773%), floor 85.0
+  (measured at the PIN_160 head; unchanged by the doc-only fix commits
+  — re-run adapter-test and java-lint at the fix head above)
+
+make validator-test: unaffected by this change (no gate-script change;
+  no run claimed)
