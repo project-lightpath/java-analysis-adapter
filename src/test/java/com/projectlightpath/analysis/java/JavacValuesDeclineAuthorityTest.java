@@ -641,6 +641,83 @@ class JavacValuesDeclineAuthorityTest {
   }
 
   // ------------------------------------------------------------------
+  // Cell 11 (CodeRabbit CR-1, MAJOR): an ORDINARY decline on one
+  // condition name (here an earlier-listed D4 render-unusable
+  // @ConditionalOnBean with a decoded-quote value) must not MASK the
+  // CONFLICT on a later name (the nested ConditionalOnProperty
+  // occurrence pair) — the conflict is authoritative for the whole
+  // set, so the fabricated textual union cannot come back through the
+  // early ordinary-decline return.
+  // ------------------------------------------------------------------
+
+  @Test
+  void earlierOrdinaryDeclineMustNotMaskALaterNameConflict()
+      throws IOException {
+    AnalysisContext context = springContext("masked-conflict", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/boot/autoconfigure/condition/ConditionalOnBean.java",
+        "package org.springframework.boot.autoconfigure.condition;"
+            + " public @interface ConditionalOnBean { String name() default \"\"; }",
+        "org/springframework/boot/autoconfigure/condition/ConditionalOnProperty.java",
+        "package org.springframework.boot.autoconfigure.condition;"
+            + " public @interface ConditionalOnProperty { String name() default \"\"; }",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/ConditionWrapper.java", """
+            package demo;
+            import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+            public @interface ConditionWrapper { ConditionalOnProperty value(); }
+            """,
+        // The decoded-quote value makes the ConditionalOnBean mirror's
+        // render unusable (the D4 decline, the #48/#85-1 guard);
+        // ConditionalOnBean sorts BEFORE ConditionalOnProperty in the
+        // condition-name list, so the ordinary decline is observed
+        // first.
+        "demo/MaskedConflict.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+            import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+            @Component @ConditionalOnBean(name = "a\\"b")
+            @ConditionWrapper(@ConditionalOnProperty(name = "inner"))
+            @ConditionalOnProperty(name = "real")
+            public class MaskedConflict { }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(MaskedConflict bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate on = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(bean -> bean.candidateId().equals("demo.MaskedConflict"))
+        .findFirst().orElseThrow();
+    // The later name's conflict is authoritative for the whole set —
+    // the earlier ordinary decline must not restore the textual union
+    // (with its fabricated "inner") without evidence.
+    assertTrue(on.conditions().isEmpty(),
+        "the masked later-name conflict must still fail closed: "
+            + on.conditions());
+    assertTrue(on.conditionAbstention().present(),
+        "the masked later-name conflict carries evidence: " + on);
+    assertEquals("condition_mirror_unattributed",
+        on.conditionAbstention().code());
+    assertEquals("demo.MaskedConflict", on.conditionAbstention().member());
+    SemanticCallFacts.Fact fact = injectionFact(context, "demo.Consumer");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(),
+        fact.toString());
+    assertTrue(fact.limitation().contains("values decline"),
+        fact.limitation());
+  }
+
+  // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
 
