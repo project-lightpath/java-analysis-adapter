@@ -1031,10 +1031,13 @@ class JavacInjectionContractMigrationTest {
   }
 
   // D8 populated twin: the same-package rung ANSWERS (a selected file
-  // declares the simple name) — the JLS-wrong textual answer is kept by
-  // repair-only (characterization of the residual).
+  // declares the simple name) — issue #210 slice 4: the javac shape is
+  // PRIMARY for erased raw identity, so the JLS-wrong textual answer no
+  // longer wins flag-on (the consumer injects its own nested
+  // demo.Consumer.Item; nothing provides it — no-match, with the
+  // divergence evidence). Flag-off keeps the textual golden.
   @Test
-  void samePackagePopulatedRungKeepsTextualAnswer() throws IOException {
+  void samePackagePopulatedRungYieldsToNestedShape() throws IOException {
     Path sourceRoot = root("d8p");
     write(sourceRoot, "demo/Item.java",
         "package demo; public class Item { }\n");
@@ -1062,10 +1065,17 @@ class JavacInjectionContractMigrationTest {
     SemanticCallFacts on = analyze(context);
     assertTrue(injection(off, "demo.Consumer").callee().contains("itemBean"),
         "flag-off golden: the same-package rung answers textually");
-    assertTrue(injection(on, "demo.Consumer").callee().contains("itemBean"),
-        "flag-on characterization: the populated rung's textual answer "
-            + "is kept (the JLS-wrong nested-type resolution is a "
-            + "documented residual)");
+    assertFalse(injection(on, "demo.Consumer").callee().contains("itemBean"),
+        "flag-on: the JLS-wrong textual answer is retired — the injection "
+            + "is the CU's own nested demo.Consumer.Item, which no bean "
+            + "provides");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED,
+        injection(on, "demo.Consumer").certainty(),
+        "flag-on: the javac-proven identity yields a no-match fact");
+    assertTrue(injection(on, "demo.Consumer").evidence().stream()
+        .anyMatch(item -> "true".equals(
+            item.attributes().get("javacTypeShapeDivergence"))),
+        "flag-on: the divergence evidence carries the javac-proven shape");
   }
 
   // D9: on-demand x same-CU, repair form — the on-demand import names a
@@ -1104,11 +1114,12 @@ class JavacInjectionContractMigrationTest {
         "flag-off: the seam is empty");
   }
 
-  // D10: java.lang x same-CU — CHARACTERIZATION: the java.lang rung always
-  // answers for a String-named nested type (JLS-wrong); repair-only keeps
-  // the textual answer, pinned as the residual.
+  // D10: java.lang x same-CU — issue #210 slice 4: the javac shape is
+  // PRIMARY, so the JLS-wrong java.lang answer no longer wins flag-on
+  // (the consumer injects its own nested String; no bean provides it).
+  // Flag-off keeps the textual golden.
   @Test
-  void javaLangRungKeepsTextualAnswerForNestedShadow() throws IOException {
+  void javaLangRungYieldsToNestedShadow() throws IOException {
     Path sourceRoot = root("d10");
     write(sourceRoot, "demo/Config.java", """
         package demo;
@@ -1134,9 +1145,12 @@ class JavacInjectionContractMigrationTest {
     SemanticCallFacts on = analyze(context);
     assertTrue(injection(off, "demo.Consumer").callee().contains("stringBean"),
         "flag-off golden: the java.lang rung answers textually");
-    assertTrue(injection(on, "demo.Consumer").callee().contains("stringBean"),
-        "flag-on characterization: the java.lang rung's textual answer is "
-            + "kept (the nested String is a documented residual)");
+    assertFalse(injection(on, "demo.Consumer").callee().contains("stringBean"),
+        "flag-on: the nested String is the javac-proven identity — "
+            + "stringBean is never the callee");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED,
+        injection(on, "demo.Consumer").certainty(),
+        "flag-on: the javac-proven identity yields a no-match fact");
   }
 
   // D11: an inherited member type (cross-file, single level — the AGENTS
