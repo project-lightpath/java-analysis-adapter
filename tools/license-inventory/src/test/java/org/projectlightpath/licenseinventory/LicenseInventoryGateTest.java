@@ -387,9 +387,6 @@ class LicenseInventoryGateTest {
             // 4. blank annotation field (license) — the key matches the
             // purl, so exit 1 already identifies this rejection; the
             // direct call pins the mechanism (adversarial review).
-            Path cleanBom = tempDir.resolve("clean.json");
-            Files.writeString(cleanBom, "{\"components\":[{\"name\":\"x\",\"version\":\"1\","
-                    + "\"purl\":\"pkg:maven/x@1\"}]}");
             Path annotations = tempDir.resolve("annotations.json");
             Files.writeString(annotations, "{\"pkg:maven/x@1\":{\"license\":\"" + blank
                     + "\",\"rationale\":\"r\",\"expired_at\":\"" + FUTURE + "\"}}");
@@ -408,7 +405,8 @@ class LicenseInventoryGateTest {
                     InventoryRenderer.InventoryError.class,
                     () -> InventoryRenderer.loadAnnotations(annotations),
                     "blank annotation key: " + escape(blank));
-            assertEquals("annotation keys must be non-empty purls", blankKey.getMessage());
+            assertEquals("annotation keys must be non-empty purls", blankKey.getMessage(),
+                    "blank annotation key: " + escape(blank));
         }
         // Counter-cell: real values still pass.
         assertTrue(SpdxExpressions.display("MIT").contains("(SPDX expression)"));
