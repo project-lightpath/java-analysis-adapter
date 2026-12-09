@@ -448,7 +448,7 @@ flag-off golden per shape):
    file, AND the name-level member list is empty (round-6 F1:
    `index.members(ownerType, "main")` unfiltered by kind or arity) →
    no classic fact, no launch fact (both arms decline). MEASURED
-   BOUNDARY (RED-time probes, scratch, reverted): NO business-level
+   BOUNDARY (§9-S5 probes, scratch, reverted): NO business-level
    fixture reaches this state — a stray top-level main abstains
    `multi_type_file` (javac recovery adds a type); an unclosed-brace
    main CORRELATES (javac recovers the member, shape agrees, the
@@ -463,7 +463,11 @@ flag-off golden per shape):
    real index state — a hand-constructed `member_absent` abstention
    over a fixture whose owner genuinely resolves in its own file with
    no `main` member (decline TRUE), plus the owner-miss and
-   name-level-non-empty variants (decline FALSE). The commit message
+   name-level-non-empty variants (decline FALSE). RED-commit
+   sequencing (round 8, finding 1): the RED commit carries the seam
+   as an unwired, fixed-return stub (never-decline — behavior-neutral
+   today, documented in the commit message per the AGENTS compile-
+   stub sanction); GREEN wires the real predicate. The commit message
    records the boundary; the flip is protective.
 4b. `memberNamedMainWithMismatchedGroupKeepsTheTextualLadder` — the
    round-7 companion pin for the F1 keeps-ladder branch: a same-named
@@ -559,6 +563,24 @@ java.lang for javac too). The escape-pair cell 2 re-targets
 (out-of-file-set classpath supertype) remains unprobed: its
 constructibility and the index's classpath resolution are RED-time
 measurements with a recorded degradation path (§7 cell 2).
+
+**S5 (round-7/8 fold probes, measured 2026-12-09, scratch, reverted,
+not committed — receipts cited by §7 cell 4).** Three probe families
+on the crude-flip scratch tree: (a) stray top-level `main` (before or
+after the class body): correlation abstains `multi_type_file` (javac
+recovery adds a type), the ladder decides, the classic fact survives
+both flag states; (b) unclosed-brace `main`: the member CORRELATES
+(javac recovers it; shape `java.lang.String[]`, public static — the
+classic fact is javac-approved and identical across flags); (c)
+generic-comma overload pair `main(String[])` + `main(Map<String,
+String>)`: BOTH correlate (the bijection resolves; the textual arity
+splitter does not miscount the generic comma). Also: the
+escape-spelled-package fixture keeps `OwnerMiss#main` in both flag
+states (owner-key miss → ladder) and `AdvisoryTypeLookup
+.resolve("demo.OwnerMiss")` is EMPTY today in both flags (the §3.3
+recovery cell's RED premise); the classpath-superclass shadow emits
+`demo.C#main` flag-off and NOTHING flag-on (cell 2's RED premise,
+constructible per the D8 dependency-classpath precedent).
 
 **S3 (design derivation, CORRECTED by review round 1, finding 3).**
 The original harm-direction derivation ("a wrong textual rendering
