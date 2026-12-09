@@ -923,3 +923,87 @@ audit (post slices 3-4) is where the "mostly deletion" weight lands;
 if the owner wants more, the R1 follow-up (descriptor-match
 certainty cap) is the natural strengthening candidate, deliberately
 not smuggled into this slice.
+
+## 16. Owner round 2 triage: the six wave-3 threads (2026-12-09 20:27Z batch)
+
+All six read in full, verified against the tree at 884a1784 (two
+doc-only commits over the pushed cdadbaba; the working tree clean).
+
+- **T1 — PRRT_kwDOVi-Ers7B-68g (MINOR, PLAN-211.md, ACCEPT, doc-only).**
+  Earlier sections call the R1 certainty cap a "follow-up candidate"
+  (lines ~630, ~923) while §14 + GREEN_211_05 landed it. Fix: mark both
+  earlier references as superseded by §14 (the landed state), keeping
+  the historical text readable.
+- **T2 — PRRT_kwDOVi-Ers7B-68v (MINOR, RESOLUTION-211.md, ACCEPT,
+  doc-only).** Line 105 says the degraded index "unconditionally" skips
+  the javac answer; the accurate statement has two conditions — a
+  whole-spelling MISS on a degraded index returns no javac answer (the
+  textual verdict stands), AND a javac answer with no walked site also
+  falls back. Fix per CodeRabbit's suggested diff shape.
+- **T3 — PRRT_kwDOVi-Ers7B-69C (MINOR, RESOLUTION-211.md, ACCEPT,
+  doc-only).** Line ~197's "no wrong-canonical-value answers remain in
+  production paths" must name the recorded residual: the R1
+  display-spelling class on correlation-DECLINE paths (the cap changes
+  selection certainty to UNRESOLVED, not the textual descriptor value
+  itself). Fix: qualify the sentence with the decline-path residual.
+- **T4 — PRRT_kwDOVi-Ers7B-69Q (MINOR, code, ACCEPT, red-first).**
+  Mechanism verified at AdvisoryJavacNameAnswers.java:106-114: the
+  re-derivation branch's MEMBER whole-spelling hit confirms the chain
+  WITHOUT validating the hit's file against the CURRENT walk — a lookup
+  created after a source deletion reuses the cached index (same
+  AnalysisContext), so a stale member hit (file deleted) confirms a
+  chain the current walk does not declare, while `joinedSites`/the
+  surviving duplicate enclosing site lets the answer return with
+  `nestedTypeUnverified=false`. This is the 7O6D staleness family on
+  the MEMBER-hit arm. Fix: before the member hit clears the chain
+  verification, require the hit's own file to be among the current
+  lookup's walked sites; a stale hit keeps the chain UNVERIFIED (the
+  enclosing-site selection stays separate, the 7O5i discipline). RED
+  cell 25: build with a test duplicate Outer declaring Inner, delete
+  the test file, second lookup on the same context — pre-fix the
+  answer resolves with nestedTypeUnverified=false; post-fix the chain
+  is unverified (site answer retained with the unverified flag).
+- **T5 — PRRT_kwDOVi-Ers7B-69a (MINOR, code, ACCEPT, red-first).**
+  Mechanism verified at AdvisoryJavacNameAnswers.java:61-67: the
+  coverage-degraded `!chainConfirmed` branch returns empty BEFORE the
+  enclosing sites are merged — for a duplicate_binary_name-degraded
+  index and a nested query whose secondary top-level has no walk key
+  (the walk keys primary type names), the answer degrades to
+  resolved=false while the control top-level query returns both sites.
+  The degraded index cannot refute the chain, but it still OWNS the
+  enclosing-declaration sites it saw. Fix: the degraded branch returns
+  the answer with the merged enclosing sites and the chain UNVERIFIED
+  (the same answer shape as the non-degraded unconfirmed chain), and
+  the textual fallback keeps the chain verdict. RED cell 26:
+  two walked files each declaring a secondary top-level Second, query
+  demo.Second$Missing — pre-fix resolved=false; post-fix resolved with
+  both enclosing sites and nestedTypeUnverified=true.
+- **T6 — PRRT_kwDOVi-Ers7B-69j (MAJOR, code, ACCEPT, red-first — the
+  blocking one).** Mechanism verified at
+  BoundedFrameworkModelCandidateMetadata.java:87-95: the D14-2 cap gate
+  `signatureRowMatchedOnTextualDescriptor` triggers on
+  `producerDescriptor(...).abstention().present()` — but under a
+  buildFailed index `withSilencedEvidence` (JavacMemberCorrelation.java
+  silencing) REMOVES the multi_type_file abstention while the
+  descriptor STILL comes from the textual ladder (the wrong rendering
+  javac disproves). Line 94 returns false and `exactBindingSelection`
+  grants DEFINITE on a javac-disprovable row match: the exact class the
+  cap exists to close, bypassed through evidence silence. Fix: the
+  gate tracks textual-fallback usage INDEPENDENTLY of the (silenceable)
+  evidence — the descriptor outcome carries the correlated-member
+  presence (descriptor present AND correlation member absent ⇒ the
+  textual ladder rendered it), and the gate uses THAT signal
+  (constructor change to JavacDescriptorOutcome or its producer subset;
+  the abstention check becomes redundant and is removed from the gate).
+  RED cell 27: the cell-24 fixture plus an additional missing included
+  source root (buildFailed, members preserved, abstentions silenced) —
+  pre-fix DEFINITE flag-on; post-fix UNRESOLVED flag-on, the flag-off
+  golden unchanged.
+
+Order: T6 first (the wrong-DEFINITE), then T4/T5 (advisory
+completeness), then the three doc fixes. All three code cells are
+additions to the existing test classes (no existing-test edits). After
+GREEN: four gates, push (including the two unpushed documentation
+commits), then inline replies to ALL SIXTEEN unresolved threads — the
+ten §15 threads with their fixed-and-pinned receipts, the six above
+with these actions.
