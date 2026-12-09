@@ -436,6 +436,142 @@ class JavacMainMethodAuthorityTest {
   }
 
   // ------------------------------------------------------------------
+  // Cells 11-15 (RED_211_03, the CodeRabbit round): the §3.3 answer
+  // derives from the index hit's structure, and the classic gate
+  // requires declaration identity.
+  // ------------------------------------------------------------------
+
+  /** Cell 11 (CR-M6): a unicode-escape comment cannot borrow a shape. */
+  @Test
+  void commentedOutMainCannotBorrowTheRealShape() throws IOException {
+    Path sourceRoot = root("cell11");
+    String backslash = String.valueOf((char) 92);
+    write(sourceRoot, "demo/App.java",
+        "package demo;\n"
+            + "public class App {\n"
+            + "  public static int main(String[] args) { return 0; }\n"
+            + "  " + backslash + "u002f" + backslash + "u002a\n"
+            + "  void main(int n) {}\n"
+            + "  " + backslash + "u002a" + backslash + "u002f\n"
+            + "}\n");
+    System.setProperty(FLAG, "true");
+    SemanticCallFacts on = analyze(sourceRoot, 17);
+    assertTrue(on.frameworkFacts().stream()
+            .noneMatch(item -> item.callee().equals("demo.App#main")),
+        "the textual scanner does not decode unicode escapes, but javac "
+            + "sees a comment — the fake declaration must not borrow the "
+            + "real main(String[]) shape: " + on.frameworkFacts());
+    System.setProperty(FLAG, "false");
+    assertTrue(analyze(sourceRoot, 17).frameworkFacts().stream()
+            .noneMatch(item -> item.callee().equals("demo.App#main")),
+        "the flag-off golden: the ladder declines the fake too");
+  }
+
+  /** Cell 12 (CR-1): a dotted nested query decomposes like its binary twin. */
+  @Test
+  void dottedNestedQueryDerivesTheAnswerFromTheIndexHit()
+      throws IOException {
+    Path sourceRoot = root("cell12");
+    write(sourceRoot, "demo/First.java",
+        "package demo; class Primary {} "
+            + "class Secondary { static class Inner {} }\n");
+    System.setProperty(FLAG, "true");
+    AdvisoryTypeLookup lookup =
+        AdvisoryTypeLookup.of(context(sourceRoot, null, 17));
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> answer =
+        lookup.resolve("demo.Secondary.Inner");
+    assertTrue(answer.isPresent(), "the index recovers the query");
+    assertEquals("demo.Secondary", answer.get().typeName(),
+        "the dotted spelling decomposes exactly like the binary one: "
+            + answer.get());
+    assertEquals("Inner", answer.get().nestedTypeName(), answer.get().toString());
+    assertFalse(answer.get().nestedTypeUnverified(), answer.get().toString());
+    assertEquals("demo.Secondary", lookup.resolve("demo.Secondary$Inner")
+        .orElseThrow().typeName(), "both spellings agree");
+  }
+
+  /** Cell 13 (CR-M2): a mixed spelling verifies through the index. */
+  @Test
+  void mixedNestedSpellingVerifiesThroughTheIndex() throws IOException {
+    Path sourceRoot = root("cell13");
+    write(sourceRoot, "demo/A.java", """
+        package demo; public class A {
+          public static class B { public static class C { } }
+        }
+        """);
+    System.setProperty(FLAG, "true");
+    AdvisoryTypeLookup.AdvisoryTypeAnswer answer =
+        AdvisoryTypeLookup.of(context(sourceRoot, null, 17))
+            .resolve("demo.A$B.C").orElseThrow();
+    assertEquals("demo.A", answer.typeName(), answer.toString());
+    assertEquals("B$C", answer.nestedTypeName(), answer.toString());
+    assertFalse(answer.nestedTypeUnverified(),
+        "the normalized whole spelling demo.A$B$C verifies the chain the "
+            + "textual check verified before the flip: " + answer);
+  }
+
+  /**
+   * Cell 14 (CR-M-ownership): a top-level type literally named
+   * {@code Outer$Inner} is not Outer's member and cannot confirm a chain.
+   */
+  @Test
+  void literalDollarTopLevelDoesNotConfirmAChain() throws IOException {
+    Path sourceRoot = root("cell14");
+    write(sourceRoot, "demo/Outer.java",
+        "package demo; public class Outer { }\n");
+    write(sourceRoot, "demo/First.java",
+        "package demo; public class First { } class Outer$Inner { }\n");
+    System.setProperty(FLAG, "true");
+    AdvisoryTypeLookup.AdvisoryTypeAnswer answer =
+        AdvisoryTypeLookup.of(context(sourceRoot, null, 17))
+            .resolve("demo.Outer$Inner").orElseThrow();
+    assertTrue(answer.nestedTypeUnverified(),
+        "demo.Outer declares no member Inner — a same-spelling top-level "
+            + "type is not ownership: " + answer);
+  }
+
+  /**
+   * Cell 15 (CR-M3): a nested-query recovery retains every enclosing
+   * declaration site (duplicates never collapse).
+   */
+  @Test
+  void nestedQueryRecoveryRetainsEveryEnclosingSite() throws IOException {
+    Path project = temp.resolve("cell15");
+    Path sourceRoot = project.resolve("src/main/java");
+    Path testRoot = project.resolve("src/test/java");
+    write(sourceRoot, "demo/First.java",
+        "package demo; public class First { } "
+            + "class Second { class Inner {} }\n");
+    write(testRoot, "demo/Other.java",
+        "package demo; public class Other { } class Second { }\n");
+    System.setProperty(FLAG, "true");
+    AdvisoryTypeLookup.AdvisoryTypeAnswer answer =
+        AdvisoryTypeLookup.of(AnalysisContext.builder()
+                .id("cell15")
+                .framework(AnalysisContext.Framework.SPRING_BOOT)
+                .frameworkVersion("2.7.18")
+                .fixtureId("javac-main-method-authority-test")
+                .javaRelease(17)
+                .repositoryRoot(project)
+                .applicationClasses(project.resolve("classes"))
+                .selectedProfile("production")
+                .analysisScope(AnalysisContext.Scope.PRODUCTION)
+                .sourceRoot("src/main/java", sourceRoot,
+                    AnalysisContext.Scope.PRODUCTION, true)
+                .sourceRoot("src/test/java", testRoot,
+                    AnalysisContext.Scope.TEST, true)
+                .dependencyClasspathRequired(false)
+                .provenance(AnalysisContext.Provenance.forTesting())
+                .build())
+            .resolve("demo.Second$Inner").orElseThrow();
+    assertEquals(2, answer.sites().size(),
+        "every enclosing declaration site survives the recovery (the "
+            + "production Second declaring Inner and the test-root "
+            + "duplicate): " + answer.sites());
+    assertFalse(answer.nestedTypeUnverified(), answer.toString());
+  }
+
+  // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
 
