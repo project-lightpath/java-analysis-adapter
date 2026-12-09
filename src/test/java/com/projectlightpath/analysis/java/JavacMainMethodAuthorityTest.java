@@ -200,9 +200,9 @@ class JavacMainMethodAuthorityTest {
     JavacCorrelation memberAbsent = JavacCorrelation.abstained(
         new JavacAbstentionEvidence(
             "member_absent", "demo.NoMain#main(1)", List.of()));
-    assertTrue(
-        FrameworkMainMethodScanning.declinesOnMemberAbsence(
-            scanner, file, "demo.NoMain", memberAbsent),
+    assertEquals(
+        JavacMainMethodAuthority.Decision.DECLINE,
+        JavacMainMethodAuthority.decide(scanner, file, "demo.NoMain", memberAbsent),
         "owner resolved in the candidate's own file + no index member "
             + "named main: the textual candidate is a false attribution "
             + "and declines");
@@ -234,9 +234,9 @@ class JavacMainMethodAuthorityTest {
     JavacCorrelation mismatchedGroup = JavacCorrelation.abstained(
         new JavacAbstentionEvidence(
             "member_absent", "demo.X#main(2)", List.of()));
-    assertFalse(
-        FrameworkMainMethodScanning.declinesOnMemberAbsence(
-            scanner, file, "demo.X", mismatchedGroup),
+    assertEquals(
+        JavacMainMethodAuthority.Decision.LADDER,
+        JavacMainMethodAuthority.decide(scanner, file, "demo.X", mismatchedGroup),
         "a same-named member outside the correlation group keeps the "
             + "textual ladder (the name-level condition)");
   }
