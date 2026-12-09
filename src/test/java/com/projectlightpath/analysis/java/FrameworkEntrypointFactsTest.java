@@ -6560,20 +6560,20 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K16 (characterization pin, CodeRabbit round 1): abstract
-   * {@code @ApplicationScoped} base with an {@code @Observes} method AND a
-   * concrete {@code @ApplicationScoped} subclass ⇒ no fact for the base's
-   * method. ArC 3.40.1 registers inherited observer methods for the
-   * subclass bean (BeanDeployment.findBeans walks the superclass chain and
-   * adds the method to the observer map before the declaring-class abstract
-   * check), so the method CAN be a real root — but attributing it requires
-   * following inheritance, the recorded #84/#94 inheritance-residual
-   * family. The kind gate deliberately declines (abstention is the safe
-   * direction; #159 item 1's fabrication decline wins); the lost accidental
-   * coverage is documented as a decline-side residual in RESOLUTION-159.
+   * K16 (restored, #172): abstract {@code @ApplicationScoped} base with an
+   * {@code @Observes} method AND a concrete {@code @ApplicationScoped}
+   * subclass ⇒ the base's method EMITS, base-attributed. ArC 3.40.1
+   * registers the inherited observer for the subclass bean
+   * (BeanDeployment.findBeans walks the superclass chain and adds the
+   * method to the observer map before the declaring-class abstract
+   * check — javap receipts in RESOLUTION-159/#172). Attribution decision
+   * (PLAN-172 §2): the callee names the DECLARING base — the method
+   * declaration exists only there, and a subclass-attributed callee would
+   * name a member with no declaration site. The registering subclass
+   * bean is gate provenance the bounded fact shape does not carry.
    */
   @Test
-  void k16InheritedObserverOnAbstractScopedBaseDeclined() throws IOException {
+  void k16InheritedObserverOnAbstractScopedBaseEmitted() throws IOException {
     Path root = quarkusRoot("quarkus-k16/src/main/java");
     write(root, "demo/AbstractBase.java", """
         package demo;
@@ -6592,14 +6592,677 @@ final class FrameworkEntrypointFactsTest {
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.AbstractBase#onBaseEvent");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+        "the observer family is observed; facts: " + facts.frameworkFacts());
+    assertEquals("cdi-observer-method", fact.modelRule(),
+        "the shared observer emission path; facts: " + facts.frameworkFacts());
+    assertEquals("CDI event dispatcher", fact.caller(),
+        "the shared observer emission path; facts: " + facts.frameworkFacts());
+    assertTrue(fact.evidence().stream()
+        .anyMatch(evidence -> evidence.kind().equals("observer_parameter_annotation")),
+        "the evidence stays anchored on the base's declaration; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.ConcreteChild#onBaseEvent").isEmpty(),
+        "base-declared attribution (#172 PLAN §2): no subclass-attributed "
+            + "fact; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K17 (mechanism-awareness, CRITICAL, #172): the inherited-observer
+   * restoration must NOT leak into the @Scheduled scan. A non-static
+   * {@code @Scheduled} on an abstract class is a guaranteed Quarkus build
+   * failure (SchedulerProcessor.collectScheduledMethods throws, subclass
+   * or not) — there is no real root to lose, so the scheduled scan keeps
+   * declining the same shape the observer scan now restores.
+   */
+  @Test
+  void k17InheritedObserverBaseScheduledStillDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k17/src/main/java");
+    write(root, "demo/AbstractBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.scheduler.Scheduled;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+          @Scheduled(every = "5s")
+          void tick() { }
+        }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class ConcreteChild extends AbstractBase { }
+        """);
+
+    SemanticCallFacts observerFacts =
+        analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1,
+        entrypoints(observerFacts, "demo.AbstractBase#onBaseEvent").size(),
+        "the observer side of the same fixture restores; facts: "
+            + observerFacts.frameworkFacts());
+    SemanticCallFacts scheduledFacts =
+        analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertTrue(scheduledFacts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().endsWith("#tick"))
+        .toList().isEmpty(),
+        "the inheritedObserverBases channel reaches only the @Observes "
+            + "scan (the scheduled scan passes an empty evidence set); "
+            + "facts: " + scheduledFacts.frameworkFacts());
+  }
+
+  /**
+   * K18 (#172): concrete subclass WITHOUT bean evidence (no bean-defining
+   * annotation, no auto-add-scope promotion) ⇒ declined — no bean
+   * registers the inherited observer.
+   */
+  @Test
+  void k18InheritedObserverPlainSubclassDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k18/src/main/java");
+    write(root, "demo/AbstractBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/PlainChild.java", """
+        package demo;
+        public class PlainChild extends AbstractBase { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "demo.AbstractBase#onBaseEvent").isEmpty(),
+        "a plain subclass is not a bean, so nothing registers the "
+            + "observer; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K19 (#172): ABSTRACT bean-annotated subclass (single level) ⇒
+   * declined — the only single-level subclass is not an Arc bean
+   * candidate (isArcBeanKindDeclaredType rejects abstract).
+   */
+  @Test
+  void k19InheritedObserverAbstractSubclassDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k19/src/main/java");
+    write(root, "demo/AbstractBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/MiddleChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public abstract class MiddleChild extends AbstractBase { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "demo.AbstractBase#onBaseEvent").isEmpty(),
+        "an abstract subclass is not a bean; the multi-level chain is a "
+            + "documented residual (PLAN-172 §6.1); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K20 (#172, circularity + multi-level): leaf concrete annotated ←
+   * middle abstract annotated ← top abstract annotated, @Observes on BOTH
+   * the middle and the top. The MIDDLE emits (the leaf is its
+   * single-level concrete subclass bean — the sanctioned shape,
+   * ArC-faithful); the TOP declines (its only single-level subclass is
+   * the abstract middle). The dual-method fixture also pins the
+   * non-circular evaluation: the middle's channel membership must not
+   * become bean evidence for the top.
+   */
+  @Test
+  void k20InheritedObserverChainMiddleEmitsTopDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k20/src/main/java");
+    write(root, "demo/TopBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class TopBase {
+          void onTopEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/MiddleBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public abstract class MiddleBase extends TopBase {
+          void onMiddleEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/LeafChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class LeafChild extends MiddleBase { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.MiddleBase#onMiddleEvent").size(),
+        "the middle's subclass linkage is single-level and sanctioned; "
+            + "facts: " + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.TopBase#onTopEvent").isEmpty(),
+        "the top is two levels up — its only single-level subclass is the "
+            + "abstract middle, and the bases set must not feed itself "
+            + "(non-circular condition 4b); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K21 (#172): cross-package single-type import with a generic extends
+   * argument ⇒ emits; {@code typeNames} strips the generic argument at
+   * this seam (pinned here).
+   */
+  @Test
+  void k21InheritedObserverSingleTypeImportWithGenericEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k21/src/main/java");
+    write(root, "base/AbstractBase.java", """
+        package base;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase<T> {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import base.AbstractBase;
+        @ApplicationScoped
+        public class ConcreteChild extends AbstractBase<String> { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "base.AbstractBase#onBaseEvent").size(),
+        "single-type import resolves the extends clause (JLS 6.4.1); "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K22 (#172): cross-package on-demand import ⇒ emits (the weakest
+   * import form still resolves when unambiguous).
+   */
+  @Test
+  void k22InheritedObserverOnDemandImportEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k22/src/main/java");
+    write(root, "base/AbstractBase.java", """
+        package base;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import base.*;
+        @ApplicationScoped
+        public class ConcreteChild extends AbstractBase { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "base.AbstractBase#onBaseEvent").size(),
+        "on-demand import resolves the extends clause when unique; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K23 (#172): package-qualified extends clause, no import ⇒ emits.
+   */
+  @Test
+  void k23InheritedObserverQualifiedExtendsEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k23/src/main/java");
+    write(root, "base/AbstractBase.java", """
+        package base;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class ConcreteChild extends base.AbstractBase { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "base.AbstractBase#onBaseEvent").size(),
+        "a qualified superclass spelling resolves without an import; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K24 (#172): single-type import BEATS a same-package namesake base
+   * (JLS 6.4.1: single-type import &gt; same-package other-CU). The
+   * imported base emits; the same-package namesake — which no subclass
+   * extends — is not promoted.
+   */
+  @Test
+  void k24InheritedObserverImportBeatsSamePackageNamesake() throws IOException {
+    Path root = quarkusRoot("quarkus-k24/src/main/java");
+    write(root, "demo/AbstractBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onDemoEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "base/AbstractBase.java", """
+        package base;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import base.AbstractBase;
+        @ApplicationScoped
+        public class ConcreteChild extends AbstractBase { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "base.AbstractBase#onBaseEvent").size(),
+        "the single-type import wins the extends-clause binding; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.AbstractBase#onDemoEvent").isEmpty(),
+        "the same-package namesake is not the resolved superclass and is "
+            + "not promoted; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K25 (#172): a nested subclass whose enclosing type declares a member
+   * type with the base's simple name (shadows the import, JLS 6.4.1)
+   * ⇒ declined. The shadowing member type is deliberately a plain
+   * NON-qualifying class — the pin guards the binding rule, not a
+   * real-root loss.
+   */
+  @Test
+  void k25InheritedObserverMemberTypeShadowsImportDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k25/src/main/java");
+    write(root, "base/AbstractBase.java", """
+        package base;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/Outer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import base.AbstractBase;
+        public class Outer {
+          /** A plain namesake, not a bean. */
+          public static class AbstractBase { }
+          @ApplicationScoped
+          public static class NestedChild extends AbstractBase { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "base.AbstractBase#onBaseEvent").isEmpty(),
+        "the simple spelling binds to the in-scope member type before "
+            + "the import (memberTypeShadowsImport guard); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K26 (#172): the SUBCLASS is unscoped and qualifies through the
+   * VertxProcessor auto-add-scope promotion (a canonical @ConsumeEvent
+   * method); the BASE carries @ApplicationScoped and uses the javax
+   * @Observes spelling ⇒ emits.
+   */
+  @Test
+  void k26InheritedObserverConsumeEventSubclassEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k26/src/main/java");
+    write(root, "demo/AbstractBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import javax.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/ConsumeChild.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class ConsumeChild extends AbstractBase {
+          @ConsumeEvent("channel")
+          void onMessage(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.AbstractBase#onBaseEvent").size(),
+        "the auto-add-scope promotion is bean evidence for the subclass "
+            + "(un-widened set, condition 4b); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K27 (#172 boundary): un-annotated base + annotated concrete subclass
+   * ⇒ declined. The common real-world shape was never covered pre-#159
+   * and belongs to the #84/#94 inheritance-following umbrella; #172
+   * restores only the annotated-base shape #159 accidentally lost.
+   */
+  @Test
+  void k27InheritedObserverUnannotatedBaseDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k27/src/main/java");
+    write(root, "demo/PlainBase.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        public abstract class PlainBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class ConcreteChild extends PlainBase { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "demo.PlainBase#onBaseEvent").isEmpty(),
+        "condition 2 requires the base itself to carry a bean-defining "
+            + "annotation (#84/#94 family boundary); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K28 (#172): extends clause referencing a type outside the selected
+   * files ⇒ declined (unresolvable superclass, incomplete-scan
+   * abstention).
+   */
+  @Test
+  void k28InheritedObserverSuperclassOutsideSelectionDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k28/src/main/java");
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class ConcreteChild extends demo2.UnselectedBase { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
     assertTrue(facts.frameworkFacts().stream()
         .filter(f -> f.relationshipType().equals("framework_entrypoint"))
-        .filter(f -> f.callee().endsWith("#onBaseEvent"))
         .toList().isEmpty(),
-        "inherited-observer attribution needs inheritance following "
-            + "(recorded decline-side residual, not a fabrication); the "
-            + "assertion matches the method name, not the declaring type, "
-            + "so a subclass-attributing restoration reddens it too; facts: "
+        "no selected base, no emission; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K29 (#172, residual pin): nested base reached by the
+   * nested-type-qualified spelling {@code extends Outer.Base} ⇒ declined
+   * — the two-arg resolveReferenceType has no member-type arm (a
+   * documented false-decline residual, PLAN-172 §6.3).
+   */
+  @Test
+  void k29InheritedObserverNestedQualifiedBaseDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k29/src/main/java");
+    write(root, "demo/Outer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        public class Outer {
+          @ApplicationScoped
+          public abstract static class Base {
+            void onBaseEvent(@Observes String event) { }
+          }
+        }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class ConcreteChild extends Outer.Base { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "demo.Outer$Base#onBaseEvent").isEmpty(),
+        "nested-type-qualified superclass references are a documented "
+            + "false-decline residual; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K30a (#172): base and concrete annotated subclass in the SAME
+   * compilation unit, base declared FIRST ⇒ EMITS. The samePackage arm
+   * of resolveReferenceType iterates the file itself and matches its
+   * FIRST top-level type, so the simple spelling resolves — the
+   * JLS-correct same-CU binding (strongest form) and ArC-faithful.
+   */
+  @Test
+  void k30aInheritedObserverSameUnitBaseFirstEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k30a/src/main/java");
+    write(root, "demo/AbstractBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        @ApplicationScoped
+        class ConcreteChild extends AbstractBase { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.AbstractBase#onBaseEvent").size(),
+        "the samePackage arm resolves the first top-level type of the "
+            + "same compilation unit; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K30b (#172, residual pin): same compilation unit, SUBCLASS declared
+   * first ⇒ declined — the file's simpleTypeName is the child, so the
+   * later-declared base is invisible to every resolution arm (a
+   * documented false-decline residual, PLAN-172 §6.3).
+   */
+  @Test
+  void k30bInheritedObserverSameUnitChildFirstDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k30b/src/main/java");
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class ConcreteChild extends AbstractBase { }
+        @ApplicationScoped
+        abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "demo.AbstractBase#onBaseEvent").isEmpty(),
+        "a base declared after the file's first top-level type is "
+            + "invisible to the samePackage arm; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K31 (#172): same-package base WINS over an on-demand-imported
+   * namesake in another package (JLS: on-demand is the weakest form —
+   * it does not shadow same-package declarations).
+   */
+  @Test
+  void k31InheritedObserverSamePackageBeatsOnDemand() throws IOException {
+    Path root = quarkusRoot("quarkus-k31/src/main/java");
+    write(root, "demo/AbstractBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onDemoEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "base/AbstractBase.java", """
+        package base;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onImportedEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import base.*;
+        @ApplicationScoped
+        public class ConcreteChild extends AbstractBase { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.AbstractBase#onDemoEvent").size(),
+        "the same-package base wins over the on-demand namesake; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "base.AbstractBase#onImportedEvent").isEmpty(),
+        "the on-demand namesake is not the resolved superclass; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K32 (#172): base simple name importable on demand from TWO selected
+   * packages ⇒ ambiguous ⇒ declined (abstention on unresolved binding).
+   */
+  @Test
+  void k32InheritedObserverAmbiguousOnDemandDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k32/src/main/java");
+    write(root, "base1/AbstractBase.java", """
+        package base1;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onFirstEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "base2/AbstractBase.java", """
+        package base2;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onSecondEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import base1.*;
+        import base2.*;
+        @ApplicationScoped
+        public class ConcreteChild extends AbstractBase { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().endsWith("#onFirstEvent")
+            || f.callee().endsWith("#onSecondEvent"))
+        .toList().isEmpty(),
+        "an ambiguous on-demand binding declines rather than guessing; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K33 (#172, pairwise static × inherited): a STATIC @Observes method on
+   * the base with a qualifying subclass ⇒ emits — the consistency
+   * contract with the direct arm (Gate.BEAN ignores staticness today, so
+   * the direct arm emits static @Observes and the inherited arm inherits
+   * that behavior through the same gate). The pin documents the
+   * adapter's consistency, not an ArC claim.
+   */
+  @Test
+  void k33InheritedObserverStaticMethodEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k33/src/main/java");
+    write(root, "demo/AbstractBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          static void onStaticEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class ConcreteChild extends AbstractBase { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.AbstractBase#onStaticEvent").size(),
+        "the inherited arm is consistent with the direct arm on static "
+            + "@Observes methods; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K34 (#172, residual pin): type-annotated superclass spelling
+   * ({@code extends @Marker Base}, legal per JLS 9.7.4) ⇒ declined —
+   * typeNames strips generics but not type annotations, so the spelling
+   * resolves to nothing. False decline (safe direction), identical to
+   * the Quartz arm-B behavior on the same shape.
+   */
+  @Test
+  void k34InheritedObserverAnnotatedSuperclassSpellingDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k34/src/main/java");
+    write(root, "demo/Marker.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.TYPE_USE)
+        @interface Marker { }
+        """);
+    write(root, "demo/AbstractBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class ConcreteChild extends @Marker AbstractBase { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "demo.AbstractBase#onBaseEvent").isEmpty(),
+        "a type-annotated superclass spelling does not resolve (safe "
+            + "decline, documented residual); facts: "
             + facts.frameworkFacts());
   }
 

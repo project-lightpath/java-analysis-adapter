@@ -1,0 +1,31 @@
+{
+  "scenarioId": "quarkus-event-bus/inherited-observer-base",
+  "matrixProvenance": {
+    "caseId": "inherited-observer-base",
+    "expectedRelationship": "framework_owned",
+    "note": "K16 restored (#172): ArC 3.40.1 registers the inherited observer for the concrete subclass bean (BeanDeployment.findBeans walks the superclass chain before the declaring-class abstract check; javap receipts in RESOLUTION-159/#172). Base-declared attribution (PLAN-172 §2): the callee names the declaring base — the method declaration exists only there — and the registering subclass bean is gate provenance the bounded fact shape does not carry. The expectedAbsent entry pins the attribution direction: no subclass-attributed fact."
+  },
+  "analysisContext": { "kind": "quarkus-observer" },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "CDI event dispatcher",
+      "callee": "demo.AbstractBase#onBaseEvent",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "observer_parameter_annotation",
+          "attributes": {
+            "mechanism": "Observes",
+            "kind": "message_listener",
+            "annotationMetadata": "quarkus-cdi-observer-annotations"
+          }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.ConcreteChild#onBaseEvent" }
+  ]
+}
