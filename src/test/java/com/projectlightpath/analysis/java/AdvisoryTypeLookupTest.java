@@ -233,7 +233,14 @@ class AdvisoryTypeLookupTest {
         lookup.unparsedDeclaredFiles().toString());
   }
 
-  /** A10: secondary top-level types in one file are invisible (envelope pin). */
+  /**
+   * A10: secondary top-level types in one file — the walk's
+   * first-type-only envelope key cannot see them, but the advisory
+   * javac index can (issue #211: the advisory lane's NAME answers are
+   * javac-first when the index is healthy; the site is the walked
+   * file). The pre-#211 envelope pin expected empty; the recovery is
+   * the umbrella-AC direction for the investigation-only lane.
+   */
   @Test
   void secondaryTopLevelTypeIsInvisible() throws IOException {
     Path root = temp.resolve("a10");
@@ -243,8 +250,15 @@ class AdvisoryTypeLookupTest {
     AnalysisContext context = baseBuilder("a10", root, sourceRoot).build();
 
     assertTrue(AdvisoryTypeLookup.of(context).resolve("demo.First").isPresent());
-    assertEquals(Optional.empty(),
-        AdvisoryTypeLookup.of(context).resolve("demo.Second"));
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> second =
+        AdvisoryTypeLookup.of(context).resolve("demo.Second");
+    assertTrue(second.isPresent(),
+        "the index recovers the secondary top-level type the walk's "
+            + "first-type envelope key cannot see");
+    assertEquals("demo.Second", second.get().typeName());
+    assertEquals(1, second.get().sites().size());
+    assertTrue(second.get().sites().get(0).displayPath().endsWith("First.java"),
+        second.get().sites().toString());
   }
 
   /** A11: a declared root whose directory is missing is recorded, not silent. */

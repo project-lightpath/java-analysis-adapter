@@ -76,10 +76,99 @@ public final class AdvisoryTypeLookup {
     }
     String query = canonicalOrBinaryName.trim();
     QueryShape shape = deriveQuery(query);
-    List<AdvisoryDeclaredRootWalk.WalkedFile> declarations = walk.walked().get(shape.topLevel());
-    if (declarations == null || declarations.isEmpty()) {
+    List<AdvisoryDeclaredRootWalk.WalkedFile> declarations =
+        walk.walked().get(shape.topLevel());
+    List<AdvisoryDeclaredRootWalk.WalkedFile> sites =
+        declarations == null ? List.of() : declarations;
+    // Issue #211 (PLAN-211 §3.3): the advisory index answers the NAME
+    // questions when it is healthy; the walk stays the sole source of
+    // SITE truth. The index positively resolving the query's top-level
+    // type makes its verdict authoritative — the whole spelling hit
+    // CONFIRMS the nested chain (clearing a textual unverified flag),
+    // a top-level hit with a whole-spelling miss REFUTES it; a
+    // top-level MISS keeps the textual verdict entirely (the
+    // per-answer fallback: partially-degraded indexes degrade to
+    // today's behavior, never to extra abstention). A textual-key MISS
+    // with an index hit becomes a resolved answer (the recovery) with
+    // sites joined through the index's walked-file identity; an index
+    // hit with no walk site contributes no site (a javac name answer
+    // never fabricates a site), and an answer whose every hit fails
+    // the join falls back to the textual verdict.
+    Optional<AdvisoryJavacIndex> index = advisoryIndex();
+    if (index.isPresent()) {
+      List<JavacSourceSymbolIndex.TypeInfo> topHits =
+          index.orElseThrow().resolve(shape.topLevel());
+      if (!topHits.isEmpty()) {
+        boolean wholeSpellingHit =
+            !index.orElseThrow().resolve(query).isEmpty();
+        boolean nestedUnverified = shape.nested() != null
+            && !wholeSpellingHit;
+        if (!sites.isEmpty()) {
+          return Optional.of(new AdvisoryTypeAnswer(
+              query, shape.topLevel(), shape.nested(), nestedUnverified,
+              orderedSites(sites)));
+        }
+        List<AdvisoryDeclaredRootWalk.WalkedFile> joined = joinedSites(
+            index.orElseThrow(),
+            wholeSpellingHit ? index.orElseThrow().resolve(query) : topHits);
+        if (!joined.isEmpty()) {
+          return Optional.of(new AdvisoryTypeAnswer(
+              query, shape.topLevel(), shape.nested(), nestedUnverified,
+              orderedSites(joined)));
+        }
+      }
+    }
+    if (sites.isEmpty()) {
       return Optional.empty();
     }
+    boolean nestedUnverified = shape.nested() != null
+        && sites.stream().noneMatch(file ->
+            declaresNestedChain(file.source(), shape.topLevel(), shape.nested()));
+    return Optional.of(new AdvisoryTypeAnswer(
+        query, shape.topLevel(), shape.nested(), nestedUnverified,
+        orderedSites(sites)));
+  }
+
+  /**
+   * The healthy advisory index for this context, or empty when the
+   * shared javac seam is opted out or the build failed (the scoped
+   * #25 contract — a failed build's empty maps are not answers).
+   */
+  private Optional<AdvisoryJavacIndex> advisoryIndex() {
+    return AdvisoryJavacIndex.of(context)
+        .filter(index -> !index.buildFailed());
+  }
+
+  /**
+   * The walked files for the index's declarations, joined through the
+   * index's real-path site map (captured at build time over the same
+   * declared-root walk): an index declaration with no walk site
+   * contributes no site — a javac name answer never fabricates a
+   * site.
+   */
+  private static List<AdvisoryDeclaredRootWalk.WalkedFile> joinedSites(
+      AdvisoryJavacIndex index,
+      List<JavacSourceSymbolIndex.TypeInfo> hits) {
+    Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> byFile = index.sites();
+    List<AdvisoryDeclaredRootWalk.WalkedFile> joined = new ArrayList<>();
+    for (JavacSourceSymbolIndex.TypeInfo hit : hits) {
+      AdvisoryDeclaredRootWalk.WalkedFile site = byFile.get(hit.file());
+      if (site != null) {
+        joined.add(site);
+      }
+    }
+    return joined.stream().distinct().toList();
+  }
+
+  /**
+   * The declaration sites for one walked-file list, ordered by
+   * governing-root specificity, then display path in natural String
+   * order (Path.compareTo is segment-wise and can differ from
+   * display-path string order) — the plan-pinned order, shared by the
+   * walked and the index-joined paths.
+   */
+  private List<AdvisoryTypeAnswer.DeclarationSite> orderedSites(
+      List<AdvisoryDeclaredRootWalk.WalkedFile> files) {
     List<AnalysisContext.SourceRoot> rootOrder =
         context.declaredRootsBySpecificity();
     Map<AnalysisContext.SourceRoot, Integer> rootIndex = new LinkedHashMap<>();
@@ -89,7 +178,7 @@ public final class AdvisoryTypeLookup {
     record OrderedSite(
         int rootOrderIndex, AdvisoryTypeAnswer.DeclarationSite site) {}
     List<OrderedSite> sites = new ArrayList<>();
-    for (AdvisoryDeclaredRootWalk.WalkedFile file : declarations) {
+    for (AdvisoryDeclaredRootWalk.WalkedFile file : files) {
       AnalysisContext.SourceRoot root = file.governingRoot();
       sites.add(new OrderedSite(
           rootIndex.getOrDefault(root, Integer.MAX_VALUE),
@@ -101,18 +190,10 @@ public final class AdvisoryTypeLookup {
                   + "/" + (root.included() ? "included" : "excluded"),
               file.admittedToDefaultFacts())));
     }
-    // Plan-pinned order: governing-root specificity, then display path
-    // in natural String order (Path.compareTo is segment-wise and can
-    // differ from display-path string order).
     sites.sort(java.util.Comparator
         .comparingInt((OrderedSite ordered) -> ordered.rootOrderIndex())
         .thenComparing(ordered -> ordered.site().displayPath()));
-    boolean nestedUnverified = shape.nested() != null
-        && declarations.stream().noneMatch(file ->
-            declaresNestedChain(file.source(), shape.topLevel(), shape.nested()));
-    return Optional.of(new AdvisoryTypeAnswer(
-        query, shape.topLevel(), shape.nested(), nestedUnverified,
-        sites.stream().map(OrderedSite::site).toList()));
+    return sites.stream().map(OrderedSite::site).toList();
   }
 
   /**

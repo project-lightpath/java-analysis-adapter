@@ -45,6 +45,39 @@ final class FrameworkMainMethodScanning {
         }
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
+        // Issue #211 (slice 5 of #197): javac's correlated member shape
+        // is PRIMARY for the classic gate. A positively correlated
+        // member's canonical shape decides classic eligibility (the
+        // unchanged classicMain record — javac decides the GATE only);
+        // a non-classic correlated shape falls straight to the launch
+        // arm exactly as a textual-ladder rejection does. Every other
+        // correlation outcome (flag off, no index, silenced build
+        // failure, multi_type_file, comment_corrupted_parameters,
+        // error_type_member, overload-group conflicts) keeps the #186
+        // textual ladder, and member_absent declines only under the
+        // owner-conditioned, name-level-conditioned seam below.
+        String ownerType = scanner.ownerTypeFor(file, method);
+        JavacCorrelation correlation = JavacMemberCorrelation.of(scanner)
+            .correlatedMethod(file, ownerType, method);
+        if (correlation.memberOptional().isPresent()) {
+          JavacSourceSymbolIndex.MemberInfo member =
+              correlation.memberOptional().orElseThrow();
+          if (member.publicMember() && member.staticMember()
+              && member.parameterTypes().equals(List.of("java.lang.String[]"))) {
+            result.add(classicMain(file, method, declaringType,
+                usesQuarkusRunner(scanner, file, method)));
+          } else {
+            SourceMetadataScannerState.FrameworkEntrypointMethod launchProtocol =
+                launchProtocolMain(scanner, file, method, declaringType);
+            if (launchProtocol != null) {
+              result.add(launchProtocol);
+            }
+          }
+          continue;
+        }
+        if (declinesOnMemberAbsence(scanner, file, ownerType, correlation)) {
+          continue;
+        }
         if (isClassicMain(scanner, file, method)) {
           result.add(classicMain(file, method, declaringType,
               usesQuarkusRunner(scanner, file, method)));
@@ -420,19 +453,67 @@ final class FrameworkMainMethodScanning {
   }
 
   /**
-   * Issue #211 RED stub (behavior-neutral, never-decline; PLAN-211 §7
-   * cell 4 sequencing): GREEN wires the owner-conditioned,
-   * name-level-conditioned {@code member_absent} decline — the
-   * correlation abstains member_absent, the owner key resolves to
-   * exactly one shape-usable index type declared in the candidate's
-   * own file, and the owner's name-level member list is empty.
+   * Issue #211 (PLAN-211 §3.2): the owner-conditioned,
+   * name-level-conditioned {@code member_absent} decline. The
+   * correlation abstains member_absent (the name+kind+arity group is
+   * empty), the owner key resolves to exactly one shape-usable index
+   * type declared in the candidate's OWN file (the launch-arm owner
+   * discipline, {@link JavacLaunchProtocol} — an owner-key miss keeps
+   * the ladder: javac has no provable opinion about THIS declaration),
+   * AND the owner's name-level member list is empty ({@code main}
+   * under ANY kind or arity — a member existing outside the
+   * correlation group means an arity/kind disagreement, where the
+   * false-attribution derivation does not hold and the ladder
+   * decides). Measured VACUOUS on constructible business input
+   * (PLAN-211 §9-S5): the decline is protective, silent (no fact, no
+   * diagnostic — R4, the launch-arm precedent), and the
+   * {@code withSilencedEvidence} guard in the correlation already
+   * protects build-failed indexes.
    */
   static boolean declinesOnMemberAbsence(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String ownerType,
       JavacCorrelation correlation) {
-    return false;
+    if (correlation.abstentionOptional()
+        .filter(evidence -> "member_absent".equals(evidence.code()))
+        .isEmpty()) {
+      return false;
+    }
+    return ownerResolvedInOwnFile(scanner, file, ownerType)
+        && nameLevelMemberAbsent(scanner, ownerType);
+  }
+
+  /**
+   * The launch-arm owner discipline: the owner key resolves to exactly
+   * one shape-usable index type declared in the candidate's own file.
+   */
+  private static boolean ownerResolvedInOwnFile(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerType) {
+    if (ownerType == null || ownerType.isEmpty()) {
+      return false;
+    }
+    java.nio.file.Path declarationFile =
+        file.path().toAbsolutePath().normalize();
+    return JavacSourceSymbolIndex.of(scanner.context)
+        .map(index -> index.type(ownerType).stream()
+            .filter(JavacFrameworkAnnotations::shapeIsUsable)
+            .filter(type -> declarationFile.equals(type.file()))
+            .count() == 1)
+        .orElse(false);
+  }
+
+  /**
+   * The name-level condition (round 6, finding 1): no index member
+   * named {@code main} exists for the owner under any kind or arity.
+   */
+  private static boolean nameLevelMemberAbsent(
+      SourceMetadataScanner scanner, String ownerType) {
+    return JavacSourceSymbolIndex.of(scanner.context)
+        .map(index -> index.members(ownerType, "main").isEmpty())
+        .orElse(false);
   }
 
   /** Runner evidence bounded to the main method's own body, literal-masked. */
