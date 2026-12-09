@@ -49,11 +49,13 @@ invalidate.
 | quarkus-cdi-observer-annotations | E1+E3 | Arc container activation; event type resolution | permanent won't-do under source-only contracts |
 | quarkus-consume-event-annotations | E1+E3 | registration baked at build-time augmentation, but activation (config flags, bus startup) is runtime | permanent won't-do under source-only contracts |
 | quarkus-scheduler-annotations | E1+E3 | scheduler activation is runtime | permanent won't-do under source-only contracts |
-| spring-quartz-job-registrations | E1+E2+E3 | registrar bean conditions; scheduler startup; trigger wiring — a JobDetail without an observed Trigger never fires (the #158 model deliberately does not model Triggers) | permanent won't-do under source-only contracts; the only family where a future DEFINITE contract is concretely sketchable (JC-1) |
+| spring-quartz-job-registrations | E1+E2+E3 | registrar bean conditions; scheduler startup; trigger wiring is unobserved (the #158 model does not model Triggers) — bounded evidence can neither prove the job fires nor that it does not; an unobserved Trigger is absence of evidence, not evidence of absence | permanent won't-do under source-only contracts; the only family where a future DEFINITE contract is concretely sketchable (JC-1) |
 
 Why even E2 cannot cross: the registrar call site proves the
 registration statement exists, not that it executes (conditions) or
-that the job ever fires (no trigger model, scheduler startup).
+that the job ever fires (trigger wiring is unobserved — an unobserved
+Trigger is absence of evidence, not evidence of absence; bounded
+evidence can neither prove firing nor non-firing).
 Promoting on E2 would emit DEFINITE reachability roots for
 conditionally-excluded or never-triggered jobs — the primary bug class.
 

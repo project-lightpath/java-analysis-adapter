@@ -52,9 +52,11 @@ import java.util.Map;
  *   <tr><td>spring-quartz-job-registrations</td><td>declaration + bean
  *       gate + observed registrar call site (the only family with
  *       registration-code evidence)</td><td>registrar bean conditions;
- *       scheduler startup; trigger wiring — a JobDetail without an
- *       observed Trigger never fires (the model does not model
- *       Triggers)</td><td>POSSIBLE</td></tr>
+ *       scheduler startup; trigger wiring is unobserved (the model
+ *       does not model Triggers) — bounded evidence can neither prove
+ *       the job fires nor that it does not; an unobserved Trigger is
+ *       absence of evidence, not evidence of absence</td>
+ *       <td>POSSIBLE</td></tr>
  * </table>
  *
  * <p>The ceiling is scoped to the entrypoint (and route) families: the

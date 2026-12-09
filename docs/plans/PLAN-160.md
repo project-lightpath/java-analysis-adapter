@@ -86,7 +86,7 @@ or a proof that E4 cannot change the outcome for this deployment.
 | quarkus-consume-event-annotations | E1+E3 | Vert.x event-bus registration happens at build-time augmentation, but activation (config flags, bus startup) is runtime | same, with the build-time nuance recorded |
 | spring-scheduling-annotations | E1+E3 | `@EnableScheduling` is source-observable (recorded nuance) but task registration + scheduler startup are refresh-time | same |
 | quarkus-scheduler-annotations | E1+E3 | scheduler activation (config, startup mode) is runtime | same |
-| spring-quartz-job-registrations | E1+E2+E3 | bean conditions on the registrar; scheduler startup; AND trigger wiring — a JobDetail without an observed Trigger registered to the scheduler never fires (the #158 model deliberately does not model Triggers) | won't-do under source-only contracts; the only family where a future DEFINITE contract is concretely sketchable (§3) |
+| spring-quartz-job-registrations | E1+E2+E3 | bean conditions on the registrar; scheduler startup; AND trigger wiring is unobserved (the #158 model does not model Triggers) — bounded evidence can neither prove the job fires nor that it does not; an unobserved Trigger is absence of evidence, not evidence of absence | won't-do under source-only contracts; the only family where a future DEFINITE contract is concretely sketchable (§3) |
 
 **The #155 premise check (why no ladder change):** the issue's
 conditional — "if the #155 line also captures registration evidence with
