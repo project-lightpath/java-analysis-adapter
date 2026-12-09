@@ -1,0 +1,469 @@
+package com.projectlightpath.analysis.java;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.api.parallel.Isolated;
+
+/**
+ * Issue #211 (slice 5 of the #197 umbrella, the endgame): javac's
+ * correlated member shape is PRIMARY for the classic-main gate, the
+ * {@code member_absent} decline is owner-conditioned and name-level
+ * conditioned (protective — measured vacuous on constructible input),
+ * and the advisory lane's NAME answers come from the advisory javac
+ * index when it is healthy (the walk stays the site truth). The
+ * divergence shape is a superclass OUTSIDE the selected file set
+ * declaring a member {@code String} (the #186 ladder's one surviving
+ * escape axis): the textual walk cannot see the classpath supertype,
+ * resolves {@code java.lang.String}, and emits a classic main the
+ * launcher cannot run; post-flip the correlated member's canonical
+ * parameter vector declines it.
+ *
+ * <p>The flag-off arm keeps the textual answer (the #66 opt-out
+ * golden, the slice-1 "Fo" precedent), and every decline/abstention
+ * path keeps the #186 String-shadow ladder — javac decides the gate
+ * only where the index positively correlates.
+ *
+ * <p>Same-thread and {@link Isolated isolated}: the class writes the
+ * {@code flpath.java.symbolindex} flag, which production scan code
+ * reads.
+ */
+@Isolated
+@Execution(ExecutionMode.SAME_THREAD)
+class JavacMainMethodAuthorityTest {
+  /** Opt-out flag: defaults ON since #66; "false" pins the textual path. */
+  private static final String FLAG = "flpath.java.symbolindex";
+
+  @TempDir Path temp;
+
+  @AfterEach
+  void clearFlag() {
+    System.clearProperty(FLAG);
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 1: the control. Plain and varargs classic mains keep
+  // byte-identical facts across the authority flip (the gate is
+  // invisible on agreeing shapes; the varargs spelling agrees because
+  // the textual layer folds "..." to "[]" and javac erases the varargs
+  // parameter to java.lang.String[]).
+  // ------------------------------------------------------------------
+
+  @Test
+  void correlatedClassicMainShapeFollowsTheIndex() throws IOException {
+    Path sourceRoot = root("cell1");
+    write(sourceRoot, "demo/App.java", """
+        package demo;
+        public class App {
+          public static void main(String[] args) { }
+        }
+        """);
+    write(sourceRoot, "demo/Variadic.java", """
+        package demo;
+        public class Variadic {
+          public static void main(String... args) { }
+        }
+        """);
+    for (String flag : List.of("true", "false")) {
+      System.setProperty(FLAG, flag);
+      SemanticCallFacts facts = analyze(sourceRoot, 17);
+      for (String owner : List.of("demo.App", "demo.Variadic")) {
+        SemanticCallFacts.Fact fact = classicMain(facts, owner);
+        assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+            owner + " flag=" + flag + ": " + fact);
+        assertEquals("external JVM launcher", fact.caller());
+        assertEquals(List.of("public static void main(String[])"),
+            fact.evidence().get(0).symbols(), owner + " flag=" + flag);
+        assertEquals("plain",
+            fact.evidence().get(0).attributes().get("mechanism"));
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 2: the wrong-emission retire. A superclass OUTSIDE the
+  // selected file set (a dependency-classpath type) declares a member
+  // String, shadowing java.lang.String for the main's declaring class
+  // (JLS 6.4.1: an inherited member type beats the implicit java.lang
+  // on-demand import). The textual walk cannot see the supertype and
+  // emits a classic main the launcher cannot run; under javac
+  // authority the correlated member's canonical parameter vector
+  // (demo.Base$String[]) declines the candidate. The flag-off arm
+  // keeps the textual emission (the documented opt-out golden).
+  // ------------------------------------------------------------------
+
+  @Test
+  void classpathSuperclassStringShadowDeclinesUnderJavacAuthority()
+      throws IOException {
+    Path project = temp.resolve("cell2");
+    Path sourceRoot = project.resolve("src/main/java");
+    Path classes = Files.createDirectories(project.resolve("classes"));
+    Path external = Files.createDirectories(project.resolve("external-src"));
+    write(external, "demo/Base.java", """
+        package demo;
+        public class Base { public class String { } }
+        """);
+    write(sourceRoot, "demo/C.java", """
+        package demo;
+        public class C extends Base {
+          public static void main(String[] args) { }
+        }
+        """);
+    assertEquals(0, javax.tools.ToolProvider.getSystemJavaCompiler().run(
+        null, null, null, "--release", "17", "-d", classes.toString(),
+        external.resolve("demo/Base.java").toString()));
+
+    System.setProperty(FLAG, "true");
+    SemanticCallFacts on = analyze(sourceRoot, classes, 17);
+    assertTrue(on.frameworkFacts().stream()
+            .noneMatch(item -> item.callee().equals("demo.C#main")),
+        "the classpath-shadowed String parameter is not the classic "
+            + "protocol's java.lang.String[] — javac declines the "
+            + "candidate: " + on.frameworkFacts());
+
+    System.setProperty(FLAG, "false");
+    SemanticCallFacts off = analyze(sourceRoot, classes, 17);
+    assertEquals(1, off.frameworkFacts().stream()
+            .filter(item -> item.callee().equals("demo.C#main"))
+            .filter(item -> item.modelRule().equals("jvm-main-entrypoint"))
+            .count(),
+        "the flag-off golden keeps the textual (wrong) emission: "
+            + off.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 3: the owner-miss protection. An escape-spelled package
+  // directive (pack\u0061ge demo;) defeats the textual packageName
+  // read, so the correlation's owner key misses the index — the
+  // owner-conditioned decline must NOT fire (it would silently drop a
+  // legitimate main); the textual ladder decides and the classic fact
+  // survives both flag states.
+  // ------------------------------------------------------------------
+
+  @Test
+  void ownerMissKeepsTheTextualLadder() throws IOException {
+    Path sourceRoot = root("cell3");
+    String backslash = String.valueOf((char) 92);
+    write(sourceRoot, "demo/OwnerMiss.java",
+        "pack" + backslash + "u0061ge demo;\n"
+            + "public class OwnerMiss {\n"
+            + "  public static void main(String[] args) { }\n"
+            + "}\n");
+    for (String flag : List.of("true", "false")) {
+      System.setProperty(FLAG, flag);
+      SemanticCallFacts facts = analyze(sourceRoot, 17);
+      assertEquals(1, facts.frameworkFacts().stream()
+              .filter(item -> item.callee().equals("OwnerMiss#main"))
+              .filter(item -> item.modelRule().equals("jvm-main-entrypoint"))
+              .count(),
+          "the owner-key miss keeps the textual ladder in both flag "
+              + "states (flag=" + flag + "): " + facts.frameworkFacts());
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 4: the owner-resolved member_absent decline, pinned at the
+  // decision seam with real index state (the branch is measured
+  // VACUOUS on constructible business input — PLAN-211 §7 cell 4):
+  // a member_absent abstention whose owner resolves uniquely in the
+  // candidate's own file AND whose name-level member list is empty
+  // declines; every weaker state keeps the ladder.
+  // ------------------------------------------------------------------
+
+  @Test
+  void memberAbsentWithResolvedOwnerDeclinesTheCandidate()
+      throws IOException {
+    Path sourceRoot = root("cell4");
+    write(sourceRoot, "demo/NoMain.java", """
+        package demo;
+        public class NoMain {
+          void other() { }
+        }
+        """);
+    System.setProperty(FLAG, "true");
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(context(sourceRoot, null, 17));
+    SourceMetadataScannerState.SourceFile file = scanner.files().stream()
+        .filter(item -> item.path().endsWith("NoMain.java"))
+        .findFirst().orElseThrow();
+    JavacCorrelation memberAbsent = JavacCorrelation.abstained(
+        new JavacAbstentionEvidence(
+            "member_absent", "demo.NoMain#main(1)", List.of()));
+    assertTrue(
+        FrameworkMainMethodScanning.declinesOnMemberAbsence(
+            scanner, file, "demo.NoMain", memberAbsent),
+        "owner resolved in the candidate's own file + no index member "
+            + "named main: the textual candidate is a false attribution "
+            + "and declines");
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 4b: the name-level keeps-ladder companion (round 7, finding
+  // 1). A member named main existing outside the correlation group
+  // (an arity/kind mismatch) means the false-attribution derivation
+  // does not hold — the ladder decides, never the decline.
+  // ------------------------------------------------------------------
+
+  @Test
+  void memberNamedMainWithMismatchedGroupKeepsTheTextualLadder()
+      throws IOException {
+    Path sourceRoot = root("cell4b");
+    write(sourceRoot, "demo/X.java", """
+        package demo;
+        public class X {
+          public static void main(String[] args) { }
+        }
+        """);
+    System.setProperty(FLAG, "true");
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(context(sourceRoot, null, 17));
+    SourceMetadataScannerState.SourceFile file = scanner.files().stream()
+        .filter(item -> item.path().endsWith("X.java"))
+        .findFirst().orElseThrow();
+    JavacCorrelation mismatchedGroup = JavacCorrelation.abstained(
+        new JavacAbstentionEvidence(
+            "member_absent", "demo.X#main(2)", List.of()));
+    assertFalse(
+        FrameworkMainMethodScanning.declinesOnMemberAbsence(
+            scanner, file, "demo.X", mismatchedGroup),
+        "a same-named member outside the correlation group keeps the "
+            + "textual ladder (the name-level condition)");
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 5: the R3a boundary pin. A local-class main keeps today's
+  // attribution (the ordinal spelling) in both flag states — the
+  // index records local ClassTrees, the correlation abstains
+  // multi_type_file, and neither arm of this slice touches it.
+  // ------------------------------------------------------------------
+
+  @Test
+  void localClassMainKeepsTodaySAttribution() throws IOException {
+    Path sourceRoot = root("cell5");
+    write(sourceRoot, "demo/App.java", """
+        package demo;
+        public class App {
+          public static void main(String[] args) { }
+          void runner() {
+            class Local { public static void main(String[] args) { } }
+          }
+        }
+        """);
+    List<String> flagOn = classicMainCallees(sourceRoot, "true");
+    List<String> flagOff = classicMainCallees(sourceRoot, "false");
+    assertEquals(flagOff, flagOn,
+        "the local-class main keeps today's attribution under the flip");
+    assertTrue(flagOn.stream().anyMatch(callee -> callee.contains("Local")),
+        "the local-class main still emits (R3a): " + flagOn);
+    assertTrue(flagOn.stream().anyMatch(callee -> callee.contains("demo.App#main")),
+        "the top-level main still emits: " + flagOn);
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 6: the advisory recovery. An escape-spelled package directive
+  // defeats the textual SourceFile.typeName() key, so today's
+  // resolve(demo.OwnerMiss) is EMPTY; with a healthy advisory index
+  // the query answers from the index (javac-true typeName) with
+  // walk-supplied sites. Flag-off keeps today's empty (the golden).
+  // ------------------------------------------------------------------
+
+  @Test
+  void advisoryLookupAnswersFromTheIndexOnTextualKeyMiss()
+      throws IOException {
+    Path sourceRoot = root("cell6");
+    String backslash = String.valueOf((char) 92);
+    write(sourceRoot, "demo/OwnerMiss.java",
+        "pack" + backslash + "u0061ge demo;\n"
+            + "public class OwnerMiss {\n"
+            + "  public static void main(String[] args) { }\n"
+            + "}\n");
+
+    System.setProperty(FLAG, "true");
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> answer =
+        AdvisoryTypeLookup.of(context(sourceRoot, null, 17))
+            .resolve("demo.OwnerMiss");
+    assertTrue(answer.isPresent(),
+        "the index recovers the query the textual key missed");
+    assertEquals("demo.OwnerMiss", answer.get().typeName());
+    assertEquals(1, answer.get().sites().size());
+    AdvisoryTypeLookup.AdvisoryTypeAnswer.DeclarationSite site =
+        answer.get().sites().get(0);
+    assertTrue(site.displayPath().endsWith("OwnerMiss.java"),
+        site.displayPath());
+    assertEquals("production/included", site.scopeLabel());
+    assertTrue(site.admittedToDefaultFacts());
+
+    System.setProperty(FLAG, "false");
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> golden =
+        AdvisoryTypeLookup.of(context(sourceRoot, null, 17))
+            .resolve("demo.OwnerMiss");
+    assertTrue(golden.isEmpty(),
+        "flag-off keeps today's textual miss (the golden)");
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 7: the advisory nested-chain verdict follows the index in
+  // BOTH directions when it is healthy: a confirmed chain clears the
+  // unverified flag, a refuted chain sets it. Flag-off keeps today's
+  // empty answers (the textual top-level key misses on the
+  // escape-spelled fixture).
+  // ------------------------------------------------------------------
+
+  @Test
+  void advisoryNestedChainVerificationFollowsTheIndex() throws IOException {
+    Path sourceRoot = root("cell7");
+    String backslash = String.valueOf((char) 92);
+    write(sourceRoot, "demo/Outer.java",
+        "pack" + backslash + "u0061ge demo;\n"
+            + "public class Outer {\n"
+            + "  public static class Inner { }\n"
+            + "}\n");
+
+    System.setProperty(FLAG, "true");
+    AdvisoryTypeLookup lookup =
+        AdvisoryTypeLookup.of(context(sourceRoot, null, 17));
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> confirmed =
+        lookup.resolve("demo.Outer$Inner");
+    assertTrue(confirmed.isPresent(), "the index resolves the top level");
+    assertEquals("demo.Outer", confirmed.get().typeName());
+    assertEquals("Inner", confirmed.get().nestedTypeName());
+    assertFalse(confirmed.get().nestedTypeUnverified(),
+        "the index confirms the nested chain: " + confirmed.get());
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> refuted =
+        lookup.resolve("demo.Outer$Missing");
+    assertTrue(refuted.isPresent(), "the top level still resolves");
+    assertTrue(refuted.get().nestedTypeUnverified(),
+        "the index refutes the missing nested chain: " + refuted.get());
+
+    System.setProperty(FLAG, "false");
+    AdvisoryTypeLookup textual =
+        AdvisoryTypeLookup.of(context(sourceRoot, null, 17));
+    assertTrue(textual.resolve("demo.Outer$Inner").isEmpty(),
+        "flag-off keeps today's textual miss (the golden)");
+    assertTrue(textual.resolve("demo.Outer$Missing").isEmpty(),
+        "flag-off keeps today's textual miss (the golden)");
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 8: byte-stable fact IDs. Facts emitted in BOTH flag runs
+  // keep byte-identical IDs (surviving-facts identity — the flag-off
+  // golden emits what flag-on declines, so the invariant is identity
+  // of the survivors, never set equality); the declined cell-2 fact
+  // is ABSENT flag-on, never re-spelled.
+  // ------------------------------------------------------------------
+
+  @Test
+  void factIdsAreStableAcrossTheAuthorityFlip() throws IOException {
+    Path sourceRoot = root("cell8");
+    write(sourceRoot, "demo/App.java", """
+        package demo;
+        public class App {
+          public static void main(String[] args) { }
+        }
+        """);
+    String backslash = String.valueOf((char) 92);
+    write(sourceRoot, "demo/OwnerMiss.java",
+        "pack" + backslash + "u0061ge demo;\n"
+            + "public class OwnerMiss {\n"
+            + "  public static void main(String[] args) { }\n"
+            + "}\n");
+    for (String owner : List.of("demo.App#main", "OwnerMiss#main")) {
+      System.setProperty(FLAG, "true");
+      String on = classicMain(analyze(sourceRoot, 17), ownerOf(owner)).id();
+      System.setProperty(FLAG, "false");
+      String off = classicMain(analyze(sourceRoot, 17), ownerOf(owner)).id();
+      assertEquals(off, on,
+          "surviving facts keep byte-identical IDs across the flip: "
+              + owner);
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Helpers
+  // ------------------------------------------------------------------
+
+  private static String ownerOf(String callee) {
+    return callee.substring(0, callee.lastIndexOf('#'));
+  }
+
+  private SemanticCallFacts.Fact classicMain(
+      SemanticCallFacts facts, String owner) {
+    List<SemanticCallFacts.Fact> matches = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.modelRule().equals("jvm-main-entrypoint"))
+        .filter(item -> item.callee().equals(owner + "#main"))
+        .toList();
+    assertEquals(1, matches.size(),
+        "expected exactly one classic main for " + owner + ": "
+            + facts.frameworkFacts());
+    return matches.get(0);
+  }
+
+  private List<String> classicMainCallees(Path sourceRoot, String flag) {
+    System.setProperty(FLAG, flag);
+    return analyze(sourceRoot, 17).frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.modelRule().equals("jvm-main-entrypoint"))
+        .map(SemanticCallFacts.Fact::callee)
+        .sorted()
+        .toList();
+  }
+
+  private Path root(String id) throws IOException {
+    Path sourceRoot = temp.resolve(id).resolve("src/main/java");
+    Files.createDirectories(sourceRoot);
+    return sourceRoot;
+  }
+
+  private SemanticCallFacts analyze(Path sourceRoot, int release) {
+    return analyze(sourceRoot, null, release);
+  }
+
+  private SemanticCallFacts analyze(
+      Path sourceRoot, Path classes, int release) {
+    return new JavaAnalysisAdapter().analyze(
+        context(sourceRoot, classes, release), AnalysisGraph.empty());
+  }
+
+  private AnalysisContext context(
+      Path sourceRoot, Path classes, int release) {
+    Path project = sourceRoot.getParent().getParent();
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id(project.getFileName().toString())
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("javac-main-method-authority-test")
+        .javaRelease(release)
+        .repositoryRoot(project)
+        .applicationClasses(
+            classes == null ? project.resolve("classes") : classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting());
+    if (classes != null) {
+      builder.dependencyClasspath(List.of(classes));
+    }
+    return builder.build();
+  }
+
+  private void write(Path root, String relative, String source)
+      throws IOException {
+    Path path = root.resolve(relative);
+    Files.createDirectories(path.getParent());
+    Files.writeString(path, source);
+  }
+}

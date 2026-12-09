@@ -419,6 +419,22 @@ final class FrameworkMainMethodScanning {
         file, chain.get(chain.size() - 1).start()));
   }
 
+  /**
+   * Issue #211 RED stub (behavior-neutral, never-decline; PLAN-211 §7
+   * cell 4 sequencing): GREEN wires the owner-conditioned,
+   * name-level-conditioned {@code member_absent} decline — the
+   * correlation abstains member_absent, the owner key resolves to
+   * exactly one shape-usable index type declared in the candidate's
+   * own file, and the owner's name-level member list is empty.
+   */
+  static boolean declinesOnMemberAbsence(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerType,
+      JavacCorrelation correlation) {
+    return false;
+  }
+
   /** Runner evidence bounded to the main method's own body, literal-masked. */
   private static boolean usesQuarkusRunner(
       SourceMetadataScanner scanner,
