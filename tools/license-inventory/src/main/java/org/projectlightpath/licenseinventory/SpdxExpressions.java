@@ -119,27 +119,24 @@ public final class SpdxExpressions {
      * parenthesized group (which must contain a COMPLETE expression — a
      * group never opens with an operator and never directly follows an
      * operand) or a license id optionally followed by WITH and its
-     * exception argument. An unparenthesized compound chain uses ONE
-     * operator type (SPDX ABNF): "A OR B AND C" must be parenthesized to
-     * be valid. All tokens must be consumed.
+     * exception argument. Unparenthesized mixed AND/OR chains are VALID
+     * SPDX (the ABNF recurses on both operators; D.4.5 defines
+     * precedence WITH < AND < OR). All tokens must be consumed.
      */
     static boolean validSpdxExpression(List<String> tokens) {
         return parseOperand(tokens, 0, 0) == tokens.size();
     }
 
-    /** Parses one unit plus its single-operator chain; -1 on any error. */
+    /** Parses one unit plus its trailing AND/OR chain; -1 on any error. */
     private static int parseOperand(List<String> tokens, int position, int depth) {
         position = parseUnit(tokens, position, depth);
         if (position == -1) {
             return -1;
         }
-        if (position < tokens.size() && CHAIN_OPERATORS.contains(tokens.get(position))) {
-            String operator = tokens.get(position);
-            while (position < tokens.size() && tokens.get(position).equals(operator)) {
-                position = parseUnit(tokens, position + 1, depth);
-                if (position == -1) {
-                    return -1;
-                }
+        while (position < tokens.size() && CHAIN_OPERATORS.contains(tokens.get(position))) {
+            position = parseUnit(tokens, position + 1, depth);
+            if (position == -1) {
+                return -1;
             }
         }
         return position;

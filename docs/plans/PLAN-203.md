@@ -32,9 +32,10 @@ Behavior is ported 1:1 — `THIRD-PARTY-NOTICES.md` must stay byte-identical
   - F4 annotation recovery before the raise (`_licenses_with_annotation_
     fallback` semantics)
   - F1 neutral multi-entry rendering preserved (`"; "` join, no OR claim)
-  - Review round 1 hardening preserved: single-operator chains
-    (`A OR B AND C` rejected), typed deep-nesting failure, empty
-    annotation-key rejection.
+- Mixed-operator chains: unparenthesized `A OR B AND C` keeps the
+  `(SPDX expression)` marker — the SPDX 2.3 ABNF recurses on both
+  operators and D.4.5 defines precedence (WITH < AND < OR), giving
+  exactly that shape as a valid example (1:1 Python parity).
 - Make targets keep names and semantics: `license-inventory-boms` (SBOMs
   under the pinned JDK, unchanged), then `license-inventory` /
   `license-inventory-write` build the shaded jar once and run
@@ -67,12 +68,18 @@ Behavior is ported 1:1 — `THIRD-PARTY-NOTICES.md` must stay byte-identical
    scope-flag and Dependabot-stanza wiring checks.
 5. `EVIDENCE_203`: gates + `docs/resolutions/RESOLUTION-203.md`
    (supersedes RESOLUTION-162, which never merged).
+6. Thread-disposition round (`PLAN-204-thread-disposition`, adversarial
+   plan review): mixed AND/OR chains restored as valid SPDX (the CR1
+   single-operator restriction was based on a false ABNF reading);
+   PLAN/RESOLUTION doc corrections.
 
 ## Gates
 
-`make license-inventory` (byte-identical no-drift receipt is the core
-proof), `make validator-test` (minus ported cells), `make supply-chain-scan`,
-`make adapter-test`, `make java-lint`.
+`make license-inventory` (no-drift receipt is the core proof),
+`make license-inventory-test` (module suite), `make supply-chain-scan`,
+`make adapter-test`, `make java-lint`. (`make validator-test` was
+deleted on main by #190/#199; its license cells had already moved into
+the module.)
 
 ## Residuals
 

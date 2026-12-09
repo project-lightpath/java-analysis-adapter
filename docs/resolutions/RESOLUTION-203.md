@@ -82,13 +82,20 @@ empty annotation-key rejection, expression-shape annotation recovery.
 - **PLAN-203 parity-proof wording**: fixed (parity = same-SBOM
   comparison allowing only the generator header to differ; the drift
   check stays separate).
-- **Mixed AND/OR chains vs the Python gate**: retained as an
-  INTENTIONAL divergence. The Python gate accepted unparenthesized mixed
-  chains; the SPDX 2.3 ABNF (Annex D) permits one operator type per
-  unparenthesized compound, and the strict reading is the
-  under-claiming direction (a false "valid SPDX" claim is the repo's
-  primary bug class). No committed inventory row carries an expression,
-  so the rendering is unaffected.
+- **Mixed AND/OR chains vs the Python gate**: CORRECTED in the
+  thread-disposition round (the CR1 record below claimed an ABNF basis
+  that does not exist). The SPDX 2.3 ABNF recurses on both operators and
+  D.4.5 defines precedence (WITH < AND < OR) with a mixed chain as an
+  explicit valid example, so unparenthesized mixed chains keep the
+  `(SPDX expression)` marker — 1:1 Python parity, spec-conformant. The
+  CR1 single-operator restriction (red-first cell inverted, parser
+  relaxed) was a false negative about spec-valid input; no committed
+  inventory row carries an expression, so rendering was never affected.
+  The historical CR1 disposition text read: "RETAINED as an INTENTIONAL
+  divergence. The Python gate accepted unparenthesized mixed chains; the
+  SPDX 2.3 ABNF (Annex D) permits one operator type per unparenthesized
+  compound" — the second sentence was factually false and is superseded
+  by this correction.
 
 ## Residuals
 
