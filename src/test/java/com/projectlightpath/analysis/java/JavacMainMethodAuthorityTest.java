@@ -2,6 +2,7 @@ package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -571,6 +572,188 @@ class JavacMainMethodAuthorityTest {
             + "production Second declaring Inner and the test-root "
             + "duplicate): " + answer.sites());
     assertFalse(answer.nestedTypeUnverified(), answer.toString());
+  }
+
+  // ------------------------------------------------------------------
+  // Cells 16-22 (RED_211_04, the CodeRabbit round 2): the §3.3
+  // recovery derives from the hit's declaration hierarchy, the
+  // current walk, and the index's declared coverage.
+  // ------------------------------------------------------------------
+
+  /** Cell 16 (7O5T): a secondary top-level Tool$Config resolves by its exact hit. */
+  @Test
+  void secondaryDollarNameResolvesByExactIndexHit() throws IOException {
+    Path sourceRoot = root("cell16");
+    write(sourceRoot, "demo/First.java",
+        "package demo; public class First { } class Tool$Config { }\n");
+    System.setProperty(FLAG, "true");
+    AdvisoryTypeLookup.AdvisoryTypeAnswer answer =
+        AdvisoryTypeLookup.of(context(sourceRoot, null, 17))
+            .resolve("demo.Tool$Config")
+            .orElseThrow(() -> new org.opentest4j.AssertionFailedError(
+                "the exact TOP_LEVEL index hit must resolve the query"));
+    assertEquals("demo.Tool$Config", answer.typeName(),
+        "the exact TOP_LEVEL index hit wins before the $-split applies "
+            + "answer: " + answer);
+    assertNull(answer.nestedTypeName(), answer.toString());
+    assertTrue(answer.sites().get(0).displayPath().endsWith("First.java"),
+        answer.sites().toString());
+  }
+
+  /** Cell 17 (7O6D): a deleted file is never a recovery site. */
+  @Test
+  void deletedFileIsNotARecoverySite() throws IOException {
+    Path sourceRoot = root("cell17");
+    String backslash = String.valueOf((char) 92);
+    Path only = sourceRoot.resolve("demo/Only.java");
+    write(sourceRoot, "demo/Only.java",
+        "pack" + backslash + "u0061ge demo;\npublic class Only { }\n");
+    AnalysisContext context = context(sourceRoot, null, 17);
+    System.setProperty(FLAG, "true");
+    AdvisoryTypeLookup first = AdvisoryTypeLookup.of(context);
+    assertTrue(first.resolve("demo.Only").isPresent(),
+        "the escape-spelled package needs the index recovery");
+    Files.delete(only);
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> stale =
+        AdvisoryTypeLookup.of(context).resolve("demo.Only");
+    assertTrue(stale.isEmpty(),
+        "the same-context cached index still has the type, but the file "
+            + "is gone from THIS lookup's walk — never a stale site: "
+            + stale);
+  }
+
+  /**
+   * Cell 18 (7O56): a single member named {@code B$C} is not the
+   * chain B→C — the pre-flip textual verdict (refute) stands for the
+   * dotted spelling and the binary one.
+   */
+  @Test
+  void dottedChainIsNotConfirmedByALiteralDollarMember() throws IOException {
+    Path sourceRoot = root("cell18");
+    write(sourceRoot, "demo/Outer.java", """
+        package demo; public class Outer {
+          public static class B$C { }
+        }
+        """);
+    System.setProperty(FLAG, "true");
+    AdvisoryTypeLookup lookup =
+        AdvisoryTypeLookup.of(context(sourceRoot, null, 17));
+    AdvisoryTypeLookup.AdvisoryTypeAnswer dotted =
+        lookup.resolve("demo.Outer.B.C").orElseThrow();
+    assertTrue(dotted.nestedTypeUnverified(),
+        "Outer declares no member B — the one member B$C is not the "
+            + "chain [B, C]: " + dotted);
+    AdvisoryTypeLookup.AdvisoryTypeAnswer binary =
+        lookup.resolve("demo.Outer$B$C").orElseThrow();
+    assertTrue(binary.nestedTypeUnverified(),
+        "the ambiguous binary spelling keeps the pre-flip textual "
+            + "verdict (segments [B, C]): " + binary);
+  }
+
+  /** Cell 19 (7O5i): index-visible duplicate enclosing sites merge with the walk's. */
+  @Test
+  void indexedDuplicateEnclosingSitesMergeWithTheWalk() throws IOException {
+    Path project = temp.resolve("cell19");
+    Path sourceRoot = project.resolve("src/main/java");
+    Path testRoot = project.resolve("src/test/java");
+    write(sourceRoot, "demo/Outer.java",
+        "package demo; public class Outer { }\n");
+    write(testRoot, "demo/Other.java",
+        "package demo; public class Other { } "
+            + "class Outer { class Inner { } }\n");
+    System.setProperty(FLAG, "true");
+    AdvisoryTypeLookup.AdvisoryTypeAnswer answer =
+        AdvisoryTypeLookup.of(AnalysisContext.builder()
+                .id("cell19")
+                .framework(AnalysisContext.Framework.SPRING_BOOT)
+                .frameworkVersion("2.7.18")
+                .fixtureId("javac-main-method-authority-test")
+                .javaRelease(17)
+                .repositoryRoot(project)
+                .applicationClasses(project.resolve("classes"))
+                .selectedProfile("production")
+                .analysisScope(AnalysisContext.Scope.PRODUCTION)
+                .sourceRoot("src/main/java", sourceRoot,
+                    AnalysisContext.Scope.PRODUCTION, true)
+                .sourceRoot("src/test/java", testRoot,
+                    AnalysisContext.Scope.TEST, true)
+                .dependencyClasspathRequired(false)
+                .provenance(AnalysisContext.Provenance.forTesting())
+                .build())
+            .resolve("demo.Outer$Inner").orElseThrow();
+    assertEquals(2, answer.sites().size(),
+        "the index's enclosing duplicate (the test-root Outer that "
+            + "declares Inner) merges with the walked production site: "
+            + answer.sites());
+    assertFalse(answer.nestedTypeUnverified(), answer.toString());
+  }
+
+  /** Cell 20 (7O5z): a member of the top-level A$B keeps its $-named owner. */
+  @Test
+  void dollarNamedTopLevelOwnerRecovers() throws IOException {
+    Path sourceRoot = root("cell20");
+    write(sourceRoot, "demo/First.java",
+        "package demo; public class First { } "
+        + "class A$B { static class C { } }\n");
+    System.setProperty(FLAG, "true");
+    AdvisoryTypeLookup.AdvisoryTypeAnswer answer =
+        AdvisoryTypeLookup.of(context(sourceRoot, null, 17))
+            .resolve("demo.A$B$C")
+            .orElseThrow(() -> new org.opentest4j.AssertionFailedError(
+                "the $-named top-level owner must recover its member"));
+    assertEquals("demo.A$B", answer.typeName(),
+        "the owner comes from the hit's declaration hierarchy (the "
+            + "TOP_LEVEL A$B), not the first $: " + answer);
+    assertEquals("C", answer.nestedTypeName(), answer.toString());
+  }
+
+  /** Cell 21 (7O5t): a mixed multi-level spelling recovers like its dotted twin. */
+  @Test
+  void mixedMultiLevelSpellingRecovers() throws IOException {
+    Path sourceRoot = root("cell21");
+    write(sourceRoot, "demo/First.java",
+        "package demo; public class First { } class Secondary { "
+            + "static class Middle { static class Leaf { } } }\n");
+    System.setProperty(FLAG, "true");
+    AdvisoryTypeLookup lookup =
+        AdvisoryTypeLookup.of(context(sourceRoot, null, 17));
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> mixed =
+        lookup.resolve("demo.Secondary.Middle$Leaf");
+    assertTrue(mixed.isPresent(),
+        "the binary-normalized candidate spelling (demo.Secondary$Middle$"
+            + "Leaf) recovers the query");
+    assertEquals("demo.Secondary", mixed.get().typeName(),
+        mixed.get().toString());
+    assertEquals("Middle$Leaf", mixed.get().nestedTypeName(),
+        mixed.get().toString());
+    assertFalse(mixed.get().nestedTypeUnverified(), mixed.get().toString());
+  }
+
+  /**
+   * Cell 22 (7O5c): a group-capped duplicate-poisoned index does not
+   * REFUTE a chain the textual walk can verify (incomplete coverage
+   * keeps the textual verdict; positive hits still confirm).
+   */
+  @Test
+  void groupCappedIndexMissDoesNotRefuteTheTextualChain() throws IOException {
+    Path sourceRoot = root("cell22");
+    for (int index = 0; index < 10; index++) {
+      write(sourceRoot, "demo/Outer" + index + ".java",
+          "package demo; public class Outer { }\n");
+    }
+    write(sourceRoot, "demo/Outer10.java", """
+        package demo; public class Outer {
+          public static class Inner { }
+        }
+        """);
+    System.setProperty(FLAG, "true");
+    AdvisoryTypeLookup.AdvisoryTypeAnswer answer =
+        AdvisoryTypeLookup.of(context(sourceRoot, null, 17))
+            .resolve("demo.Outer$Inner").orElseThrow();
+    assertFalse(answer.nestedTypeUnverified(),
+        "the walk verifies Inner in Outer10.java; an index whose "
+            + "duplicate groups were capped or poisoned must not refute "
+            + "what it could not see: " + answer);
   }
 
   // ------------------------------------------------------------------
