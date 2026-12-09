@@ -1,0 +1,173 @@
+# RESOLUTION-211 — TextLayer core endgame (slice 5) review dispositions
+
+Issue: project-lightpath/java-analysis-adapter#211 (slice 5 of the
+#197 umbrella, the endgame). Branch
+`openchamber/textlayer-endgame-211`, cut fresh from origin/main
+aa0210b3 (the slice-4 merge) per the owner's stale-main correction.
+Commits: PLAN_211_01 (recovered from the prior session's converged
+branch) + REVIEW_211_plan_01..04 (recovered rounds),
+REVIEW_211_plan_05 (§11 integration round, executed at aa0210b3),
+REVIEW_211_plan_06..09, PLAN_211_02, RED_211_01, GREEN_211_01,
+REFACTOR_211_01, RED_211_02, GREEN_211_02, REFACTOR_211_02,
+EVIDENCE_211_01.
+
+## What landed
+
+1. **Classic-main javac-first shape authority** (PLAN-211 §3.1): a
+   positively correlated member's canonical shape decides classic
+   eligibility; the emitted `classicMain` record is UNCHANGED
+   (evidence, mechanism, fact ID byte-identical — javac decides the
+   GATE only). The #186 String-shadow ladder remains the authority
+   for every decline/flag-off path. The flip retires the ladder's one
+   surviving wrong-emission escape: a superclass OUTSIDE the selected
+   file set declaring a member `String` (cell 2; flag-off keeps the
+   textual emission as the documented opt-out golden).
+2. **Owner-conditioned, name-level-conditioned `member_absent`
+   decline** (§3.2): silent (no fact, no diagnostic — R4), protective,
+   measured VACUOUS on constructible business input (§9-S5) — the
+   slice-1 vacuous-decline precedent. The round-6 F1 name-level
+   condition keeps the ladder when a same-named member exists outside
+   the correlation group.
+3. **Release-faithfulness precondition** (GREEN_211_02, the
+   coverage-lane lesson): a `release_clamped` index degrades to the
+   ladder, never to fact loss. Found by `make adapter-coverage` (pinned
+   Temurin 17, release-25 estate, j28g); the §11.1 S2 re-run had
+   covered `adapter-test` (ambient JDK 25) only — the lane-JDK
+   difference was the missed variable. The advisory javac-first lookup
+   filters clamped indexes on the same principle.
+4. **Advisory lane javac-first NAME answers** (§3.3): the walk stays
+   the sole source of site truth; a healthy advisory index answers
+   the name questions (whole-spelling hit confirms a nested chain,
+   top-level hit with whole-spelling miss refutes it — both directions
+   on `nestedTypeUnverified`), a top-level miss keeps the textual
+   verdict (per-answer fallback), and a textual-key miss with an index
+   hit becomes a resolved answer (the recovery) with sites joined
+   through the index's real-path walked-file identity (a join miss
+   contributes no site). Flag-off byte-identical.
+5. **Deletion audit** (§3.5, REFACTOR_211_01): the measured dead set
+   only — `SourceMetadataScannerState.ConstructorInfo` (orphaned),
+   the three `JavacFrameworkAnnotationValues` outcome-seam-stranded
+   wrappers (`values`/`mediaValues`/`pathValues`), and 37 unused
+   imports across three files (provenance stated per file). The
+   "mostly deletion" expectation was bounded by what slices 3-4
+   actually stranded; every route/bean textual re-guess fallback, the
+   pre-#210 textual replicas, and the `JavacAnnotationAccess`
+   fallback arms are verified LIVE residuals (§5) and stay.
+6. **PMD-forced extraction** (REFACTOR_211_02, the #94 precedent):
+   `JavacMainMethodAuthority` (Decision enum) — resolves the
+   `FrameworkMainMethodScanning` GodClass (baseline finding resolved)
+   and `mainMethods` CognitiveComplexity.
+
+## Plan review rounds (recovered 1-4 + executed 5-9, converged)
+
+- **Rounds 1-4** (recovered from the prior session, verbatim):
+  member_absent local-class premise falsified → owner-conditioned
+  protective redesign + R3a; in-file-set multi-level-shadow retire
+  premise FALSIFIED (transitive BFS) → §1 re-scoped, cell 2 re-targeted
+  at the out-of-file-set classpath escape; ID-stability reworded to
+  surviving-facts semantics; RESOLUTION_211_01 added to §10.
+- **Round 5 (§11 integration, executed):** S2 crude flip re-run on
+  post-slice-3/4 main — full suite zero failures; audit rows A4-A6/R1
+  verified unchanged via the real diff; A7 amended to slice-4
+  shape-primary; §11.4 boundary PASS; §11.5 route channel
+  visibility-only; deletion set measured.
+- **Round 6:** F1 name-level absence condition; F2 varargs policy
+  (probe-verified: both arms fold varargs to `java.lang.String[]`).
+- **Round 7:** F1 (MAJOR) cell 4 stale vs the F1 fold + companion
+  cell 4b; F2 join-miss constructibility note; RED-time probe
+  receipts folded (§9-S5: no business member_absent shape — stray
+  mains abstain multi_type_file, unclosed-brace mains correlate,
+  generic-comma overloads correlate through the bijection).
+- **Round 8:** RED-commit sequencing (the seam ships as an unwired
+  never-decline stub per the AGENTS compile-stub sanction); §9-S5.
+- **Round 9:** convergence (phrasing harmonizations; §3.4 ID
+  stability independently verified against the code:
+  `entrypointFactId` derives entirely from textual-dialect spellings
+  fed by the unchanged `classicMain` builder).
+
+## Implementation review rounds (1, converged)
+
+**Round 1: "no new addressable findings"** — both wrong-DEFINITE
+directions verified clean (removed matches: every degradation path
+returns LADDER, flag-off/empty-index/clamped/build-failed inert by
+construction; fabricated emission: `isClassicShape` requires the exact
+canonical vector, the launch arm's own guards unchanged), the
+release-clamp signal verified complete (`clampedRelease` is the only
+release-divergence path; `missing_classpath` is an integrity code),
+advisory byte-identity on agreement fixtures verified by walkthrough,
+deletions verified zero-reference, all 10 cells verified non-vacuous,
+methodology verified. Four INFO observations (non-addressable,
+recorded here):
+
+1. The §3.3 "degraded index never adds abstention" property is
+   enforced at the top-level-miss boundary; a whole-spelling miss on
+   an index whose top-level type IS recorded sets
+   `nestedTypeUnverified=true` unconditionally. No violating state is
+   constructible (every advisory degradation code removes whole units,
+   and the nested member lives in the same unit as its top-level
+   type) — a documentation-level residual of the fallback property.
+2. Cell 10's clamp shape executes only on the pinned-JDK-17 coverage
+   lane (runtime-conditional, the j19 precedent); the ambient-JDK-25
+   adapter-test lane skips it (1 skip in the EVIDENCE receipt).
+3. `wholeSpellingHit` is computed even when `shape.nested() == null`
+   (one redundant index lookup, harmless).
+4. `declinesOnMemberAbsence` re-checks `indexCompilesAtEstateRelease`
+   although `decide` already gated on it (defensive redundancy).
+
+## Documented deviations and dispositions
+
+- **AdvisoryTypeLookupTest A10** (`secondaryTopLevelTypeIsInvisible`,
+  the ONE existing-test edit, sanctioned in PLAN-211 §4): the walk's
+  first-type-only envelope key hid a secondary top-level type; the
+  §3.3 recovery resolves it (the javac-true answer — the umbrella-AC
+  direction for the investigation-only advisory lane; the default
+  fact set and `scan.diagnostics()` untouched). The round-7 fixture
+  sweep missed this shape (escape-spelled directives checked, not
+  secondary-type envelope keys). Only deviation in the 1246-test run.
+- **Residuals R1-R5 + R3a** (PLAN-211 §5, unchanged by
+  implementation): the descriptor/producer-type ladders keep textual
+  on correlation declines (pinned correct behavior — the R1
+  wrong-row-attribution defect class applies to the metadata-matching
+  consumers and the certainty-cap cure is recorded as a follow-up
+  candidate); `JvmBinaryNames` rendering; the classic-arm ladder
+  residuals on decline paths (the out-of-file-set superclass escape
+  on correlation-decline paths — comment-corrupted, multi-type files —
+  stays unprobed, the documented FLPATH-5124 policy work); local-class
+  classic mains keep today's ordinal attribution (R3a, unproven
+  wrongness, no flip without proof); silent declines (R4, pin not
+  diagnostic — the scan-global blast-radius rule); the textual
+  discovery pipeline stays (R5 — candidates, not answers; the terminal
+  state recorded for the umbrella).
+- **Boundary (stays, per #197 scope question 3):**
+  `ServiceLoaderSourceMasker` / `ServiceLoaderCallSiteSource` are
+  position correlation (FLPATH-5142), untouched.
+
+## Gates (EVIDENCE_211_01, at HEAD 686019fa/ddff0fbd)
+
+- `make adapter-test`: BUILD SUCCESS — 1247 default (1 skip = the
+  JDK-conditional cell 10) + 1 large-archive + 213 sootup, e2e
+  in-suite 86/86.
+- `make java-lint`: PASS under pinned Temurin 17.0.21.1 — 0 new
+  findings, 1 baseline finding RESOLVED (GodClass).
+- `make adapter-coverage`: BUILD SUCCESS — 85.0 line floor met (403
+  classes), zero failures under the pinned JDK 17 (cell 10 runs and
+  passes there).
+- `make e2e-test`: 86/86.
+- No new `scan.diagnostics()` anywhere in the slice;
+  `JavacResolverAccuracyTest` untouched and green; no fact ID changes
+  (surviving-facts identity pinned cell 8).
+
+## Umbrella AC re-measurement (issue #197)
+
+- Every declaration/member/signature question in the §2 audit table
+  now has javac as primary authority (A1/A2 classic gate +
+  member_absent, A3 launch, A8 advisory names) or a documented
+  residual with defect class and fail-closed alternative (A4-A6/A11
+  → R1, A10 → R2, A12 → R5).
+- The AN/AA/TU/TS cells: the classic-main wrong-emission class (cell
+  2's retire) has no frozen-record cell — its business-level pin is
+  the production-path re-measurement the AC asks for; TS6/TS7/TS9 map
+  to R1's documented display-spelling class; TS7/TS8's lost-shape
+  cells map to the bijection's fail-closed-to-textual (pinned); AN5
+  was the values/matching side (slices 3-4). No wrong-DEFINITE or
+  wrong-canonical-value answers remain in production paths.
