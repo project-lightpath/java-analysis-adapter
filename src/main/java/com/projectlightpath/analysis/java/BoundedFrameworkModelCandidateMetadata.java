@@ -90,8 +90,13 @@ abstract class BoundedFrameworkModelCandidateMetadata extends BoundedFrameworkMo
       List<AnalysisContext.BindingCandidateMetadata> matchedRows) {
     boolean signatureRow = matchedRows.stream().anyMatch(row ->
         row.producerSignature() != null && !row.producerSignature().isBlank());
+    // Issue #211 §16 T6 (R2-F2, CodeRabbit B-69j): the
+    // CONSTRUCTION-SITE truth, not the (silenceable) abstention
+    // evidence — a buildFailed index silences the abstention but never
+    // the fact it recorded; member-absent, no-index, and
+    // render-abstain states are all instances of the one signal.
     return signatureRow
-        && producerDescriptor(scanner, candidate).abstention().present();
+        && producerDescriptor(scanner, candidate).textuallyRendered();
   }
 
   /** Matches a producer metadata descriptor without conflating overloaded methods. */
@@ -138,16 +143,17 @@ abstract class BoundedFrameworkModelCandidateMetadata extends BoundedFrameworkMo
       Optional<String> rendered = correlation.memberOptional()
           .flatMap(JavacShapeDescriptors::jvmDescriptorFromMember);
       if (rendered.isPresent()) {
-        return new JavacDescriptorOutcome(rendered, null, null);
+        return new JavacDescriptorOutcome(rendered, null, null, false);
       }
       return new JavacDescriptorOutcome(
           methodDescriptor(scanner, target.file(), target.method().parameters(),
               target.method().returnType()),
-          correlation.abstentionOptional().orElse(JavacAbstentionEvidence.NONE), null);
+          correlation.abstentionOptional().orElse(JavacAbstentionEvidence.NONE),
+          null, true);
     }
     return new JavacDescriptorOutcome(
         methodDescriptor(scanner, target.file(), target.method().parameters(),
-            target.method().returnType()), null, null);
+            target.method().returnType()), null, null, true);
   }
 
   /** Builds a JVM descriptor from one source method signature. */
@@ -187,7 +193,7 @@ abstract class BoundedFrameworkModelCandidateMetadata extends BoundedFrameworkMo
       Optional<String> rendered = correlation.memberOptional()
           .flatMap(JavacShapeDescriptors::jvmDescriptorFromMember);
       if (rendered.isPresent()) {
-        return new JavacDescriptorOutcome(rendered, null, null);
+        return new JavacDescriptorOutcome(rendered, null, null, false);
       }
       return new JavacDescriptorOutcome(
           methodDescriptor(
@@ -195,7 +201,8 @@ abstract class BoundedFrameworkModelCandidateMetadata extends BoundedFrameworkMo
               candidate.file(),
               candidate.producerParameters(),
               candidate.producerSignature()),
-          correlation.abstentionOptional().orElse(JavacAbstentionEvidence.NONE), null);
+          correlation.abstentionOptional().orElse(JavacAbstentionEvidence.NONE),
+          null, true);
     }
     return new JavacDescriptorOutcome(
         methodDescriptor(
@@ -203,7 +210,7 @@ abstract class BoundedFrameworkModelCandidateMetadata extends BoundedFrameworkMo
             candidate.file(),
             candidate.producerParameters(),
             candidate.producerSignature()),
-        null, null);
+        null, null, true);
   }
 
 

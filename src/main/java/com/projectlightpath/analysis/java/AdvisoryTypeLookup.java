@@ -129,9 +129,12 @@ public final class AdvisoryTypeLookup {
    * the walk; the nested segment is the query's spelling and must be
    * verified against the file's declaration tree — ownership included,
    * not just name presence — or the answer carries the abstention flag
-   * instead of a fabricated confirmation.
+   * instead of a fabricated confirmation. Package-private: the §16 T5
+   * degraded branch (AdvisoryJavacNameAnswers) computes the chain
+   * verdict from the merged walked sites through this ONE check
+   * (visibility-only change).
    */
-  private static boolean declaresNestedChain(
+  static boolean declaresNestedChain(
       SourceMetadataScannerState.SourceFile file,
       String topLevel,
       String nested) {

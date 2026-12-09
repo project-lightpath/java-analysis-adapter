@@ -629,7 +629,10 @@ defect class is amended accordingly (§5-R1), and the targeted cure
 (exact-selection certainty cap on textual-on-decline descriptor
 matches) is recorded as a follow-up candidate — the S1 measurement
 (empty-the-descriptor) does not measure the cap and the cap is NOT
-part of this slice.
+part of this slice. **[SUPERSEDED by §14 (the owner round's D14-2)
+and §16 T6: the cap LANDED in GREEN_211_05, then was strengthened to
+the construction-site signal — this historical round-1 narrative
+records the pre-landing state.]**
 
 ## 10. Commit plan
 
@@ -740,7 +743,9 @@ GREEN_211_03):
   overclaims — narrowed to "no wrong-canonical-value answers remain;
   wrong-DEFINITE answers remain constructible through R1's documented
   descriptor fallback on correlation declines (the recorded
-  follow-up candidate is the certainty cap)".
+  follow-up candidate is the certainty cap)". **[SUPERSEDED by
+  §14/§16 T6: the cap landed — this historical round narrative
+  records the pre-landing state.]**
 
 ### Round 2 (7 new minor findings, all in the §3.3 advisory surface)
 
@@ -922,7 +927,9 @@ the §1 re-derivation states the measured truth and the §3.5 deletion
 audit (post slices 3-4) is where the "mostly deletion" weight lands;
 if the owner wants more, the R1 follow-up (descriptor-match
 certainty cap) is the natural strengthening candidate, deliberately
-not smuggled into this slice.
+not smuggled into this slice. **[SUPERSEDED by §14: the cap landed as
+the owner round's D14-2, strengthened by §16 T6 — this closing
+narrative predates the landing.]**
 
 ## 16. Owner round 2 triage: the six wave-3 threads (2026-12-09 20:27Z batch)
 

@@ -100,12 +100,16 @@ methodology verified. Four INFO observations (non-addressable,
 recorded here):
 
 1. The §3.3 "degraded index never adds abstention" property is
-   enforced at the top-level-miss boundary; a whole-spelling miss on
-   an index whose top-level type IS recorded sets
-   `nestedTypeUnverified=true` unconditionally. No violating state is
-   constructible (every advisory degradation code removes whole units,
-   and the nested member lives in the same unit as its top-level
-   type) — a documentation-level residual of the fallback property.
+   enforced with explicit boundaries (CodeRabbit B-68v, restated for
+   the §16 T5 tree): (i) a NON-degraded nested miss with at least one
+   joined site answers with `nestedTypeUnverified=true`; (ii) a javac
+   arm with no current-walk site falls back to the textual verdict;
+   (iii) the degraded arm (§16 T5) retains the enclosing sites with
+   the chain flag computed from the merged walked sites through
+   `resolve`'s own chain check. No violating state is constructible
+   (every advisory degradation code removes whole units, and the
+   nested member lives in the same unit as its top-level type) — a
+   documentation-level residual of the fallback property.
 2. Cell 10's clamp shape executes only on the pinned-JDK-17 coverage
    lane (runtime-conditional, the j19 precedent); the ambient-JDK-25
    adapter-test lane skips it (1 skip in the EVIDENCE receipt).
@@ -195,10 +199,14 @@ A PMD-forced extraction followed (REFACTOR_211_03,
   to R1's documented display-spelling class; TS7/TS8's lost-shape
   cells map to the bijection's fail-closed-to-textual (pinned); AN5
   was the values/matching side (slices 3-4). No wrong-canonical-value
-  answers remain in production paths; the R1 wrong-DEFINITE class is
-  CLOSED by the owner round's certainty cap (D14-2: an exact
-  selection resting on a textual-on-correlation-decline descriptor
-  match is UNRESOLVED, both exact arms gated, flag-off goldens
-  unchanged) — on the correlation-decline paths javac cannot disprove
-  the remaining textual completions' VALUES (the R1 display-spelling
-  class), which stay documented residuals.
+  answers remain in production paths — with the ONE named exception
+  (CodeRabbit B-69C): correlation-decline paths keep the R1
+  DISPLAY-SPELLING class, where javac cannot disprove the remaining
+  textual completions' VALUES (a shadowed producer parameter can
+  still render non-canonically); the certainty cap changes only the
+  selection certainty, never the rendered value. The R1
+  wrong-DEFINITE class is CLOSED by the certainty cap as strengthened
+  by §16 T6 (the construction-site signal; D14-2's original gate was
+  bypassable through evidence silence — both exact arms gated,
+  flag-off goldens unchanged); the display-spelling value class stays
+  the documented residual.

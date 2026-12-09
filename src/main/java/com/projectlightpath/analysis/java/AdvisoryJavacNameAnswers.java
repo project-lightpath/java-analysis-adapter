@@ -58,15 +58,25 @@ final class AdvisoryJavacNameAnswers {
     boolean chainConfirmed = nested == null
         || !memberChainHits(index, topLevel, nested,
             candidateSpellings(query)).isEmpty();
+    List<AdvisoryDeclaredRootWalk.WalkedFile> siteFiles =
+        mergeSites(sites, joinedSites(enclosing));
     if (!chainConfirmed && coverageDegraded(index)) {
       // A coverage degradation (a capped or duplicate-poisoned group
       // leaves members unrecorded) never REFUTES what the index could
-      // not see: the textual verdict stands (positive hits still
-      // confirm).
-      return Optional.empty();
+      // not see — but it still OWNS the enclosing-declaration sites
+      // it saw (CodeRabbit B-69a, PLAN-211 §16 T5): the answer keeps
+      // the merged enclosing sites with the chain verdict computed
+      // from the merged walked sites (the same check resolve applies —
+      // a textual chain confirmation still verifies), and the textual
+      // fallback keeps the chain verdict. A site-less join still
+      // falls to the textual verdict.
+      if (siteFiles.isEmpty()) {
+        return Optional.empty();
+      }
+      return Optional.of(new AdvisoryTypeLookup.AdvisoryTypeAnswer(
+          query, topLevel, nested, chainUnverified(siteFiles, topLevel, nested),
+          orderedSites(siteFiles)));
     }
-    List<AdvisoryDeclaredRootWalk.WalkedFile> siteFiles =
-        mergeSites(sites, joinedSites(enclosing));
     if (siteFiles.isEmpty()) {
       return Optional.empty();
     }
@@ -113,6 +123,15 @@ final class AdvisoryJavacNameAnswers {
       return Optional.empty();
     }
     JavacSourceSymbolIndex.TypeInfo hit = memberHit.get(0);
+    // PLAN-211 §16 T4 (CodeRabbit B-69Q, the re-derivation arm): the
+    // confirming hit must exist in THIS lookup's current walk — a
+    // stale hit from a deleted file proves nothing about the current
+    // declarations, and the arm derives BOTH the decomposition and
+    // the sites from it, so ownership is unproven: empty, the textual
+    // verdict stands (abstention is the safe direction).
+    if (!walkedFileByPath().containsKey(hit.file())) {
+      return Optional.empty();
+    }
     String owner = topLevelOwner(index, hit.binaryName());
     if (owner == null) {
       return Optional.empty();
@@ -150,9 +169,13 @@ final class AdvisoryJavacNameAnswers {
    * keeps the {@code $}), and it preserves the pre-flip textual
    * verdict for the ambiguous binary spelling. Empty when the query
    * claims no nested remainder — the caller treats that as the
-   * trivial confirm.
+   * trivial confirm. PLAN-211 §16 T4 (CodeRabbit B-69Q, the main
+   * arm): a hit confirms only when its FILE exists in THIS lookup's
+   * current walk — a cached index's stale hit (its file deleted
+   * between two lookups on the same context) never confirms a chain
+   * the current walk does not declare.
    */
-  private static List<JavacSourceSymbolIndex.TypeInfo> memberChainHits(
+  private List<JavacSourceSymbolIndex.TypeInfo> memberChainHits(
       AdvisoryJavacIndex index,
       String topLevel,
       String nested,
@@ -162,12 +185,33 @@ final class AdvisoryJavacNameAnswers {
     }
     String expectedCanonical = topLevel + "." + String.join(
         ".", nested.split("\\$", -1));
+    Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> byFile =
+        walkedFileByPath();
     return spellings.stream()
         .map(index::resolve)
         .flatMap(List::stream)
         .filter(type -> "MEMBER".equals(type.nestingKind()))
         .filter(type -> expectedCanonical.equals(type.canonicalName()))
+        .filter(type -> byFile.containsKey(type.file()))
         .toList();
+  }
+
+  /**
+   * PLAN-211 §16 T5 (F2): the chain verdict computed from the MERGED
+   * WALKED SITES — the same check {@code resolve} applies. A textual
+   * chain confirmation by a walked site still verifies (the flag is
+   * NOT set unconditionally); the defensive branch covers the state
+   * where the index omitted a duplicate group's member while a
+   * current walked site declares the chain.
+   */
+  private static boolean chainUnverified(
+      List<AdvisoryDeclaredRootWalk.WalkedFile> siteFiles,
+      String topLevel,
+      String nested) {
+    return nested != null
+        && siteFiles.stream().noneMatch(file ->
+            AdvisoryTypeLookup.declaresNestedChain(
+                file.source(), topLevel, nested));
   }
 
   /**
@@ -254,12 +298,7 @@ final class AdvisoryJavacNameAnswers {
   private List<AdvisoryDeclaredRootWalk.WalkedFile> joinedSites(
       List<JavacSourceSymbolIndex.TypeInfo> hits) {
     Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> byFile =
-        new LinkedHashMap<>();
-    for (AdvisoryDeclaredRootWalk.WalkedFile file
-        : walk.filesByIdentity().values()) {
-      byFile.putIfAbsent(
-          file.source().path().toAbsolutePath().normalize(), file);
-    }
+        walkedFileByPath();
     List<AdvisoryDeclaredRootWalk.WalkedFile> joined = new ArrayList<>();
     for (JavacSourceSymbolIndex.TypeInfo hit : hits) {
       AdvisoryDeclaredRootWalk.WalkedFile site = byFile.get(hit.file());
@@ -268,6 +307,22 @@ final class AdvisoryJavacNameAnswers {
       }
     }
     return joined.stream().distinct().toList();
+  }
+
+  /**
+   * THIS lookup's current walk, keyed by the absolute-normalized file
+   * spelling the extracted {@code TypeInfo.file()} carries — shared
+   * by the site join and the PLAN-211 §16 T4 stale-hit validation.
+   */
+  private Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> walkedFileByPath() {
+    Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> byFile =
+        new LinkedHashMap<>();
+    for (AdvisoryDeclaredRootWalk.WalkedFile file
+        : walk.filesByIdentity().values()) {
+      byFile.putIfAbsent(
+          file.source().path().toAbsolutePath().normalize(), file);
+    }
+    return byFile;
   }
 
   /**

@@ -120,17 +120,17 @@ final class JavacAnnotationAccess {
     if (correlated.memberOptional().isPresent()) {
       return new JavacDescriptorOutcome(Optional.of("("
           + String.join(",", correlated.memberOptional().orElseThrow().parameterTypes())
-          + ")"), null, null);
+          + ")"), null, null, false);
     }
     JavacAbstentionEvidence abstention =
         correlated.abstentionOptional().orElse(JavacAbstentionEvidence.NONE);
     String parameters = method.parameters().trim();
     if (parameters.isEmpty()) {
-      return new JavacDescriptorOutcome(Optional.of("()"), abstention, null);
+      return new JavacDescriptorOutcome(Optional.of("()"), abstention, null, false);
     }
     if (correlation.blocked(file, parameters)) {
       return new JavacDescriptorOutcome(
-          Optional.of(textualDescriptor(parameters)), abstention, null);
+          Optional.of(textualDescriptor(parameters)), abstention, null, true);
     }
     List<String> split = SourceMetadataScannerTextLayer06.splitTopLevelArguments(parameters);
     MemberLookup lookup =
@@ -150,7 +150,8 @@ final class JavacAnnotationAccess {
           lookup.member()));
     }
     return new JavacDescriptorOutcome(
-        Optional.of(descriptor.append(')').toString()), abstention, repairAbstention);
+        Optional.of(descriptor.append(')').toString()), abstention, repairAbstention,
+        true);
   }
 
   /** Returns the fully textual descriptor for files the repair cannot own. */
