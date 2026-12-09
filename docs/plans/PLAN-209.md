@@ -105,9 +105,10 @@ Per-value-kind geometry (measured in PLAN-202 §9 and derived here):
 - **Provable conflict on ANY route value kind → mirror-answer.** The
   fabricated textual union (`/inner` as a class-path variant) never
   enters; the route variants are built from the mirror's true values.
-  No route fact is dropped silently — the dropped variant was the
-  fabrication javac disproved, and the surviving variants are exactly
-  what a clean site would produce.
+  No DECLINE-driven route drop occurs on this arm (§5-R1a qualifies
+  the one way facts can still vanish: the mirror's own EMPTY answer
+  flowing into the pre-existing F8/gate/intersection semantics —
+  behavior identical to a clean site, enumerated there).
 - **Unprovable conflict on ANY route value kind → the textual re-guess
   keeps firing (documented residual per value kind), and the affected
   route facts carry the decline's evidence** (the visibility channel):
@@ -228,12 +229,43 @@ existing cells fail, and each is a deliberate mirror-answer delta:
 Unchanged by construction: values cells 2 (flag-off), 7 (plain
 control), 10 (D3 boundary), 11 (the CR-1 mixed set — the §2 controller
 keeps it fail-closed); `JavacResolverAccuracyTest` and the frozen
-record; all e2e scenarios (no nested-wrapper route or values shapes
-exist in the e2e corpus — verified by corpus search; the route changes
-fire only on conflicts).
+record; all e2e scenarios. The e2e justification covers ALL shape
+families the change toggles — nested-wrapper, escape-spelled, and
+whitespace-spelled (`@ Profile`, the PLAN-202 §5-R1a family) values
+shapes — each verified by corpus search to exist only in the two
+unit-test classes above; the R1a family's answer flip (slice-2
+fail-closed `[]` + evidence → recovered value, no evidence) has no
+dedicated pin anywhere but is covered transitively by the escape cells
+(the same count-0 conflict arm) and by new cell 2's escape assertions.
+`make e2e-test` runs during RED (not merely asserted) to confirm.
 
 ## 5. Documented residuals (defect class + disposition)
 
+- **R1a — provable mirror-answers with EMPTY values flow into the
+  pre-existing route-drop semantics (plan review round 1, finding 1).**
+  When the mirror's true answer is an EMPTY list, three pre-existing
+  arms drop routes: (i) Spring class routeability — `mappingPaths`
+  legitimately answers `Optional.of(List.of())` for an explicit
+  `value`/`path` attribute with non-literal values (`${base}`,
+  constants; `JavacFrameworkAnnotationValues.java:103-115`), and
+  `classIsRouteable`'s `!classPaths.isEmpty()` arm
+  (`FrameworkRouteScanning.java:152-154`) then drops EVERY method
+  route of the class; (ii) the Spring explicit-path gate
+  (`methodPathsAllowed`, `FrameworkRouteScanning.java:310-316`) with
+  empty mirror method-paths; (iii) an emptied `httpMethods`
+  intersection (`FrameworkRouteScanning.java:232-235`). Each drop is
+  CORRECT-BY-SYMMETRY: a clean site (count-parity satisfied) holding
+  the same true values drops identically through the pre-existing
+  F8/gate/intersection semantics — this slice changes the VALUE to the
+  true one, not the drop semantics, and no decline is involved (no
+  `route_values_mirror_unattributed`, correctly: javac answered).
+  The flag-on delta versus today is real (today's fabricated textual
+  union can keep such a class routeable); RED cell 7b pins the sharpest
+  shape (class-level drop, no sibling survives) so the boundary is
+  visible in the suite, and this entry is the documented disposition
+  for the other two arms. Not a silent-skip defect of THIS slice: the
+  identical drop on clean sites predates it and is the F8 semantics'
+  own disposition.
 - **R1 — unprovable route conflicts keep the textual union, marked.**
   Defect class: the count parity disproved the occurrence set but the
   mirror's value is unreadable (decoded-quote render, absent literals);
@@ -261,12 +293,22 @@ fire only on conflicts).
   evidence; the fact's values ARE the visibility. The route side
   differs because facts are REMOVED there (variant suppression), which
   is the channel-worthy event.
-- **R5 — the proxy-lane spike observation.** Cell 8's certainty stayed
-  UNRESOLVED under mirror-answer in the spike; the capping mechanism
-  is unidentified. RED must pin it explicitly (if it is accidental
-  coverage by another consumer, the cell documents it the slice-1 way;
-  if it disappears, the proxy-lane cap needs its own extension — a
-  plan-review finding to resolve before GREEN).
+- **R5 — the proxy-lane grade, mechanism identified (plan review round
+  1, finding 2).** The spike's cell-8 UNRESOLVED with `profiles=[prod]`
+  is the ORDINARY profile uncertainty: the fixture supplies a
+  `ProxyTargetMetadata` row but NO binding candidate rows, so
+  `proxyProfileUnknown` reduces to `profileSelectionUnknown`, whose
+  non-empty-profiles arm returns TRUE on `rows.isEmpty()`
+  (`BoundedFrameworkModelMetadataState.java:36-39`) → UNRESOLVED at
+  `BoundedFrameworkModel.java:761-764`. Correct-by-symmetry (a clean
+  `@Profile("prod")` bean with the same metadata shape grades
+  identically) — NOT a decline cap and NOT accidental coverage to be
+  defended. RED pins cell 8's grade with the carrying disjunct NAMED;
+  if a RED variant adds an active binding row and the grade moves to
+  DEFINITE, that is the recovered-fact outcome on the TRUE value with
+  metadata-proven selection — the same semantics §4 grants the
+  nested-profile cell. No proxy-lane cap extension is warranted by
+  this slice; the slice-2 cap remains for UNPROVABLE conflicts only.
 
 ## 6. Defect oracle
 
@@ -291,7 +333,8 @@ sanctioned §4 edits:
 2. `escapeProfileConflictAnswersFromTheMirror` — escape-spelled
    `@Profil\u0065("prod")`: flag-on `["prod"]`, no values abstention,
    certainty UNRESOLVED via the co-firing qualifier decline (the other
-   seam's cap, identified and pinned).
+   seam's cap, identified and pinned). This cell also covers the R1a
+   whitespace family transitively (the same count-0 conflict arm).
 3. `unrenderableMirrorConflictStaysFailClosed` — the §5-R1 boundary at
    business level: nested `@Profile` with a decoded-quote covering
    mirror (`@Wrapper(@Profile("inner")) @Profile("a\"b")`) — render
@@ -312,6 +355,14 @@ sanctioned §4 edits:
    `javacRouteAbstention=route_values_mirror_unattributed` with the
    TYPE member identity; flag-off golden unchanged (no evidence with
    the flag off).
+7b. `routeEmptyMirrorAnswerDropsLikeTheCleanSite` — plan review round
+   1, finding 1 (§5-R1a): the Spring class-level nested conflict whose
+   covering mirror holds an EXPLICIT but non-literal path
+   (`@Wrapper(@RequestMapping("/inner")) @RequestMapping(path="${base}")`):
+   flag-on drops every method route of the class (the F8/gate
+   semantics on the mirror's true empty answer, identical to the clean
+   `${base}` site — pin the drop AS the symmetric boundary); flag-off
+   golden keeps the fabricated `/inner`-prefixed routes.
 8. `routeMethodValuesConflictAnswersFromTheMirror` — a Spring
    method-level nested mapping (`@Wrapper(@RequestMapping("/inner"))
    @RequestMapping(path="/real")`-shape): mirror-answered path/methods,
@@ -384,20 +435,43 @@ needed) → EVIDENCE_209_01 (four-gate receipts + changed-line coverage)
 findings → PR → CodeRabbit follow-up rounds per the #200/#208
 precedent.
 
+## 10a. Plan review round 1 (REVIEW_209_plan_01, findings folded)
+
+Three findings, all addressed above: (1) MAJOR — the provable
+mirror-answer reaches whole-route drops through three pre-existing
+empty-answer arms (Spring class routeability on explicit-but-non-literal
+paths; the Spring explicit-path gate; the httpMethods intersection),
+contradicting §3.2's blanket no-silent-drop claim: §3.2 qualified,
+§5-R1a added with the clean-site-symmetry disposition, RED cell 7b
+added. (2) MAJOR — the proxy-lane mechanism identified
+(`profileSelectionUnknown`'s `rows.isEmpty()` arm on the fixture's
+absent binding rows; ordinary uncertainty, correct-by-symmetry): §5-R5
+rewritten, the spurious-cap contingency removed from §11. (3) MINOR —
+§4's unchanged-set justification covered only the wrapper family while
+the change also toggles escape/whitespace families, and e2e was
+asserted not run: §4 extended to all three families with the R1a
+transitive-coverage note, `make e2e-test` now runs during RED.
+
 ## 11. Confidence score
 
-**0.84.** Raised by the spike: the blast radius is exactly the
-enumerated 10 cells (no hidden consumers), and the recovery values are
-measured, not predicted. Residual risks: (i) the §2 controller's
-conflict-answered state must not leak the CR-1 dominance on flag-off
-mixed sets (RED must cover the flag-off arm of the mixed shape);
-(ii) the proxy-lane mechanism (§5-R5) is unidentified — if the spike's
-UNRESOLVED was accidental, the proxy lane needs its own cap extension
-in GREEN; (iii) the Route/request-record growth under PMD GodClass;
-(iv) the route method-level Spring mapping fixture (cell 8) needs the
-`routeAnnotations` discovery to tolerate the wrapper shape — if the
-method-extraction layer is wrapper-blind there, the cell degrades to
-the class-level Quarkus shape and the method-level arm is recorded as
-discovery-blind (the PLAN-197 §10 precedent); (v) the certainty grade
-of the recovered nested-profile cell (DEFINITE vs UNRESOLVED) must be
-pinned at the measured grade with its semantics stated, not assumed.
+**0.87** (raised from 0.84 by the plan-review round: the three
+empty-answer drop arms are enumerated with the clean-site-symmetry
+disposition and a boundary cell, the proxy-lane mechanism is
+identified as ordinary profile uncertainty with the spurious-cap
+contingency removed, and the pin-disposition justification covers the
+escape/whitespace families the change actually toggles). Residual
+risks: (i) the §2 controller's conflict-answered state must not leak
+the CR-1 dominance on flag-off mixed sets (RED must cover the flag-off
+arm of the mixed shape); (ii) the Route/request-record growth under
+PMD GodClass; (iii) the route method-level Spring mapping fixture
+(cell 8) needs the `routeAnnotations` discovery to tolerate the
+wrapper shape — if the method-extraction layer is wrapper-blind there,
+the cell degrades to the class-level Quarkus shape and the
+method-level arm is recorded as discovery-blind (the PLAN-197 §10
+precedent); (iv) the certainty grade of the recovered nested-profile
+cell (DEFINITE vs UNRESOLVED) must be pinned at the measured grade
+with its semantics stated, not assumed; (v) RED cell 7b's `${base}`
+fixture must render through the mirror path exactly as a clean
+non-literal site does — if the render itself declines (D4-class), the
+cell pins the unprovable arm instead and §5-R1a's symmetry claim
+narrows to the arms that do render.
