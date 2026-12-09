@@ -31,11 +31,13 @@ final class JavacFrameworkAnnotationValues {
 
   /**
    * One values answer plus the issue #202 authority flag: when
-   * {@code mirrorUnattributed} is true, the seam held a unique,
-   * value-bearing mirror that the textual occurrence set could not
-   * denote (the CONFLICT), the value is fail-closed empty, and the
-   * consumer must NOT re-guess textually. A false flag with an empty
-   * value is a non-conflict decline (no mirror, value-less mirror,
+   * {@code mirrorUnattributed} is true, the seam held a unique mirror
+   * that the textual occurrence set could not denote (the CONFLICT —
+   * value-bearing when the textual side carried arguments; a blank or
+   * absent textual side conflicts on mirror presence alone), the value
+   * is fail-closed empty, and the consumer must NOT re-guess
+   * textually. A false flag with an empty value is a non-conflict
+   * decline (no mirror, value-less mirror over non-blank arguments,
    * unusable render) — the textual re-guess keeps firing exactly as
    * before, which is also the flag-off execution path.
    */

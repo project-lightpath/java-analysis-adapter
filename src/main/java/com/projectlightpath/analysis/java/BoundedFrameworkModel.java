@@ -447,6 +447,12 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
               model.candidateMetadataActive(context, scanner, candidate) == null);
       boolean profileUnknown = matches.stream().anyMatch(candidate ->
           model.profileSelectionUnknown(context, scanner, candidate));
+      // Issue #202 slice 2 (implementation review round 1, finding 1):
+      // the emptied lists above go false on a values-declined match,
+      // so the limitation must carry the decline's own reason.
+      boolean valuesDeclined = matches.stream().anyMatch(candidate ->
+          candidate.profileAbstention().present()
+              || candidate.conditionAbstention().present());
       List<SemanticCallFacts.Fact> facts = new ArrayList<>();
       for (SourceMetadataScannerState.BeanCandidate candidate : matches) {
         AnalysisContext.BindingCandidateMetadata candidateMetadata =
@@ -455,7 +461,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
             candidate, candidateMetadata, bindingRows);
         String limitation = limitation(
             certainty, conditionUnknown, profileUnknown, matches.size(),
-            request.competitorQualifierDeclined());
+            request.competitorQualifierDeclined(), valuesDeclined);
         facts.add(model.injectionFact(new InjectionFactRequest(
             context,
             injection,
@@ -496,12 +502,24 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         boolean conditionUnknown,
         boolean profileUnknown,
         int matchCount,
-        boolean competitorQualifierDeclined) {
+        boolean competitorQualifierDeclined,
+        boolean valuesDeclined) {
       if (certainty == SemanticCallFacts.Certainty.DEFINITE) {
         return null;
       }
       if (conditionUnknown || profileUnknown) {
         return "A profile or conditional bean registration is not resolved in the selected context.";
+      }
+      if (valuesDeclined) {
+        // Issue #202 slice 2 (implementation review round 1, finding
+        // 1): the certainty drop is explainable, not silent — the
+        // candidate's profile or condition values are unknown to javac
+        // (the values seam declined), so the registration gate cannot
+        // be evaluated. Never a generic incomplete-metadata string
+        // when the decline is the actual reason.
+        return "A candidate's profile or condition values are unknown "
+            + "(javac values decline); the registration gate cannot be "
+            + "evaluated.";
       }
       if (certainty == SemanticCallFacts.Certainty.UNRESOLVED) {
         return "The selected framework source or binding metadata is incomplete.";
