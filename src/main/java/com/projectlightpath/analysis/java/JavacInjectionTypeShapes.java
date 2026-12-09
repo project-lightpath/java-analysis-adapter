@@ -14,10 +14,16 @@ import java.util.Optional;
  * opt-out gate lives INSIDE: with the flag off the seam is empty and the
  * matching surface keeps its exact textual behavior.
  *
- * <p>Participation rule (PLAN-61 §3.4): a shape fills a textual VACUUM
- * (repair-only — {@code canonicalType(...).or(shape)}), never overriding a
- * non-null textual answer, or serves a generics-gated additional disjunct.
- * The seam carries NO evidence channel: a decline IS the textual fallback.
+ * <p>Participation rule (PLAN-61 §3.4, superseded by issue #210 PLAN-210
+ * §3.1 for the MATCHING ladder): a shape fills a textual VACUUM in the
+ * seam's own consumers (the descriptor/repair layers keep the
+ * repair-only semantics), while the bounded-model matching ladder is
+ * SHAPE-PRIMARY — {@code erasedRaw(...)} answers by the shape when
+ * javac proved one and the textual resolution fills vacuums only. A
+ * decline still means "javac has no proven shape": the textual ladder
+ * then answers exactly as before, on every consumption path. The seam
+ * carries NO evidence channel: the matching ladder's divergence
+ * visibility lives on the injection facts (plain attributes), not here.
  */
 final class JavacInjectionTypeShapes {
   private final SourceMetadataScanner scanner;

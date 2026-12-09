@@ -97,26 +97,23 @@ class JavacValuesDeclineAuthorityTest {
         context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
         .filter(bean -> bean.candidateId().equals("demo.EscapedProfile"))
         .findFirst().orElseThrow();
-    // The decline is authoritative: no textual re-guess. Both the
-    // mirror answer and the textual answer would differ from a
-    // fabricated value; the observable delta of the flip is the
-    // evidence channel itself.
-    assertTrue(on.profiles().isEmpty(),
-        "the profile decline must not be re-guessed textually: "
+    // Issue #209 slice 3: the conflict mirror HOLDS the true value, so
+    // the seam answers from it — the escape spelling is recovered from
+    // the mirror and no values abstention is constructed. The
+    // observable delta of the flip is the recovered value itself.
+    assertEquals(List.of("prod"), on.profiles(),
+        "the escape-spelled conflict answers from the mirror: "
             + on.profiles());
-    assertTrue(on.profileAbstention().present(),
-        "the profile decline carries evidence: " + on);
-    assertEquals("profile_mirror_unattributed",
-        on.profileAbstention().code());
-    assertEquals("demo.EscapedProfile", on.profileAbstention().member());
+    assertFalse(on.profileAbstention().present(),
+        "a provable conflict constructs no values abstention: " + on);
     assertFalse(on.conditionAbstention().present(), on.toString());
-    // End to end: the candidate evidence carries the decline under its
-    // own keys, and the certainty ladder abstains.
+    // End to end: the escape shape stays capped by the CO-FIRING
+    // qualifier decline (slice 1) — the values seam no longer adds its
+    // own evidence on top.
     SemanticCallFacts.Fact fact = injectionFact(context, "demo.EscapedProfile");
-    assertEquals("profile_mirror_unattributed",
-        attribute(fact, "javacProfileAbstention"), fact.evidence().toString());
-    assertEquals("demo.EscapedProfile",
-        attribute(fact, "javacProfileAbstentionMember"),
+    assertEquals("qualifier_mirror_unattributed",
+        attribute(fact, "javacQualifierAbstention"), fact.evidence().toString());
+    assertNull(attribute(fact, "javacProfileAbstention"),
         fact.evidence().toString());
     assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(),
         fact.toString());
@@ -166,7 +163,7 @@ class JavacValuesDeclineAuthorityTest {
   // ------------------------------------------------------------------
 
   @Test
-  void nestedProfileDeclineCannotFabricateDefinite() throws IOException {
+  void nestedProfileConflictRecoversTheTrueValue() throws IOException {
     AnalysisContext context = springContext("nested-definite", Map.of(
         "org/springframework/stereotype/Component.java",
         "package org.springframework.stereotype; public @interface Component {}",
@@ -208,32 +205,25 @@ class JavacValuesDeclineAuthorityTest {
         context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
         .filter(bean -> bean.candidateId().equals("demo.WrappedBean"))
         .findFirst().orElseThrow();
-    // The decline is authoritative: the fabricated "inner" (and the
-    // correlated "prod") never enter the production answer.
-    assertTrue(on.profiles().isEmpty(),
-        "the nested profile decline must not be re-guessed textually: "
+    // Issue #209 slice 3: the conflict mirror HOLDS the true value —
+    // "prod" is recovered, the fabricated "inner" never enters the
+    // production answer, and no values abstention is constructed.
+    assertEquals(List.of("prod"), on.profiles(),
+        "the provable conflict answers from the covering mirror: "
             + on.profiles());
-    assertTrue(on.profileAbstention().present(),
-        "the nested profile decline carries evidence: " + on);
-    assertEquals("profile_mirror_unattributed",
-        on.profileAbstention().code());
-    assertEquals("demo.WrappedBean", on.profileAbstention().member());
-    // End to end: never a DEFINITE built on the emptied profile set —
-    // the uncertainty the fabrication used to carry is now carried by
-    // the abstention cap.
+    assertFalse(on.profileAbstention().present(),
+        "a provable conflict constructs no values abstention: " + on);
+    // End to end: with an active binding row the profile uncertainty
+    // is GENUINELY resolved by the TRUE value (profiles known,
+    // metadata confirms activity) — the recovered-fact outcome
+    // (DEFINITE on the true value), never the slice-2 emptied-list
+    // DEFINITE this cell used to guard against.
     SemanticCallFacts.Fact fact = injectionFact(context, "demo.Consumer");
-    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(),
-        "a bean whose profile set is unknown (javac decline) must not "
-            + "reach DEFINITE through the emptied list: " + fact);
-    assertEquals("profile_mirror_unattributed",
-        attribute(fact, "javacProfileAbstention"), fact.evidence().toString());
-    // Implementation review round 1, finding 1: the certainty drop is
-    // explainable, not silent — the limitation must name the javac
-    // values decline, not the generic incomplete-metadata string
-    // (metadata here is complete; the decline is the reason).
-    assertTrue(fact.limitation().contains("values decline"),
-        "the limitation must name the javac values decline: "
-            + fact.limitation());
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, fact.certainty(),
+        "a mirror-answered true value with an active binding row is the "
+            + "recovered fact, not a fabrication: " + fact);
+    assertNull(attribute(fact, "javacProfileAbstention"),
+        fact.evidence().toString());
   }
 
   // ------------------------------------------------------------------
@@ -274,24 +264,25 @@ class JavacValuesDeclineAuthorityTest {
         context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
         .filter(bean -> bean.candidateId().equals("demo.EscapedCond"))
         .findFirst().orElseThrow();
-    // The mirror knows the condition annotation is present; the
-    // textual presence gate is blind. The decline is authoritative and
-    // carries its own evidence instead of the silent skip.
-    assertTrue(on.conditions().isEmpty(),
-        "the condition decline must not be re-guessed textually: "
+    // Issue #209 slice 3: the mirror knows the condition annotation is
+    // present and holds its values, so the conflict answers from it —
+    // the real condition string is recovered and no values abstention
+    // is constructed (slice 2 failed this shape closed).
+    assertEquals(
+        List.of("@org.springframework.boot.autoconfigure.condition"
+            + ".ConditionalOnProperty(name=\"x\")"),
+        on.conditions(),
+        "the escape-spelled condition conflict answers from the mirror: "
             + on.conditions());
-    assertTrue(on.conditionAbstention().present(),
-        "the condition decline carries evidence: " + on);
-    assertEquals("condition_mirror_unattributed",
-        on.conditionAbstention().code());
-    assertEquals("demo.EscapedCond", on.conditionAbstention().member());
+    assertFalse(on.conditionAbstention().present(),
+        "a provable conflict constructs no values abstention: " + on);
     assertFalse(on.profileAbstention().present(), on.toString());
-    // End to end: visible with evidence, never DEFINITE.
+    // End to end: the escape shape stays capped by the co-firing
+    // qualifier decline (the other seam's cap).
     SemanticCallFacts.Fact fact = injectionFact(context, "demo.EscapedCond");
     assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(),
         fact.toString());
-    assertEquals("condition_mirror_unattributed",
-        attribute(fact, "javacConditionAbstention"),
+    assertNull(attribute(fact, "javacConditionAbstention"),
         fact.evidence().toString());
   }
 
@@ -339,20 +330,22 @@ class JavacValuesDeclineAuthorityTest {
         context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
         .filter(bean -> bean.candidateId().equals("demo.WrappedConditions"))
         .findFirst().orElseThrow();
-    // The decline is authoritative: the fabricated inner condition
-    // string never enters the production answer.
-    assertTrue(on.conditions().isEmpty(),
-        "the nested condition decline must not be re-guessed textually: "
+    // Issue #209 slice 3: the conflict mirror HOLDS the real condition
+    // — the REAL condition string is recovered, the fabricated nested
+    // "inner" condition never enters the answer, and no values
+    // abstention is constructed.
+    assertEquals(
+        List.of("@org.springframework.boot.autoconfigure.condition"
+            + ".ConditionalOnProperty(name=\"real\")"),
+        on.conditions(),
+        "the provable condition conflict answers from the mirror: "
             + on.conditions());
-    assertTrue(on.conditionAbstention().present(),
-        "the nested condition decline carries evidence: " + on);
-    assertEquals("condition_mirror_unattributed",
-        on.conditionAbstention().code());
-    assertEquals("demo.WrappedConditions",
-        on.conditionAbstention().member());
+    assertFalse(on.conditionAbstention().present(),
+        "a provable conflict constructs no values abstention: " + on);
     SemanticCallFacts.Fact fact = injectionFact(context, "demo.Consumer");
     assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(),
-        fact.toString());
+        "no binding rows: the non-empty true condition set keeps the "
+            + "ordinary hasConditions uncertainty: " + fact);
   }
 
   // ------------------------------------------------------------------
@@ -408,23 +401,22 @@ class JavacValuesDeclineAuthorityTest {
         context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
         .filter(bean -> "made".equals(bean.producerMethod()))
         .findFirst().orElseThrow();
-    // The clean class block's mirror answer survives the per-block
-    // merge; the method block's conflict contributes no value.
-    assertEquals(List.of("conf"), on.profiles(),
-        "the clean sibling block's mirror value survives the merge: " + on);
-    assertTrue(on.profileAbstention().present(),
-        "the method-block conflict carries evidence: " + on);
-    assertEquals("profile_mirror_unattributed",
-        on.profileAbstention().code());
-    assertEquals("demo.Config#made(0)", on.profileAbstention().member());
-    // End to end: the surviving value never carries DEFINITE — the cap
-    // protects the whole candidate.
+    // Issue #209 slice 3: the clean class block's mirror value AND the
+    // method block's mirror-answered value both survive the per-block
+    // merge; the fabricated "inner" never enters, and no values
+    // abstention is constructed.
+    assertEquals(List.of("conf", "prod"), on.profiles(),
+        "both blocks' true values survive the merge: " + on);
+    assertFalse(on.profileAbstention().present(),
+        "a provable conflict constructs no values abstention: " + on);
+    // End to end: no binding rows in the fixture — the non-empty true
+    // profile set keeps the ordinary profileSelectionUnknown
+    // uncertainty (rows empty): UNRESOLVED via the metadata arm, not a
+    // decline cap.
     SemanticCallFacts.Fact fact = injectionFact(context, "demo.Consumer");
     assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(),
-        "the merged producer value must stay under the decline cap: "
-            + fact);
-    assertEquals("demo.Config#made(0)",
-        attribute(fact, "javacProfileAbstentionMember"),
+        fact.toString());
+    assertNull(attribute(fact, "javacProfileAbstention"),
         fact.evidence().toString());
   }
 
@@ -503,21 +495,21 @@ class JavacValuesDeclineAuthorityTest {
         .filter(item -> item.relationshipType().equals("proxy_dispatch"))
         .filter(item -> item.callee().equals("demo.ProxiedBean#work"))
         .toList();
+    // Issue #209 slice 3: the conflict mirror answers, so the bean
+    // owner's profile set holds the TRUE value and no values
+    // abstention exists. This fact's UNRESOLVED is the ORDINARY
+    // profile uncertainty (PLAN-209 §5-R5, mechanism named):
+    // profileSelectionUnknown's non-empty-profiles arm returns TRUE on
+    // rows.isEmpty() — the fixture has proxy rows but NO binding
+    // candidate rows. Correct-by-symmetry with a clean @Profile("prod")
+    // bean under the same metadata shape; no decline cap is involved.
     assertFalse(proxies.isEmpty(), "no proxy fact for demo.ProxiedBean#work");
     SemanticCallFacts.Fact proxy = proxies.get(0);
-    // Today the fabricated textual union holds this fact UNRESOLVED via
-    // profileSelectionUnknown; the flip must not trade that for a
-    // DEFINITE built on the emptied profile set — the proxy-lane cap
-    // keeps UNRESOLVED and the decline is explainable on the fact.
     assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, proxy.certainty(),
-        "a proxy target whose bean owner's profile set is unknown (javac "
-            + "decline) must not reach DEFINITE through the emptied "
-            + "list: " + proxy);
-    assertEquals("profile_mirror_unattributed",
-        attribute(proxy, "javacProfileAbstention"),
-        proxy.evidence().toString());
-    assertEquals("demo.ProxiedBean",
-        attribute(proxy, "javacProfileAbstentionMember"),
+        "a proxy target whose bean owner's non-empty true profile set has "
+            + "no binding rows keeps the ordinary profile uncertainty: "
+            + proxy);
+    assertNull(attribute(proxy, "javacProfileAbstention"),
         proxy.evidence().toString());
   }
 
@@ -573,17 +565,13 @@ class JavacValuesDeclineAuthorityTest {
         context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
         .filter(bean -> "made".equals(bean.producerMethod()))
         .findFirst().orElseThrow();
-    // The clean method block's mirror answer survives the per-block
-    // merge; the class block's conflict contributes no value and keeps
-    // the TYPE identity (not the producer-method re-identification —
-    // that spelling is reserved for method-block conflicts).
-    assertEquals(List.of("prod"), on.profiles(),
-        "the clean method block's mirror value survives the merge: " + on);
-    assertTrue(on.profileAbstention().present(),
-        "the class-block conflict carries evidence: " + on);
-    assertEquals("profile_mirror_unattributed",
-        on.profileAbstention().code());
-    assertEquals("demo.Config", on.profileAbstention().member());
+    // Issue #209 slice 3: the class block's conflict mirror-answers its
+    // true value, so BOTH blocks' values survive the per-block merge;
+    // no values abstention is constructed.
+    assertEquals(List.of("conf", "prod"), on.profiles(),
+        "both blocks' true values survive the merge: " + on);
+    assertFalse(on.profileAbstention().present(),
+        "a provable conflict constructs no values abstention: " + on);
   }
 
   // ------------------------------------------------------------------
@@ -731,11 +719,16 @@ class JavacValuesDeclineAuthorityTest {
 
   private List<SemanticCallFacts.Fact> facts(
       AnalysisContext context, String owner, String relationship) {
+    // Issue #209 rider (PLAN-209 §3.4): owner-exact ANCHORED matching —
+    // the injection caller is "prefix:injection:owner#member(type)"
+    // and the callee "owner#<init>"/"owner#method", so the anchors
+    // (":" before, "#" after) match the owner exactly where plain
+    // contains() also matched demo.Owner2.
     return new JavaAnalysisAdapter().analyze(context).frameworkFacts()
         .stream()
         .filter(item -> item.relationshipType().equals(relationship))
-        .filter(item -> item.caller().contains(owner)
-            || item.callee().contains(owner))
+        .filter(item -> item.callee().startsWith(owner + "#")
+            || item.caller().contains(":" + owner + "#"))
         .toList();
   }
 

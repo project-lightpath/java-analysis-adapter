@@ -411,7 +411,14 @@ static final List<String> SUPPORTED_HTTP_METHODS =
       List<String> produces,
       List<String> headers,
       List<String> parameters,
-      List<String> symbols) {}
+      List<String> symbols,
+      JavacAbstentionEvidence valuesAbstention) {
+
+    Route {
+      valuesAbstention = valuesAbstention == null
+          ? JavacAbstentionEvidence.NONE : valuesAbstention;
+    }
+  }
 
   record Parameter(String type, String name, List<String> qualifiers) {
     Parameter(String type, String name) {
