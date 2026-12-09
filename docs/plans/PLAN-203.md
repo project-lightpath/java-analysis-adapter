@@ -1,0 +1,66 @@
+# PLAN-203 — Port the license-inventory gate from Python to Java
+
+Issue: project-lightpath/java-analysis-adapter#203 (closes #162)
+Branch: `issue-203-license-gate-java` (from origin/main)
+Owner direction, 2026-12-08: single language — Java — for build tooling.
+
+## What moves
+
+`tools/gates/generate_license_inventory.py` (~430 lines) becomes a Java
+module `tools/license-inventory/` (pattern: `tools/java-lint-maven-plugin/`):
+self-contained shaded jar, Jackson for JSON (same 2.23.0 pin as the lint
+plugin), plain `java -jar` invocation with `--annotations/--check/--write`.
+Behavior is ported 1:1 — `THIRD-PARTY-NOTICES.md` must stay byte-identical
+(the port is a language change, not a rendering change).
+
+## Design
+
+- Classes: `SpdxExpressions` (known ids/exceptions, tokenizer, recursive-
+  descent parser: unit + single-operator chain, nesting cap 64, marker
+  selection), `InventoryRenderer` (BOM/annotation loading, rendering,
+  validation, digest), `LicenseInventoryGate` (CLI).
+- The #148/#162 finding fixes are part of the port (they were verified
+  against the Python in PR #201, closed unmerged):
+  - F2 paren-aware grammar (`MIT (OR Apache-2.0)` rejected)
+  - F3 `KNOWN_SPDX_EXCEPTIONS` for the WITH slot, no digit exemption
+    (`MIT OR 2` rejected)
+  - F4 annotation recovery before the raise (`_licenses_with_annotation_
+    fallback` semantics)
+  - F1 neutral multi-entry rendering preserved (`"; "` join, no OR claim)
+  - Review round 1 hardening preserved: single-operator chains
+    (`A OR B AND C` rejected), typed deep-nesting failure, empty
+    annotation-key rejection.
+- Make targets keep names and semantics: `license-inventory-boms` (SBOMs
+  under the pinned JDK, unchanged), then `license-inventory` /
+  `license-inventory-write` build the shaded jar once and run
+  `java -jar` with the same arguments the Python took.
+- Tests: the ~35 Python cells in `tools/gates/test_validators.py`
+  (LicenseInventoryGeneratorTest) port to JUnit in the module, plus the
+  wiring regressions (LicenseInventoryWiringTest) move there too — this
+  gate's tests leave Python entirely.
+- `make validator-test` keeps the remaining Python gates
+  (coverage floor, trivyignore, surefire lane) — those are a separate
+  owner decision, explicitly out of scope here.
+
+## Commits
+
+1. Setup: AGENTS.md TDD-scope clarification (owner direction, re-landed
+   from the closed #201 branch) + this plan.
+2. `RED_203`: module skeleton (pom, compile-only stubs) + the ported
+   JUnit cells, failing.
+3. `GREEN_203`: real implementation; byte-identical inventory proof.
+4. Wiring: Makefile + CI + delete the Python gate and its validator
+   cells.
+5. `EVIDENCE_203`: gates + `docs/resolutions/RESOLUTION-203.md`
+   (supersedes RESOLUTION-162, which never merged).
+
+## Gates
+
+`make license-inventory` (byte-identical no-drift receipt is the core
+proof), `make validator-test` (minus ported cells), `make supply-chain-scan`,
+`make adapter-test`, `make java-lint`.
+
+## Residuals
+
+- The other three `tools/gates/*.py` gates remain Python pending a
+  separate owner decision (noted in the issue).
