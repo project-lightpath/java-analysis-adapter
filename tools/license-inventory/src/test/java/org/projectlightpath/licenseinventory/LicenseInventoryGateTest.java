@@ -356,6 +356,60 @@ class LicenseInventoryGateTest {
     }
 
     @Test
+    void nonBreakingSpaceOnlyLicenseValuesAreBlank() throws Exception {
+        // CodeRabbit re-verification round (4850923009): Java 17 isBlank()
+        // excludes U+00A0/U+2007/U+202F, but the removed Python gate's
+        // str.strip() rejected them — a migration-parity regression. A
+        // value composed only of such characters must fail closed, not
+        // render a blank-looking license cell.
+        String nbsp = "\u00A0";
+        String figureSpace = "\u202F";
+        for (String blank : List.of(nbsp, figureSpace, nbsp + " " + figureSpace)) {
+            Path bom = tempDir.resolve("bom.json");
+            // 1. blank id
+            Files.writeString(bom, "{\"components\":[{\"name\":\"x\",\"version\":\"1\","
+                    + "\"purl\":\"pkg:maven/x@1\",\"licenses\":[{\"license\":{\"id\":\""
+                    + blank + "\"}}]}]}");
+            assertEquals(1, LicenseInventoryGate.run(new String[] {bom.toString()}),
+                    "blank id: " + escape(blank));
+            // 2. blank name
+            Files.writeString(bom, "{\"components\":[{\"name\":\"x\",\"version\":\"1\","
+                    + "\"purl\":\"pkg:maven/x@1\",\"licenses\":[{\"license\":{\"name\":\""
+                    + blank + "\"}}]}]}");
+            assertEquals(1, LicenseInventoryGate.run(new String[] {bom.toString()}),
+                    "blank name: " + escape(blank));
+            // 3. blank expression
+            Files.writeString(bom, "{\"components\":[{\"name\":\"x\",\"version\":\"1\","
+                    + "\"purl\":\"pkg:maven/x@1\",\"licenses\":[{\"expression\":\""
+                    + blank + "\"}]}]}");
+            assertEquals(1, LicenseInventoryGate.run(new String[] {bom.toString()}),
+                    "blank expression: " + escape(blank));
+            // 4. blank annotation field (license)
+            Path cleanBom = tempDir.resolve("clean.json");
+            Files.writeString(cleanBom, "{\"components\":[{\"name\":\"x\",\"version\":\"1\","
+                    + "\"purl\":\"pkg:maven/x@1\"}]}");
+            Path annotations = tempDir.resolve("annotations.json");
+            Files.writeString(annotations, "{\"pkg:maven/x@1\":{\"license\":\"" + blank
+                    + "\",\"rationale\":\"r\",\"expired_at\":\"" + FUTURE + "\"}}");
+            assertEquals(1, LicenseInventoryGate.run(new String[] {
+                    cleanBom.toString(), "--annotations", annotations.toString()}),
+                    "blank annotation license: " + escape(blank));
+            // 5. blank annotation KEY (would match purl-less components)
+            Files.writeString(annotations, "{\"" + blank + "\":{\"license\":\"MIT\","
+                    + "\"rationale\":\"r\",\"expired_at\":\"" + FUTURE + "\"}}");
+            assertEquals(1, LicenseInventoryGate.run(new String[] {
+                    cleanBom.toString(), "--annotations", annotations.toString()}),
+                    "blank annotation key: " + escape(blank));
+        }
+        // Counter-cell: real values still pass.
+        assertTrue(SpdxExpressions.display("MIT").contains("(SPDX expression)"));
+    }
+
+    private static String escape(String text) {
+        return text.replace("\u00A0", "\\u00A0").replace("\u202F", "\\u202F");
+    }
+
+    @Test
     void annotationRecoversUnusableLicenseEntry() {
         // RED_162 F4: unusable POM license data must not strand a matching
         // unexpired annotation — the annotation check comes before the raise.
