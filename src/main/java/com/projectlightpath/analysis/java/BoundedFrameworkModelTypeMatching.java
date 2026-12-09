@@ -86,7 +86,11 @@ abstract class BoundedFrameworkModelTypeMatching extends BoundedFrameworkModelMe
       SourceMetadataScannerState.BeanCandidate candidate,
       Optional<String> requestedShape,
       boolean forCertainty) {
-    Optional<String> requested = canonicalType(requestedType, injectionFile, scanner);
+    // Issue #210 (PLAN-210 §3.2): the requested identity answers by the
+    // javac-proven shape (generics-gated); the textual canonical fills
+    // the vacuum and serves generic-retaining questions.
+    Optional<String> requested = requestedIdentity(
+        requestedType, injectionFile, scanner, requestedShape);
     if (requested.isEmpty()) {
       // Issue #61: the index contract disjunct is evaluated BEFORE this
       // early return can preempt it — the shape arm fires precisely in
@@ -115,8 +119,17 @@ abstract class BoundedFrameworkModelTypeMatching extends BoundedFrameworkModelMe
             requestedType, requested, contract, candidate.file(), scanner));
     // The textual arms run first; the index disjunct is consulted only
     // when they decline (review round 1, finding 1 — no eager seam lookup
-    // on the textual-answer path).
+    // on the textual-answer path). Issue #210 (PLAN-210 §3.3): the
+    // associated-row arm ALSO runs when the shape is the SOLE authority
+    // for the requested identity (the textual raw is empty or divergent)
+    // — a competitor is never hidden behind the flip; the forCertainty
+    // split above governs it identically.
+    boolean soleAuthority = shapeSoleAuthority(
+        requestedType, injectionFile, scanner, requestedShape);
     return sourceContract || metadataContract
+        || (soleAuthority && associatedContractMatches(
+            context, scanner, requestedType, requestedShape, candidate,
+            forCertainty))
         || indexContract(scanner, injectionFile, requestedType,
             requestedShape, candidate);
   }
@@ -173,14 +186,14 @@ abstract class BoundedFrameworkModelTypeMatching extends BoundedFrameworkModelMe
       return false;
     }
     // CodeRabbit 4724039692 / 4724438566: the index arm admits a match
-    // only when javac's requested shape is KNOWN and agrees with the
-    // resolved identity. A divergent shape (a nested-type shadow over an
-    // imported name) or an ABSENT shape (a declined lookup — e.g. a
-    // same-arity overload ambiguity) leaves the requested identity
-    // unverified, and an unverified identity must not build an index
-    // match: abstention is the safe result.
-    if (requestedShape.isEmpty()
-        || !requestedRaw.get().equals(requestedShape.get())) {
+    // only when javac's requested shape is KNOWN. Issue #210 (PLAN-210
+    // §3.1): with the shape present the shape-first erasedRaw IS the
+    // shape, so the former inequality disjunct is structurally dead and
+    // removed; the ABSENT-shape decline below remains load-bearing — a
+    // declined lookup (e.g. a same-arity overload ambiguity) leaves the
+    // requested identity unverified, and an unverified identity must
+    // not build an index match: abstention is the safe result.
+    if (requestedShape.isEmpty()) {
       return false;
     }
     return JavacInjectionTypeShapes.of(scanner)

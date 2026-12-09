@@ -592,8 +592,11 @@ class JavacTypeShapeAuthorityTest {
             }
             """),
         List.of(new AnalysisContext.ResolvedBindingMetadata(
+            // The candidateId follows the producer-id spelling
+            // (typeName#method(params)) — the scanned candidate renders
+            // "demo.Config#trueBean()" (empty producer parameters).
             "binding-1", "demo.Consumer", "<init>", "other.Inner", 0,
-            List.of(), "demo.Config#trueBean(Outer.Inner)",
+            List.of(), "demo.Config#trueBean()",
             false, true, "observed deselection", null, null)));
     System.setProperty(FLAG, "true");
     SemanticCallFacts.Fact fact = injectionFact(context, "demo.Consumer");

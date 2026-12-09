@@ -53,22 +53,123 @@ abstract class BoundedFrameworkModelTypeSupport extends BoundedFrameworkModelTyp
   }
 
   /**
-   * The erased raw resolution with the repair-only index arm (issue #61):
-   * the textual resolution wins when it answers; the index shape fills a
-   * textual VACUUM only — a non-null textual answer is never overridden.
-   * The shape arm is a SUPPLIER: the seam lookup runs only when the
-   * textual resolution is empty (review round 1, finding 1 — no eager
-   * correlation on the textual-answer path). Package-private: the C4/C5
-   * disjuncts in TypeMatching and MetadataState share this ONE ladder
-   * policy (review round 1, finding 5).
+   * The erased raw resolution with the javac-shape-primary ladder (issue
+   * #210, PLAN-210 §3.1): the index shape answers when javac proved one;
+   * the textual resolution fills the VACUUM only. Package-private: the
+   * C4/C5 disjuncts in TypeMatching and MetadataState share this ONE
+   * ladder policy (review round 1, finding 5).
    */
   static Optional<String> erasedRaw(
       String spelling,
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScanner scanner,
       java.util.function.Supplier<Optional<String>> shape) {
-    return canonicalType(eraseGenericArguments(spelling), file, scanner)
-        .or(shape);
+    Optional<String> index = shape.get();
+    if (index.isPresent()) {
+      return index;
+    }
+    return textualErasedRaw(spelling, file, scanner);
+  }
+
+  /**
+   * The TEXTUAL erased raw resolution — the pre-#210 ladder's own arm,
+   * package-private for the divergence predicates and the §3.4a
+   * newly-dropped row detection (both compare against what the textual
+   * ladder would have answered).
+   */
+  static Optional<String> textualErasedRaw(
+      String spelling,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScanner scanner) {
+    return canonicalType(eraseGenericArguments(spelling), file, scanner);
+  }
+
+  /**
+   * The requested identity under the shape-primary ladder (PLAN-210
+   * §3.2): a non-generic request answers by the javac-proven shape; a
+   * generic-retaining request keeps the textual canonical (the shapes
+   * are erased and must not answer a generic-retaining question — the
+   * PLAN-61 §3.4 generics gate, preserved).
+   */
+  static Optional<String> requestedIdentity(
+      String requestedType,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScanner scanner,
+      Optional<String> requestedShape) {
+    if (!hasGenericArguments(requestedType) && requestedShape.isPresent()) {
+      return requestedShape;
+    }
+    return canonicalType(requestedType, file, scanner);
+  }
+
+  /**
+   * The sole-authority condition (PLAN-210 §3.3): the shape is the ONLY
+   * authority for the requested identity — the textual erased raw is
+   * EMPTY (a vacuum the shape filled; the pre-#210 vacuum path already
+   * ran the associated-row arm there) or DIVERGENT (the shape overrode
+   * a wrong textual raw). Generics-gated like the vacuum-path arm it
+   * extends. Where the textual raw AGREES with the shape, the
+   * non-vacuum path is byte-identical to the pre-#210 ladder.
+   */
+  static boolean shapeSoleAuthority(
+      String requestedType,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScanner scanner,
+      Optional<String> requestedShape) {
+    if (requestedShape.isEmpty() || hasGenericArguments(requestedType)) {
+      return false;
+    }
+    return textualErasedRaw(requestedType, file, scanner)
+        .map(raw -> !raw.equals(requestedShape.get()))
+        .orElse(true);
+  }
+
+  /**
+   * The identity-divergence predicate (PLAN-210 §3.4): javac DISPROVED a
+   * non-null textual erased raw — the textual raw is PRESENT and unequal
+   * to the shape. A vacuum is NOT a divergence (the shape filled it;
+   * javac disproved nothing), so the empty case is excluded explicitly.
+   * Not generics-gated: the §3.4 generic-identity cap fires exactly when
+   * a generic-retaining request sits on a divergent raw.
+   */
+  static boolean identityDivergent(
+      String requestedType,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScanner scanner,
+      Optional<String> requestedShape) {
+    if (requestedShape.isEmpty()) {
+      return false;
+    }
+    return textualErasedRaw(requestedType, file, scanner)
+        .map(raw -> !raw.equals(requestedShape.get()))
+        .orElse(false);
+  }
+
+  /**
+   * The PRE-#210 textual {@code injectionTypesMatch} (PLAN-210 §3.4a):
+   * the row-type comparison the binding filter ran before the flip.
+   * Package-private for the newly-dropped row detection — a row that
+   * passed THIS filter and fails the shape-first one was in HEAD's
+   * {@code bindingRows}, and dropping it changes its selection state.
+   */
+  static boolean textualInjectionTypesMatch(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile sourceFile,
+      String metadataType,
+      String sourceType) {
+    Optional<String> metadata = canonicalType(metadataType, sourceFile, scanner);
+    Optional<String> source = canonicalType(sourceType, sourceFile, scanner);
+    boolean bothGeneric = hasGenericArguments(metadataType) && hasGenericArguments(sourceType);
+    if (bothGeneric) {
+      return metadata.isPresent() && source.isPresent() && metadata.get().equals(source.get());
+    }
+    Optional<String> metadataRaw = canonicalType(
+        eraseGenericArguments(metadataType), sourceFile, scanner);
+    Optional<String> sourceRaw = textualErasedRaw(sourceType, sourceFile, scanner);
+    if (metadataRaw.isPresent() && sourceRaw.isPresent()) {
+      return metadataRaw.get().equals(sourceRaw.get());
+    }
+    return !bothGeneric && metadataTypeMatches(scanner, metadataType, sourceType);
   }
 
   /** Compares erased raw types before checking known generic arguments. */
