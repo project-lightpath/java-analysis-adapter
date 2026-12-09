@@ -186,18 +186,23 @@ recorded there.
 ### 3.4 Divergence evidence and the generic-identity cap
 
 The divergence predicate (ONE computation, in
-`injectionFactsForParameter`, next to the existing `requestedShape`):
+`injectionFactsForParameter`, next to the existing `requestedShape`;
+plan review round 5, finding 1 — the empty-case policy is EXPLICIT):
 
 ```
 requestedShape.isPresent()
-  && !requestedShape.get().equals(
-       canonicalType(eraseGenericArguments(parameter.type()),
-                     injection.file(), scanner).orElse(null))
+  && textualErasedRaw.isPresent()                 // a vacuum is NOT a
+  && !requestedShape.get().equals(                // divergence: the shape
+       textualErasedRaw.get())                    // filled it, javac
+                                                  // disproved nothing
 ```
 
-(textual raw EMPTY → the shape filled a vacuum → NOT divergence; the
-repair channel is untouched. Non-null and unequal → javac DISPROVES the
-textual raw.)
+where `textualErasedRaw` is `canonicalType(eraseGenericArguments(
+parameter.type()), injection.file(), scanner)` (the shared §3.3
+computation). A literal `!shape.equals(textualRaw.orElse(null))` sketch
+would classify every vacuum site as divergent — WRONG evidence on the
+repair channel (S1-P4) and a false-premise generic cap; the presence
+check is load-bearing.
 
 - **Evidence:** on a divergent site the injection fact's site evidence
   carries `javacTypeShapeDivergence=true` and `javacTypeShape=<shape>`,
@@ -207,12 +212,21 @@ textual raw.)
   family is untouched; no `scan.diagnostics()`. Attached through
   `injectionSiteAttributes` (where `javacCompetitorQualifierDeclined`
   rides today; attached unconditionally including the no-match path).
-- **Shared helper (plan review round 3, finding 6):** the divergence
-  predicate and the §3.3 sole-authority condition derive the SAME
-  `textualErasedRaw`; GREEN computes it through ONE package-private
-  helper on TypeSupport (used by `contractMatches`'s scoping, the §3.4
-  predicate/cap, and the §3.4a row-ambiguity detection), so their
-  agreement is structural, not incidental.
+- **Shared helper (plan review round 3, finding 6; round 5, finding 1):**
+  the divergence predicate and the §3.3 sole-authority condition derive
+  the SAME `textualErasedRaw`; GREEN computes it through ONE
+  package-private helper on TypeSupport (used by `contractMatches`'s
+  scoping, the §3.4 predicate/cap, and the §3.4a row-ambiguity
+  detection). The helper shares the COMPUTATION only — the two
+  consumers apply DELIBERATELY OPPOSITE empty-case policies, and the
+  helper's contract states both: §3.3's sole-authority INCLUDES vacuums
+  (`textualErasedRaw.map(shape::equals).orElse(true)`-negated — the
+  vacuum is a sole-authority site because the textual ladder answered
+  nothing), while §3.4's divergence EXCLUDES them
+  (`textualErasedRaw.isPresent() && !shape.equals(textualErasedRaw.get())`
+  — javac must DISPROVE a non-null textual answer). The §3.3 sketch's
+  `String`-vs-`Optional` comparison is likewise resolved by these
+  explicit forms.
 - **Generic-identity cap (plan review round 1, finding 2):** a
   generic-retaining request at a divergent site keeps its WRONG textual
   canonical identity (§3.2 generics gate — the erased shape cannot
@@ -272,6 +286,21 @@ UNRESOLVED — principled (the runtime-observed deselection is evidence
 against the match) and deflation-safe. RED cell 10 pins the deselecting
 shape; §3.4a's own blast radius is measured by the S2d run (§9) before
 GREEN, since S2c predates it.
+
+**The newly-ADMITTED row direction (plan review round 5, finding 2 —
+enumerated per AGENTS):** the flip also ADMITS rows that failed HEAD's
+textual type filter and pass the shape-first one (a row whose
+`injectionType` names the TRUE shape, rejected at HEAD because HEAD
+compared against the wrong textual raw). Admission arises only at
+DIVERGENT sites — at vacuum sites the pre-flip `erasedRaw` already
+returned the shape (the #61 repair, `textual.or(shape)`), so the row
+sets are identical there. An admitted SELECTING row is observed
+selection vouching for a true-identity candidate — exactly the S1-P2
+recovery the flip exists to grant, under the same vouching trust as the
+accepted §3.3 residual. An admitted DESELECTING row (or one whose
+candidate is unknown/inactive) fires the all-deselected early return
+(BoundedFrameworkModel.java:305-308) or filters the `selectedRows`
+branch (288-303) — evidence-backed deflation, never fabrication.
 
 ### 3.5 Flag semantics
 
