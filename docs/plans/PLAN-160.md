@@ -99,11 +99,14 @@ demanding DEFINITE, no ladder-semantics change is justified now.
 
 **Why even E2 (Quartz) cannot cross under source-only contracts:** the
 registrar call site proves the registration statement exists, not that
-it executes (conditions) or that the job ever fires (no trigger model,
-scheduler startup). Promoting on E2 alone would emit DEFINITE roots for
-jobs that are conditionally excluded or never triggered — the exact
-false-DEFINITE bug class (a registered-but-never-fired job would become
-a proven reachability root for CVE triage).
+it executes (conditions) or that the job ever fires — trigger wiring
+is unobserved, and bounded evidence can neither prove firing nor
+non-firing (an unobserved Trigger is absence of evidence, not
+evidence of absence). Promoting on E2 alone would emit DEFINITE roots
+for jobs that are in reality conditionally excluded or never
+triggered — the exact false-DEFINITE bug class (a
+registered-but-inactive job would become a proven reachability root
+for CVE triage).
 
 ## 3. The two owner judgment calls (NOT decided unilaterally)
 
@@ -206,7 +209,27 @@ Commit discipline: a single PIN_160 commit for the guard cells
 the javadoc/REFACTOR and docs items as their own commits, EVIDENCE
 records the gates.
 
-## 6. Confidence score
+## 6. CodeRabbit round 1 follow-up (thread 4852238916, this section = the consolidated plan for it)
+
+Finding (1 Minor): do not equate an unobserved Trigger with a job that
+never fires. Fixed at d029f730 in the three primary places (§2 matrix
+row, RESOLUTION-160 matrix + E2 paragraph, seam javadoc row). Engram
+triage after the fix found the pre-fix phrasing surviving in exactly
+one mirror: this plan's own §2 "Why even E2" paragraph. Change
+(doc-only): align that paragraph with the absence-of-evidence framing
+— bounded evidence can neither prove firing nor non-firing; the
+false-DEFINITE argument keeps its "in reality conditionally excluded
+or never triggered" hypothetical (which claims no detection of
+non-firing, only the risk of promoting an inactive job). The mirror
+wordings vary in phrasing (jobs vs methods, "never triggered" vs
+"never-activated") but not in claim; the javadoc's "never-activated
+methods" hedge stands as the counterfactual form. Also record
+the CodeRabbit round in RESOLUTION-160's review record and reply
+inline on the thread. No code, no behavior, no test change; gates
+re-run per discipline (adapter-test zero failures + java-lint PASS),
+receipt appended to `docs/evidence/issue-160-gates.log`.
+
+## 7. Confidence score
 
 **0.88 after round-1 review** (0.82 at plan time; +0.06: the two MAJOR
 over-claims and the citation/mechanics gaps are closed in the plan

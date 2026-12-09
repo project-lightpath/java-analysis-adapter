@@ -56,8 +56,9 @@ registration statement exists, not that it executes (conditions) or
 that the job ever fires (trigger wiring is unobserved — an unobserved
 Trigger is absence of evidence, not evidence of absence; bounded
 evidence can neither prove firing nor non-firing).
-Promoting on E2 would emit DEFINITE reachability roots for
-conditionally-excluded or never-triggered jobs — the primary bug class.
+Promoting on E2 would emit DEFINITE reachability roots for jobs that
+are in reality conditionally excluded or never triggered — the primary
+bug class.
 
 Naming note: the issue text spells the consumer family
 `quarkus-consumer-event-annotations`; the code constant (and the
@@ -125,6 +126,20 @@ ruling** (or an explicit let-the-default-stand).
   and fact ids are untouched. The POSSIBLE-only ceiling IS the
   delivered answer to the issue's "decide" item.
 
+## CodeRabbit PR review (1 Minor finding, addressed)
+
+- **Do not equate an unobserved Trigger with a job that never fires**
+  (thread 4852238916): the Quartz-ceiling statements originally said
+  "a JobDetail without an observed Trigger never fires" — an
+  over-claim in the false-negative direction (an unobserved Trigger
+  is absence of evidence, not evidence of absence). Fixed red-first
+  in wording at d029f730 in the three primary places (the §2 matrix
+  row here, the seam javadoc row, this record's E2 paragraph); an
+  engram triage then found the pre-fix phrasing surviving in
+  PLAN-160 §2's "Why even E2" mirror, aligned in the follow-up commit
+  (see PLAN-160 §6). Bounded evidence can neither prove firing nor
+  non-firing; the ceiling and all dispositions are unchanged.
+
 ## Evidence (gates)
 
 - `make adapter-test`: BUILD SUCCESS, zero failures (default 1181 +
@@ -135,8 +150,12 @@ ruling** (or an explicit let-the-default-stand).
   (no findings outside the reviewed baseline)" — the gate's verbatim
   output (receipt in the same log).
 - `make adapter-coverage`: business-logic line coverage 86.88%
-  (13393/15416), floor 85.0 holds (receipt in the same log).
-- `make validator-test`: unaffected (no gate-script change).
+  (floor 85.0 holds; receipt in the same log).
+- `make validator-test` was unaffected at the original branch head
+  (no gate-script change); it ceased to exist when main's #190
+  native-gates removal merged into this branch (2026-12-09) — the
+  gate receipts above predate that merge; the merge-head gates are in
+  the same log, below.
 
 ## Confidence score
 

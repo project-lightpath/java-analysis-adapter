@@ -28,3 +28,16 @@ make adapter-coverage (same suite under the JaCoCo agent, pinned JDK)
 
 make validator-test: unaffected by this change (no gate-script change;
   no run claimed)
+
+Post-merge gates (main advanced to 8a06f913 — #190 native-gates,
+#197/#202/#209 javac-authority slices, #154 diagnostic — merged into
+this branch at 04611ec6 on 2026-12-09; `make validator-test` ceased
+to exist with #190):
+  make adapter-test — BUILD SUCCESS, zero failures at the merge head
+    and again at the final doc-only head
+  make java-lint — "java lint gate: PASS (no findings outside the
+    reviewed baseline)"
+  make adapter-coverage — native JaCoCo check@coverage-floor (the
+    #190 form): "All coverage checks have been met" (bundle of 401
+    classes after the merge; the former Python floor checker and its
+    13393/15416 arithmetic are gone with #190)
