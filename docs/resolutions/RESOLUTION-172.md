@@ -195,6 +195,51 @@ Mutation receipts (focused 21-cell run): m7 (same-CU arm bypassed) ⇒ red
 Gates after the round: `make adapter-test` 1471 tests zero failures,
 `make java-lint` PASS, `make adapter-coverage` PASS.
 
+## CodeRabbit PR review (verification round on the fix commit, 6 MINOR —
+all addressed in the second REVIEW_172 coderabbit commit)
+
+1. **Private members must not count as inherited shadowing evidence**
+   (JLS 8.2) — a private namesake member type of the superclass is not
+   inherited, so it does not shadow the import and the root was wrongly
+   lost. Fix: `isInheritedIntoPackage` — private members never match;
+   package-private members only within the superclass's own package
+   (public/protected always). K39 pins the emission.
+2. **Secondary same-package declarations must be checked before the
+   on-demand arm** — the delegated resolver's samePackage arm sees only
+   each file's FIRST top-level type, so a namesake at a secondary
+   position lost to a wildcard import (false POSSIBLE for the imported
+   base). Fix: `samePackageTypeName` runs when the file has no
+   single-type import of the spelling (preserving import > same-package,
+   K24) and resolves a unique same-package top-level declaration at any
+   position. K38 pins the decline.
+3. **K18 re-described as a bounded false decline** — ArC 3.40.1
+   non-strict discovery can promote a plain subclass via the inherited
+   observer itself (BeanDeployment adds the concrete class without its
+   own bean-defining annotation); the bounded model requires local bean
+   evidence. Javadoc/message rewritten; PLAN residual 4 widened.
+4. **Stale PLAN-172 K30b/residual text removed** — the same-CU residual
+   is closed (both K30a and K30b emit); the plan now says so.
+5. **Overridden inherited observers are not base roots** — CDI does not
+   keep the inherited observer for an overriding subclass, and a
+   re-declaring @Observes override is registered as the SUBCLASS's
+   observer (emitted by the direct arm). Fix: a subclass declaring a
+   method name-colliding with one of the base's @Observes methods is not
+   a promotion witness (a bounded over-approximation: same-name
+   overloads also exclude the witness — abstention). K37a (bare
+   override ⇒ no root) and K37b (re-declared override ⇒ the override
+   emits, the base declines) pin both directions.
+6. **Only DIRECT member types of the superclass are inherited** (JLS
+   8.5) — the guard's prefix test matched `Super$Holder$Base`, costing
+   the root. Fix: full-name equality `superTypeName + "$" + simpleName`
+   (CodeRabbit's committable suggestion, applied verbatim). K40 pins
+   the emission.
+
+Mutation receipts (focused 26-cell run): m9 (inherited-visibility filter
+dropped) ⇒ red **K39 only**; m10 (same-package any-position arm dropped)
+⇒ red **K38 only**; m11 (override witness exclusion dropped) ⇒ red
+**K37a and K37b**; m12 (depth equality reverted to the prefix test) ⇒ red
+**K40 only**.
+
 ## #159 item 1 disposition
 
 The abstract-class/enum shapes named in the issue text are already

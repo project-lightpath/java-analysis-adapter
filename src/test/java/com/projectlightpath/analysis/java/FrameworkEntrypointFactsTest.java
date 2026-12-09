@@ -6656,9 +6656,15 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K18 (#172): concrete subclass WITHOUT bean evidence (no bean-defining
-   * annotation, no auto-add-scope promotion) ⇒ declined — no bean
-   * registers the inherited observer.
+   * K18 (#172 boundary, CodeRabbit round): un-annotated base + annotated
+   * concrete subclass ⇒ declined — a BOUNDED FALSE DECLINE. ArC 3.40.1
+   * non-strict discovery can promote the plain subclass to a bean via
+   * the inherited observer itself (BeanDeployment adds the concrete
+   * class without its own bean-defining annotation), so the observer
+   * CAN be registered; the bounded model requires local annotation
+   * evidence or auto-add-scope membership for the subclass (condition
+   * 4b) and abstains. The un-annotated-base and plain-subclass shapes
+   * both belong to the #84/#94 inheritance-following family.
    */
   @Test
   void k18InheritedObserverPlainSubclassDeclined() throws IOException {
@@ -6679,8 +6685,10 @@ final class FrameworkEntrypointFactsTest {
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
     assertTrue(entrypoints(facts, "demo.AbstractBase#onBaseEvent").isEmpty(),
-        "a plain subclass is not a bean, so nothing registers the "
-            + "observer; facts: " + facts.frameworkFacts());
+        "the bounded model has no local bean evidence for the plain "
+            + "subclass (a documented false decline: ArC non-strict "
+            + "discovery can promote it via the inherited observer "
+            + "itself — #84/#94 family); facts: " + facts.frameworkFacts());
   }
 
   /**
@@ -7163,6 +7171,210 @@ final class FrameworkEntrypointFactsTest {
         "the inherited member type shadows the import (JLS 6.4.1): the "
             + "clause binds to Super.AbstractBase, not the imported base; "
             + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K37a (#172, CodeRabbit round): a scoped concrete subclass OVERRIDES
+   * the inherited {@code @Observes} method WITHOUT re-declaring
+   * {@code @Observes} ⇒ no root at all. CDI does not keep the inherited
+   * observer for an overriding subclass, so the base's declaration is
+   * not the invoked root for that bean — the overriding subclass is not
+   * a promotion witness.
+   */
+  @Test
+  void k37aInheritedObserverOverriddenWithoutObservesDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k37a/src/main/java");
+    write(root, "demo/AbstractBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class ConcreteChild extends AbstractBase {
+          @Override
+          void onBaseEvent(String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertTrue(facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("framework_entrypoint"))
+        .filter(f -> f.callee().endsWith("#onBaseEvent"))
+        .toList().isEmpty(),
+        "an overriding subclass is not a witness: neither the base's "
+            + "declaration (not the invoked root) nor the bare override "
+            + "(no @Observes of its own) is a root; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K37b (#172, CodeRabbit round): the override RE-DECLARES
+   * {@code @Observes} ⇒ the OVERRIDE emits through the direct arm (the
+   * subclass bean's own observer), and the BASE's declaration declines —
+   * ArC registers the subclass's observer, not the inherited
+   * declaration, for that bean.
+   */
+  @Test
+  void k37bInheritedObserverOverriddenWithObservesEmitsOverrideOnly() throws IOException {
+    Path root = quarkusRoot("quarkus-k37b/src/main/java");
+    write(root, "demo/AbstractBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class ConcreteChild extends AbstractBase {
+          @Override
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.ConcreteChild#onBaseEvent").size(),
+        "the re-declaring override is the subclass bean's own observer "
+            + "(direct arm); facts: " + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.AbstractBase#onBaseEvent").isEmpty(),
+        "the overriding subclass is not a witness for the base's "
+            + "declaration; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K38 (#172, CodeRabbit round): a top-level namesake declared at a
+   * SECONDARY position in a same-package file BEATS the on-demand import
+   * (JLS 6.4.1: on-demand is the weakest form; the delegated resolver's
+   * samePackage arm sees only each file's first top-level type) ⇒ the
+   * imported base declines — the clause binds the plain namesake, so the
+   * imported observer base keeps no subclass.
+   */
+  @Test
+  void k38InheritedObserverSecondarySamePackageBeatsWildcard() throws IOException {
+    Path root = quarkusRoot("quarkus-k38/src/main/java");
+    write(root, "other/AbstractBase.java", """
+        package other;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/Holder.java", """
+        package demo;
+        public class Holder { }
+        /** A plain namesake at a secondary position. */
+        class AbstractBase { }
+        """);
+    write(root, "demo/ConcreteChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import other.*;
+        @ApplicationScoped
+        public class ConcreteChild extends AbstractBase { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "other.AbstractBase#onBaseEvent").isEmpty(),
+        "the same-package secondary declaration wins the binding over "
+            + "the on-demand import; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K39 (#172, CodeRabbit round): the enclosing type's superclass
+   * declares the namesake member type PRIVATE — private members are not
+   * inherited (JLS 8.2), so nothing shadows the import and the imported
+   * base EMITS.
+   */
+  @Test
+  void k39InheritedObserverPrivateMemberDoesNotShadowEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k39/src/main/java");
+    write(root, "base/AbstractBase.java", """
+        package base;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/Super.java", """
+        package demo;
+        public class Super {
+          /** Private: not inherited into subclasses. */
+          private static class AbstractBase { }
+        }
+        """);
+    write(root, "demo/Outer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import base.AbstractBase;
+        public class Outer extends Super {
+          @ApplicationScoped
+          public static class NestedChild extends AbstractBase { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "base.AbstractBase#onBaseEvent").size(),
+        "a private superclass member is not inherited, so the import "
+            + "binds the extends clause; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K40 (#172, CodeRabbit round): the namesake is nested INSIDE a member
+   * type of the superclass ({@code Super.Holder.AbstractBase}) — only
+   * DIRECT member types are inherited (JLS 8.5), so nothing shadows the
+   * import and the imported base EMITS.
+   */
+  @Test
+  void k40InheritedObserverDeepNestedMemberDoesNotShadowEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k40/src/main/java");
+    write(root, "base/AbstractBase.java", """
+        package base;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/Super.java", """
+        package demo;
+        public class Super {
+          static class Holder {
+            public static class AbstractBase { }
+          }
+        }
+        """);
+    write(root, "demo/Outer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import base.AbstractBase;
+        public class Outer extends Super {
+          @ApplicationScoped
+          public static class NestedChild extends AbstractBase { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "base.AbstractBase#onBaseEvent").size(),
+        "a member type nested inside a member type is not inherited, so "
+            + "the import binds the extends clause; facts: "
+            + facts.frameworkFacts());
   }
 
   /**

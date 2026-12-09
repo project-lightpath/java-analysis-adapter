@@ -204,9 +204,10 @@ the union.
     AbstractBase`): the simple spelling resolves through the samePackage
     arm to the base's typeName ⇒ EMITS — the JLS-correct outcome
     (same-CU binding is the strongest form) and ArC-faithful.
-  - K30b, subclass declared FIRST: the file's `simpleTypeName` is the
-    child, so the base is invisible to every resolution arm ⇒ DECLINED
-    (false decline, safe direction — residual 3).
+  - K30b, subclass declared FIRST: EMITS (closed by the CodeRabbit round
+    on #214 — the same-CU arm resolves top-level types at ANY declaration
+    position; the original plan expected a decline, which was a false
+    negative).
 - **K31**: same-package base wins over an on-demand-imported namesake in
   another package (JLS: on-demand is the weakest form) ⇒ emits for the
   same-package base only.
@@ -288,15 +289,16 @@ class header. `typeHeader` is structural source — the probes confirm.
    and the samePackage arm compares file-level `simpleTypeName` only).
    K29 pins the qualified spelling; the import manifestation is the same
    under-match-only dialect mismatch (no false-positive direction).
-   Same-compilation-unit second top-level superclass (K30b): the
-   samePackage arm is an INCIDENTAL same-CU arm — it resolves a simple
-   spelling to a same-package file's FIRST top-level type only
-   (`simpleTypeName`), so a base declared after the subclass in the CU is
-   invisible ⇒ decline (K30a pins the base-first order EMITTING — the
-   JLS-correct same-CU binding). AGENTS names the nested shape explicitly
-   for the site-filter seam; all are false declines (safe direction),
-   follow-up candidates under #84/#94.
-4. Un-annotated base + annotated subclass (K27): #84/#94 family.
+   Same-compilation-unit bases: CLOSED by the CodeRabbit round on #214 —
+   the same-CU arm resolves top-level types at ANY declaration position
+   (K30a and K30b both EMIT, JLS-correct); only the nested/import
+   manifestations above remain. AGENTS names the nested shape explicitly
+   for the site-filter seam; all remaining are false declines (safe
+   direction), follow-up candidates under #84/#94.
+4. Un-annotated base + annotated subclass (K27), and the plain subclass
+   of an annotated base (K18 — ArC non-strict discovery can promote the
+   subclass via the inherited observer itself; the bounded model has no
+   local bean evidence): #84/#94 family, bounded false declines.
 5. Superinterfaces / interface default `@Observes` methods: declined by the
    kind gate — ArC-faithful (interfaces are never bean candidates; the
    findBeans walk uses `superName()` only), unchanged by #172.
