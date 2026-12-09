@@ -443,13 +443,36 @@ flag-off golden per shape):
    back to any owner-key-vs-index divergence shape and the commit
    message records which.)
 4. `memberAbsentWithResolvedOwnerDeclinesTheCandidate` — the
-   owner-resolved false-attribution decline: owner resolves uniquely
-   in the candidate's own file, index group empty → no classic fact,
-   no launch fact (both arms decline). (Shape constructed at RED from
-   the reachable false-attribution set; if none is constructible at
-   business level, the cell pins the decline unit-level through the
-   business entry and the commit message records the boundary — the
-   flip is protective, slice-1 field/method-site precedent.)
+   owner-resolved false-attribution decline: the correlation abstains
+   `member_absent`, the owner resolves uniquely in the candidate's own
+   file, AND the name-level member list is empty (round-6 F1:
+   `index.members(ownerType, "main")` unfiltered by kind or arity) →
+   no classic fact, no launch fact (both arms decline). MEASURED
+   BOUNDARY (RED-time probes, scratch, reverted): NO business-level
+   fixture reaches this state — a stray top-level main abstains
+   `multi_type_file` (javac recovery adds a type); an unclosed-brace
+   main CORRELATES (javac recovers the member, shape agrees, the
+   classic fact is javac-approved); a generic-comma overload pair
+   correlates through the bijection (the textual arity splitter does
+   not miscount). The decline branch is VACUOUS on constructible
+   input (the slice-1 vacuous-decline precedent): the GREEN
+   implementation extracts the decline decision into a
+   package-private seam in `FrameworkMainMethodScanning` (a tiny
+   predicate over correlation + owner discipline + name-level
+   absence), and the cell pins it UNIT-LEVEL through that seam with
+   real index state — a hand-constructed `member_absent` abstention
+   over a fixture whose owner genuinely resolves in its own file with
+   no `main` member (decline TRUE), plus the owner-miss and
+   name-level-non-empty variants (decline FALSE). The commit message
+   records the boundary; the flip is protective.
+4b. `memberNamedMainWithMismatchedGroupKeepsTheTextualLadder` — the
+   round-7 companion pin for the F1 keeps-ladder branch: a same-named
+   `main` member existing outside the correlation group (arity/kind
+   mismatch) means the false-attribution derivation does not hold, so
+   the ladder decides. Also not business-observable (the measured
+   arity-miscount shapes correlate); pinned at the same seam with a
+   real `main`-bearing fixture (decline FALSE), protecting the
+   name-level condition against silent deletion under green gates.
 5. `localClassMainKeepsTodaySAttribution` — R3a boundary pin: the
    local-class main keeps its `demo.App$1Local` classic fact in both
    flag states (documents the deliberate non-change).
@@ -463,7 +486,18 @@ flag-off golden per shape):
    miss with an index hit, recorded in the commit message.)
 7. `advisoryNestedChainVerificationFollowsTheIndex` — nested chain
    confirmed/unverified per the index when healthy; textual chain
-   check when unhealthy.
+   check when unhealthy. RED shape: the escape-spelled-package fixture
+   with a nested type — today both `demo.Outer$Inner` (confirm) and
+   `demo.Outer$Missing` (refute) resolve EMPTY (the textual top-level
+   key misses); post-flip the first resolves with
+   `nestedTypeUnverified=false` and the second with `true` (both
+   directions of the F4a verdict channel). Constructibility note
+   (round 7, finding 2): the join-miss fallback (index hit with no
+   walk site) is NOT deterministically constructible at business
+   level — the two walks run over the same stable tree — so the
+   branch stays defensive, documented here, with no dedicated cell
+   (an answer whose every index hit fails the site join falls back to
+   the textual verdict by construction of the sites-join code).
 8. `factIdsAreStableAcrossTheAuthorityFlip` — facts emitted in BOTH
    flag runs keep byte-identical IDs on the new fixtures; cell 2's declined fact is ABSENT flag-on, never re-spelled (§3.4; review round 3, finding 1 — the flag-off golden emits what flag-on declines, so the invariant is surviving-facts identity, not set equality).
 
