@@ -47,12 +47,12 @@ final class FrameworkRouteValues {
       JavacAbstentionEvidence methodAbstention) {}
 
   /**
-   * One media answer plus its SELECTED block's unprovable-conflict
-   * evidence (CodeRabbit CR-3, PR #216): {@code overrideValues}
-   * selects the method's values when non-empty and the class's
-   * otherwise, so only the selected block's abstention is populated —
-   * the marker reports the textual fallback that contributed to the
-   * route.
+   * One media answer plus its per-block unprovable-conflict evidence
+   * (CodeRabbit CR-3 + F2, PR #216): the CLASS abstention follows the
+   * selected block (suppressed when the method's non-empty values
+   * override); the METHOD abstention is always kept (the method's
+   * empty textual fallback under an unprovable conflict drove the
+   * inheritance — its true values are unreadable).
    */
   record MediaValues(
       List<String> values,
@@ -190,9 +190,13 @@ final class FrameworkRouteValues {
           .orElseGet(() -> scanner.mediaValues(
               question.file(), methodBlock, annotationName, attribute));
     }
-    // CodeRabbit CR-3: the evidence follows the SELECTED block — the
-    // method's when its values are non-empty (override), the class's
-    // when the route inherits them.
+    // CodeRabbit CR-3 + the CR-round follow-up F2 (PR #216): the CLASS
+    // marker follows the selected block (suppressed when the method's
+    // non-empty values override); the METHOD marker is ALWAYS kept —
+    // when the method's textual fallback is EMPTY under an unprovable
+    // conflict, that contamination drove the class inheritance and the
+    // method's true media values are unreadable (they may have
+    // overridden). The two-slot merge in the caller decides precedence.
     boolean methodSelected = !methodValues.isEmpty();
     return new MediaValues(
         scanner.overrideValues(classValues, methodValues),
@@ -200,8 +204,6 @@ final class FrameworkRouteValues {
             ? JavacAbstentionEvidence.NONE
             : routeAbstention(question.file().typeName(),
                 classOutcome.mirrorUnattributed()),
-        methodSelected
-            ? routeAbstention(methodIdentity, methodOutcome.mirrorUnattributed())
-            : JavacAbstentionEvidence.NONE);
+        routeAbstention(methodIdentity, methodOutcome.mirrorUnattributed()));
   }
 }

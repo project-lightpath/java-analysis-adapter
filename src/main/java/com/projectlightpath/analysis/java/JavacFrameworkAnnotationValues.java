@@ -205,6 +205,9 @@ final class JavacFrameworkAnnotationValues {
     return new PathValuesOutcome(
         uniqueMirror(mirrors, annotation, false)
             .filter(mirror -> mirrorCovers(mirror, textual))
+            // CR-round follow-up F1 (PR #216): sentinel-bearing mirrors
+            // decline on the clean arm.
+            .filter(JavacFrameworkAnnotationValues::mirrorReadable)
             .map(JavacFrameworkAnnotations::renderedArguments)
             .filter(JavacFrameworkAnnotations::renderIsUsable)
             .map(args -> SourceMetadataScanner.literalPathValues(
@@ -262,23 +265,35 @@ final class JavacFrameworkAnnotationValues {
    * mirror cannot answer (issue #209 slice 3, PLAN-209 §2): the mirror
    * must be VALUE-BEARING (an empty render is vacuously usable, so
    * render usability alone cannot detect the value-less mirror of an
-   * unresolved annotation type), free of javac's {@code <error>}
-   * sentinel (an unresolved CONSTANT renders as the sentinel String —
-   * quoted, so render usability ignores it — and would fabricate an
-   * {@code <error>} value; CodeRabbit CR-1, PR #216), and its render
-   * usable — the same render a clean site uses.
+   * unresolved annotation type), READABLE (free of javac's
+   * {@code <error>} sentinel), and its render usable — the same
+   * render a clean site uses.
    */
   static Optional<String> mirrorAnswer(
       JavacSourceSymbolIndex.AnnotationInfo mirror) {
-    if (mirror.values().isEmpty()
-        || mirror.values().values().stream().anyMatch(
-            value -> value.contains("<error>"))) {
+    if (mirror.values().isEmpty() || !mirrorReadable(mirror)) {
       return Optional.empty();
     }
     String args = JavacFrameworkAnnotations.renderedArguments(mirror);
     return JavacFrameworkAnnotations.renderIsUsable(args)
         ? Optional.of(args)
         : Optional.empty();
+  }
+
+  /**
+   * Reports whether the mirror's element values are free of javac's
+   * {@code <error>} sentinel (CodeRabbit CR-1 + the CR-round follow-up
+   * F1, PR #216): an unresolved CONSTANT renders as the sentinel
+   * String — QUOTED, so render usability ignores it — and would
+   * fabricate an {@code <error>} value. EVERY arm that renders a
+   * mirror's arguments as an answer, clean or conflict, gates on
+   * this; a sentinel-bearing mirror declines (no authority claim) on
+   * the clean arms and is UNPROVABLE on the conflict arms.
+   */
+  static boolean mirrorReadable(
+      JavacSourceSymbolIndex.AnnotationInfo mirror) {
+    return mirror.values().values().stream()
+        .noneMatch(value -> value.contains("<error>"));
   }
 
   /** Returns the unique gate-matching mirror's arguments, or declines. */
@@ -343,6 +358,10 @@ final class JavacFrameworkAnnotationValues {
     return new ArgumentsOutcome(
         uniqueMirror(mirrors, annotation, canonical)
             .filter(mirror -> mirrorCovers(mirror, textual))
+            // CR-round follow-up F1 (PR #216): a sentinel-bearing
+            // mirror (an unresolved CONSTANT) declines on the clean
+            // arm too — never a fabricated "<error>" value.
+            .filter(JavacFrameworkAnnotationValues::mirrorReadable)
             .map(JavacFrameworkAnnotations::renderedArguments)
             .filter(JavacFrameworkAnnotations::renderIsUsable),
         false);

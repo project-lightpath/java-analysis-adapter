@@ -141,6 +141,12 @@ final class JavacFrameworkConditionValues {
     if (!JavacFrameworkAnnotationValues.mirrorCovers(mirror.orElseThrow(), textual)) {
       return new ConditionName(false, false, true, null);
     }
+    // CR-round follow-up F1 (PR #216): a sentinel-bearing mirror
+    // declines on the clean arm — never a fabricated "<error>"-bearing
+    // condition evidence string.
+    if (!JavacFrameworkAnnotationValues.mirrorReadable(mirror.orElseThrow())) {
+      return new ConditionName(false, false, true, null);
+    }
     String args = JavacFrameworkAnnotations.renderedArguments(mirror.orElseThrow());
     if (!JavacFrameworkAnnotations.renderIsUsable(args)) {
       return new ConditionName(false, false, true, null);
