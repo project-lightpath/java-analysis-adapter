@@ -830,6 +830,70 @@ class JavacTypeShapeAuthorityTest {
   }
 
   // ------------------------------------------------------------------
+  // Cell 14 (CR-2 follow-up review, finding 2): IMPLICIT_SUPERTYPES
+  // omission must not selectively hide competitors under the veto arm.
+  // B (extends Foo, Annotation) publishes non-empty [Foo] — the veto
+  // would suppress its true textual Annotation match — while Y (extends
+  // only Annotation) publishes the EMPTY list and keeps its textual
+  // match through the empty-list guard: Y could become the unopposed
+  // sole match for an Annotation-typed injection.
+  // ------------------------------------------------------------------
+
+  @Test
+  void implicitSupertypeOmissionDoesNotHideCompetitors() throws IOException {
+    AnalysisContext context = context("cell14", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/Foo.java", """
+            package demo;
+            public interface Foo { }
+            """,
+        // Y's supertype list is EMPTY (Annotation is implicitly
+        // omitted): the empty-list guard keeps its textual match.
+        "demo/Y.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public interface Y extends java.lang.annotation.Annotation { }
+            """,
+        // B's supertype list is NON-EMPTY [demo.Foo] (its Annotation is
+        // omitted alongside): without the implicit-supertype guard the
+        // veto would suppress B's equally-true textual Annotation match.
+        "demo/B.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public interface B extends Foo, java.lang.annotation.Annotation { }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(java.lang.annotation.Annotation a) { }
+            }
+            """),
+        List.of(new AnalysisContext.BindingCandidateMetadata(
+            "demo.Y", "demo.Y", List.of(), List.of(), "bean",
+            "demo.Y", null, null, List.of(), List.of(),
+            true, false, false, null, null)));
+    System.setProperty(FLAG, "true");
+    List<SemanticCallFacts.Fact> facts =
+        facts(context, "demo.Consumer", "dependency_injection");
+    assertTrue(facts.size() == 2,
+        "both the empty-list candidate (Y) and the mixed-omission "
+            + "candidate (B) stay in the match set: " + facts);
+    assertTrue(facts.stream().anyMatch(fact -> fact.callee().contains("demo.B")),
+        "B's true Annotation contract is not hidden by the Foo-only "
+            + "shape list: " + facts);
+    assertTrue(facts.stream().noneMatch(
+            fact -> fact.certainty() == SemanticCallFacts.Certainty.DEFINITE),
+        "an implicitly-omitted supertype must not fabricate competitor "
+            + "uniqueness: " + facts);
+  }
+
+  // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
 
