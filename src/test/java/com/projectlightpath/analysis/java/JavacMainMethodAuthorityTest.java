@@ -334,6 +334,34 @@ class JavacMainMethodAuthorityTest {
             + "the answer keeps today's unverified flag");
   }
 
+  /**
+   * Cell 9 (implementation-review round 1, finding 1 — the GREEN_211_02
+   * principle applied to the advisory lane): a RELEASE-CLAMPED advisory
+   * index has no provable opinion — the clamped javac resolved the
+   * estate under an older Java's semantics — so the textual keyed
+   * lookup keeps the authority (and its miss). Executable only when
+   * the runtime feature is below the estate's release (the pinned-JDK
+   * coverage lane); skipped under a runtime that compiles the estate
+   * natively, where no clamp occurs.
+   */
+  @Test
+  void releaseClampedAdvisoryIndexKeepsTheTextualLookup() throws IOException {
+    org.junit.jupiter.api.Assumptions.assumeTrue(
+        Runtime.version().feature() < 25,
+        "the clamp needs a runtime below the estate's release 25");
+    AnalysisContext context = advisoryContext("advisory-clamped", 25, """
+        pack\\u0061ge demo;
+        public class App { }
+        """);
+    System.setProperty(FLAG, "true");
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> on =
+        AdvisoryTypeLookup.of(context).resolve("demo.App");
+    assertTrue(on.isEmpty(),
+        "a release-clamped advisory index must not answer — the "
+            + "textual keyed lookup (and its miss) keeps the authority: "
+            + on);
+  }
+
   // ------------------------------------------------------------------
   // Scaffolding
   // ------------------------------------------------------------------
@@ -369,6 +397,11 @@ class JavacMainMethodAuthorityTest {
 
   private AnalysisContext advisoryContext(String id, String appSource)
       throws IOException {
+    return advisoryContext(id, 17, appSource);
+  }
+
+  private AnalysisContext advisoryContext(
+      String id, int release, String appSource) throws IOException {
     Path root = temp.resolve(id);
     Path sourceRoot = root.resolve("src/main/java");
     write(sourceRoot, "demo/App.java", appSource);
@@ -377,7 +410,7 @@ class JavacMainMethodAuthorityTest {
         .framework(AnalysisContext.Framework.QUARKUS)
         .frameworkVersion("3.40.1")
         .fixtureId("javac-main-method-authority-test")
-        .javaRelease(17)
+        .javaRelease(release)
         .repositoryRoot(root)
         .applicationClasses(root.resolve("classes"))
         .selectedProfile("test")
