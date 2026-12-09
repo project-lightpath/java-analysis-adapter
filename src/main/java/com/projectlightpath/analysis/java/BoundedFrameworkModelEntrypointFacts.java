@@ -10,13 +10,61 @@ import java.util.Map;
  * scheduled tasks, and main methods — the framework-invoked roots the
  * #71 CVE-reachability reverse walk starts from.
  *
- * <p>Certainty ladder (documented in PLAN-84 §2.2 and RESOLUTION-84):
- * annotation families are POSSIBLE when their source-annotation metadata
- * family is observed and UNRESOLVED otherwise; no family ever reaches
- * DEFINITE because no registration metadata exists for these mechanisms
- * in the bounded contract. Main methods are always POSSIBLE bounded
- * candidates: the declaration is Java-language evidence, and the missing
- * input (deployed launcher selection) is stated in the limitation.
+ * <p>Certainty ladder (documented in PLAN-84 §2.2, RESOLUTION-84, and
+ * re-evaluated per family by #160 / RESOLUTION-160): annotation families
+ * are POSSIBLE when their source-annotation metadata family is observed
+ * and UNRESOLVED otherwise; no family ever reaches DEFINITE because no
+ * registration metadata exists for these mechanisms in the bounded
+ * contract. Main methods are always POSSIBLE bounded candidates: the
+ * declaration is Java-language evidence, and the missing input
+ * (deployed launcher selection) is stated in the limitation.
+ *
+ * <p><b>The #160 per-family ceiling table</b> (the contract declaration
+ * surface for {@code AnalysisContext.FrameworkMetadata} rows against
+ * these families — what an author declaring one of these ids is
+ * attesting, and why the ceiling is intrinsic under source-only
+ * contracts):
+ *
+ * <table border="1">
+ *   <caption>Entrypoint metadata families and their DEFINITE ceiling
+ *   (issue #160)</caption>
+ *   <tr><th>Family id</th><th>Max evidence</th><th>E4 gap (runtime
+ *       container state)</th><th>Ceiling</th></tr>
+ *   <tr><td>spring-listener-annotations</td><td>declaration +
+ *       bean gate</td><td>bean condition/profile evaluation; listener
+ *       container creation</td><td>POSSIBLE</td></tr>
+ *   <tr><td>spring-scheduling-annotations</td><td>declaration + bean
+ *       gate</td><td>task registration and scheduler startup at
+ *       container refresh ({@code @EnableScheduling} is
+ *       source-observable but not scanned)</td><td>POSSIBLE</td></tr>
+ *   <tr><td>quarkus-cdi-observer-annotations</td><td>declaration + bean
+ *       gate</td><td>Arc container activation; event type
+ *       resolution</td><td>POSSIBLE</td></tr>
+ *   <tr><td>quarkus-consume-event-annotations</td><td>declaration +
+ *       bean gate</td><td>event-bus registration is baked at build-time
+ *       augmentation, but activation (config flags, bus startup) is
+ *       runtime</td><td>POSSIBLE</td></tr>
+ *   <tr><td>quarkus-scheduler-annotations</td><td>declaration + bean
+ *       gate</td><td>scheduler activation is runtime</td>
+ *       <td>POSSIBLE</td></tr>
+ *   <tr><td>spring-quartz-job-registrations</td><td>declaration + bean
+ *       gate + observed registrar call site (the only family with
+ *       registration-code evidence)</td><td>registrar bean conditions;
+ *       scheduler startup; trigger wiring — a JobDetail without an
+ *       observed Trigger never fires (the model does not model
+ *       Triggers)</td><td>POSSIBLE</td></tr>
+ * </table>
+ *
+ * <p>The ceiling is scoped to the entrypoint (and route) families: the
+ * adapter's existing DEFINITE-from-metadata precedents
+ * (quarkus-generated-source-root, unique service-loader descriptors,
+ * exact bean-selection rows) capture artifacts that ARE the invocation
+ * binding; the evidence here is a declaration of intent that runtime
+ * container state can invalidate. Promoting on it would fabricate
+ * reachability roots for conditionally excluded or never-activated
+ * methods — the primary bug class. Pinned by the C1/C2 kitchen-sink
+ * cells in {@code FrameworkEntrypointFactsTest} (all of one framework's
+ * families observed together still caps at POSSIBLE).
  */
 abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkModelSpringFacts
     implements FrameworkModel {
