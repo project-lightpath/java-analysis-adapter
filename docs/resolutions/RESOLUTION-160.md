@@ -128,8 +128,9 @@ ruling** (or an explicit let-the-default-stand).
   large-archive 1 + sootup 196; the C cells add 2 to the default
   execution, FrameworkEntrypointFactsTest 216→218; receipts in
   `docs/evidence/issue-160-gates.log`).
-- `make java-lint` (pinned Temurin 17.0.21.1): PASS, zero findings
-  (receipt in the same log).
+- `make java-lint` (pinned Temurin 17.0.21.1): "java lint gate: PASS
+  (no findings outside the reviewed baseline)" — the gate's verbatim
+  output (receipt in the same log).
 - `make adapter-coverage`: business-logic line coverage 86.88%
   (13393/15416), floor 85.0 holds (receipt in the same log).
 - `make validator-test`: unaffected (no gate-script change).
@@ -137,8 +138,10 @@ ruling** (or an explicit let-the-default-stand).
 ## Confidence score
 
 **0.88** — the disposition is derivable from code for all six families
-(the E4 gaps are named in the production limitation strings and the
-scanning gates); the two judgment calls are recorded with defaults and
+(the runtime-gap class is named in every production limitation string;
+the per-family specifics are recorded in the matrix above and the seam
+javadoc, not in the limitation strings themselves); the two judgment
+calls are recorded with defaults and
 pending owner ruling (the 0.12 residual: JC-1/JC-2 could still be
 overridden, and the kitchen-sink pins are thin-but-nonzero guard
 value, per review r2).

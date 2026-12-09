@@ -6695,6 +6695,9 @@ final class FrameworkEntrypointFactsTest {
         .evidence().get(0).attributes().get("annotationMetadata"));
     assertEquals("true", quartzEntrypoints(facts).get(0)
         .evidence().get(0).attributes().get("registrationMetadataObserved"));
+    assertTrue(entrypoint(facts, "demo.MyJob#execute").limitation()
+        .contains("runtime container state"),
+        "the quartz limitation names the runtime gap; facts: " + facts.frameworkFacts());
   }
 
   private static final List<AnalysisContext.FrameworkMetadata> ALL_QUARKUS_ENTRYPOINT_METADATA =
@@ -6756,6 +6759,9 @@ final class FrameworkEntrypointFactsTest {
     assertEquals("quarkus-consume-event-annotations",
         entrypoint(facts, "demo.DualScoped#onConsume")
             .evidence().get(0).attributes().get("annotationMetadata"));
+    assertTrue(entrypoint(facts, "demo.DualScoped#onConsume").limitation()
+        .contains("runtime container state"),
+        "the listener limitation names the runtime gap; facts: " + facts.frameworkFacts());
   }
 
   /** Writes the canonical arm-A job + registrar pair with a custom call. */

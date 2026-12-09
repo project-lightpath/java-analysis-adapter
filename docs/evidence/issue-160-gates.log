@@ -20,8 +20,11 @@ make java-lint (digest-verified Temurin 17.0.21.1 via the bootstrap)
 
 make adapter-coverage (same suite under the JaCoCo agent, pinned JDK)
   business-logic line coverage: 13393/15416 (86.8773%), floor 85.0
-  (measured at the PIN_160 head; unchanged by the doc-only fix commits
-  — re-run adapter-test and java-lint at the fix head above)
+  (measured at 575a40f0 — doc-only delta from PIN_160 e3467a69,
+  identical executable lines)
+  adapter-test and java-lint were re-run at the fix head (33dddff8)
+  and again after the REVIEW_160_2 limitation assertions; results
+  above reflect the final head.
 
 make validator-test: unaffected by this change (no gate-script change;
   no run claimed)
