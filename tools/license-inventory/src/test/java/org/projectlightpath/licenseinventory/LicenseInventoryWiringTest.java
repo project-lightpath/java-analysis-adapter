@@ -62,11 +62,14 @@ class LicenseInventoryWiringTest {
         String shared = recipe("license-inventory-boms");
         assertTrue(shared.contains("bootstrap-jdk17.sh --verify-home"));
         assertEquals(2, shared.split("makeAggregateBom", -1).length - 1, "both poms");
-        // #9 / #204 CR1: EVERY BOM command must carry both scope flags —
-        // a recipe-level substring cannot catch one command missing them —
-        // and each command must select its intended pom.
+        // #9 / #204 CR1 + re-verification: EVERY BOM command must carry
+        // both scope flags AND select its intended pom — recipe-level
+        // substrings cannot catch one command missing a flag or selecting
+        // the wrong pom (both -f options could sit on one command).
         String[] commands = shared.split("&&");
         int bomCommands = 0;
+        int rootPomCommands = 0;
+        int lintPomCommands = 0;
         for (String command : commands) {
             if (!command.contains("makeAggregateBom")) {
                 continue;
@@ -76,10 +79,23 @@ class LicenseInventoryWiringTest {
                     "every BOM command must exclude provided scope: " + command.trim());
             assertTrue(command.contains("-DincludeSystemScope=false"),
                     "every BOM command must exclude system scope: " + command.trim());
+            boolean rootPom = command.contains("-f pom.xml ");
+            boolean lintPom = command.contains(
+                    "-f tools/java-lint-maven-plugin/pom.xml ");
+            assertTrue(rootPom ^ lintPom,
+                    "every BOM command must select exactly one intended pom: "
+                            + command.trim());
+            if (rootPom) {
+                rootPomCommands++;
+            }
+            if (lintPom) {
+                lintPomCommands++;
+            }
         }
         assertEquals(2, bomCommands);
-        assertTrue(shared.contains("-f pom.xml"));
-        assertTrue(shared.contains("-f tools/java-lint-maven-plugin/pom.xml"));
+        assertEquals(1, rootPomCommands, "exactly one BOM command for the root pom");
+        assertEquals(1, lintPomCommands,
+                "exactly one BOM command for the lint-plugin pom");
     }
 
     @Test

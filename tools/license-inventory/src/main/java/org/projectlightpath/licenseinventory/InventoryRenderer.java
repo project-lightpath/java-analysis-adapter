@@ -57,6 +57,28 @@ public final class InventoryRenderer {
             // first JSON document are not silent whitespace (#204 CR1).
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
+    /**
+     * Python-compatible blank predicate: Java 17 {@code isBlank()} excludes
+     * U+00A0/U+2007/U+202F (and friends) that the removed Python gate's
+     * {@code str.strip()} rejected — a value composed only of such
+     * characters must fail closed, not render a blank-looking cell
+     * (CodeRabbit 4850923009). Mirrors CPython's {@code str.isspace()} set.
+     */
+    static boolean pythonBlank(String value) {
+        return value.codePoints().allMatch(InventoryRenderer::isPythonWhitespace);
+    }
+
+    private static boolean isPythonWhitespace(int codePoint) {
+        return codePoint == ' ' || (codePoint >= 0x09 && codePoint <= 0x0D)
+                || (codePoint >= 0x1C && codePoint <= 0x1F)
+                || codePoint == 0x85 || codePoint == 0xA0
+                || codePoint == 0x1680
+                || (codePoint >= 0x2000 && codePoint <= 0x200A)
+                || codePoint == 0x2028 || codePoint == 0x2029
+                || codePoint == 0x202F || codePoint == 0x205F
+                || codePoint == 0x3000;
+    }
+
     private InventoryRenderer() {
     }
 
@@ -109,7 +131,7 @@ public final class InventoryRenderer {
             String purl = entry.getKey();
             JsonNode value = entry.getValue();
             // An empty key would match every purl-less component.
-            if (purl.isBlank()) {
+            if (pythonBlank(purl)) {
                 throw new InventoryError("annotation keys must be non-empty purls");
             }
             if (purl.startsWith("_") || purl.equals("schemaVersion")) {
@@ -120,7 +142,7 @@ public final class InventoryRenderer {
             }
             for (String key : List.of("license", "rationale", "expired_at")) {
                 JsonNode field = value.get(key);
-                if (field == null || !field.isTextual() || field.asText().isBlank()) {
+                if (field == null || !field.isTextual() || pythonBlank(field.asText())) {
                     throw new InventoryError(
                             "annotation for " + purl + " missing non-empty string '" + key + "'");
                 }
@@ -147,7 +169,7 @@ public final class InventoryRenderer {
     static String licenseDisplay(JsonNode entry) {
         String url = text(entry.get("url")).trim();
         JsonNode id = entry.get("id");
-        if (id != null && !id.isNull() && id.isTextual() && !id.asText().isBlank()) {
+        if (id != null && !id.isNull() && id.isTextual() && !pythonBlank(id.asText())) {
             return url.isEmpty() ? id.asText() : id.asText() + " (" + url + ")";
         }
         if (id != null && !id.isNull()) {
@@ -155,7 +177,7 @@ public final class InventoryRenderer {
             throw new InventoryError("license entry has unusable 'id': " + entry);
         }
         JsonNode name = entry.get("name");
-        if (name == null || name.isNull() || !name.isTextual() || name.asText().isBlank()) {
+        if (name == null || name.isNull() || !name.isTextual() || pythonBlank(name.asText())) {
             // Includes {"name": null} and {"name": ""}: converting these to
             // a display string would fabricate license data and pass the gate.
             throw new InventoryError(
@@ -188,7 +210,7 @@ public final class InventoryRenderer {
             // CycloneDX 1.6: a licenses[] item is oneOf {license} | {expression}.
             JsonNode expression = wrapper.get("expression");
             if (expression != null && !expression.isNull()) {
-                if (!expression.isTextual() || expression.asText().isBlank()) {
+                if (!expression.isTextual() || pythonBlank(expression.asText())) {
                     throw new InventoryError(
                             "empty license expression on " + text(component.get("name")));
                 }
