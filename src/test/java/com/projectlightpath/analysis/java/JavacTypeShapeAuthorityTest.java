@@ -763,6 +763,73 @@ class JavacTypeShapeAuthorityTest {
   }
 
   // ------------------------------------------------------------------
+  // Cell 13 (CodeRabbit CR-2, PR #215): the candidate's SOURCE contract
+  // spellings resolve textually (static-import-blind) while the
+  // requested identity is shape-primary. A wrong textual contract
+  // binding must not carry a DEFINITE for an incompatible candidate —
+  // when the candidate's supertype shapes are available, they decide
+  // the source-contract identity.
+  // ------------------------------------------------------------------
+
+  @Test
+  void staticImportContractCannotMatchAShapeProvenRequest() throws IOException {
+    AnalysisContext context = context("cell13", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/Inner.java", """
+            package demo;
+            public interface Inner { }
+            """,
+        "other/T.java", """
+            package other;
+            public interface T { }
+            """,
+        "alt/Base.java", """
+            package alt;
+            public class Base { public interface Inner { } }
+            """,
+        // The type parameter T (bound demo.Inner) shadows the import
+        // other.T: javac's shape of the injected parameter IS
+        // demo.Inner; the textual resolver answers other.T.
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            import other.T;
+            @Component public class Consumer<T extends demo.Inner> {
+              @Autowired public Consumer(T inner) { }
+            }
+            """,
+        // The contract spelling binds to the STATIC import
+        // (alt.Base.Inner per javac); the textual scanner ignores
+        // static imports and records the same-package demo.Inner.
+        "demo/WrongBean.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import static alt.Base.Inner;
+            @Component public class WrongBean implements Inner { }
+            """),
+        List.of(new AnalysisContext.BindingCandidateMetadata(
+            "wrongBean", "demo.WrongBean", List.of(), List.of(), "bean",
+            "demo.WrongBean", null, null, List.of(), List.of(),
+            true, false, false, null, null)));
+    System.setProperty(FLAG, "true");
+    SemanticCallFacts.Fact fact = injectionFact(context, "demo.Consumer");
+    // The requested identity is the shape (demo.Inner, the erased type
+    // parameter bound); WrongBean's true contract is alt.Base.Inner —
+    // the textual contract binding (demo.Inner) is javac-disproven and
+    // must not carry a DEFINITE for the incompatible candidate.
+    assertFalse(fact.callee().contains("WrongBean"),
+        "a static-import-bound contract cannot match a shape-proven "
+            + "request through its textual mis-resolution: " + fact);
+    assertTrue(fact.certainty() != SemanticCallFacts.Certainty.DEFINITE,
+        "never a DEFINITE on the incompatible candidate: " + fact);
+  }
+
+  // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
 
