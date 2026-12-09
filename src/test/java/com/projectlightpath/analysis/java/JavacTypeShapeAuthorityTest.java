@@ -679,6 +679,90 @@ class JavacTypeShapeAuthorityTest {
   }
 
   // ------------------------------------------------------------------
+  // Cell 12 (CodeRabbit CR-1, PR #215): a GENERIC request whose raw is
+  // javac-proven equal to a candidate's shape, where the candidate's
+  // TEXTUAL raw is disproven (a shadow-spelled producer signature).
+  // The generic tail must not compare the disproven textual full
+  // identities into a definite FALSE — the comparison is UNKNOWN, so
+  // eligibility falls to the contract arm and the competitor stays
+  // visible: never an unopposed DEFINITE for the clean producer.
+  // ------------------------------------------------------------------
+
+  @Test
+  void genericCompetitorWithDisprovenCandidateRawStaysVisible()
+      throws IOException {
+    AnalysisContext context = context("cell12", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/Outer.java", """
+            package demo;
+            public class Outer { public static class Inner<T> { } }
+            """,
+        "other/Inner.java", """
+            package other;
+            public class Inner<T> { }
+            """,
+        // The shadow producer: its return spelling resolves textually
+        // to the WRONG raw (the import), while javac proves
+        // demo.Outer.Inner — its active row declares the TRUE contract.
+        "demo/ShadowConfig.java", """
+            package demo;
+            import other.Inner;
+            public class ShadowConfig extends Outer {
+              @org.springframework.context.annotation.Bean
+              public Inner<String> shadowBean() { return new Inner<String>(); }
+            }
+            """,
+        "demo/CleanConfig.java", """
+            package demo;
+            public class CleanConfig {
+              @org.springframework.context.annotation.Bean
+              public demo.Outer.Inner<String> cleanBean() {
+                return new demo.Outer.Inner<String>();
+              }
+            }
+            """,
+        // The request is fully qualified: its textual raw AGREES with
+        // the shape, so the requested-side divergence cap does not
+        // apply (the CodeRabbit CR-1 shape exactly).
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(demo.Outer.Inner<String> inner) { }
+            }
+            """),
+        List.of(
+            new AnalysisContext.BindingCandidateMetadata(
+                "shadowBean", "demo.Outer.Inner",
+                List.of("demo.Outer.Inner<java.lang.String>"), List.of(),
+                "producer", "demo.ShadowConfig", "shadowBean", null,
+                List.of(), List.of(), true, false, false, null, null),
+            new AnalysisContext.BindingCandidateMetadata(
+                "cleanBean", "demo.Outer.Inner", List.of(), List.of(),
+                "producer", "demo.CleanConfig", "cleanBean", null,
+                List.of(), List.of(), true, false, false, null, null)));
+    System.setProperty(FLAG, "true");
+    List<SemanticCallFacts.Fact> facts =
+        facts(context, "demo.Consumer", "dependency_injection");
+    assertEquals(2, facts.size(),
+        "both producers stay in the match set — the shadow competitor "
+            + "is retained through its contract: " + facts);
+    assertTrue(facts.stream().anyMatch(
+            fact -> fact.callee().contains("shadowBean")),
+        "the shadow producer is visible: " + facts);
+    assertTrue(facts.stream().noneMatch(
+            fact -> fact.certainty() == SemanticCallFacts.Certainty.DEFINITE),
+        "a generic comparison on a javac-disproven candidate raw is "
+            + "UNKNOWN — never an unopposed DEFINITE for the clean "
+            + "producer: " + facts);
+  }
+
+  // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
 
