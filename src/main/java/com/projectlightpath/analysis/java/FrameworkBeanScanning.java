@@ -82,7 +82,9 @@ final class FrameworkBeanScanning {
           null,
           JavacAbstentionEvidence.NONE,
           JavacAbstentionEvidence.NONE,
-          outcome.abstention()));
+          outcome.abstention(),
+          JavacAbstentionEvidence.NONE,
+          JavacAbstentionEvidence.NONE));
     }
 
     /** Qualifier families plus the decline evidence (issue #197 slice 1). */
@@ -227,7 +229,9 @@ final class FrameworkBeanScanning {
           method.parameters(),
           producerTypeAbstention,
           mirrorAbstention,
-          qualifierOutcome.abstention());
+          qualifierOutcome.abstention(),
+          JavacAbstentionEvidence.NONE,
+          JavacAbstentionEvidence.NONE);
     }
 
     /** One producer-method site and its class- and method-level mirrors. */
