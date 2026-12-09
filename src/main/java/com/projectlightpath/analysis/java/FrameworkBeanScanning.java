@@ -66,6 +66,13 @@ final class FrameworkBeanScanning {
       // rides the candidate (member identity is the type, the
       // mirror_type_absent precedent).
       QualifierOutcome outcome = qualifierOutcome(framework, file, block, mirrors);
+      // Issue #202 slice 2: the values declines are authoritative too
+      // — fail closed per kind, evidence under the values_* family
+      // (member identity is the type, the qualifierOutcome precedent).
+      BlockValues profiles = beanValues(
+          scanner, framework, file, block, mirrors, "profile");
+      BlockValues conditions = beanValues(
+          scanner, framework, file, block, mirrors, "condition");
       result.add(new BeanCandidate(
           file,
           scanner.contracts(file),
@@ -73,8 +80,8 @@ final class FrameworkBeanScanning {
           file.typeName(),
           file.typeName(),
           outcome.qualifiers(),
-          beanValues(scanner, javac, framework, file, block, mirrors, "profile"),
-          beanValues(scanner, javac, framework, file, block, mirrors, "condition"),
+          profiles.values(),
+          conditions.values(),
           scanner.hasAnnotation(block, "Alternative"),
           primary(scanner, framework, file, block),
           null,
@@ -82,7 +89,17 @@ final class FrameworkBeanScanning {
           null,
           JavacAbstentionEvidence.NONE,
           JavacAbstentionEvidence.NONE,
-          outcome.abstention()));
+          outcome.abstention(),
+          valuesAbstention(profiles, "profile_mirror_unattributed", file.typeName()),
+          valuesAbstention(conditions, "condition_mirror_unattributed", file.typeName())));
+    }
+
+    /** The fail-closed abstention for one conflicted values block. */
+    private static JavacAbstentionEvidence valuesAbstention(
+        BlockValues values, String code, String member) {
+      return values.unattributed()
+          ? new JavacAbstentionEvidence(code, member, List.of())
+          : JavacAbstentionEvidence.NONE;
     }
 
     /** Qualifier families plus the decline evidence (issue #197 slice 1). */
@@ -106,30 +123,53 @@ final class FrameworkBeanScanning {
           "qualifier_mirror_unattributed", file.typeName(), List.of()));
     }
 
+    /**
+     * One annotation-block values answer plus the issue #202 conflict
+     * flag: on {@code unattributed} the block's answer is fail-closed
+     * empty (no textual re-guess); otherwise the seam answer or — on a
+     * non-conflict decline — the textual re-guess (the flag-off path).
+     */
+    private record BlockValues(List<String> values, boolean unattributed) {}
+
     /** Extracts one bean annotation-value family, index first. */
-    private static List<String> beanValues(
+    private static BlockValues beanValues(
         SourceMetadataScanner scanner,
-        JavacFrameworkAnnotations javac,
         AnalysisContext.Framework framework,
         SourceFile file,
         String block,
         Optional<List<JavacSourceSymbolIndex.AnnotationInfo>> mirrors,
         String kind) {
       boolean quarkus = framework == AnalysisContext.Framework.QUARKUS;
-      return switch (kind) {
-        // The "qualifier" family is not extracted here: it fails closed
-        // through qualifierOutcome (issue #197 slice 1).
-        case "profile" -> JavacFrameworkAnnotationValues.values(mirrors.orElse(List.of()), file, block,
-                "Profile", null, !quarkus)
-            .orElseGet(() -> quarkus
-                ? scanner.profileValues(block)
-                : scanner.profileValues(file, block));
-        default -> JavacFrameworkAnnotationValues.conditionAnnotations(mirrors.orElse(List.of()), file, block,
-                CONDITION_ANNOTATION_NAMES, !quarkus)
-            .orElseGet(() -> quarkus
-                ? scanner.conditionAnnotations(block)
-                : scanner.conditionAnnotations(file, block));
-      };
+      JavacFrameworkAnnotationValues.ValuesOutcome outcome =
+          kind.equals("profile")
+              ? JavacFrameworkAnnotationValues.valuesOutcome(
+                  mirrors.orElse(List.of()), file, block, "Profile", null, !quarkus)
+              : JavacFrameworkAnnotationValues.conditionAnnotationsOutcome(
+                  mirrors.orElse(List.of()), file, block,
+                  CONDITION_ANNOTATION_NAMES, !quarkus);
+      if (outcome.mirrorUnattributed()) {
+        return new BlockValues(List.of(), true);
+      }
+      return new BlockValues(outcome.value()
+          .orElseGet(() -> textualValues(scanner, framework, file, block, kind)),
+          false);
+    }
+
+    /** The textual re-guess for one non-conflict decline (flag-off path). */
+    private static List<String> textualValues(
+        SourceMetadataScanner scanner,
+        AnalysisContext.Framework framework,
+        SourceFile file,
+        String block,
+        String kind) {
+      boolean quarkus = framework == AnalysisContext.Framework.QUARKUS;
+      return kind.equals("profile")
+          ? quarkus
+              ? scanner.profileValues(block)
+              : scanner.profileValues(file, block)
+          : quarkus
+              ? scanner.conditionAnnotations(block)
+              : scanner.conditionAnnotations(file, block);
     }
 
     private static boolean primary(
@@ -210,6 +250,15 @@ final class FrameworkBeanScanning {
               .orElse(Optional.empty()));
       QualifierOutcome qualifierOutcome =
           producerQualifiers(scanner, javac, framework, site);
+      // Issue #202 slice 2: producer values fail closed per BLOCK — a
+      // class-block conflict keeps the TYPE identity, a method-block
+      // conflict is re-identified on the producer method with its
+      // KNOWN arity (the producerQualifiers spelling); a clean sibling
+      // block's mirror values survive the merge under the cap.
+      ProducerValues profiles = producerValues(
+          scanner, framework, site, "profile", "profile_mirror_unattributed");
+      ProducerValues conditions = producerValues(
+          scanner, framework, site, "condition", "condition_mirror_unattributed");
       return new BeanCandidate(
           file,
           Set.of(),
@@ -217,8 +266,8 @@ final class FrameworkBeanScanning {
           candidateId,
           producerType,
           qualifierOutcome.qualifiers(),
-          mergeAnnotationValues(scanner, javac, framework, site, "profile"),
-          mergeAnnotationValues(scanner, javac, framework, site, "condition"),
+          profiles.values(),
+          conditions.values(),
           scanner.hasAnnotation(block, "Alternative")
               || scanner.hasAnnotation(method.annotationBlock(), "Alternative"),
           producerPrimary(scanner, framework, file, block, method),
@@ -227,7 +276,9 @@ final class FrameworkBeanScanning {
           method.parameters(),
           producerTypeAbstention,
           mirrorAbstention,
-          qualifierOutcome.abstention());
+          qualifierOutcome.abstention(),
+          profiles.abstention(),
+          conditions.abstention());
     }
 
     /** One producer-method site and its class- and method-level mirrors. */
@@ -273,17 +324,47 @@ final class FrameworkBeanScanning {
           abstention);
     }
 
-    private static List<String> mergeAnnotationValues(
+    /** One producer-kind values outcome: merged values plus evidence. */
+    private record ProducerValues(
+        List<String> values, JavacAbstentionEvidence abstention) {}
+
+    /**
+     * The per-block producer values merge (issue #202 slice 2): the
+     * fail-close is per BLOCK, the merge unions the surviving
+     * contributions, and the first-present evidence keeps the
+     * producerQualifiers spelling (class conflict keeps the TYPE
+     * identity, method conflict is re-identified on the method).
+     */
+    private static ProducerValues producerValues(
         SourceMetadataScanner scanner,
-        JavacFrameworkAnnotations javac,
         AnalysisContext.Framework framework,
         ProducerSite site,
-        String kind) {
-      return scanner.mergeValues(
-          beanValues(scanner, javac, framework, site.file(), site.classBlock(),
-              site.classMirrors(), kind),
-          beanValues(scanner, javac, framework, site.file(),
-              site.method().annotationBlock(), site.methodMirrors(), kind));
+        String kind,
+        String code) {
+      BlockValues classValues = beanValues(
+          scanner, framework, site.file(), site.classBlock(),
+          site.classMirrors(), kind);
+      BlockValues methodValues = beanValues(
+          scanner, framework, site.file(), site.method().annotationBlock(),
+          site.methodMirrors(), kind);
+      JavacAbstentionEvidence abstention;
+      if (classValues.unattributed()) {
+        abstention = new JavacAbstentionEvidence(
+            code, site.file().typeName(), List.of());
+      } else if (methodValues.unattributed()) {
+        abstention = new JavacAbstentionEvidence(
+            code,
+            JavacAbstentionEvidence.memberIdentity(
+                site.file().typeName(), site.method().name(),
+                JavacFrameworkAnnotations.parameterArity(
+                    site.method().parameters())),
+            List.of());
+      } else {
+        abstention = JavacAbstentionEvidence.NONE;
+      }
+      return new ProducerValues(
+          scanner.mergeValues(classValues.values(), methodValues.values()),
+          abstention);
     }
 
     private static boolean producerPrimary(

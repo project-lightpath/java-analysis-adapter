@@ -11,15 +11,47 @@ import java.util.regex.Pattern;
  * Framework annotation-value interpretation over index mirrors: route
  * paths, http methods, media values, headers, params, profiles, and
  * condition evidence, rendered from the #21 index and fed into the
- * UNCHANGED textual leaf shape functions. Every method declines (empty)
- * when the mirrors cannot stand in for the textual occurrences, so the
- * caller keeps the textual answer — the safe direction.
+ * UNCHANGED textual leaf shape functions.
+ *
+ * <p>Declines come in two grades (issue #202 slice 2): a NON-CONFLICT
+ * decline (no unique mirror — the flag-off path and index misses; a
+ * value-less mirror over unresolved types; an unusable render) keeps
+ * the caller's textual answer — the safe direction. A CONFLICT
+ * ({@code mirrorUnattributed}: a unique, value-bearing mirror that the
+ * textual occurrence set cannot denote) is AUTHORITATIVE — the
+ * consumer fails closed with {@code profile_mirror_unattributed} /
+ * {@code condition_mirror_unattributed} evidence and no textual
+ * re-guess.
  */
 final class JavacFrameworkAnnotationValues {
   private static final Pattern REQUEST_METHOD = Pattern.compile(
       "RequestMethod\\.(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)");
 
   private JavacFrameworkAnnotationValues() {}
+
+  /**
+   * One values answer plus the issue #202 authority flag: when
+   * {@code mirrorUnattributed} is true, the seam held a unique mirror
+   * that the textual occurrence set could not denote (the CONFLICT —
+   * value-bearing when the textual side carried arguments; a blank or
+   * absent textual side conflicts on mirror presence alone), the value
+   * is fail-closed empty, and the consumer must NOT re-guess
+   * textually. A false flag with an empty value is a non-conflict
+   * decline (no mirror, value-less mirror over non-blank arguments,
+   * unusable render) — the textual re-guess keeps firing exactly as
+   * before, which is also the flag-off execution path.
+   */
+  record ValuesOutcome(Optional<List<String>> value, boolean mirrorUnattributed) {
+    /** The non-conflict decline: no value, no authority claim. */
+    static final ValuesOutcome DECLINED =
+        new ValuesOutcome(Optional.empty(), false);
+  }
+
+  /** One arguments answer plus the issue #202 conflict flag. */
+  private record ArgumentsOutcome(Optional<String> value, boolean mirrorUnattributed) {
+    static final ArgumentsOutcome DECLINED =
+        new ArgumentsOutcome(Optional.empty(), false);
+  }
 
   /** Attribute values of one gate-accepted annotation, from the index. */
   static Optional<List<String>> values(
@@ -29,8 +61,28 @@ final class JavacFrameworkAnnotationValues {
       String annotation,
       String attribute,
       boolean canonical) {
-    return arguments(mirrors, file, block, annotation, canonical)
-        .map(args -> SourceMetadataScanner.values(List.of(args), attribute));
+    return valuesOutcome(mirrors, file, block, annotation, attribute, canonical)
+        .value();
+  }
+
+  /**
+   * Attribute values of one gate-accepted annotation, from the index,
+   * with the issue #202 conflict flag (the fail-closed values seam).
+   */
+  static ValuesOutcome valuesOutcome(
+      List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
+      SourceMetadataScannerState.SourceFile file,
+      String block,
+      String annotation,
+      String attribute,
+      boolean canonical) {
+    ArgumentsOutcome args = arguments(mirrors, file, block, annotation, canonical);
+    if (args.mirrorUnattributed()) {
+      return new ValuesOutcome(Optional.empty(), true);
+    }
+    return new ValuesOutcome(
+        args.value().map(arg -> SourceMetadataScanner.values(List.of(arg), attribute)),
+        false);
   }
 
   /** Spring mapping paths (value/path attributes) from the index. */
@@ -39,7 +91,7 @@ final class JavacFrameworkAnnotationValues {
       SourceMetadataScannerState.SourceFile file,
       String block,
       String annotation) {
-    return arguments(mirrors, file, block, annotation, true).map(args -> {
+    return arguments(mirrors, file, block, annotation, true).value().map(args -> {
       LinkedHashSet<String> result = new LinkedHashSet<>();
       for (String attribute : List.of("value", "path")) {
         String selected = SourceMetadataScanner.attributeValue(args, attribute);
@@ -69,7 +121,7 @@ final class JavacFrameworkAnnotationValues {
       List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
       SourceMetadataScannerState.SourceFile file,
       String block) {
-    return arguments(mirrors, file, block, "RequestMapping", true).map(args -> {
+    return arguments(mirrors, file, block, "RequestMapping", true).value().map(args -> {
       List<String> result = new ArrayList<>();
       String selected = SourceMetadataScanner.attributeValue(args, "method");
       if (selected == null) {
@@ -123,52 +175,107 @@ final class JavacFrameworkAnnotationValues {
       SourceMetadataScannerState.SourceFile file,
       String block,
       String annotation) {
-    return arguments(mirrors, file, block, annotation, true)
+    return arguments(mirrors, file, block, annotation, true).value()
         .map(args -> SourceMetadataScanner.attributeValue(args, "value") != null
             || SourceMetadataScanner.attributeValue(args, "path") != null);
   }
 
-  /** Condition-annotation evidence, rendered from the index mirrors. */
-  static Optional<List<String>> conditionAnnotations(
+  /**
+   * Condition-annotation evidence, rendered from the index mirrors,
+   * with the issue #202 conflict flag (the fail-closed values seam).
+   *
+   * <p>The presence gate consults the mirror (issue #202 §3.3): a name
+   * that is textually absent but has a unique covering mirror is an
+   * authority conflict (an escape-spelled or otherwise
+   * capture-invisible spelling — javac knows the condition exists),
+   * so the whole set fails closed rather than silently skipping it.
+   */
+  static ValuesOutcome conditionAnnotationsOutcome(
       List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
       SourceMetadataScannerState.SourceFile file,
       String block,
       List<String> names,
       boolean canonical) {
     List<String> result = new ArrayList<>();
+    // CodeRabbit CR-1 (PR #208): an ordinary decline on ONE name must
+    // not mask a CONFLICT on a LATER name — the conflict is
+    // authoritative for the whole set. Ordinary declines are therefore
+    // sticky flags, and the ordinary decline is returned only after
+    // every name has been checked and none conflicted (the D4-only and
+    // flag-off fallbacks are preserved: a set with ordinary declines
+    // and no conflict still declines to the textual re-guess).
+    boolean declined = false;
     for (String name : names) {
-      boolean present = canonical
-          ? SourceMetadataScanner.canonicalSpringAnnotation(file, block, name)
-          : SourceMetadataScanner.hasAnnotation(block, name);
-      if (!present) {
+      ConditionName outcome = conditionName(mirrors, file, block, name, canonical);
+      if (outcome.conflict()) {
+        return new ValuesOutcome(Optional.empty(), true);
+      }
+      if (outcome.declined()) {
+        declined = true;
         continue;
       }
-      Optional<JavacSourceSymbolIndex.AnnotationInfo> mirror =
-          uniqueMirror(mirrors, name, canonical);
-      if (mirror.isEmpty()) {
-        return Optional.empty();
+      if (outcome.evidence() != null) {
+        result.add(outcome.evidence());
       }
-      List<String> textual = canonical
-          ? SourceMetadataScanner.annotationArguments(file, block, name)
-          : SourceMetadataScanner.annotationArguments(block, name);
-      // Occurrence-count parity, as in arguments(): the textual consumers
-      // union over every occurrence; the index answers from one mirror.
-      if (textual.size() != 1 || !mirrorCovers(mirror.orElseThrow(), textual)) {
-        return Optional.empty();
-      }
-      String args = JavacFrameworkAnnotations.renderedArguments(mirror.orElseThrow());
-      if (!JavacFrameworkAnnotations.renderIsUsable(args)) {
-        return Optional.empty();
-      }
-      result.add(args.isEmpty()
-          ? "@" + mirror.orElseThrow().canonicalName()
-          : "@" + mirror.orElseThrow().canonicalName() + "(" + args + ")");
     }
-    return Optional.of(List.copyOf(new LinkedHashSet<>(result)));
+    if (declined) {
+      return ValuesOutcome.DECLINED;
+    }
+    return new ValuesOutcome(Optional.of(List.copyOf(new LinkedHashSet<>(result))), false);
+  }
+
+  /** One condition name's outcome: skip, decline, conflict, or evidence. */
+  private record ConditionName(
+      boolean conflict, boolean declined, String evidence) {}
+
+  /** Resolves one condition name against its mirror and occurrences. */
+  private static ConditionName conditionName(
+      List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
+      SourceMetadataScannerState.SourceFile file,
+      String block,
+      String name,
+      boolean canonical) {
+    boolean present = canonical
+        ? SourceMetadataScanner.canonicalSpringAnnotation(file, block, name)
+        : SourceMetadataScanner.hasAnnotation(block, name);
+    Optional<JavacSourceSymbolIndex.AnnotationInfo> mirror =
+        uniqueMirror(mirrors, name, canonical);
+    if (!present) {
+      // Issue #202 §3.3: a textually-absent name with a unique
+      // covering mirror is an authority conflict (an escape-spelled or
+      // otherwise capture-invisible spelling — javac knows the
+      // condition exists), not a silent skip.
+      return mirror.isPresent() && mirrorCovers(mirror.orElseThrow(), List.of())
+          ? new ConditionName(true, false, null)
+          : new ConditionName(false, false, null);
+    }
+    if (mirror.isEmpty()) {
+      return new ConditionName(false, true, null);
+    }
+    List<String> textual = canonical
+        ? SourceMetadataScanner.annotationArguments(file, block, name)
+        : SourceMetadataScanner.annotationArguments(block, name);
+    // Occurrence-count parity, as in arguments(): the textual consumers
+    // union over every occurrence; the index answers from one mirror.
+    if (textual.size() != 1) {
+      return mirrorCovers(mirror.orElseThrow(), textual)
+          ? new ConditionName(true, false, null)
+          : new ConditionName(false, true, null);
+    }
+    if (!mirrorCovers(mirror.orElseThrow(), textual)) {
+      return new ConditionName(false, true, null);
+    }
+    String args = JavacFrameworkAnnotations.renderedArguments(mirror.orElseThrow());
+    if (!JavacFrameworkAnnotations.renderIsUsable(args)) {
+      return new ConditionName(false, true, null);
+    }
+    return new ConditionName(false, false, args.isEmpty()
+        ? "@" + mirror.orElseThrow().canonicalName()
+        : "@" + mirror.orElseThrow().canonicalName() + "(" + args + ")");
   }
 
   /** Returns the unique gate-matching mirror's arguments, or declines. */
-  private static Optional<String> arguments(
+  private static ArgumentsOutcome arguments(
       List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
       SourceMetadataScannerState.SourceFile file,
       String block,
@@ -182,12 +289,29 @@ final class JavacFrameworkAnnotationValues {
     // counts), while the index path answers from the one declaration
     // mirror — any count other than exactly one declines.
     if (textual.size() != 1) {
-      return Optional.empty();
+      // Issue #202 slice 2: the count-parity failure with a unique,
+      // covering mirror present is an AUTHORITY CONFLICT — an
+      // ASCII-named index mirror the textual occurrence set cannot
+      // denote (a JLS 3.3 unicode-escape spelling, a nested
+      // same-simple-name occurrence, or an @-name whitespace
+      // spelling). The decline is authoritative: the consumer fails
+      // closed instead of re-guessing from the very capture the
+      // mirror set could not correlate. Without a covering mirror
+      // (flag off, index miss, value-less mirror) this stays a
+      // NON-CONFLICT decline and the textual re-guess keeps firing.
+      Optional<JavacSourceSymbolIndex.AnnotationInfo> mirror =
+          uniqueMirror(mirrors, annotation, canonical);
+      if (mirror.isPresent() && mirrorCovers(mirror.orElseThrow(), textual)) {
+        return new ArgumentsOutcome(Optional.empty(), true);
+      }
+      return ArgumentsOutcome.DECLINED;
     }
-    return uniqueMirror(mirrors, annotation, canonical)
-        .filter(mirror -> mirrorCovers(mirror, textual))
-        .map(JavacFrameworkAnnotations::renderedArguments)
-        .filter(JavacFrameworkAnnotations::renderIsUsable);
+    return new ArgumentsOutcome(
+        uniqueMirror(mirrors, annotation, canonical)
+            .filter(mirror -> mirrorCovers(mirror, textual))
+            .map(JavacFrameworkAnnotations::renderedArguments)
+            .filter(JavacFrameworkAnnotations::renderIsUsable),
+        false);
   }
 
   /** Returns the unique mirror for one gate-accepted annotation name. */

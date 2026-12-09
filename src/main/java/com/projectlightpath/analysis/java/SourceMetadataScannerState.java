@@ -461,7 +461,9 @@ static final List<String> SUPPORTED_HTTP_METHODS =
       String producerParameters,
       JavacAbstentionEvidence producerTypeAbstention,
       JavacAbstentionEvidence mirrorAbstention,
-      JavacAbstentionEvidence qualifierAbstention) {
+      JavacAbstentionEvidence qualifierAbstention,
+      JavacAbstentionEvidence profileAbstention,
+      JavacAbstentionEvidence conditionAbstention) {
     BeanCandidate(SourceFile file, Set<String> contracts, String kind) {
       this(
           file,
@@ -479,6 +481,8 @@ static final List<String> SUPPORTED_HTTP_METHODS =
           null,
           JavacAbstentionEvidence.NONE,
           JavacAbstentionEvidence.NONE,
+          JavacAbstentionEvidence.NONE,
+          JavacAbstentionEvidence.NONE,
           JavacAbstentionEvidence.NONE);
     }
 
@@ -493,6 +497,10 @@ static final List<String> SUPPORTED_HTTP_METHODS =
           mirrorAbstention == null ? JavacAbstentionEvidence.NONE : mirrorAbstention;
       qualifierAbstention =
           qualifierAbstention == null ? JavacAbstentionEvidence.NONE : qualifierAbstention;
+      profileAbstention =
+          profileAbstention == null ? JavacAbstentionEvidence.NONE : profileAbstention;
+      conditionAbstention =
+          conditionAbstention == null ? JavacAbstentionEvidence.NONE : conditionAbstention;
     }
 
     boolean producer() {
