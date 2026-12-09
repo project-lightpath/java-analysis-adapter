@@ -430,10 +430,19 @@ class JavacValuesMirrorAnswerTest {
             """);
     AnalysisContext context = context(
         "route-unrenderable", AnalysisContext.Framework.QUARKUS, files);
+    System.setProperty(FLAG, "false"); // opt-out golden (#66)
+    List<String> off = pathsOf(new SourceMetadataScanner(context),
+        AnalysisContext.Framework.QUARKUS);
+    assertEquals(2, off.size(), off.toString());
     System.setProperty(FLAG, "true");
-    List<SemanticCallFacts.Fact> on = routes(context);
-    assertFalse(on.isEmpty(), "the textual residual keeps the routes");
-    for (SemanticCallFacts.Fact fact : on) {
+    // Implementation review round 1, finding 1: the textual residual
+    // is pinned, not just "routes exist" — the surviving variants are
+    // exactly the flag-off textual union.
+    List<String> on = pathsOf(new SourceMetadataScanner(context),
+        AnalysisContext.Framework.QUARKUS);
+    assertEquals(off, on,
+        "the unprovable conflict keeps the textual union variants: " + on);
+    for (SemanticCallFacts.Fact fact : routes(context)) {
       assertEquals("route_values_mirror_unattributed",
           attribute(fact, "javacRouteAbstention"),
           "the unprovable route conflict marks the textual residual: "

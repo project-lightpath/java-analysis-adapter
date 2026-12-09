@@ -34,11 +34,11 @@ import java.util.Map;
  * caps its certainty ladder at UNRESOLVED — the textual occurrence set
  * was disproven by the mirror set, so a textual guess would be a
  * wrong-answer risk, not a safe fallback. The {@code route_*} family
-   * ({@code route_values_mirror_unattributed}, issue #209 slice 3) is
-   * visibility-only like the pre-existing families: it marks a route
-   * fact whose textual values survived an UNPROVABLE conflict and
-   * never changes the fact.
-   */
+  * ({@code route_values_mirror_unattributed}, issue #209 slice 3) is
+  * visibility-only like the pre-existing families: it marks a route
+  * fact whose textual values survived an UNPROVABLE conflict and
+  * never changes the fact.
+  */
 record JavacAbstentionEvidence(
     String code,
     String member,
