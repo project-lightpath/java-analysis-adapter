@@ -246,16 +246,32 @@ binding row that matches owner+member+parameterIndex but whose
   channel. Runtime-observed rows denote the TRUE (javac) injection;
   their loose type spellings must not silently erase a deselection.
 
-GREEN: at a sole-authority site, an owner/member/index-matching row that
-fails ONLY the type filter marks the parameter
-`javacBindingRowTypeAmbiguous` — the row is still dropped from
-`bindingRows` (no row-semantics change, no overload cross-talk), but
-`certainty(...)` caps at UNRESOLVED (with the §3.4 evidence channel and
-a dedicated limitation arm: "a binding row for this injection has an
-unresolved type spelling; its selection state is unknown"). The fact
-HEAD suppressed is emitted UNRESOLVED-and-explained instead — the
-AGENTS visibility principle over silent suppression. RED cell 10 pins
-the deselecting shape.
+GREEN: at a sole-authority site, a binding row that is **newly dropped**
+by the flip — it passes the owner/member/parameterIndex (null-tolerant)
+/qualifier/candidate-link filters AND passed the PRE-FLIP textual
+`injectionTypesMatch`, but fails the shape-first type filter — marks the
+parameter `javacBindingRowTypeAmbiguous` (plan review round 4, finding 1:
+the predicate must require the row to have been in HEAD's `bindingRows`;
+a row that failed the type filter at HEAD too changed nothing and must
+not cap). The row is still dropped from `bindingRows` (no row-semantics
+change, no overload cross-talk), but `certainty(...)` caps at UNRESOLVED
+— in the UNRESOLVED cap block, before the `activeTypeMatchDeclined`
+POSSIBLE arm (plan review round 4, finding 2) — with the §3.4 evidence
+channel and a dedicated limitation arm in `limitation()`, placed before
+the generic UNRESOLVED string (the slice-2 valuesDeclined
+specific-before-generic precedent; the §3.4 NO-MATCH arm lives in the
+inline no-match string where `activeTypeMatchDeclined` has its arm —
+plan review round 4, finding 3): "a binding row for this injection has
+an unresolved type spelling; its selection state is unknown". Where HEAD
+emitted a no-match fact (the all-deselected early return), the flip
+emits it UNRESOLVED-and-explained instead — the AGENTS visibility
+principle over silent suppression. Second manifestation (stated, plan
+review round 4, finding 1): a site where a selecting row coexists with a
+newly-dropped deselecting row was DEFINITE at HEAD and becomes
+UNRESOLVED — principled (the runtime-observed deselection is evidence
+against the match) and deflation-safe. RED cell 10 pins the deselecting
+shape; §3.4a's own blast radius is measured by the S2d run (§9) before
+GREEN, since S2c predates it.
 
 ### 3.5 Flag semantics
 
@@ -502,6 +518,14 @@ regression gate; changed-production lines target ≥90% (owner direction).
   UNRESOLVED (wrong DEFINITE retired), P2 flag-on
   `callee=demo.Config#trueBean` (true bean recovered), P1/P2 flag-off
   byte-identical, P4 unchanged.
+- **S2d (plan review round 4, finding 1 — §3.4a with the tightened
+  newly-dropped predicate, measured 2026-12-09):** the FULL design
+  (S2c + §3.4a's detection — owner/member/index/qualifier/candidate
+  -link-passing rows that passed the pre-flip textual type filter and
+  fail the shape-first one, at sole-authority sites — and its UNRESOLVED
+  cap): 1207 + 1 + 203 executions, **exactly the 2 §4 pin failures**.
+  The complete §3.1-§3.4a design is measured corpus-neutral; the RED
+  cells and the 2 pin edits are the entire expected behavior delta.
 
 **S3 — JLS confirmation (javac scratch compile).**
 `class Consumer extends Outer` with `import other.Inner` and a
