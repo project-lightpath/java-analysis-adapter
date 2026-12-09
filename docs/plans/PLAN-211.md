@@ -15,14 +15,27 @@ this plan were produced on post-slice-2 main @ 512a3c91.
 
 ## 1. Scoping decision
 
-**This PR makes javac the primary authority on the two remaining
-declaration/member/signature surfaces where a textual answer decides a
-FACT today — the classic-main shape gate and the advisory lane's type
-answers — and converts every other textual member-shape residual in the
-#197 inventory into a measured, documented residual with its defect
-class and fail-closed alternative.** It also runs the post-slice-3/4
-deletion audit: textual arms stranded dead by slices 3-4 are deleted
-behavior-identically.
+**This PR makes javac the primary authority on the classic-main shape
+gate and the advisory lane's type answers, converts every other
+textual member-shape residual in the #197 inventory into a measured,
+documented residual with its defect class and fail-closed
+alternative, and recovers advisory answers the textual walk silently
+misses.** It also runs the post-slice-3/4 deletion audit: textual
+arms stranded dead by slices 3-4 are deleted behavior-identically.
+
+Scope re-derivation (review round 2, finding 1 — probe-measured): on
+the in-file-set corpus the classic ladder and the javac index AGREE
+everywhere both speak (S2's zero-failure suite; the round-2 probe
+falsified the multi-level-shadow wrong-emission premise — the
+ladder's inherited-type walk is a transitive BFS with no depth
+escape, §9-S4). The classic-gate flip is therefore javac-primary and
+PROTECTIVE (it makes the index the authority and closes the
+unmeasured out-of-file-set superclass escape, §7 cell 2), not a
+wrong-fact retire on the current corpus; the fact-deciding surface
+this slice REPAIRS is the advisory lane (silent textual-key misses
+become javac-answered, §3.3). The wrong-answer inventory lives in
+the documented residuals (§5), each with its defect class and
+fail-closed alternative — which is what the issue's AC-1 demands.
 
 Tree-reality correction (measured, exploration verified at 512a3c91):
 the issue text names TextLayer01/02/03 as the extraction core, but in
@@ -88,10 +101,19 @@ normalization).
 
 The #186 String-shadow ladder (`resolvesToJavaLangString` and its
 helpers) is NOT deleted: it remains the authority for every
-decline/flag-off path. What changes is that on correlated candidates
-the ladder's documented residuals (multi-level inherited member types,
-FLPATH-5124) stop producing wrong classic-main emissions — javac's
-canonical parameter vector is the truth.
+decline/flag-off path. Measured boundary (review round 2, finding 1):
+the ladder's `inheritedMemberTypeCandidates` walk is a TRANSITIVE BFS
+with a visited set and no depth limit
+(`SourceMetadataScannerTextLayer21.java:156-190`), so in-file-set
+multi-level inherited shadows ALREADY decline (§9-S4 probes P1/P1b/
+Q1: zero classic facts today; Q2's unresolvable-superclass emission
+is javac-correct). What changes with the flip is that on correlated
+candidates the ladder's remaining escape axis — a superclass OUTSIDE
+the selected file set (dependency classpath) declaring a member
+`String` the textual walk cannot see — stops producing a wrong
+classic-main emission when the index resolves the true canonical
+parameter vector; that shape is cell 2's RED target, with an explicit
+degradation path if it is not constructible at business level.
 
 ### 3.2 `member_absent` candidate decline — owner-conditioned, protective (review round 1, findings 1-2)
 
@@ -139,11 +161,18 @@ takes the NAME answers from javac when the advisory index
   `SourceFile.typeName()` key but not javac). Sites join through the
   walk's `filesByIdentity` (real-path keyed).
 - **Nested chains:** when the index is healthy, the nested-spelling
-  verification uses the index's type nesting instead of
-  `JvmDeclarationChains.declaresDirectChain`; divergence sets the
+  verification uses the index's type nesting; divergence sets the
   EXISTING `nestedTypeUnverified` flag (fail-visible, never a
-  fabricated confirmation). Index unhealthy → the textual chain check,
-  unchanged.
+  fabricated confirmation). PER-ANSWER FALLBACK (review round 2,
+  finding 2): the index flips the flag only when it POSITIVELY
+  resolves the query's top-level type (canonical/binary hit) and the
+  nested spelling then misses — a top-level MISS keeps the textual
+  verdict, so partially-degraded indexes (the advisory index's
+  degradation codes — `advisory_group_failed`, `missing_classpath`,
+  `advisory_group_cap`, `duplicate_binary_name` — are degradations,
+  not failures, `AdvisoryJavacIndex.java:145-165`) degrade to today's
+  behavior, never to extra abstention. Index unhealthy/absent → the
+  textual chain check, unchanged.
 - **Index unhealthy/absent** → today's textual behavior byte-identical
   (the golden).
 - The advisory section stays investigation-only: the fact set and
@@ -300,21 +329,24 @@ flag-off golden per shape):
 1. `correlatedClassicMainShapeFollowsTheIndex` — control: plain
    classic main, flag-on fact byte-identical to today (gate flip is
    invisible on agreeing shapes); flag-off golden identical.
-2. `multiLevelInheritedStringShadowDeclinesUnderJavacAuthority` —
-   the FLPATH-5124 residual closed: THREE FILES, one top-level type
-   each (`demo/A.java` with `class A { class String {} }`,
-   `demo/B.java` with `class B extends A {}`, `demo/C.java` with
-   `class C extends B { public static void main(String[] args) {} }`
-   — one file per type, or the `multi_type_file` guard abstains and
-   the cell cannot go green through the designed mechanism, review
-   round 1 finding 4) — today the ladder misses the two-level
-   inherited `A.String` and emits a classic main for a main whose
-   parameter is NOT `java.lang.String[]`; post-flip the correlated
-   member's canonical vector (`demo.A$String[]`) declines it.
-   (Constructibility probe at RED: if the ladder's single-level
-   following happens to catch this shape, the cell degrades to the
-   next-depth chain that escapes it and the commit message records
-   the measured depth.)
+2. `classpathSuperclassStringShadowDeclinesUnderJavacAuthority` —
+   the ladder's remaining escape axis (review round 2, finding 1;
+   the in-file-set multi-level shape is FALSIFIED — the transitive
+   BFS already declines it, §9-S4): a superclass OUTSIDE the selected
+   file set (a dependency-classpath type declaring a member
+   `String`) shadows `String` in the main's declaring class — the
+   textual walk cannot see the supertype, resolves
+   `java.lang.String`, and emits a classic main; post-flip the
+   correlated member's canonical parameter vector (the classpath
+   supertype's `String`, e.g. `demo.Base$String[]`) declines it.
+   Fixture: `demo/C.java` in the file set extending a `demo.Base`
+   from a test classpath dependency. (Constructibility probe at RED:
+   if the fixture machinery cannot carry the dependency, or the index
+   does not resolve the supertype's member against the compile
+   classpath, the cell DEGRADES to a control cell pinning
+   ladder-index agreement on the transitive-walk shapes, §1's
+   re-scoped claim stands on the advisory repair, and the commit
+   message records the boundary — the flip remains protective.)
 3. `ownerMissKeepsTheTextualLadder` — §3.2's owner-conditioning: an
    escape-spelled package directive (`pack\u0061ge demo;`) defeats
    the textual `packageName` read, so the owner key misses the index
@@ -386,6 +418,22 @@ Conclusion: the flip is behavior-preserving on the entire corpus;
 the blast radius is exactly the new RED cells; the ladder and the
 index agree everywhere both speak (the ladder was javac-probed).
 
+**S4 (review round 2, finding 1 — probe-measured, scratch, outside
+the tree).** The in-file-set multi-level-shadow wrong-emission
+premise is FALSIFIED: `inheritedMemberTypeCandidates` is a transitive
+BFS (visited set, parents = first extends + all implements names,
+`SourceMetadataScannerTextLayer21.java:156-190`,
+`SourceMetadataScannerTextLayer10.java:20-39`) with no depth limit.
+Probes (release 17, current tree): P1 `A{class String} ← B ← C{main}`
+(the original cell-2 fixture): **0 classic facts today**; P1b
+three-level chain: **0**; Q1 nested-qualified superclass
+`C extends Holder.Base`: **0**; Q2 unresolvable superclass
+`C extends MissingBase`: 1 — javac-correct (String resolves to
+java.lang for javac too). The escape-pair cell 2 re-targets
+(out-of-file-set classpath supertype) remains unprobed: its
+constructibility and the index's classpath resolution are RED-time
+measurements with a recorded degradation path (§7 cell 2).
+
 **S3 (design derivation, CORRECTED by review round 1, finding 3).**
 The original harm-direction derivation ("a wrong textual rendering
 only misses, never matches wrongly") was FALSIFIED: descriptor
@@ -429,21 +477,26 @@ follow-up rounds per the #200/#208 precedent.
 
 ## 12. Confidence score
 
-**0.80** (re-scored after review round 1: the §3.2 flagship decline
-was redesignated owner-conditioned/protective — its wrong-emission
-claim was falsified and the retire weight now rests on §3.1's shape
-authority; the R1 harm-direction derivation was corrected rather than
-flipped). Raised by the spike measurements (S2's zero-failure full
-suite is a strong behavior-preservation proof; S1's 12-failure
-enumeration grounds the R1 disposition). Residual risks: (i) slices
-3-4 are unseen — the §11 protocol mitigates but the audit table may
-shift; (ii) the §7 cell-2 constructibility (ladder escape depth) is
+**0.78** (re-scored after review round 2: the classic-main
+wrong-emission retire premise was falsified by probe — the ladder's
+transitive BFS already declines in-file-set multi-level shadows — so
+the slice's fact-level deliverables are the advisory recovery, the
+javac-primary gate flips (protective, S2-measured zero-failure), and
+the residual documentation; the classpath-supertype retire cell
+carries an explicit degradation path). Raised by the spike and review
+probes (S2 zero-failure full suite; S4 falsification table; the
+round-1 F1-F4 corrections). Residual risks: (i) slices 3-4 are
+unseen — the §11 protocol mitigates but the audit table may shift;
+(ii) cell 2's classpath-dependency fixture constructibility is
 probed at RED, not pre-flighted; (iii) the §3.3 advisory recovery
-changes answers beyond decline sites (mirrors slice-3's
-mirror-answer pattern) — its blast radius is bounded to the
-advisory section but is measured only at RED; (iv) PMD GodClass on
+changes answers beyond decline sites — bounded to the advisory
+section, measured at RED; (iv) PMD GodClass on
 `FrameworkMainMethodScanning` after the gate insertion (the #94
-extraction precedent is the fallback); (v) the owner-conditioning
-check must reuse the launch arm's owner discipline without
-double-building evidence — the shared-helper extraction is PMD
-territory.
+extraction precedent is the fallback); (v) the owner may judge the
+protective-only classic flip + advisory repair + residual
+documentation too thin a fact-level delta for the endgame slice —
+the §1 re-derivation states the measured truth and the §3.5 deletion
+audit (post slices 3-4) is where the "mostly deletion" weight lands;
+if the owner wants more, the R1 follow-up (descriptor-match
+certainty cap) is the natural strengthening candidate, deliberately
+not smuggled into this slice.
