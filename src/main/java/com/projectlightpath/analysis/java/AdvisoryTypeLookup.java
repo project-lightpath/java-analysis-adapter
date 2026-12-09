@@ -85,8 +85,14 @@ public final class AdvisoryTypeLookup {
     // index MISS — flag off, failed build, a degraded group's gap,
     // plain absence — keeps the textual keyed lookup below
     // byte-identically (per-answer fallback, never extra abstention).
+    // A RELEASE-CLAMPED index also abstains (implementation-review
+    // round 1, finding 1 — the GREEN_211_02 principle): the clamped
+    // javac resolved the estate under an older Java's semantics, so
+    // its answers are not the estate's truth either.
     Optional<AdvisoryJavacIndex> javac = AdvisoryJavacIndex.of(context);
-    if (javac.isPresent() && !javac.orElseThrow().buildFailed()) {
+    if (javac.isPresent() && !javac.orElseThrow().buildFailed()
+        && javac.orElseThrow().diagnostics().stream()
+            .noneMatch(row -> "release_clamped".equals(row.code()))) {
       Optional<AdvisoryTypeAnswer> fromIndex =
           resolveFromIndex(javac.orElseThrow(), query);
       if (fromIndex.isPresent()) {
