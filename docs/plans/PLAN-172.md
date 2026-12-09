@@ -1,9 +1,9 @@
 # PLAN-172 — Restore inherited @Observes roots (abstract bean-annotated base + concrete subclass bean)
 
-Status: REVIEWED (adversarial plan-review rounds 1–2 dispositioned; r2 fixed
-the K20 middle-emits contradiction, the m4 partition, helper-access/PMD
-strategy, K33 static × inherited and K34 annotated-spelling cells, nested-
-import residual manifestation, base-side @Vetoed non-manifestation)
+Status: REVIEWED (adversarial plan-review rounds 1–3 dispositioned; r3 fixed
+the K30 underdetermination — split into K30a base-first EMITS via the
+incidental same-CU arm of the samePackage resolver / K30b subclass-first
+DECLINED — plus K16 whole-cell sanction, K26 and m4 wording)
 Issue: #172 (decline-side residual from #159 item 1, filed from PR #169 / CodeRabbit round 1)
 Branch: `issue-172-inherited-observes` from `origin/main` @ dcb79f4e
 
@@ -149,7 +149,11 @@ the union.
 - **K16 (rewritten, sanctioned edit)**: the K16 shape now EMITS — callee
   `demo.AbstractBase#onBaseEvent`, certainty POSSIBLE, rule
   `cdi-observer-method`, caller `CDI event dispatcher`, evidence kind
-  `observer_parameter_annotation`; and no subclass-attributed fact.
+  `observer_parameter_annotation`; and no subclass-attributed fact. The
+  sanction covers the WHOLE cell: the assertions, the method rename
+  (`k16InheritedObserverOnAbstractScopedBaseDeclined` → a name asserting
+  the emission), and the javadoc rewrite (the decline narrative is
+  inverted; the ArC receipt and attribution decision are cited).
 - **K17 (CRITICAL — mechanism-awareness)**: same base also carries an
   instance `@Scheduled` method; the `QUARKUS_SCHEDULER` scan emits NO
   scheduled_task fact for it (SchedulerProcessor throws; the restoration
@@ -179,8 +183,11 @@ the union.
   constraint (plan-review finding 6): the shadowing member type is a
   plain NON-qualifying class — NOT itself an annotated abstract base — so
   the pin guards the binding rule, not a real-root loss.
-- **K26**: subclass qualifies via `@ConsumeEvent` auto-add-scope (unscoped,
-  javax `@Observes` spelling on the base) ⇒ emits.
+- **K26**: subclass qualifies via `@ConsumeEvent` auto-add-scope — the
+  SUBCLASS is unscoped (no bean-defining annotation; the auto-add-scope
+  promotion is its bean evidence) while the BASE carries
+  `@ApplicationScoped`; the base's `@Observes` uses the javax spelling ⇒
+  emits.
 - **K27**: un-annotated base + annotated concrete subclass ⇒ declined
   (#84/#94 boundary pin).
 - **K28**: extends clause referencing a type outside the selected files ⇒
@@ -190,8 +197,17 @@ the union.
   annotated abstract base ⇒ declined (residual 3 pin; the two-arg
   resolver has no member-type arm).
 - **K30**: base and concrete annotated subclass in the SAME compilation
-  unit (second top-level type) ⇒ declined (residual pin — no same-CU arm
-  in `resolveReferenceType`).
+  unit — TWO cells, because `SourceFile.simpleTypeName` is the FIRST
+  top-level type in the file and the samePackage arm of
+  `resolveReferenceType` iterates the file itself:
+  - K30a, base declared FIRST (`AbstractBase.java` holds
+    `public abstract class AbstractBase` + `class ConcreteChild extends
+    AbstractBase`): the simple spelling resolves through the samePackage
+    arm to the base's typeName ⇒ EMITS — the JLS-correct outcome
+    (same-CU binding is the strongest form) and ArC-faithful.
+  - K30b, subclass declared FIRST: the file's `simpleTypeName` is the
+    child, so the base is invisible to every resolution arm ⇒ DECLINED
+    (false decline, safe direction — residual 3).
 - **K31**: same-package base wins over an on-demand-imported namesake in
   another package (JLS: on-demand is the weakest form) ⇒ emits for the
   same-package base only.
@@ -242,8 +258,9 @@ class header. `typeHeader` is structural source — the probes confirm.
   the scheduled scan too ⇒ red K17; (m2) drop the `cdiBeanDeclared(B)`
   requirement ⇒ red K27; (m3) drop the `memberTypeShadowsImport` guard ⇒
   red K25; (m4) drop condition 4 (the subclass linkage) entirely ⇒ red
-  K18, K19, K20's TOP assertion, K28, K29, K30, K32 (every abstract
-  annotated `@Observes` base with a resolvable name promotes; K27 stays
+  K18, K19, K20's TOP assertion, K28, K29, K30a and K30b, K32 (every
+  abstract annotated `@Observes` base promotes regardless of any subclass
+  or name resolution; K27 stays
   red-free — its un-annotated base is held by condition 2, which is m2's
   kill); (m5) resolve the extends clause without import precedence
   (same-package first) ⇒ red K24; (m6) evaluate condition 4b against the
@@ -271,11 +288,15 @@ class header. `typeHeader` is structural source — the probes confirm.
    dotted `demo.Outer.Base`, which never equals the `$`-joined typeName,
    and the samePackage arm compares file-level `simpleTypeName` only).
    K29 pins the qualified spelling; the import manifestation is the same
-   under-match-only dialect mismatch (no false-positive direction). Same-
-   compilation-unit second top-level superclass (K30): no same-CU arm ⇒
-   decline. AGENTS names the nested shape explicitly for the site-filter
-   seam; all are false declines (safe direction), follow-up candidates
-   under #84/#94.
+   under-match-only dialect mismatch (no false-positive direction).
+   Same-compilation-unit second top-level superclass (K30b): the
+   samePackage arm is an INCIDENTAL same-CU arm — it resolves a simple
+   spelling to a same-package file's FIRST top-level type only
+   (`simpleTypeName`), so a base declared after the subclass in the CU is
+   invisible ⇒ decline (K30a pins the base-first order EMITTING — the
+   JLS-correct same-CU binding). AGENTS names the nested shape explicitly
+   for the site-filter seam; all are false declines (safe direction),
+   follow-up candidates under #84/#94.
 4. Un-annotated base + annotated subclass (K27): #84/#94 family.
 5. Superinterfaces / interface default `@Observes` methods: declined by the
    kind gate — ArC-faithful (interfaces are never bean candidates; the
