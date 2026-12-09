@@ -6739,6 +6739,7 @@ final class FrameworkEntrypointFactsTest {
     write(root, "demo/MiddleBase.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
         @ApplicationScoped
         public abstract class MiddleBase extends TopBase {
           void onMiddleEvent(@Observes String event) { }

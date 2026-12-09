@@ -125,7 +125,7 @@ final class FrameworkEntrypointScanning {
           "io.quarkus.scheduler.Scheduled"));
 
   /** CDI observer parameter annotation with its canonical names. */
-  private static final Map<String, AnnotationMechanism> CDI_OBSERVES_ANNOTATIONS =
+  static final Map<String, AnnotationMechanism> CDI_OBSERVES_ANNOTATIONS =
       Map.of("Observes", AnnotationMechanism.of(
           "jakarta.enterprise.event.Observes", "javax.enterprise.event.Observes"));
 
@@ -153,8 +153,17 @@ final class FrameworkEntrypointScanning {
     // unconditionally, but Arc still rejects abstract/enum/local/inner
     // classes as bean candidates.
     Set<String> autoAddScopeTypes = consumeEventAutoAddScopeTypes(scanner);
+    // Issue #172: abstract bean-annotated bases whose @Observes methods
+    // ArC registers through a concrete subclass bean ride the SAME
+    // channel — but only into this @Observes scan. The @Scheduled scan
+    // below keeps declining that shape (a non-static @Scheduled on an
+    // abstract class fails the Quarkus build), so the union is formed
+    // HERE, never inside the shared gate predicates.
+    Set<String> observerBeanEvidence = new HashSet<>(autoAddScopeTypes);
+    observerBeanEvidence.addAll(
+        InheritedObserverScanning.inheritedObserverBases(scanner, autoAddScopeTypes));
     result.addAll(entrypointMethods(scanner, framework, CDI_OBSERVES_ANNOTATIONS,
-        true, "message_listener", Gate.BEAN, autoAddScopeTypes));
+        true, "message_listener", Gate.BEAN, observerBeanEvidence));
     result.addAll(entrypointMethods(scanner, framework, QUARKUS_CONSUME_EVENT_ANNOTATIONS,
         false, "message_listener", Gate.DECLARED_STATIC, Set.of()));
     return List.copyOf(result);
@@ -186,7 +195,7 @@ final class FrameworkEntrypointScanning {
       boolean parameterPosition,
       String kind,
       Gate gate,
-      Set<String> quarkusAutoAddScopeTypes) {
+      Set<String> quarkusBeanEvidenceTypes) {
     List<SourceMetadataScannerState.FrameworkEntrypointMethod> result = new ArrayList<>();
     Set<String> registeredBeanTypes = registeredBeanTypes(scanner, framework);
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
@@ -197,7 +206,7 @@ final class FrameworkEntrypointScanning {
         boolean staticMethod = SourceMetadataScanner.hasModifier(
             method.annotationBlock(), "static");
         if (!gateAllows(scanner, framework, gate, file, declaringType,
-            registeredBeanTypes, staticMethod, quarkusAutoAddScopeTypes)) {
+            registeredBeanTypes, staticMethod, quarkusBeanEvidenceTypes)) {
           continue;
         }
         String block = parameterPosition ? method.parameters() : method.annotationBlock();
@@ -284,10 +293,10 @@ final class FrameworkEntrypointScanning {
       String declaringType,
       Set<String> registeredBeanTypes,
       boolean staticMethod,
-      Set<String> quarkusAutoAddScopeTypes) {
+      Set<String> quarkusBeanEvidenceTypes) {
     if (gate == Gate.BEAN) {
       return isBeanDeclared(scanner, framework, file, declaringType,
-          registeredBeanTypes, quarkusAutoAddScopeTypes);
+          registeredBeanTypes, quarkusBeanEvidenceTypes);
     }
     if (gate == Gate.BEAN_OR_DECLARED_STATIC) {
       // Quarkus SchedulerProcessor collects STATIC @Scheduled methods from
@@ -299,7 +308,7 @@ final class FrameworkEntrypointScanning {
         return true;
       }
       return isBeanDeclared(scanner, framework, file, declaringType,
-              registeredBeanTypes, quarkusAutoAddScopeTypes)
+              registeredBeanTypes, quarkusBeanEvidenceTypes)
           || isArcBeanClassShape(scanner, file, declaringType);
     }
     return isArcBeanClassShape(scanner, file, declaringType);
@@ -398,7 +407,7 @@ final class FrameworkEntrypointScanning {
       SourceMetadataScannerState.SourceFile file,
       String declaringType,
       Set<String> registeredBeanTypes,
-      Set<String> quarkusAutoAddScopeTypes) {
+      Set<String> quarkusBeanEvidenceTypes) {
     // Bean evidence never applies to interfaces through stereotypes or CDI
     // scopes (round 4, finding 1). The @Bean-registration arm is EXEMPT
     // (round 5, finding 1): a @Bean method's resolved return type is
@@ -416,7 +425,7 @@ final class FrameworkEntrypointScanning {
     // deliberately NOT kind-gated beyond interfaces (abstract @Component
     // superclass methods can be real roots via concrete subclass beans;
     // recorded in RESOLUTION-159).
-    return quarkusAutoAddScopeTypes.contains(declaringType)
+    return quarkusBeanEvidenceTypes.contains(declaringType)
         || (isArcBeanKindDeclaredType(scanner, file, declaringType)
             && cdiBeanDeclared(scanner, file, declaringType));
   }
@@ -432,9 +441,10 @@ final class FrameworkEntrypointScanning {
    * shapes. Local-type and static-member-evidence filtering stay with the
    * callers ({@code cdiBeanDeclared} declines local classes; the
    * non-static member-class shape is a tracked #159 residual, deliberately
-   * unfixed here).
+   * unfixed here). Package-private for {@link InheritedObserverScanning}
+   * (#172 subclass-bean evidence; widened, behavior-identical).
    */
-  private static boolean isArcBeanKindDeclaredType(
+  static boolean isArcBeanKindDeclaredType(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String declaringType) {
@@ -475,8 +485,10 @@ final class FrameworkEntrypointScanning {
    * CDI bean gate for the declaring type. Local classes cannot be CDI
    * bean classes, so they decline (the springComponent local-type filter,
    * mirrored); anonymous types resolve to no declaration and decline.
+   * Package-private for {@link InheritedObserverScanning} (#172 base and
+   * subclass bean evidence; widened, behavior-identical).
    */
-  private static boolean cdiBeanDeclared(
+  static boolean cdiBeanDeclared(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String declaringType) {
