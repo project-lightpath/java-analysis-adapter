@@ -230,6 +230,69 @@ route/component gates).
 - The default lane (pre-25 runtime, release_clamped index) sees none
   of these: the index declines before owner resolution.
 
+## 8. CodeRabbit round 2 — the unresolved-thread fold (round 6)
+
+CodeRabbit's follow-up on the two replied threads (both still
+unresolved on `d4a7e5d5`):
+
+### 8.1 The per-request ordinal pass is still superlinear (TextLayer15)
+
+The REVIEW_191_05 fold replaced the per-type stream recount with one
+declaration-order pass — but the pass still runs once PER REQUESTED
+local type, and each earlier same-named candidate pays
+`enclosingType` (a full declaration scan) directly and again inside
+`isLocalType`. N same-named locals therefore cost O(N·D²) — the
+cubic shape CodeRabbit flagged survives (1000 locals ≈ 10⁹
+declaration comparisons).
+
+Fix — compute the table ONCE PER FILE, memoized in
+`SourceMetadataScannerFileExtracts` (the `typeContaining` precedent):
+
+- TextLayer15 gains `buildImplicitLocalOrdinals(SourceFile)`: one
+  pass over `typeDeclarations(file)` in declaration order; every
+  null-enclosing LOCAL type (implicit file, `isLocalType` true)
+  increments its per-name counter and records
+  `start → ordinal`. Complexity O(D²) ONCE per file (one
+  `enclosingType` scan per declaration), not per request.
+- `FileExtracts` memoizes the map (synchronized lazy build, like
+  `typeContaining`); `localTypeOrdinal`'s null-enclosing branch
+  becomes a lookup (missing key → 1).
+- The enclosing-aware branch (locals inside a textual type) is
+  unchanged.
+
+Scaling regression cell **j29o**: a compact file with 1000 methods,
+each containing a same-named local `L` with a classic main; the test
+carries `@Timeout(120)` and asserts all 1000 callees
+`Nested$1L#main` … `Nested$1000L#main` are present and distinct, with
+no flat `L#main`. Post-fix the scan is near-linear (seconds,
+comfortably inside the timeout); a regression back to the per-request
+pass is cubic (minutes) and fails the timeout. The timeout is the
+scaling check's oracle, not wall-clock precision.
+
+### 8.2 The residual conflates two lookups (RESOLUTION-191:150-157)
+
+The original residual bullet still implies the in-scope member
+`Nested$Helper` should win for `Class.forName("Helper")` — wrong for
+that surface: the literal is a BINARY name, and resolving the
+top-level `Helper` is correct (j29k's 25+ branch pins it). The bullet
+is consolidated with the later REVIEW_191_05 bullet (line 224) into
+ONE residual that separates:
+
+- BINARY-name lookup (reflection literals): correct as-is on a
+  real-25 index; unproven duplicate_target on the clamped lane.
+- SOURCE-name (simple-name) resolution — the lexical ladders
+  (`resolveContractType`/`AdvisoryTypeLookup`) and the index's
+  simple-name class lookup: site-scope-unaware on BOTH arms, the
+  pre-existing residual (a colliding simple name can resolve a
+  sibling over an in-scope member when the other arm declines).
+
+### 8.3 Gate receipts
+
+CodeRabbit asked for confirmation of `make adapter-test` and
+`make java-lint` on the final revision: both passed on `d4a7e5d5`
+(receipts in REVIEW_191_05) and CI is green on that head; they are
+re-run on this fold's head and stated in the inline reply.
+
 ## 3. Test matrix (pyramid: business-level fact assertions)
 
 Default lane (`FrameworkEntrypointFactsTest`, release 25, textual arm —
