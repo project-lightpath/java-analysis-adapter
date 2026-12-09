@@ -1061,3 +1061,53 @@ strict-suberset redundancy over the flag-on signatureRow-matched set
 all three exact arms; cell 27's constructibility (the multi_type_file
 decline persists under buildFailed); cells 25/26 constructibility; T3's
 line targets; the 16-thread accounting completeness.
+
+### §16 amendments (plan-review round 2, REVIEW_211_plan_12)
+
+- **R2-F1 → 26b (MAJOR, respecified):** 26b's fixture state is NOT
+  deterministically constructible — the recording granularity closes
+  the wedge: `flaggedCopy` RETAINS members under duplicate_binary_name
+  (the §15 7O5c measurement: a recorded duplicate always confirms via
+  memberChainHits, never reaching the degraded branch);
+  `advisory_group_cap` still compiles its tail; `advisory_group_failed`
+  drops the DECLARING FILE'S whole top-level from the enclosing hits
+  (so the textually-declaring site never joins and the flag computes
+  true, destroying the discriminator); recording is per-compilation-
+  unit. Disposition: the F2 walked-sites flag computation is
+  implemented as a DEFENSIVE branch with NO dedicated cell (the §15
+  cell-7 precedent: "NOT deterministically constructible — no
+  dedicated cell"), recorded here with the mechanism that would
+  construct it (an unprobed javac error-recovery gap in a poisoned
+  tail group) as the boundary.
+- **R2-F2 → T6 (MAJOR, signal respecified):** the member-absence
+  predicate mis-classifies the THIRD state — member PRESENT with
+  `jvmDescriptorFromMember` empty (the R2 guarded binary-name
+  abstention: javac correlates, the binary render is unprovable) —
+  where producerDescriptor's TEXTUAL arm renders the descriptor with
+  abstention NONE: exactly the S3 unproven-textual-descriptor class,
+  constructible, and BOTH the specified and the old gate are silent
+  there. The signal is redefined as the construction-site fact:
+  "the outcome's descriptor was RENDERED BY producerDescriptor's
+  TEXTUAL ARM" (the JavacDescriptorOutcome constructor change carries
+  this flag; member-absent, no-index, and render-abstain all become
+  instances). The abstention field stays untouched for the #62
+  evidence channel. Scope: 9 construction sites (JavacAnnotationAccess
+  x4 — the producer subset needing no signal; the 5
+  CandidateMetadata/`of` sites that do); the gate is the only
+  abstention reader whose change is sanctioned.
+- **R2-F3 → T5 (MINOR, deviation path pre-stated):** cell 22
+  (groupCappedIndexMissDoesNotRefuteTheTextualChain) and the other
+  degraded pins in AdvisoryTypeLookupTest exercise the CHANGED answer
+  shape; they stay green only if merged sites == walk sites on their
+  fixtures. The §4/PLAN-197-§6 deviation path is pre-stated: any such
+  pin that drifts is a DISCLOSED, deliberate edit (the flag outcome
+  on capped fixtures is nestedTypeUnverified=true either way — the
+  chain was not confirmed — so only the site SET could differ; the
+  RED run enumerates it).
+- **R2-F4 → cell 25 (MINOR, re-derivation half specified):** the
+  re-derivation arm's post-fix behavior is EMPTY → the textual verdict
+  (ownership unproven — the arm derives BOTH the name decomposition
+  and the sites from the stale hit's owner, so retaining the answer
+  would keep spellings the current walk does not contain; abstention
+  is the safe direction per AGENTS). Cell 25's second half asserts the
+  resolved=false/textual-verdict outcome.
