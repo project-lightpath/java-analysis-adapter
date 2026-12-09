@@ -1143,3 +1143,25 @@ line targets; the 16-thread accounting completeness.
   construction-site signal (REVIEW_211_plan_12) — this marker prevents
   an implementer reading only the base block from building the
   round-1 predicate round 2 proved wrong.
+
+### §16 amendments (plan-review round 4, REVIEW_211_plan_14)
+
+- **R4-F1 (MINOR, doc-only — the R3-F4 marker discipline extended):**
+  THREE more superseded-text markers: (i) base T4's cell sentence
+  ("site answer retained with the unverified flag") is SUPERSEDED by
+  R2-F4 for the re-derivation arm (empty → textual verdict; cell 25's
+  second half asserts that); (ii) base T5's fix sentence ("the chain
+  UNVERIFIED") is SUPERSEDED by round-1 F2 (the flag is COMPUTED from
+  the merged walked sites via declaresNestedChain — may be false);
+  (iii) R2-F2's "9 construction sites" is SUPERSEDED by R3-F2 (the
+  real count: 11).
+- **R4-F2 (INFO — GREEN-message rider):** the new record field is named
+  at the general semantic level (`textuallyRendered`) so the values
+  carried at the gate-unreachable sites (methodDescriptor x3,
+  JavacAnnotationAccess x4, the flag-off textual site) have a
+  defensible meaning.
+- **R4-F3 (INFO — GREEN-message rider):** RESOLUTION-211:199-202's
+  "R1 wrong-DEFINITE class is CLOSED by the certainty cap" is accurate
+  only once §16 T6 lands — the GREEN message states the sentence is
+  backed by the §16-strengthened gate, not the §14 gate as originally
+  worded.
