@@ -23,10 +23,22 @@ final class FrameworkInjectionScanning {
       List<InjectionPoint> result = new ArrayList<>();
       for (SourceFile file : scanner.files()) {
         result.addAll(constructorInjectionPoints(scanner, framework, file, javac));
-        if (componentOrPath(scanner, framework, file)) {
-          result.addAll(fieldInjectionPoints(scanner, framework, file, javac));
-          result.addAll(methodInjectionPoints(scanner, framework, file, javac));
+        // #242 CodeRabbit follow-up (PLAN-238 §6b round 7): for
+        // Quarkus the field/method observation is COMPLETE — the
+        // file-level componentOrPath gate short-circuited the whole
+        // block, so a CANDIDATE nested type inside a NON-candidate
+        // outer (an @ApplicationScoped static nested class in an
+        // abstract outer) was never even observed, losing its real
+        // injection facts (K118). Eligibility stays a FACT-layer
+        // concept (memberGatewayAllows, including the top-level arm);
+        // the SPRING path keeps its file-level springComponent gate,
+        // and the constructor arm is annotated-only and untouched.
+        if (framework != AnalysisContext.Framework.QUARKUS
+            && !componentOrPath(scanner, framework, file)) {
+          continue;
         }
+        result.addAll(fieldInjectionPoints(scanner, framework, file, javac));
+        result.addAll(methodInjectionPoints(scanner, framework, file, javac));
       }
       return List.copyOf(result);
     }
@@ -98,17 +110,18 @@ final class FrameworkInjectionScanning {
       // #238 item 3 (+ #242 CodeRabbit round, finding 2): the Quarkus
       // disjunct is the unified findBeans predicate — an @Inject
       // member of a non-candidate kind is never injected (no bean, no
-      // instance). This is the FILE-level gate; each injection
-      // member's DECLARING type is gated at the FACT level by
-      // memberGatewayAllows (BoundedFrameworkModel — scanner
-      // observations stay complete). The
+      // instance). This is the FILE-level gate; since round 7
+      // (#242 follow-up) it serves the SPRING scanner path and the
+      // top-level arm of the fact-level memberGatewayAllows — Quarkus
+      // field/method observation is complete (observations were never
+      // the fabrication). The
       // @Path disjunct is untouched and faithful: JAX-RS annotations
       // are inherited by implementing classes (spec §3.6) and
       // interfaces cannot declare @Inject members, so the kind-blind
-      // @Path arm admits nothing on non-class kinds. This gate serves
-      // the field-and-method injection block only; the constructor
-      // arm is `annotated`-only and unaffected (plan-review round 2
-      // NIT 2).
+      // @Path arm admits nothing on non-class kinds. The constructor
+      // arm is `annotated`-only and unaffected (its documented
+      // over-approximation is pinned by K119); the Spring field/method
+      // block keeps this file gate.
       return framework == AnalysisContext.Framework.QUARKUS
           ? FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
               scanner, file, file.typeName())
@@ -118,27 +131,39 @@ final class FrameworkInjectionScanning {
 
     /**
      * The #242 CodeRabbit-round member's bean gate, applied at the
-     * FACT level (BoundedFrameworkModel): for the Quarkus arm, an
-     * injection member whose declaring type is a NAMED NESTED type is
-     * admitted only when THAT type is an Arc bean candidate — the
-     * unified predicate against the nested type's own annotation
-     * block (an abstract member class, an enum, a local class, or a
-     * vetoed member nested inside a bean file is never a bean itself,
-     * so its @Inject members never inject; an anonymous-range owner
-     * resolves to no declaration and declines). Top-level members
-     * keep the file-level {@code componentOrPath} decision; the
-     * Spring arms are unchanged. The scanner's injection-point
-     * observations stay COMPLETE — the gate guards only the
-     * bounded-model fact materialization.
+     * FACT level (BoundedFrameworkModel): for the Quarkus arm, a
+     * TOP-LEVEL injection member's eligibility is decided HERE — the
+     * exact file-level {@code componentOrPath} decision (candidacy ∨
+     * {@code @Path}), enforced at the member arm since round 7
+     * removed the scanner's Quarkus file pre-gate — and a NAMED
+     * NESTED owner is admitted only when THAT type is an Arc bean
+     * candidate (the unified predicate against the nested type's own
+     * annotation block; an abstract member class, an enum, a local
+     * class, or a vetoed member nested inside a bean file is never a
+     * bean itself, so its @Inject members never inject; an
+     * anonymous-range owner resolves to no declaration and declines;
+     * a candidate nested inside a NON-candidate outer ADMITS — K118).
+     * The Spring arms are unchanged. The scanner's injection-point
+     * observations stay COMPLETE for Quarkus — the gate guards only
+     * the bounded-model fact materialization.
      */
     static boolean memberGatewayAllows(
         SourceMetadataScanner scanner,
         AnalysisContext.Framework framework,
         SourceFile file,
         String owner) {
-      if (framework != AnalysisContext.Framework.QUARKUS
-          || owner.equals(file.typeName())) {
+      if (framework != AnalysisContext.Framework.QUARKUS) {
         return true;
+      }
+      if (owner.equals(file.typeName())) {
+        // #242 CodeRabbit follow-up (PLAN-238 §6b round 7): with the
+        // Quarkus file pre-gate removed, the top-level member's
+        // eligibility is enforced HERE (candidacy ∨ @Path, the exact
+        // componentOrPath decision) instead of trusting the absent
+        // pre-gate — K118's outer-decline half rides this arm, and
+        // mv11 proved it (by run, the arm also carries K119's
+        // field-decline half).
+        return componentOrPath(scanner, framework, file);
       }
       return FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
           scanner, file, owner);

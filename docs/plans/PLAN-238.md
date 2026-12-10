@@ -637,11 +637,15 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   **mv10** (scanner relaxation dropped: Quarkus restores the
   file-level short-circuit) ⇒ predicted exactly {K118};
   **mv11** (memberGatewayAllows's top-level arm reverted to
-  unconditional true) ⇒ predicted exactly {K109c, K109c-adjacent
-  K111, and K118} — {K109c, K111, K118}: K118's outer-decline half
-  is enforced by exactly the mutated arm (plan-review round 8
-  finding 1; if the run shows otherwise, the partition by run is
-  the receipt and the discrepancy is disclosed). Regression guards
+  unconditional true) ⇒ predicted exactly {K109c, K111, K118}
+  (K118's outer-decline half is enforced by exactly the mutated
+  arm — plan-review round 8 finding 1) — RUN-OBSERVED: red by run
+  exactly {K109c, K111, K118, **K119**}: the predicted set plus
+  K119, whose abstract-class `outerField` decline rides the same
+  top-level arm (the same round-8 finding-1 reasoning the reviewer
+  applied to K118, not re-derived for K119's own decline half when
+  K119 was added; the by-run set is the receipt, disclosed per the
+  mv10 corrected-run precedent). Regression guards
   by run: K115 (nested non-candidates in a passing file),
   K109c/K111, K119, the three adapted mechanics cells (candidate
   nested owners in `@Path` files), the javac-parity local-owner
