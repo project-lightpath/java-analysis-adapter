@@ -7304,7 +7304,9 @@ final class FrameworkEntrypointFactsTest {
   /**
    * K19 (#172): ABSTRACT bean-annotated subclass (single level) ⇒
    * declined — the only single-level subclass is not an Arc bean
-   * candidate (isArcBeanKindDeclaredType rejects abstract).
+   * candidate (the unified isQuarkusBeanCandidateDeclared rejects
+   * abstract since #159 Part 2; the former kind-only helper
+   * isArcBeanKindDeclaredType was deleted).
    */
   @Test
   void k19InheritedObserverAbstractSubclassDeclined() throws IOException {

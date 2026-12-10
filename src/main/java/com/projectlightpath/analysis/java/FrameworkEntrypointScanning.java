@@ -335,8 +335,12 @@ final class FrameworkEntrypointScanning {
    * filter is deliberately deferred: the one downstream arm that consults
    * this (the Spring stereotype arm, {@code springComponent}) re-filters
    * local types itself, and the registeredBeanTypes arm cannot collide
-   * with a local class's rendered name. (The Quarkus arm uses
-   * {@link #isArcBeanKindDeclaredType} since #159.)
+   * with a local class's rendered name. (The Quarkus arm no longer
+   * consults a concrete-kind helper at all: since #159 Part 2 it uses
+   * the unified {@link #isQuarkusBeanCandidateDeclared} — Arc
+   * bean-class shape plus CDI bean annotation — which subsumes this
+   * helper's interface filter in the full findBeans candidate-loop
+   * model; see {@link #isArcBeanClassShape}.)
    */
   private static boolean isConcreteDeclaredType(
       SourceMetadataScanner scanner,
