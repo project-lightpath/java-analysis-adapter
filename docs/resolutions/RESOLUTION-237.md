@@ -149,6 +149,26 @@ builds): ZERO BLOCKER/MAJOR/MEDIUM. Five LOW:
 5. Transient one-line formatting squash in the RED commit's stub
    insertion, fully rewritten by GREEN — no action.
 
+Round 2 (fresh adversarial engram-grounded full review of the final
+tree, read-only, no builds): ZERO BLOCKER/MAJOR/MEDIUM; three LOW
+folded and one observation recorded:
+
+1. Incident-note disposition quality — the first post-rebase coverage
+   failure was labeled "transient contamination" without evidence;
+   rewritten to "root cause not established; final HEAD independently
+   measured PASS".
+2. TC6 pinned only one masking order of the keying defect class —
+   FOLDED as the TC6 twin cell (missing record's backing path DEEPER
+   than the present one, walking FIRST): an overwrite/last-wins
+   declaredPath-keyed map would read clean through original TC6 but
+   not through the twin; per-record outcomes fire once in both.
+3. Evidence log pointed at volatile /tmp paths — FOLDED: the
+   load-bearing per-cell receipts are now in the committed log.
+4. Observation, no action: the package-private seams trust that a
+   non-null shared scanner was built from the SAME context; each has
+   exactly one production call site (the adapter), so no cross-context
+   path exists today — contract noted for any future caller.
+
 ## Residuals
 
 - W1 (`SootUpBaseGraphProvider`) walk not unified (caller-replaceable
@@ -186,7 +206,11 @@ builds): ZERO BLOCKER/MAJOR/MEDIUM. Five LOW:
 - Coverage incident note: the FIRST post-rebase `adapter-coverage` run
   FAILED at bundle 0.79 with class-id mismatch warnings on classes the
   diff does not touch; both test legs of that run were green (1341/1/320
-  and java25 14). An immediate ALONE re-run PASSED clean ("All coverage
-  checks have been met", zero mismatch warnings). Disposition: transient
-  lane contamination in that one run, not the change — recorded here in
-  full rather than buried (the #235 incident discipline).
+  and java25 14). Disposition: ROOT CAUSE NOT ESTABLISHED — the receipts
+  on file do not include the digest output or the mismatch inventory, so
+  no contamination hypothesis is recorded as fact; what IS established
+  is that the final HEAD independently measured PASS (alone re-run,
+  "All coverage checks have been met", zero mismatch warnings, receipt
+  below), and the failing run was a one-off never reproduced since.
+  Recorded here in full rather than buried (the #235 incident
+  discipline).

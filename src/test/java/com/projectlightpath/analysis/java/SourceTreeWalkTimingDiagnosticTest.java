@@ -524,6 +524,41 @@ class SourceTreeWalkTimingDiagnosticTest {
             + codes(diagnostics));
   }
 
+  /**
+   * TC6 twin (review round 2, finding 2 — the masking-order half TC6
+   * does not reach): the duplicate-declaration shape with the MISSING
+   * record's backing path DEEPER than the present one (rootsBySpecificity
+   * sorts deepest-first, so the missing record walks FIRST). Per-record
+   * outcomes fire exactly once here too; an overwrite/last-wins
+   * declaredPath-keyed map would let the PRESENT record's outcome
+   * overwrite the missing one's and read clean — the one keying
+   * defect TC6 cannot catch.
+   */
+  @Test
+  void tc6TwinMissingRecordDeeperThanPresentStillFiresOnce() throws IOException {
+    Path repository = rootDirectory("tc6-twin");
+    Path shallow = repository.resolve("shallow");
+    write(shallow, "demo/App.java", "package demo; public class App {}");
+    AnalysisContext context = builder("tc6-twin", repository,
+            AnalysisContext.Framework.QUARKUS, "3.40.1")
+        // Same declaredPath, the missing backing path DEEPER than the
+        // present one — deepest-first iteration reaches it first.
+        .sourceRoot("src/dup/java", repository.resolve("deep/nested/java"),
+            AnalysisContext.Scope.PRODUCTION, true)
+        .sourceRoot("src/dup/java", shallow,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .build();
+
+    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    scanner.skippedSymbolicLinks();
+
+    List<SemanticCallFacts.Diagnostic> diagnostics =
+        AdapterScanDiagnostics.scanDiagnostics(context, scanner);
+    assertEquals(1, pathsOf(diagnostics, MISSING_ROOT).size(),
+        "the missing declaration keeps its own fire when it walks first: "
+            + codes(diagnostics));
+  }
+
   // ---------------------------------------------------------------------
   // TC7 — the null-shared-scanner fallback (BINARY two-arg shape)
   // ---------------------------------------------------------------------
