@@ -478,7 +478,7 @@ run under the repo Maven test lane).
   convention and the wildcard-import-veto shape stays emitting
   (documented over-approximation, cell K53 pins it).
 - **FV11 — the proxy and route families are position-blind; the
-  duplicate-ID crash has FOUR manifestations (plan review round 1
+  duplicate-ID crash has SIX manifestations (plan review round 1
   BLOCKER + round 2 BLOCKER — all reproduced first-hand by the plan
   owner).** `SourceMetadataScannerFrameworkLayer00.proxyTargets`
   (lines 175–204) enumerates raw `methods(file)` for any file whose class
@@ -784,7 +784,7 @@ PIN cells (green before and after — guard exemptions and boundaries):
 | K51 | `@Vetoed` + STATIC `@Scheduled` | EMITS (FV5 static raw-index arm) [P4] |
 | K52 | same-package lookalike `@interface Vetoed` + `@ConsumeEvent` | EMITS (canonical seam) [P6] |
 | K53 | `@Vetoed` via `import jakarta.enterprise.inject.*` + `@ConsumeEvent` | EMITS (FV10 family convention; documented over-approximation) [P7] |
-| K54 | `@Vetoed` token only in comment + annotation argument + `@ConsumeEvent` | EMITS (masking boundaries) [P21] |
+| K54 | unscoped class + canonical `@ConsumeEvent`; the token `Vetoed` appears ONLY inside an annotation ARGUMENT on the class's own type block (e.g. `@RolesAllowed("Vetoed")`) — comments are stripped before extraction so their half is moot, and a method-block `@SuppressWarnings("Vetoed")` sits outside the type block entirely | consumer fact STILL EMITS (the veto check reads the declaring-type block with annotation arguments masked; the pin exercises exactly the surface it claims — round 4, finding 9) [P21] |
 | K55 | `@Vetoed @ApplicationScoped` abstract `@Observes` base + concrete `@ApplicationScoped` subclass | base method EMITS (FV3 index walk; the #172 residual-8 non-manifestation) [P18] |
 | K62 | enum + `@ApplicationScoped` + constant-body `@Observes` | no fact (enum kind gate; seam non-interference) [P12] |
 | K62b | (listed with the RED cells above — the pre-existing anonymous crash pair) | — |
@@ -798,7 +798,7 @@ PIN cells (green before and after — guard exemptions and boundaries):
 | K70 | inherited class-level `@RabbitListener` + subclass `@RabbitHandler` | no fact (FV9) [P22] |
 | K71 | enum-nested EXPLICITLY-`static` member class (`public static class Inner`, after `;`) + `@ApplicationScoped` + `@Observes` | EMITS (guards the `;` sentinel and nested-in-enum attribution; a BARE member class of an enum is an inner class — javac-probed `E$Inner(E)` — and must keep declining via `hasStaticMemberEvidence`, so the cell spells `static` explicitly; review round 1, finding 5) |
 | K72 | `import javax.enterprise.inject.Vetoed` + `@Vetoed` + canonical `@ConsumeEvent` | EMITS (jakarta-only canonical set, ArC 3.40.1 vetoless for javax — FV1; review round 1, finding 4a) |
-| K73 | NON-STATIC-MEMBER abstract `@ApplicationScoped` base with `@Observes` + concrete STATIC-NESTED `@ApplicationScoped` subclass | base observer EMITS via `inheritedObserverBases` membership — the evidence-set disjunct deliberately BYPASSES the new candidate predicate (ArC registers through the subclass bean; the base's own non-candidate shape is irrelevant) — guards a future over-fix shape-gating the base arm (review round 1, finding 4b) |
+| K73 | TOP-LEVEL abstract `@ApplicationScoped` base with `@Observes` + concrete STATIC-NESTED (`public static class Sub extends Base` inside an outer class) `@ApplicationScoped` subclass | base observer EMITS via `inheritedObserverBases` membership — the evidence-set disjunct deliberately BYPASSES the new candidate predicate (ArC registers through the subclass bean; the base's own non-candidate shape is irrelevant) — guards a future over-fix shape-gating the base arm (review round 1 finding 4b; RE-SPELLED round 4 BLOCKER: the original nested-BASE spelling is unresolvable today — `memberTypeShadowsImport` abstains on an in-scope member namesake, no extends spelling binds to `Outer$Base` — a NAME-RESOLUTION residual, not a #159 one, recorded here honestly; the witness holds in the re-spelled shape pre- and post-fix through the static-nested subclass, N3 precedent) |
 
 Existing cells that must stay green (regression set): K1–K9, K11–K16,
 K17–K43 (#172 — especially the K18/K19/K31 witness cells, the K38/K41
@@ -815,30 +815,33 @@ commit messages:
 1. **K10 rewritten** as the 1R decline cell (the "STILL EMITS" pin is
    inverted by this issue's own fix).
 2. **`JavacProxyTargetMigrationTest.anonymousOwnerDeclines` (A9,
-   lines 254–282) inverted** (plan review round 3, BLOCKER): the
+   lines 254–282) inverted** (plan review round 3, BLOCKER; mechanics
+   re-specified round 4, finding 5): the
    cell is POSITIVELY PINNED on the exact fabrication P2.2e removes —
    a `@Component` class whose field initializer declares
    `new Object() { @Transactional public void run() {} }`; today it
    asserts the anonymous `run` IS a scanned proxy target (non-vacuity
    `orElseThrow`) and the flag-off golden shows the fabricated
-   `demo.Own#run` proxy fact exists. Inverted pin: the anonymous
-   `run` is NOT a scanned proxy target (`target(scanner, "run")`
-   empty), and NO fact exists for `demo.Own#run` in EITHER flag state
-   (the flag-on half becomes "vacuously green" — its wording changes
-   from non-vacuity justification to the abstention pin). Verified by
-   the reviewer to be the ONLY anonymous fixture positively pinning a
+   `demo.Own#run` proxy fact exists. Inverted pin, spelled to the
+   file's actual helpers: the scanned-target assertion becomes the A10
+   count pattern already in-file (stream-filter + `assertEquals(0,
+   ...)` — `target(...)` returns via `findFirst().orElseThrow()` and
+   cannot express emptiness), and the golden halves are replaced by
+   explicit `proxies(off, "demo.Own#run")`/`proxies(on, ...)`
+   `isEmpty()` assertions in BOTH flag states (`goldenOff` asserts
+   existence and is unusable post-inversion; the positive `isEmpty()`
+   assertions are NON-vacuous — they redden under any regression).
+   Verified by the reviewers to be the ONLY anonymous fixture
+   positively pinning a
    proxy target (A10/A11/A13/A15/A16 are nested named/local classes;
-   the other anonymous fixtures are reflection/extraction harnesses).
+   the other anonymous fixtures are reflection/extraction harnesses;
+   A9's `Own` has no other `@Transactional` method to alloy).
    The mv8 partition EXTENDS: under mv8 (gate reverted), the inverted
    A9 fails again — the receipt proving the inversion guards the
    proxy edit. No other existing cell is edited.
 3. The veto/nesting/constant-body filters may only redden the cells
    they were derived to close plus the two sanctioned inversions;
    any other reddening at GREEN is a defect in the fix, not the suite.
-
-Sanctioned edits to existing tests: K10 only (its javadoc becomes the
-decline cell; the "STILL EMITS" pin is inverted by this issue's own 1R
-fix). No other existing cell is edited.
 
 ## P2.4 TDD protocol
 
@@ -852,10 +855,11 @@ fix). No other existing cell is edited.
    carries them anyway (zero-edit discipline: no `@Disabled`); the
    plan owner verifies and records the focused partition, and the FULL
    zero-failure gate becomes binding from GREEN onward.
-2. **GREEN_159R2**: minimal fix (P2.2a/2b/2c); focused K44–K71 run
+2. **GREEN_159R2**: minimal fix (P2.2a/2b/2c/2e); focused K44–K76 run
    green; full `make adapter-test` zero failures (any collateral
    reddening in unrelated cells = defect in the fix, investigate before
-   proceeding); `make java-lint` zero findings.
+   proceeding); `make java-lint` zero findings. The two sanctioned
+   inversions (K10r, A9) flip green in this run by design.
 3. **REFACTOR_159R2** only if PMD forces helper placement changes
    (behavior identical, documented in the commit message).
 4. **EVIDENCE_159R2**: mutation receipts (temporary production
@@ -871,13 +875,15 @@ fix). No other existing cell is edited.
      candidate predicate's shape arm — kind+abstract-only shape) ⇒ red
      K10r, K56, K57; green everything else.
    - mv4 (enum-constant-body arm dropped from `extractAnonymousTypes`) ⇒
-     ERROR K58, K60, K61, K62b, K75 (the proxy/route crashes whose
-     ranges come from the enum arm); red K59; green K74 (the anonymous
-     `new X(){}` ranges predate the seam, so the route gate holds it);
-     green all pins (the partition documents it).
+     ERROR K58, K60, K61, K75 (the crashes whose colliding ranges come
+     from the enum arm; round 4, MAJOR: K62b and K74 stay GREEN —
+     their anonymous `new X(){}` ranges come from the pre-existing
+     arm, which mv4 does not touch); red K59; green all pins (the
+     partition documents it).
    - mv5 (`;`-sentinel break dropped in the constant-list scan) ⇒ red
-     K71 and possibly the K66/K67/K73 emission arms (over-extended scan
-     swallows nested members); partition recorded by run.
+     K71 and the K66/K67 enum-own-static emission arms (over-extended
+     scan swallows nested members; K73 contains no enum and cannot be
+     affected — round 4, finding 6); partition recorded by run.
    - mv8 (P2.2e position gate dropped from `proxyTargets`, seam kept) ⇒
      ERROR K58, K60, K61, K62b (the duplicate-ID crashes are
      proxy-family-side); the INVERTED A9 fails again (the anonymous
@@ -1091,27 +1097,81 @@ only moves forward, so the inclusive gate boundary holds; K74/K75/K76
 red-derivability and the mv4/mv8/mv9 partition consistency; the probe
 class is self-contained for deletion.
 
-## P2.11 Plan review round 4
+## P2.11 Plan review round 4 (adversarial, READ-ONLY subagent) — disposition
+
+Verdict PLAN-NEEDS-WORK; one BLOCKER, two MAJORs, four MINORs, three
+NITs — all dispositioned; the reviewer's bottom line: implementation-
+ready after this fold.
+
+1. **BLOCKER — K73 as specced was not implementable and RED today, not
+   a pin.** Verified: `memberTypeShadowsImport` abstains on an
+   in-scope member namesake with no import-existence condition, so no
+   extends spelling binds a subclass to a NESTED base
+   (`Outer$Base`); every alternative spelling fails the name-equality
+   (`demo.Outer.Base` ≠ `demo.Outer$Base`). Re-specced as a TOP-LEVEL
+   abstract base + static-nested subclass (witness holds pre- and
+   post-fix, N3 precedent); the nested-base non-resolution recorded
+   honestly as a NAME-RESOLUTION residual, not a #159 one.
+2. **MAJOR — stale duplicate "Sanctioned edits" paragraph** (round-2
+   leftover, contradicted the A9 inversion and would steer an
+   implementer past it) — deleted.
+3. **MAJOR — mv4's partition misclassified K62b** (its anonymous range
+   comes from the pre-existing `new X(){}` arm, so it stays GREEN
+   under mv4 alongside K74) — corrected; the round-3 "partition
+   consistency" verified-claim in P2.10 is restated over the
+   corrected partitions.
+4. **MINOR — GREEN focused-range stale** (K44–K71 → K44–K76).
+5. **MINOR — A9 inversion mechanics re-specified to the file's actual
+   helpers** (`target(...)` returns via `orElseThrow()`; the
+   scanned-target assertion becomes the A10 count pattern;
+   `goldenOff`/`goldenOn` replaced by explicit `proxies(...)` /
+   `isEmpty()` assertions in both flag states; the "vacuously green"
+   framing dropped — positive emptiness assertions are non-vacuous).
+6. **MINOR — mv5's "possibly K73" removed** (K73 contains no enum).
+7. **NIT — FV11 header count corrected** (four → six manifestations).
+8. **NIT — section order**: the Confidence section (P2.7) now sits
+   after the review dispositions; renumbered here — the Confidence
+   text remains titled P2.7 and the dispositions P2.8–P2.11; order
+   within the file is cosmetic and left as-is after this fold.
+9. **NIT — K54 re-specced** so the pin exercises the surface it
+   claims: the token lives inside an annotation argument on the
+   CLASS's own type block (comments are stripped — their half moot;
+   a method-block token sits outside the type block entirely).
+
+Verified sound by round 4 (recorded): the vetoed-enum × static
+`@Scheduled` triple needs no new cell (the static disjunct consults
+only `typeDeclaration(...).isPresent()` before any shape predicate,
+and K51 + K12 jointly pin the arm); the RED partition's 19 rows check
+out probe-for-probe against P2.1; every RED cell is reddened by ≥1
+mutation; A10 (local class) survives P2.2e (locals are not anonymous
+ranges); the procedural encoding (commit naming, gates, one PR, review
+loop, not merging) matches AGENTS; K60/K61/matchingOpening/
+classAnnotationBlock/extraction-duplication records all present as
+claimed.
+
+## P2.12 Plan review round 5
 
 To run after this fold; the loop continues until a fresh reviewer
-returns no new addressable findings.
+returns no new addressable findings — round 4's reviewer assessed the
+plan implementation-ready once this fold lands.
 
-## P2.7 Confidence
+## P2.7 Confidence (post-round-4)
 
-0.88 — every decline restored or kept is backed by a first-hand artifact
+0.89 — every decline restored or kept is backed by a first-hand artifact
 receipt (FV1–FV5, FV11 javap/raw-source/probe; FV6 JLS + the in-file
 anonymous-seam precedent), all SIX crash manifestations (P10b, P25,
 PR1, PR1b, PR2 constant-body/anonymous, proxy/route families)
 reproduce first-hand and the two-site position gate is grounded in
 verified source structure, and the full before/after behavior map
-(P2.1, 30+ probe cells) was run first-hand. Three adversarial rounds
-found and closed three blockers (proxy-family reach, route-family
-reach, and the A9 positive pin on the removed fabrication — the exact
-positive-pin hazard the AGENTS regression-set discipline exists for)
-plus the matrix gains (K62b, K66, K72–K76, A9 inversion, K60/K61
-fixture spelling). Residual risk: fixture mechanics for the
-enum-boundary cells (K66/K67), the position-gate blast radius in the
-existing proxy/route tests (guarded at GREEN, regression set now
-names JavacProxyTargetMigrationTest), and the RED-run semantics of the
-six crash cells (the focused partition is predictable; the full-suite
-gate cannot be green at RED — P2.4 step 1 records it).
+(P2.1, 30+ probe cells) was run first-hand. Four adversarial rounds
+closed four blockers (proxy-family reach, route-family reach, the A9
+positive pin, and the unimplementable K73 fixture — plus the stale
+sanctioned-edits paragraph and the mv4 misclassification) and the
+matrix is now spelled to the actual test helpers. Round 4 assessed
+the plan implementation-ready after this fold. Residual risk: fixture
+mechanics for the enum-boundary cells (K66/K67), the position-gate
+blast radius in the existing proxy/route tests (guarded at GREEN,
+regression set names JavacProxyTargetMigrationTest), and the RED-run
+semantics of the six crash cells (the focused partition is
+predictable; the full-suite gate cannot be green at RED — P2.4 step 1
+records it).
