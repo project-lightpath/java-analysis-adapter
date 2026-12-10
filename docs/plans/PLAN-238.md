@@ -460,7 +460,17 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   below). F4 (a FOURTH position-blind factOwner consumer — generated
   source facts, `generatedMethods` had no anonymous gate) ⇒ FIXED
   with the same gate + cell **K114** (JavaAnalysisAdapterTest;
-  mv8 receipt). F5 (the unified predicate declines bean-annotated
+  mv8 receipt); AMENDMENT INCIDENT (disclosed in the amendment
+   commit, the in-code generatedMethods comment, and RESOLUTION-238's
+   ledger): the finding-4 gate was lost from the fold commit by the
+   post-mv8 git checkout (which restored the pre-gate INDEX version,
+   since the gate had never been staged) and the full-lane SOOTUP
+   execution caught it through K114 -- re-committed byte-identically
+   in the round-1 amendment; the mv8 receipt stands (red exactly
+   {K114} taken on the pre-loss gate; the full-lane K114 failure
+   against the pre-amendment state IS the negative control
+   re-proving the red side). F5 (the unified predicate declines
+   bean-annotated
   implicit/compact files — a `typeDeclaration` presence requirement
   the old annotation-text gate did not have; root-loss direction) ⇒
   recorded in RESOLUTION-238's residuals. F6 (per-method
