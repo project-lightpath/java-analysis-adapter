@@ -1,0 +1,75 @@
+== issue #237 gate receipts (branch issue-237-cleanups, final HEAD b0453679, main 1338f616) ==
+
+-- make adapter-test (item A HEAD 908264a9) --
+[INFO] Tests run: 1325, Failures: 0, Errors: 0, Skipped: 1
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 323, Failures: 0, Errors: 0, Skipped: 0
+exit 0
+
+-- make java-lint (item A) --
+[INFO] PMD new findings: 0; resolved baseline findings: 1
+[INFO] CPD new duplications: 0; resolved baseline duplications: 0
+[INFO] java lint gate: PASS (no findings outside the reviewed baseline)
+
+-- make adapter-test (item B HEAD b68d2e4c) --
+[INFO] Tests run: 1325, Failures: 0, Errors: 0, Skipped: 1
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 323, Failures: 0, Errors: 0, Skipped: 0
+exit 0
+
+-- make java-lint (item B) --
+[INFO] PMD new findings: 0; resolved baseline findings: 1
+[INFO] CPD new duplications: 0; resolved baseline duplications: 0
+[INFO] java lint gate: PASS (no findings outside the reviewed baseline)
+
+-- make adapter-test (item C GREEN HEAD b4e52f49, pre-rebase tree) --
+[INFO] Tests run: 1337, Failures: 0, Errors: 0, Skipped: 1
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 324, Failures: 0, Errors: 0, Skipped: 0
+exit 0
+
+-- make java-lint (item C) --
+[INFO] PMD new findings: 0; resolved baseline findings: 1
+[INFO] CPD new duplications: 0; resolved baseline duplications: 0
+[INFO] java lint gate: PASS (no findings outside the reviewed baseline)
+
+-- make adapter-test (item D HEAD fcec6e58, pre-rebase tree) --
+[INFO] Tests run: 1337, Failures: 0, Errors: 0, Skipped: 1
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 324, Failures: 0, Errors: 0, Skipped: 0
+exit 0
+
+-- make java-lint (item D) --
+[INFO] PMD new findings: 0; resolved baseline findings: 1
+[INFO] CPD new duplications: 0; resolved baseline duplications: 0
+[INFO] java lint gate: PASS (no findings outside the reviewed baseline)
+
+-- RED receipts (mvn -Dtest=SourceTreeWalkTimingDiagnosticTest) --
+RED_237_01 (HEAD 883e68d8, stubs): 12 run, 5 fail for the right reason (tc1/tc2/tc3a/tc3b/tc5-interplay), 7 controls green /tmp/red-run2.log
+GREEN (HEAD b4e52f49): 12/12 green /tmp/green-run3.log
+RED re-verified with FINAL fixtures (git stash of GREEN production): same 5 cells fail /tmp/red-verify.log
+
+-- post-rebase full re-run (main 1338f616, #236 folded in): make adapter-test --
+[INFO] Tests run: 1341, Failures: 0, Errors: 0, Skipped: 1
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 320, Failures: 0, Errors: 0, Skipped: 0
+exit 0
+
+-- post-rebase make java-lint --
+[INFO] PMD new findings: 0; resolved baseline findings: 1
+[INFO] CPD new duplications: 0; resolved baseline duplications: 0
+[INFO] java lint gate: PASS (no findings outside the reviewed baseline)
+
+-- adapter-coverage --
+pre-rebase HEAD: 'All coverage checks have been met' (/tmp/adapter-coverage.log:5650)
+first post-rebase run: FAIL bundle 0.79 vs 0.85 with class-id mismatch warnings on untouched classes; both test legs green; alone re-run PASS clean (incident note in RESOLUTION-237, the #235 discipline)
+final HEAD b0453679 (post REFACTOR_237_04): /tmp/adapter-coverage-final.log
+[INFO] All coverage checks have been met.
+
+-- REFACTOR_237_04 gates (needsScanner hoist) --
+[INFO] Tests run: 1341, Failures: 0, Errors: 0, Skipped: 1
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 320, Failures: 0, Errors: 0, Skipped: 0
+[INFO] PMD new findings: 0; resolved baseline findings: 1
+[INFO] CPD new duplications: 0; resolved baseline duplications: 0
+[INFO] java lint gate: PASS (no findings outside the reviewed baseline)
