@@ -1329,3 +1329,54 @@ inline replies:
 
 The resolving action is CodeRabbit's analysis pass (rate-limited at
 press time); the receipts are re-posted pointing at this section.
+
+## 19. The §18 closure-evidence round (the review that caught the receipts)
+
+The closure-evidence adversarial review REFUTED §18's causal claim:
+CodeRabbit did NOT stall on a rate limit — its 02:55Z analysis
+replies on all three threads document concrete still-open sub-cells,
+each verified at HEAD by the review. §18's "no code change required"
+is corrected here; the honest state and dispositions:
+
+- **F1 (honesty, doc).** §18 amended: partial-closure framing; the
+  three open cells enumerated below; CodeRabbit's refusal recorded.
+- **F2 (a1Z cross-file window — probe-measured GREEN, cell 31).**
+  `withinDeclarationWindow` compares only the per-CU startOffset, but
+  the corridor to a cross-file same-named-type member requires a
+  DUPLICATE top-level declaration — a compile error before the window
+  is reached (probe cell 31: a padded duplicate `class App` in a
+  second file with its `main(int n)` at a numerically-overlapping
+  offset — the fake candidate does not correlate, green at HEAD).
+  Recorded as a boundary pin with the mechanism; NO file-identity
+  change (the corridor is closed upstream; adding file identity to
+  the window would be dead-defensive code — recorded as the
+  follow-up IF javac ever tolerates cross-unit duplicates).
+- **F3 (7O5T owner-present precedence — code fix + one sanctioned
+  pin edit).** With BOTH the enclosing `demo.Outer` (a nested Inner
+  chain) and a top-level `demo.Outer$Inner` declared, the javac
+  answer picks the split-owner branch and DISCARDS the exact
+  TOP_LEVEL declaration — diverging from deriveQuery's documented
+  walk-side precedence (the exact name wins; a `$` is a legal
+  identifier char and a top-level `class A$B` is keyed whole).
+  Degradation-only harm (unverified, sites retained), but the
+  coherence fix is to MIRROR the walk-side rule: in `answer()`, an
+  exact TOP_LEVEL resolve of the raw query answers BEFORE the
+  enclosing-hit/split-owner branch. **Cell 14 — an EXISTING test —
+  is thereby legitimately flipped** (it pins the contested outcome
+  per the review's reading of its own comment; this plan explicitly
+  sanctions that single pin edit; flag-off unchanged). Its current
+  unicode-divergence intent is preserved in the cells that remain
+  its subject (the walk/hint divergence is pinned elsewhere via
+  cell 12/13 shapes) — the REFACTOR-era comment on cell 14 is
+  corrected in the same commit.
+- **F4 (7O5t multi-segment packages — code fix + new cell 32).**
+  `candidateSpellings` keeps only the FIRST dot (the
+  single-package-segment assumption): `com.demo.Secondary.Middle$Leaf`
+  normalizes to `com.demo$Secondary$Middle$Leaf`, hitting neither key.
+  Fix: generate a candidate for EVERY split point (each dot in turn
+  kept as the package/type boundary, rest `$`-joined) — the
+  exact-map lookup safely discards wrong candidates. Harm today is
+  abstention (safe direction), but the AGENTS boundary rule demands
+  closing the cell. Cell 32: a two-segment-package fixture
+  (`com.demo.Secondary` declaring `Middle$Leaf`) resolving through
+  the normalization.

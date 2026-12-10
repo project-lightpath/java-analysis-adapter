@@ -802,6 +802,62 @@ class JavacMainMethodAuthorityTest {
             + "code: " + correlation);
   }
 
+  /**
+   * Cell 31 (B5a1Z cross-file probe, PLAN-211 §18 closure review
+   * finding 2): the declaration-identity window compares only the
+   * per-compilation-unit startOffset — a member of the SAME-NAMED
+   * type in a DIFFERENT file whose offset numerically falls inside
+   * the textual declaration's window would correlate. CodeRabbit's
+   * open sub-finding; probed here to decide whether the corridor is
+   * live through javac (duplicate top-level declarations are
+   * compile errors — the corridor may be closed by the index's
+   * error handling before the window) or needs a file-identity
+   * check.
+   */
+  @Test
+  void crossFileOffsetDupCannotCorrelate() throws IOException {
+    Path sourceRoot = root("cell31");
+    String backslash = String.valueOf((char) 92);
+    // File A: the real main(String[]) early; the fake main(int n)
+    // textual candidate sits at a LATE window (inside an escaped
+    // comment).
+    write(sourceRoot, "demo/App.java",
+        "package demo;\n"
+            + "public class App {\n"
+            + "  public static int main(String[] args) { return 0; }\n"
+            + "  " + backslash + "u002f" + backslash + "u002a\n"
+            + "  void main(int n) {}\n"
+            + "  " + backslash + "u002a" + backslash + "u002f\n"
+            + "}\n");
+    // File B: a duplicate-named App declaring main(int n), PADDED so
+    // its member's startOffset could numerically fall inside file
+    // A's fake window — the cross-file corridor.
+    {
+      Path other = sourceRoot.resolve("demo/Other.java");
+      Files.createDirectories(other.getParent());
+      Files.writeString(other, "package demo;\n"
+          + "public class App {\n"
+          + "  // padding\n".repeat(12)
+          + "  public static void main(int n) { }\n"
+          + "}\n");
+    }
+    System.setProperty(FLAG, "true");
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(context(sourceRoot, null, 17));
+    SourceMetadataScannerState.SourceFile file = scanner.files().stream()
+        .filter(item -> item.path().endsWith("App.java"))
+        .findFirst().orElseThrow();
+    SourceMetadataScannerState.MethodInfo fake = SourceMetadataScanner
+        .methods(file).stream()
+        .filter(method -> method.parameters().contains("int n"))
+        .findFirst().orElseThrow();
+    JavacCorrelation correlation = JavacMemberCorrelation.of(scanner)
+        .correlatedMethod(file, "demo.App", fake);
+    assertTrue(correlation.memberOptional().isEmpty(),
+        "the fake candidate must not correlate — through the window "
+            + "mismatch OR any cross-file guard: " + correlation);
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
