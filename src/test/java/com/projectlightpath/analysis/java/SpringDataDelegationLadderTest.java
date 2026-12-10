@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import javax.tools.ToolProvider;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -232,6 +233,7 @@ class SpringDataDelegationLadderTest {
     assertEquals("src/main/java/demo/Source0.java", facts.diagnostics().get(0).path());
   }
 
+  @Tag("sootup")
   @Test
   void diagnosticsBlockServiceLoaderDefinitePromotion() throws IOException {
     Path source = Files.createDirectories(temp.resolve("src/main/java"));

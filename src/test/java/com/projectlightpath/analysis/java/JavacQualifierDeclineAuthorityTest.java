@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
@@ -62,6 +63,7 @@ class JavacQualifierDeclineAuthorityTest {
   // round 1 finding 1).
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void parameterSiteDeclineIsFailClosedWithAbstentionEvidence()
       throws IOException {
@@ -170,6 +172,7 @@ class JavacQualifierDeclineAuthorityTest {
   // Candidate side: bean class-level site
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void beanSiteDeclineIsFailClosedWithAbstentionEvidence() throws IOException {
     AnalysisContext context = springContext("escape-bean", Map.of(
@@ -246,6 +249,7 @@ class JavacQualifierDeclineAuthorityTest {
   // decline (byte-identical authority answers).
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void plainQualifierSiteIsUnchangedFlagOn() throws IOException {
     AnalysisContext context = springContext("plain-control", Map.of(
@@ -287,6 +291,7 @@ class JavacQualifierDeclineAuthorityTest {
   // so emptying a declined candidate's list newly admits it).
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void quarkusCandidateDeclineCannotFabricateDefinite() throws IOException {
     AnalysisContext context = context(
@@ -338,6 +343,7 @@ class JavacQualifierDeclineAuthorityTest {
   // have matched the request.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void hiddenDeclinedCompetitorPreventsDefinite() throws IOException {
     AnalysisContext context = context(
@@ -406,6 +412,7 @@ class JavacQualifierDeclineAuthorityTest {
         fact.limitation());
   }
 
+  @Tag("sootup")
   @Test
   void noMatchWithDeclinedCandidateReportsUnknownQualifiers() throws IOException {
     // CodeRabbit follow-up round 2: when the ONLY same-type candidate

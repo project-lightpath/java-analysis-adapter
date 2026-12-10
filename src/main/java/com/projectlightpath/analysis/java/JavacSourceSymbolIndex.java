@@ -193,6 +193,21 @@ final class JavacSourceSymbolIndex {
   }
 
   /**
+   * Whether the index compiled at a release below the estate's
+   * {@code javaRelease} (the {@code release_clamped} walk-time
+   * diagnostic): such a compilation's member shapes are not provable
+   * at the estate's language level — newer-syntax units become parse
+   * errors that poison sibling name resolution — so shape-authority
+   * consumers decline to their textual ladders (issue #211: a
+   * degraded index degrades to today's behavior, never to fact
+   * loss).
+   */
+  boolean releaseClamped() {
+    return diagnostics.stream()
+        .anyMatch(row -> "release_clamped".equals(row.code()));
+  }
+
+  /**
    * Returns the deduped compiler ERROR codes recorded for one source
    * file (by absolute normalized path), in recording order — the #62
    * per-member evidence join. Rendering stays display-only: the join is
