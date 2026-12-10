@@ -28,9 +28,9 @@ Disassembled from
   OUTSIDE the observer sweep; signature dedupe at 867–874 via
   `MethodSignatureKey`, staticness ignored).
 - `ObserverGenerator.lambda$generateNotify$33` **actively supports static
-  observers**: `Modifier.isStatic(MethodInfo.flags())` at offsets 62–68,
-  static-invoke branch at 142 (`ifne 522`) — first-class support, not
-  tolerance.
+  observers**: `Modifier.isStatic(MethodInfo.flags())` at offsets 62–68
+  (`isStatic` invokestatic at 65), static-invoke branch at 142 (`ifne 522`)
+  — first-class support, not tolerance.
 - **No static-observer rejection exists in the jar** (whole-jar scan of
   every class's constant pool, 316 classes): the only "must not … static"
   string is the unrelated `"%s bean must not declare non-static final
@@ -96,7 +96,21 @@ the gates.
 
 None new. The static dimension of the `@Observes` family is now fully
 pinned on both channels, each grounded in first-hand ArC 3.40.1
-receipts. Historical note for the AGENTS backlog (out of scope here):
+receipts. Post-implementation review round 1 dispositioned:
+
+- K96 javadoc symbol citation corrected (review finding 1): the
+  candidate conjunct lives in `isBeanDeclared` —
+  `isQuarkusBeanCandidateDeclared` — not "isQuarkusBeanDeclared".
+- K33's ASSERTION MESSAGE intentionally still reads the
+  consistency-contract phrasing (review finding 2): PLAN-213 froze the
+  assertion ("the assertion is untouched"), and the failure message is
+  part of the assertion line; the grounded rationale lives in the
+  javadoc directly above. Deliberate, not stale — a message edit would
+  exceed the issue's javadoc-only sanction.
+- F3 offset citation harmonized to 62–68 across PLAN/RESOLUTION (review
+  finding 3).
+
+Historical note for the AGENTS backlog (out of scope here):
 AGENTS.md still references `config/coverage-floor.json` and
 `make validator-test`, which no longer exist at HEAD (the floor is
 native JaCoCo in pom.xml) — flagged by plan-review rounds 2–3 as an

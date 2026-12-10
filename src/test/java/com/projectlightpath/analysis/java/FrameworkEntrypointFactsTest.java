@@ -10242,7 +10242,8 @@ final class FrameworkEntrypointFactsTest {
    * and ObserverGenerator emits a static invocation), so declining the
    * direct arm would fabricate. Symmetric kill cell with K33: a future
    * staticness gate slipping into either the candidate conjunct of
-   * isQuarkusBeanDeclared or Gate.BEAN itself redds this pin or both.
+   * isBeanDeclared (isQuarkusBeanCandidateDeclared) or Gate.BEAN
+   * itself redds this pin or both.
    */
   @Test
   void k96DirectStaticObservesOnConcreteBeanEmits() throws IOException {
