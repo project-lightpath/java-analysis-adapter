@@ -10698,6 +10698,137 @@ final class FrameworkEntrypointFactsTest {
   }
 
   // ------------------------------------------------------------------
+  // K118/K119 (#242 CodeRabbit follow-up round, PLAN-238 §6b round 7):
+  // the INVERSE of the K115 shape — a CANDIDATE NESTED type inside a
+  // NON-CANDIDATE OUTER. The file-level componentOrPath gate
+  // short-circuited the whole field/method observation block when the
+  // OUTER failed, so an @ApplicationScoped static nested class inside
+  // an abstract outer was never OBSERVED; the fact-level member gate
+  // cannot restore missing observations. Round 7 makes the Quarkus
+  // field/method observation complete (every file scanned) and moves
+  // the top-level member's eligibility to the member arm of
+  // memberGatewayAllows. K119 pins the constructor arm's documented
+  // over-approximation (annotated-only at both layers; load-bearing
+  // in the e2e late-loading/cdi-injection).
+  // ------------------------------------------------------------------
+
+  /**
+   * K118 (#242 CodeRabbit follow-up, RED): an abstract
+   * `@ApplicationScoped` outer WITHOUT `@Path`, containing an
+   * `@ApplicationScoped` static nested class whose `@Inject` field
+   * and setter point at a concrete bean. The nested class IS an Arc
+   * bean candidate — its members are really injected and MUST emit.
+   * The outer's OWN top-level `@Inject` member never injects (abstract
+   * classes are never beans) and must decline — enforced by the
+   * member arm's file-level check, not by observation absence. Today
+   * the whole file is skipped at the file gate, so the nested members
+   * are missing facts (the RED half) and the outer's decline is
+   * vacuous (green today, load-bearing under mv11).
+   */
+  @Test
+  void k118CandidateNestedInNonCandidateOuterEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k118/src/main/java");
+    write(root, "demo/Helper118.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper118 { }
+        """);
+    write(root, "demo/AbsOuter.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class AbsOuter {
+          @Inject Helper118 outerField;
+          @jakarta.enterprise.context.ApplicationScoped
+          public static class Nested {
+            @Inject Helper118 nestedField;
+            @Inject void setNested(Helper118 helper) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(2, injections.size(),
+        "the nested candidate's field and setter members both emit — "
+            + "the file-level gate must not suppress a nested bean's "
+            + "members; facts: " + injections);
+    assertEquals(2, injections.stream()
+            .filter(item -> item.caller().contains("demo.AbsOuter$Nested#"))
+            .count(),
+        "both nested-member facts name the nested candidate; facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.AbsOuter#outerField"))
+            .count(),
+        "the abstract outer's own top-level member never injects — no "
+            + "consumption fact names it (enforced at the member arm, "
+            + "not by observation absence); facts: " + injections);
+  }
+
+  /**
+   * K119 (#242 CodeRabbit follow-up, PIN — the constructor arm's
+   * documented over-approximation): an abstract `@ApplicationScoped`
+   * top-level class with an `@Inject` CONSTRUCTOR over a concrete bean
+   * AND an `@Inject` field. The constructor arm is `annotated`-only at
+   * BOTH layers (it never consulted the file-level gate, and the fact
+   * layer exempts the constructor kind) — the constructor fact still
+   * EMITS through the annotated-class channel (the pre-existing
+   * over-approximation LOAD-BEARING in the e2e
+   * late-loading/cdi-injection: demo.App is unannotated and its
+   * `#<init>(Greeter)` fact is required). The field form declines.
+   * PIN is green today and must stay green under round 7 (a future
+   * file-level constructor "restoration" would redden the e2e cell —
+   * this pin makes the asymmetry deliberate and visible).
+   */
+  @Test
+  void k119ConstructorArmOverApproximationPinned() throws IOException {
+    Path root = quarkusRoot("quarkus-k119/src/main/java");
+    write(root, "demo/Helper119.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper119 { }
+        """);
+    write(root, "demo/AbsCtor.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class AbsCtor {
+          @Inject Helper119 outerField;
+          @Inject public AbsCtor(Helper119 helper) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.size(),
+        "exactly one fact — the constructor through the annotated-only "
+            + "arm; the field form declines; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.AbsCtor#<init>"))
+            .count(),
+        "the abstract class's @Inject constructor fact still emits "
+            + "(annotated-only arm, the documented over-approximation "
+            + "load-bearing in the cdi-injection e2e); facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.AbsCtor#outerField"))
+            .count(),
+        "the same class's @Inject field form declines (abstract is "
+            + "never a bean); facts: " + injections);
+  }
+
+  // ------------------------------------------------------------------
   // K112/K112b (#238 item 4): the producer channel's position-blind
   // candidateId — addProducerCandidates builds Top#method(params)
   // from the file-level factOwner, so a @Produces method declared in
