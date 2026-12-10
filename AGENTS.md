@@ -176,9 +176,12 @@ green in isolation do not prove their composition.
   (any direct JavaView construction), or a CLI path to them — carries
   `@Tag("sootup")`. Method-level tagging is always acceptable; class-level
   is the terse form for classes whose every cell builds a scene; mixed
-  classes tag their scene cells so the non-scene siblings keep writing
-  coverage data (class-tagging a mixed class silently removes measured
-  lines — the floor gate is the only adequacy gate). On a
+  classes tag their scene cells only, leaving their cheap non-scene
+  cells in the fast default lane (coverage is NOT the reason: the
+  sootup execution carries the JaCoCo agent too, so class-tagged cells
+  still write execution data — the boundary is the lane budget, the
+  fixed 6 GB heap / parallelism 2 that cheap cells have no reason to
+  pay). On a
   memory-constrained host,
   `JAVA_TOOL_OPTIONS=-Djunit.jupiter.execution.parallel.enabled=false make
   adapter-test` runs the same suite serially.
