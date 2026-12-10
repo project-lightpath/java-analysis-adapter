@@ -185,7 +185,16 @@ final class FrameworkEntrypointScanning {
     // the inherited bases ride the per-signature map ONLY (admitting
     // a base at type granularity would fabricate its overridden
     // methods as base facts after mv2a's probe, PLAN-238 §2.1).
+    // #238 item 2 (R3 closed): the SCHEDULER auto-add-scope promotions
+    // join as TYPE-level evidence too — a SchedulerProcessor-promoted
+    // class is a bean, so its OWN @Observes method registers (K98;
+    // instance-only filter retained in the mirror, K93b). The
+    // @Scheduled scan below still passes Set.of() and the @Scheduled
+    // side of a promoted class gains nothing: its schedule already
+    // emits through the auto-add-scope arm and the base @Scheduled
+    // discipline is unchanged (K17 green by run).
     Set<String> observerBeanEvidence = new HashSet<>(autoAddScopeTypes);
+    observerBeanEvidence.addAll(schedulerAutoAddScopeTypes);
     result.addAll(entrypointMethods(scanner, framework, CDI_OBSERVES_ANNOTATIONS,
         true, "message_listener", Gate.BEAN, observerBeanEvidence,
         inheritedObserverWitnesses));

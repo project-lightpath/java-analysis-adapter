@@ -58,8 +58,9 @@ final class InheritedObserverScanning {
    * methods is never entered. #159 P2.15 F5: the witness consults
    * THREE local-evidence kinds — the ConsumeEvent auto-add-scope
    * promotions, the unified bean-candidate predicate, and the
-   * SCHEDULER auto-add-scope promotions (witness-only; never in the
-   * observer evidence channel, R3). Same-named bases across files are
+   * SCHEDULER auto-add-scope promotions (#238 item 2: the scheduler
+   * set is now admitted into the observer evidence channel as TYPE-
+   * level evidence too, closing R3 — no longer witness-only). Same-named bases across files are
    * UNION-MERGED (plan-review round 2, NIT 4 — a put-overwrite would
    * silently narrow the pre-existing type-channel
    * over-approximation).
@@ -249,8 +250,9 @@ final class InheritedObserverScanning {
           continue;
         }
         // P2.15 F5: the SCHEDULER auto-add-scope promotions are a
-        // third witness evidence kind (witness-only — never in the
-        // observer evidence channel, R3); the raw-index static branch
+        // third witness evidence kind here (#238 item 2: they are
+        // ALSO the scanner's type-level observer evidence — no longer
+        // witness-only, R3 closed); the raw-index static branch
         // promotes no bean (FV5, K93b's instance-only filter).
         if (!(consumeEventAutoAddScopeTypes.contains(typeName)
             || schedulerAutoAddScopeTypes.contains(typeName)

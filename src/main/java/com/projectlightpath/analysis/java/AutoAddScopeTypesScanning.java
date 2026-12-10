@@ -56,9 +56,10 @@ final class AutoAddScopeTypesScanning {
    * map's canonical names (no literal re-spelling). The instance
    * filter is load-bearing: the raw-index STATIC branch (FV5)
    * schedules methods on non-bean classes and is NOT bean evidence
-   * (K93b). WITNESS-ONLY: this set is never admitted into the
-   * observer evidence channel (R3 — the channel stays
-   * ConsumeEvent-only, bounded).
+   * (K93b). #238 item 2 (R3 closed): the set is BOTH a #172 witness
+   * kind (InheritedObserverScanning) AND type-level observer
+   * evidence in the @Observes scan (the class's OWN observer
+   * registers, K98) — no longer witness-only.
    */
   static Set<String> schedulerAutoAddScopeTypes(SourceMetadataScanner scanner) {
     Set<String> result = new HashSet<>();

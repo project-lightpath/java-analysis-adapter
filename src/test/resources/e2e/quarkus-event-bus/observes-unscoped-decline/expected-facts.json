@@ -3,7 +3,7 @@
   "matrixProvenance": {
     "caseId": "observes-unscoped-decline",
     "expectedRelationship": "framework_owned",
-    "note": "Q5: canonical @Observes on a non-bean emits nothing. The adapter's auto-add-scope bean evidence keys on @ConsumeEvent only (consumeEventAutoAddScopeTypes, FrameworkEntrypointScanning), so an observer-only unscoped class declines — the contrast cell to dual-unscoped-class (E38), where the @ConsumeEvent sibling promotes the whole class. The adapter models no @Scheduled-driven observer promotion (unclosed residual; real Quarkus's SchedulerProcessor would promote such a class)."
+    "note": "Q5: canonical @Observes on a non-bean emits nothing. The adapter's auto-add-scope bean evidence keys on the ConsumeEvent and (since #238 item 2, K98) the instance-@Scheduled promotions, so an observer-only unscoped class declines — the contrast cell to dual-unscoped-class (E38), where the @ConsumeEvent sibling promotes the whole class. A class with a canonical instance @Scheduled would now emit its own observer (the R3 residual is closed); this fixture is @Observes-only, so it keeps declining."
   },
   "analysisContext": { "kind": "quarkus-observer" },
   "expectedAbsent": [
