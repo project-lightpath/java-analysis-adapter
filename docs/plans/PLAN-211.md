@@ -1172,3 +1172,51 @@ line targets; the 16-thread accounting completeness.
   only once §16 T6 lands — the GREEN message states the sentence is
   backed by the §16-strengthened gate, not the §14 gate as originally
   worded.
+
+## 17. Owner round 3: the six remaining threads (2026-12-09 pass)
+
+Four §15 threads (B5a1Z, 7O5T, 7O5t, 7O56) remain unresolved by the
+bot while our receipts stand (verified: the pinning cells are green at
+HEAD in this round's four evaluation runs; the receipt table §15 with
+per-thread commits and cells is unchanged). No new action exists for
+them; the pass re-plies receipts only if the bot persists.
+
+Two new threads on our new T4/T5 code (both verified on the tree at
+3579f98f):
+
+- **T7 — B-CCrLT (MINOR, ACCEPT, quick win).** `reDerivedAnswer`'s
+  `memberHit.get(0)` guards only the FIRST cached hit: if both
+  duplicate `A$B` declarations declare `C` and the first hit's file
+  is deleted while the second survives, the guard rejects the answer
+  entirely — the caller receives nothing for a chain a current
+  declaration supports. Fix: filter the `memberHit` candidates by
+  `walkedFileByPath()` membership FIRST, then select; return empty
+  only when no usable candidate remains (CodeRabbit's suggested
+  direction verbatim). RED cell 29: the cell-25b fixture with the
+  chain declared in BOTH duplicate files — pre-fix post-deletion
+  resolve is empty (wrong); post-fix the surviving hit answers
+  present-and-verified.
+- **T8 — B-CCrLd (MINOR, ACCEPT, the content-staleness half).**
+  Deeper staleness than existence: a cached MEMBER hit whose file
+  still EXISTS but whose CONTENT changed so the nested type is no
+  longer declared still passes the T4 file check and confirms the
+  chain (`nestedTypeUnverified=false` for a type the current source
+  does not declare). Fix (CodeRabbit's suggested direction): the walk
+  is the site-truth source, so the CHAIN CONFIRMATION grounds in the
+  current walked source — a `memberChainHits` confirmation counts
+  only when at least one merged current site passes the same
+  `declaresNestedChain` check `chainUnverified` applies. A
+  content-stale hit degrades to UNVERIFIED (the flag set, the
+  enclosing sites retained — the §16 T5 answer shape), never a
+  fabricated confirmation; a full content-index rebuild stays the
+  recorded follow-up (its cost is the plan-accepted cache lifetime).
+  RED cell 30: the cell-25b fixture variant where the deleted file is
+  REWRITTEN (file exists, content no longer declares C) — pre-fix
+  present-and-verified (wrong); post-fix present with
+  `nestedTypeUnverified=true`.
+
+Order: T7 (mechanical) then T8 (the shared confirmation grounding).
+The healthy path is byte-identical: a current-walk memberChainHit
+whose file is current content also passes `declaresNestedChain`
+(measured: the cell-25b warm assertion and every §13 cell assert
+flag=false on exactly that shape).
