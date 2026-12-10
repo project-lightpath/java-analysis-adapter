@@ -1437,7 +1437,7 @@ child's static schedule emits).
   redesign closes this for BOTH the abstract- and vetoed-base
   families and stays a follow-up; extended note in RESOLUTION-159.
 
-### Cell matrix (K89–K93b)
+### Cell matrix (K89–K95)
 
 | Cell | Shape | Expect |
 |------|-------|--------|
@@ -1447,20 +1447,113 @@ child's static schedule emits).
 | K92 | RED: UNSCOPED vetoed base with `@ConsumeEvent` + `@Observes` + scoped direct child (overrides neither) | `onObs` EMITS through the child bean; `onEvent` DECLINES (consumers are never inherited) |
 | K93 | RED: concrete vetoed `@ApplicationScoped` base with `@Observes` + an UNSCOPED child with an instance `@Scheduled` | BOTH `C7#job` (the schedule) and `B7#onBaseEvent` (the inherited observer) EMIT |
 | K93b | PIN: the same base with an UNSCOPED child whose only `@Scheduled` is STATIC | the child's static schedule EMITS (FV5); the base observer DECLINES (a static-schedule child is not bean evidence) |
+| K94 | RED (plan-review round 1 finding 3 — the F5 × abstract-arm interaction): ABSTRACT `@ApplicationScoped` base with `@Observes` + an UNSCOPED instance-`@Scheduled` child | base observer EMITS — F5's witness serves BOTH base arms (the shared `concreteSubclassBeanExists`); a wiring defect admitting the scheduler set into only the vetoed path would leave this red |
+| K95 | PIN (finding 4 — the F4 asymmetry boundary): UNSCOPED ABSTRACT base with `@Observes` + scoped direct child | base observer STAYS DECLINED — the #172 un-annotated-base boundary. The asymmetry inside one predicate is inherited from #172's accident-restoration line and recorded here plainly: ArC's index walk registers an annotationless abstract base's observer equally, and restoring that corner belongs to the #84/#94 un-annotated-base family, NOT to the vetoed corner F4 opened |
 
 Regression guards: K47/K78–K82/K85–K88 stay green under F1–F5;
-K44+K45 (real vetoes), K16/K18–K20/K24–K43 (#172 witness and
-resolution cells — F3/F5 touch the shadow guard and the witness the
-#172 cells pin), the quartz/extends arms' existing pins under the
-shared-helper change F2. Mutation receipts: mv12 (F1's argument mask
-dropped) ⇒ red K89; mv13 (F2's local filter dropped) ⇒ red K90
-(plus any local-namesake-dependent extends cells, partition by run);
-mv14 (F3's chain walk reverted to the single immediate enclosing) ⇒
-red K91; mv15 (F4's annotation-drop reverted) ⇒ red K92; mv16 (F5's
-witness admission dropped) ⇒ red K93; K93b un-mutation-guarded
-(the static-exclusion is FV5's existing arm, pinned by the cell).
-Gates after GREEN: `make adapter-test`, `make java-lint`,
-`make adapter-coverage`.
+K16/K18–K20/K24–K43 (#172 witness and resolution cells — F3/F5
+touch the shadow guard and the witness they pin), the quartz/extends
+arms' existing pins under the shared-helper change F2 (round-1
+verified: every existing shadow pin uses member or inherited
+namesakes, never local — the mv13 extras set is expected-EMPTY).
+K54's premise is STRENGTHENED by F1 (its token is a string literal,
+invariant under the argument mask).
+
+Mutation receipts (EXACT partitions, per the P2.13 discipline): mv12
+(F1's argument mask dropped from the isArcVetoed occurrence scan) ⇒
+red exactly {K89}; mv13 (F2's local filter dropped) ⇒ red exactly
+{K90} (round-1 verified: the test tree has no other local namesake of
+Vetoed/JobBuilder/QuartzJobBean or any extends spelling); mv14 (F3's
+chain walk reduced back to the single immediate enclosing) ⇒ red
+exactly {K91}; mv15 (F4's annotation-drop reverted) ⇒ red exactly
+{K92}; mv16 (F5's witness admission dropped) ⇒ red exactly {K93,
+K94}; mv17 (the F5 mirror's instance-only filter dropped — the
+round-1 finding-6 addition: the filter is NEW F5 code where FV5's
+existing arm does not apply) ⇒ red exactly {K93b}. Gates after
+GREEN: `make adapter-test`, `make java-lint`, `make adapter-coverage`.
+
+### Implementation notes pinned by round 1 (findings 6–8)
+
+- F3 EXTENDS the walk, not replaces it: the immediate enclosing
+  prefix (the current `lastIndexOf('$')` segment) stays FIRST, so
+  K80 holds by construction; an unresolvable prefix contributes NO
+  shadow (`.orElse(false)` discipline) ⇒ the veto applies ⇒ the
+  fail direction is root-loss, never fabrication — the safe
+  direction per AGENTS.
+- F5's mirror REUSES the mechanism map
+  (`QUARKUS_SCHEDULED_ANNOTATIONS.get("Scheduled").canonicalNames()`)
+  rather than re-spelling the literal — a second literal cannot
+  drift (finding 8; the ConsumeEvent builder's own literal-spelling
+  is an inherited pre-existing pattern, not extended).
+- F1's mask preserves annotation name tokens (masks only paren
+  interiors — TextLayer07:110–135), so a DIRECT
+  `@jakarta.enterprise.inject.Vetoed` survives; jakarta `Vetoed` has
+  no members, so an argumented lookalike `@Vetoed(...)` cannot be a
+  real veto.
+
+### Residual dispositions, amended by round 1 (findings 5 and 2)
+
+- **R1 REWORDED (finding 5):** the qualified arm matches by EXACT
+  canonical text (`VETOED_CANONICAL_NAMES.contains(annotationType(...))`),
+  so a member-chain spelling `@Q.jakarta.enterprise.inject.Vetoed`
+  already EMITS (round-1 probe: the contains check fails on the
+  type-prefixed text). The residual is narrower than first written:
+  it exists only when the full spelling TEXT EQUALS the canonical
+  name while an in-scope member chain binds it otherwise (first
+  segment `jakarta` naming a type — CodeRabbit's javac receipt).
+  The "family convention" argument is a POLICY argument, not a
+  shared-mechanism constraint: the veto arm never flows through
+  `resolveReferenceType`'s lowercase-first-segment rule (TextLayer14:67,
+  round-1 verified); the recorded policy is to keep the exact-text
+  convention for this ultra-exotic shape and revisit it seam-wide if
+  at all.
+- **R3 (finding 2 — the F5 own-`@Observes` manifestation, NEW
+  residual):** a scheduler-promoted class's OWN `@Observes` methods
+  stay declined: the observer evidence channel admits only the
+  ConsumeEvent promotions (the #94-modeled build step; K47/E18) and
+  is deliberately NOT extended to the F5 mirror, keeping F5
+  bounded to the witness. Pre-existing at the merge base (an
+  unscoped class with instance `@Scheduled` + `@Observes` declined
+  before this PR too); ArC-true emission would require admitting
+  `schedulerAutoAddScopeTypes` into `observerBeanEvidence` — now one
+  line away with the mirror built, recorded as the follow-up.
+- **R2** unchanged (the #214 per-signature witness-channel residual,
+  round-1 verified against RESOLUTION-172:255–258 and the
+  merge-base grep: no veto check existed anywhere in
+  FrameworkEntrypointScanning at 4a205e3b).
+
+## P2.15.1 Plan review round 1 (adversarial, READ-ONLY subagent) — disposition
+
+Verdict PLAN-NEEDS-WORK — all five probe reproductions and the five
+fix designs confirmed sound; findings folded:
+
+1. **BLOCKER — the scratch probe was committed AGAIN with the plan
+   commit** (the fa12ba9d violation class, second occurrence — the
+   `git rm`/`git add -A` ordering trap). Fold: file deleted, the
+   UNPUSHED plan commit amended (now plan-only; `git ls-files` shows
+   zero scratch classes).
+2. **MAJOR — F5's own-@Observes manifestation dispositioned as
+   residual R3** (pre-existing at the merge base; the evidence
+   channel stays ConsumeEvent-only to keep F5 bounded; the follow-up
+   is one line away once the mirror exists).
+3. **MAJOR — the F5 × abstract-arm interaction cell added (K94, RED)**
+   — the shared witness serves both base arms; a one-sided wiring
+   defect now reddens.
+4. **MINOR — the F4 asymmetry dispositioned + pinned (K95):** the
+   un-annotated-abstract corner stays declined (the #172 boundary)
+   while the vetoed corner opens; ArC treats both alike via the
+   index walk — restored plainly in the cell javadoc and R2/#84/#94
+   family record.
+5. **MINOR — R1 reworded** per the round-1 probes (exact-text match;
+   type-prefixed spellings already emit; the convention claim
+   restated as policy).
+6. **MINOR — mutation partitions made EXACT (mv12–mv17)** with the
+   mv13 extras set verified expected-empty, and K93b given its own
+   cheap receipt mv17 (the instance-only filter is new F5 code).
+7. **NIT — F3 extend-not-replace semantics + fail direction pinned**
+   in the implementation notes.
+8. **NIT — F5's mirror reuses QUARKUS_SCHEDULED_ANNOTATIONS' map**
+   (no literal re-spelling).
 
 ## P2.13 CodeRabbit PR review round 1 (on #226) — disposition
 
