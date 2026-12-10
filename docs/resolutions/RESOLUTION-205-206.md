@@ -101,6 +101,19 @@ jacoco-plugin and java25 comment blocks were updated in the same commit
 
 ## Residuals (documented, not actioned here)
 
+- **Repo-infra observation surfaced while integrating main (2026-12-09,
+  after PR #214 merged mid-flight):** `E2eScenarioSuiteTest` enumerates
+  `/e2e` from `target/test-classes`, and `process-test-resources` never
+  deletes removed files — when a fixture is renamed upstream
+  (#214 renamed `inherited-observer-decline` → `inherited-observer-base`),
+  a stale copy keeps running on any uncleaned checkout with its OLD
+  expectations against NEW production code (observed: stale cell failed
+  against #214's restored inheritance emission; pure origin/main passed
+  86/0). Fix is `rm -rf target/test-classes/e2e` — CI runs clean, but
+  local/agent worktrees must know. A clean-before-resource-copy or
+  orphan-detection hardening is a possible follow-up issue (owner's
+  call; the suite's orphan check reads the same stale tree, so it
+  cannot catch this).
 - `SourceTreeZeroRootsDiagnosticTest` has mixed cells under a
   class-level tag (Z2/Z3/Z8 are non-scene): its non-scene cells'
   coverage is carried by `SceneFreeZeroRootsDiagnosticTest`'s cells now;
