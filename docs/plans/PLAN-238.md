@@ -652,13 +652,19 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   cell (observations preserved — grown for previously
   gate-failing files, parity-neutral: both flag states scan the
   same larger surface), all Spring injection cells (their file
-  gate unchanged), the five SCANNER-LEVEL quarkus
-  injectionPoints() call sites (plan-review round 8 finding 4:
-  JavacFrameworkAnnotationMigrationTest:141/:696,
-  JavacQualifierSentinelTest:465, JavacSymbolIndexDefaultOnTest:249,
-  JavaAnalysisAdapterTest:3698 — all gate-passing fixtures, listed
-  so a scanner-level redden from observation growth is attributed
-  by run, not discovered ad hoc), and the e2e
+  gate unchanged), the SIX SCANNER-LEVEL quarkus
+  injectionPoints() call sites (plan-review round 8 finding 4,
+  amended by the post-impl round's finding 1 — the round-7 draft
+  said "five" and missed one, and the cites were off by one:
+  JavacFrameworkAnnotationMigrationTest:140/:695/:1037,
+  JavacQualifierSentinelTest:464, JavacSymbolIndexDefaultOnTest:248,
+  JavaAnalysisAdapterTest:3697 — the :1037 site is the
+  `noneMatch("value")` absence cell, green and PROVABLY IMMUNE to
+  observation growth: its rationale is the INJECT_FIELD regex SHAPE
+  (the site is undiscoverable in BOTH flag states, per its own
+  comment), not observation gating; all six listed so a
+  scanner-level redden from observation growth is attributed by
+  run, not discovered ad hoc), and the e2e
   `late-loading/cdi-injection` expectation (the constructor-arm
   load-bearing cell). Gates after GREEN + receipts: make
   adapter-test (all three executions), make java-lint, make
