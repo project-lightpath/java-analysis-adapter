@@ -23,6 +23,7 @@ final class AdapterScanDiagnostics {
   static List<SemanticCallFacts.Diagnostic> scanDiagnostics(AnalysisContext context) {
     List<SemanticCallFacts.Diagnostic> diagnostics =
         new ArrayList<>(sourceTreeZeroRootsDiagnostics(context));
+    diagnostics.addAll(sourceTreeMissingRootDiagnostics(context));
     diagnostics.addAll(springDataDiagnostics(context));
     return List.copyOf(diagnostics);
   }
@@ -70,6 +71,73 @@ final class AdapterScanDiagnostics {
         "analysisScope " + context.analysisScope() + " includes none of the "
             + declared.size() + " declared source roots (" + roots
             + "); zero source roots are included and the source-backed scan is empty"));
+  }
+
+  /**
+   * Issue #207: a declared source root that is INCLUDED and matches the
+   * analysisScope but contributes nothing to the source walk (a typo'd
+   * path, a not-yet-generated tree, a regular file at the root path, or
+   * ANY symbolic link at the root path — the walk's plain
+   * {@code Files.walk} does not follow a link start, probe-verified, so
+   * a link root yields zero files while {@code Files.isDirectory} alone
+   * would say true) is an incomplete scan that must be visible, never
+   * clean. One diagnostic PER non-contributing root: a partially
+   * missing root set degrades the scan even when surviving roots still
+   * contribute files.
+   *
+   * <p>Like the #154 zero-roots diagnostic, this is scan-global (it
+   * blocks DEFINITE promotion for the whole scan) and fires for the unset
+   * input mode too, which reads as SOURCE_TREE. The SOURCE_ARCHIVE mode
+   * is doubly excluded: a caller-built SOURCE_ARCHIVE context cannot
+   * declare source roots at all (validator rejection — the
+   * extracted-roots builder marker is adapter-internal), so the only
+   * SOURCE_ARCHIVE roots reaching this code are the extractor's freshly
+   * created trees; the mode gate is defense in depth. BINARY_ARCHIVE
+   * cannot declare source roots. Disjoint from
+   * the #154 code by construction: that one requires
+   * {@code includedSourceRoots().isEmpty()}, this one requires it
+   * non-empty, so at most one of the two fires.
+   *
+   * <p>The {@code required} flag never gates the diagnostic (a silently
+   * skipped optional declared root is equally invisible to a default
+   * facts consumer); it rides in the detail. The detail names only the
+   * caller-supplied declaredPath — echoed as-is (the absolute-path
+   * decision: the string is returned to the same caller that declared
+   * it, unlike the #33 leak where the adapter resolved and added a disk
+   * path).
+   */
+  private static List<SemanticCallFacts.Diagnostic> sourceTreeMissingRootDiagnostics(
+      AnalysisContext context) {
+    if (context.inputMode() != AnalysisContext.InputMode.SOURCE_TREE) {
+      return List.of();
+    }
+    List<SemanticCallFacts.Diagnostic> result = new ArrayList<>();
+    for (AnalysisContext.SourceRoot root : context.includedSourceRoots()) {
+      if (java.nio.file.Files.isSymbolicLink(root.path())) {
+        // Round-2 review HIGH, probe-verified: the walk (plain Files.walk,
+        // no FOLLOW_LINKS) does not follow a symlinked START, so any link
+        // at the root path contributes zero files - a silent skip the
+        // check must mirror, never report clean (Files.isDirectory alone
+        // follows the link and would).
+        result.add(new SemanticCallFacts.Diagnostic(
+            "source_tree_missing_declared_root",
+            root.declaredPath(),
+            "declared source root " + root.declaredPath() + " [" + root.scope()
+                + ", included] is a symbolic link the source walk does not"
+                + " follow (required=" + root.required()
+                + "); its sources are excluded from the scan"));
+        continue;
+      }
+      if (!java.nio.file.Files.isDirectory(root.path())) {
+        result.add(new SemanticCallFacts.Diagnostic(
+            "source_tree_missing_declared_root",
+            root.declaredPath(),
+            "declared source root " + root.declaredPath() + " [" + root.scope()
+                + ", included] is not a directory on disk (required="
+                + root.required() + "); its sources are excluded from the scan"));
+      }
+    }
+    return result;
   }
 
   /**
