@@ -442,6 +442,93 @@ class AdvisoryTypeLookupTest {
   }
 
   /**
+   * PLAN-211 §17 cell 29 (B-CCrLT — filter-then-select): BOTH
+   * duplicate A$B declarations declare C; the file whose cached hit
+   * resolves FIRST (the MAIN duplicate: the build order is
+   * absolute-path-lexicographic) is deleted while the TEST duplicate
+   * survives declaring the chain. The get(0)-then-guard rejects the
+   * answer despite the surviving current declaration; the fix selects
+   * the first CURRENT hit and returns empty only when none remain.
+   */
+  @Test
+  void currentMemberHitIsSelectedBeforeRejection() throws IOException {
+    Path root = temp.resolve("c29");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    // C declared in BOTH duplicates: the main file's cached hit is
+    // get(0) (absolute-path sort); the SURVIVOR must still answer.
+    write(sourceRoot, "demo/First.java",
+        "package demo; public class First {} class A$B { class C {} }");
+    write(testRoot, "demo/Duplicate.java",
+        "package demo; class A$B { class C {} }");
+    AnalysisContext context = baseBuilder("c29", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot,
+            AnalysisContext.Scope.TEST, true)
+        .build();
+    // Warm the cache with both duplicates present.
+    AdvisoryTypeLookup before = AdvisoryTypeLookup.of(context);
+    assertTrue(before.resolve("demo.A$B$C")
+        .filter(answer -> !answer.nestedTypeUnverified()).isPresent());
+
+    // Delete the MAIN duplicate (the get(0) cached hit's file); the
+    // TEST duplicate survives and declares the chain.
+    Files.delete(sourceRoot.resolve("demo/First.java"));
+    AdvisoryTypeLookup after = AdvisoryTypeLookup.of(context);
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> survivor =
+        after.resolve("demo.A$B$C");
+    assertTrue(survivor.isPresent(),
+        "the surviving current declaration must still answer — "
+            + "rejection applies only when NO usable candidate "
+            + "remains: " + survivor);
+    assertTrue(!survivor.get().nestedTypeUnverified(),
+        "the surviving declaration declares the chain: " + survivor);
+    assertTrue(survivor.get().sites().stream()
+            .anyMatch(site -> site.displayPath().contains("Duplicate")),
+        "the site is the SURVIVING declaration's: " + survivor.get());
+  }
+
+  /**
+   * PLAN-211 §17 cell 30 (B-CCrLd — content-staleness, committed
+   * c25b geometry): the C-declaring TEST duplicate is REWRITTEN to an
+   * empty A\$B — the file still exists, but NO current site declares
+   * the chain. The cached member hit confirms through the hardcoded
+   * false; the T8 grounding degrades it to UNVERIFIED with the sites
+   * retained — never a fabricated confirmation.
+   */
+  @Test
+  void contentStaleHitDegradesToUnverified() throws IOException {
+    Path root = temp.resolve("c30");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/First.java",
+        "package demo; public class First {} class A$B {}");
+    write(testRoot, "demo/Duplicate.java",
+        "package demo; class A$B { class C {} }");
+    AnalysisContext context = baseBuilder("c30", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot,
+            AnalysisContext.Scope.TEST, true)
+        .build();
+    AdvisoryTypeLookup before = AdvisoryTypeLookup.of(context);
+    assertTrue(before.resolve("demo.A$B$C")
+        .filter(answer -> !answer.nestedTypeUnverified()).isPresent());
+
+    // REWRITE the test duplicate to an EMPTY A\$B — the file stays on
+    // disk, the content no longer declares C.
+    Files.writeString(testRoot.resolve("demo/Duplicate.java"),
+        "package demo; class A$B {}\n");
+    AdvisoryTypeLookup after = AdvisoryTypeLookup.of(context);
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> answer =
+        after.resolve("demo.A$B$C");
+    assertTrue(answer.isPresent(),
+        "the enclosing owner is still current — the answer keeps the "
+            + "sites with the chain degraded to UNVERIFIED: " + answer);
+    assertTrue(answer.get().nestedTypeUnverified(),
+        "the cached hit confirms a chain no current source declares — "
+            + "degraded to unverified, never a confirmed chain: "
+            + answer.get());
+  }
+
+  /**
    * PLAN-211 §16 cell 26 (CodeRabbit B-69a): a coverage-degraded
    * index cannot REFUTE a chain, but it still owns the
    * enclosing-declaration sites it saw — the degraded branch retains
