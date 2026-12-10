@@ -508,6 +508,34 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   332/333 pre-merge FactsTest count) ⇒ RESOLUTION-238 labels the
   ledger hashes pre-rewrite and records the merged-tree 333/333.
 
+- **Post-impl round 3** (fresh subagent, full-diff, Engram-grounded):
+  verdict NEEDS-WORK — 1 MINOR + 1 NIT, both doc-lifecycle; folded.
+  F1 (MINOR: the round-2 fold closed with a dangling gate-receipt
+  promise — the in-tree EVIDENCE certified the pre-round-2 state) ⇒
+  a final-state EVIDENCE_238 commit added on the post-fold tree
+  (adapter-test 333/333 all three executions incl. the sootup lane
+  against the re-committed generated gate, java-lint zero new,
+  adapter-coverage 0.9300 vs 0.85), and the round-2 message's
+  trailing "full gates re-run on this state follows" replaced by a
+  msg-pass pointing at it. F2 (NIT: §6b's round-1 F4 entry omitted
+  the amendment incident it references elsewhere) ⇒ the incident is
+  now recorded in the canonical log, including the mv8-receipt
+  validity argument (the full-lane K114 failure against the
+  pre-amendment state is the negative control re-proving the red
+  side).
+
+- **Post-impl round 4** (fresh subagent, CONVERGENCE round,
+  full-branch sweep): verdict NEEDS-WORK — 2 MINOR, both text-only,
+  both folded. F1 (a SEVENTH stale renumber cite the round-2 repair
+  missed: `witnessedObserverSignatureKeys` javadoc's "K97b" →
+  K106b — the third site in the same class). F2 (no round-3 entry in
+  §6b, and RESOLUTION-238's ledger never named the final
+  EVIDENCE commit, leaving the superseded receipts as the pointer) ⇒
+  this entry, plus the RESOLUTION ledger sentence naming the
+  final-tree receipts commit. Round 4's reviewer stated the branch
+  merits IMPLEMENTATION-SOUND after these folds; a final convergence
+  round confirms.
+
 ## 7. Confidence
 
 **0.85** overall (pre-review 0.78 → 0.81 R1 → 0.84 R2 → 0.85 R3,

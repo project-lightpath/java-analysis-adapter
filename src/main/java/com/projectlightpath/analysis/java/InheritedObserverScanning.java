@@ -224,7 +224,7 @@ final class InheritedObserverScanning {
    * colliding declaration costs only ITS key — every base key the
    * bean subclass does not declare stays witnessed through that bean
    * (and a key overridden by one child is witnessed through any
-   * other bean child that does not declare it; K97b). The key is
+   * other bean child that does not declare it; K106b). The key is
    * compared on parameter/return TYPE TEXT, approximating Jandex's
    * erased types: the under-match residual is generic specialization
    * (different text, same erasure keeps the witness — recorded in

@@ -210,4 +210,8 @@ documented there. Post-implementation folds: REVIEW_238 round 1
 (rebase + renumber K105–K113 + K114), round 1 amendment (the
 generated-seam gate re-commit, disclosed), EVIDENCE_238 final
 gate receipts, post-impl round 2 fold (review-finding text
-repairs — see PLAN-238 §6b).
+repairs — see PLAN-238 §6b), post-impl rounds 3–4 folds (final-tree
+gate receipts + the amendment-incident and round logs — see
+PLAN-238 §6b; the final-tree receipts commit is the LAST
+EVIDENCE_238 on the post-round-2-fold tree, superseding the earlier
+merged-tree entry).
