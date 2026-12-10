@@ -9,7 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Stream;
 
 /**
  * The #71 declared-root walk (extracted from {@link AdvisoryTypeLookup}
@@ -221,9 +220,12 @@ final class AdvisoryDeclaredRootWalk {
    * never silently skipped. No eager sort: {@code sorted()} would
    * buffer the whole stream before emitting, so a mid-walk failure
    * would discard every file already seen — site determinism comes
-   * from the caller's own sort instead. The filter chain is deliberately
-   * expressed once, differently from
-   * {@code SourceMetadataScannerState.files()}'s own walk (CPD).
+   * from the caller's own sort instead. Since #237 item A the
+   * stream-open policy and the descriptor predicate live in
+   * {@link SourceRootWalkSupport}; the filter ORDER below (descriptor
+   * first, then {@code .java} name, then regularity) is this site's
+   * own and is preserved exactly — the default scan's
+   * {@code selectEntries} deliberately evaluates a different order.
    */
   private static void collectJavaSources(
       Path directory,
@@ -231,29 +233,23 @@ final class AdvisoryDeclaredRootWalk {
       java.util.function.Consumer<Path> sink,
       java.util.function.Consumer<Path> unresolvable,
       java.util.function.Consumer<Path> descriptor) throws IOException {
-    Stream<Path> paths = followLinks
-        ? Files.walk(directory, java.nio.file.FileVisitOption.FOLLOW_LINKS)
-        : Files.walk(directory);
-    try (paths) {
+    SourceRootWalkSupport.walkTree(directory, followLinks, path -> {
       // The descriptor exclusion is RECORDED, never silent (CodeRabbit
       // round 2 on PR #115: an input a walker skips must be visible to
       // the surface that skips it).
-      paths.filter(path -> {
-            if (isDescriptorSource(path)) {
-              descriptor.accept(path);
-              return false;
-            }
-            return true;
-          })
-          .filter(path -> path.getFileName().toString().endsWith(".java"))
-          .forEach(path -> {
-            if (Files.isRegularFile(path)) {
-              sink.accept(path);
-            } else if (!Files.exists(path)) {
-              unresolvable.accept(path);
-            }
-          });
-    }
+      if (SourceRootWalkSupport.isDescriptorSource(path)) {
+        descriptor.accept(path);
+        return;
+      }
+      if (!path.getFileName().toString().endsWith(".java")) {
+        return;
+      }
+      if (Files.isRegularFile(path)) {
+        sink.accept(path);
+      } else if (!Files.exists(path)) {
+        unresolvable.accept(path);
+      }
+    });
   }
 
   private record WalkedEntry(Path lexicalPath, AnalysisContext.SourceRoot root) {}
@@ -309,10 +305,5 @@ final class AdvisoryDeclaredRootWalk {
     Path normalized = path.toAbsolutePath().normalize();
     return root.declaredPath() + "/"
         + root.path().relativize(normalized).toString().replace('\\', '/');
-  }
-
-  private static boolean isDescriptorSource(Path path) {
-    String name = path.getFileName().toString();
-    return name.equals("package-info.java") || name.equals("module-info.java");
   }
 }

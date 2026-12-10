@@ -6,7 +6,6 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /** Responsibility layer for the source-backed Java metadata scanner. */
 abstract class SourceMetadataScannerState {
@@ -347,15 +346,17 @@ static final List<String> SUPPORTED_HTTP_METHODS =
       if (!Files.isDirectory(root.path())) {
         continue;
       }
-      try (Stream<Path> paths = Files.walk(root.path())) {
+      try {
         // Review round 1: no sorted() — within ONE walk every path key is
         // unique, so sorting cannot change putIfAbsent winners; across
         // overlapping roots the root loop's most-specific-first order
         // governs attribution, and the read stage re-sorts by key. The
         // old filter-then-sort buffered only selected files; sorting the
         // full entry stream (pre-round-1) would have buffered every
-        // directory entry as well.
-        paths.forEach(path -> {
+        // directory entry as well. The stream-open policy (#237 item A)
+        // lives in SourceRootWalkSupport.walkTree; the filter order and
+        // recording below are this site's own and stay unchanged.
+        SourceRootWalkSupport.walkTree(root.path(), false, path -> {
           if (Files.isSymbolicLink(path) && !Files.isRegularFile(path)) {
             // Issue #232: record the skip instead of continuing
             // silently — but never for an entry that is itself a
@@ -374,7 +375,7 @@ static final List<String> SUPPORTED_HTTP_METHODS =
           // to a regular .java file falls through and contributes.
           if (Files.isRegularFile(path)
               && path.toString().endsWith(".java")
-              && !isDescriptorSource(path)
+              && !SourceRootWalkSupport.isDescriptorSource(path)
               && context.includesSourceFile(path, declared)) {
             walked.putIfAbsent(path.toAbsolutePath().normalize(), root);
           }
@@ -385,12 +386,6 @@ static final List<String> SUPPORTED_HTTP_METHODS =
     }
     selectedEntries = walked;
     skippedSymbolicLinks = skipped;
-  }
-
-  /** Excludes Java compilation descriptors that do not declare a top-level type. */
-  private static boolean isDescriptorSource(Path path) {
-    String name = path.getFileName().toString();
-    return name.equals("package-info.java") || name.equals("module-info.java");
   }
 
   record DynamicSite(int offset, String symbol, String target) {}
