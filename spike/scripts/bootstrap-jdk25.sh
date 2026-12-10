@@ -2,9 +2,13 @@
 # Pins the JVM used by the java25-e2e behavior lane (issue #164): the lane
 # compiles AND RUNS real Java 25 fixtures (instance main methods, compact
 # source files), so it must run under a digest-verified Temurin 25.0.5.1+2.
-# This is a BEHAVIOR pin only — it is never a measurement lane (make
-# java-lint stays pinned to Temurin 17.0.21.1; PMD numbers are not taken
-# under 25). Prints the JDK home directory (JAVA_HOME) on stdout.
+# Issue #230: the pin is measurement-relevant now — adapter-coverage arms
+# the java25 lane in a second invocation under this JDK, whose JaCoCo
+# session joins the coverage denominator (append-merged with the 17-pinned
+# sessions; target/classes are compiled under 17 and guarded by digest).
+# make java-lint itself stays pinned to Temurin 17.0.21.1; PMD numbers
+# are never taken under 25. Prints the JDK home directory (JAVA_HOME) on
+# stdout.
 #
 # Usage:
 #   bootstrap-jdk25.sh                 resolve (download + verify) the pinned JDK

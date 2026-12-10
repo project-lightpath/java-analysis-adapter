@@ -30,8 +30,10 @@ import org.junit.jupiter.api.io.TempDir;
  * assertions, and the instance-main fixture assertion-free (CodeRabbit
  * round 1, CR-1) — compact source files never enter {@code analyze()}.
  *
- * <p>This is a BEHAVIOR lane only, never a measurement lane: {@code make
- * java-lint} stays pinned to Temurin 17.0.21.1 (#64), and this class asserts
+ * <p>BEHAVIOR lane when run standalone ({@code make java25-e2e}); since
+ * #230 its cells join the adapter-coverage denominator when that lane
+ * arms this execution. {@code make java-lint} stays pinned to Temurin
+ * 17.0.21.1 (#64), and this class asserts
  * no resolver behavior ({@code JavacResolverAccuracyTest} does not run under
  * 25 and gains no 25 baseline here).
  *

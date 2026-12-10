@@ -133,11 +133,12 @@
                smallest heap known to pass the actual two-scene workload
                (re-probed 2026-12-06: 2g single-trial pass, no two-scene OOM
                point measured), the sootup lane's sizing convention; serial
-               execution. NOTE: ${jacoco.agent} is still deliberately
-                omitted here (this lane is JDK-25-pinned and
-                deliberately outside coverage measurement per #164);
-                including this lane in adapter-coverage later requires
-                adding the agent here in the same change. -->
+               execution. ${jacoco.agent} is carried since #230, when
+                this lane joined the adapter-coverage denominator
+                (pom property empty in plain runs — the sootup-test
+                precedent); make adapter-coverage arms the lane in a
+                second JDK-25 invocation appending to the same
+                target/jacoco.exec before the report/check steps. -->
           <execution>
             <id>java25-test</id>
             <goals>
@@ -147,14 +148,20 @@
               <groups>java25</groups>
               <skip>${java25.skip}</skip>
               <!-- Visibility guard (#190 native-gates, owner policy
-                   2026-12-08): a zero-test run of this lane must fail.
-                   Surefire's native failIfNoTests (explicitly pinned here)
-                   plus failIfNoSpecifiedTests (native default, covers the
-                   -Dtest= filter matching nothing) replace the retired
-                   check_surefire_lane.py. The NUMBER of tests is not a
-                   quality measure — only absence is fatal. -->
+                   2026-12-08): a -Dtest= filter matching nothing fails
+                   natively via failIfNoSpecifiedTests. LIMIT (probed in
+                   #230 E1): surefire does NOT fail a group-filtered
+                   zero-test execution (phase-1 default/large-archive/
+                   sootup executions print "Tests run: 0" under the same
+                   -Dtest= filter and exit green), so failIfNoTests does
+                   not catch the skipped/all-skipped java25 case — that
+                   is guarded in the make adapter-coverage recipe, which
+                   requires repopulated TEST-*.xml with executed tests.
+                   The NUMBER of tests is not a quality measure — only
+                   absence is fatal. -->
               <failIfNoTests>true</failIfNoTests>
-              <argLine>-Xmx4g -Djunit.jupiter.execution.parallel.config.fixed.parallelism=1</argLine>
+              <argLine>-Xmx4g ${jacoco.agent}
+                -Djunit.jupiter.execution.parallel.config.fixed.parallelism=1</argLine>
               <reportsDirectory>${project.build.directory}/surefire-reports-java25</reportsDirectory>
             </configuration>
           </execution>
@@ -170,9 +177,14 @@
            ${jacoco.agent} — #206, owner ruling 2026-12-09: once every
            scene-building cell is tagged into the sootup lane, that lane is
            the only measurer of the scene pipeline, so measured == tested;
-           the java25 execution stays deliberately uninstrumented per #164).
-           ManualAnalysisMain stays excluded (manual-analysis CLI entry
-           point; #75 rationale). -->
+           the java25 execution joins the denominator too: make
+           adapter-coverage arms it in a second JDK-25-pinned maven
+           invocation whose agent appends to the same target/jacoco.exec,
+           so the bundle ratio is a mixed-JVM union (both JDK digests
+           pinned — #64 reproducibility; the union merge makes the armed
+           ratio monotone non-decreasing vs the unarmed one, which is the
+           recipe's silent-inert guard). ManualAnalysisMain stays excluded
+           (manual-analysis CLI entry point; #75 rationale). -->
       <plugin>
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>
