@@ -103,6 +103,18 @@ consistency: no drop to investigate).
 - F5 (target/ race widened): recorded in the recipe comment and here;
   shared-lock follow-up is an owner decision, not this change.
 
+## Measurement convention (round-3 review)
+
+The totals recorded in E1/E1′/E1″/E2 are the all-classes REPORT bundle
+from `jacoco.csv` (every class row), the same convention as prior floor
+receipts (#75, #224's 92.69%). The floor-enforced BUNDLE differs by the
+check goal's `ManualAnalysisMain` exclusion (CSV row: 15 missed / 57
+covered): on the final tree the enforced ratio is (15,202−57) covered /
+((15,202−57)+(1,168−15)) missed = 15,145/16,298 = **92.9255%**. Both sit far above 0.85; the recorded
+numbers are the report-denominator convention, so a future drop
+analyzed against them reads ~0.06 pt low relative to the enforced ratio
+— noted here rather than re-baselining the convention mid-issue.
+
 ## Residuals / follow-ups
 
 - `make java25-e2e` still holds no build lock (pre-existing,
