@@ -9625,6 +9625,333 @@ final class FrameworkEntrypointFactsTest {
             + "facts: " + facts.frameworkFacts());
   }
 
+  // ------------------------------------------------------------------
+  // K89–K95 (P2.15, CodeRabbit verification-round triage): F1–F5.
+  // Plan: PLAN-159 P2.15/P2.15.1; all defect probes reproduced
+  // first-hand (V1/V3/V5/V6/V7) and by the adversarial plan reviewers.
+  // ------------------------------------------------------------------
+
+  /**
+   * K89 (P2.15 F1, RED): `@Vetoed` as a nested annotation VALUE — the
+   * consumer class carries `@Marker(@jakarta.enterprise.inject.Vetoed)`
+   * and has NO direct veto. javac puts only `Marker` on the class
+   * (the veto is a value INSIDE Marker's arguments), so ArC never
+   * sees a veto and the consumer registers. The veto lookup must
+   * match DIRECT annotations only — the declaring-type block is
+   * argument-masked in {@code ArcVetoScanning.isArcVetoed}.
+   */
+  @Test
+  void k89VetoAsNestedAnnotationValueEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k89/src/main/java");
+    write(root, "demo/Marker.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        public @interface Marker {
+          Vetoed value() default @Vetoed;
+        }
+        """);
+    write(root, "demo/Consumer.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        @Marker(@jakarta.enterprise.inject.Vetoed)
+        public class Consumer {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.Consumer#onEvent").size(),
+        "a nested annotation value is not a direct class annotation — "
+            + "no veto; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K90 (P2.15 F2, RED): a METHOD-LOCAL `class Vetoed` namesake in
+   * the enclosing class — JLS 6.3: a local class is in scope only
+   * inside its method, so it CANNOT shadow the imported jakarta veto
+   * at the sibling nested declaration. The REAL veto applies and the
+   * consumer must DECLINE; today the shared
+   * `memberTypeShadowsImport` treats the local declaration as a
+   * member and the consumer wrongly EMITS (probe V3).
+   */
+  @Test
+  void k90LocalNamesakeDoesNotShadowRealVeto() throws IOException {
+    Path root = quarkusRoot("quarkus-k90/src/main/java");
+    write(root, "demo/X.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class X {
+          private void helper() {
+            class Vetoed { }
+          }
+          @Vetoed
+          public static class Consumer {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypoints(facts, "demo.X$Consumer#onEvent").size(),
+        "a method-local namesake is never in scope at a sibling "
+            + "declaration — the real veto applies; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K91 (P2.15 F3, RED): the inherited namesake through an OUTER
+   * lexical scope — Grand extends Super (public `@interface Vetoed`),
+   * Grand ⊃ Outer ⊃ Consumer. The member inherited into Grand is in
+   * scope at Consumer's declaration and shadows the import (javac
+   * binds to `Super$Vetoed` — CodeRabbit's probe); the consumer must
+   * EMIT. Today the inherited-shadow guard consults only the
+   * IMMEDIATE enclosing type's superclass and the consumer declines
+   * (probe V5).
+   */
+  @Test
+  void k91OuterScopeInheritedShadowEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k91/src/main/java");
+    write(root, "demo/Super.java", """
+        package demo;
+        public class Super {
+          public @interface Vetoed { }
+        }
+        """);
+    write(root, "demo/Grand.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class Grand extends Super {
+          public static class Outer {
+            @Vetoed
+            public static class Consumer {
+              @ConsumeEvent("orders")
+              public void onEvent(String message) { }
+            }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.Grand$Outer$Consumer#onEvent").size(),
+        "the inherited member via the OUTER lexical scope shadows the "
+            + "import; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K92 (P2.15 F4, RED): an UNSCOPED vetoed base with `@ConsumeEvent`
+   * + `@Observes` and a scoped direct child that overrides neither.
+   * ArC registers the inherited observer through the CHILD bean (the
+   * index walk needs no base annotation under the veto), so `onObs`
+   * EMITS; the CONSUMER `onEvent` stays DECLINED (a `@ConsumeEvent`
+   * is registered only for bean classes and the vetoed base is never
+   * a bean — consumers are not inherited).
+   */
+  @Test
+  void k92UnscopedVetoedBaseObserverEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k92/src/main/java");
+    write(root, "demo/B6.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        import io.quarkus.vertx.ConsumeEvent;
+        import jakarta.enterprise.event.Observes;
+        @Vetoed
+        public class B6 {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+          void onObs(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/C6.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class C6 extends B6 {
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.B6#onObs").size(),
+        "the unscoped vetoed base registers its observer through the "
+            + "child bean — the base's own annotations are moot under "
+            + "the veto; facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.B6#onEvent").size(),
+        "a ConsumeEvent consumer is registered only for bean classes — "
+            + "consumers are not inherited and the base is vetoed; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K93 (P2.15 F5, RED): a scheduler-promoted child as observer
+   * witness — a concrete vetoed `@ApplicationScoped` base with an
+   * `@Observes` method, whose only child is UNSCOPED with an instance
+   * `@Scheduled` (SchedulerProcessor's auto-add-scope promotes the
+   * child to a bean — the adapter even emits its schedule). BOTH the
+   * child's schedule and the base's inherited observer EMIT.
+   */
+  @Test
+  void k93SchedulerPromotedChildWitnessEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k93/src/main/java");
+    write(root, "demo/B7.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Vetoed;
+        import jakarta.enterprise.event.Observes;
+        @Vetoed
+        @ApplicationScoped
+        public class B7 {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/C7.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public class C7 extends B7 {
+          @Scheduled(every = "9s")
+          public void job() { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.C7#job").size(),
+        "the unscooped child's instance schedule emits (the "
+            + "auto-add-scope arm); facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.B7#onBaseEvent").size(),
+        "the scheduler-promoted child witnesses the base's inherited "
+            + "observer; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K93b (P2.15 F5, PIN): the same base with an UNSCOPED child whose
+   * only `@Scheduled` is STATIC — the raw-index static branch
+   * schedules the METHOD but promotes NO bean (FV5), so the child is
+   * NOT witness evidence: the base observer DECLINES while the static
+   * schedule EMITS. The instance-only filter of the F5 mirror is new
+   * code — mv17 guards this cell.
+   */
+  @Test
+  void k93bStaticScheduledChildIsNotWitness() throws IOException {
+    Path root = quarkusRoot("quarkus-k93b/src/main/java");
+    write(root, "demo/B7s.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Vetoed;
+        import jakarta.enterprise.event.Observes;
+        @Vetoed
+        @ApplicationScoped
+        public class B7s {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/C7s.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public class C7s extends B7s {
+          @Scheduled(every = "9s")
+          public static void staticJob() { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.C7s#staticJob").size(),
+        "the static raw-index arm schedules the method; facts: "
+            + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.B7s#onBaseEvent").size(),
+        "a static-only child is not bean evidence — no witness; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K94 (P2.15.1, RED — the F5 × abstract-arm interaction): an
+   * ABSTRACT `@ApplicationScoped` base with `@Observes` plus an
+   * UNSCOPED child with an instance `@Scheduled`. F5's witness serves
+   * BOTH base arms (the shared concreteSubclassBeanExists), so the
+   * abstract base's observer EMITS; a wiring defect admitting the
+   * scheduler set into only the vetoed path reddens this cell.
+   */
+  @Test
+  void k94AbstractBaseSchedulerChildWitnessEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k94/src/main/java");
+    write(root, "demo/AbBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/AbChild.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public class AbChild extends AbBase {
+          @Scheduled(every = "8s")
+          public void job() { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.AbBase#onBaseEvent").size(),
+        "the scheduler-promoted child witnesses the ABSTRACT base's "
+            + "observer too (both arms share the witness); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K95 (P2.15.1, PIN — the F4 asymmetry boundary): an UNSCOPED
+   * ABSTRACT base with `@Observes` plus a scoped direct child STAYS
+   * declined. The asymmetry inside the base predicate is inherited
+   * from #172's accident-restoration boundary: ArC's index walk
+   * registers an annotationless abstract base's observer equally,
+   * and restoring that corner belongs to the #84/#94
+   * un-annotated-base family — the vetoed corner F4 opened is
+   * different (K92).
+   */
+  @Test
+  void k95UnscopedAbstractBaseStaysDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k95/src/main/java");
+    write(root, "demo/BareBase.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        public abstract class BareBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/BareChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class BareChild extends BareBase {
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(0, entrypoints(facts, "demo.BareBase#onBaseEvent").size(),
+        "the un-annotated-base shape stays with the #84/#94 family "
+            + "(the #172 boundary); facts: " + facts.frameworkFacts());
+  }
+
   /**
    * K31 (#172): same-package base WINS over an on-demand-imported
    * namesake in another package (JLS: on-demand is the weakest form —
