@@ -114,6 +114,26 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           : "spring-bean-definition-registry";
       List<SourceMetadataScannerState.InjectionPoint> injectionPoints =
           scanner.injectionPoints(model.framework);
+      // #242 CodeRabbit round, finding 2 (at the FACT level — the
+      // scanner's injection-point observations stay complete by
+      // design: they feed the javac-parity lanes and the #62 evidence
+      // channels; the FABRICATION is the bounded-model fact, so the
+      // member's bean gate lives here): a field/method injection
+      // member whose declaring type is a named NESTED non-candidate
+      // (abstract member class, enum, local class, vetoed — never an
+      // Arc bean, never instantiated) must not materialize a
+      // dependency_injection fact through its encloser's candidacy.
+      // The helper also declines "unknown" (anonymous) owners;
+      // top-level members keep the file-level componentOrPath
+      // decision; Spring arms are unchanged (constructor points have
+      // no member owner distinction — the injection kind itself is
+      // the site).
+      injectionPoints = injectionPoints.stream()
+          .filter(injection -> injection.kind().equals("constructor")
+              || FrameworkInjectionScanning.memberGatewayAllows(
+                  scanner, model.framework, injection.file(),
+                  injection.ownerType()))
+          .toList();
       Map<String, Integer> injectionParameterCounts = new HashMap<>();
       for (SourceMetadataScannerState.InjectionPoint injection : injectionPoints) {
         injectionParameterCounts.merge(

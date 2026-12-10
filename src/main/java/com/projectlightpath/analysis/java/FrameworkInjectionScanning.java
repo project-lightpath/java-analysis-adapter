@@ -98,10 +98,10 @@ final class FrameworkInjectionScanning {
       // #238 item 3 (+ #242 CodeRabbit round, finding 2): the Quarkus
       // disjunct is the unified findBeans predicate — an @Inject
       // member of a non-candidate kind is never injected (no bean, no
-      // instance). This is the FILE-level gate; each member's
-      // DECLARING type is gated separately by
-      // memberDeclaringTypeAllowed (a nested non-candidate type inside
-      // a bean file must not slip its members through this gate). The
+      // instance). This is the FILE-level gate; each injection
+      // member's DECLARING type is gated at the FACT level by
+      // memberGatewayAllows (BoundedFrameworkModel — scanner
+      // observations stay complete). The
       // @Path disjunct is untouched and faithful: JAX-RS annotations
       // are inherited by implementing classes (spec §3.6) and
       // interfaces cannot declare @Inject members, so the kind-blind
@@ -117,17 +117,21 @@ final class FrameworkInjectionScanning {
     }
 
     /**
-     * The #242 CodeRabbit-round member-level gate: for the Quarkus
-     * arm, an injection member whose declaring type is a NAMED NESTED
-     * type is admitted only when THAT type is an Arc bean candidate —
-     * the unified predicate against the nested type's own annotation
-     * block (an abstract member class or an enum nested inside a bean
-     * file is never a bean, so its @Inject members never inject; an
-     * anonymous-range owner resolves to no declaration and declines).
-     * Top-level members keep the file-level `componentOrPath`
-     * decision; the Spring arms are unchanged.
+     * The #242 CodeRabbit-round member's bean gate, applied at the
+     * FACT level (BoundedFrameworkModel): for the Quarkus arm, an
+     * injection member whose declaring type is a NAMED NESTED type is
+     * admitted only when THAT type is an Arc bean candidate — the
+     * unified predicate against the nested type's own annotation
+     * block (an abstract member class, an enum, a local class, or a
+     * vetoed member nested inside a bean file is never a bean itself,
+     * so its @Inject members never inject; an anonymous-range owner
+     * resolves to no declaration and declines). Top-level members
+     * keep the file-level {@code componentOrPath} decision; the
+     * Spring arms are unchanged. The scanner's injection-point
+     * observations stay COMPLETE — the gate guards only the
+     * bounded-model fact materialization.
      */
-    private static boolean memberDeclaringTypeAllowed(
+    static boolean memberGatewayAllows(
         SourceMetadataScanner scanner,
         AnalysisContext.Framework framework,
         SourceFile file,
@@ -151,10 +155,6 @@ final class FrameworkInjectionScanning {
           continue;
         }
         String owner = scanner.typeContaining(file, matcher.start());
-        // #242 CodeRabbit round, finding 2: the member-level gate.
-        if (!memberDeclaringTypeAllowed(scanner, framework, file, owner)) {
-          continue;
-        }
         // Issue #197 slice 1: the decline is authoritative (fail closed,
         // no textual re-guess); the field arity is unknown (*).
         Optional<List<String>> families = JavacFrameworkQualifierFamilies
@@ -194,10 +194,6 @@ final class FrameworkInjectionScanning {
         // declaring type, not the nested type the raw extraction
         // start anchored on.
         String owner = scanner.ownerTypeFor(file, method);
-        // #242 CodeRabbit round, finding 2: the member-level gate.
-        if (!memberDeclaringTypeAllowed(scanner, framework, file, owner)) {
-          continue;
-        }
         InjectionSite site = new InjectionSite(file, owner, method.name(), "method");
         ParametersOutcome outcome = injectionParameters(
             scanner, javac, framework, site, method.parameters(), true);
