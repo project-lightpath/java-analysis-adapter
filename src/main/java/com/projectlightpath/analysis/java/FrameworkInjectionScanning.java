@@ -95,8 +95,18 @@ final class FrameworkInjectionScanning {
 
     private static boolean componentOrPath(
         SourceMetadataScanner scanner, AnalysisContext.Framework framework, SourceFile file) {
+      // #238 item 3: the Quarkus disjunct is the unified findBeans
+      // predicate — an @Inject member of a non-candidate kind is
+      // never injected (no bean, no instance). The @Path disjunct is
+      // untouched and faithful: JAX-RS annotations are inherited by
+      // implementing classes (spec §3.6) and interfaces cannot
+      // declare @Inject members, so the kind-blind @Path arm admits
+      // nothing on non-class kinds. This gate serves the field-and-
+      // method injection block only; the constructor arm is
+      // `annotated`-only and unaffected (plan-review round 2 NIT 2).
       return framework == AnalysisContext.Framework.QUARKUS
-          ? scanner.cdiBean(file.classAnnotationBlock())
+          ? FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
+              scanner, file, file.typeName())
               || scanner.hasAnnotation(file.classAnnotationBlock(), "Path")
           : scanner.springComponent(file);
     }

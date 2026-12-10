@@ -53,8 +53,14 @@ final class FrameworkBeanScanning {
       String block = file.classAnnotationBlock();
       boolean repository = framework == AnalysisContext.Framework.SPRING_BOOT
           && scanner.springRepositoryContract(file).isPresent();
+      // #238 item 3: the Quarkus candidate gate is the unified findBeans
+      // predicate — a BeanCandidate for a non-candidate kind (enum,
+      // abstract, interface, vetoed, local, non-static member) is a
+      // fabricated bounded-model match target. Spring arm untouched
+      // (repository contracts, the recorded Spring over-approximations).
       boolean bean = framework == AnalysisContext.Framework.QUARKUS
-          ? scanner.cdiBean(block)
+          ? FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
+              scanner, file, file.typeName())
           : scanner.springComponent(file) || repository;
       if (!bean) {
         return;
