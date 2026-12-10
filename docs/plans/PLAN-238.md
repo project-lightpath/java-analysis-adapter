@@ -590,9 +590,10 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   concept):
   (a) SCANNER: for QUARKUS, the field/method injection scans run
   for EVERY file (no file-level short-circuit) — the SPRING path
-  keeps its file-level `springComponent` gate, the constructor arm
-  is untouched (a top-level constructor's declaring type IS the
-  file type; its gate is the file-level one by construction);
+  keeps its file-level `springComponent` gate; the constructor arm
+  is UNTOUCHED (it is `annotated`-only at the scanner layer and
+  never consulted the file gate — see the constructor-arm record
+  below);
   (b) FACT: `memberGatewayAllows` becomes uniform — for Quarkus, a
   non-owner-equals-fileType owner gates its own candidacy (exactly
   as today), and a TOP-LEVEL owner gates through
@@ -603,26 +604,61 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   decline nested non-candidates (K115); gate-failing files admit
   ONLY nested candidates (the new K118 shape) and decline
   top-level members and nested non-candidates.
+  CONSTRUCTOR ARM (plan-review round 8 finding 2 — the factual
+  correction): the constructor arm is `annotated`-only at BOTH
+  layers — the scanner collects Quarkus constructor points from
+  `annotated` classes with no `componentOrPath` consult
+  (FrameworkInjectionScanning:43-44), and the fact layer exempts
+  the constructor KIND from memberGatewayAllows entirely
+  (BoundedFrameworkModel:118-124). A non-candidate owner's
+  `@Inject`-constructor fact is therefore still admitted today — a
+  deliberate over-approximation LOAD-BEARING in the e2e cell
+  `late-loading/cdi-injection` (demo.App has no bean annotation and
+  no `@Path`, and its `#<init>(Greeter)` fact is REQUIRED there;
+  the pre-existing annotated-class channel). Nothing in this round
+  changes that arm; the shape is PINNED visible by K119 (below) so
+  the next reviewer cannot read it as an accidental hole, and the
+  sentence a future implementer might act on ("the constructor's
+  gate is the file-level one by construction" — the round-7 draft's
+  false claim, struck here) is corrected: any restoration of a
+  file-level constructor gate would redden the cdi-injection e2e.
   Cells: **K118** (RED — the CodeRabbit shape: abstract
   `@ApplicationScoped` outer WITHOUT `@Path`, an
   `@ApplicationScoped` static nested class with `@Inject`
   field+setter of a concrete bean ⇒ the nested members'
   dependency_injection facts EMIT; plus the outer's own `@Inject`
-  members DECLINE — both directions in one fixture). Mutation
-  receipts: **mv10** (scanner relaxation dropped: Quarkus restores
-  the file-level short-circuit) ⇒ red exactly {K118}; **mv11**
-  (memberGatewayAllows's top-level arm reverted to unconditional
-  true) ⇒ red exactly {K109c, K111} (the top-level enum/abstract
-  member facts return once observations are unconditional — the
-  file-level protection now lives at the member arm). Regression
-  guards by run: K115 (nested non-candidates in a passing file),
-  K109c/K111, the three adapted mechanics cells (candidate nested
-  owners in `@Path` files), the javac-parity local-owner cell
-  (observations preserved — grown for previously gate-failing
-  files, parity-neutral: both flag states scan the same larger
-  surface), all Spring injection cells (their file gate unchanged).
-  Gates after GREEN + receipts: make adapter-test (all three
-  executions), make java-lint, make adapter-coverage.
+  members DECLINE — both directions in one fixture). **K119**
+  (PIN, green today — the constructor-arm over-approximation made
+  visible: an abstract `@ApplicationScoped` top-level with an
+  `@Inject` CONSTRUCTOR over a concrete bean ⇒ the constructor
+  fact still EMITS through the annotated-only arms while the same
+  class's `@Inject` field form declines). Mutation receipts (each
+  recorded as run-observed-matched, not asserted a priori):
+  **mv10** (scanner relaxation dropped: Quarkus restores the
+  file-level short-circuit) ⇒ predicted exactly {K118};
+  **mv11** (memberGatewayAllows's top-level arm reverted to
+  unconditional true) ⇒ predicted exactly {K109c, K109c-adjacent
+  K111, and K118} — {K109c, K111, K118}: K118's outer-decline half
+  is enforced by exactly the mutated arm (plan-review round 8
+  finding 1; if the run shows otherwise, the partition by run is
+  the receipt and the discrepancy is disclosed). Regression guards
+  by run: K115 (nested non-candidates in a passing file),
+  K109c/K111, K119, the three adapted mechanics cells (candidate
+  nested owners in `@Path` files), the javac-parity local-owner
+  cell (observations preserved — grown for previously
+  gate-failing files, parity-neutral: both flag states scan the
+  same larger surface), all Spring injection cells (their file
+  gate unchanged), the five SCANNER-LEVEL quarkus
+  injectionPoints() call sites (plan-review round 8 finding 4:
+  JavacFrameworkAnnotationMigrationTest:141/:696,
+  JavacQualifierSentinelTest:465, JavacSymbolIndexDefaultOnTest:249,
+  JavaAnalysisAdapterTest:3698 — all gate-passing fixtures, listed
+  so a scanner-level redden from observation growth is attributed
+  by run, not discovered ad hoc), and the e2e
+  `late-loading/cdi-injection` expectation (the constructor-arm
+  load-bearing cell). Gates after GREEN + receipts: make
+  adapter-test (all three executions), make java-lint, make
+  adapter-coverage.
 
 ## 7. Confidence
 
