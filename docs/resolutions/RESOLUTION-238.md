@@ -162,6 +162,22 @@ FactsTest runs, exact partitions by run)
    `QuarkusGeneratedGateTest` per the scene-lane convention; no
    coverage loss (the default lane carries the agent).
 
+   Receipts: K115 RED (four fabricated nested-member facts) →
+   GREEN; the full-lane adapter-test run caught the
+   `JavacFrameworkAnnotationMigrationTest` local-owner parity cell
+   (the scanner-level placement had removed its observations), which
+   drove the gate's RELOCATION to the fact level — scanner
+   observations complete, `BoundedFrameworkModel.injectionFacts`
+   filters field/method points through `memberGatewayAllows`
+   (constructor points exempt, Spring unchanged); the migration cell
+   passes with its ORIGINAL fixture. mv9 receipt by run on the FINAL
+   placement (gate dropped at the filter ⇒ red exactly {K115}, 335
+   green). Final-tree gates: adapter-test PASS zero failures across
+   all three executions (FactsTest 336/336; QuarkusGeneratedGateTest
+   1/1 in the default lane), java-lint PASS zero new findings,
+   adapter-coverage PASS — bundle line covered-ratio 0.9300
+   (15395/1158) vs the 0.85 floor.
+
 ## Residuals deliberately left
 
 Items 5–8 above; plus the ones inherited unchanged from the #159/#172
