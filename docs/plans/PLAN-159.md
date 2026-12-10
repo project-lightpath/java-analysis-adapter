@@ -1326,6 +1326,142 @@ every code claim of clause (1).
    (`make adapter-test`, `make java-lint`, `make adapter-coverage`);
    the receipts land in RESOLUTION-159 Part 2.
 
+## P2.15 CodeRabbit verification-round triage (8 new threads on #226) — plan
+
+TRIAGE (first-hand probes V1/V3/V5/V6/V7 against HEAD = ce0ad642,
+all reproducing CodeRabbit's claims exactly; the probe class is
+deleted with this documentation commit — the fa12ba9d lesson):
+
+| # | Finding | Adjudication |
+|---|---------|--------------|
+| V1-3718 | `@Vetoed` nested inside another annotation's ARGUMENT (`@Marker(@jakarta.enterprise.inject.Vetoed)`) is matched by the qualified arm — the class is NOT vetoed (javac: the class carries only `Marker` as a direct annotation) yet the adapter declines. Probe V1: NO facts today ⇒ **VALID, root loss — FIX F1.** |
+| V2-3729 | A qualified spelling whose first segment names an in-scope TYPE (`Q.jakarta.enterprise.inject.Vetoed` member chain) binds to the member (javac-probed); the qualified arm returns unconditionally. **RESIDUAL R1** (see below). |
+| V3-3743 | A METHOD-LOCAL `class Vetoed` namesake (JLS 6.3: never in scope at a sibling nested declaration) trips `memberTypeShadowsImport`, suppressing a REAL imported veto — the consumer wrongly EMITS (probe V3: fact today). **VALID, FABRICATION direction — FIX F2** (the SHARED helper: the same local-false-shadow exists in the quartz receiver and extends-resolution arms). |
+| V5-3756 | An inherited namesake via an OUTER lexical scope (Grand extends Super with a public `@interface Vetoed`; Grand ⊃ Outer ⊃ Consumer) — javac binds to `Super$Vetoed`; the guard checks only the IMMEDIATE enclosing type's superclass (probe V5: NO facts today). **VALID, root loss — FIX F3.** |
+| V6-3767 | An UNSCOPED vetoed base with `@ConsumeEvent` + `@Observes` plus a scoped direct child: the base predicate requires `cdiBeanDeclared`, so the inherited observer is lost (probe V6: NO facts) — ArC registers it through the child; the base's own annotations are moot under the veto. **VALID, root loss — FIX F4** (vetoed arm drops the annotation conjunct; the abstract arm stays exactly #172's). |
+| V7-3779 | A partial override (child overrides ONE of the base's two `@Observes` methods) loses the NON-overridden observer too — the type-granularity witness channel. **RESIDUAL R2** (see below). |
+| V8-3789 | A scheduler-promoted child (unscoped, instance `@Scheduled` — the adapter even EMITS its schedule) is not admitted as an observer witness (probe V7: `C7#job` emits, `B7#onBaseEvent` declines). Pre-existing #172 witness boundary, now ArC-visibly wrong through the CR-3 corners. **VALID — FIX F5** (scheduler auto-add-scope witness; the raw-index STATIC branch is NOT bean evidence, per the finding's own constraint and FV5). |
+
+### F1 — direct-annotation-only veto occurrences (3718)
+
+`ArcVetoScanning.isArcVetoed` masks annotation ARGUMENTS in the
+declaring-type block before `canonicalAnnotationOccurrences`
+(`SourceMetadataScanner.maskAnnotationArguments`, the same masker
+the typeDeclaration prefix check uses): a nested annotation value
+(`@Marker(@jakarta.enterprise.inject.Vetoed)`) can no longer match
+the qualified arm. The block's non-argument positions are untouched,
+so K47/K81/K54 semantics are preserved. Cell **K89** (RED — the
+V1 shape ⇒ the consumer EMITS; today it declines).
+
+### F2 — local declarations never shadow (3743, the SHARED helper)
+
+`QuartzRegistrarSiteScanning.memberTypeShadowsImport` filters
+candidate namesake declarations through `!scanner.isLocalType(file,
+type)`: a method-local class is in scope only within its method
+(JLS 6.3), so it never shadows an import at a sibling declaration.
+Fixes the veto arm AND the same latent false-shadow in the quartz
+receiver and extends-resolution arms (the helper's existing callers
+— the AGENTS weakness-disposition rule; their pins must stay green
+since no pin relied on a local namesake shadowing). Cell **K90**
+(RED — the V3 shape with the REAL imported veto ⇒ DECLINES; today it
+emits).
+
+### F3 — inherited namesakes through EVERY lexical enclosing scope (3756)
+
+`InheritedSuperclassResolution.inheritedMemberTypeShadowsImport`
+walks the FULL lexical enclosing chain (each `$`-segment prefix of
+`typeName`): for each enclosing type, its single-level superclass
+(`extendedSuperclass`) is consulted for a suitably accessible
+namesake member — the AGENTS single-level site-filter precedent,
+applied per LEXICAL level (not a multi-level superclass walk, which
+stays the documented residual). Cell **K91** (RED — the V5 shape ⇒
+the consumer EMITS; today it declines).
+
+### F4 — the vetoed arm of the base predicate drops the annotation conjunct (3767)
+
+`isAbstractObservesBeanBase`: `(class ∧ abstract ∧ cdiBeanDeclared)
+∨ (class ∧ vetoed)` — under the veto the base's own bean evidence is
+moot (ArC registers the inherited observer through the CHILD bean by
+the index walk; the base is never a candidate regardless of its
+annotations), so the vetoed arm keeps the kind filter and the veto
+check but no longer requires a scope annotation. The ABSTRACT arm is
+byte-identical to #172's (no behavior change there). The
+`@ConsumeEvent`-side of the V6 base stays DECLINED (a consumer is
+never inherited — registered only for bean classes, and the vetoed
+base is not a bean; consistent with K47/CR-3's "standalone vetoed
+classes decline"). Cell **K92** (RED — the V6 shape ⇒ `onObs` EMITS
+through the child, `onEvent` DECLINES).
+
+### F5 — scheduler auto-add-scope children as observer witnesses (3789)
+
+A third local-evidence kind for the WITNESS only (never in the
+observer evidence channel — non-circular, the K20 discipline):
+`FrameworkEntrypointScanning` computes `schedulerAutoAddScopeTypes`
+(the exact mirror of `consumeEventAutoAddScopeTypes`: a CANONICAL
+INSTANCE `@Scheduled` method on an `isArcBeanClassShape` type — the
+SchedulerProcessor auto-add-scope build step, FV5) and passes it to
+`InheritedObserverScanning.inheritedObserverBases →
+concreteSubclassBeanExists`, whose witness disjunct admits a
+scheduler-promoted subclass. The raw-index STATIC branch is
+deliberately NOT bean evidence (the finding's own constraint; an
+unscoped class with only a STATIC `@Scheduled` is a declared-static
+root, not a bean — ArC schedules the static method but the class
+never becomes a candidate). Cells **K93** (RED — the V7 shape ⇒
+both `C7#job` and `B7#onBaseEvent` EMIT) and **K93b** (PIN — the
+static-only child is NOT a witness: `B#observer` declines while the
+child's static schedule emits).
+
+### Residual dispositions (documented, not fixed)
+
+- **R1 (V2-3729):** a qualified annotation spelling whose FIRST
+  SEGMENT names an in-scope type (a member chain spelling
+  `Q.jakarta.enterprise.inject.Vetoed`) binds to the member
+  (javac-probed by CodeRabbit), while the adapter's qualified arm is
+  unconditional. NOT fixed: the text seam's established
+  first-segment convention ("a dotted spelling with a lowercase
+  first segment is package-stable" — `resolveReferenceType`, the
+  contract repository arms, the main-arm String rule) assumes the
+  same thing everywhere; special-casing the veto would diverge from
+  the family convention for an ultra-exotic shape. Recorded as a
+  family-wide residual with this round's javac receipt; if the
+  convention is ever revisited it must be revisited for ALL arms.
+- **R2 (V7-3779):** the type-granularity witness channel: a child
+  overriding ONE of several base `@Observes` methods excludes the
+  witness for ALL of them, so the non-overridden observers lose
+  their inherited roots. This is the #214-recorded per-signature
+  residual (RESOLUTION-172 round on #214, finding 5: "a PARTIAL
+  override loses the non-overridden methods' registration at type
+  granularity — a bounded residual of the type-level channel"),
+  now visible through the CR-3 corners (pre-change the direct arm
+  emitted the base's observers regardless). A per-signature channel
+  redesign closes this for BOTH the abstract- and vetoed-base
+  families and stays a follow-up; extended note in RESOLUTION-159.
+
+### Cell matrix (K89–K93b)
+
+| Cell | Shape | Expect |
+|------|-------|--------|
+| K89 | RED: `@Marker(@jakarta.enterprise.inject.Vetoed)` on the consumer class (the veto only as a nested annotation VALUE) | consumer EMITS (the veto must match only DIRECT annotations) |
+| K90 | RED: a method-LOCAL `class Vetoed` namesake in the enclosing class + the REAL imported veto on a nested consumer | consumer DECLINES (locals never shadow at sibling declarations — today it wrongly emits) |
+| K91 | RED: the V5 outer-scope inherited namesake (Grand extends Super@Vetoed ⊃ Outer ⊃ Consumer) | consumer EMITS (today it declines) |
+| K92 | RED: UNSCOPED vetoed base with `@ConsumeEvent` + `@Observes` + scoped direct child (overrides neither) | `onObs` EMITS through the child bean; `onEvent` DECLINES (consumers are never inherited) |
+| K93 | RED: concrete vetoed `@ApplicationScoped` base with `@Observes` + an UNSCOPED child with an instance `@Scheduled` | BOTH `C7#job` (the schedule) and `B7#onBaseEvent` (the inherited observer) EMIT |
+| K93b | PIN: the same base with an UNSCOPED child whose only `@Scheduled` is STATIC | the child's static schedule EMITS (FV5); the base observer DECLINES (a static-schedule child is not bean evidence) |
+
+Regression guards: K47/K78–K82/K85–K88 stay green under F1–F5;
+K44+K45 (real vetoes), K16/K18–K20/K24–K43 (#172 witness and
+resolution cells — F3/F5 touch the shadow guard and the witness the
+#172 cells pin), the quartz/extends arms' existing pins under the
+shared-helper change F2. Mutation receipts: mv12 (F1's argument mask
+dropped) ⇒ red K89; mv13 (F2's local filter dropped) ⇒ red K90
+(plus any local-namesake-dependent extends cells, partition by run);
+mv14 (F3's chain walk reverted to the single immediate enclosing) ⇒
+red K91; mv15 (F4's annotation-drop reverted) ⇒ red K92; mv16 (F5's
+witness admission dropped) ⇒ red K93; K93b un-mutation-guarded
+(the static-exclusion is FV5's existing arm, pinned by the cell).
+Gates after GREEN: `make adapter-test`, `make java-lint`,
+`make adapter-coverage`.
+
 ## P2.13 CodeRabbit PR review round 1 (on #226) — disposition
 
 3 actionable findings + 1 nitpick, all adjudicated with first-hand
