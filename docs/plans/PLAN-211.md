@@ -1380,3 +1380,72 @@ is corrected here; the honest state and dispositions:
   closing the cell. Cell 32: a two-segment-package fixture
   (`com.demo.Secondary` declaring `Middle$Leaf`) resolving through
   the normalization.
+
+### §19 amendments (plan-review round 1, REVIEW_211_plan_19 — a BLOCKER that reverses F2's disposition)
+
+- **R19-1 (BLOCKER) — F2 FLIPPED: the cross-file corridor is OPEN.**
+  Cell 31's green was path-order-accidental geometry: javac's
+  duplicate handling kills the LATER-ENTERED unit's members, so with
+  the duplicate-named class in the file sorting FIRST and the fake
+  candidate's file sorting LATER, the correlation group's surviving
+  members all live in the FOREIGN file, and the killed unit's own
+  member cannot reject the fake same-file — the window passes on the
+  foreign member's numerically-overlapping per-CU offset, and a
+  business-level probe measured **flag-on = 2 classic facts (one
+  fabricated for the commented-out declaration), flag-off = 1** at
+  HEAD. The wrong-DEFINITE primary bug class, live. F2 is redesigned
+  as a RED-FIRST CODE FIX in the shared correlation seam: the
+  correlation group (correlatedWithIndex) restricts members to the
+  owner entries whose FILE equals the candidate's file
+  (absolute-normalized; MemberInfo carries no file, so the identity
+  threads through the group construction). New RED cell 33: the
+  MIRRORED fixture (duplicate file sorting first) — business-level
+  no-classic-fact-both-flags + seam-level abstention; cell 31 gains
+  the abstention-CODE assertion; the mirrored cell is JDK-lane-pinned
+  (the enter-order behavior measured on ambient JDK — the RED run
+  re-verifies under the pinned lane JDK). Blast radius (stated per
+  the scan-global rule): the fix closes the corridor for EVERY
+  D14-1 consumer (descriptors, producer types, injection shapes,
+  bijection).
+- **R19-2 (MAJOR) — the blocking-layer wording corrected:** even in
+  the closed orientation the window IS reached and fires
+  (same-file mismatch); the compile error's actual effect is MEMBER
+  NON-RECORDING on the later-entered unit. All probed manifestations
+  enumerated: public-duplicate-in-misnamed-file (cell 31 — closed
+  orientation), non-public duplicate, duplicate across two source
+  roots — all OPEN in the mirrored order; padding-independent
+  (0/1/12/100-line paddings identical).
+- **R19-3 (MAJOR) — F3 sites/join semantics pinned (the arm-scope
+  failure family, fourth instance):** the new exact-first branch's
+  sites = `mergeSites(sites, joinedSites(exact))` (NOT the
+  reDerivedAnswer single-join — walk-keyed sites survive degraded/
+  duplicate fixtures); an exact hit whose join comes up empty
+  (stale-deleted file) FALLS THROUGH to the enclosing branch
+  (never returns empty — the round-1 class the plan has hit in §16
+  and §17).
+- **R19-4 (MINOR) — reDerivedAnswer's own exact check becomes dead:**
+  DELETED (the R3-F3 dead-code precedent), disclosed in GREEN.
+- **R19-5 (MINOR) — F3 rationale corrected:** the walk-side
+  exact-first is WALK-KEYED (primary types only) — a secondary
+  literal top-level SPLITS walk-side; the index-side exact-first
+  EXCEEDS the walk rule on that shape (the A10 recovery direction,
+  cell 16), it does not mirror it. Cell 14's flip rests on the
+  COHERENCE principle (one precedence rule across both authorities),
+  not on a false mirror claim. Preservation cells NAMED correctly:
+  the walk/unicode-divergence pins are cell 17 (escape-spelled
+  package) and the §7-cell-6 recovery fixture — cells 12/13 contain
+  no unicode fixture (the §19 text was wrong). a0l's ownership
+  intent stays pinned by cell 18 + memberChainHits' canonical check
+  (verified unaffected).
+- **R19-6 (MINOR) — F4 arithmetic specified:** for each boundary dot
+  i (dots 1..i KEPT too), replace dots i+1..n with `$`; order
+  raw-first then boundary-dot rightmost-backward; empirical probes
+  pre-committed for empty component, single char, trailing dot,
+  double dot (the AGENTS boundary rule — never inspection). The
+  widened reDerived memberHit set's get(0) ambiguity recorded as the
+  extension of §15's get(0) INFO note (double-existence fixtures
+  remain unconstructible for a wrong-existence answer).
+- **R19-7 (INFO) — cell 32 assertion decided:** the real CHAIN
+  `Middle { Leaf }` (not a literal member) — the cell pins the full
+  `unverified=false` recovery through the fixture-com multi-segment
+  normalization.
