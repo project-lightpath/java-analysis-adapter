@@ -1289,3 +1289,22 @@ flag=false on exactly that shape).
   better than the pre-F1 hardcoded false). Recorded inside the
   already-documented "full content-index rebuild" follow-up as the
   retell's remaining stale surface.
+
+### §17 amendments (plan-review round 3, REVIEW_211_plan_18)
+
+- **F-R3-1 (MINOR, doc-only).** The F-R2-2 example overstated the
+  single-rewrite case: in the c25b-derived two-file geometry,
+  rewriting only the test duplicate away from `A$B` leaves main's
+  site still declaring the typeName — the answer's `typeName` IS
+  declared (only the derived nested spelling is stale, correctly
+  covered by the flag's retell). Qualify the clause: "a rewrite that
+  removes `A$B` from EVERY current site still yields a present
+  answer whose typeName no current site declares (single-file
+  removal in the two-file geometry leaves the other declarer — the
+  flag still computes true)." Same discipline as the R4-F1 marker:
+  keeps the content-rebuild follow-up rider correctly scoped.
+  Everything else verified sound this round (T7's get(0) guard, the
+  F2 ordering pin, F1's dual-arm implementation surfaces, cell 30's
+  committed-fixture construction, the T8-T5 branch identity, the F3
+  corpus claim, and the §16/§17 cross-consistency with the committed
+  cells).
