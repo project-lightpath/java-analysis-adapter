@@ -134,6 +134,22 @@ final class QuartzRegistrarSiteScanning {
    * to the file's own declarations: an inherited member type from a
    * superclass is the documented house inheritance residual.
    */
+  /**
+   * True when a MEMBER type (never a LOCAL declaration — JLS 6.3: a
+   * local class is in scope only inside its method, so it cannot
+   * shadow an import at a sibling declaration; the local filter was
+   * added by #159 P2.15 F2 after a method-local namesake wrongly
+   * suppressed a REAL veto — the fabrication direction) named
+   * {@code simpleName} is declared within the enclosing chain of
+   * {@code typeName} — and therefore shadows a same-named single-type
+   * import (JLS 6.4.1). Shared by the receiver arm (JobBuilder,
+   * scoped to the @Bean method's declaring type), the arm-B
+   * superclass resolution (QuartzJobBean, scoped to the job type's
+   * enclosing chain), and the veto spelling-shadow guard
+   * (ArcVetoScanning). Bounded to the file's own declarations: an
+   * inherited member type from a superclass is the
+   * inheritedMemberTypeShadowsImport arm.
+   */
   static boolean memberTypeShadowsImport(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
@@ -141,7 +157,8 @@ final class QuartzRegistrarSiteScanning {
       String typeName) {
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
-      if (!simpleName.equals(type.name())) {
+      if (!simpleName.equals(type.name())
+          || scanner.isLocalType(file, type)) {
         continue;
       }
       String enclosing = SourceMetadataScanner.typeDeclarations(file).stream()

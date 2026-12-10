@@ -141,32 +141,51 @@ final class InheritedSuperclassResolution {
    * and must not cost the root (CodeRabbit round on #214, K39/K40).
    */
   /**
-   * True when an INHERITED member type (single level into the
-   * enclosing chain, the #214 K39/K40 rule) namesakes the spelling and
-   * therefore shadows a same-named single-type import. Package-private
-   * for the veto spelling-shadow guard (CodeRabbit round on #226,
-   * CR-2); behavior-identical widening.
+   * True when an INHERITED member type namesakes the spelling and
+   * therefore shadows a same-named single-type import. #159 P2.15 F3:
+   * the walk covers EVERY lexical enclosing scope (each `$`-segment
+   * prefix of {@code typeName} from the FULL name inward, the
+   * immediate enclosing prefix first — an EXTEND of the pre-F3
+   * single-enclosing walk, so the #172/#226 single-level behavior is
+   * unchanged), consulting each enclosing type's SINGLE-LEVEL
+   * superclass (the AGENTS site-filter precedent; a multi-level
+   * superclass walk stays the documented house residual). Fail
+   * direction: an unresolvable prefix contributes no shadow
+   * ({@code .orElse(false)} discipline) ⇒ the veto applies ⇒
+   * root-loss, never fabrication — the safe direction per AGENTS.
+   * Package-private for the veto spelling-shadow guard (CodeRabbit
+   * round on #226, CR-2); behavior-identical widening.
    */
   static boolean inheritedMemberTypeShadowsImport(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName,
       String typeName) {
-    int dollar = typeName.lastIndexOf('$');
-    if (dollar < 0) {
-      return false;
+    // Walk each lexical enclosing scope of the chain name, outermost
+    // first: demo.A$B$C consults demo.A, then demo.A$B. The immediate
+    // enclosing prefix (the pre-F3 behavior) is the LAST iteration,
+    // so a walk replacing it would lose the single-enclosing case.
+    int cursor = typeName.length();
+    while (true) {
+      int dollar = typeName.lastIndexOf('$', cursor - 1);
+      if (dollar < 0) {
+        return false;
+      }
+      String enclosing = typeName.substring(0, dollar);
+      if (extendedSuperclass(scanner, file, enclosing)
+          .map(superTypeName -> selectedTypeFile(scanner, superTypeName)
+              .map(superFile -> SourceMetadataScanner.typeDeclarations(superFile).stream()
+                  .anyMatch(member -> simpleName.equals(member.name())
+                      && scanner.typeContaining(superFile, member.start())
+                          .equals(superTypeName + "$" + simpleName)
+                      && isInheritedIntoPackage(
+                          scanner, superFile, member, file.packageName())))
+              .orElse(false))
+          .orElse(false)) {
+        return true;
+      }
+      cursor = dollar;
     }
-    String enclosing = typeName.substring(0, dollar);
-    return extendedSuperclass(scanner, file, enclosing)
-        .map(superTypeName -> selectedTypeFile(scanner, superTypeName)
-            .map(superFile -> SourceMetadataScanner.typeDeclarations(superFile).stream()
-                .anyMatch(member -> simpleName.equals(member.name())
-                    && scanner.typeContaining(superFile, member.start())
-                        .equals(superTypeName + "$" + simpleName)
-                    && isInheritedIntoPackage(
-                        scanner, superFile, member, file.packageName())))
-            .orElse(false))
-        .orElse(false);
   }
 
   /**

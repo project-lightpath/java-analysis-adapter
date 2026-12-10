@@ -128,8 +128,12 @@ final class FrameworkEntrypointScanning {
       Map.of("Scheduled", AnnotationMechanism.of(
           "org.springframework.scheduling.annotation.Scheduled"));
 
-  /** Quarkus scheduled-task annotation with its canonical names. */
-  private static final Map<String, AnnotationMechanism> QUARKUS_SCHEDULED_ANNOTATIONS =
+  /**
+   * Quarkus scheduled-task annotation with its canonical names.
+   * Package-private for {@link AutoAddScopeTypesScanning} (P2.15 F5;
+   * widened, behavior-identical).
+   */
+  static final Map<String, AnnotationMechanism> QUARKUS_SCHEDULED_ANNOTATIONS =
       Map.of("Scheduled", AnnotationMechanism.of(
           "io.quarkus.scheduler.Scheduled"));
 
@@ -161,7 +165,8 @@ final class FrameworkEntrypointScanning {
     // (@Observes). Shape-gated: the transformer adds the scope
     // unconditionally, but Arc still rejects abstract/enum/local/inner
     // classes as bean candidates.
-    Set<String> autoAddScopeTypes = consumeEventAutoAddScopeTypes(scanner);
+    Set<String> autoAddScopeTypes =
+        AutoAddScopeTypesScanning.consumeEventAutoAddScopeTypes(scanner);
     // Issue #172: abstract bean-annotated bases whose @Observes methods
     // ArC registers through a concrete subclass bean ride the SAME
     // channel — but only into this @Observes scan. The @Scheduled scan
@@ -169,8 +174,18 @@ final class FrameworkEntrypointScanning {
     // abstract class fails the Quarkus build), so the union is formed
     // HERE, never inside the shared gate predicates.
     Set<String> observerBeanEvidence = new HashSet<>(autoAddScopeTypes);
+    // P2.15 F5: SchedulerProcessor's auto-add-scope promotions are a
+    // THIRD local-evidence kind for the WITNESS only — never in the
+    // observer evidence channel (R3: the channel stays ConsumeEvent-
+    // only, bounded). The mirror reuses the mechanism map's canonical
+    // names (no literal re-spelling) and takes INSTANCE methods only:
+    // the raw-index STATIC branch schedules methods on non-bean
+    // classes (FV5) and is not bean evidence.
+    Set<String> schedulerAutoAddScopeTypes =
+        AutoAddScopeTypesScanning.schedulerAutoAddScopeTypes(scanner);
     observerBeanEvidence.addAll(
-        InheritedObserverScanning.inheritedObserverBases(scanner, autoAddScopeTypes));
+        InheritedObserverScanning.inheritedObserverBases(
+            scanner, autoAddScopeTypes, schedulerAutoAddScopeTypes));
     result.addAll(entrypointMethods(scanner, framework, CDI_OBSERVES_ANNOTATIONS,
         true, "message_listener", Gate.BEAN, observerBeanEvidence));
     result.addAll(entrypointMethods(scanner, framework, QUARKUS_CONSUME_EVENT_ANNOTATIONS,
@@ -363,9 +378,10 @@ final class FrameworkEntrypointScanning {
    * class ArC then skips (VertxProcessor/SchedulerProcessor
    * autoAddScope have no veto check of their own; raw-source 3.40.1;
    * the consumers are classBeans()-only). Veto recognition is
-   * canonical and shadow-guarded — see {@link ArcVetoScanning}.
+   * canonical and shadow-guarded — see {@link ArcVetoScanning}. Package-private
+   * for {@link AutoAddScopeTypesScanning} (P2.15 F5; widened, behavior-identical).
    */
-  private static boolean isArcBeanClassShape(
+  static boolean isArcBeanClassShape(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String declaringType) {
@@ -482,33 +498,6 @@ final class FrameworkEntrypointScanning {
       String declaringType) {
     return isArcBeanClassShape(scanner, file, declaringType)
         && cdiBeanDeclared(scanner, file, declaringType);
-  }
-
-  /**
-   * Declaring types promoted to beans by VertxProcessor auto-add-scope: a
-   * canonical @ConsumeEvent method on an Arc bean-class shape (the shape
-   * gate mirrors Arc candidate filtering — the transformer itself has no
-   * shape filter, but Arc rejects the promoted abstract/enum/local/inner
-   * classes anyway; and since #159 Part 2 also the VETOED classes,
-   * which ArC's candidate loop skips outright).
-   */
-  private static Set<String> consumeEventAutoAddScopeTypes(
-      SourceMetadataScanner scanner) {
-    Set<String> result = new HashSet<>();
-    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
-      for (SourceMetadataScannerState.MethodInfo method
-          : SourceMetadataScanner.methods(file)) {
-        String declaringType = scanner.typeContaining(
-            file, SourceMetadataScanner.declarationStart(file, method.start()));
-        if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
-                file, method.annotationBlock(), "ConsumeEvent",
-                Set.of("io.quarkus.vertx.ConsumeEvent")).isEmpty()
-            && isArcBeanClassShape(scanner, file, declaringType)) {
-          result.add(declaringType);
-        }
-      }
-    }
-    return Set.copyOf(result);
   }
 
   /**

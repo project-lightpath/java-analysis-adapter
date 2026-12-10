@@ -231,6 +231,68 @@ shadow pins' non-vacuity proof; K87 correctly unaffected. Gates:
 `make adapter-test` PASS (FactsTest 308/308), `make java-lint` PASS,
 `make adapter-coverage` PASS. Full record: PLAN-159 P2.14.
 
+### CodeRabbit verification-round triage (P2.15/P2.15.1, round 13:57Z on #226)
+
+Eight findings: five FIXED (F1–F5), three dispositioned as documented
+residuals (R1 reworded, R2 extended, R3 added). All eight claims were
+reproduced first-hand before any design (V1/V3/V5/V6/V7 probes, and
+the plan's two adversarial rounds independently re-verified them):
+
+- **F1 (K89):** the veto lookup now argument-masks the declaring-type
+  block (`@Marker(@jakarta.enterprise.inject.Vetoed)` is a nested
+  annotation VALUE, not a direct annotation — javac puts only
+  `Marker` on the class; the mask preserves direct spellings, paren
+  interiors only).
+- **F2 (K90):** the SHARED `memberTypeShadowsImport` excludes
+  method-local declarations (JLS 6.3 — a local namesake suppressed a
+  REAL veto, the fabrication direction; the four callers — veto,
+  extends-resolution, quartz arm-B, receiver — all closed, existing
+  shadow pins member/inherited only, none local).
+- **F3 (K91):** the inherited-namesake guard walks EVERY lexical
+  enclosing scope (outermost first; extend-not-replace — the
+  immediate prefix stays; single inheritance edge per level; the
+  fail direction is root-loss, never fabrication).
+- **F4 (K92):** the vetoed arm of the #172 base predicate drops the
+  annotation conjunct (under the veto the base's own evidence is
+  moot — registration rides the child via the index walk); the
+  abstract arm is byte-identical to #172's (K95 pins the inherited
+  un-annotated-abstract asymmetry with the #84/#94 family).
+- **F5 (K93/K94/K93b):** `schedulerAutoAddScopeTypes` (the mirror of
+  the ConsumeEvent set, reusing QUARKUS_SCHEDULED_ANNOTATIONS' map,
+  INSTANCE methods only — the static raw-index branch is not bean
+  evidence, FV5) is admitted as a THIRD witness evidence kind,
+  witness-only (R3 keeps it out of the observer evidence channel).
+  Serves both base arms (K94 = the abstract-arm interaction cell).
+- **Residuals:** R1 reworded (the qualified arm matches exact
+  canonical TEXT — a `@Q.jakarta...` type-prefixed spelling already
+  emits; the residual is the coincident-text shape, policy-recorded);
+  R2 (per-signature witness channel — the #214 residual, extended to
+  the vetoed corners); R3 (a scheduler-promoted class's OWN
+  `@Observes` stays declined — pre-existing at the merge base, the
+  fix is one line away once the mirror exists).
+
+TDD: RED_159R3 (32d552d1) partition verified exactly {K89–K94} red +
+{K93b, K95} pins green (316 cells). Mutation receipts, EXACT by run:
+mv12 (argument mask dropped) ⇒ {K89}; mv13 (local filter dropped) ⇒
+{K90} (a first no-op mutation attempt — `|| false ||` still evaluated
+the conjunct — was discarded and re-run correctly; the same class of
+mis-targeting hit mv16's first attempt, both per the mv10 precedent
+of recording corrected runs); mv14 (chain walk reduced to the
+immediate enclosing) ⇒ {K91}; mv15 (F4's annotation conjunct
+restored) ⇒ {K92}; mv16 (scheduler witness admission dropped) ⇒
+{K93, K94}; mv17 (the mirror's instance-only filter dropped) ⇒
+{K93b}. PMD forced a second split after F5 tripped GodClass
+(WMC 51): `AutoAddScopeTypesScanning` now holds both promotion
+builders (the ArcVetoScanning precedent; `isArcBeanClassShape` and
+`QUARKUS_SCHEDULED_ANNOTATIONS` widened package-private,
+behavior-identical). Gates: `make adapter-test` PASS (FactsTest
+316/316, MigrationTest 22/22, E2eScenarioSuiteTest 86/86, all three
+surefire executions), `make java-lint` PASS, `make adapter-coverage`
+PASS. The scratch-probe-in-git violation recurs no more: the P2.15
+plan commits were amended (unpushed) the SECOND time it happened
+(fa12ba9d's class), with zero scratch classes tracked ever since.
+Full records: PLAN-159 P2.15/P2.15.1.
+
 ## Part 2 — residuals deliberately left (all recorded in PLAN-159 P2.6)
 
 Package-level veto (package-info), wildcard-import veto, the `E$N`
