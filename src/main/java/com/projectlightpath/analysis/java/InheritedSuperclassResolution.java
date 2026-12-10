@@ -174,20 +174,54 @@ final class InheritedSuperclassResolution {
         return false;
       }
       String enclosing = typeName.substring(0, dollar);
-      if (extendedSuperclass(scanner, file, enclosing)
-          .map(superTypeName -> selectedTypeFile(scanner, superTypeName)
-              .map(superFile -> SourceMetadataScanner.typeDeclarations(superFile).stream()
-                  .anyMatch(member -> simpleName.equals(member.name())
-                      && scanner.typeContaining(superFile, member.start())
-                          .equals(superTypeName + "$" + simpleName)
-                      && isInheritedIntoPackage(
-                          scanner, superFile, member, file.packageName())))
-              .orElse(false))
-          .orElse(false)) {
+      if (levelShadows(scanner, file, simpleName, enclosing)) {
         return true;
       }
       cursor = dollar;
     }
+  }
+
+  /**
+   * The receiver-arm variant (#159 P2.15 post-implementation round 2,
+   * MAJOR): the declaring type's OWN single-level inherited members
+   * are in scope inside its method bodies (JLS 6.3/8.2 — unlike the
+   * extends-clause and class-annotation sites, where the type's own
+   * superclass is being named or not yet in scope), so a
+   * method-body use site must consult the zeroth level (the type
+   * itself) IN ADDITION to the enclosing chain:
+   * {@code inheritedMemberTypeShadowsImportIncludingSelf} for the
+   * quartz receiver call sites. Fail direction: unresolvable levels
+   * contribute no shadow — decline, never fabrication (safe).
+   */
+  static boolean inheritedMemberTypeShadowsImportIncludingSelf(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName,
+      String typeName) {
+    return levelShadows(scanner, file, simpleName, typeName)
+        || inheritedMemberTypeShadowsImport(scanner, file, simpleName, typeName);
+  }
+
+  /**
+   * True when a member named {@code simpleName} is inherited into
+   * {@code level} from its SINGLE-LEVEL superclass (the AGENTS
+   * site-filter precedent) and is visible in {@code file}'s package.
+   */
+  private static boolean levelShadows(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName,
+      String level) {
+    return extendedSuperclass(scanner, file, level)
+        .map(superTypeName -> selectedTypeFile(scanner, superTypeName)
+            .map(superFile -> SourceMetadataScanner.typeDeclarations(superFile).stream()
+                .anyMatch(member -> simpleName.equals(member.name())
+                    && scanner.typeContaining(superFile, member.start())
+                        .equals(superTypeName + "$" + simpleName)
+                    && isInheritedIntoPackage(
+                        scanner, superFile, member, file.packageName())))
+            .orElse(false))
+        .orElse(false);
   }
 
   /**

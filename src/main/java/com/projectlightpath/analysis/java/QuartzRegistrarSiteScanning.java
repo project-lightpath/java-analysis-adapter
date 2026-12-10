@@ -105,7 +105,18 @@ final class QuartzRegistrarSiteScanning {
     // registration javac would never make).
     boolean simpleArmAllowed =
         !memberTypeShadowsImport(scanner, file, "JobBuilder", declaringType)
-        && !localRegistrarTypeInMethodBody(scanner, file, method);
+        && !localRegistrarTypeInMethodBody(scanner, file, method)
+        // P2.15 post-impl round-2 MAJOR: members INHERITED into the
+        // declaring type (or an enclosing type) shadow the canonical
+        // import at the call site (JLS 6.4.1/6.3; javac-probed — the
+        // reviewer's fixture: Config extends Base, Base declares
+        // JobBuilder, the import-bound call cannot compile against the
+        // inherited member's shape). Including-Self variant: the
+        // method-BODY site sees the declaring type's own inherited
+        // members too.
+        && !InheritedSuperclassResolution
+            .inheritedMemberTypeShadowsImportIncludingSelf(
+                scanner, file, "JobBuilder", declaringType);
     collect(scanner, file, masked, method.end(), bodyEnd,
         QUALIFIED_REGISTRAR.matcher(masked), declaringType, result);
     if (canonicalBuilderImport && simpleArmAllowed) {
@@ -116,12 +127,19 @@ final class QuartzRegistrarSiteScanning {
 
   /**
    * True when a local class named {@code JobBuilder} is declared
-   * inside this @Bean method's body (in scope at the receiver call —
-   * JLS 6.3: the use site lives inside the method, where a local
-   * class shadows an import; the class-level sites of the veto,
-   * extends-resolution and arm-B callers instead take the
-   * memberTypeShadowsImport LOCAL FILTER, because their use sites are
-   * outside any method body). P2.15 post-implementation review MAJOR.
+   * anywhere in this @Bean method's body — the guard declines the
+   * WHOLE method, a deliberate SUPERSET of the JLS 6.3 declaration
+   * scope (a local declared AFTER the call, or inside a nested block
+   * not containing the call, still suppresses — javac-probed both
+   * shapes bind to the import and hold REAL registrations, so this is
+   * an over-decline in the safe direction; recorded as the guard's
+   * bounded approximation). When the local IS in scope at the call
+   * (the round-1 MAJOR shape) it shadows the import — JLS 6.3: the
+   * use site lives inside the method, where a local class is in
+   * scope; the class-level sites of the veto, extends-resolution and
+   * arm-B callers instead take the memberTypeShadowsImport LOCAL
+   * FILTER, because their use sites are outside any method body.
+   * P2.15 post-implementation review MAJOR + round-2 MINOR.
    */
   private static boolean localRegistrarTypeInMethodBody(
       SourceMetadataScanner scanner,

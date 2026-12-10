@@ -325,6 +325,47 @@ Verdict NEEDS-WORK; one MAJOR, one MINOR, one NIT — all folded:
 Gates after the fold: `make adapter-test` PASS (FactsTest 317/317 —
 Z40d added), `make java-lint` PASS, `make adapter-coverage` PASS.
 
+### Post-implementation review round 2 (P2.15) — disposition
+
+Verdict NEEDS-WORK; one MAJOR (probe-proven), one MINOR — all folded:
+
+1. **MAJOR — the INHERITED-member namesake axis fabricated at BOTH
+   quartz sites** (the same holes F2's local axis closed, on the
+   inherited axis — the reviewer's javac+adapter causality runs):
+   (a) the RECEIVER arm — `Config extends Base` with a member
+   `JobBuilder` in the selected Base; the canonical import is
+   shadowed at the @Bean call by the member inherited into the
+   declaring type (javac: the call cannot compile against the
+   inherited member's shape) and the adapter FABRICATED a
+   spring-quartz-job fact; (b) ARM B — `Outer extends Super` with a
+   member `QuartzJobBean`; the nested SubJob's extends clause binds
+   to the inherited member (javac: the @Override fails), and the
+   adapter fabricated. The `inheritedMemberTypeShadowsImport` helper
+   existed but was wired at neither quartz site; the receiver
+   method-BODY site additionally needs the declaring type's OWN
+   inherited members (in scope in the body — unlike the
+   extends-clause/class-annotation sites), so the IncludingSelf
+   variant was added. Both sites wired; cells **Z40e** (receiver)
+   and **Z40f** (arm-B, on the reviewer's exact fixture — the first
+   version of the cell imported `org.quartz.QuartzJobBean`, the
+   wrong package, and could not redden; corrected and the receipt
+   re-run) added to the Z40 family. Mutation receipts by run, EXACT:
+   **mv18** (receiver wiring dropped) ⇒ {Z40e}; **mv19** (arm-B
+   wiring dropped) ⇒ {Z40f}. The superclass-outside-selected-files
+   bound stays the recorded #84/#94-family residual, exactly as the
+   veto/extends sites already record.
+2. **MINOR — the positional guard's javadoc over-claimed JLS 6.3
+   scope:** the guard declines the WHOLE @Bean method — a deliberate
+   superset (a local declared after the call, or inside a nested
+   block not containing the call, still suppresses; both shapes
+   javac-bind to the import and hold real registrations —
+   over-decline, the safe direction). Javadoc reworded and the
+   per-method-breadth approximation recorded.
+
+Gates after the fold: `make adapter-test` PASS (FactsTest 319/319 —
+Z40e/Z40f added), `make java-lint` PASS, `make adapter-coverage`
+PASS.
+
 ## Part 2 — residuals deliberately left (all recorded in PLAN-159 P2.6)
 
 Package-level veto (package-info), wildcard-import veto, the `E$N`

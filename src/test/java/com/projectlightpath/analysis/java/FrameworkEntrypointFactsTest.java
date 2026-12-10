@@ -6542,6 +6542,110 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
+  /**
+   * Z40e (#159 P2.15 post-implementation round 2, MAJOR — the
+   * INHERITED-MEMBER axis at the receiver site): `Config extends Base`
+   * with `Base` (a selected sibling file) declaring a member
+   * `JobBuilder`; the canonical `import org.quartz.JobBuilder` is
+   * shadowed at the call by the member INHERITED into the declaring
+   * type (JLS 6.4.1/6.3 — javac-probed: the call cannot compile
+   * against the inherited member's shape, so no quartz registration
+   * exists). Pre-fold the adapter FABRICATED a spring-quartz-job fact.
+   */
+  @Test
+  void quartzInheritedJobBuilderShadowsReceiver() throws IOException {
+    Path root = springRoot("z40e/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Base.java", """
+        package demo;
+        public class Base {
+          public static class JobBuilder {
+            public static Object newJob(String ignored) { return null; }
+          }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config extends Base {
+          @Bean
+          public JobDetail myJobDetail2() {
+            return (JobDetail) JobBuilder.newJob(MyJob.class);
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(),
+        "the member inherited into the declaring type shadows the "
+            + "canonical import at the method-body call site — no "
+            + "quartz registration; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * Z40f (#159 P2.15 post-implementation round 2, MAJOR — the
+   * inherited-member axis at ARM B): `Outer extends Super` with
+   * `Super` declaring a member `QuartzJobBean`; the nested
+   * `SubJob extends QuartzJobBean` binds the simple spelling to the
+   * member INHERITED into Outer (javac-probed: the @Override fails —
+   * the clause never reaches the Spring base), so arm B must decline.
+   * Pre-fold the adapter FABRICATED a spring-quartz-job fact for
+   * `demo.Outer$SubJob#executeInternal`.
+   */
+  @Test
+  void quartzInheritedQuartzJobBeanShadowsArmB() throws IOException {
+    Path root = springRoot("z40f/src/main/java");
+    write(root, "demo/Super2.java", """
+        package demo;
+        public class Super2 {
+          public static class QuartzJobBean { }
+        }
+        """);
+    write(root, "demo/Outer.java", """
+        package demo;
+        import org.springframework.scheduling.quartz.QuartzJobBean;
+        public class Outer extends Super2 {
+          public static class SubJob extends QuartzJobBean {
+            @Override
+            protected void executeInternal(org.quartz.JobExecutionContext context) {
+            }
+          }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            return (JobDetail) JobBuilder.newJob(Outer.SubJob.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(),
+        "the member inherited into the enclosing type shadows the "
+            + "canonical import at the extends clause — arm B declines; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
   /** Z40c: a field named JobBuilder on the component shadows the receiver. */
   @Test
   void quartzFieldNamedJobBuilderShadowsReceiver() throws IOException {
