@@ -14,7 +14,7 @@ Within ONE analyze run over a SOURCE_TREE context, up to FOUR separate
 `SourceMetadataScanner` instance (walk state is per-instance, cached in
 `SourceMetadataScannerState.selectEntries`):
 
-- W1 `SootUpBaseGraphProvider:36` — base graph (one-arg and SOURCE_ARCHIVE
+- W1 `SootUpBaseGraphProvider:37` — base graph (one-arg and SOURCE_ARCHIVE
   paths only; runs BEFORE enrich).
 - W2 `AdapterScanDiagnostics.scanDiagnostics:33` — diagnostics side.
 - W3 `ProviderFactNormalizer.normalize:42-43` — conditional on
@@ -50,8 +50,8 @@ deterministic single-threaded — the walk's logical time is under the
 test's control.
 
 The forcing primitive matters (plan-review round 1, finding 2): the
-WALK-ONLY cache surfaces (`skippedSymbolicLinks()`,
-`selectedEntries()`, and C's new walk-outcomes accessor) cache just the
+WALK-ONLY cache surfaces (`skippedSymbolicLinks()` and C's new
+walk-outcomes accessor; `selectedEntries()` is private) cache just the
 traversal; `files()` (:290-301) is the READ stage — it walks and then
 reads and caches every selected file's contents, with NO per-file
 containment in the default scan (the read throws `IllegalStateException`
@@ -95,10 +95,14 @@ reuses; D is documentation-shaped and last).
   none). Acceptance: green gates + `make java-lint` CPD shows no
   duplication between the two membership sites.
 - **B — REFACTOR_237_02.** Behavior identical (scanner hoist). No RED
-  cell. Documented behavior note: for BINARY_ARCHIVE/SOURCE_ARCHIVE
-  non-SPRING runs this also stops the (accepted, never load-bearing)
-  possibility of the walk's IllegalStateException surfacing via
-  `scanDiagnostics` — actual behavior returns to pre-#235 identity.
+  cell. Behavior note (round-2 finding 5 reword): for
+  BINARY_ARCHIVE/SOURCE_ARCHIVE non-SPRING runs the hoist REMOVES THE
+  DEAD ALLOCATION (RESOLUTION-232-233 round-2 finding 2) — the
+  instance is provably never touched today (the walk's
+  IllegalStateException could never surface via `scanDiagnostics` in
+  those shapes because both consumer methods return at their gates
+  first), so there is no behavior change in ANY shape, only the
+  allocation.
 - **C — the real restructure.** RED_237_01 / GREEN_237_01 (+ REFACTOR
   and EVIDENCE). New diagnostic-free behavior change confined to the
   race windows; RED cells per §4.
@@ -109,21 +113,25 @@ Gates after EVERY item: `make adapter-test` (zero failures),
 (production-line behavior change; the new cells run UNTAGGED in the
 default execution through the two-arg analyze / package-private seams so
 the new lines land in the 85% floor denominator) and once on the final
-HEAD.
+HEAD. Coverage-lane placement margin (round-2 finding 6): A and B
+restructure lines but the measured baseline is 0.9292 against the 0.85
+floor and the CI `adapter-coverage` job runs on the PR head — a
+structural-only excursion of this size cannot cross the margin, which
+is why no intermediate coverage receipt is collected between A/B and C.
 
 ## 3. Items A and B (behavior identical)
 
 ### 3.1 A — one shared membership chain
 
-Third textual variant of record:
-`AdvisoryDeclaredRootWalk.collectJavaSources` (walk + `.java` name +
-descriptor exclusion + isRegularFile) vs
-`SourceMetadataScannerState.selectEntries` (selection chain
-isRegularFile + `.java` + `isDescriptorSource` +
-`includesSourceFile`). Extract ONE package-private static helper (small
-final utility class, e.g. `SourceRootWalkSupport`) parameterized by
-consumers so each caller keeps its own keying/recording
-identity/dedup policy:
+Variants of record (plan-review round 2, finding 2: THREE call shapes,
+not two): `AdvisoryDeclaredRootWalk.collectJavaSources` (walk + `.java`
+name + descriptor exclusion + isRegularFile — used by BOTH the
+FOLLOW_LINKS declared walk and `defaultScanMembership`, the third
+shape) vs `SourceMetadataScannerState.selectEntries` (selection chain
+isRegularFile + `.java` + `isDescriptorSource` + `includesSourceFile`).
+Extract ONE package-private static helper (small final utility class,
+e.g. `SourceRootWalkSupport`) parameterized by consumers so each caller
+keeps its own keying/recording identity/dedup policy:
 
 - selected-regular-`.java` non-descriptor candidate → sink consumer,
 - unresolvable (dangling) `.java` → recorder consumer,
@@ -157,6 +165,22 @@ reintroduction — RESOLUTION-232-233 round-1 finding 1), and descriptor
 exclusion stays SILENT in the selectEntries surface and RECORDED in the
 advisory surface exactly as today. PMD placement note goes in the
 commit message if the GodClass boundary forces the helper's location.
+
+Round-2 finding 2 honesty amendments: (i) the actually-identical
+shared text today is the 3-line `isDescriptorSource` body (25 tokens,
+below CPD's 100-token `minimumTokens` — the pre-exposure was a
+REVIEW-recorded structural triplication, not a live CPD flag), and the
+`.java` checks are textually DIFFERENT (`path.toString().endsWith` in
+State, null-safe, vs `path.getFileName().toString().endsWith` in
+AdvisoryDeclaredRootWalk, where `getFileName()` can be null for a walk
+START entry). The `.java` NAME CHECK therefore stays UNSHARED — one
+line per site, exact current spelling each (either unification would
+be an unpinned behavior delta for one site). Extraction scope: the
+walk-with-consumers structure and `isDescriptorSource` (which must
+exist exactly once in main sources after A). (ii) Acceptance restated:
+`make java-lint` shows no CPD duplication between the two membership
+sites at the pinned 100-token threshold AND `isDescriptorSource`
+exists exactly once.
 
 ### 3.2 B — hoist the shared scanner construction
 
@@ -198,11 +222,20 @@ no-op and no method is invoked on the never-touched instance.
    ordered list of root-record/outcome pairs).
 2. **Walk-derived missing-root diagnostics.** A new package-private
    `AdapterScanDiagnostics.scanDiagnostics(context, scanner)` derives
-   the #207 codes (both detail variants) and the #233
-   all-present conjunct from the walk-recorded state; the public-shaped
-   context-only entry point constructs a fresh scanner and delegates
-   (all existing tests' behavior preserved). The pre-check method and
-   its separate disk probes are DELETED — one walk, one truth.
+   the #207 codes (both detail variants) and the #233 all-present
+   conjunct from the walk-recorded state; the context-only entry point
+   constructs a fresh scanner and delegates (all existing tests'
+   behavior preserved). The pre-check method and its separate disk
+   probes are DELETED — one walk, one truth — while the deleted method's
+   EXACT GATE CONJUNCTS are retained verbatim on the derivation
+   (plan-review round 2, finding 1): the #207 derivation keeps
+   `inputMode() == SOURCE_TREE` (SOURCE_ARCHIVE/BINARY_ARCHIVE roots
+   must never feed the source-tree codes even when a shared scanner
+   HAS walked extracted roots — e.g. the SOURCE_ARCHIVE+SPRING_BOOT
+   shape where the spring pass walks), and the #233 evaluation keeps
+   `sourceTreeWalkDiagnostics`' SOURCE_TREE + non-empty-included-set
+   conjuncts. The C commit's blast-radius statement says "mode
+   conjuncts retained".
 3. **One walk per enrich run.** `JavaAnalysisAdapter.enrich` constructs
    the scanner once under item B's gate and passes it to
    `AdapterScanDiagnostics`, `ProviderFactNormalizer.normalize` (new
@@ -215,12 +248,19 @@ no-op and no method is invoked on the never-touched instance.
    `selectedModel instanceof BoundedFrameworkModel bounded` → the
    package-private scanner overload; otherwise the public-interface
    `enrich(context, graph)` (fresh construction inside the implementor).
-   The new normalize overload takes the shared scanner NULLABLY: under
+   The new normalize overload takes the shared scanner NULLABLY and
+   keeps the existing `diagnostics` parameter (the adapter threads it
+   today, `JavaAnalysisAdapter:166-167` — round-2 finding 4): under
    the B gate a BINARY_ARCHIVE two-arg run with caller-supplied
    service_loader edges gets a null shared scanner (SOURCE_TREE and
-   SPRING_BOOT are the constructing arms), so the overload's null arm
-   falls back to construct-fresh — W3 behavior identical in every
-   non-SOURCE_TREE shape.
+   SPRING_BOOT are the constructing arms), and the null arm falls back
+   to EXACTLY today's conditional construct
+   (`hasServiceLoaderEdges ? new SourceMetadataScanner(context) : null`,
+   `ProviderFactNormalizer:40-43`) — W3 behavior identical in every
+   non-SOURCE_TREE shape. The new `BoundedFrameworkModel`
+   package-private scanner overload retains the public method's
+   `context.framework() != framework` illegal-argument guard
+   (`BoundedFrameworkModel:1103-1106`) verbatim.
 
 No new diagnostic CODES: `source_tree_missing_declared_root`,
 `source_tree_empty_source_scan`, `source_tree_unwalked_symbolic_link`,
@@ -262,7 +302,10 @@ windows, in the directions above.
 New class `SourceTreeWalkTimingDiagnosticTest` (unpaired with any
 scene; two-arg `analyze(context, AnalysisGraph.empty())` and
 package-private seams; runs UNTAGGED in the default execution for
-JaCoCo). Forcing primitives: TC1 forces walk-only (a root absent at walk time
+JaCoCo). Forcing primitives: TC1 forces walk-only via `skippedSymbolicLinks()`
+ (the test-reachable walk-only surfaces are `skippedSymbolicLinks()`
+ and C's new walk-outcomes accessor — `selectedEntries()` is private;
+ round-2 finding 3; a root absent at walk time
 contributes no entries, so no read is attempted); TC2/TC3 force via
 `files()` (walk AND content snapshot — §1.3). RED contains a
 behavior-neutral compile stub per AGENTS (the new overloads/accessor
@@ -311,6 +354,11 @@ for the right reason.
   1, finding 6):** BINARY_ARCHIVE two-arg run with caller-supplied
   service_loader edges — the normalize overload's null arm constructs
   fresh and the facts are identical to today.
+- **TC8 (mode-conjunct control, GREEN at RED — plan-review round 2,
+  finding 1):** SOURCE_ARCHIVE + SPRING_BOOT run through the shared
+  path — the spring pass walks the extracted roots, yet NEITHER
+  #207 nor #233 fires from the walked scanner (the source-tree codes'
+  mode conjuncts are retained on the derivation).
 
 Per-arm RED receipt (for the EVIDENCE commit), per plan-review round 1
 finding 4:
@@ -326,6 +374,7 @@ finding 4:
 | TC5 interplay arm | FAIL for the right reason |
 | TC6 | GREEN (control) |
 | TC7 | GREEN (control) |
+| TC8 | GREEN (control) |
 
 ### 4.4 Explicitly NOT tested (honest residuals)
 
