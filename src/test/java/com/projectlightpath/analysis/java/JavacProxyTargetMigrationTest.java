@@ -259,7 +259,15 @@ class JavacProxyTargetMigrationTest {
 
   // A9: an anonymous-class owner (`demo.Own$1` binary spelling) — the
   // anchor resolves `unknown`, which names no index type: decline in
-  // both flag states.
+  // both flag states. INVERTED (issue #159 Part 2, PLAN-159 P2.2e,
+  // sanctioned edit): the anonymous-class method is no longer a
+  // SCANNED proxy target at all — its binary owner is unnameable in
+  // the text seam, so attributing it to the top-level class was a
+  // fabricated owner (and, paired with an outer same-signature
+  // method, a duplicate-ID crash — FV11). The previous cell pinned
+  // the fabrication positively (`target(...)` non-vacuity +
+  // `goldenOff` existence); the inversion pins the abstention with
+  // positive emptiness assertions in BOTH flag states.
   @Tag("sootup")
   @Test
   void anonymousOwnerDeclines() throws IOException {
@@ -280,15 +288,16 @@ class JavacProxyTargetMigrationTest {
     SemanticCallFacts off = analyze(context);
     System.setProperty(FLAG, "true");
     SemanticCallFacts on = analyze(context);
-    assertEquals("run", target(scanner(sourceRoot), "run").method().name(),
-        "non-vacuity: the anonymous-class method is a scanned "
-            + "proxy target");
-    goldenOff(off, "demo.Own#run",
-        "flag-off golden");
-    assertTrue(proxies(on, "demo.Own#run").stream()
-            .allMatch(fact -> fact.certainty()
-                != SemanticCallFacts.Certainty.DEFINITE),
-        "flag-on: the `unknown` owner names no index type — decline");
+    assertEquals(0, scanner(sourceRoot)
+            .proxyTargets(AnalysisContext.Framework.SPRING_BOOT).stream()
+            .filter(item -> item.method().name().equals("run")).count(),
+        "P2.2e abstention (#159 item 3, FV6/FV11): the "
+            + "anonymous-class method is NOT a scanned proxy target");
+    assertTrue(proxies(off, "demo.Own#run").isEmpty(),
+        "flag-off: no fabricated demo.Own#run proxy fact exists");
+    assertTrue(proxies(on, "demo.Own#run").isEmpty(),
+        "flag-on: no fabricated demo.Own#run proxy fact exists "
+            + "either — the abstention is flag-independent");
   }
 
   // A10: a local-class owner — a STRUCTURAL decline (shapeIsUsable

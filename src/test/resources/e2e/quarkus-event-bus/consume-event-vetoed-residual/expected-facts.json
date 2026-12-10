@@ -3,17 +3,10 @@
   "matrixProvenance": {
     "caseId": "consume-event-vetoed-residual",
     "expectedRelationship": "framework_owned",
-    "note": "Recorded residual (RESOLUTION-94, restated in RESOLUTION-159): the transformer adds the scope unconditionally but Arc honors @Vetoed, so the class is NOT a bean in a real deployment. The adapter has no @Vetoed handling (zero matches in src/main) and the auto-add-scope evidence keys on the mechanism + Arc shape only, so the fact still emits — pinned here as a visible, documented over-approximation (same pin direction as K7b/K10), NOT a claim that the root is real. New empirical characterization; code-verified, no FactsTest cell behind it."
+    "note": "FLIPPED by #159 Part 2 (K44; PLAN-159 P2.2a): a canonical @Vetoed class is never an Arc bean candidate (BeanDeployment.findBeans candidate-loop veto skip, arc-processor 3.40.1 javap 471-500), so VertxProcessor's unconditionally added @Singleton is moot and collectEventConsumers (classBeans only) never registers the consumer. The scenario previously pinned the pre-fix emission as a visible documented over-approximation (RESOLUTION-94/RESOLUTION-159); the veto arm of isArcBeanClassShape closes it, and the flip is the deliberate, visible change the pin existed to force. FactsTest counterpart: K44."
   },
   "analysisContext": { "kind": "quarkus-consume-event" },
-  "expectedFacts": [
-    {
-      "relationshipType": "framework_entrypoint",
-      "caller": "Quarkus Vert.x event bus",
-      "callee": "demo.VetoedConsumer#onEvent",
-      "certainty": "POSSIBLE",
-      "status": "EMITTED",
-      "evidence": [{ "kind": "listener_annotation", "attributes": { "mechanism": "ConsumeEvent" } }]
-    }
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.VetoedConsumer#onEvent" }
   ]
 }

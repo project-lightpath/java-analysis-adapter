@@ -140,17 +140,79 @@ final class InheritedSuperclassResolution {
    * or cross-package-inaccessible namesake does not shadow the import
    * and must not cost the root (CodeRabbit round on #214, K39/K40).
    */
-  private static boolean inheritedMemberTypeShadowsImport(
+  /**
+   * True when an INHERITED member type namesakes the spelling and
+   * therefore shadows a same-named single-type import. #159 P2.15 F3:
+   * the walk covers EVERY lexical enclosing scope (each `$`-segment
+   * prefix of {@code typeName} from the FULL name inward, the
+   * immediate enclosing prefix first — an EXTEND of the pre-F3
+   * single-enclosing walk, so the #172/#226 single-level behavior is
+   * unchanged), consulting each enclosing type's SINGLE-LEVEL
+   * superclass (the AGENTS site-filter precedent; a multi-level
+   * superclass walk stays the documented house residual). Fail
+   * direction: an unresolvable prefix contributes no shadow
+   * ({@code .orElse(false)} discipline) ⇒ the veto applies ⇒
+   * root-loss, never fabrication — the safe direction per AGENTS.
+   * Package-private for the veto spelling-shadow guard (CodeRabbit
+   * round on #226, CR-2); behavior-identical widening.
+   */
+  static boolean inheritedMemberTypeShadowsImport(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName,
       String typeName) {
-    int dollar = typeName.lastIndexOf('$');
-    if (dollar < 0) {
-      return false;
+    // Walk each lexical enclosing scope of the chain name, IMMEDIATE
+    // enclosure first: demo.A$B$C consults demo.A$B (the pre-F3
+    // single-enclosing scope — extend-not-replace), then demo.A. The
+    // order is immaterial to the disjunction (any hit returns), but
+    // the immediate prefix coming FIRST means the pre-F3 behavior is
+    // the first iteration, K80 by construction.
+    int cursor = typeName.length();
+    while (true) {
+      int dollar = typeName.lastIndexOf('$', cursor - 1);
+      if (dollar < 0) {
+        return false;
+      }
+      String enclosing = typeName.substring(0, dollar);
+      if (levelShadows(scanner, file, simpleName, enclosing)) {
+        return true;
+      }
+      cursor = dollar;
     }
-    String enclosing = typeName.substring(0, dollar);
-    return extendedSuperclass(scanner, file, enclosing)
+  }
+
+  /**
+   * The receiver-arm variant (#159 P2.15 post-implementation round 2,
+   * MAJOR): the declaring type's OWN single-level inherited members
+   * are in scope inside its method bodies (JLS 6.3/8.2 — unlike the
+   * extends-clause and class-annotation sites, where the type's own
+   * superclass is being named or not yet in scope), so a
+   * method-body use site must consult the zeroth level (the type
+   * itself) IN ADDITION to the enclosing chain:
+   * {@code inheritedMemberTypeShadowsImportIncludingSelf} for the
+   * quartz receiver call sites. Fail direction: unresolvable levels
+   * contribute no shadow — decline, never fabrication (safe).
+   */
+  static boolean inheritedMemberTypeShadowsImportIncludingSelf(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName,
+      String typeName) {
+    return levelShadows(scanner, file, simpleName, typeName)
+        || inheritedMemberTypeShadowsImport(scanner, file, simpleName, typeName);
+  }
+
+  /**
+   * True when a member named {@code simpleName} is inherited into
+   * {@code level} from its SINGLE-LEVEL superclass (the AGENTS
+   * site-filter precedent) and is visible in {@code file}'s package.
+   */
+  private static boolean levelShadows(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName,
+      String level) {
+    return extendedSuperclass(scanner, file, level)
         .map(superTypeName -> selectedTypeFile(scanner, superTypeName)
             .map(superFile -> SourceMetadataScanner.typeDeclarations(superFile).stream()
                 .anyMatch(member -> simpleName.equals(member.name())

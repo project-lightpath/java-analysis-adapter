@@ -3,7 +3,7 @@
   "matrixProvenance": {
     "caseId": "scheduled-bean-arm-declines",
     "expectedRelationship": "framework_owned",
-    "note": "K2 (enum + @ApplicationScoped + instance — isArcBeanKindDeclaredType decline), K13 (@ApplicationScoped local class — isLocalType filter path), E27 (unscoped non-static member class — auto-add arm cannot promote), E22b (local class in an UNSCOPED outer — the annotation-check decline path, deliberately distinct from K13's per FET): four bean-arm decline paths, all full absence. The K10 over-approximation (non-static member + @ApplicationScoped STILL EMITS) is pinned separately."
+    "note": "K2 (enum + @ApplicationScoped + instance — bean-candidate kind decline), K13 (@ApplicationScoped local class — isLocalType filter path), E27 (unscoped non-static member class — auto-add arm cannot promote), E22b (local class in an UNSCOPED outer — the annotation-check decline path, deliberately distinct from K13's per FET): four bean-arm decline paths, all full absence. The K10 over-approximation (non-static member + @ApplicationScoped) EMITTED pre-#159-Part-2 and was pinned separately; Part 2's unified bean-candidate predicate closed it and the sibling scenario scheduled-inner-member-bean-residual is now an expectedAbsent decline (its FLIPPED note carries the receipts)."
   },
   "analysisContext": { "kind": "quarkus-scheduler" },
   "expectedAbsent": [

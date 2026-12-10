@@ -142,14 +142,20 @@ final class QuartzJobRegistrationScanning {
       return false;
     }
     String spelling = superclass.get(0);
-    // A SIMPLE superclass spelling binds to an enclosing member type
-    // before the import (JLS 6.4.1) — when a member named QuartzJobBean
+    // A SIMPLE superclass spelling binds to an enclosing member type —
+    // or to a member INHERITED into an enclosing type (JLS 6.4.1 /
+    // 6.3: members inherited by an enclosing type are in scope at the
+    // clause, same-level inheritance edge; the P2.15 post-implementation
+    // round-2 MAJOR: an inherited namesake FABRICATED arm-B facts before
+    // this arm was wired) — before the import; when such a member
     // shadows the import in this type's scope, the extends clause does
     // not reach the Spring base class and arm B declines. A qualified
     // spelling is unambiguous.
     if (spelling.indexOf('.') < 0
-        && QuartzRegistrarSiteScanning.memberTypeShadowsImport(
-            scanner, file, "QuartzJobBean", typeName)) {
+        && (QuartzRegistrarSiteScanning.memberTypeShadowsImport(
+                scanner, file, "QuartzJobBean", typeName)
+            || InheritedSuperclassResolution.inheritedMemberTypeShadowsImport(
+                scanner, file, "QuartzJobBean", typeName))) {
       return false;
     }
     return scanner

@@ -22,6 +22,15 @@ import java.util.Set;
  * {@code @Scheduled} on a declared non-local type is itself
  * bean-registration evidence, so those mechanisms gate on declaration
  * shape instead of a bean-defining annotation.
+ *
+ * <p>RE-PROBE TRIGGER (#159 item 5): the auto-add-scope and
+ * bean-candidate arms model the Quarkus 3.40.1 build steps —
+ * {@code VertxProcessor.autoAddScope},
+ * {@code SchedulerProcessor.autoAddScope}/{@code collectScheduledMethods},
+ * and ArC's {@code BeanDeployment.findBeans} candidate loop — with
+ * receipts pinned to 3.40.1 (raw sources + javap, RESOLUTION-159).
+ * A Quarkus MAJOR that changes those build steps requires re-probing
+ * the receipts before the model can be trusted at the new version.
  */
 final class FrameworkEntrypointScanning {
   private FrameworkEntrypointScanning() {}
@@ -119,8 +128,12 @@ final class FrameworkEntrypointScanning {
       Map.of("Scheduled", AnnotationMechanism.of(
           "org.springframework.scheduling.annotation.Scheduled"));
 
-  /** Quarkus scheduled-task annotation with its canonical names. */
-  private static final Map<String, AnnotationMechanism> QUARKUS_SCHEDULED_ANNOTATIONS =
+  /**
+   * Quarkus scheduled-task annotation with its canonical names.
+   * Package-private for {@link AutoAddScopeTypesScanning} (P2.15 F5;
+   * widened, behavior-identical).
+   */
+  static final Map<String, AnnotationMechanism> QUARKUS_SCHEDULED_ANNOTATIONS =
       Map.of("Scheduled", AnnotationMechanism.of(
           "io.quarkus.scheduler.Scheduled"));
 
@@ -152,7 +165,8 @@ final class FrameworkEntrypointScanning {
     // (@Observes). Shape-gated: the transformer adds the scope
     // unconditionally, but Arc still rejects abstract/enum/local/inner
     // classes as bean candidates.
-    Set<String> autoAddScopeTypes = consumeEventAutoAddScopeTypes(scanner);
+    Set<String> autoAddScopeTypes =
+        AutoAddScopeTypesScanning.consumeEventAutoAddScopeTypes(scanner);
     // Issue #172: abstract bean-annotated bases whose @Observes methods
     // ArC registers through a concrete subclass bean ride the SAME
     // channel — but only into this @Observes scan. The @Scheduled scan
@@ -160,8 +174,18 @@ final class FrameworkEntrypointScanning {
     // abstract class fails the Quarkus build), so the union is formed
     // HERE, never inside the shared gate predicates.
     Set<String> observerBeanEvidence = new HashSet<>(autoAddScopeTypes);
+    // P2.15 F5: SchedulerProcessor's auto-add-scope promotions are a
+    // THIRD local-evidence kind for the WITNESS only — never in the
+    // observer evidence channel (R3: the channel stays ConsumeEvent-
+    // only, bounded). The mirror reuses the mechanism map's canonical
+    // names (no literal re-spelling) and takes INSTANCE methods only:
+    // the raw-index STATIC branch schedules methods on non-bean
+    // classes (FV5) and is not bean evidence.
+    Set<String> schedulerAutoAddScopeTypes =
+        AutoAddScopeTypesScanning.schedulerAutoAddScopeTypes(scanner);
     observerBeanEvidence.addAll(
-        InheritedObserverScanning.inheritedObserverBases(scanner, autoAddScopeTypes));
+        InheritedObserverScanning.inheritedObserverBases(
+            scanner, autoAddScopeTypes, schedulerAutoAddScopeTypes));
     result.addAll(entrypointMethods(scanner, framework, CDI_OBSERVES_ANNOTATIONS,
         true, "message_listener", Gate.BEAN, observerBeanEvidence));
     result.addAll(entrypointMethods(scanner, framework, QUARKUS_CONSUME_EVENT_ANNOTATIONS,
@@ -175,12 +199,11 @@ final class FrameworkEntrypointScanning {
     Map<String, AnnotationMechanism> annotations = framework == AnalysisContext.Framework.SPRING_BOOT
         ? SPRING_SCHEDULED_ANNOTATIONS : QUARKUS_SCHEDULED_ANNOTATIONS;
     // Quarkus SchedulerProcessor schedules @Scheduled methods on beans
-    // (auto-add-scope arm) and on top-level/static-nested declared types
-    // (the raw-index static arm; non-static member classes are Arc-rejected
-    // and never scheduled — though the adapter still over-emits the
-    // non-static member class + bean-defining-annotation shape through the
-    // bean arm, a #159 tracked residual pinned by K10) — so the Quarkus
-    // gate is the union.
+    // (auto-add-scope arm; closed for vetoed and non-static-member
+    // classes by #159 Part 2 — Arc's candidate loop rejects both) and
+    // on top-level/static-nested declared types (the raw-index static
+    // arm, which stays veto- and shape-blind per the 3.40.1 raw
+    // source).
     Gate gate = framework == AnalysisContext.Framework.SPRING_BOOT
         ? Gate.BEAN : Gate.BEAN_OR_DECLARED_STATIC;
     return entrypointMethods(scanner, framework, annotations, false,
@@ -265,8 +288,12 @@ final class FrameworkEntrypointScanning {
     return false;
   }
 
-  /** Annotation-bearing declaration prefix of the declaring type. */
-  private static String declaringTypeAnnotationBlock(
+  /**
+   * Annotation-bearing declaration prefix of the declaring type.
+   * Package-private for {@link ArcVetoScanning} (#159 Part 2; widened,
+   * behavior-identical).
+   */
+  static String declaringTypeAnnotationBlock(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String declaringType) {
@@ -319,8 +346,12 @@ final class FrameworkEntrypointScanning {
    * filter is deliberately deferred: the one downstream arm that consults
    * this (the Spring stereotype arm, {@code springComponent}) re-filters
    * local types itself, and the registeredBeanTypes arm cannot collide
-   * with a local class's rendered name. (The Quarkus arm uses
-   * {@link #isArcBeanKindDeclaredType} since #159.)
+   * with a local class's rendered name. (The Quarkus arm no longer
+   * consults a concrete-kind helper at all: since #159 Part 2 it uses
+   * the unified {@link #isQuarkusBeanCandidateDeclared} — Arc
+   * bean-class shape plus CDI bean annotation — which subsumes this
+   * helper's interface filter in the full findBeans candidate-loop
+   * model; see {@link #isArcBeanClassShape}.)
    */
   private static boolean isConcreteDeclaredType(
       SourceMetadataScanner scanner,
@@ -332,14 +363,25 @@ final class FrameworkEntrypointScanning {
   }
 
   /**
-   * Declared type in Arc bean-class shape (CodeRabbit round 6, fixes B/C):
-   * a class or record (interfaces and enums are excluded by Arc bean
-   * discovery), not abstract, not local, and either top-level or carrying
+   * Declared type in Arc bean-candidate shape (CodeRabbit round 6,
+   * fixes B/C, completed by #159 Part 2 with the veto arm): a class or
+   * record (interfaces and enums are excluded by Arc bean discovery),
+   * not abstract, not local, either top-level or carrying
    * static-member evidence (an explicit static token, an immediately
    * enclosing interface, or record kind — JLS 9.5/8.10 implicit
-   * staticness).
+   * staticness), and NOT {@code @Vetoed}. The filters model
+   * {@code BeanDeployment.findBeans}' candidate loop COMPLETELY
+   * (arc-processor 3.40.1, javap): kind/abstract/local/nesting skips
+   * at bytecode 189–278 and the veto skip at 471–500
+   * ({@code SkippedReason.VETOED}) — a vetoed class never becomes a
+   * bean candidate, so the auto-add-scope promotions add a scope to a
+   * class ArC then skips (VertxProcessor/SchedulerProcessor
+   * autoAddScope have no veto check of their own; raw-source 3.40.1;
+   * the consumers are classBeans()-only). Veto recognition is
+   * canonical and shadow-guarded — see {@link ArcVetoScanning}. Package-private
+   * for {@link AutoAddScopeTypesScanning} (P2.15 F5; widened, behavior-identical).
    */
-  private static boolean isArcBeanClassShape(
+  static boolean isArcBeanClassShape(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String declaringType) {
@@ -348,6 +390,7 @@ final class FrameworkEntrypointScanning {
         .filter(type -> !scanner.isLocalType(file, type))
         .filter(type -> !SourceMetadataScanner.hasModifier(
             scanner.typeAnnotationBlock(file, type.start()), "abstract"))
+        .filter(type -> !ArcVetoScanning.isArcVetoed(scanner, file, declaringType))
         .filter(type -> hasStaticMemberEvidence(scanner, file, type))
         .isPresent();
   }
@@ -400,7 +443,8 @@ final class FrameworkEntrypointScanning {
         .anyMatch(outer -> outer.start() < type.start() && type.start() < outer.end());
   }
 
-  /** Bean registration evidence for the declaring type, per framework. */
+  /**
+   * Bean registration evidence for the declaring type, per framework. */
   private static boolean isBeanDeclared(
       SourceMetadataScanner scanner,
       AnalysisContext.Framework framework,
@@ -419,66 +463,41 @@ final class FrameworkEntrypointScanning {
           || (isConcreteDeclaredType(scanner, file, declaringType)
               && scanner.springComponent(file, declaringType));
     }
-    // Issue #159 residual item 1: the CDI arm additionally requires the
-    // Arc bean-candidate KIND (class/record, not abstract, not enum) —
-    // see isArcBeanKindDeclaredType. The Spring stereotype arm is
-    // deliberately NOT kind-gated beyond interfaces (abstract @Component
-    // superclass methods can be real roots via concrete subclass beans;
-    // recorded in RESOLUTION-159).
+    // #159 Part 2: the CDI arm requires the FULL Arc bean-candidate
+    // predicate — shape (kind/abstract/local/nesting/veto) plus a CDI
+    // bean-defining annotation. This closes the veto residual (item 2:
+    // a vetoed class is never a bean candidate, findBeans javap
+    // 471–500) and the non-static-member residual (item 1R: Arc skips
+    // NestingType.INNER non-static classes before bean-annotation
+    // discovery). The Spring stereotype arm is deliberately NOT
+    // kind/nesting-gated beyond interfaces (abstract @Component
+    // superclass methods can be real roots via concrete subclass
+    // beans; recorded in RESOLUTION-159).
     return quarkusBeanEvidenceTypes.contains(declaringType)
-        || (isArcBeanKindDeclaredType(scanner, file, declaringType)
-            && cdiBeanDeclared(scanner, file, declaringType));
+        || isQuarkusBeanCandidateDeclared(scanner, file, declaringType);
   }
 
   /**
-   * Declared type in Arc bean-candidate kind (issue #159, residual item 1):
-   * a class or record — never an interface or enum — and not abstract.
-   * Arc skips abstract classes and enums as bean-class candidates before
-   * bean-defining-annotation discovery ({@code BeanDeployment.findBeans},
-   * arc-processor 3.40.1, javap-verified), and Quarkus SchedulerProcessor
-   * fails the build for non-static {@code @Scheduled} methods on abstract
-   * classes and interfaces — so the CDI bean arm must not promote those
-   * shapes. Local-type and static-member-evidence filtering stay with the
-   * callers ({@code cdiBeanDeclared} declines local classes; the
-   * non-static member-class shape is a tracked #159 residual, deliberately
-   * unfixed here). Package-private for {@link InheritedObserverScanning}
-   * (#172 subclass-bean evidence; widened, behavior-identical).
+   * The unified Quarkus bean-candidate predicate (#159 Part 2,
+   * P2.2b): Arc bean-class SHAPE (see {@link #isArcBeanClassShape})
+   * plus a CDI bean-defining annotation
+   * ({@code cdiBeanDeclared}). Used by the direct bean arms
+   * (`@Observes`, `@Scheduled`) and by the #172 promotion WITNESS
+   * (a subclass that is not a bean candidate — non-static member,
+   * vetoed — witnesses nothing). The #172 BASE promotion deliberately
+   * does NOT use this: {@code cdiBeanDeclared} stays veto- and
+   * shape-blind for the base, because ArC registers an inherited
+   * observer through the subclass bean by walking the Jandex INDEX,
+   * not bean candidates (`IndexClassLookupUtils.getClassByName`,
+   * javap 1185–1212) — a vetoed or abstract base still registers.
+   * Package-private for {@link InheritedObserverScanning}.
    */
-  static boolean isArcBeanKindDeclaredType(
+  static boolean isQuarkusBeanCandidateDeclared(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String declaringType) {
-    return scanner.typeDeclaration(file, declaringType)
-        .filter(type -> "class".equals(type.kind()) || "record".equals(type.kind()))
-        .filter(type -> !SourceMetadataScanner.hasModifier(
-            scanner.typeAnnotationBlock(file, type.start()), "abstract"))
-        .isPresent();
-  }
-
-  /**
-   * Declaring types promoted to beans by VertxProcessor auto-add-scope: a
-   * canonical @ConsumeEvent method on an Arc bean-class shape (the shape
-   * gate mirrors Arc candidate filtering — the transformer itself has no
-   * shape filter, but Arc rejects the promoted abstract/enum/local/inner
-   * classes anyway).
-   */
-  private static Set<String> consumeEventAutoAddScopeTypes(
-      SourceMetadataScanner scanner) {
-    Set<String> result = new HashSet<>();
-    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
-      for (SourceMetadataScannerState.MethodInfo method
-          : SourceMetadataScanner.methods(file)) {
-        String declaringType = scanner.typeContaining(
-            file, SourceMetadataScanner.declarationStart(file, method.start()));
-        if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
-                file, method.annotationBlock(), "ConsumeEvent",
-                Set.of("io.quarkus.vertx.ConsumeEvent")).isEmpty()
-            && isArcBeanClassShape(scanner, file, declaringType)) {
-          result.add(declaringType);
-        }
-      }
-    }
-    return Set.copyOf(result);
+    return isArcBeanClassShape(scanner, file, declaringType)
+        && cdiBeanDeclared(scanner, file, declaringType);
   }
 
   /**
