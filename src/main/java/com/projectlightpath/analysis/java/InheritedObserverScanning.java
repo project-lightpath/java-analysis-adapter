@@ -84,10 +84,11 @@ final class InheritedObserverScanning {
    * for concrete and abstract bases alike, and the base is never a
    * candidate regardless of its annotations (the kind and veto checks
    * remain). The canonical-@Observes condition is the non-empty
-   * method-name set. Staticness is deliberately not consulted — the
-   * direct arm (Gate.BEAN) ignores it too, and the inherited arm
-   * inherits that behavior through the same gate (K33, the
-   * adapter-consistency contract).
+   * method-name set. Staticness is deliberately not consulted — ArC
+   * 3.40.1's own observer collection has no staticness filter on
+   * either the direct sweep or the inherited superclass walk
+   * (RESOLUTION-213, findBeans offsets 1015–1048/813–1221), so
+   * gating staticness here would fabricate a decline (K33/K96 pins).
    */
   private static boolean isAbstractObservesBeanBase(
       SourceMetadataScanner scanner,
