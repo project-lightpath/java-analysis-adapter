@@ -105,7 +105,8 @@ jacoco-plugin and java25 comment blocks were updated in the same commit
   class-level tag (Z2/Z3/Z8 are non-scene): its non-scene cells'
   coverage is carried by `SceneFreeZeroRootsDiagnosticTest`'s cells now;
   a method-tag conversion is an optional follow-up candidate, recorded
-  in AGENTS.md's convention note and PLAN-205-206.
+  in PLAN-205-206's DOCS_206_01 note; AGENTS.md's convention note
+  records the general class-tagging hazard, not this specific class.
 - No other repo statements become false: the java25 lane stays
   uninstrumented; `ManualAnalysisMain` stays floor-excluded (#75).
 - Zero production-behavior changes across the entire PR.
