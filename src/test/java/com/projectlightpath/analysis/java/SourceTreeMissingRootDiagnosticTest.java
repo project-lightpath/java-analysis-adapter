@@ -399,7 +399,7 @@ class SourceTreeMissingRootDiagnosticTest {
    * non-empty) may fire.
    */
   @Test
-  void r15TransposeScopeControlFiresNeitherDiagnostic() throws IOException {
+  void r15TransposeScopeControlFiresNeitherMissingRootNorZeroRootsDiagnostic() throws IOException {
     // Round-2 review MEDIUM: this cell must not CREATE src/test/java — R5
     // declares that same path as MISSING and the class runs method-parallel
     // on one shared @TempDir; a shared name makes both cells racy and can

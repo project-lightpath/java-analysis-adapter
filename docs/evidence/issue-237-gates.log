@@ -1,0 +1,110 @@
+== issue #237 gate receipts (branch issue-237-cleanups, final HEAD b0453679, main 1338f616) ==
+
+-- make adapter-test (item A HEAD 908264a9) --
+[INFO] Tests run: 1325, Failures: 0, Errors: 0, Skipped: 1
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 323, Failures: 0, Errors: 0, Skipped: 0
+exit 0
+
+-- make java-lint (item A) --
+[INFO] PMD new findings: 0; resolved baseline findings: 1
+[INFO] CPD new duplications: 0; resolved baseline duplications: 0
+[INFO] java lint gate: PASS (no findings outside the reviewed baseline)
+
+-- make adapter-test (item B HEAD b68d2e4c) --
+[INFO] Tests run: 1325, Failures: 0, Errors: 0, Skipped: 1
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 323, Failures: 0, Errors: 0, Skipped: 0
+exit 0
+
+-- make java-lint (item B) --
+[INFO] PMD new findings: 0; resolved baseline findings: 1
+[INFO] CPD new duplications: 0; resolved baseline duplications: 0
+[INFO] java lint gate: PASS (no findings outside the reviewed baseline)
+
+-- make adapter-test (item C GREEN HEAD b4e52f49, pre-rebase tree) --
+[INFO] Tests run: 1337, Failures: 0, Errors: 0, Skipped: 1
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 324, Failures: 0, Errors: 0, Skipped: 0
+exit 0
+
+-- make java-lint (item C) --
+[INFO] PMD new findings: 0; resolved baseline findings: 1
+[INFO] CPD new duplications: 0; resolved baseline duplications: 0
+[INFO] java lint gate: PASS (no findings outside the reviewed baseline)
+
+-- make adapter-test (item D HEAD fcec6e58, pre-rebase tree) --
+[INFO] Tests run: 1337, Failures: 0, Errors: 0, Skipped: 1
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 324, Failures: 0, Errors: 0, Skipped: 0
+exit 0
+
+-- make java-lint (item D) --
+[INFO] PMD new findings: 0; resolved baseline findings: 1
+[INFO] CPD new duplications: 0; resolved baseline duplications: 0
+[INFO] java lint gate: PASS (no findings outside the reviewed baseline)
+
+-- RED receipts (mvn -Dtest=SourceTreeWalkTimingDiagnosticTest) --
+RED_237_01 (HEAD 883e68d8, behavior-neutral stubs, final fixture text committed at GREEN): 12 run, 5 fail for the right reason, 7 controls green.
+  Load-bearing failures (per-cell):
+  tc1VanishedBetweenWalkAndCheckStillFiresFromWalkTruth:133 [] ==> expected: <[src/extra/java]> but was: <[]>
+  tc2WalkedRootVanishingBeforeTheCheckDoesNotFire:168 the walked-and-read root is in the scan's inventory: [source_tree_missing_declared_root] ==> expected: <[]> but was: <[src/extra/java]>
+  tc3aNormalizeSeamReadsTheSharedWalkSnapshot:269 callSiteBound expected: <true> but was: <false> (resolver attributes {callSiteBound=false, serviceType=null})
+  tc3bModelSeamReadsTheSharedWalkSnapshot:360 the shared walk snapshot still emits the deleted root's route: [] ==> expected: <true> but was: <false>
+  tc5InterplayAllPresentCapturedAtWalkSurvivesTheDelete:462 the vanished root was present at the walk: [source_tree_missing_declared_root] ==> expected: <[]> but was: <[src/extra/java]>
+  Controls green at RED: tc2Control, tc3aControl, tc3bControl, tc4, tc5Control, tc6, tc7. TC8 (@Tag sootup) lane-deferred, green in the full sootup execution.
+GREEN (HEAD b4e52f49): 12/12 green, BUILD SUCCESS.
+RED re-verification with the FINAL fixtures (git stash of the GREEN production changes, stubs restored): the SAME 5 cells fail for the right reason, 7 controls green — the re-verified per-cell failures match the list above verbatim.
+
+-- post-rebase full re-run (main 1338f616, #236 folded in): make adapter-test --
+[INFO] Tests run: 1341, Failures: 0, Errors: 0, Skipped: 1
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 320, Failures: 0, Errors: 0, Skipped: 0
+exit 0
+
+-- post-rebase make java-lint --
+[INFO] PMD new findings: 0; resolved baseline findings: 1
+[INFO] CPD new duplications: 0; resolved baseline duplications: 0
+[INFO] java lint gate: PASS (no findings outside the reviewed baseline)
+
+-- adapter-coverage --
+pre-rebase HEAD (item D, pre-#236): 'All coverage checks have been met.'
+first post-rebase run: FAIL — bundle line covered ratio 0.79 vs minimum 0.85 ('Rule violated for bundle flpath-java-analysis-adapter: lines covered ratio is 0.79, but expected minimum is 0.85') with 'Execution data for class ... does not match' warnings; both test legs of that run green (1341/1/320, java25 14/0). ROOT CAUSE NOT ESTABLISHED (no digest output or mismatch inventory captured); the run was a one-off, never reproduced. See RESOLUTION-237 Evidence, incident note.
+alone re-run (pre-REFACTOR_237_04 HEAD): 'All coverage checks have been met', zero mismatch warnings.
+final HEAD b0453679 (post REFACTOR_237_04):
+[INFO] All coverage checks have been met.
+
+-- REFACTOR_237_04 gates (needsScanner hoist) --
+[INFO] Tests run: 1341, Failures: 0, Errors: 0, Skipped: 1
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 320, Failures: 0, Errors: 0, Skipped: 0
+[INFO] PMD new findings: 0; resolved baseline findings: 1
+[INFO] CPD new duplications: 0; resolved baseline duplications: 0
+[INFO] java lint gate: PASS (no findings outside the reviewed baseline)
+
+-- final branch HEAD bf92f271 (REVIEW_237_impl_02: TC6 twin cell + documentation folds; review round 3, finding 1) --
+[INFO] Tests run: 1342, Failures: 0, Errors: 0, Skipped: 1
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 320, Failures: 0, Errors: 0, Skipped: 0
+[INFO] PMD new findings: 0; resolved baseline findings: 1
+[INFO] CPD new duplications: 0; resolved baseline duplications: 0
+[INFO] java lint gate: PASS (no findings outside the reviewed baseline)
+Test-only + documentation changes: no production lines moved, so the adapter-coverage receipt at b0453679 remains the production measurement (JaCoCo union-merge monotonicity; the twin cell adds one default-lane test only).
+
+-- re-rebase onto main 045ace23 (#239 K33/K96, disjoint files) + gates at the PR tip 02aed674 --
+[INFO] Tests run: 1343, Failures: 0, Errors: 0, Skipped: 1
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 320, Failures: 0, Errors: 0, Skipped: 0
+[INFO] PMD new findings: 0; resolved baseline findings: 1
+[INFO] CPD new duplications: 0; resolved baseline duplications: 0
+[INFO] java lint gate: PASS (no findings outside the reviewed baseline)
+(#239 added one default-lane cell: 1342 -> 1343; #239's production file InheritedObserverScanning.java is untouched by this branch, so the b0453679 coverage receipt remains the production measurement.)
+
+-- CodeRabbit CR folds (walk-to-read snapshot materialization + lane-budget javadoc) at the new tip --
+[INFO] Tests run: 1343, Failures: 0, Errors: 0, Skipped: 1
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 320, Failures: 0, Errors: 0, Skipped: 0
+[INFO] PMD new findings: 0; resolved baseline findings: 1
+[INFO] CPD new duplications: 0; resolved baseline duplications: 0
+[INFO] java lint gate: PASS (no findings outside the reviewed baseline)
+[INFO] All coverage checks have been met.
