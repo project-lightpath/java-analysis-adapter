@@ -1,5 +1,20 @@
 # RESOLUTION-230-231 — java25 lane into the coverage denominator (#230) + stale e2e fixtures & SourceTreeZeroRoots tag fold-in (#231)
 
+**Mid-flight supersession (2026-12-10, post-push):** while this PR
+was in review, the owner merged PR #234 — an independent
+implementation of #230 with a different java25-leg design (a phase
+guarded build with class-id taint protection) — and #230 closed. This
+branch then merged main and resolved every #230 file to main's landed
+version (pom, Makefile adapter-coverage leg, AGENTS adapter-coverage
+bullet, ci.yml, bootstrap-jdk25.sh, Java25EndToEndTest javadoc). The
+#230 sections below remain as the historical record of this branch's
+own #230 work — the D1–D4 owner rulings, the probe receipts, and the
+never-left-false analysis (which #234's rewrites independently
+confirmed) — but the landed #230 implementation is #234's. **This PR
+now delivers #231 only** (stale-fixture fix + tag fold-in + the
+SourceTreeMissingRootDiagnosticTest javadoc repair, which #234's file
+set did not cover).
+
 One PR, sequenced per the issue bodies. Plan:
 `docs/plans/PLAN-230-231.md` (commit PLAN_230_231_01 + five adversarial
 review waves), plan-review loops converged at round 5 (zero addressable
