@@ -27,8 +27,8 @@ adapter-test:
 e2e-test:
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && "$${MAVEN_BIN}" -B -ntp -Dtest=E2eScenarioSuiteTest test -f pom.xml
 
-# Issue #164: JDK 25 BEHAVIOR lane (never a measurement lane — make java-lint
-# stays pinned to Temurin 17.0.21.1). Compiles AND RUNS real Java 25 fixtures
+# Issue #164: JDK 25 BEHAVIOR lane. Unlike every other lane it compiles AND
+# RUNS real Java 25 fixtures
 # (instance main, compact source files) and runs the javac CHA over the same
 # sources under the digest-pinned Temurin 25, asserting the
 # framework_entrypoint roots emit. The reports directory is cleaned first so
@@ -37,8 +37,11 @@ e2e-test:
 # execution and failIfNoSpecifiedTests (native default) fails a -Dtest=
 # filter matching nothing — a zero-test run fails the lane. The NUMBER of
 # tests is not a quality measure (owner direction 2026-12-08); coverage is
-# the adequacy gate, and this lane is deliberately outside the coverage
-# denominator.
+# the adequacy gate. Since #230 this lane IS inside the coverage
+# denominator when armed by make adapter-coverage (second JDK-25
+# invocation, agent appending to the shared jacoco.exec); standalone
+# java25-e2e runs remain behavior checks (the pom-declared
+# ${jacoco.agent} property is empty outside adapter-coverage).
 java25-e2e:
 	rm -rf target/surefire-reports-java25
 	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk25.sh --verify-home "$${JDK25_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk25.sh)}")" && \
@@ -168,6 +171,20 @@ supply-chain-scan:
 	  exit 1; \
 	fi
 
+# adapter-coverage (#75, #230): the 85.0 line floor. One mixed-JVM bundle
+# (#230 owner decision): the 17-pinned suite runs first, then the java25
+# execution is armed in a SECOND maven invocation under the digest-pinned
+# JDK 25 whose agent appends to the same target/jacoco.exec; one report
+# and one native check@coverage-floor read the merged file. Guards:
+# -Dmaven.main.skip plus a before/after digest of target/classes make the
+# class-id taint fail-closed (a JDK-25 recompile would orphan the
+# 17-pinned sessions and silently lose coverage; JaCoCo's union merge
+# over unchanged class-ids makes the armed ratio monotone vs the unarmed
+# one). Known residual (RESOLUTION-190:57-61): the lock below serializes
+# adapter-builds but make java25-e2e holds no lock and shares target/ —
+# since #230 the coverage lane occupies target/ through the java25 phase
+# too; CI is unaffected (separate jobs), local runs must not overlap the
+# two lanes.
 adapter-coverage:
 	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
 	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
@@ -198,6 +215,24 @@ adapter-coverage:
 	if [ "$$TEST_STATUS" -ne 0 ]; then \
 	  echo "adapter-coverage: test run failed (exit $$TEST_STATUS); generating the coverage report anyway for diagnosis" >&2; \
 	fi; \
+	CLASSES_DIGEST_BEFORE="$$(find target/classes -type f -name '*.class' -print0 | sort -z | xargs -0 cksum | cksum)" && \
+	rm -rf target/surefire-reports-java25 && \
+	( JDK25_HOME="$$(bash spike/scripts/bootstrap-jdk25.sh --verify-home "$${JDK25_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk25.sh)}")" && \
+	  export JAVA_HOME="$$JDK25_HOME" PATH="$$JDK25_HOME/bin:$$PATH" && \
+	  "$${MAVEN_BIN}" -B -ntp test -f pom.xml -Djava25.skip=false \
+	    -Dtest=Java25EndToEndTest,Java25ResolverAccuracyTest \
+	    -DskipTests=false -Dmaven.test.skip=false \
+	    -Dmaven.main.skip=true \
+	    -Djacoco.agent="-javaagent:target/jacoco/org.jacoco.agent-$(JACOCO_VERSION)-runtime.jar=destfile=target/jacoco.exec" ); \
+	JAVA25_STATUS=$$?; \
+	CLASSES_DIGEST_AFTER="$$(find target/classes -type f -name '*.class' -print0 | sort -z | xargs -0 cksum | cksum)"; \
+	if [ "$$CLASSES_DIGEST_BEFORE" != "$$CLASSES_DIGEST_AFTER" ]; then \
+	  echo "adapter-coverage: target/classes changed under the JDK-25 phase (class-id taint: the merged exec would silently orphan the 17-pinned sessions) — the floor cannot be enforced" >&2; \
+	  exit 1; \
+	fi; \
+	if [ "$$JAVA25_STATUS" -ne 0 ]; then \
+	  echo "adapter-coverage: java25 phase failed (exit $$JAVA25_STATUS); generating the coverage report anyway for diagnosis" >&2; \
+	fi; \
 	if [ ! -s target/jacoco.exec ]; then \
 	  echo "adapter-coverage: no execution data (target/jacoco.exec missing or empty) — tests were skipped or the agent never wrote data; the floor cannot be enforced" >&2; \
 	  exit 1; \
@@ -205,8 +240,8 @@ adapter-coverage:
 	"$${MAVEN_BIN}" -B -ntp org.jacoco:jacoco-maven-plugin:$(JACOCO_VERSION):report -f pom.xml && \
 	"$${MAVEN_BIN}" -B -ntp org.jacoco:jacoco-maven-plugin:$(JACOCO_VERSION):check@coverage-floor -f pom.xml; \
 	GATE_STATUS=$$?; \
-	if [ "$$TEST_STATUS" -ne 0 ] || [ "$$GATE_STATUS" -ne 0 ]; then \
-	  echo "adapter-coverage: FAIL (test exit $$TEST_STATUS, report/floor exit $$GATE_STATUS)" >&2; \
+	if [ "$$TEST_STATUS" -ne 0 ] || [ "$$JAVA25_STATUS" -ne 0 ] || [ "$$GATE_STATUS" -ne 0 ]; then \
+	  echo "adapter-coverage: FAIL (test exit $$TEST_STATUS, java25 exit $$JAVA25_STATUS, report/floor exit $$GATE_STATUS)" >&2; \
 	  exit 1; \
 	fi
 
