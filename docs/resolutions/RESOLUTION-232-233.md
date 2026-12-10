@@ -140,6 +140,44 @@ same worktree — two Maven builds raced on one `target/`. The default
 after the review folds; subsequent reviewer prompts forbid running
 Maven in this worktree.
 
+## Review round 2 (fresh reviewer, post-EVIDENCE, read-only)
+
+No HIGH or MEDIUM findings. Four LOW dispositions and the open
+round-1 surfaces confirmed sound (sorted()-removal caller audit:
+`skippedSymbolicLinks`/`selectedEntriesEmpty`/`scanDiagnostics` each
+have exactly one caller, and the raw pre-canonicalization list reaches
+only the `SemanticCallFacts` canonical sort and the
+`ServiceLoaderDescriptorScanner` channel, whose codes are joined
+`distinct().sorted()` — insertion order is unobservable everywhere;
+exceptional paths publish nothing partially — the maps are assigned
+only after the full root loop; E2E sidecars compare by SUBSET match, so
+a newly added code cannot break a scenario absent a certainty
+downgrade; no committed fixture contains either new code string; both
+test classes are parallel-isolated via per-cell unique subdirectories).
+
+1. LOW, PLAN accessor drift — folded: the walk compute method is
+   `selectEntries()` and `selectedEntries()` is its cache getter;
+   `skippedSymbolicLinks()` returns a `Map<linkPath, owningRoot>`
+   (plan text corrected).
+2. LOW, dead scanner allocation on gated modes (BINARY/SOURCE_ARCHIVE
+   non-SPRING scans construct a `SourceMetadataScanner` that is never
+   touched) — ACCEPTED, zero behavior change: the constructor is a
+   cheap lazy no-op (`SourceMetadataScanner.java:37-39`), verified by
+   the reviewer; hoisting it inside the mode gate is a possible
+   behavior-identical follow-up, not worth a re-gate cycle now.
+3. LOW, unnamed coverage line — named here: the ONE missed line of
+   `AdapterScanDiagnostics` (94/95) is source line 129, the
+   `inputMode() != SOURCE_TREE` arm of the PRE-EXISTING #154 guard in
+   `sourceTreeZeroRootsDiagnostics` — unreachable for buildable
+   contexts (BINARY/SOURCE_ARCHIVE cannot declare roots and unset reads
+   as SOURCE_TREE), pre-dating this branch, not new code.
+4. LOW, detail wording — DECISION OF RECORD: the #233 detail template
+   says "from 1 included source roots" with no N=1 pluralization; the
+   string is pinned verbatim by E1/E8 and is now compiled consumer
+   contract — a future cosmetic wording PR must treat it as an
+   output-format change (test edit + consumer impact), never a silent
+   fix-up.
+
 ## Evidence
 
 - RED `871b51c4`: 28 cells; 19 fire-cells failing for the right reason,
