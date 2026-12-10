@@ -330,12 +330,17 @@ cell uses its own `quarkus-kNN` root (house convention).
    red exactly {K98}, 322 green (receipt by run); K17/K93/K93b/K94/
    K95 green by run through the full-lane adapter-test PASS.
 3. **RED_238_3** (K99, K100, K100b, K100c, K101, K102 + the four
-   sanctioned edits, all RED on the pre-fix code) / **GREEN_238_3**
-   (three gates); mv4 (proxy gate reverted) ⇒ red exactly {K99, K100,
-   K58, K60, K61}; mv5 (candidate gate reverted) ⇒ red exactly
-   {K100b, K101}; mv6 (injection gate reverted) ⇒ red exactly
-   {K100c, K102}; the unified predicate's own guard cells (K1–K4,
-   K56/K57, E17/E38 family) green by run.
+   sanctioned edits, all RED on the pre-fix code — verified: 9 red
+   in two focused runs after the K100b/K101 callee-shape correction:
+   a type candidate's injection fact callee is `Type#<init>`, the
+   first draft filtered the bare type and passed vacuously) /
+   **GREEN_238_3** (three gates); receipts by run: mv4 (proxy gate
+   reverted) ⇒ red exactly {K99, K100, K58, K60, K61}, 324 green;
+   mv5 (candidate gate reverted) ⇒ red exactly {K100b, K101}, 327
+   green; mv6 (injection gate reverted) ⇒ red exactly {K100c, K102},
+   327 green; the unified predicate's own guard cells (K1–K4,
+   K56/K57, E17/E38 family) green by run, all three surefire
+   executions green (full adapter-test PASS, java-lint PASS).
 4. **RED_238_4** (K103, K103b) / **GREEN_238_4** (anonymous gate);
    mv7 (gate dropped) ⇒ red exactly {K103, K103b}.
 5. **PIN_238_5** (K104, probe-verified green at RED time — lands with
