@@ -656,10 +656,37 @@ Notes on the hazards, all fail-safe (a wrong range can only add
 - Constant-body interiors are jumped (their nested anonymous/local types
   inherit `"unknown"` attribution via the recorded range — honest per
   FV6: the real binaries are `E$1`, `E$1$1`, unnameable in the seam).
-- `matchingOpening` is a small reverse brace scan from `type.end()`
-  (TypeInfo.end() is the body's closing brace by construction,
-  TextLayer08: `result.add(new TypeInfo(name, kind, matcher.start(),
-  closing))`; the literal-masked source has balanced code braces).
+- `matchingOpening` is a DEPTH-AWARE reverse brace scan from
+  `type.end()` (plan review round 3, NIT 6 — pinning the spec so no
+  implementer hand-rolls a naive backwards `indexOf('{')`): the
+  constant bodies between the body's `{` and `}` contain balanced
+  brace pairs, so the scan counts `}` as depth+1 and returns at the
+  first `{` that closes to depth 0. `TypeInfo.end()` is the body's
+  closing brace by construction (TextLayer08:
+  `result.add(new TypeInfo(name, kind, matcher.start(), closing))`,
+  where `closing = matchingDelimiter(...)` returns the close index);
+  the literal-masked, comment-stripped source has balanced code
+  braces; malformed input (unbalanced braces) drives the scan to -1
+  and the enum arm records nothing — decline-safe.
+- NIT 4 (round 3, accepted duplication): the P2.2c arm calls
+  `extractTypeDeclarations(source)` inside the static
+  `extractAnonymousTypes(String)` compute even though
+  `FileExtracts.typeDeclarations` memoizes the same list from the
+  same string — one redundant O(n) regex pass per FIRST extraction of
+  a file, correct by construction (same input string, provably
+  identical offsets). Accepted and recorded; threading the memoized
+  list would change the static helper's signature shared by tests for
+  no measurable gain.
+- NIT 5 (round 3, record correction): the file-primary
+  `classAnnotationBlock` is `structuralSource[0, typeDeclarationStart)`
+  — it NECESSARILY contains the primary type's own annotations (that
+  is how `cdiBean(classBlock)` works). The safe fact is narrower: a
+  compilation-unit header's package/import lines cannot contribute a
+  canonical `@`-token occurrence because package-level annotations
+  are legal only in `package-info.java` (exactly FV2's out-of-scope
+  arm), so neither `isArcVetoed` nor the existing `cdiBean` can
+  mis-read the header. Recorded so a future reader does not "fix" the
+  block boundary.
 
 `computeTypeContaining` needs NO change: its anonymous short-circuit
 already maps anything inside a recorded range to `"unknown"`. Every
@@ -743,8 +770,8 @@ crash):
 | K57 | non-static member `@ApplicationScoped` subclass of abstract `@Observes` bean base | no fact (witness shape/nesting) |
 | K58 | enum + `@ApplicationScoped` + abstract `name()` + constant-body `@Override name()` | analyze() COMPLETES (no duplicate-ID crash); exactly ONE `quarkus-proxy-` fact remains (the enum's own abstract method); no constant-body entrypoint fact [P10b, FV7/FV11] |
 | K59 | unscoped enum + constant-body STATIC `@Scheduled` | no fact [P11/FV8] |
-| K60 | enum + `@ApplicationScoped` + constant-body instance `@Scheduled` + constant-body override + enum-own instance `@Scheduled` | analyze() COMPLETES; exactly ONE `quarkus-proxy-` fact remains (the enum-own method's proxy fact — its SCHEDULED side stays declined by the v1 kind gate per K2; review round 2, finding 3); no entrypoint fact for the enum-own or body methods [P10] |
-| K61 | two constant bodies, no trailing `;`, both overriding the abstract method | no crash; no constant-body fact |
+| K60 | enum + `@ApplicationScoped` + enum-own abstract `name()` + constant-body `@Override name()` + enum-own instance `@Scheduled enumTick()` + constant-body instance `@Scheduled constTick()` | analyze() COMPLETES; callee-scoped proxy assertions: exactly ONE `quarkus-proxy-` fact for `E#enumTick`, exactly ONE for `E#name`, ZERO for any constant-body callee (the v1 kind gate declines both scheduled sides per K2; review round 2 finding 3 + round 3 finding 2: the Quarkus proxy arm selects EVERY non-constructor method of the cdiBean file, so a bare count would be TWO — the assertions are callee-scoped); no entrypoint fact for the enum-own or body methods [P10] |
+| K61 | enum + `@ApplicationScoped` + enum-own abstract `name()` + TWO constant bodies, no trailing `;`, each `@Override name()` | no crash (the duplicate-ID crash REQUIRES the bean-defining annotation for `proxyTargets`' `cdiBean` gate — spelled, review round 3 finding 3); zero constant-body facts; exactly ONE `quarkus-proxy-` fact for `E#name` |
 | K62b | `@ApplicationScoped` class with `public void run()` + anonymous `new Runnable(){ public void run(){} }` pair | analyze() COMPLETES; exactly ONE `quarkus-proxy-` fact (the outer method); the PRE-EXISTING anonymous manifestation closed by P2.2e [P25, FV11] |
 | K74 | Spring `@RestController` (canonical single-type imports) with outer `@GetMapping m()` + anonymous-class `@GetMapping m()` pair | analyze() COMPLETES; exactly ONE route fact for `demo.Ctrl#m` (the anonymous method abstained) [PR1, FV11] |
 | K75 | Quarkus `@Path("e")` enum, two constant bodies each `@GET public String m()` | analyze() COMPLETES; ZERO route facts (both constant-body methods abstained) [PR2, FV11] |
@@ -777,12 +804,37 @@ Existing cells that must stay green (regression set): K1–K9, K11–K16,
 K17–K43 (#172 — especially the K18/K19/K31 witness cells, the K38/K41
 resolution guards, K42/K43), N3 (static-nested `@Observes`), the
 E14/E16/E38 series (unvetoed `@ConsumeEvent`/auto-add-scope), E23–E26,
-E27, E29–E33, E36, and the Q/L series, plus the PROXY-family tests in
-`JavaAnalysisAdapterTest` (P2.2e abstains anonymous-range methods —
-collateral reddening there is a defect in the fix, not the suite). The
-veto/nesting/constant-body filters may only redden the cells they were
-derived to close; any other reddening at GREEN is a defect in the fix,
-not the suite.
+E27, E29–E33, E36, the Q/L series, and the PROXY-family tests in
+`JavaAnalysisAdapterTest` and `JavacProxyTargetMigrationTest` —
+EXCEPT A9, the one sanctioned inversion below (P2.2e abstains
+anonymous-range methods; any OTHER collateral reddening there is a
+defect in the fix, not the suite).
+
+Sanctioned edits to existing tests — TWO, both recorded here and in the
+commit messages:
+1. **K10 rewritten** as the 1R decline cell (the "STILL EMITS" pin is
+   inverted by this issue's own fix).
+2. **`JavacProxyTargetMigrationTest.anonymousOwnerDeclines` (A9,
+   lines 254–282) inverted** (plan review round 3, BLOCKER): the
+   cell is POSITIVELY PINNED on the exact fabrication P2.2e removes —
+   a `@Component` class whose field initializer declares
+   `new Object() { @Transactional public void run() {} }`; today it
+   asserts the anonymous `run` IS a scanned proxy target (non-vacuity
+   `orElseThrow`) and the flag-off golden shows the fabricated
+   `demo.Own#run` proxy fact exists. Inverted pin: the anonymous
+   `run` is NOT a scanned proxy target (`target(scanner, "run")`
+   empty), and NO fact exists for `demo.Own#run` in EITHER flag state
+   (the flag-on half becomes "vacuously green" — its wording changes
+   from non-vacuity justification to the abstention pin). Verified by
+   the reviewer to be the ONLY anonymous fixture positively pinning a
+   proxy target (A10/A11/A13/A15/A16 are nested named/local classes;
+   the other anonymous fixtures are reflection/extraction harnesses).
+   The mv8 partition EXTENDS: under mv8 (gate reverted), the inverted
+   A9 fails again — the receipt proving the inversion guards the
+   proxy edit. No other existing cell is edited.
+3. The veto/nesting/constant-body filters may only redden the cells
+   they were derived to close plus the two sanctioned inversions;
+   any other reddening at GREEN is a defect in the fix, not the suite.
 
 Sanctioned edits to existing tests: K10 only (its javadoc becomes the
 decline cell; the "STILL EMITS" pin is inverted by this issue's own 1R
@@ -828,9 +880,12 @@ fix). No other existing cell is edited.
      swallows nested members); partition recorded by run.
    - mv8 (P2.2e position gate dropped from `proxyTargets`, seam kept) ⇒
      ERROR K58, K60, K61, K62b (the duplicate-ID crashes are
-     proxy-family-side); green everything else — proves the proxy
-     crash cells depend on the proxy edit, not only the seam (review
-     round 1 BLOCKER receipt).
+     proxy-family-side); the INVERTED A9 fails again (the anonymous
+     `run` re-enters the scanned target set — the receipt proving the
+     sanctioned inversion guards the proxy edit, review round 3);
+     green everything else — proves the proxy crash cells depend on
+     the proxy edit, not only the seam (review round 1 BLOCKER
+     receipt).
    - mv9 (P2.2e position gate dropped from `routesForFile`, seam kept)
      ⇒ ERROR K74, K75; red K76; green everything else — the route-side
      mirror of mv8 (review round 2 BLOCKER receipt).
@@ -985,25 +1040,78 @@ vs file-primary block, no wrong-block hazard); K47's expectation as
 written (UNRESOLVED is a certainty on a scanned method, not a separate
 emission); no test-tree collisions beyond the sanctioned K10 rewrite.
 
-## P2.10 Plan review round 3
+## P2.10 Plan review round 3 (adversarial, READ-ONLY subagent) — disposition
+
+Verdict PLAN-NEEDS-WORK; one BLOCKER, two MINORs, three NITs — all
+dispositioned:
+
+1. **BLOCKER — `JavacProxyTargetMigrationTest.anonymousOwnerDeclines`
+   (A9) is positively pinned on the fabricated anonymous proxy
+   target.** The cell asserts the anonymous `@Transactional run()`
+   inside `new Object(){...}` IS a scanned proxy target (non-vacuity
+   `orElseThrow`) and that the `demo.Own#run` proxy fact EXISTS in the
+   flag-off golden. P2.2e removes exactly this fabrication, so the
+   cell MUST be inverted — added as the second sanctioned edit (see
+   P2.3), the regression set now names the file explicitly, and the
+   mv8 partition extends to A9. The reviewer verified A9 is the only
+   such pin in the tree (A10/A11/A13/A15/A16 are nested named/local
+   classes; other anonymous fixtures are reflection/extraction
+   harnesses).
+2. **MINOR — K60's proxy count is callee-scoped:** the Quarkus proxy
+   arm selects EVERY non-constructor method of the cdiBean file, so a
+   bare "exactly one" is TWO facts once the fixture spells the
+   overriden supermethod. K60 rewritten with per-callee assertions
+   (one for the enum-own scheduled method, one for the abstract
+   supermethod, zero for constant-body callees).
+3. **MINOR — K61's fixture must spell `@ApplicationScoped`:** without
+   a bean-defining annotation the `cdiBean` gate skips the file in
+   `proxyTargets` and nothing crashes; the RED status was
+   underivable. Fixed in the cell text.
+4. **NIT — extraction duplication** in the P2.2c arm accepted and
+   recorded (one redundant O(n) regex pass per first file
+   extraction).
+5. **NIT — the round-2 "classAnnotationBlock carries no @ tokens"
+   claim imprecise;** corrected to the narrower safe fact (header
+   package/import lines cannot contribute canonical @-occurrences;
+   package-level annotations are package-info-only — FV2's arm).
+6. **NIT — `matchingOpening` spec pinned** as a depth-aware reverse
+   brace scan with the malformed-input direction.
+
+Verified sound by round 3 (recorded): the route gate covers the ONLY
+`methods(file)` iteration and every routeVariant path; the proxy gate
+covers both frameworks and both arms before any fact materializes,
+with exactly one production consumer; the enum seam on
+`;`-sentinels/empty constants/no-`;` shapes records nothing and never
+swallows post-`;` members; unsorted range appends are safe
+(innermost-by-start selection, order/duplicate-independent); no
+memoization recursion; the veto block backscan stops at
+`{`/`;`/`}` for nested types and the shape chain short-circuits on
+missing declarations before any veto predicate; `declarationStart`
+only moves forward, so the inclusive gate boundary holds; K74/K75/K76
+red-derivability and the mv4/mv8/mv9 partition consistency; the probe
+class is self-contained for deletion.
+
+## P2.11 Plan review round 4
 
 To run after this fold; the loop continues until a fresh reviewer
 returns no new addressable findings.
 
 ## P2.7 Confidence
 
-0.87 — every decline restored or kept is backed by a first-hand artifact
+0.88 — every decline restored or kept is backed by a first-hand artifact
 receipt (FV1–FV5, FV11 javap/raw-source/probe; FV6 JLS + the in-file
 anonymous-seam precedent), all SIX crash manifestations (P10b, P25,
 PR1, PR1b, PR2 constant-body/anonymous, proxy/route families)
 reproduce first-hand and the two-site position gate is grounded in
 verified source structure, and the full before/after behavior map
-(P2.1, 30+ probe cells) was run first-hand. Two adversarial rounds
-found and closed two blockers (the proxy-family and route-family reach
-— both position-blind fact-id families) and six minor matrix gaps
-(K62b, K66, K72, K73, K74–K76, K60's family). Residual risk: fixture
-mechanics for the enum-boundary cells (K66/K67), the position-gate
-blast radius in the existing proxy/route tests (guarded at GREEN), and
-the RED-run semantics of the six crash cells (the focused partition is
-predictable; the full-suite gate cannot be green at RED — P2.4 step 1
-records it).
+(P2.1, 30+ probe cells) was run first-hand. Three adversarial rounds
+found and closed three blockers (proxy-family reach, route-family
+reach, and the A9 positive pin on the removed fabrication — the exact
+positive-pin hazard the AGENTS regression-set discipline exists for)
+plus the matrix gains (K62b, K66, K72–K76, A9 inversion, K60/K61
+fixture spelling). Residual risk: fixture mechanics for the
+enum-boundary cells (K66/K67), the position-gate blast radius in the
+existing proxy/route tests (guarded at GREEN, regression set now
+names JavacProxyTargetMigrationTest), and the RED-run semantics of the
+six crash cells (the focused partition is predictable; the full-suite
+gate cannot be green at RED — P2.4 step 1 records it).
