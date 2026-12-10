@@ -1,0 +1,431 @@
+# PLAN-238 — Post-#159 follow-up candidates: disposition and bounded fixes
+
+Issue: project-lightpath/java-analysis-adapter#238 (umbrella, all eight
+items receipt-anchored in RESOLUTION-159 Part 2 + PLAN-159
+P2.13–P2.15.1). Branch `issue-238-entrypoint-followups` from
+`origin/main` (c0f5cbc1). This plan dispositions every item; per the
+issue's scope-discipline rule each item is either fixed now (bounded)
+or kept as a documented fail-closed/residual and pinned. The receipts
+are NOT re-litigated — every fix builds on the recorded ArC/javac
+receipts (RESOLUTION-159 FV1–FV11, P2.15 V-probes).
+
+## 0. Preflight (done, first-hand on this tree)
+
+- Item 1 seam: `InheritedObserverScanning.concreteSubclassBeanExists`
+  skips a colliding subclass wholesale (`declaresCollidingMethod` ⇒
+  `continue`), so a partial override loses the base's non-overridden
+  observers (R2). The witness channel into the @Observes scan is
+  TYPE-granular (`Set<String> observerBeanEvidence`).
+- Item 2 seam: `AutoAddScopeTypesScanning.schedulerAutoAddScopeTypes`
+  exists (P2.15 F5) and is passed to the witness only;
+  `messageListenerMethods` line 176 `observerBeanEvidence = new
+  HashSet<>(autoAddScopeTypes)` admits ConsumeEvent promotions only.
+- Item 3 seam audit (AGENTS weakness-disposition: every manifestation,
+  not the flagged one): THREE Quarkus annotation-driven `cdiBean`
+  bean gates without the Arc candidate shape, each fabrication-class
+  for its fact family:
+  (a) `SourceMetadataScannerFrameworkLayer00.proxyTargets` —
+      `cdiBean(classBlock)` decides `quarkus-proxy` facts;
+  (b) `FrameworkBeanScanning.addTypeCandidate` — `scanner.cdiBean
+      (block)` decides type BeanCandidates (bounded-model matches);
+  (c) `FrameworkInjectionScanning.componentOrPath` — `cdiBean(...)`
+      decides InjectionPoint facts.
+  PROTECTED (no change): `FrameworkEntrypointScanning.cdiBeanDeclared`
+  — both callers are documented (the unified predicate
+  `isQuarkusBeanCandidateDeclared` shape-gates it; the #172 base arm
+  is deliberately blind, K55/K95).
+- Item 4 seam: `FrameworkBeanScanning.addProducerCandidates` builds
+  `candidateId` from `scanner.factOwner(file, method)`, which is
+  file-top-level for every non-implicit file
+  (`SourceMetadataScannerReflectionLayer00.factOwner`); the anonymous
+  range gate used by `proxyTargets`/`routesForFile`
+  (`SourceMetadataScannerTextLayer15.anonymousTypeContaining`,
+  package-visible abstract-class static) is one line away.
+- Item 5 spike: `SourceMetadataScannerState.isDescriptorSource` EXCLUDES
+  `package-info.java` from `files()` at selection time — a text-seam
+  package veto requires scanner-selection changes (and the
+  visible-skip discipline around them). NOT bounded ⇒ keep residual,
+  add a characterization PIN.
+- Items 6/7/8: guarded today by K59/K63, K68–K70, K81; no code touch.
+
+## 1. Dispositions
+
+| # | Item | Disposition |
+|---|------|-------------|
+| 1 | Per-signature witness channel | **FIX** (R2 — redesign `inheritedObserverBases` to per-signature granularity; ArC dedupes per `MethodSignatureKey`, receipt in situ) |
+| 2 | Scheduler promotions in the observer evidence channel | **FIX** (R3 — the one-line admission, now sanctioned by #238; `scheduledTaskMethods` keeps `Set.of()`, K17 discipline re-derived green) |
+| 3 | Proxy/registration gates' kind-blindness | **FIX** (all three audited Quarkus gates take the unified `isQuarkusBeanCandidateDeclared` shape — the findBeans mirror) |
+| 4 | Producer candidateId position-blindness | **FIX** (anonymous-range gate at `addProducerCandidates`) |
+| 5 | Package-level veto (`package-info` `@Vetoed`) | **KEEP residual + pin** (scanner excludes `package-info.java`; unbounded for this issue; FV1/FV2 receipts stand) |
+| 6 | `E$N` constant-subclass model | **KEEP residual** (K59/K63 pin; anonymous-binary naming machinery is a feature, not a follow-up) |
+| 7 | Spring `@Inherited` listener restoration | **KEEP residual** (K68–K70 pin; needs per-annotation primary-source receipts + #84/#94 machinery — tracked family) |
+| 8 | Qualified-spelling coincident-text policy | **KEEP, untouched** (K81 pin; policy by record — seam-wide or not at all; not at all here) |
+
+Out of scope by issue: #213 (static inherited @Observes), #231 (stale
+e2e fixtures), the #84/#94 multi-level family, FLPATH-5124 policy
+work, `ManualAnalysisAdvisoryTest` (never touched).
+
+## 2. Design
+
+### 2.1 Item 1 — per-signature witness channel
+
+`InheritedObserverScanning`:
+
+- `inheritedObserverBases` becomes
+  `inheritedObserverSignatures(scanner, consumeEventSet, schedulerSet)`
+  returning `Map<String, Set<String>>` base type → the base's
+  WITNESSED `@Observes` signature keys (the keys for which at least
+  one single-level bean-evidence subclass exists that does NOT declare
+  a colliding key). `isAbstractObservesBeanBase` is unchanged
+  (CR-3/F4 semantics); `observesMethodSignatureKeys` unchanged;
+  `observerSignatureKey` WIDENED package-private (single source of
+  the key format — the duplication hazard RESOLUTION-159 records for
+  the kind-filter text applies here with force).
+- `concreteSubclassBeanExists` becomes per-key: for each bean-evidence
+  subclass, EVERY base key the subclass does not itself declare is
+  witnessed (a colliding declaration on the subclass costs only THAT
+  key — ArC's per-key dedupe; a RE-DECLARED `@Observes` override
+  registers to the subclass through the direct arm, unchanged).
+  Subclass bean evidence kinds unchanged (ConsumeEvent set, scheduler
+  set, unified candidate predicate; non-circularity K20: the map being
+  built is never subclass evidence).
+- `FrameworkEntrypointScanning.messageListenerModels` plumbing: the
+  @Observes arm passes the map to `entrypointMethods` (new param;
+  `ConsumeEvent`/Spring/scheduled callers pass `Map.of()`).
+  `entrypointMethods` computes, per method,
+  `isWitnessedInheritedObserver` via a package-private
+  `InheritedObserverScanning.witnessedFor(scanner, file, method, map)`
+  (the key helper stays in ONE class), and `gateAllows`'s `Gate.BEAN`
+  arm becomes `isBeanDeclared(...) || inheritedObserverWitness`.
+  TYPE-level admission of inherited bases into
+  `observerBeanEvidence` is REMOVED (that is the fabrication door for
+  overridden base methods once the witness is per-key).
+- Fail-safe direction: an unresolvable/absent signature contributes NO
+  witness (root loss, never fabrication) — same `.orElse(false)`
+  discipline as F3.
+- Doc updates folded into GREEN_238_1 (round 4 finding 1 — the same
+  exhaustiveness discipline §2.2 applies to item 2): the
+  `InheritedObserverScanning` CLASS javadoc's channel sentence
+  ("The returned set rides the @Observes scan's bean-evidence channel
+  ONLY", :23) and the method javadoc's declaring-type sentences
+  (:40-43, "Declaring-type names of abstract or vetoed bases … [with]
+  a single-level concrete subclass bean") are both structurally
+  falsified by the Map redesign. The method javadoc is rewritten in
+  its final form at GREEN_238_1; GREEN_238_2 afterwards owns the
+  evidence-kind sentences (:44-47) exclusively (round 5 NIT 1 — no
+  overlapping rewrite ranges between the two commits). Both changes
+  disclosed in the respective commit messages.
+- Map boundary conditions (plan-review round 1, NIT 7; round 2, NIT
+  4): a base whose every key is overridden gets NO map entry — never
+  an empty-set value — and the gate-side lookup is
+  `map.getOrDefault(declaringType, Set.of()).contains(key)`
+  (`Map.get` NPE discipline is NOT assumed). Same-named types in
+  different files are MERGED (union of witnessed-key sets) so the
+  granularity matches today's `Set<String>` channel exactly — a
+  put-overwrite would silently narrow a pre-existing
+  over-approximation and is banned. The map is type-name-keyed with
+  no file identity (pre-existing granularity, not a regression;
+  recorded for the mutation-receipt reader). Both key computation
+  sites are the single widened `observerSignatureKey` (whitespace
+  normalization identical by construction).
+
+### 2.2 Item 2 — scheduler promotions in the observer evidence channel
+
+`messageListenerMethods`: `observerBeanEvidence` additionally admits
+`schedulerAutoAddScopeTypes` (the R3 one-line fix — a
+SchedulerProcessor auto-add-scope-promoted class is a bean, so its OWN
+`@Observes` method registers; FV5 receipt). The INSTANCE-only filter
+stays in the mirror (K93b). `scheduledTaskMethods` keeps `Set.of()`:
+the base's own `@Scheduled` (K17) and the witness-only boundary of the
+scheduler set stay exactly as pinned — the @Scheduled arm gains NO
+evidence and no behavior change; K17/K93/K93b/K94/K95 must stay green
+by run. Doc updates folded into GREEN_238_2 (plan-review round 1
+finding 5 + rounds 3/4 — every site whose "witness-only / R3 /
+ConsumeEvent-only" hard-coding becomes false; six sites total, four
+main-code + two e2e, verified exhaustive by tree sweep):
+`AutoAddScopeTypesScanning.schedulerAutoAddScopeTypes` javadoc
+(:59-61), `InheritedObserverScanning.inheritedObserverBases` METHOD
+javadoc's evidence-kind sentences :44-47 — owned by GREEN_238_2
+exclusively after GREEN_238_1's final-form rewrite of :40-43; not
+the class javadoc, which item 1's fold owns —
+and the F5 witness comment (:227-230), the `messageListenerMethods`
+P2.15 comment (`FrameworkEntrypointScanning`:177-183), plus TWO
+test-resource doc-only edits added to the §3 sanctioned list: the
+`quarkus-event-bus/observes-unscoped-decline/expected-facts.json`
+note and the `PlainObservers.java` fixture javadoc (both assert the
+unclosed R3 residual in prose; Q5 assertions stay green — verified:
+the fixture has no `@Scheduled`). Behavior-identical, disclosed in
+the GREEN_238_2 commit message. Content-only resource edit: no
+stale-copy hazard, but `rm -rf target/test-classes/e2e` runs before
+the lane is trusted per the AGENTS mirror rule.
+
+### 2.3 Item 3 — findBeans-shaped gates at every audited site
+
+Each audited Quarkus bean gate becomes the unified predicate
+(`isQuarkusBeanCandidateDeclared`: Arc bean-class shape ∧ CDI
+bean-defining annotation — the candidate-loop model, findBeans
+receipts RESOLUTION-159 Part 1/Part 2):
+
+- `proxyTargets`: `cdiBean(classBlock)` ⇒ unified predicate on
+  `file.typeName()` (proxy facts are fabrication for non-candidate
+  kinds: ArC never creates the client proxy an enum/abstract class was
+  annotated for). Plumbing (round 2, NIT 3): `proxyTargets` is an
+  abstract-layer method whose only self-reference is untyped to the
+  final scanner — the call is an explicit `(SourceMetadataScanner)
+  this` downcast inside the layer; `scanner.proxyTargets(framework)`
+  is invoked directly by `JavacProxyTargetMigrationTest`, so NO
+  signature change is allowed, and any PMD-forced placement change is
+  documented in the commit message;
+- `addTypeCandidate` (Quarkus arm): `scanner.cdiBean(block)` ⇒ unified
+  predicate (a BeanCandidate for a non-candidate kind fabricates a
+  bounded-model match target);
+- `componentOrPath` (Quarkus arm): the `cdiBean` disjunct ⇒ unified
+  predicate. SCOPE (round 2, MINOR 2): this gate serves the
+  field-and-method injection block only; the constructor arm is
+  `annotated`-only and unaffected. The gate reuses
+  `isArcBeanClassShape` whose every arm already has its own guard set
+  (K1–K4, K10/K56/K57, K45/K50, E17/E38 family) — the plan adds
+  abstract-shape cells (K100b/K100c) alongside the enum ones, and the
+  abstract-shape root-loss nuance above is recorded for BOTH kinds;
+  the `@Path` disjunct is UNTOUCHED and FAITHFUL as-is: JAX-RS
+  annotations are inherited by implementing classes (spec §3.6) and
+  interfaces cannot declare `@Inject` fields or constructors, so the
+  kind-blind `@Path` arm admits nothing on non-class kinds (round 1,
+  NIT 8 — recorded so the next reviewer does not re-litigate);
+
+Spring arms untouched everywhere (the recorded Spring
+over-approximations, K7b etc.).
+
+Scope nuance the gate carries deliberately (plan-review round 1,
+finding 4): an `@Inject` member of an ABSTRACT bean-annotated class
+is real only when a concrete subclass bean exists — with none, the
+member is never injected and today's fact is fabricated; with one,
+the injection rides the subclass bean and attributing it to the
+abstract type is the #84/#94 inheritance-following family. The
+unified predicate declines BOTH, matching the #159 direct-arm policy
+(K16 precedent): abstention, root-loss side recorded in
+RESOLUTION-238.
+
+### 2.4 Item 4 — producer anonymous-range gate
+
+`addProducerCandidates` skips methods whose declaration start lies
+inside any anonymous range via
+`SourceMetadataScannerTextLayer15.anonymousTypeContaining(file,
+declarationStart(file, method.start())) != null` — the EXACT gate
+`proxyTargets`/`routesForFile` carry (#159 item 3, inclusive bounds;
+the range list covers `new X(){}` bodies and enum constant bodies
+both). Disposition is the same as those sites: the anonymous owner is
+unnameable in the text seam, so the producer candidate and any fact it
+would materialize through an injection consumer ABSTAIN (no fabricated
+top-level owner). The javac-index correlation path inside
+`producerCandidate` is unaffected (it runs only for non-skipped
+methods).
+
+### 2.5 Item 5 — pin only
+
+New characterization PIN cell (green today, probe-verified at RED
+time): `package-info.java` with `@Vetoed` + a scoped concrete class
+with an `@Observes` method in that package ⇒ the observer still EMITS
+(the recorded over-approximation; the scanner excludes the descriptor,
+so the text seam never sees the veto). FV1/FV2 receipts re-referenced,
+not re-run. The javac-index `packageAnnotations` surface is NOTE-only
+(flag-on seam exists, `JavacSourceSymbolIndex.packageAnnotations`) —
+wiring it is NOT part of this plan.
+
+### 2.6 Items 6/7/8 — records only
+
+No production or test change. RESOLUTION-238 restates the receipts and
+the guards (K59/K63, K68–K70, K81) and the bounded-out families.
+
+## 3. Cell matrix (K96–K104, all in FrameworkEntrypointFactsTest unless noted)
+
+| Cell | Item | Type | Shape | Expect |
+|------|------|------|-------|--------|
+| K96 | 1 | RED | abstract `@ApplicationScoped` base with TWO `@Observes` methods; concrete `@ApplicationScoped` subclass bean overrides ONE | base's NON-overridden method EMITS base-attributed (inherited-channel rule); the overridden one does NOT appear as a base fact; the child's own override EMITS direct-arm (three-way partition asserted) |
+| K97 | 1 | RED | vetoed base (CR-3/F4 arm) with TWO `@Observes` methods; scoped concrete child overrides ONE | same partition on the vetoed corner (both arms served by the shared per-key witness) |
+| K97b | 1 | RED | TWO bean-annotated children extend the base, each overriding a DISJOINT one of the two `@Observes` methods (review round 1 finding 2 — one fully clean child would NOT redden: today's type-level witness survives it) | per-key: EACH base method emits base-attributed (each key is clean in the other child); today ALL base observers decline, so the cell reddens |
+| K98 | 2 | RED | UNSCOPED concrete class with canonical instance `@Scheduled` + own `@Observes` method | BOTH emit (schedule through the shape/raw arms as today; observer through the admitted scheduler evidence — today the observer declines) |
+| K99 | 3 | RED | enum with `@ApplicationScoped` + plain method (Quarkus proxy scan) | NO quarkus-proxy fact (today emits) |
+| K100 | 3 | RED | abstract class with `@ApplicationScoped` + plain method | NO quarkus-proxy fact (today emits; K60's abstract-supermethod assertion is the sanctioned edit covering this shape) |
+| K100b | 3 | RED | abstract `@ApplicationScoped` class + an `@Inject` field of its type in a concrete bean (round 1 finding 4) | NO bean-candidate/match fact naming the abstract type |
+| K100c | 3 | RED | abstract `@ApplicationScoped` class with an `@Inject` field AND an `@Inject` setter of its own (round 1 finding 4; round 2 MINOR 2 — the injected-method corner of the changed gate; the #84/#94 root-loss side recorded in §2.3; constructor arm is `annotated`-only, unaffected) | NO injection-point fact for either member |
+| K101 | 3 | RED | enum `@ApplicationScoped` + an `@Inject` field of its type in a concrete bean | NO bean-candidate/injection match fact naming the enum (today the candidate fabricates the bounded-model target) |
+| K102 | 3 | RED | enum `@ApplicationScoped` with an `@Inject` field AND an `@Inject` setter of its own (round 2 MINOR 2) | NO injection-point fact for either member (today `componentOrPath` admits both) |
+| K103 | 4 | RED | top-level bean with an anonymous-class `@Produces` method + an `@Inject` consumer of the produced type | NO fact attributing the producer to the top-level owner (candidateId abstains with the anonymous range) |
+| K103b | 4 | RED | enum bean `E { A { @Produces method } }` + an `@Inject` consumer of the produced type (round 3 finding 2 — the constant-body corner the range list provably covers but no cell tested; if the probe shows method enumeration excludes constant-body members, the probe result is recorded in K103's javadoc instead and this cell asserts that exclusion) | NO fact attributing the constant-body producer to the enum |
+| K104 | 5 | PIN | `package-info.java` `@Vetoed` + scoped concrete class with `@Observes` in the package; the fixture resolves jakarta `Vetoed` the same way K87's does (harness annotation-set pattern, no extra dependency), and the scanner's descriptor exclusion (`SourceMetadataScannerState.isDescriptorSource`) means package-info never enters `files()` — no javac diagnostic path, no scan-global diagnostic blast radius; the PIN is text-seam-only by construction | observer still EMITS (the over-approximation pinned; scanner excludes the descriptor) |
+
+Regression guards that must stay green by run: K16–K20, K24–K43
+(#172 witness/resolution), K45/K47/K50/K55 (veto/consumer), K81/K82
+(veto qualified arm, concrete vetoed base), K85–K88, K89–K95 (P2.14/
+P2.15 families), K17/K93/K93b/K94/K95 (scheduler family), A9
+(`JavacProxyTargetMigrationTest.anonymousOwnerDeclines`), the E-series
+consumer/shape cells, and the 86 e2e scenarios (e2e census, plan
+review round 2: no e2e expected-facts file asserts `quarkus-proxy` at
+all; every abstract/enum `@ApplicationScoped` e2e fixture asserts
+`framework_entrypoint` facts only; the one Quarkus e2e
+`dependency_injection` scenario rides a concrete `demo.DefaultGreeter`).
+
+SANCTIONED EDITS (the #159 four-flip precedent, RESOLUTION-159:151–157;
+plan-review round 1 finding 1 — these cells assert exactly the
+fabrication item 3 removes, each javadoc'd as the single remaining fact
+the FV7/FV11 crash fixes kept):
+
+- **K58** (`FrameworkEntrypointFactsTest` ~:8603): the
+  `factIdCount(facts, "quarkus-proxy-") == 1` assertion for an
+  `@ApplicationScoped` enum becomes `== 0`, javadoc amended to name the
+  #238 item-3 gate.
+- **K60** (~:8671-8674, with the `#name` follow-on per the javadoc at
+  ~:8644-8647): the ONE-proxy-fact-each assertions for
+  `EnumCompound#enumTick` and the abstract supermethod become absence
+  assertions, javadoc amended likewise.
+- **K61** (~:8719): the enum proxy-fact assertion flips to absence,
+  javadoc amended.
+- **K87 javadoc only** (round 1 finding 3, no assertion change): the
+  cell javadoc's "TWO proxy_dispatch side facts" sentence — TRUE only
+  while the vetoed base keeps a proxy fact — is corrected to record
+  that the unified gate removes the base's proxy fact while the
+  callee-scoped assertions are unchanged.
+- **e2e doc-only, item 2** (round 3 finding 1):
+  `quarkus-event-bus/observes-unscoped-decline/expected-facts.json`
+  note + `PlainObservers.java` fixture javadoc — both record the R3
+  residual in prose that GREEN_238_2 closes; assertions unchanged,
+  content-only resource edit.
+
+Each edit lands in the RED_238_3 commit and is RED until GREEN_238_3
+(amend-RED disclosure per the #172/#159 convention — the inverted
+assertions fail on the pre-fix code, exactly as the four #159 flips
+did). Outside these four: no edits to existing cells; if any other
+assertion contradicts corrected behavior, the plan is defective —
+re-plan, never flip silently.
+
+K96/K97 fixtures must not collide with the K87/Cvb naming slot; each
+cell uses its own `quarkus-kNN` root (house convention).
+
+## 4. TDD sequence (RED/GREEN per item; gates after every item)
+
+1. **RED_238_1** (K96, K97, K97b on the pre-fix code — all three
+   REDDEN today; K97b's disjoint-partial-override fixture is the
+   round-1 finding-2 correction, without which it would stay green).
+   **GREEN_238_1** (per-signature channel),
+   mutation receipts (round 2 finding 1 — mv2 split because a plain
+   "restore type-level admission" is either vacuous or inexact: the
+   K87 base has NO witnessed key under per-key, so it never
+   re-enters via the map): mv1 (per-key witness reverted to the
+   type-level collision skip) ⇒ red exactly {K96, K97, K97b}; mv2a
+   (gate witness degraded to MAP-ENTRY presence, key set ignored) ⇒
+   red the OVERRIDDEN-method halves of {K96, K97}; mv2b (a subclass's
+   colliding declaration no longer costs its key) ⇒ red exactly
+   {K87 col-3, K37a, K37b, and the overridden halves of K96/K97}.
+2. **RED_238_2** (K98) / **GREEN_238_2** (scheduler evidence
+   admission + the finding-5 doc updates); mv3 (admission dropped) ⇒
+   red exactly {K98}; K17/K93/K93b/K94/K95 green by run.
+3. **RED_238_3** (K99, K100, K100b, K100c, K101, K102 + the four
+   sanctioned edits, all RED on the pre-fix code) / **GREEN_238_3**
+   (three gates); mv4 (proxy gate reverted) ⇒ red exactly {K99, K100,
+   K58, K60, K61}; mv5 (candidate gate reverted) ⇒ red exactly
+   {K100b, K101}; mv6 (injection gate reverted) ⇒ red exactly
+   {K100c, K102}; the unified predicate's own guard cells (K1–K4,
+   K56/K57, E17/E38 family) green by run.
+4. **RED_238_4** (K103, K103b) / **GREEN_238_4** (anonymous gate);
+   mv7 (gate dropped) ⇒ red exactly {K103, K103b}.
+5. **PIN_238_5** (K104, probe-verified green at RED time — lands with
+   the RED_238_4 batch or its own commit; no production change).
+6. **REFACTOR**: only if PMD forces placement changes (behavior
+   identical, documented in the commit message).
+7. **EVIDENCE_238** (gates run, mutation receipts, floor check:
+   `make adapter-coverage` PASS at ≥0.85; RESOLUTION-238 written).
+
+Documentation commits: PLAN-238 (this file), RESOLUTION-238 after the
+review loops converge. Scratch probes live outside the tree (the
+fa12ba9d lesson — zero scratch classes tracked).
+
+Gates after EVERY item: `make adapter-test` zero failures; `make
+java-lint` zero findings (pinned Temurin 17). After renaming/removing
+any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
+
+## 5. Review protocol (owner-directed)
+
+- Adversarial READ-ONLY plan-review subagent, grounded in Engram
+  (recall + code search), CodeRabbit severity style; findings
+  dispositioned in §6; loop with fresh subagents until a round finds
+  nothing new and addressable. Target verdict PLAN-SOUND.
+- Post-implementation: independent adversarial full-change review
+  subagent(s) with the same grounding, loop until clean, THEN one more
+  full round with a fresh subagent (the owner's doubled-loop
+  instruction).
+- Then: one PR referencing #238 (not merging), `@coderabbitai full
+  review` posted after push, findings dispositioned, pipeline watched.
+
+## 6. Plan-review disposition log (filled per round)
+
+- **Round 1** (fresh subagent, READ-ONLY, Engram-grounded): verdict
+  NEEDS-WORK — 2 MAJOR, 3 MINOR, 3 NIT; all eight folded. F1 (MAJOR:
+  K58/K60/K61 assert exactly the item-3 fabrication) ⇒ §3 sanctioned
+  edits + mv4/mv5/mv6 partitions extended. F2 (MAJOR: K97b's clean
+  child would not redden) ⇒ fixture changed to disjoint partial
+  overrides. F3 (MINOR: K87 javadoc staleness) ⇒ sanctioned
+  javadoc-only edit. F4 (MINOR: item-3 matrix under-coverage) ⇒
+  K100b/K100c abstract-shape cells + the §2.3 scope nuance. F5 (MINOR:
+  R3 docs become false) ⇒ folded into GREEN_238_2. F6/F7/F8 (NITs:
+  K104 javac note, map boundary conditions, @Path faithfulness
+  record) ⇒ §3/§2.1/§2.3.
+- **Round 2** (fresh subagent, READ-ONLY, Engram-grounded): verdict
+  NEEDS-WORK — 1 MAJOR, 1 MINOR, 3 NIT; all five folded, and the
+  reviewer traced the full K16–K95 fixture set, the quarkus-proxy
+  assertion census, and the e2e lane with ZERO design defects found.
+  F1 (MAJOR: mv2's partition unachievable — the K87 base has no
+  witnessed key under per-key, and a collision-dropping formulation
+  also reddens K37a/K37b) ⇒ mv2 split into mv2a/mv2b with exact
+  partitions. F2 (MINOR: K100c/K102 never exercise the
+  method-injection corner) ⇒ fixtures gain `@Inject` setters;
+  constructor-arm scope noted. F3 (NIT: proxyTargets downcast
+  plumbing + test-visible signature) ⇒ §2.3 named the mechanism, no
+  signature change. F4 (NIT: same-name map semantics + `Map.get` NPE
+  wording) ⇒ union-merge mandated, `getOrDefault` lookup. F5 (NIT:
+  e2e stay-green claim was assertion without census) ⇒ census result
+  recorded in §3.
+- **Round 3** (fresh subagent, READ-ONLY, Engram-grounded): verdict
+  NEEDS-WORK — 2 MINOR, both folded; every other audited surface
+  clean (internal coherence of all mutation partitions, the cross-
+  suite census beyond FactsTest/MigrationTest — 15+
+  `dependency_injection` cells all concrete, e2e has zero
+  `@Produces`, zero item-4 anonymous producers anywhere, no hidden
+  scan-global diagnostic). F1 (MINOR: item 2's stale-doc fold named 2
+  of the six falsified sites; two are test resources the zero-edit
+  rule left unsanctioned) ⇒ exhaustive six-site list (four main-code
+  + two e2e, verified exhaustive by tree sweep; count corrected in
+  round 4), e2e note + fixture javadoc sanctioned doc-only. F2
+  (MINOR: the enum-constant-body producer corner claimed covered but
+  untested) ⇒ K103b added, mv7 partition extended.
+- **Round 4** (fresh subagent, READ-ONLY, Engram-grounded): verdict
+  NEEDS-WORK — 1 MINOR + 1 NIT, both folded; all round-3 folds
+  verified against the tree (site citations re-checked, K103b
+  reachability proven: `extractMethods` :26-47 is a flat regex over
+  the masked source so constant-body methods are enumerated, and
+  `factOwner` attributes them to the enum today; §4 gate list
+  matches AGENTS exactly, supply-chain/license lanes confirmed
+  non-per-PR by merged-PR convention). F1 (MINOR: item 1's own
+  javadoc falsification escaped the doc-fold discipline rounds 1-3
+  applied per-item) ⇒ GREEN_238_1 doc fold added for the
+  `InheritedObserverScanning` class javadoc :23 + method javadoc
+  :40-48. F2 (NIT: §6 site count 7 vs the actual 6) ⇒ counts
+  corrected everywhere.
+- **Round 5** (fresh subagent, READ-ONLY, Engram-grounded): verdict
+  **PLAN-SOUND** with 2 NITs, both folded: N1 (GREEN_238_1/238_2
+  javadoc rewrite ranges overlapped on the method javadoc) ⇒ §2.1
+  narrowed to :23 + :40-43 with final-form-at-GREEN_238_1 wording and
+  §2.2 given exclusive ownership of :44-47; N2 (§7 said "three
+  rounds" against §6's four) ⇒ counts reconciled.
+- **Round 6**: not run — the loop is COMPLETE at round 5 (verdict
+  PLAN-SOUND; NIT folds are one-line doc corrections verified by
+  read-back, not design changes). Implementation proceeds per §4.
+
+## 7. Confidence
+
+**0.85** overall (pre-review 0.78 → 0.81 R1 → 0.84 R2 → 0.85 R3,
+held through R4/R5; five rounds, zero design defects on items 1–5,
+all findings documentation/matrix-completeness folds). Item 2:
+~0.95. Items 3/4: ~0.87. Item 1: ~0.75 (residual risk is
+implementation-slippage, not design). Items 5–8 (records/pins):
+0.95.
