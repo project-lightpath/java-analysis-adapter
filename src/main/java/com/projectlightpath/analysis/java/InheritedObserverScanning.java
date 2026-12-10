@@ -30,7 +30,7 @@ import java.util.Set;
  * one single-level bean-evidence subclass does not itself declare a
  * colliding key (ArC's inherited-method walk dedupes per
  * {@code MethodSignatureKey}, so a partial override costs only the
- * overridden key; cells K96/K97/K97b, PLAN-238 §2.1). The
+ * overridden key; cells K105/K106/K106b, PLAN-238 §2.1). The
  * {@code @Scheduled} scan keeps declining the same shapes (a
  * non-static {@code @Scheduled} on an abstract class is a guaranteed
  * Quarkus build failure,
@@ -230,7 +230,7 @@ final class InheritedObserverScanning {
    * (different text, same erasure keeps the witness — recorded in
    * PLAN-172-coderabbit-rounds), carried unchanged by this
    * per-signature channel, which closes R2 on both the abstract- and
-   * the vetoed-base arms (cells K96/K97/K97b).
+   * the vetoed-base arms (cells K105/K106/K106b).
    */
   private static Set<String> witnessedObserverSignatureKeys(
       SourceMetadataScanner scanner,

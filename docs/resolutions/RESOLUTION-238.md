@@ -123,9 +123,10 @@ FactsTest runs, exact partitions by run)
 ## Gates
 
 - `make adapter-test` PASS zero failures after EVERY item (final
-  state: 332/332 FactsTest, Migration/sootup/large-archive lanes
-  green across all three surefire executions; E2eScenarioSuiteTest
-  86/86).
+  merged-tree state: 333/333 FactsTest — main's #239 K96 joins the
+  denominator with the renumbered K105–K113, Migration/sootup/
+  large-archive lanes green across all three surefire executions;
+  E2eScenarioSuiteTest 86/86).
 - `make java-lint` PASS zero findings outside the reviewed baseline
   after every item (pinned Temurin 17.0.21.1). One transient PMD
   finding during item 1 (`ExcessiveParameterList` on the widened
@@ -193,10 +194,20 @@ Post-implementation round 1 additions (root-loss direction, safe):
 
 ## Commit ledger
 
+Hashes below are the PRE-REBASE/PRE-REWRITE originals as first
+committed — the branch was rebased onto origin/main (045ace23) and
+its commit messages renumber-filtered post-round-1, so the live
+hashes differ (the subject lines match one-to-one; `git log
+origin/main..HEAD` shows the rewritten set):
+
 RED_238_1 f9202abc → GREEN_238_1 be8a04ac (+ receipt doc 6169b617) →
 RED_238_2 f276cea5 → GREEN_238_2 7af78b65 (+ receipt doc f433be0e) →
 RED_238_3 fde3217c → GREEN_238_3 af99fb43 (+ receipt doc f2072e4f) →
 RED_238_4 + PIN_238_5 952469ae → GREEN_238_4 c6ce30ac (+ receipt doc
 post-mv7). No REFACTOR commit: the one PMD-forced placement change
 (the QuarkusGateEvidence record) landed in GREEN_238_1 and is
-documented there.
+documented there. Post-implementation folds: REVIEW_238 round 1
+(rebase + renumber K105–K113 + K114), round 1 amendment (the
+generated-seam gate re-commit, disclosed), EVIDENCE_238 final
+gate receipts, post-impl round 2 fold (review-finding text
+repairs — see PLAN-238 §6b).

@@ -474,6 +474,30 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   K105ff renumber of this branch's own cells, and the K114 cell (new
   file section in JavaAnalysisAdapterTest, mv8-guarded).
 
+- **Post-impl round 2** (fresh subagent, full-diff, Engram-grounded):
+  verdict NEEDS-WORK — 2 MAJOR, 2 MINOR, all four folded as text-only
+  repairs (no behavior change, no new cell). F1 (MAJOR: six stale
+  old-number citations the renumber missed — the two
+  InheritedObserverScanning javadocs' "cells K96/K97/K97b", the K98
+  mentions in FrameworkEntrypointScanning/AutoAddScopeTypesScanning,
+  and the two e2e resource notes) ⇒ rewritten to K105/K106/K106b and
+  K107 (main's legitimate "K33/K96 pins" line in the #239 javadoc
+  untouched). F2 (MAJOR: the renumber's line-addressed root swap hit
+  the WRONG quarkus-k96 line — main's #239 cell got quarkus-k105 and
+  our K105 kept quarkus-k96, contradicting the "main's cell
+  untouched" disclosure) ⇒ roots swapped back (ours quarkus-k105,
+  main's verbatim quarkus-k96); the K105/K106 fixture CLASS names
+  (Pb96/Pb97 family) keep their pre-renumber spellings deliberately —
+  fixture-local, non-conflicting, recorded here. F3 (MINOR: the
+  msg-filter renumbered BOTH sides of the fold narrative, corrupting
+  "K96–K104 → K105-K113" into "K105-K113 → K105-K113" and main's
+  "K33/K96-static" into "K33/K105-static") ⇒ the fold commit's
+  message repaired by a second targeted msg pass (exact-string
+  repairs, no general map). F4 (MINOR: the commit ledger cited
+  pre-rebase hashes without saying so; the gates section said
+  332/333 pre-merge FactsTest count) ⇒ RESOLUTION-238 labels the
+  ledger hashes pre-rewrite and records the merged-tree 333/333.
+
 ## 7. Confidence
 
 **0.85** overall (pre-review 0.78 → 0.81 R1 → 0.84 R2 → 0.85 R3,

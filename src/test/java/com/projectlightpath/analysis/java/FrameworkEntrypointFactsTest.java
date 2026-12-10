@@ -10139,7 +10139,7 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k105PartialOverrideKeepsNonOverriddenObserver() throws IOException {
-    Path root = quarkusRoot("quarkus-k96/src/main/java");
+    Path root = quarkusRoot("quarkus-k105/src/main/java");
     write(root, "demo/Pb96.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -10814,7 +10814,7 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k96DirectStaticObservesOnConcreteBeanEmits() throws IOException {
-    Path root = quarkusRoot("quarkus-k105/src/main/java");
+    Path root = quarkusRoot("quarkus-k96/src/main/java");
     write(root, "demo/StaticObserver.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;

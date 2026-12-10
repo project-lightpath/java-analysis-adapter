@@ -59,7 +59,7 @@ final class AutoAddScopeTypesScanning {
    * (K93b). #238 item 2 (R3 closed): the set is BOTH a #172 witness
    * kind (InheritedObserverScanning) AND type-level observer
    * evidence in the @Observes scan (the class's OWN observer
-   * registers, K98) — no longer witness-only.
+   * registers, K107) — no longer witness-only.
    */
   static Set<String> schedulerAutoAddScopeTypes(SourceMetadataScanner scanner) {
     Set<String> result = new HashSet<>();

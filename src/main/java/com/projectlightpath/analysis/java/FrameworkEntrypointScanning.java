@@ -187,7 +187,7 @@ final class FrameworkEntrypointScanning {
     // methods as base facts after mv2a's probe, PLAN-238 §2.1).
     // #238 item 2 (R3 closed): the SCHEDULER auto-add-scope promotions
     // join as TYPE-level evidence too — a SchedulerProcessor-promoted
-    // class is a bean, so its OWN @Observes method registers (K98;
+    // class is a bean, so its OWN @Observes method registers (K107;
     // instance-only filter retained in the mirror, K93b). The
     // @Scheduled scan below still passes Set.of() and the @Scheduled
     // side of a promoted class gains nothing: its schedule already
