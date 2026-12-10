@@ -1,6 +1,9 @@
 # PLAN-213 — Verify ArC 3.40.1 registration of STATIC inherited @Observes methods (K33, #172 follow-up)
 
-Issue: project-lightpath/java-analysis-adapter#213
+Status: IMPLEMENTED (CELLS_213 2ce14b41 → EVIDENCE_213; 3 adversarial
+plan-review rounds, verdict PLAN-SOUND round 3 with zero new addressable
+findings; mutation receipts m1/m2/m3 and gates in RESOLUTION-213).
+Issue: #213
 Branch: `issue-213-static-observers` (from origin/main @ 1338f616)
 Methodology: TDD (this change is cells + docs ONLY — no production change),
 RED-style mutation receipts still prove both cells guard their arms.
