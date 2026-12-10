@@ -20,6 +20,7 @@ import java.util.zip.ZipOutputStream;
 import javax.tools.JavaCompiler;
 import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -205,6 +206,7 @@ class SourceArchiveAdapterTest {
    */
   private static final Object EXTRACTION_LOCK = new Object();
 
+  @Tag("sootup")
   @Test
   void sourceOnlyArchiveRunStaysPossibleWithTheScanDiagnostic() throws IOException {
     synchronized (EXTRACTION_LOCK) {
@@ -231,6 +233,7 @@ class SourceArchiveAdapterTest {
     }
   }
 
+  @Tag("sootup")
   @Test
   void mixedArchiveRunWithBinariesPromotesDefiniteFromBinaryTruth() throws IOException {
     synchronized (EXTRACTION_LOCK) {
@@ -281,6 +284,7 @@ class SourceArchiveAdapterTest {
     }
   }
 
+  @Tag("sootup")
   @Test
   void optionalEmptyWildcardClasspathStillReachesTheScanDiagnostic() throws IOException {
     synchronized (EXTRACTION_LOCK) {
@@ -326,6 +330,7 @@ class SourceArchiveAdapterTest {
         () -> new JavaAnalysisAdapter().analyze(context(fixture, null), AnalysisGraph.empty()));
   }
 
+  @Tag("sootup")
   @Test
   void repeatedRunsProduceIdenticalJsonWithoutLeakingTheExtractionRoot()
       throws IOException {

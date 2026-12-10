@@ -15,6 +15,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
@@ -816,6 +817,7 @@ class JavacAbstentionEvidenceTest {
   // D1: the blast-radius pin — an abstaining fixture AND a ServiceLoader
   // DEFINITE site in one scan: promotion is untouched, diagnostics stay
   // empty, the abstention is on the fact.
+  @Tag("sootup")
   @Test
   void abstentionsDoNotBlockServiceLoaderDefinitePromotion() throws IOException {
     Path source = Files.createDirectories(temp.resolve("blast/src/main/java"));
@@ -1508,6 +1510,7 @@ class JavacAbstentionEvidenceTest {
   // E5 (#78): the blast-radius twin — the transitive abstention AND a
   // ServiceLoader DEFINITE site in one scan: promotion untouched,
   // diagnostics empty, the abstention rides the INVOKE fact.
+  @Tag("sootup")
   @Test
   void transitiveAbstentionDoesNotBlockServiceLoaderDefinitePromotion() throws IOException {
     Path source = Files.createDirectories(temp.resolve("blast78/src/main/java"));

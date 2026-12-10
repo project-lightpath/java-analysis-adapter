@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -313,6 +314,7 @@ class ManualAnalysisAdvisoryTest {
   // ------------------------------------------------------------------
 
   /** C9: main() end to end with a serialized context and --advisory. */
+  @Tag("sootup")
   @Test
   void mainEndToEndEmitsTheAdvisorySection() throws IOException {
     Path root = temp.resolve("c9");
@@ -350,6 +352,7 @@ class ManualAnalysisAdvisoryTest {
    * fixture without --advisory writes the unchanged document (no
    * advisory key, fact set intact), pinning the CLI's default path.
    */
+  @Tag("sootup")
   @Test
   void runWithoutAdvisoryWritesTheUnchangedDocument() throws IOException {
     Path root = temp.resolve("c9b");

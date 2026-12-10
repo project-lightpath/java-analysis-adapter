@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
@@ -61,6 +62,7 @@ class JavacValuesDeclineAuthorityTest {
   // qualifier-capped by slice 1; the values seam stays silent).
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void profileEscapeDeclineIsFailClosedWithAbstentionEvidence()
       throws IOException {
@@ -162,6 +164,7 @@ class JavacValuesDeclineAuthorityTest {
   // flip drops the fabrication and caps at UNRESOLVED.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void nestedProfileConflictRecoversTheTrueValue() throws IOException {
     AnalysisContext context = springContext("nested-definite", Map.of(
@@ -232,6 +235,7 @@ class JavacValuesDeclineAuthorityTest {
   // condition exists).
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void conditionEscapeDeclineCarriesAbstentionEvidence() throws IOException {
     AnalysisContext context = springContext("escape-condition", Map.of(
@@ -292,6 +296,7 @@ class JavacValuesDeclineAuthorityTest {
   // cell pins the cap and evidence channel).
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void nestedConditionDeclineIsFailClosed() throws IOException {
     AnalysisContext context = springContext("nested-condition", Map.of(
@@ -355,6 +360,7 @@ class JavacValuesDeclineAuthorityTest {
   // the cap protects the whole candidate.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void producerSiteValuesDeclineKeepsCleanSiblingBlockUnderCap()
       throws IOException {
@@ -462,6 +468,7 @@ class JavacValuesDeclineAuthorityTest {
   // qualifier seam does not decline.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void proxyLaneValuesDeclineCannotFabricateDefinite() throws IOException {
     AnalysisContext context = context("proxy-lane", Map.of(
@@ -638,6 +645,7 @@ class JavacValuesDeclineAuthorityTest {
   // early ordinary-decline return.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void earlierOrdinaryDeclineMustNotMaskALaterNameConflict()
       throws IOException {
