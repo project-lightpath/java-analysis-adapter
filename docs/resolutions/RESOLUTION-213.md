@@ -29,7 +29,8 @@ Disassembled from
   `MethodSignatureKey`, staticness ignored).
 - `ObserverGenerator.lambda$generateNotify$33` **actively supports static
   observers**: `Modifier.isStatic(MethodInfo.flags())` at offsets 62–68
-  (`isStatic` invokestatic at 65), static-invoke branch at 142 (`ifne 522`)
+  (`isStatic` invokestatic at 65), static-invoke branch at 144
+  (`iload` of the flag at 142; `ifne 522` at 144)
   — first-class support, not tolerance.
 - **No static-observer rejection exists in the jar** (whole-jar scan of
   every class's constant pool, 316 classes): the only "must not … static"

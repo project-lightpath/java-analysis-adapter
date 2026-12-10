@@ -31,7 +31,8 @@ the offsets below are the receipt.
 - **F3 — ObserverGenerator actively supports static observers.**
   `ObserverGenerator.lambda$generateNotify$33` reads
   `Modifier.isStatic(MethodInfo.flags())` (offsets 62–68) and branches at
-  142 (`ifne 522`): static observers skip declaring-provider acquisition and
+  144 (`iload` of the flag at 142; `ifne 522` at 144): static observers skip
+  declaring-provider acquisition and
   are invoked statically — first-class support, not tolerance.
 - **F4 — no static-observer rejection exists anywhere in the 3.40.1 jar.**
   Whole-jar scan of every constant pool for a "static"-qualified observer
