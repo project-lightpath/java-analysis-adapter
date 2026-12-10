@@ -1,30 +1,15 @@
 package com.projectlightpath.analysis.java;
 
-import java.io.IOException;
-import com.projectlightpath.analysis.java.SourceMetadataScannerState.BeanCandidate;
-import com.projectlightpath.analysis.java.SourceMetadataScannerState.InjectionPoint;
 import com.projectlightpath.analysis.java.SourceMetadataScannerState.MethodInfo;
-import com.projectlightpath.analysis.java.SourceMetadataScannerState.Parameter;
 import com.projectlightpath.analysis.java.SourceMetadataScannerState.Route;
 import com.projectlightpath.analysis.java.SourceMetadataScannerState.SourceFile;
 import com.projectlightpath.analysis.java.SourceMetadataScannerState.TypeInfo;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /** Responsibility layer for bounded framework source scanning. */
 final class FrameworkRouteScanning {

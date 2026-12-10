@@ -72,18 +72,6 @@ final class JavacFrameworkAnnotationValues {
         new PathValuesOutcome(Optional.empty(), false);
   }
 
-  /** Attribute values of one gate-accepted annotation, from the index. */
-  static Optional<List<String>> values(
-      List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
-      SourceMetadataScannerState.SourceFile file,
-      String block,
-      String annotation,
-      String attribute,
-      boolean canonical) {
-    return valuesOutcome(mirrors, file, block, annotation, attribute, canonical)
-        .value();
-  }
-
   /**
    * Attribute values of one gate-accepted annotation, from the index,
    * with the issue #202 conflict flag (the fail-closed values seam).
@@ -153,25 +141,6 @@ final class JavacFrameworkAnnotationValues {
       }
       return List.copyOf(new LinkedHashSet<>(result));
     });
-  }
-
-  /** Media values of one gate-accepted annotation, from the index. */
-  static Optional<List<String>> mediaValues(
-      List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
-      SourceMetadataScannerState.SourceFile file,
-      String block,
-      String annotation,
-      String attribute) {
-    return values(mirrors, file, block, annotation, attribute, true)
-        .map(SourceMetadataScanner::mediaValues);
-  }
-
-  /** QUARKUS literal path values from the index. */
-  static Optional<List<String>> pathValues(
-      List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
-      String block,
-      String annotation) {
-    return pathValuesOutcome(mirrors, block, annotation).value();
   }
 
   /**
