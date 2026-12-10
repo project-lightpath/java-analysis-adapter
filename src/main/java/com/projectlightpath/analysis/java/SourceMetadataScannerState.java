@@ -271,6 +271,9 @@ static final List<String> SUPPORTED_HTTP_METHODS =
   final AnalysisContext context;
   List<SourceFile> files;
   Set<String> declaredTypeNames;
+  private Map<Path, AnalysisContext.SourceRoot> selectedEntries;
+  private Map<Path, AnalysisContext.SourceRoot> skippedSymbolicLinks;
+
   SourceMetadataScannerState(AnalysisContext context) {
     this.context = Objects.requireNonNull(context, "analysis context");
   }
@@ -278,40 +281,110 @@ static final List<String> SUPPORTED_HTTP_METHODS =
   abstract SourceFile read(Path path, AnalysisContext.SourceRoot root);
 
 
-  /** Loads and caches Java source files from included roots. */
+  /**
+   * Loads and caches Java source files from included roots. The walk and
+   * its filters live in {@link #selectEntries()} (cached separately so
+   * issue #232's link recording can observe the SAME walk); the read
+   * stage below is behavior-identical to the pre-#232 walk.
+   */
   List<SourceFile> files() {
     if (files != null) {
       return files;
     }
-    Map<Path, AnalysisContext.SourceRoot> selectedRoots = new LinkedHashMap<>();
-    List<AnalysisContext.SourceRoot> declared =
-        context.declaredRootsBySpecificity();
-    for (AnalysisContext.SourceRoot root :
-        AnalysisContext.rootsBySpecificity(context.includedSourceRoots())) {
-      if (!Files.isDirectory(root.path())) {
-        continue;
-      }
-      try (Stream<Path> paths = Files.walk(root.path())) {
-        paths.filter(Files::isRegularFile)
-            .filter(path -> path.toString().endsWith(".java"))
-            .filter(path -> !isDescriptorSource(path))
-            // Issue #68: a nested excluded or out-of-scope declared root
-            // never contributes files to the parent's walk (the
-            // most-specific declared root governs).
-            .filter(path -> context.includesSourceFile(path, declared))
-            .sorted()
-            .forEach(path -> selectedRoots.putIfAbsent(path.toAbsolutePath().normalize(), root));
-      } catch (IOException error) {
-        throw new IllegalStateException("cannot scan source root " + root.path(), error);
-      }
-    }
-    List<SourceFile> result = new ArrayList<>(selectedRoots.entrySet().stream()
+    List<SourceFile> result = new ArrayList<>(selectedEntries().entrySet().stream()
         .sorted(Map.Entry.comparingByKey())
         .map(entry -> read(entry.getKey(), entry.getValue()))
         .toList());
     result.sort(Comparator.comparing(SourceFile::displayPath));
     files = List.copyOf(result);
     return files;
+  }
+
+  /**
+   * Issue #232: entries the walk YIELDED but that contribute nothing — a
+   * symlink the plain walk is never going to traverse (a link to a
+   * directory, or a dangling link; a symlink to a regular file falls
+   * through to the selection filters and, when its own NAME ends in
+   * .java, CONTRIBUTES — probe-verified). Keyed
+   * by absolute normalized link path, owned by the most specific walked
+   * root (roots walk most-specific-first and the first recording wins,
+   * mirroring how {@code includesSourceFile} attributes files).
+   */
+  Map<Path, AnalysisContext.SourceRoot> skippedSymbolicLinks() {
+    if (skippedSymbolicLinks == null) {
+      selectEntries();
+    }
+    return skippedSymbolicLinks;
+  }
+
+  /**
+   * Issue #233: whether the walk selected zero source files — the
+   * observable behind the empty-scan diagnostic (empty on disk and
+   * emptied by the #68 most-specific-root filter reach the same result).
+   */
+  boolean selectedEntriesEmpty() {
+    return selectedEntries().isEmpty();
+  }
+
+  private Map<Path, AnalysisContext.SourceRoot> selectedEntries() {
+    if (selectedEntries == null) {
+      selectEntries();
+    }
+    return selectedEntries;
+  }
+
+  private void selectEntries() {
+    Map<Path, AnalysisContext.SourceRoot> walked = new LinkedHashMap<>();
+    Map<Path, AnalysisContext.SourceRoot> skipped = new LinkedHashMap<>();
+    List<AnalysisContext.SourceRoot> declared =
+        context.declaredRootsBySpecificity();
+    Set<Path> declaredRootPaths = new HashSet<>();
+    for (AnalysisContext.SourceRoot root : declared) {
+      declaredRootPaths.add(root.path().toAbsolutePath().normalize());
+    }
+    for (AnalysisContext.SourceRoot root :
+        AnalysisContext.rootsBySpecificity(context.includedSourceRoots())) {
+      if (!Files.isDirectory(root.path())) {
+        continue;
+      }
+      try (Stream<Path> paths = Files.walk(root.path())) {
+        // Review round 1: no sorted() — within ONE walk every path key is
+        // unique, so sorting cannot change putIfAbsent winners; across
+        // overlapping roots the root loop's most-specific-first order
+        // governs attribution, and the read stage re-sorts by key. The
+        // old filter-then-sort buffered only selected files; sorting the
+        // full entry stream (pre-round-1) would have buffered every
+        // directory entry as well.
+        paths.forEach(path -> {
+          if (Files.isSymbolicLink(path) && !Files.isRegularFile(path)) {
+            // Issue #232: record the skip instead of continuing
+            // silently — but never for an entry that is itself a
+            // declared root path (a symlinked declared root is #207's
+            // cell, and recording it here would double-fire the same
+            // link) and never inside a declared subtree the #68 filter
+            // already excludes (its content governs nothing in the
+            // scan).
+            if (!declaredRootPaths.contains(path.toAbsolutePath().normalize())
+                && context.includesSourceFile(path, declared)) {
+              skipped.putIfAbsent(path.toAbsolutePath().normalize(), root);
+            }
+            return;
+          }
+          // Issue #232: the selection filters are unchanged — a symlink
+          // to a regular .java file falls through and contributes.
+          if (Files.isRegularFile(path)
+              && path.toString().endsWith(".java")
+              && !isDescriptorSource(path)
+              && context.includesSourceFile(path, declared)) {
+            walked.putIfAbsent(path.toAbsolutePath().normalize(), root);
+          }
+        });
+      } catch (IOException error) {
+        throw new IllegalStateException("cannot scan source root " + root.path(), error);
+      }
+    }
+    selectedEntries = walked;
+    skippedSymbolicLinks = skipped;
   }
 
   /** Excludes Java compilation descriptors that do not declare a top-level type. */
