@@ -1449,3 +1449,59 @@ is corrected here; the honest state and dispositions:
   `Middle { Leaf }` (not a literal member) — the cell pins the full
   `unverified=false` recovery through the fixture-com multi-segment
   normalization.
+
+### §19 amendments (plan-review round 2, REVIEW_211_plan_20)
+
+- **R20-1 (MAJOR — design confirmed exact, implementation guard-rails
+  recorded).** The R19-1 file-identity design verified on every axis:
+  identity = the CANDIDATE'S file at group construction (zero API
+  change; the in-repo key precedent is
+  JavacMainMethodAuthority.ownerResolvedInOwnFile); the bijection is
+  covered by construction (it consumes the group); single-file
+  behavior byte-identical (the killed duplicate unit records ZERO
+  members pre-fix as well — the filter is a no-op except in the open
+  orientation); no existing cell pins cross-file group spanning
+  (impossible: cross-file duplicates are compile errors). GUARD-RAIL:
+  do NOT add a shapeIsUsable filter to the group — both duplicate
+  copies are duplicate-FLAGGED, so a usable-filter would empty cell
+  31's same-file group and change the real main's standing pins; the
+  bare file-equality wording is exactly right (stated here for the
+  GREEN message).
+- **R20-2 (MAJOR — cell 33's business assertion pinned).** The
+  fixture's TEXTUAL content: NEITHER textual main is classically
+  shaped (int-return main(String[] args) + void main(int n) — the
+  textual ladder emits no classic fact for either), so the expected
+  callee set is ZERO classic facts in BOTH flags post-fix (flag-off
+  is fix-independent by construction — the flag-off ladder never
+  consults the index; it doubles as the order-independence control).
+- **R20-3 (MAJOR — the sibling seam dispositioned: annotation
+  seam-B carries the SAME open corridor).**
+  JavacAnnotationMemberLookup.lookup flattens
+  index.members(typeName, memberName) with no duplicate/flag/file
+  guard: in the mirrored geometry the surviving FOREIGN @interface
+  member looks unique and a member shape can be DEFINITELY attributed
+  to a usage whose owner's own declaration is the killed duplicate —
+  same family as the R19-1 BLOCKER, reachable without the window, and
+  OUTSIDE "every D14-1 consumer" (seam-B is not one). Disposition: a
+  probe-measured RED cell (cell 34 — the mirrored duplicate
+  @interface geometry, business-level via a @Foo(value=default)
+  annotation-member fact path) closing with the same file-identity
+  guard at JavacAnnotationMemberLookup's lookup; if the RED-time probe
+  measures the corridor unreachable (the annotation flow's guard
+  chain), the cell lands green-at-HEAD as the boundary pin with the
+  measured mechanism disclosed (the RESOLUTION-202 precedent).
+- **R20-4 (MINOR — F3's multi-entry exact arm pinned).** The new
+  exact-first branch on a MULTI-entry (duplicate-flagged) TOP_LEVEL
+  resolve FALLS THROUGH to the enclosing/split-owner branch — never
+  get(0) (the §16/§17 pick-first failure family's last open cell).
+- **R20-5 (MINOR — cell 33 pins the code).** The post-fix mirrored
+  seam outcome is deterministically `member_absent` (the killed
+  unit's group is empty); cell 33 asserts that CODE — strengthening
+  the pin and guarding against a future javac behavior change
+  surfacing as a cell failure rather than a silent corridor
+  reopening. The enter order rests on units() sorted by Path.toString
+  (deterministic within a temp root); the JDK-lane re-verification
+  happens at RED.
+- **R20-6 (verified):** R19-6's arithmetic confirmed (i ranges 1..n-1
+  rightmost-backward; wrong-boundary candidates structurally
+  non-keys); F2/F3/F4 mutually orthogonal; no other interactions.
