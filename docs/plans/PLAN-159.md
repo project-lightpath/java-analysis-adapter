@@ -477,31 +477,39 @@ run under the repo Maven test lane).
   `@ConsumeEvent`/`@Scheduled`): the veto gate deliberately follows the
   convention and the wildcard-import-veto shape stays emitting
   (documented over-approximation, cell K53 pins it).
-- **FV11 — the proxy/identity family is position-blind and crashes on
-  both manifestations (plan review round 1, BLOCKER — verified
-  first-hand).** `SourceMetadataScannerFrameworkLayer00.proxyTargets`
+- **FV11 — the proxy and route families are position-blind; the
+  duplicate-ID crash has FOUR manifestations (plan review round 1
+  BLOCKER + round 2 BLOCKER — all reproduced first-hand by the plan
+  owner).** `SourceMetadataScannerFrameworkLayer00.proxyTargets`
   (lines 175–204) enumerates raw `methods(file)` for any file whose class
-  block passes `cdiBean` — an `@ApplicationScoped` enum qualifies — and
-  attributes every selected method to `file.typeName()`, with no
-  position awareness. `extractMethods` (TextLayer13:26–47) is a raw
-  regex over `declarationMaskedSource`, so constant-body AND
-  anonymous-class methods are members of `methods(file)` today.
-  `BoundedFrameworkModelIdentity.proxyFactId` (132–145) keys on
-  framework, typeName, path, candidateId, name, parameters, returnType,
-  proxy kind — NOT `method.start()` — so the enum's abstract method and
-  its constant-body override produce IDENTICAL fact IDs
-  (`SemanticCallFacts.immutableFacts:654` throws). Scratch probes,
-  first-hand: (P25) an `@ApplicationScoped` class with `public void
-  run()` plus a `new Runnable(){ public void run(){} }` inside another
-  method CRASHES today with `fact IDs must be unique ...:
-  quarkus-proxy-demo-anonpair-run-...` — the PRE-EXISTING anonymous
-  manifestation of the same weakness, independent of enums; (P26) a lone
-  anonymous `run()` (no outer collision) does not crash but the proxy
-  family emits a fact for it attributed to the top-level class — a
-  fabricated owner identity. Consequence: FV6's seam alone fixes every
-  `typeContaining`-based consumer but NOT the proxy family — a per-site
-  abstention edit is required (P2.2e), and both manifestations close in
-  the same change per the AGENTS weakness-disposition rule.
+  block passes `cdiBean` and attributes every selected method to
+  `file.typeName()`; `BoundedFrameworkModelIdentity.proxyFactId`
+  (132–145) has no `method.start()`. The ROUTE family is the same:
+  `routeFactId` (Identity:32–48) has no position, `routesForFile`
+  (FrameworkRouteScanning:116–121) keeps a method iff
+  `innermostType(...) == topLevelType` — `innermostType`
+  (TextLayer11:69–74) is TypeInfo-based only, so anonymous-class and
+  constant-body methods pass — and `factOwner`
+  (SourceMetadataScannerReflectionLayer00:171–173) is `file.typeName()`
+  position-blind (used for the route callee, BoundedFrameworkModelRouteFacts:56).
+  First-hand scratch probes: (P25) `@ApplicationScoped` class with
+  `public void run()` + anonymous `Runnable` `run()` CRASHES
+  (`quarkus-proxy-demo-anonpair-run`); (P26) a lone anonymous `run()`
+  gets a proxy fact attributed to the top-level class; (K58's shape,
+  P10b) the enum constant-body override crashes the proxy family;
+  (PR1/PR1b) Spring `@RestController` with an outer `@GetMapping m()`
+  plus an anonymous-class `@GetMapping m()` CRASHES
+  (`spring-boot-route-demo-ctrl-m-get`, with the SAME id whether the
+  paths differ or not); (PR5) a lone anonymous `@GetMapping anonOnly()`
+  emits a FABRICATED route fact `callee=demo.C#anonOnly` attributed to
+  the top-level class; (PR2) a Quarkus `@Path` enum with two
+  constant bodies each `@GET m()` CRASHES
+  (`quarkus-route-demo-eres-m-get-e`). Both selection sites need the
+  position gate (P2.2e); every remaining fact-id digest carries a
+  position (`entrypointFactId`, `lifecycleFactId:279`,
+  `generatedFactId:183`, `injectionFactId:72`
+  — round 2 verified) except the LATENT producer channel (P2.6
+  residual).
 
 ## P2.1 Probe behavior map (all first-hand, current code)
 
@@ -531,6 +539,9 @@ run under the repo Maven test lane).
 | P15/P16/P22 | inherited `@Controller`; user meta-annotation; inherited `@RabbitListener` | no facts (FV9) |
 | P25 | `@ApplicationScoped` class: `public void run()` + anonymous `Runnable` `run()` pair | CRASH (latently pre-existing; FV11) |
 | P26 | `@ApplicationScoped` class: lone anonymous `run()`, no outer collision | no crash; proxy fact emitted attributed to the TOP-LEVEL class (fabricated owner; FV11) |
+| PR1/PR1b | Spring `@RestController`: outer `@GetMapping m()` + anonymous-class `@GetMapping m()` pair (distinct or absent paths) | CRASH `spring-boot-route-demo-ctrl-m-get` (route family; FV11) |
+| PR2 | Quarkus `@Path` enum: two constant bodies each `@GET m()` | CRASH `quarkus-route-demo-eres-m-get-e` (route family; FV11) |
+| PR5 | Spring `@RestController`: lone anonymous `@GetMapping anonOnly()` | fabricates a route fact, `callee=demo.C#anonOnly` (FV11) |
 
 ## P2.2 Fix design
 
@@ -658,20 +669,48 @@ proxy/identity family is NOT `typeContaining`-rooted, so one per-site
 edit is required (P2.2e); the "no per-family edits" claim of the first
 draft was wrong and is withdrawn.
 
-### 2e. Proxy-family abstention for anonymous-range methods (FV11)
+### 2e. Position abstention for anonymous-range methods at BOTH
+selection sites (FV11, plan review rounds 1–2)
 
-`proxyTargets` (SourceMetadataScannerFrameworkLayer00:175) selects from
-raw `methods(file)` and attributes at `file.typeName()` level. Add a
-position gate to the selection loop: a method whose start offset lies
-inside ANY anonymous range — `new X(){...}` bodies and, after P2.2c,
-enum-constant bodies — is NOT a proxy target. Honest abstention per
-FV6/FV11: the binary owner of such a method is an anonymous class
-(`Outer$1`/`E$1`) unnameable in the text seam; the current attribution
-fabricates a top-level owner (P26) and, on a name/signature collision
-with an outer method, crashes the adapter outright (P25, FV7). Both
-manifestations close with this one edit; Spring-side effects are the
-same abstention direction (`@Transactional`-style proxy methods
-declared inside anonymous classes no longer attribute to the class).
+Two selection sites are position-blind with position-blind fact ids:
+
+1. `proxyTargets` (SourceMetadataScannerFrameworkLayer00:175) selects
+   from raw `methods(file)` and attributes at `file.typeName()` level.
+2. `routesForFile` (FrameworkRouteScanning:116–121) selects methods by
+   TypeInfo containment only (anonymous-class and constant-body
+   methods pass) and renders the callee through the position-blind
+   `factOwner`.
+
+Both get the SAME position gate, reusing the existing helper with its
+INCLUSIVE bounds — do NOT hand-roll new containment arithmetic:
+
+```java
+SourceMetadataScannerTextLayer15.anonymousTypeContaining(
+    file, SourceMetadataScanner.declarationStart(file, method.start())) != null
+```
+
+The bounds are load-bearing (plan review round 2, finding 2): the
+METHOD regex's leading token is `[;{}\n]`, so a method that is the
+FIRST declaration inside an anonymous body — the common
+`new Runnable(){ public void run(){} }` shape — matches at an offset
+equal to the range's opening `{`; `anonymousTypeContaining` uses
+inclusive bounds (`range.start() <= index && range.end() >= index`,
+TextLayer15:120–131) and therefore catches it. A strictly-inside
+predicate would let the boundary case through and K62b would still
+crash. (Offset consistency between the coordinates is verified:
+stripComments, maskStringLiterals, and maskAnnotationArguments are all
+offset-preserving — round 2, verified sound.)
+
+Honest abstention per FV6/FV11: the binary owner of such a method is an
+anonymous class (`Outer$1`/`E$1`) unnameable in the text seam; the
+current attribution fabricates a top-level owner (P26, PR5) and, on a
+signature/path collision with an outer method, crashes the adapter
+outright (P25, P10b, PR1, PR2). All five manifestations close with
+these two edits, which ride the SAME range list extended by P2.2c
+(constant bodies). Spring-side effects are the same abstention
+direction (`@Transactional`-style proxy methods and `@GetMapping`-style
+routes declared inside anonymous classes no longer attribute to the
+class).
 
 ### 2d. Javadoc re-probe trigger (item 5)
 
@@ -704,9 +743,12 @@ crash):
 | K57 | non-static member `@ApplicationScoped` subclass of abstract `@Observes` bean base | no fact (witness shape/nesting) |
 | K58 | enum + `@ApplicationScoped` + abstract `name()` + constant-body `@Override name()` | analyze() COMPLETES (no duplicate-ID crash); exactly ONE `quarkus-proxy-` fact remains (the enum's own abstract method); no constant-body entrypoint fact [P10b, FV7/FV11] |
 | K59 | unscoped enum + constant-body STATIC `@Scheduled` | no fact [P11/FV8] |
-| K60 | enum + `@ApplicationScoped` + constant-body instance `@Scheduled` + constant-body override + enum-own instance `@Scheduled` | no crash; enum-own emits exactly one; body method declines [P10] |
+| K60 | enum + `@ApplicationScoped` + constant-body instance `@Scheduled` + constant-body override + enum-own instance `@Scheduled` | analyze() COMPLETES; exactly ONE `quarkus-proxy-` fact remains (the enum-own method's proxy fact — its SCHEDULED side stays declined by the v1 kind gate per K2; review round 2, finding 3); no entrypoint fact for the enum-own or body methods [P10] |
 | K61 | two constant bodies, no trailing `;`, both overriding the abstract method | no crash; no constant-body fact |
 | K62b | `@ApplicationScoped` class with `public void run()` + anonymous `new Runnable(){ public void run(){} }` pair | analyze() COMPLETES; exactly ONE `quarkus-proxy-` fact (the outer method); the PRE-EXISTING anonymous manifestation closed by P2.2e [P25, FV11] |
+| K74 | Spring `@RestController` (canonical single-type imports) with outer `@GetMapping m()` + anonymous-class `@GetMapping m()` pair | analyze() COMPLETES; exactly ONE route fact for `demo.Ctrl#m` (the anonymous method abstained) [PR1, FV11] |
+| K75 | Quarkus `@Path("e")` enum, two constant bodies each `@GET public String m()` | analyze() COMPLETES; ZERO route facts (both constant-body methods abstained) [PR2, FV11] |
+| K76 | Spring `@RestController`, lone anonymous `@GetMapping anonOnly()` method | ZERO route facts (the fabricated top-level-owner route closes) [PR5, FV11] |
 
 PIN cells (green before and after — guard exemptions and boundaries):
 
@@ -748,12 +790,12 @@ fix). No other existing cell is edited.
 
 ## P2.4 TDD protocol
 
-1. **RED_159R2**: all Part-2 cells (K44–K73 above, K10 rewritten);
+1. **RED_159R2**: all Part-2 cells (K44–K76 above, K10 rewritten);
    delete the scratch probe class; focused run — the RED set is exactly
-   {K44, K45, K46, K46b, K47, K48, K49, K50, K10r, K56, K57, K59} red +
-   {K58, K60, K61, K62b} ERROR (the FV7/FV11 duplicate-ID crashes); all
-   pins green. Full-suite
-   gate note: `make adapter-test` CANNOT be green at RED (the four
+   {K44, K45, K46, K46b, K47, K48, K49, K50, K10r, K56, K57, K59, K76}
+   red + {K58, K60, K61, K62b, K74, K75} ERROR (the FV7/FV11
+   duplicate-ID crashes); all pins green. Full-suite
+   gate note: `make adapter-test` CANNOT be green at RED (the six
    crash cells error on unchanged production code). The RED commit
    carries them anyway (zero-edit discipline: no `@Disabled`); the
    plan owner verifies and records the focused partition, and the FULL
@@ -777,18 +819,21 @@ fix). No other existing cell is edited.
      candidate predicate's shape arm — kind+abstract-only shape) ⇒ red
      K10r, K56, K57; green everything else.
    - mv4 (enum-constant-body arm dropped from `extractAnonymousTypes`) ⇒
-     ERROR K58, K60, K61, K62b (the proxy-crash returns; K62b errored
-     pre-fix too — its RED baseline is the same crash); red K59; green
-     all pins (K62–K67 stay green — their declines predate the seam; the
-     partition documents it).
+     ERROR K58, K60, K61, K62b, K75 (the proxy/route crashes whose
+     ranges come from the enum arm); red K59; green K74 (the anonymous
+     `new X(){}` ranges predate the seam, so the route gate holds it);
+     green all pins (the partition documents it).
    - mv5 (`;`-sentinel break dropped in the constant-list scan) ⇒ red
      K71 and possibly the K66/K67/K73 emission arms (over-extended scan
      swallows nested members); partition recorded by run.
    - mv8 (P2.2e position gate dropped from `proxyTargets`, seam kept) ⇒
-     ERROR K58, K60, K61, K62b (the duplicate-ID crash is
-     proxy-family-side); green everything else — proves the crash cells
-     depend on the proxy edit, not only the seam (review round 1
-     BLOCKER receipt).
+     ERROR K58, K60, K61, K62b (the duplicate-ID crashes are
+     proxy-family-side); green everything else — proves the proxy
+     crash cells depend on the proxy edit, not only the seam (review
+     round 1 BLOCKER receipt).
+   - mv9 (P2.2e position gate dropped from `routesForFile`, seam kept)
+     ⇒ ERROR K74, K75; red K76; green everything else — the route-side
+     mirror of mv8 (review round 2 BLOCKER receipt).
    - K66 has NO mutation receipt: the paren rule is defensive and no
      legal-Java input observably distinguishes it (review round 1,
      finding 3, disposition (b)) — documented here rather than
@@ -823,14 +868,34 @@ review` → disposition → monitor pipeline. Not merging.
 4. Restoring inherited `@RabbitListener`/`@KafkaListener` (FV9):
    `@Inherited`-meta-annotated in Spring, so a real root may exist;
    needs per-annotation primary-source receipts + #84/#94 machinery.
-5. The proxy/identity family's own bean gate (`BoundedFrameworkModel`
-   `...-proxy-...` facts) is annotation-driven, NOT kind-gated: an enum
-   or abstract class with `@ApplicationScoped` still gets single
-   proxy/identity facts for its own declared methods (no crash after
-   FV6 + P2.2e — the duplicate-ID manifestations are closed). OUT OF
-   the entrypoint-gate scope of #159; recorded for a separate
-   follow-up.
-6. Item 5 is documentation only (P2.2d); no monitoring automation — the
+5. The proxy/identity and route families' duplicate-ID manifestations
+   are CLOSED by P2.2e (FV11); what remains is their bean/registration
+   GATES being annotation-driven, NOT kind-gated: an enum or abstract
+   class with `@ApplicationScoped` still gets single proxy facts for
+   its own declared methods. OUT OF the entrypoint-gate scope of #159;
+   recorded for a separate follow-up.
+6. **Producer channel (round 2, finding 4 — LATENT, recorded not
+   fixed):** `producerCandidate` (FrameworkBeanScanning:206–222) builds
+   `candidateId = factOwner#name(params)` with position-blind
+   `factOwner`; an anonymous-class `@Produces` method attributes to the
+   top-level class when an injection consumer materializes the fact
+   (probes PR6/PR7: no crash and no standalone fact without a
+   consumer — `injectionFactId` carries the injection point's
+   `sourceOffset`, so no duplicate-ID manifestation was found). A
+   fabricated-owner provider attribution is possible the same way P26
+   fabricated a proxy owner; closing it is the same one-line gate if a
+   follow-up wants it, deliberately not widened into this change
+   (bound: no crash, no fact without a consumer; the #159 scope is
+   entrypoint gates). Same one-line note for generated-family owner
+   attribution (`generatedFactId` has method.start() — no crash;
+   `factOwner` at BoundedFrameworkModelGeneratedFacts:51 could
+   fabricate an owner for an anonymous method in generated code,
+   theoretical — generated tools don't emit anonymous classes) and the
+   constant-body `main`-arm edge (exotic; the main scan's classic
+   shape gate is unaffected by constant-body ranges only because main
+   methods inside constant bodies attribute to "unknown" and decline
+   like every other mechanism).
+7. Item 5 is documentation only (P2.2d); no monitoring automation — the
    re-probe stays a human check on Quarkus major bumps, recorded in
    RESOLUTION-159.
 
@@ -872,19 +937,73 @@ found; K10r/K56/K57 derivations; the RED-gate handling; the
 constant-list algorithm on the comment-stripped source for all
 probed boundary shapes.
 
+## P2.9 Plan review round 2 (adversarial, READ-ONLY subagent) — disposition
+
+Verdict PLAN-NEEDS-WORK; five findings, all dispositioned:
+
+1. **BLOCKER — the route family has the same position-blind
+   duplicate-ID crash class, and the round-1 text claimed "closed."**
+   ALL receipts reproduced FIRST-HAND by this owner before folding
+   (wildcard-import masking found and corrected on the way: the first
+   probe attempt used `import org.springframework.web.bind.annotation.*`
+   — non-canonical under the family seam — and fabricated nothing;
+   canonical single-type imports reproduce the reviewer's outputs
+   exactly): PR1/PR1b Spring anonymous route pair CRASH
+   (`spring-boot-route-demo-ctrl-m-get`, same id for distinct and
+   absent paths), PR2 Quarkus enum constant-body route pair CRASH
+   (`quarkus-route-demo-eres-m-get-e`), PR5 lone anonymous route
+   FABRICATES `callee=demo.C#anonOnly`. Disposition: IN-SCOPE fix —
+   P2.2e generalized to BOTH selection sites (proxyTargets +
+   routesForFile), K74/K75/K76 added, mv9 added, FV11 rewritten, all
+   residuals reworded (the "closed" claims were false for routes and
+   are true only after this fold).
+2. **MINOR — P2.2e containment boundary unpinned.** The METHOD regex
+   leading token is `[;{}\n]`, so the first method inside an anonymous
+   body starts exactly AT the range's opening brace; the gate is
+   specified as `anonymousTypeContaining(...) != null` (inclusive,
+   reused helper — no new arithmetic), with the boundary recorded in
+   the cell javadoc.
+3. **MINOR — K60's "enum-own emits exactly one" was the WRONG family.**
+   The v1 kind gate declines the enum-own scheduled side (K2); the
+   surviving fact is the PROXY family's. K60 reworded accordingly.
+4. **MINOR — producer channel position-blindness recorded as a
+   residual (P2.6 item 6):** latent fabricated-owner attribution, no
+   crash, no fact without an injection consumer (`injectionFactId`
+   carries sourceOffset — probed by the reviewer, PR6/PR7).
+5. **NIT — generated-family and constant-body main edges recorded**
+   (P2.6 item 6): `generatedFactId` has method.start() — no crash; the
+   constant-body main edge attributes to "unknown" and declines like
+   every other mechanism.
+
+Also verified sound by round 2 (recorded): offset consistency of all
+masked sources (stripComments/maskStringLiterals/maskAnnotationArguments
+all offset-preserving); the round-1 corrections; the P2.2c algorithm
+against the actual TypeInfo extraction (TYPE_DECLARATION regex, kind
+"enum", matchingDelimiter close-index semantics, matchingOpening
+well-defined); the veto design's block-selection (declaring-type block
+vs file-primary block, no wrong-block hazard); K47's expectation as
+written (UNRESOLVED is a certainty on a scanned method, not a separate
+emission); no test-tree collisions beyond the sanctioned K10 rewrite.
+
+## P2.10 Plan review round 3
+
+To run after this fold; the loop continues until a fresh reviewer
+returns no new addressable findings.
+
 ## P2.7 Confidence
 
-0.88 — every decline restored or kept is backed by a first-hand artifact
+0.87 — every decline restored or kept is backed by a first-hand artifact
 receipt (FV1–FV5, FV11 javap/raw-source/probe; FV6 JLS + the in-file
-anonymous-seam precedent), the crash (FV7) reproduces minimally with
-both manifestations (constant-body P10b, anonymous P25) and the two-part
-fix (seam + proxy abstention) is grounded in verified source structure,
-and the full before/after behavior map (P2.1, 26 probe cells) was run
-first-hand. One adversarial round found and closed one blocker (the
-proxy-family reach) and four minor matrix gaps (K62b, K66, K72, K73).
-Residual risk: fixture mechanics for the enum-boundary cells (K66/K67 —
-the constant-with-args spelling in the text seam), the proxy-abstention
-blast radius in the existing proxy tests (guarded at GREEN), and the
-RED-run semantics of the four crash cells (the focused partition is
+anonymous-seam precedent), all SIX crash manifestations (P10b, P25,
+PR1, PR1b, PR2 constant-body/anonymous, proxy/route families)
+reproduce first-hand and the two-site position gate is grounded in
+verified source structure, and the full before/after behavior map
+(P2.1, 30+ probe cells) was run first-hand. Two adversarial rounds
+found and closed two blockers (the proxy-family and route-family reach
+— both position-blind fact-id families) and six minor matrix gaps
+(K62b, K66, K72, K73, K74–K76, K60's family). Residual risk: fixture
+mechanics for the enum-boundary cells (K66/K67), the position-gate
+blast radius in the existing proxy/route tests (guarded at GREEN), and
+the RED-run semantics of the six crash cells (the focused partition is
 predictable; the full-suite gate cannot be green at RED — P2.4 step 1
 records it).
