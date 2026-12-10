@@ -1263,6 +1263,69 @@ result) → loop with NEW subagents until no actionable findings →
 commit (REVIEW_159R2 unresolved-comments round) → push → inline
 replies on the CodeRabbit threads + resolve the CR-3 thread.
 
+## P2.14.1 Plan review round 1 (adversarial, READ-ONLY subagent) — disposition
+
+Verdict PLAN-NEEDS-WORK; two MAJORs, three MINORs, two NITs — all
+folded. The reviewer independently reproduced T1/T2/T3 and confirmed
+every code claim of clause (1).
+
+1. **MAJOR — the scratch probe was committed at fa12ba9d** (AGENTS
+   document hygiene violation; the reviewer's `git log -1 -- file`
+   receipt). Fold: the plan commit was AMENDED (unpushed) to drop the
+   file, and the RED step below now carries the explicit
+   probe-deletion line the earlier rounds had.
+2. **MAJOR — mv10's recorded partition becomes false when K85/K86
+   land.** The round extends the receipt rather than leaving it stale
+   (the r1/r4-extended-over-K16 precedent). RECORDED BY RUN (the
+   formal re-run landed with the cells): mv10 re-run ⇒ red EXACTLY
+   {K78, K79, K80, K85, K86, K88} — the reviewer's own mutated-class
+   run had shown K85/K86 redden under the shadow-guard drop, and the
+   K88 evidence-channel mirror (folded from finding 5, added after
+   the reviewer's run) reddens the same way: its observer half rides
+   the guard-kept auto-add-scope evidence set. The partition doubles
+   as the K85/K86/K88 non-vacuity proof; K87 correctly stays green
+   (witness/collision territory, not shadow).
+3. **MINOR — K87 spelled to the file's helpers:** callee-scoped
+   assertion via `entrypoints(...)` (which filters
+   `relationshipType == framework_entrypoint`): exactly 1 for
+   `demo.CvbChild#onBaseEvent`, exactly 0 for `demo.Cvb#onBaseEvent`;
+   the fixture's 2 `proxy_dispatch` side facts (base AND child
+   observers — the annotation-driven proxy family, P2.6 item 5
+   residual) are recorded in the cell javadoc, so no bare
+   `frameworkFacts().size()` assertion (a bare count would see 3).
+4. **MINOR — K87 non-vacuity recorded:** the base-decline half
+   reddens under the `declaresCollidingMethod` guard drop (the
+   #214 K37a/K37b receipt family — that mutation has cells there;
+   no separate receipt here), and the override-emit half guards the
+   plausible over-fix of veto poisoning the UN-vetoed child's own
+   override.
+5. **MINOR — the evidence-channel shadow shape (a fourth
+   `isArcBeanClassShape`/`isArcVetoed` call site: the
+   K47-auto-add-scope shape with the shadow lookalike instead of the
+   real veto) — PINNED rather than ruled out:** **K88** (PIN) the
+   member-shadow lookalike veto + `@ConsumeEvent` + `@Observes` on
+   the same unscoped class ⇒ BOTH facts EMIT (the shadow guard keeps
+   the class in the auto-add-scope evidence set exactly as the real
+   veto keeps it out — K47's mirror under the shadow).
+6. **NIT — K85/K86 pin only the ENCLOSING-member shadow spelling**
+   (the self- and inherited-member variants live on the consumer arm,
+   K79/K80; the guard is shared) — recorded in the cell javadocs.
+7. **NIT — the PR thread states are GraphQL receipts** the reviewer
+   could not independently check from the tree; recorded as such.
+
+## P2.14.2 Implementation steps (cells only; no production change)
+
+1. **RED-assertion step** (this round's cells are pins, so there is
+   no failing-RED partition — the cells are verified GREEN at HEAD
+   before commit, after **deleting the scratch probe class** — the
+   fa12ba9d lesson): add K85, K86, K87, K88 to
+   `FrameworkEntrypointFactsTest`.
+2. **EVIDENCE**: mv10 re-run receipt over the extended set (red
+   exactly {K78, K79, K80, K85, K86, K88} — recorded by run; see
+   P2.14.1 item 2); gates
+   (`make adapter-test`, `make java-lint`, `make adapter-coverage`);
+   the receipts land in RESOLUTION-159 Part 2.
+
 ## P2.13 CodeRabbit PR review round 1 (on #226) — disposition
 
 3 actionable findings + 1 nitpick, all adjudicated with first-hand

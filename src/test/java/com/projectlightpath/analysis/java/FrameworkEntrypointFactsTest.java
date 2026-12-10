@@ -9449,6 +9449,177 @@ final class FrameworkEntrypointFactsTest {
         "no entrypoint facts exist in this fixture");
   }
 
+  // ------------------------------------------------------------------
+  // K85–K88 (P2.14, unresolved-comment triage): pins closing the
+  // sub-clause boundaries the CodeRabbit threads name. No production
+  // change — every cell is probe-verified GREEN at the round's HEAD
+  // (reviewer-reproduced: T1/T2/T3 plus the evidence-channel mirror).
+  // ------------------------------------------------------------------
+
+  /**
+   * K85 (P2.14, PIN — CR-2's observer sub-clause): the member-shadow
+   * lookalike veto on the OBSERVER arm — a nested
+   * `@ApplicationScoped` class whose `@Vetoed` spelling is shadowed
+   * by an enclosing member `@interface Vetoed`. The shadow guard in
+   * the shared {@code ArcVetoScanning.isArcVetoed} keeps the class a
+   * bean candidate, so the observer emits exactly as it did
+   * pre-#159-Part-2. PINs the ENCLOSING-member spelling only — the
+   * self- and inherited-member variants are pinned on the consumer
+   * arm (K79/K80) and the guard is shared and arm-independent.
+   * Reddens under the mv10 shadow-guard drop (see the extended mv10
+   * receipt in RESOLUTION-159 Part 2).
+   */
+  @Test
+  void k85ShadowLookalikeObserverEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k85/src/main/java");
+    write(root, "demo/Y.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        public class Y {
+          public @interface Vetoed { }
+          @Vetoed
+          @ApplicationScoped
+          public static class Observer {
+            void onObs(@Observes String e) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Y$Observer#onObs").size(),
+        "the shadowed simple spelling is a lookalike, not a veto — "
+            + "the observer arm keeps emitting; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K86 (P2.14, PIN — CR-2's instance-scheduler sub-clause): the same
+   * member-shadow lookalike on the instance-`@Scheduled` bean arm —
+   * the shadowed `@Vetoed` on a nested `@ApplicationScoped` worker
+   * does not veto, so the scheduled task emits. ENCLOSING-member
+   * spelling pinned; the guard is shared (see K85's javadoc);
+   * reddens under the extended mv10 receipt.
+   */
+  @Test
+  void k86ShadowLookalikeScheduledEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k86/src/main/java");
+    write(root, "demo/Y.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.scheduler.Scheduled;
+        public class Y {
+          public @interface Vetoed { }
+          @Vetoed
+          @ApplicationScoped
+          public static class Worker {
+            @Scheduled(every = "5s")
+            public void tick() { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, entrypoints(facts, "demo.Y$Worker#tick").size(),
+        "the shadowed simple spelling is a lookalike, not a veto — "
+            + "the instance-scheduler bean arm keeps emitting; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K87 (P2.14, PIN — CR-3's override interaction, both directions):
+   * a concrete vetoed `@ApplicationScoped` base with an `@Observes`
+   * method, extended by an `@ApplicationScoped` child that DECLARES
+   * a colliding override. The child's own override EMITS (the direct
+   * arm — the child is a bean, and the parent's veto cannot poison
+   * the un-vetoed child's own registration); the BASE's observer
+   * DECLINES (the colliding override excludes the promotion witness
+   * by the #172 signature-key rule — K37a/K37b territory — and the
+   * base's own direct arm is veto-gated). The fixture also yields
+   * TWO proxy_dispatch side facts (the base's and the child's
+   * observers through the annotation-driven proxy family — the
+   * recorded P2.6 item-5 residual), so the assertions are
+   * callee-scoped through the entrypoints() filter; a bare
+   * frameworkFacts() count would see three facts.
+   */
+  @Test
+  void k87VetoedBaseCollidingOverridePartition() throws IOException {
+    Path root = quarkusRoot("quarkus-k87/src/main/java");
+    write(root, "demo/Cvb.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Vetoed;
+        import jakarta.enterprise.event.Observes;
+        @Vetoed
+        @ApplicationScoped
+        public class Cvb {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/CvbChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class CvbChild extends Cvb {
+          @Override
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.CvbChild#onBaseEvent").size(),
+        "the un-vetoed child's own override registers through the "
+            + "direct arm; facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.Cvb#onBaseEvent").size(),
+        "the colliding override excludes the promotion witness "
+            + "(the #172 signature-key rule) and the vetoed base's "
+            + "direct arm is veto-gated; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K88 (P2.14, PIN — the evidence-channel mirror of K47): the
+   * member-shadow lookalike veto on an UNSCOPED class carrying BOTH
+   * `@ConsumeEvent` and `@Observes` — the shadow guard keeps the
+   * class in `consumeEventAutoAddScopeTypes` exactly as the REAL
+   * veto (K47) keeps it out, so BOTH facts emit: the consumer
+   * through the shape gate and the observer through the auto-add
+   * scope evidence channel.
+   */
+  @Test
+  void k88ShadowLookalikeEvidenceChannelEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k88/src/main/java");
+    write(root, "demo/Y.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        import io.quarkus.vertx.ConsumeEvent;
+        import jakarta.enterprise.event.Observes;
+        public class Y {
+          public @interface Vetoed { }
+          @Vetoed
+          public static class Both {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+            void onObs(@Observes String e) { }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.Y$Both#onEvent").size(),
+        "the shadowed lookalike does not veto — the consumer emits "
+            + "through the shape gate; facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Y$Both#onObs").size(),
+        "the shadow guard keeps the class in the auto-add-scope "
+            + "evidence set — the observer emits (K47's mirror); "
+            + "facts: " + facts.frameworkFacts());
+  }
+
   /**
    * K31 (#172): same-package base WINS over an on-demand-imported
    * namesake in another package (JLS: on-demand is the weakest form —

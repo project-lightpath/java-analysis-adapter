@@ -202,6 +202,34 @@ receipt. Gates after the fold: `make adapter-test` PASS (FactsTest
 (GodClass cleared by the ArcVetoScanning split), `make
 adapter-coverage` PASS. Full record: PLAN-159 P2.13.
 
+### Unresolved-comment triage round (P2.14, on #226's threads)
+
+Triage: the CR-1 and CR-2 threads resolved (CodeRabbit's own
+analysis confirmed CR-2 — "✅ Confirmed as addressed"); the CR-3
+thread's requested fix was already implemented and replied
+(c6231033/68afc6a4), and the sub-clause re-triage of BOTH full
+comment bodies found no remaining production defect — but four
+UNPINNED boundary behaviors the comments name, all added as cells
+(probe-verified GREEN at HEAD, reviewer-reproduced): **K85/K86**
+(CR-2's observer and instance-scheduler arms of the member-shadow
+lookalike veto — previously only the consumer arm was pinned),
+**K87** (CR-3's override interaction, both directions: the un-vetoed
+child's own override EMITS through the direct arm; the vetoed base
+DECLINES via the #172 signature-key witness exclusion — the
+fixture's two proxy_dispatch side facts recorded in the javadoc),
+**K88** (the evidence-channel mirror of K47: the shadow lookalike
+keeps the class in the auto-add-scope evidence set, so BOTH the
+consumer and the observer emit). Plan-review round 1 (P2.14.1)
+caught and folded two MAJORs: a scratch probe accidentally committed
+with the plan (removed by amending the unpushed plan commit — the
+AGENTS hygiene lesson recorded) and the stale-mv10 hazard
+(r1/r4-extended-over-K16 precedent). Mutation receipt: **mv10
+RE-RUN** (shadow guards dropped, veto kept) ⇒ red exactly {K78,
+K79, K80, K85, K86, K88} — the partition doubles as the three new
+shadow pins' non-vacuity proof; K87 correctly unaffected. Gates:
+`make adapter-test` PASS (FactsTest 308/308), `make java-lint` PASS,
+`make adapter-coverage` PASS. Full record: PLAN-159 P2.14.
+
 ## Part 2 — residuals deliberately left (all recorded in PLAN-159 P2.6)
 
 Package-level veto (package-info), wildcard-import veto, the `E$N`
