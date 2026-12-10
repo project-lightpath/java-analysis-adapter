@@ -170,6 +170,22 @@ public final class JavaAnalysisAdapter {
         ? new SourceMetadataScanner(context) : null;
     List<SemanticCallFacts.Diagnostic> diagnostics =
         AdapterScanDiagnostics.scanDiagnostics(context, sharedScanner);
+    // CodeRabbit CR-1 (PR #241): materialize the shared content
+    // snapshot BEFORE any intervening IO — the walk above fixed the
+    // root-state inventory, and this read fixes its CONTENT, so the
+    // dependency/descriptor work in normalize and the enrichment passes
+    // below can no longer observe a disk that drifted from the
+    // snapshot (a root vanishing DURING that work used to abort the
+    // run at the first per-file read). Behavior-identical on unmutated
+    // disks: every constructing shape's consumers read the same cache
+    // either way — the read only moves earlier. The residual
+    // walk-to-read window (inside scanDiagnostics) is the documented
+    // PLAN-237 §4.4 accepted shape: a loud, fail-closed
+    // IllegalStateException — full containment would be a NEW
+    // scan-global diagnostic outside #237's no-new-codes scope.
+    if (sharedScanner != null) {
+      sharedScanner.files();
+    }
     List<SemanticCallFacts.Fact> providerFacts = new ArrayList<>(
         ProviderFactNormalizer.normalize(
             context, graph, dependencies, diagnostics, sharedScanner));

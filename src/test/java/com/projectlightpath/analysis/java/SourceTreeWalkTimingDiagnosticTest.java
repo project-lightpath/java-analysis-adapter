@@ -24,13 +24,17 @@ import org.junit.jupiter.api.io.TempDir;
  * root-state consumers from THAT SAME instance: the walk's logical
  * time is under the test's control, no injection hooks, no threads.
  *
- * <p>Lane placement: every cell except TC8 is scene-free (package-
- * private seams and the two-arg {@code analyze(context, graph)} /
- * direct seam calls) and runs UNTAGGED in the default surefire
- * execution so the walk-derived derivation lines land inside the
- * coverage floor's denominator. TC8 needs the one-arg SOURCE_ARCHIVE
- * routing (a real extraction + base graph) and carries {@code @Tag(
- * "sootup")} per the AGENTS lane convention.
+ * <p>Lane placement (the boundary is the LANE BUDGET, not coverage —
+ * the sootup lane is instrumented too, per the AGENTS #206 ruling):
+ * every cell except TC8 is scene-free (package-private seams and the
+ * two-arg {@code analyze(context, graph)} / direct seam calls) and has
+ * no reason to pay the sootup execution's fixed 6 GB heap /
+ * parallelism-2 budget, so it runs UNTAGGED in the fast default
+ * execution. TC8 needs the one-arg SOURCE_ARCHIVE routing (a real
+ * extraction + SootUp base graph — a scene by the AGENTS convention)
+ * and carries {@code @Tag("sootup")}, paying that lane's budget; its
+ * execution data still joins the coverage measurement like every
+ * instrumented execution.
  *
  * <p>RED receipt (PLAN-237 §4.3 table): TC1, TC2 main arm, TC3, and
  * TC5's interplay arm FAIL for the right reason against the
