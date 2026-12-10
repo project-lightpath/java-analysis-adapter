@@ -112,9 +112,11 @@ green in isolation do not prove their composition.
 
 - `make adapter-coverage` (#75) is the coverage lane: it runs the same suite
   as adapter-test under the pinned JDK with the JaCoCo agent attached (the
-  agent reaches only the default and large-archive surefire executions;
-  the sootup scene execution deliberately omits it — scene code is outside
-  the measured denominator) and enforces the business-logic line floor
+  agent reaches the default, large-archive AND sootup surefire executions
+  — #206 ruling 4, 2026-12-09: once every scene-building cell is tagged
+  into the sootup lane, that lane is the only measurer of the SootUp
+  scene pipeline, so measured == tested; the java25 execution stays
+  uninstrumented per #164) and enforces the business-logic line floor
   natively via JaCoCo's `check` goal (`check@coverage-floor` execution in
   pom.xml, #190 native-gates): BUNDLE LINE COVEREDRATIO >= 0.85, excluding
   `ManualAnalysisMain` (manual-analysis CLI entry point; #75 rationale;
@@ -167,7 +169,16 @@ green in isolation do not prove their composition.
   `sootup` and run in their own surefire execution with a fixed 6 GB heap and
   parallelism 2 (one scene needs ~3 GB of ASM-materialized classpath;
   measured: 1–3 GB heaps OOM the lane), so a green run always reports the
-  full execution count across the three report directories. On a
+  full execution count across the three report directories. Lane
+  convention (#206, owner rulings 2026-12-09): a test cell that builds a
+  SootUp scene — one-arg `analyze(context)`, `analyzeSourceArchive`,
+  `SootUpBaseGraphProvider` direct, `SootUpInputLocationFactory.createView`
+  (any direct JavaView construction), or a CLI path to them — carries
+  `@Tag("sootup")`. Method-level tagging is always acceptable; class-level
+  is the terse form for classes whose every cell builds a scene; mixed
+  classes tag their scene cells so the non-scene siblings keep writing
+  coverage data (class-tagging a mixed class silently removes measured
+  lines — the floor gate is the only adequacy gate). On a
   memory-constrained host,
   `JAVA_TOOL_OPTIONS=-Djunit.jupiter.execution.parallel.enabled=false make
   adapter-test` runs the same suite serially.
