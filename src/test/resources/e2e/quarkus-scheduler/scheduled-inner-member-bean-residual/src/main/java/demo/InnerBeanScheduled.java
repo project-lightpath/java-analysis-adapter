@@ -4,10 +4,13 @@ import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**
- * K10 (tracked residual, #159 sibling): non-static member class +
- * bean-defining annotation + instance @Scheduled STILL EMITS — the kind
- * gate deliberately omits static-member evidence. Pinned as-is so a fix
- * is a deliberate, visible change.
+ * FIXED by #159 Part 2 (item 1R; PLAN-159 P2.2b): a non-static member
+ * class is never an Arc bean candidate (findBeans skips NestingType.INNER
+ * non-static classes before bean-defining-annotation discovery,
+ * arc-processor 3.40.1 javap), so the pre-fix bean-arm emission was a
+ * fabrication. The scenario previously pinned the K10 "STILL EMITS"
+ * over-approximation so a fix would be a deliberate, visible change; the
+ * unified bean-candidate predicate closes it.
  */
 public class InnerBeanScheduled {
   @ApplicationScoped

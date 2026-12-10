@@ -158,7 +158,109 @@ static List<AnonymousType> extractAnonymousTypes(String source) {
       int closing = matchingDelimiter(source, opening, '{', '}');
       ranges.add(new AnonymousType(opening, closing));
     }
+    appendEnumConstantBodyRanges(source, ranges);
     return List.copyOf(ranges);
+  }
+
+  /**
+   * #159 item 3 (FV6): an enum constant body is javac's anonymous
+   * nested class (E$1, JLS 8.9.1) — its members belong to that class,
+   * not the enum. The text seam cannot name E$1, so the honest
+   * bounded model records the body ranges alongside the other
+   * anonymous ranges and every consumer inherits the existing
+   * "unknown"-owner abstention (computeTypeContaining's anonymous
+   * short-circuit; the position gates of #159 Part 2 P2.2e ride the
+   * same list). The scan walks the CONSTANT-LIST region only, from
+   * the enum body's opening brace to the first depth-0 `;` (the JLS
+   * constants-first sentinel): a `{` at depth 0 and paren depth 0
+   * opens a constant body (annotation-argument braces sit at paren>0
+   * and are skipped — defensive; the jump below balances arg braces
+   * either way), the body's interior is JUMPED (its nested
+   * anonymous/local types inherit the abstention through the recorded
+   * range), and member declarations after the `;` (nested types,
+   * methods) are never touched (K71). Comment braces cannot
+   * mis-balance the scan — comments are stripped offset-preserving
+   * before every extract (structuralSource = stripComments(raw));
+   * string literals are masked. Malformed input fails safe: an
+   * over-detected range only adds "unknown" attribution (decline), an
+   * under-detected one preserves emission.
+   */
+  private static void appendEnumConstantBodyRanges(String source, List<AnonymousType> ranges) {
+    for (TypeInfo type : SourceMetadataScannerTextLayer08.extractTypeDeclarations(source)) {
+      if (!"enum".equals(type.kind())) {
+        continue;
+      }
+      int bodyOpening = matchingOpening(source, type.end());
+      if (bodyOpening >= 0) {
+        scanEnumConstantList(source, bodyOpening, type.end(), ranges);
+      }
+    }
+  }
+
+  /**
+   * Walks one enum's CONSTANT-LIST region [bodyOpening+1, bodyEnd): a
+   * `{` at depth 0 outside parens opens a constant body (recorded via
+   * matchingDelimiter, interior JUMPED — its nested anonymous/local
+   * types inherit the abstention through the recorded range); a
+   * depth-0 `;` is the JLS constants-first sentinel ending the region
+   * (nested types and methods after it are never touched, K71).
+   * Annotation-argument and constant-argument braces sit inside
+   * parens and are skipped (defensive — the jump balances them either
+   * way).
+   */
+  private static void scanEnumConstantList(
+      String source, int bodyOpening, int bodyEnd, List<AnonymousType> ranges) {
+    int depth = 0;
+    int paren = 0;
+    int index = bodyOpening + 1;
+    while (index < bodyEnd) {
+      char character = source.charAt(index++);
+      if (character == '(') {
+        paren++;
+      } else if (character == ')') {
+        paren = Math.max(0, paren - 1);
+      } else if (character == '{') {
+        if (paren == 0 && depth == 0) {
+          int closing = matchingDelimiter(source, index - 1, '{', '}');
+          if (closing < 0) {
+            return;
+          }
+          ranges.add(new AnonymousType(index - 1, closing));
+          index = closing + 1;
+        } else {
+          depth++;
+        }
+      } else if (character == '}') {
+        depth--;
+      } else if (character == ';' && paren == 0 && depth == 0) {
+        return;
+      }
+    }
+  }
+
+  /**
+   * The DEPTH-AWARE reverse brace scan (#159 item 3): the opening
+   * brace matching the closing brace at {@code closing} (constant
+   * bodies between them contribute balanced pairs;
+   * {@code TypeInfo.end()} is the enum body's closing brace by
+   * construction — TextLayer08). Malformed input (unbalanced braces)
+   * drives the scan to -1 and the caller records nothing —
+   * decline-safe.
+   */
+  private static int matchingOpening(String source, int closing) {
+    int depth = 0;
+    for (int index = closing; index >= 0; index--) {
+      char character = source.charAt(index);
+      if (character == '}') {
+        depth++;
+      } else if (character == '{') {
+        depth--;
+        if (depth == 0) {
+          return index;
+        }
+      }
+    }
+    return -1;
   }
 
   /** Adds only canonically resolved Spring annotation spellings to evidence. */
