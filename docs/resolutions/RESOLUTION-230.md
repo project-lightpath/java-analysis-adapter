@@ -55,6 +55,10 @@ measure CI wall-time, bump only if needed.
   and the repopulated in-lane reports prove the session merged; the
   digest guard proves the merge could not have orphaned the 17 sessions
   (armed < unarmed is impossible under unchanged class-ids).
+- **E1′ (GREEN_3 re-run, after impl review round 1):** BUILD SUCCESS,
+  593 s wall; identical bundle totals (92.8449%) and exec size
+  (647,254) — the added visibility and digest-prefix guards are inert on
+  the pass path, as designed. Log: `/tmp/adapter-coverage-armed2-230.log`.
 - **E4 no-regression:** `make adapter-test` exit 0 (zero failures);
   `make java-lint` exit 0 — production run under pinned Temurin
   17.0.21.1, "java lint gate: PASS", no findings outside baseline.
