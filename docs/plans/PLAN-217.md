@@ -148,14 +148,16 @@ Deriving from the seam's equivalence classes (site × family arm × sentinel veh
 | 5 | methodSiteSentinelDeclines — `@Autowired @Named(MISSING)` setter-style method: member-level decline | RED | method injectionQualifiers arm |
 | 6 | literalErrorBoundaryDeclines — P3 conservative boundary on the bean site | RED | literal `<error>` fabricates today |
 | 9 | producerMethodSentinelDeclinesFailClosed — `@Bean @Qualifier(MISSING)` producer method: producer requested set declines, evidence re-identified `demo.Config#greeter(0)` (the producerQualifiers arity spelling) | RED | producer method arm (review round 1, finding 1); measured RED |
-| 10 | mixedCleanAndSentinelBlockDeclinesWholeSite — `@Component @Qualifier("c") @Qualifier(MISSING)`: BOTH families absent (the clean sibling does not survive), requested set empty, evidence present | RED | whole-site single-verdict contract pin (review round 1, finding 2); measured RED |
+| 10 | mixedCleanAndSentinelBlockDeclinesWholeSite — `@Component @Qualifier("c") @Named(MISSING)`: BOTH families absent (the clean sibling does not survive), requested set empty, evidence present | RED | today `[Qualifier:c, Named:<error>]` — the sentinel fabricates via the unreadable Named mirror AND the clean sibling survives to be re-guessed; distinct annotation TYPES, not a repeat occurrence (round 2, finding 1: javac's duplicate-annotation error drops BOTH same-type mirrors, so a `@Qualifier("c") @Qualifier(MISSING)` fixture never reaches the gate), the single-verdict contract pin (round 1, finding 2) |
+| 11 | quarkusFieldSentinelDeclinesFailClosed — `@Inject @Named(MISSING)` field under QUARKUS: empty requested set, no `Named:<error>`, and no `Named:` enrichment (unreachable on the declined result), evidence present | RED | the guarded=false/cdi parameterization (round 2, finding 3); today `[Named:<error>]` |
 | 7 | sentinelFlagOffKeepsTheTextualGolden — P1 flag-off: textual `Qualifier:MISSING` survives, NO abstention constructed | GREEN (disclosed) | opt-out golden (#66 convention, RESOLUTION-202 findings-2 precedent) |
 | 8 | plainQualifierSiteIsUnchangedFlagOn — `@Qualifier("c")` parameter: `Qualifier:c`, no abstention | GREEN (disclosed) | no-decline control (boundary guard) |
 
-Expected RED set (measured pre-review): cells 1–6, 9, 10 fail — 8
-failures, all asserting the fabricated/leaking families — and cells
-7–8 green-at-RED (disclosed guards). RED commit holds tests + plan
-only, zero production changes.
+Expected RED set (measured, 2026-12-09): cells 1–6, 9, 10, 11 fail —
+9 failures, all on the fabricated/leaking families or the surviving
+clean sibling — and cells 7–8 green-at-RED (disclosed guards). RED
+commit holds ONLY the new test file (the plan doc is already committed,
+round 2, finding 5); zero production changes.
 
 ### GREEN_217_01 — the §3 gate (production only)
 
@@ -183,7 +185,21 @@ enumeration corrected (§3 — choke point itself verified), F4 MINOR
 no-mirror textual-literal residual disclosed (§3), F5 MINOR
 remaining-mirrors arm covered-by-construction rationale documented
 (§3). Verdict after fold: matrix closed, enumerable residuals
-disclosed. Confidence 0.86 → 0.88. PR opened against #217, CI +
+disclosed. Confidence 0.86 → 0.88. Plan review round 2
+(REVIEW_217_plan_02): F1 MAJOR — round-1 cell 10's repeat-occurrence
+fixture is UNREACHABLE by the gate (javac's duplicate-annotation error
+drops both same-type mirrors; the prior RED was a textual re-guess, not
+a sentinel render) → reworked to distinct annotation types
+(`@Qualifier("c") @Named(MISSING)`), re-measured `[Qualifier:c,
+Named:<error>]`; F2 MINOR — cell 10 rationale corrected; F3 MINOR —
+Quarkus parameterization pinned (cell 11: the guarded=false/cdi arm
+plus the Named-enrichment unreachability); F5 INFO — RED commit content
+tightened (test file only). Round 2 also statically verified cell 2's
+GREEN end-to-end UNRESOLVED trace, cell 3/9 identity spellings, and
+that no existing suite test pins a fabricated golden (ErrorBean/
+CleanErrorBean in JavacValuesMirrorAnswerTest newly acquire
+qualifierAbstention at GREEN but assert only values arms). Confidence
+0.88. PR opened against #217, CI +
 `@coderabbitai full review` monitored, findings dispositioned before
 merge request.
 
