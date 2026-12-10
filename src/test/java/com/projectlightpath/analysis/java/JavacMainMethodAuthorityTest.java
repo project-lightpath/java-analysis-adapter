@@ -543,6 +543,13 @@ class JavacMainMethodAuthorityTest {
     assertFalse(answer.nestedTypeUnverified(),
         "the exact declaration verifies itself — no chain borrowed: "
             + answer);
+    // The exact declaration's SITES come from the exact join alone —
+    // the walk split demo.Outer$Inner (its sites are Outer.java's,
+    // the SPLIT OWNER's files, which must not be listed as the exact
+    // type's declaration sites; implementation review finding 1).
+    assertEquals(1, answer.sites().size(), answer.toString());
+    assertTrue(answer.sites().get(0).displayPath().endsWith("First.java"),
+        "only First.java declares demo.Outer$Inner: " + answer.sites());
   }
 
   /**
@@ -952,23 +959,18 @@ class JavacMainMethodAuthorityTest {
     System.setProperty(FLAG, "true");
     SemanticCallFacts on = new JavaAnalysisAdapter()
         .analyze(context, AnalysisGraph.empty());
-    long classicOn = on.frameworkFacts().stream()
-        .filter(fact -> "jvm-main-entrypoint".equals(fact.relationshipType())
-            || fact.callee().contains("main"))
-        .filter(fact -> fact.certainty() == SemanticCallFacts.Certainty.DEFINITE)
-        .count();
+    // (Implementation review finding 2: "jvm-main-entrypoint" is the
+    // MODEL RULE; relationshipType is "framework_entrypoint" — the
+    // dead disjunct removed, the classic-fact filter now matches the
+    // helper's two-field form.)
+    long classicOn = classicFactCount(on);
     assertEquals(0, classicOn,
         "the killed unit's own group is empty — no textual candidate "
             + "borrow the foreign file's classic shape: " + on.frameworkFacts());
     System.setProperty(FLAG, "false");
     SemanticCallFacts off = new JavaAnalysisAdapter()
         .analyze(context, AnalysisGraph.empty());
-    long classicOff = off.frameworkFacts().stream()
-        .filter(fact -> "jvm-main-entrypoint".equals(fact.relationshipType())
-            || fact.callee().contains("main"))
-        .filter(fact -> fact.certainty() == SemanticCallFacts.Certainty.DEFINITE)
-        .count();
-    assertEquals(0, classicOff,
+    assertEquals(0, classicFactCount(off),
         "the flag-off control: neither textual main is classically "
             + "shaped — " + off.frameworkFacts());
 
@@ -1077,6 +1079,15 @@ class JavacMainMethodAuthorityTest {
         "expected exactly one classic main for " + owner + ": "
             + facts.frameworkFacts());
     return matches.get(0);
+  }
+
+  /** The classic-fact count, matching {@code classicMain}'s two-field form. */
+  private static long classicFactCount(SemanticCallFacts facts) {
+    return facts.frameworkFacts().stream()
+        .filter(item -> "framework_entrypoint".equals(item.relationshipType()))
+        .filter(item -> "jvm-main-entrypoint".equals(item.modelRule()))
+        .filter(item -> item.certainty() == SemanticCallFacts.Certainty.DEFINITE)
+        .count();
   }
 
   private List<String> classicMainCallees(Path sourceRoot, String flag) {

@@ -276,3 +276,39 @@ met, e2e-test 86/86. (The first post-GREEN gate run's two e2e
 failures were the stale target/test-classes quarkus-event-bus
 orphan from the #214 rebase — disposed as build-fixture staleness,
 not a code defect.)
+
+## The §19 owner rounds (implementation review + boundary-probe receipts)
+
+**Implementation review round 1, finding 1 (MAJOR, fixed):** the
+exact-first branch listed the SPLIT OWNER's walked files as
+declaration sites of the exact type — the merge is now scoped to
+`nested == null` (an unsplit query's walked sites are its own); a
+split query's exact sites come from the exact join alone, and cell
+14 pins the single First.java site. Finding 2 (MINOR, fixed): cell
+33's business filter dead disjunct ("jvm-main-entrypoint" is the
+model rule, not the relationshipType) removed — the new
+classicFactCount helper mirrors the two-field form. Finding 3
+(MINOR, accepted-with-disclosure): cell 32's missing in-repo RED run
+(a stash-ordering failure during the retro-red attempt) — the defect
+is real (the old first-dot-only code probe-measured missing the true
+binary key `com.demo.Secondary$Middle$Leaf`), the §19 round-2/3
+reviewers' probes carry the measurement; recorded here as the
+resolution-note deviation per the reviewer's disposition.
+
+**R19-6's pre-committed boundary probes (the reviewer's receipts,
+scratch-measured):** empty component ("demo..Outer$B" → `demo.$…`),
+trailing dot, triple-dot, single-char segment, leading-dot — every
+wrong-boundary candidate is a structural non-key, no exception; the
+rightmost-backward ordering puts the least-exotic candidate first
+for 3+-dot queries.
+
+**Cell 32/33/34 receipts:** all three green at HEAD; cell 33's seam
+arm (the R21-1 canonical fixture) red at the pre-fix tree; cell 34's
+green-at-HEAD is the pre-authorized R20-3 fallback (the corridor
+closed by binding semantics — javac binds the killed file's
+cross-file usage to the SURVIVING @interface, and the killed copy's
+own member is never recorded).
+
+Final four-gate receipts at the review-fold HEAD: adapter-test zero
+failures, java-lint PASS (0 new findings), adapter-coverage floor
+met, e2e-test 86/86.

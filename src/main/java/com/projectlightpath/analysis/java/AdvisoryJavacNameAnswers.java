@@ -51,23 +51,33 @@ final class AdvisoryJavacNameAnswers {
       String nested,
       List<AdvisoryDeclaredRootWalk.WalkedFile> sites) {
     // PLAN-211 §19 F3 (CodeRabbit 7O5T, the owner-present open cell +
-    // R19-3/R19-5/R20-4): the exact TOP_LEVEL resolve of the RAW
-    // query answers FIRST — the coherence principle (one precedence
-    // rule across both authorities; the index-side exceeds the
-    // walk-keyed rule on secondary literal top-levels — the A10
-    // recovery direction, cell 16). A MULTI-entry (duplicate-flagged)
-    // resolve falls through to the enclosing branch — never get(0);
-    // an exact hit whose current-walk join comes up empty (a
-    // stale-deleted file) also falls through (the arm-scope class:
-    // never lose the enclosing branch's answer).
+    // R19-3/R19-5/R20-4 + the implementation review's finding 1): the
+    // exact TOP_LEVEL resolve of the RAW query answers FIRST — the
+    // coherence principle (one precedence rule across both
+    // authorities; the index-side exceeds the walk-keyed rule on
+    // secondary literal top-levels — the A10 recovery direction,
+    // cell 16). A MULTI-entry (duplicate-flagged) resolve falls
+    // through to the enclosing branch — never get(0); an exact hit
+    // whose current-walk join comes up empty (a stale-deleted file)
+    // also falls through (the arm-scope class: never lose the
+    // enclosing branch's answer). SITES (implementation review
+    // finding 1): when the walk SPLIT the raw query (nested != null),
+    // the walked sites belong to the split OWNER — the exact
+    // declaration's sites come from the exact join ALONE (the walked
+    // split-owner files do not declare the exact name and must not be
+    // listed as its declaration sites); only an UNSPLIT query (the
+    // walk keyed the raw whole) unions the walked sites, which then
+    // are the query's own.
     List<JavacSourceSymbolIndex.TypeInfo> exact =
         topLevelHits(index, query);
     if (exact.size() == 1) {
       List<AdvisoryDeclaredRootWalk.WalkedFile> exactSites =
-          mergeSites(sites, joinedSites(exact));
-      if (!exactSites.isEmpty()) {
+          joinedSites(exact);
+      List<AdvisoryDeclaredRootWalk.WalkedFile> merged =
+          nested == null ? mergeSites(sites, exactSites) : exactSites;
+      if (!merged.isEmpty()) {
         return Optional.of(new AdvisoryTypeLookup.AdvisoryTypeAnswer(
-            query, query, null, false, orderedSites(exactSites)));
+            query, query, null, false, orderedSites(merged)));
       }
     }
     List<JavacSourceSymbolIndex.TypeInfo> enclosing =
