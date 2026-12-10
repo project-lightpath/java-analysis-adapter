@@ -315,8 +315,16 @@ cell uses its own `quarkus-kNN` root (house convention).
    type-level collision skip) ⇒ red exactly {K96, K97, K97b}; mv2a
    (gate witness degraded to MAP-ENTRY presence, key set ignored) ⇒
    red the OVERRIDDEN-method halves of {K96, K97}; mv2b (a subclass's
-   colliding declaration no longer costs its key) ⇒ red exactly
-   {K87 col-3, K37a, K37b, and the overridden halves of K96/K97}.
+   colliding declaration no longer costs its key) ⇒ red by run
+   exactly {K87 col-3, K37a, K37b, K42, and the overridden halves of
+   K96/K97}. RECEIPT DISCLOSURE: the round-2 partition prediction
+   omitted K42 (the private-namesake pin of the SAME collision
+   discipline — ArC's key ignores visibility, so the namesake must
+   cost the key); the mutation reddens it correctly and the actual
+   exact run is the receipt, per the mv10 corrected-run precedent.
+   Receipts by run: mv1 ⇒ red exactly {K96, K97, K97b}, 319 green;
+   mv2a ⇒ red exactly {K96, K97}, 320 green; mv2b ⇒ red exactly the
+   six-cell set above, 316 green.
 2. **RED_238_2** (K98) / **GREEN_238_2** (scheduler evidence
    admission + the finding-5 doc updates); mv3 (admission dropped) ⇒
    red exactly {K98}; K17/K93/K93b/K94/K95 green by run.
