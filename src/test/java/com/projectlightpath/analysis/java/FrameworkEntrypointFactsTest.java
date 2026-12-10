@@ -9466,8 +9466,8 @@ final class FrameworkEntrypointFactsTest {
    * pre-#159-Part-2. PINs the ENCLOSING-member spelling only — the
    * self- and inherited-member variants are pinned on the consumer
    * arm (K79/K80) and the guard is shared and arm-independent.
-   * Reddens under the mv10 shadow-guard drop (see the extended mv10
-   * receipt in RESOLUTION-159 Part 2).
+   * Reddens under the mv10 shadow-guard drop (see the "Unresolved-
+   * comment triage round (P2.14)" receipt in RESOLUTION-159).
    */
   @Test
   void k85ShadowLookalikeObserverEmits() throws IOException {
@@ -9573,6 +9573,11 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(facts, "demo.CvbChild#onBaseEvent").size(),
         "the un-vetoed child's own override registers through the "
             + "direct arm; facts: " + facts.frameworkFacts());
+    assertEquals("cdi-observer-method",
+        entrypoints(facts, "demo.CvbChild#onBaseEvent").get(0).modelRule(),
+        "the child's fact rides the DIRECT observer arm (the "
+            + "inherited-channel rule would mean the base promotion "
+            + "fired)");
     assertEquals(0, entrypoints(facts, "demo.Cvb#onBaseEvent").size(),
         "the colliding override excludes the promotion witness "
             + "(the #172 signature-key rule) and the vetoed base's "

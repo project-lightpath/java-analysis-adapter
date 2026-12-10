@@ -209,7 +209,8 @@ analysis confirmed CR-2 — "✅ Confirmed as addressed"); the CR-3
 thread's requested fix was already implemented and replied
 (c6231033/68afc6a4), and the sub-clause re-triage of BOTH full
 comment bodies found no remaining production defect — but four
-UNPINNED boundary behaviors the comments name, all added as cells
+UNPINNED boundary behaviors, three named by the comments and one the
+plan-reviewer's fourth call-site closure, all added as cells
 (probe-verified GREEN at HEAD, reviewer-reproduced): **K85/K86**
 (CR-2's observer and instance-scheduler arms of the member-shadow
 lookalike veto — previously only the consumer arm was pinned),
