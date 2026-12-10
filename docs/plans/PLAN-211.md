@@ -1220,3 +1220,49 @@ The healthy path is byte-identical: a current-walk memberChainHit
 whose file is current content also passes `declaresNestedChain`
 (measured: the cell-25b warm assertion and every §13 cell assert
 flag=false on exactly that shape).
+
+### §17 amendments (plan-review round 1, REVIEW_211_plan_16)
+
+- **F1 → T8 (MAJOR, DUAL-ARM).** The fix as scoped could not turn
+  cell 30 green: the c25b-variant query reaches the RE-DERIVATION arm
+  (deriveQuery splits `demo.A$B$C` at the first `$`; topLevel
+  `demo.A` resolves no record), where the flag is hardcoded `false`
+  and `memberChainHits` never runs — the §16-F1 arm-scope class
+  again. T8 grounds BOTH confirmation surfaces: the main arm's
+  `memberChainHits` AND the re-derivation arm's selected hit — after
+  owner re-derivation, the flag computes via `declaresNestedChain`
+  over the merged current ownerSites with (owner, the derived nested
+  segments), replacing the hardcoded `false` (the §16 T5 answer
+  shape; sites retained). Cell 30 green both ways: the retell fails
+  on the stale content → flag true; cell 29 unaffected (the survivor
+  retells C → present-and-verified).
+- **F2 → cell 29 (MAJOR, construction pinned).** The deleted file is
+  the one whose cached hit resolves FIRST — the build order is
+  absolute-path-lexicographic (`AdvisoryJavacIndex.build` sorts units
+  by path; `resolve` returns build order), so the MAIN duplicate's
+  hit is `get(0)`: delete the MAIN duplicate, keep the TEST one (the
+  mirror of c25b's deletion; mirroring c25b verbatim produces NO red
+  — the surviving main hit would be `get(0)` and the T4 guard
+  passes). The RED-time probe verifies the resolve order per the
+  constructibility-note precedent.
+- **F3 → T8 boundary (MINOR, recorded).** Post-T8, an index-confirmed
+  chain clears the flag only when a merged current site TEXTUALLY
+  retells it (the walk's declaration tree gains veto power over javac
+  confirmations). Corpus-measured, not structural: a javac-decoded
+  but textual-opaque shape (a unicode-escaped NESTED NAME — javac
+  canonicalizes post-decode, the textual extractor records the
+  escaped spelling, the CR-M6 divergence family) flips flag
+  false→true. Direction safe (degradation with sites retained —
+  abstention per AGENTS); every flag=false fixture in the corpus
+  retells (verified round-1: cells 12/13/19/20/21 direct, through one
+  intermediate, or `$`-named; 14/18 assert true; 16 trivial-null).
+  Recorded as the retellability narrowing; no dedicated cell (the
+  shape has no flag=false fixture to post-pin).
+- **INFO-verified**: the four §15 receipts stand (8/8 pinning cells
+  green at HEAD; 7O5T/7O5t/7O56 are `isOutdated` anchored pre-REFACTOR
+  — the replies note the anchors moved with REFACTOR_211_04); the
+  content-freshness premise verified at the code level
+  (`SourceMetadataScannerFileExtracts.CACHE` re-extracts on changed
+  content — the walk's declaration tree reads the CURRENT bytes; the
+  only stale surface is `ADVISORY_CACHE` itself, exactly what T8
+  targets).
