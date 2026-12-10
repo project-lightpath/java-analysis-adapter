@@ -140,8 +140,9 @@ four blockers closed, verdict loop-complete at round 5).
     verified partition is the receipt).
 - **Gates:** `make adapter-test` PASS zero failures across the
   default, large-archive and sootup executions
-  (FrameworkEntrypointFactsTest 320/320,
-  E2eScenarioSuiteTest 86/86, JavacProxyTargetMigrationTest 22/22);
+  (FrameworkEntrypointFactsTest 298/298,
+  JavacProxyTargetMigrationTest 22/22,
+  E2eScenarioSuiteTest 86/86);
   `make java-lint` PASS, zero findings outside the reviewed baseline
   under the pinned Temurin (helper placement chosen PMD-clean at
   GREEN: `appendEnumConstantBodyRanges` + `scanEnumConstantList` +
