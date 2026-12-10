@@ -839,9 +839,11 @@ commit messages:
    The mv8 partition EXTENDS: under mv8 (gate reverted), the inverted
    A9 fails again — the receipt proving the inversion guards the
    proxy edit. No other existing cell is edited.
-3. The veto/nesting/constant-body filters may only redden the cells
-   they were derived to close plus the two sanctioned inversions;
-   any other reddening at GREEN is a defect in the fix, not the suite.
+
+Beyond the two edits, the standing constraint: the
+veto/nesting/constant-body filters may only redden the cells they were
+derived to close plus the two sanctioned inversions; any other
+reddening at GREEN is a defect in the fix, not the suite.
 
 ## P2.4 TDD protocol
 
@@ -1099,7 +1101,7 @@ class is self-contained for deletion.
 
 ## P2.11 Plan review round 4 (adversarial, READ-ONLY subagent) — disposition
 
-Verdict PLAN-NEEDS-WORK; one BLOCKER, two MAJORs, four MINORs, three
+Verdict PLAN-NEEDS-WORK; one BLOCKER, two MAJORs, three MINORs, three
 NITs — all dispositioned; the reviewer's bottom line: implementation-
 ready after this fold.
 
@@ -1142,18 +1144,53 @@ Verified sound by round 4 (recorded): the vetoed-enum × static
 `@Scheduled` triple needs no new cell (the static disjunct consults
 only `typeDeclaration(...).isPresent()` before any shape predicate,
 and K51 + K12 jointly pin the arm); the RED partition's 19 rows check
-out probe-for-probe against P2.1; every RED cell is reddened by ≥1
+out against P2.1 or by first-hand derivation — K49/K57/K61 carry no
+P2.1 probe row and were closed by ROUND 5's own empirical harness
+(K49 record+veto EMITS today; K57 non-static-member subclass base
+EMITS today; K61 no-`;` enum pair CRASHES today), K10r rests on the
+existing K10 pin; every RED cell is reddened by ≥1
 mutation; A10 (local class) survives P2.2e (locals are not anonymous
 ranges); the procedural encoding (commit naming, gates, one PR, review
 loop, not merging) matches AGENTS; K60/K61/matchingOpening/
 classAnnotationBlock/extraction-duplication records all present as
 claimed.
 
-## P2.12 Plan review round 5
+## P2.12 Plan review round 5 (adversarial, READ-ONLY subagent) — disposition
 
-To run after this fold; the loop continues until a fresh reviewer
-returns no new addressable findings — round 4's reviewer assessed the
-plan implementation-ready once this fold lands.
+Verdict PLAN-NEEDS-WORK, design/matrix/partitions verified SOUND with
+fresh empirical receipts; 1 MINOR + 3 NITs, all documentation
+precision, all folded here — per the reviewer, the loop is COMPLETE
+after this fold (no code, cell, or partition change needed).
+
+1. **MINOR — P2.11 severity header summed wrong** (the fold's own
+   text listed nine dispositions but said "four MINORs") — corrected
+   to three MINORs.
+2. **NIT — the "Sanctioned edits — TWO" list numbered a constraint as
+   item 3** — un-numbered to a follow-on paragraph.
+3. **NIT — "probe-for-probe" overstated three RED rows** — rephrased:
+   K49/K57/K61 have no P2.1 probe row; they were closed by round 5's
+   OWN first-hand harness (K49 record+`@Vetoed`+`@ConsumeEvent` EMITS
+   today; K57 non-static-member subclass base EMITS today; K61's
+   no-`;` enum pair CRASHES with `quarkus-proxy-demo-enumtwo-name`),
+   K10r rests on the existing K10 pin.
+4. **NIT — numbering gaps noted**: mv7 does not exist (the draft
+   receipt was dropped while the round-1 fold was settling; later
+   references to mv8/mv9 are stable, so the sequence intentionally
+   jumps mv6→mv8); P2.1 likewise has no P23 row (skipped by drafting
+   error — no receipt exists behind that number).
+
+Round 5 also re-verified end-to-end (recorded): the P2.3↔P2.4↔mutation
+partitions match exactly; every RED cell reddened by ≥1 mutation
+(K74 by mv9 only, K75 by mv4+mv9, K62b by mv8 only — the round-4 mv4
+correction is load-bearing); every probe row has a matching fixture in
+the scratch class (intact for pre-RED deletion); current production
+code matches every "today" claim; the re-specced K73 EMITS today
+(the nested-extends resolution + witness machinery works as spelled);
+K48/P20's nested type-annotation-block channel is demonstrably
+reached today.
+
+**Loop status: COMPLETE.** Five adversarial rounds, four blockers
+closed, zero open findings. Implementation proceeds per P2.4.
 
 ## P2.7 Confidence (post-round-4)
 
