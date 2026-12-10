@@ -23,6 +23,7 @@ final class AdapterScanDiagnostics {
   static List<SemanticCallFacts.Diagnostic> scanDiagnostics(AnalysisContext context) {
     List<SemanticCallFacts.Diagnostic> diagnostics =
         new ArrayList<>(sourceTreeZeroRootsDiagnostics(context));
+    diagnostics.addAll(sourceTreeMissingRootDiagnostics(context));
     diagnostics.addAll(springDataDiagnostics(context));
     return List.copyOf(diagnostics);
   }
@@ -70,6 +71,56 @@ final class AdapterScanDiagnostics {
         "analysisScope " + context.analysisScope() + " includes none of the "
             + declared.size() + " declared source roots (" + roots
             + "); zero source roots are included and the source-backed scan is empty"));
+  }
+
+  /**
+   * Issue #207: a declared source root that is INCLUDED and matches the
+   * analysisScope but is not a directory on disk (a typo'd path, a
+   * not-yet-generated tree, a regular file at the root path, a dangling
+   * symlink) is silently skipped by the source walk
+   * ({@code SourceMetadataScannerState.files} continues non-directories)
+   * — an incomplete scan that must be visible, never clean. One
+   * diagnostic PER missing root: a partially missing root set degrades
+   * the scan even when surviving roots still contribute files.
+   *
+   * <p>Like the #154 zero-roots diagnostic, this is scan-global (it
+   * blocks DEFINITE promotion for the whole scan) and fires for the unset
+   * input mode too, which reads as SOURCE_TREE. The SOURCE_ARCHIVE mode
+   * is excluded by the MODE GATE, not by root replacement: the derived
+   * context keeps {@code inputMode == SOURCE_ARCHIVE}
+   * ({@code JavaAnalysisAdapter.copyContext} preserves the caller's
+   * generated roots, so root replacement covers application roots only).
+   * BINARY_ARCHIVE cannot declare source roots (validator). Disjoint from
+   * the #154 code by construction: that one requires
+   * {@code includedSourceRoots().isEmpty()}, this one requires it
+   * non-empty, so at most one of the two fires.
+   *
+   * <p>The {@code required} flag never gates the diagnostic (a silently
+   * skipped optional declared root is equally invisible to a default
+   * facts consumer); it rides in the detail. The detail names only the
+   * caller-supplied declaredPath — echoed as-is (the absolute-path
+   * decision: the string is returned to the same caller that declared
+   * it, unlike the #33 leak where the adapter resolved and added a disk
+   * path).
+   */
+  private static List<SemanticCallFacts.Diagnostic> sourceTreeMissingRootDiagnostics(
+      AnalysisContext context) {
+    if (context.inputMode() != AnalysisContext.InputMode.SOURCE_TREE) {
+      return List.of();
+    }
+    List<SemanticCallFacts.Diagnostic> result = new ArrayList<>();
+    for (AnalysisContext.SourceRoot root : context.includedSourceRoots()) {
+      if (java.nio.file.Files.isDirectory(root.path())) {
+        continue;
+      }
+      result.add(new SemanticCallFacts.Diagnostic(
+          "source_tree_missing_declared_root",
+          root.declaredPath(),
+          "declared source root " + root.declaredPath() + " [" + root.scope()
+              + ", included] is not a directory on disk (required="
+              + root.required() + "); its sources are excluded from the scan"));
+    }
+    return result;
   }
 
   /**
