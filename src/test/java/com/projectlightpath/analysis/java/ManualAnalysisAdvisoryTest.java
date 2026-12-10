@@ -378,6 +378,44 @@ class ManualAnalysisAdvisoryTest {
     assertTrue(document.has("diagnostics"), document.fieldNames().toString());
   }
 
+  /**
+   * C10 (issue #205 RED cell): the serializedContext helper calls
+   * node.putArray("sourceRoots") twice and Jackson's putArray REPLACES,
+   * so the src/main/java root built on the first array is discarded —
+   * the loaded context declares only the TEST root under a production
+   * analysis scope and includedSourceRoots() is empty. This cell pins
+   * the serialized contract directly, independent of the CLI path:
+   * BOTH roots declared, and the PRODUCTION root included under the
+   * production scope. The loader needs the fixture's directories to
+   * exist (requiredDirectory on repositoryRoot/applicationClasses),
+   * hence the same write+compile setup as C9.
+   */
+  @Test
+  void serializedContextDeclaresBothSourceRoots() throws IOException {
+    Path root = temp.resolve("c10");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    Path classes = root.resolve("classes");
+    write(sourceRoot, "demo/App.java",
+        "package demo; public class App {}");
+    write(testRoot, "demo/VulnerableClient.java",
+        "package demo; public class VulnerableClient {}");
+    compile(sourceRoot, classes);
+    Path contextFile = serializedContext(root, sourceRoot, testRoot, classes);
+
+    AnalysisContext context = AnalysisContextLoader.load(contextFile);
+
+    List<String> declared = context.sourceRoots().stream()
+        .map(AnalysisContext.SourceRoot::declaredPath)
+        .toList();
+    assertEquals(List.of("src/main/java", "src/test/java"), declared,
+        "both roots are declared in document order: " + declared);
+    assertTrue(context.includedSourceRoots().stream()
+            .anyMatch(included -> included.declaredPath().equals("src/main/java")),
+        "the PRODUCTION root is included under the production analysisScope: "
+            + context.includedSourceRoots());
+  }
+
   // ------------------------------------------------------------------
   // helpers
   // ------------------------------------------------------------------
