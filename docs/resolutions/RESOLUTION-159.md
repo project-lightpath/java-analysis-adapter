@@ -1,4 +1,177 @@
-# RESOLUTION-159 — Kind-gate the Quarkus bean arm (residual item 1)
+# RESOLUTION-159 — Kind-gate the Quarkus bean arm + close the remaining residual set
+
+Parts: **Part 1** (item 1, delivered as PR #169, kept verbatim below) and
+**Part 2** (items 1R, 2, 3, 4, 5 — branch
+`issue-159-entrypoint-residuals`, commits RED_159R2 f564d5c1 →
+GREEN_159R2 58eb40dd → EVIDENCE_159R2, no REFACTOR commit: the PMD-clean
+helper placement landed in GREEN and is documented in its message).
+Plan: `docs/plans/PLAN-159.md` Part 2 (five adversarial review rounds,
+four blockers closed, verdict loop-complete at round 5).
+
+## Part 2 — per-item outcomes (the issue checklist)
+
+1. **Item 1 residual (1R): FIXED.** The abstract/enum shapes were
+   already declined (Part 1, K1–K4). The remaining non-static member
+   class + bean-defining-annotation shape no longer emits through the
+   bean arm: the unified `isQuarkusBeanCandidateDeclared` (shape ∧
+   `cdiBeanDeclared`) replaces the kind-only helper in
+   `isBeanDeclared`'s Quarkus branch and in the #172 promotion witness.
+   K10 inverted; K56/K57 added; the e2e
+   `scheduled-inner-member-bean-residual` pin flipped to
+   `expectedAbsent`. ArC receipt unchanged from Part 1 (findBeans
+   candidate loop: `NestingType.INNER` + non-static skipped before
+   bean-annotation discovery).
+2. **Item 2 (@Vetoed): FIXED.** `isArcBeanClassShape` gained the veto
+   filter, completing the findBeans candidate-loop model
+   (kind/abstract/local/nesting/veto). Canonical recognition of
+   `jakarta.enterprise.inject.Vetoed` only (ArC 3.40.1
+   `DotNames.VETOED`, javap) through the family-wide canonical seam
+   (qualified spelling or single-type import). Covers the consumer
+   gate, the scheduler shape arm, and the auto-add-scope evidence
+   channel; the #172 BASE promotion stays veto-blind by design (the
+   inherited-observer walk reads the Jandex index, not candidates —
+   javap `IndexClassLookupUtils.getClassByName`, offsets 1185–1212),
+   so a vetoed abstract base with a concrete subclass bean still
+   promotes (K55). Residuals kept as over-approximations: package
+   `package-info` veto (needs package-declaration modeling) and the
+   wildcard-import veto (the single-import canonical-seam convention;
+   K53 pins), plus the javax spelling is ArC-faithfully NOT a veto
+   (K72).
+3. **Item 3 (enum-constant-body attribution): FIXED, including two
+   duplicate-ID CRASH classes.** The `AnonymousType` seam now records
+   enum-constant-body ranges (JLS 8.9.1: the body is javac's anonymous
+   `E$1`; the seam cannot name it, so its members abstain to
+   `"unknown"` like every `new X(){…}` member). Pre-fix, constant-body
+   members attributed to the ENUM and produced: the crash
+   (`quarkus-proxy-demo-…-name-…` duplicate fact IDs; any enum with a
+   bean-defining annotation and a constant-body override of an
+   abstract method), a mis-attributed static `@Scheduled` root
+   (`demo.E#m` — not a member of `E`), and mis-attributed Spring
+   listener/Spring-Quarkus route families. A REVIEW round-1/2
+   adversarial audit added the same position-blind fixes at the two
+   SELECTION sites that do not consult `typeContaining`:
+   `proxyTargets` and `routesForFile` skip methods whose start lies
+   inside any anonymous range (inclusive bounds — the METHOD regex's
+   `[;{}\n]` leading token makes the first method inside a body start
+   exactly AT the opening brace). This closed the pre-existing
+   anonymous-class manifestations as well (run() pair crashes in the
+   proxy family; anonymous `@GetMapping` pair crashes in the route
+   family; lone anonymous members fabricating top-level owners).
+4. **Item 4 (inherited class-level listeners / composed
+   meta-annotations): KEPT DECLINING (pins + honest record).**
+   `coAnnotationsSatisfied` reads only the declaring type's own block;
+   K68 (inherited `@Controller`), K69 (user meta-annotation), K70
+   (inherited `@RabbitListener`) pin the abstentions. `@Controller`
+   is not `@Inherited`, so the Spring side of K68 is faithful;
+   `@RabbitListener`/`@KafkaListener` ARE `@Inherited`-meta-annotated,
+   so K70's decline loses possible REAL roots — restoring them needs
+   per-annotation primary-source receipts plus the #84/#94
+   inheritance-following machinery; recorded with the
+   loss-of-coverage side stated.
+5. **Item 5 (Quarkus build-step re-probe trigger): RECORDED.** A
+   paragraph in the `FrameworkEntrypointScanning` class javadoc names
+   the modeled 3.40.1 build steps and requires receipt re-probing on
+   a Quarkus major that changes them; made durable by this record.
+   No monitoring automation — a human check on major bumps, per the
+   issue's "record it properly rather than implementing".
+
+## Part 2 — receipts
+
+- **Artifact facts (first-hand, PLAN-159 §P2.0 FV1–FV11):** ArC
+  vetoed-candidate skip (javap, bytecode 471–500,
+  `SkippedReason.VETOED`); package-level veto via `package-info`
+  (javap 3662–3688 — recorded residual); `DotNames.VETOED` =
+  jakarta-only (javap DotNames); the inherited-observer index walk
+  (javap 1185–1212); VertxProcessor raw source
+  (`autoAddScope` veto-blind, `collectEventConsumers` =
+  `classBeans()` only); SchedulerProcessor raw source (static
+  raw-index arm veto-blind, business arm from `beanStream().classBeans()`
+  post-veto);
+  JLS 8.9.1 constant-body binaries (`E$1`, javac-probed: static and
+  instance methods in constant bodies compile into `E$1`); six
+  crash/fabrication manifestations reproduced with exact fact-ID
+  strings (P10b, P25, PR1, PR1b, PR2, PR5).
+- **RED_159R2** (f564d5c1): focused partition exactly
+  RED {K44, K45, K46, K46b, K47, K48, K49, K50, K10r, K56, K57, K59,
+  K64, K76} + ERROR {K58, K60, K61, K62b, K74, K75} + the inverted A9
+  red; all pins green (incl. the re-specced K73 emission). RED-run
+  amendments: K64 moved pin→red (the P14 probe row was an artifact —
+  the Spring bean arm DOES emit the constant-body method today), K74
+  re-spelled to identical rendered paths (distinct paths render
+  distinct route ids — no crash).
+- **GREEN_159R2** (58eb40dd): all 20 decline cells green; the four
+  sanctioned flips (K10, A9, and the two e2e `*-residual` scenarios)
+  green by design; K62b amended callee-scoped mid-GREEN (the Quarkus
+  proxy arm selects every non-constructor method — the `driver`
+  sibling keeps its own fact; amend-RED disclosure per the #172
+  convention).
+- **Mutation receipts** (temporary production mutations, focused
+  run, full partitions):
+  - mv1 (veto filter dropped from `isArcBeanClassShape`) ⇒ red
+    EXACTLY {K44, K45, K46, K46b, K47, K48, K49, K50} — the predicted
+    set including K50 through the shared witness predicate; A9 green;
+    everything else green.
+  - mv2 (witness predicate reverted to `cdiBeanDeclared`-only in
+    `concreteSubclassBeanExists`) ⇒ red {K50, K57} (predicted) plus
+    the #172 witness-shape pins {K19, K20} — the full partition: the
+    reverted predicate also witnesses abstract subclasses, which K19
+    declines; K73 green as specified.
+  - mv3 (local/static-member-evidence filters dropped from the shape)
+    ⇒ red {K10r, K56, K57} (predicted) plus the filters' own guard
+    cells {E17b, E17d, E17e, E22b, E27, E38c, K13}.
+  - mv4 (enum seam arm dropped) ⇒ ERROR EXACTLY {K58, K60, K61, K75},
+    red {K59, K64}; K62b and K74 GREEN (their anonymous ranges come
+    from the pre-existing `new X(){}` arm) — the round-4 corrected
+    partition confirmed by run.
+  - mv5 (`;` sentinel dropped) ⇒ red EXACTLY {K71} (the enum-nested
+    member class swallowed by the over-extended scan); K66/K67's
+    emission arms stay green (their post-`;` members are METHODS
+    whose declarations start before their body braces) — the
+    sentinel's true guard set.
+  - mv8 (proxy position gate dropped, seam kept) ⇒ ERROR {K58, K60,
+    K61, K62b} + the inverted A9 fails (the receipt proving the
+    sanctioned inversion guards the proxy edit).
+  - mv9 (route position gate dropped, seam kept) ⇒ ERROR {K74, K75},
+    red {K76}.
+  - K66 has no mutation receipt by design (the paren rule is
+    defensive; no legal-Java input observably distinguishes it —
+    review round 3 finding 3, disposition (b)).
+  - mv6 (whole-green revert) = the RED commit itself (f564d5c1's
+    verified partition is the receipt).
+- **Gates:** `make adapter-test` PASS zero failures across the
+  default, large-archive and sootup executions
+  (FrameworkEntrypointFactsTest 320/320,
+  E2eScenarioSuiteTest 86/86, JavacProxyTargetMigrationTest 22/22);
+  `make java-lint` PASS, zero findings outside the reviewed baseline
+  under the pinned Temurin (helper placement chosen PMD-clean at
+  GREEN: `appendEnumConstantBodyRanges` + `scanEnumConstantList` +
+  depth-aware `matchingOpening`); `make adapter-coverage` PASS
+  (JaCoCo `check@coverage-floor`, bundle line floor 0.85 met).
+- **Sanctioned test edits (four, all recorded in the plan):** K10
+  inverted (1R), `JavacProxyTargetMigrationTest.anonymousOwnerDeclines`
+  (A9) inverted (positive `isEmpty()` assertions in both flag states),
+  and the e2e scenarios `quarkus-event-bus/consume-event-vetoed-residual`
+  and `quarkus-scheduler/scheduled-inner-member-bean-residual` flipped
+  `expectedFacts` → `expectedAbsent` — both fixtures carried notes
+  naming this exact flip as the pin's purpose.
+
+## Part 2 — residuals deliberately left (PLAN-159 P2.6)
+
+Package-level veto (package-info), wildcard-import veto, the `E$N`
+constant-subclass model (a real constant-body static `@Scheduled`
+root exists at `E$1#m` and is abstained), restoring inherited
+`@RabbitListener`/`@KafkaListener` (needs `@Inherited` receipts +
+#84/#94 machinery), the producer channel's position-blind candidateId
+(latent fabricated-owner attribution; no crash, no fact without an
+injection consumer — injectionFactId carries the injection point's
+sourceOffset), the proxy/registration GATES being annotation-driven
+not kind-gated (single proxy facts for enum/abstract bean-annotated
+classes — separate follow-up), and item 5's re-probe trigger living
+as documentation only.
+
+---
+
+# RESOLUTION-159 — Part 1 (item 1, delivered as PR #169)
 
 Issue: project-lightpath/java-analysis-adapter#159, residual item 1.
 Items 2–5 remain tracked in the issue. Branch: `issue-159-bean-arm-shape`.
