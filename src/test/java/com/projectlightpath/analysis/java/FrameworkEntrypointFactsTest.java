@@ -10535,6 +10535,67 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
+  /**
+   * K115 (#242 CodeRabbit round, finding 2, RED): the file-level bean
+   * gate says nothing about a member's DECLARING type — a bean file
+   * (`demo.Host`) can nest named non-candidate types (an abstract
+   * member class, an enum) whose `@Inject` members the file-level
+   * `componentOrPath` gate admitted today, fabricating consumption
+   * facts for members never instantiated through a bean. The
+   * member-level gate admits a named nested member only when ITS
+   * declaring type is an Arc bean candidate (the unified predicate on
+   * the nested type's own block); top-level members keep the
+   * file-level decision; "unknown" (anonymous range) abstains.
+   */
+  @Test
+  void k115NestedNonCandidateInjectionMembersDecline() throws IOException {
+    Path root = quarkusRoot("quarkus-k115/src/main/java");
+    write(root, "demo/Helper.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper { }
+        """);
+    write(root, "demo/Host.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class Host {
+          @Inject Helper topField;
+          public static abstract class NestedBase {
+            @Inject Helper nestedField;
+            @Inject void setNested(Helper helper) { }
+          }
+          public enum NestedEnum {
+            ;
+            @Inject Helper enumField;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.size(),
+        "only the top-level member's injection point survives — "
+            + "nested non-candidate members never inject; facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Host#topField"))
+            .count(),
+        "the top-level member keeps its injection fact (the file-level "
+            + "decision is unchanged); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("NestedBase")
+                || item.caller().contains("NestedEnum"))
+            .count(),
+        "no consumption facts name the nested abstract member class or "
+            + "the nested enum");
+  }
+
   // ------------------------------------------------------------------
   // K112/K112b (#238 item 4): the producer channel's position-blind
   // candidateId — addProducerCandidates builds Top#method(params)
