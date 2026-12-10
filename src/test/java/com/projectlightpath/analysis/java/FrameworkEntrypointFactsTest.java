@@ -10195,12 +10195,17 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K33 (#172, pairwise static × inherited): a STATIC @Observes method on
-   * the base with a qualifying subclass ⇒ emits — the consistency
-   * contract with the direct arm (Gate.BEAN ignores staticness today, so
-   * the direct arm emits static @Observes and the inherited arm inherits
-   * that behavior through the same gate). The pin documents the
-   * adapter's consistency, not an ArC claim.
+   * K33 (#172, pairwise static × inherited; grounded in #213): a STATIC
+   * @Observes method on the base with a qualifying subclass ⇒ emits.
+   * First-hand receipt (RESOLUTION-213, arc-processor 3.40.1 javap):
+   * BeanDeployment.findBeans collects @Observes methods with NO
+   * staticness filter (offsets 1015–1048), the inherited superclass walk
+   * (813–1221) shares that collection path, and ObserverGenerator
+   * explicitly supports static observer invocation (Modifier.isStatic
+   * branch) — so ArC registers and invokes the static inherited observer
+   * for the subclass bean. Formerly pinned as an adapter-consistency
+   * contract only ("not an ArC claim"); upgraded to the grounded claim
+   * by #213.
    */
   @Test
   void k33InheritedObserverStaticMethodEmits() throws IOException {
@@ -10225,6 +10230,39 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(facts, "demo.AbstractBase#onStaticEvent").size(),
         "the inherited arm is consistent with the direct arm on static "
             + "@Observes methods; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K96 (#213, the direct/candidate-channel half of the static ×
+   * @Observes pairwise): a concrete @ApplicationScoped class declaring a
+   * STATIC @Observes method ⇒ emits. First-hand receipt
+   * (RESOLUTION-213): ArC 3.40.1 registers static observers on the
+   * direct class sweep exactly as on the inherited walk
+   * (BeanDeployment.findBeans has no staticness filter in either path,
+   * and ObserverGenerator emits a static invocation), so declining the
+   * direct arm would fabricate. Symmetric kill cell with K33: a future
+   * staticness gate slipping into either the candidate conjunct of
+   * isBeanDeclared (isQuarkusBeanCandidateDeclared) or Gate.BEAN
+   * itself redds this pin or both.
+   */
+  @Test
+  void k96DirectStaticObservesOnConcreteBeanEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k96/src/main/java");
+    write(root, "demo/StaticObserver.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class StaticObserver {
+          static void onStaticEvent(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.StaticObserver#onStaticEvent").size(),
+        "ArC 3.40.1 registers and invokes static observers on concrete "
+            + "bean classes (RESOLUTION-213 receipts); facts: "
+            + facts.frameworkFacts());
   }
 
   /**
