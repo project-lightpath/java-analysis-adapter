@@ -134,8 +134,9 @@ FactsTest runs, exact partitions by run)
   PMD-placement rule).
 - `make adapter-coverage` PASS — "All coverage checks have been met"
   (JaCoCo `check@coverage-floor`, bundle line covered-ratio **0.9300**
-  (15378 covered / 1158 missed) vs the 0.85 floor, mixed-JVM union
-  over the 17-pinned suite + the armed JDK-25 java25 execution).
+  (15385 covered / 1158 missed) vs the 0.85 floor, mixed-JVM union
+  over the 17-pinned suite + the armed JDK-25 java25 execution;
+  re-run on the post-round-1 merged tree, identical ratio).
 
 ## Residuals deliberately left
 
