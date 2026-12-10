@@ -152,5 +152,20 @@ Maven in this worktree.
   large-archive 1 + sootup 323); `make java-lint` PASS (0 new PMD
   findings, 1 baseline finding resolved, 0 new CPD duplications,
   suppression inventory 7 unchanged).
-- REVIEW_232_233_1: findings 1–4 folded; gates re-run after it —
-  receipts in the EVIDENCE commit.
+- REVIEW_232_233_1 `c185f26f`: findings 1–4 folded. Gates re-run at that
+  HEAD:
+  - `make adapter-test` (2026-12-10 09:54): ZERO failures — default
+    1269 + large-archive 1 + sootup 323.
+  - `make java-lint`: PASS — 0 new PMD findings, 0 new CPD
+    duplications, 1 baseline finding resolved, suppression inventory
+    unchanged.
+  - `make adapter-coverage` (2026-12-10 10:02, run ALONE): PASS — bundle
+    line covered-ratio 0.9292 ≥ 0.85 floor, and the NEW production lines
+    are measured in the DEFAULT execution by the untagged cells:
+    `sourceTreeWalkDiagnostics` 20/20 lines, `scanDiagnostics` 9/9,
+    `sourceTreeMissingRootDiagnostics` 17/17, `files` 9/9,
+    `skippedSymbolicLinks` 3/3, `selectedEntriesEmpty` 1/1,
+    `selectEntries` 18/20 (the 2 missed lines are the
+    `IOException`/`IllegalStateException` catch arm, unreachable
+    without an injected IO fault — same arm the pre-change walk left
+    unmeasured); `AdapterScanDiagnostics` class 94/95 lines.
