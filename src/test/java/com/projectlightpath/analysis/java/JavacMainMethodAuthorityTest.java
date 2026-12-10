@@ -803,6 +803,106 @@ class JavacMainMethodAuthorityTest {
   }
 
   /**
+   * Cell 33 (PLAN-211 §19 R21-1, the canonical fixture — the
+   * BLOCKER's open corridor): with the duplicate-named class in the
+   * file sorting FIRST (javac's enter keeps ITS members — the killed
+   * later unit records none), the correlation group's survivors are
+   * the FOREIGN file's members. The candidate file's textual mains
+   * (the int-return real, the escaped-comment fake) are both
+   * NON-classic, the foreign duplicate declares the CLASSIC
+   * main(String[]) — at HEAD both borrow the foreign member's classic
+   * shape through the per-CU offset overlap (flag-on = 2 fabricated
+   * classic facts, flag-off = 0). The file-identity fix at the
+   * shared seam restores the by-construction answer: the killed
+   * unit's group is empty — member_absent at the seam, the ladder's
+   * decline path — flag-on = 0 / flag-off = 0.
+   */
+  @Test
+  void crossFileDupCannotFabricateClassicFacts() throws IOException {
+    Path sourceRoot = root("cell33");
+    String backslash = String.valueOf((char) 92);
+    // The duplicate-named class sorting FIRST (Aa.java): javac keeps
+    // ITS members; the later-entered Zz.java unit is killed (zero
+    // members recorded). Padded so its classic main's startOffset can
+    // fall inside Zz.java's early textual windows.
+    write(sourceRoot, "demo/Aa.java", """
+        package demo;
+        public class App {
+          // padding padding padding padding padding padding
+          // padding padding padding padding padding padding
+          // padding padding padding padding padding padding
+          // padding padding padding padding padding padding
+          // padding padding padding padding padding padding
+          public static void main(String[] args) { }
+        }
+        """);
+    // The candidate file sorting LATER: two NON-classic textual mains —
+    // the real int-return one first, the escaped-comment fake after
+    // it, with filler inside the comment block so the fake's
+    // declaration offset can numerically overlap Aa.java's main.
+    write(sourceRoot, "demo/Zz.java",
+        "package demo;\n"
+            + "public class App {\n"
+            + "  public static int main(String[] args) { return 0; }\n"
+            + "  " + backslash + "u002f" + backslash + "u002a\n"
+            + "  filler filler filler filler filler filler filler\n"
+            + "  filler filler filler filler filler filler filler\n"
+            + "  filler filler filler filler filler filler filler\n"
+            + "  filler filler filler filler filler filler\n"
+            + "  void main(int n) {}\n"
+            + "  " + backslash + "u002a" + backslash + "u002f\n"
+            + "}\n");
+    AnalysisContext context = context(sourceRoot, null, 17);
+
+    // Business arms: flag-on = 0 classic facts / flag-off = 0 —
+    // at HEAD flag-on emits TWO fabricated classic facts (the probe).
+    System.setProperty(FLAG, "true");
+    SemanticCallFacts on = new JavaAnalysisAdapter()
+        .analyze(context, AnalysisGraph.empty());
+    long classicOn = on.frameworkFacts().stream()
+        .filter(fact -> "jvm-main-entrypoint".equals(fact.relationshipType())
+            || fact.callee().contains("main"))
+        .filter(fact -> fact.certainty() == SemanticCallFacts.Certainty.DEFINITE)
+        .count();
+    assertEquals(0, classicOn,
+        "the killed unit's own group is empty — no textual candidate "
+            + "borrow the foreign file's classic shape: " + on.frameworkFacts());
+    System.setProperty(FLAG, "false");
+    SemanticCallFacts off = new JavaAnalysisAdapter()
+        .analyze(context, AnalysisGraph.empty());
+    long classicOff = off.frameworkFacts().stream()
+        .filter(fact -> "jvm-main-entrypoint".equals(fact.relationshipType())
+            || fact.callee().contains("main"))
+        .filter(fact -> fact.certainty() == SemanticCallFacts.Certainty.DEFINITE)
+        .count();
+    assertEquals(0, classicOff,
+        "the flag-off control: neither textual main is classically "
+            + "shaped — " + off.frameworkFacts());
+
+    // Seam arm: the fake candidate correlates at HEAD; post-fix it
+    // abstains member_absent (the killed unit's group is empty).
+    System.setProperty(FLAG, "true");
+    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    SourceMetadataScannerState.SourceFile file = scanner.files().stream()
+        .filter(item -> item.path().endsWith("Zz.java"))
+        .findFirst().orElseThrow();
+    SourceMetadataScannerState.MethodInfo fake = SourceMetadataScanner
+        .methods(file).stream()
+        .filter(method -> method.parameters().contains("int n"))
+        .findFirst().orElseThrow();
+    JavacCorrelation correlation = JavacMemberCorrelation.of(scanner)
+        .correlatedMethod(file, "demo.App", fake);
+    assertTrue(correlation.memberOptional().isEmpty(),
+        "the candidate file's textual declaration cannot own a member "
+            + "of the foreign duplicate's file: " + correlation);
+    assertTrue(correlation.abstentionOptional()
+            .map(evidence -> "member_absent".equals(evidence.code()))
+            .orElse(false),
+        "the killed unit's group is empty — the seam abstains "
+            + "member_absent: " + correlation);
+  }
+
+  /**
    * Cell 31 (B5a1Z cross-file probe, PLAN-211 §18 closure review
    * finding 2): the declaration-identity window compares only the
    * per-compilation-unit startOffset — a member of the SAME-NAMED
