@@ -234,6 +234,22 @@ static boolean springBeanAnnotation(SourceFile file, String block) {
         continue;
       }
       for (MethodInfo method : methods(file)) {
+        // #238 post-impl review round 1 finding 4: a method declared
+        // inside an anonymous class body in a GENERATED file has the
+        // same unnameable binary owner (Top$1) as in hand-written
+        // sources — the generated fact channel builds its owner from
+        // the file-level factOwner (BoundedFrameworkModelGeneratedFacts)
+        // and would fabricate the top-level class as the owner. The
+        // EXACT anonymous-range gate the proxy/route/producer sites
+        // carry (#159 item 3, #238 item 4): skip abstains the member.
+        // (This gate was lost from the round-1 fold commit — the
+        // post-mv8 `git checkout` restored the pre-gate index version;
+        // the full-lane K114 failure caught it. Disclosed in the
+        // amendment commit.)
+        if (anonymousTypeContaining(
+                file, declarationStart(file, method.start())) != null) {
+          continue;
+        }
         result.add(new GeneratedMethod(file, method));
       }
     }
