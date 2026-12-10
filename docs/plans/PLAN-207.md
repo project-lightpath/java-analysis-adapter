@@ -18,11 +18,15 @@ this issue is the "the root is included but does not exist" cell.
   an excluded root. So the fire condition is: inputMode SOURCE_TREE
   (explicit or unset — unset reads as SOURCE_TREE, #154 Z5 precedent) AND a
   root in `includedSourceRoots()` whose `Files.isDirectory(path)` is false.
-- SOURCE_ARCHIVE is unreachable-by-construction: `analyzeSourceArchive`
-  routes through `withExtractedSourceRoots`, which REPLACES the declared
-  roots with the extractor's freshly-created trees; the derived context's
-  mode is SOURCE_ARCHIVE, so the mode gate excludes it regardless.
-  BINARY_ARCHIVE declares no source roots. Same argument as #154's javadoc.
+- SOURCE_ARCHIVE exclusion rests on the MODE GATE, not on root replacement
+  (plan-review round-1 finding 2, corrected): `withExtractedSourceRoots`
+  replaces only the application roots — `copyContext` PRESERVES the
+  caller's `generatedSourceRoots` into the derived context, and the
+  validator permits declared roots on a caller-built SOURCE_ARCHIVE
+  context. What actually excludes the cell is that the derived context
+  keeps `inputMode == SOURCE_ARCHIVE` while the gate checks
+  `context.inputMode() != SOURCE_TREE`. BINARY_ARCHIVE is rejected at
+  build time for any source root (validator).
 - Path-leak precedent (PR #33 round-3, missing_source_root): the detail
   message must name only the `declaredPath`, never the absolute path.
 - `Files.isDirectory` covers BOTH defect shapes: a nonexistent path (typo,
@@ -68,6 +72,11 @@ cells that declare missing roots and reach `analyze`:
   change the new diagnostic legitimately fires there. Z6 asserts only the
   ABSENCE of the zero-roots code, so the cell stays green — the firing is
   correct behavior, documented here, no edit.
+- `AdvisoryJavacMemberLookupTest`: the m12 (`src/absent/java`, included
+  TEST) and m17 (primary root absent) cells never reach analyze (advisory
+  lookup only); the file's OTHER cells that do call analyze (m8/m14,
+  two-arg) create every declared root on disk via `write()`, so nothing
+  fires (plan-review round-1 finding 6a, corrected statement).
 - `JavacSourceSymbolIndexTest` absent-root cells: index-level only, no
   analyze. NO change.
 - `ManualAnalysisAdvisoryTest` (other session, #205/#206 in flight): NOT
@@ -80,39 +89,46 @@ cells that declare missing roots and reach `analyze`:
 
 ## Work items
 
-### WI-1 RED — new `SourceTreeMissingRootDiagnosticTest` (new file)
+### WI-1 RED — new test classes (new files)
 
-Dedicated class (never ManualAnalysisAdvisoryTest), `@Tag("sootup")`
-PER_CLASS like the #154 test (cells use the one-arg analyze path and the
-two-arg prebuilt-graph path). Fixture: compiled ServiceLoader demo tree,
-mirroring SourceTreeZeroRootsDiagnosticTest. Cells:
+Dedicated classes (never ManualAnalysisAdvisoryTest). Diagnostics are
+computed in `enrich` from the context alone, so the diagnostic cells run
+the TWO-ARG analyze path with prebuilt graphs — no SootUp scene — which
+keeps them in the DEFAULT surefire execution under the JaCoCo agent
+(plan-review round-1 finding 1: the sootup execution is outside the
+coverage denominator, so `@Tag("sootup")`-only coverage claims would be
+false). Split:
 
-- R1: matching-scope included root missing ⇒ exactly one
-  `source_tree_missing_declared_root`, path=declaredPath, detail pinned
-  (declaredPath only — no absolute-path leak); sibling surviving root
-  still contributes facts (the scan degrades, not empties).
-- R2: root path present but a regular FILE ⇒ same diagnostic (the
-  non-directory cell of `SourceMetadataScannerState.files`).
-- R3 (control): all roots present ⇒ no diagnostic; two-arg path keeps the
-  service_loader edge DEFINITE.
-- R4 (blast radius): missing root + prebuilt service_loader graph, two-arg
-  analyze ⇒ edge POSSIBLE + `service_loader_scan_diagnostic` evidence
-  (the Z2 shape).
-- R5 (control): out-of-scope missing root (PRODUCTION root, TEST analysis
-  scope) ⇒ no fire (scope filtering precedes; #154 owns that cell).
-- R6 (control): excluded generated root missing ⇒ no fire.
-- R7: unset inputMode reads as SOURCE_TREE ⇒ fires (#154 Z5 precedent).
-- R8: two missing included roots ⇒ two diagnostics, declaration order.
-- R9: optional root (required=false) missing ⇒ still fires; required rides
-  in the detail.
+- `SourceTreeMissingRootDiagnosticTest` (untagged, default execution,
+  JaCoCo-measured): R1 missing matching-scope root (detail pin);
+  R2 present-as-regular-file; R3 control all-present keeps DEFINITE;
+  R4 blast radius (POSSIBLE + `service_loader_scan_diagnostic` evidence);
+  R5 control out-of-scope; R6 control excluded generated; R7 unset mode;
+  R8 two missing APPLICATION roots in declaration order (finding 3:
+  `includedSourceRoots()` emits application-then-generated, so the pinned
+  order claim is testable only within one kind); R9 required=true still
+  fires; R10 INCLUDED GENERATED root missing fires (finding 4) — detail
+  stays uniform across root kinds, plan decision: declaredPath identifies
+  the root and `SemanticCallFactsJsonWriter` serializes the generated flag
+  separately; R11 ABSOLUTE declaredPath is ECHOED as supplied (finding 5,
+  decision (a): the declaredPath is caller-supplied and returned to the
+  same caller — unlike the #33 leak where the adapter resolved and added a
+  disk path — sanitizing would corrupt the caller's identifier);
+  R12 DANGLING SYMLINK counts as missing (finding 7: `Files.isDirectory`
+  follows links, so a symlink to nowhere reads non-directory — the
+  empirical probe; the walker silently continues it today).
+- `SourceTreeMissingRootSceneTest` (`@Tag("sootup")`, PER_CLASS): S1 the
+  degrade-not-empty contract on the real graph (diagnostic fires AND the
+  surviving included root still contributes facts); S2 clean control
+  end-to-end on the one-arg path.
 
 ### WI-2 GREEN — `AdapterScanDiagnostics.sourceTreeMissingRootDiagnostics`
 
-Minimal: add the private method + one line in `scanDiagnostics`, ordered
-before/after #154 per declaration semantics (missing-root first when both
-can apply? They cannot both apply: zero-roots requires
-`includedSourceRoots().isEmpty()`, missing-root requires a non-empty one.
-Disjoint. Order: zero-roots (#154) then missing-root.)
+Minimal: add the private method + one line in `scanDiagnostics`, after the
+#154 zero-roots method. The two diagnostics are DISJOINT by construction
+(zero-roots requires `includedSourceRoots().isEmpty()`, missing-root
+requires it non-empty), so order carries no semantics — stated because
+the plan-review round-1 draft left the question open (finding 6b).
 
 ### WI-3 Audit + EVIDENCE
 
@@ -122,7 +138,10 @@ Disjoint. Order: zero-roots (#154) then missing-root.)
 - `make java-lint` (zero findings; PMD GodClass budget — the new method
   adds ~15 lines to AdapterScanDiagnostics, monitor).
 - Floor lane `make adapter-coverage` (85% line floor, merge-blocking): the
-  new production lines are covered cell-for-cell by WI-1.
+  new production lines run in the DEFAULT execution (untagged class,
+  plan-review finding 1) and are covered cell-for-cell by WI-1; the floor
+  delta is verified empirically in EVIDENCE_207 (the sootup-tagged scene
+  cells add no measured coverage, by lane design).
 - Adversarial review subagent loop (owner instruction): full grounded
   review with engram tools, findings addressed, repeated with fresh
   subagents until no new addressable findings.
