@@ -112,8 +112,14 @@
               <groups>sootup</groups>
               <!-- One concurrent SootUp scene needs ~3 GB of ASM-materialized
                    classpath (measured: 1-3 GB heaps OOM the lane). Bounded for
-                   the 16 GB CI runner; reduced parallelism, own reports. -->
-              <argLine>-Xmx6g -Djunit.jupiter.execution.parallel.config.fixed.parallelism=2</argLine>
+                   the 16 GB CI runner; reduced parallelism, own reports.
+                   ${jacoco.agent} (#206, owner ruling 2026-12-09), so scene
+                   cells keep writing execution data: the scene pipeline has
+                   no default-lane measurers once every scene cell is tagged
+                   into this lane, and the #75 floor gate reads this file too —
+                   measured == tested. Empty during plain `mvn test` /
+                   `make adapter-test` (pom declares the property empty). -->
+              <argLine>-Xmx6g ${jacoco.agent} -Djunit.jupiter.execution.parallel.config.fixed.parallelism=2</argLine>
               <reportsDirectory>${project.build.directory}/surefire-reports-sootup</reportsDirectory>
             </configuration>
           </execution>
@@ -127,10 +133,11 @@
                smallest heap known to pass the actual two-scene workload
                (re-probed 2026-12-06: 2g single-trial pass, no two-scene OOM
                point measured), the sootup lane's sizing convention; serial
-               execution. NOTE: ${jacoco.agent} is deliberately omitted
-               (sootup-test precedent); including this lane in
-               adapter-coverage later requires adding the agent here in the
-               same change. -->
+               execution. NOTE: ${jacoco.agent} is still deliberately
+                omitted here (this lane is JDK-25-pinned and
+                deliberately outside coverage measurement per #164);
+                including this lane in adapter-coverage later requires
+                adding the agent here in the same change. -->
           <execution>
             <id>java25-test</id>
             <goals>
@@ -158,10 +165,12 @@
            tools/gates/check_coverage_floor.py + config/coverage-floor.json
            (owner direction 2026-12-08: no hand-rolled gate scripts). Invoked
            by make adapter-coverage as check@coverage-floor after the report
-           step; it reads the same target/jacoco.exec the agent wrote (the
-           default and large-archive surefire executions only — the sootup
-           scene execution deliberately omits the agent, so scene code stays
-           outside the measured denominator, unchanged from #75).
+           step; it reads the same target/jacoco.exec the agents wrote (the
+           default, large-archive AND sootup surefire executions carry
+           ${jacoco.agent} — #206, owner ruling 2026-12-09: once every
+           scene-building cell is tagged into the sootup lane, that lane is
+           the only measurer of the scene pipeline, so measured == tested;
+           the java25 execution stays deliberately uninstrumented per #164).
            ManualAnalysisMain stays excluded (manual-analysis CLI entry
            point; #75 rationale). -->
       <plugin>

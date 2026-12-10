@@ -11,23 +11,26 @@ import java.util.Optional;
  * lookup's own code (seam B, under its own {@code
  * javacRepairAbstention} key; the repair only runs after a correlation
  * abstention, so it is always secondary).
+ *
+ * <p>Issue #211 §16 T6 (R2-F2): {@code textuallyRendered} is the
+ * construction-site truth — whether the descriptor was RENDERED by the
+ * textual ladder rather than from the correlated member's index
+ * shapes — independent of the (silenceable) abstention evidence. At
+ * gate-unreachable construction sites the value is still carried for
+ * honesty (the field's general semantic covers every descriptor
+ * builder, not only the producer-signature path).
  */
 record JavacDescriptorOutcome(
     Optional<String> descriptor,
     JavacAbstentionEvidence abstention,
-    JavacAbstentionEvidence repairAbstention) {
+    JavacAbstentionEvidence repairAbstention,
+    boolean textuallyRendered) {
 
   JavacDescriptorOutcome {
     descriptor = descriptor == null ? Optional.empty() : descriptor;
     abstention = abstention == null ? JavacAbstentionEvidence.NONE : abstention;
     repairAbstention =
         repairAbstention == null ? JavacAbstentionEvidence.NONE : repairAbstention;
-  }
-
-  /** The plain outcome: a descriptor with no abstention evidence. */
-  static JavacDescriptorOutcome of(String descriptor) {
-    return new JavacDescriptorOutcome(
-        Optional.ofNullable(descriptor), null, null);
   }
 
   /** The outcome's abstention attributes, merged into the target map. */

@@ -16,6 +16,15 @@ living document: when a review cycle reveals a new failure class, add it here.
   one diagnostic downgrades certainty for the WHOLE scan, not one archive or
   entry. State this blast radius in the commit message when adding a
   diagnostic.
+- Stale suite inputs must be visible too (the suite-level mirror of
+  incomplete-scan visibility, found in the #217 GREEN transient):
+  `E2eScenarioSuiteTest` enumerates fixtures from the CLASSPATH
+  (`target/test-classes/e2e`), and Maven's incremental resource copy never
+  deletes removed scenario directories — a renamed or removed scenario
+  silently keeps executing from a stale target copy. After renaming or
+  removing a scenario under `src/test/resources/e2e/`, delete the stale
+  `target/test-classes/e2e/**` copy (`rm -rf target/test-classes/e2e`) before
+  trusting a lane result; a discovery-side guard is a follow-up candidate.
 
 ## Review scope: derive equivalence classes from the spec
 Do not enumerate test cases from examples. When a change touches name
@@ -112,9 +121,11 @@ green in isolation do not prove their composition.
 
 - `make adapter-coverage` (#75) is the coverage lane: it runs the same suite
   as adapter-test under the pinned JDK with the JaCoCo agent attached (the
-  agent reaches only the default and large-archive surefire executions;
-  the sootup scene execution deliberately omits it — scene code is outside
-  the measured denominator) and enforces the business-logic line floor
+  agent reaches the default, large-archive AND sootup surefire executions
+  — #206 ruling 4, 2026-12-09: once every scene-building cell is tagged
+  into the sootup lane, that lane is the only measurer of the SootUp
+  scene pipeline, so measured == tested; the java25 execution stays
+  uninstrumented per #164) and enforces the business-logic line floor
   natively via JaCoCo's `check` goal (`check@coverage-floor` execution in
   pom.xml, #190 native-gates): BUNDLE LINE COVEREDRATIO >= 0.85, excluding
   `ManualAnalysisMain` (manual-analysis CLI entry point; #75 rationale;
@@ -167,7 +178,19 @@ green in isolation do not prove their composition.
   `sootup` and run in their own surefire execution with a fixed 6 GB heap and
   parallelism 2 (one scene needs ~3 GB of ASM-materialized classpath;
   measured: 1–3 GB heaps OOM the lane), so a green run always reports the
-  full execution count across the three report directories. On a
+  full execution count across the three report directories. Lane
+  convention (#206, owner rulings 2026-12-09): a test cell that builds a
+  SootUp scene — one-arg `analyze(context)`, `analyzeSourceArchive`,
+  `SootUpBaseGraphProvider` direct, `SootUpInputLocationFactory.createView`
+  (any direct JavaView construction), or a CLI path to them — carries
+  `@Tag("sootup")`. Method-level tagging is always acceptable; class-level
+  is the terse form for classes whose every cell builds a scene; mixed
+  classes tag their scene cells only, leaving their cheap non-scene
+  cells in the fast default lane (coverage is NOT the reason: the
+  sootup execution carries the JaCoCo agent too, so class-tagged cells
+  still write execution data — the boundary is the lane budget, the
+  fixed 6 GB heap / parallelism 2 that cheap cells have no reason to
+  pay). On a
   memory-constrained host,
   `JAVA_TOOL_OPTIONS=-Djunit.jupiter.execution.parallel.enabled=false make
   adapter-test` runs the same suite serially.

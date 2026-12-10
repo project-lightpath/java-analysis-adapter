@@ -233,7 +233,14 @@ class AdvisoryTypeLookupTest {
         lookup.unparsedDeclaredFiles().toString());
   }
 
-  /** A10: secondary top-level types in one file are invisible (envelope pin). */
+  /**
+   * A10: secondary top-level types in one file — the walk's
+   * first-type-only envelope key cannot see them, but the advisory
+   * javac index can (issue #211: the advisory lane's NAME answers are
+   * javac-first when the index is healthy; the site is the walked
+   * file). The pre-#211 envelope pin expected empty; the recovery is
+   * the umbrella-AC direction for the investigation-only lane.
+   */
   @Test
   void secondaryTopLevelTypeIsInvisible() throws IOException {
     Path root = temp.resolve("a10");
@@ -243,8 +250,15 @@ class AdvisoryTypeLookupTest {
     AnalysisContext context = baseBuilder("a10", root, sourceRoot).build();
 
     assertTrue(AdvisoryTypeLookup.of(context).resolve("demo.First").isPresent());
-    assertEquals(Optional.empty(),
-        AdvisoryTypeLookup.of(context).resolve("demo.Second"));
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> second =
+        AdvisoryTypeLookup.of(context).resolve("demo.Second");
+    assertTrue(second.isPresent(),
+        "the index recovers the secondary top-level type the walk's "
+            + "first-type envelope key cannot see");
+    assertEquals("demo.Second", second.get().typeName());
+    assertEquals(1, second.get().sites().size());
+    assertTrue(second.get().sites().get(0).displayPath().endsWith("First.java"),
+        second.get().sites().toString());
   }
 
   /** A11: a declared root whose directory is missing is recorded, not silent. */
@@ -331,6 +345,232 @@ class AdvisoryTypeLookupTest {
         answer.get().sites().get(0);
     assertEquals("test/included", site.scopeLabel());
     assertFalse(site.admittedToDefaultFacts());
+  }
+
+  /**
+   * PLAN-211 §16 cell 25 (CodeRabbit B-69Q, main-path half): a cached
+   * index member hit from a DELETED source file must not confirm a
+   * nested chain the current walk does not declare. The walk keys
+   * FIRST types only, so after deleting the test duplicate that
+   * declared Inner, the surviving production Outer carries no such
+   * declaration — the stale member hit keeps the chain UNVERIFIED.
+   */
+  @Test
+  void staleMemberHitCannotConfirmAChain() throws IOException {
+    Path root = temp.resolve("c25");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/Outer.java",
+        "package demo; public class Outer {}");
+    write(testRoot, "demo/Duplicate.java", """
+        package demo;
+        class Outer {
+          class Inner {}
+        }
+        """);
+    AnalysisContext context = baseBuilder("c25", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot,
+            AnalysisContext.Scope.TEST, true)
+        .build();
+    // Warm the advisory index cache with both declarations.
+    AdvisoryTypeLookup before = AdvisoryTypeLookup.of(context);
+    assertTrue(before.resolve("demo.Outer$Inner").isPresent());
+    assertTrue(before.resolve("demo.Outer$Inner")
+        .filter(answer -> !answer.nestedTypeUnverified()).isPresent());
+
+    // Delete the file whose member proved the chain; a NEW lookup on
+    // the SAME context walks the current roots but reuses the cached
+    // index: the stale member hit must not confirm the chain.
+    Files.delete(testRoot.resolve("demo/Duplicate.java"));
+    AdvisoryTypeLookup after = AdvisoryTypeLookup.of(context);
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> stale =
+        after.resolve("demo.Outer$Inner");
+    assertTrue(stale.isPresent(), "the surviving enclosing declaration "
+        + "still answers");
+    assertTrue(stale.get().nestedTypeUnverified(),
+        "the chain is confirmed only by a hit in a file the current "
+            + "walk does not contain — unverified, never a confirmed "
+            + "declaration fact: " + stale.get());
+  }
+
+  /**
+   * PLAN-211 §16 cell 25, second half (F1 + R2-F4 — the
+   * re-derivation arm). The arm's home territory is a {@code $}-NAMED
+   * owner: deriveQuery splits "demo.A$B$C" at the FIRST {@code $}, so
+   * topLevel "demo.A" resolves no record and reDerivedAnswer runs. A
+   * duplicate {@code A$B} SURVIVES in a current file while the
+   * member-declaring file is deleted: without the T4 guard the cached
+   * member hit would re-derive the chain through the surviving
+   * owner's sites (confirming a chain the current walk does not
+   * declare, unverified=false); with it, ownership is unproven —
+   * empty, the textual verdict stands (abstention is the safe
+   * direction).
+   */
+  @Test
+  void staleMemberHitCannotReDeriveAChain() throws IOException {
+    Path root = temp.resolve("c25b");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    // A$B is SECONDARY in the surviving file; the walk keys First.
+    write(sourceRoot, "demo/First.java",
+        "package demo; public class First {} class A$B {}");
+    // The duplicate A$B that declares the member C — deleted below.
+    write(testRoot, "demo/Duplicate.java",
+        "package demo; class A$B { class C {} }");
+    AnalysisContext context = baseBuilder("c25b", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot,
+            AnalysisContext.Scope.TEST, true)
+        .build();
+    // Warm the cache: the re-derivation arm answers through the
+    // member hit (the current walk owns the declaring file).
+    AdvisoryTypeLookup before = AdvisoryTypeLookup.of(context);
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> warm =
+        before.resolve("demo.A$B$C");
+    assertTrue(warm.isPresent() && !warm.get().nestedTypeUnverified(),
+        "with the declaring file present the re-derivation arm "
+            + "confirms the chain: " + warm);
+
+    // Delete the member-declaring file; the duplicate owner SURVIVES.
+    // The cached member hit proves nothing about the current walk —
+    // the arm must not re-derive the chain from it.
+    Files.delete(testRoot.resolve("demo/Duplicate.java"));
+    AdvisoryTypeLookup after = AdvisoryTypeLookup.of(context);
+    assertTrue(after.resolve("demo.A$B$C").isEmpty(),
+        "a stale member hit whose file the current walk does not "
+            + "contain never re-derives a chain — the textual verdict "
+            + "stands: " + after.resolve("demo.A$B$C"));
+  }
+
+  /**
+   * PLAN-211 §17 cell 29 (B-CCrLT — filter-then-select): BOTH
+   * duplicate A$B declarations declare C; the file whose cached hit
+   * resolves FIRST (the MAIN duplicate: the build order is
+   * absolute-path-lexicographic) is deleted while the TEST duplicate
+   * survives declaring the chain. The get(0)-then-guard rejects the
+   * answer despite the surviving current declaration; the fix selects
+   * the first CURRENT hit and returns empty only when none remain.
+   */
+  @Test
+  void currentMemberHitIsSelectedBeforeRejection() throws IOException {
+    Path root = temp.resolve("c29");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    // C declared in BOTH duplicates: the main file's cached hit is
+    // get(0) (absolute-path sort); the SURVIVOR must still answer.
+    write(sourceRoot, "demo/First.java",
+        "package demo; public class First {} class A$B { class C {} }");
+    write(testRoot, "demo/Duplicate.java",
+        "package demo; class A$B { class C {} }");
+    AnalysisContext context = baseBuilder("c29", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot,
+            AnalysisContext.Scope.TEST, true)
+        .build();
+    // Warm the cache with both duplicates present.
+    AdvisoryTypeLookup before = AdvisoryTypeLookup.of(context);
+    assertTrue(before.resolve("demo.A$B$C")
+        .filter(answer -> !answer.nestedTypeUnverified()).isPresent());
+
+    // Delete the MAIN duplicate (the get(0) cached hit's file); the
+    // TEST duplicate survives and declares the chain.
+    Files.delete(sourceRoot.resolve("demo/First.java"));
+    AdvisoryTypeLookup after = AdvisoryTypeLookup.of(context);
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> survivor =
+        after.resolve("demo.A$B$C");
+    assertTrue(survivor.isPresent(),
+        "the surviving current declaration must still answer — "
+            + "rejection applies only when NO usable candidate "
+            + "remains: " + survivor);
+    assertTrue(!survivor.get().nestedTypeUnverified(),
+        "the surviving declaration declares the chain: " + survivor);
+    assertTrue(survivor.get().sites().stream()
+            .anyMatch(site -> site.displayPath().contains("Duplicate")),
+        "the site is the SURVIVING declaration's: " + survivor.get());
+  }
+
+  /**
+   * PLAN-211 §17 cell 30 (B-CCrLd — content-staleness, committed
+   * c25b geometry): the C-declaring TEST duplicate is REWRITTEN to an
+   * empty A\$B — the file still exists, but NO current site declares
+   * the chain. The cached member hit confirms through the hardcoded
+   * false; the T8 grounding degrades it to UNVERIFIED with the sites
+   * retained — never a fabricated confirmation.
+   */
+  @Test
+  void contentStaleHitDegradesToUnverified() throws IOException {
+    Path root = temp.resolve("c30");
+    Path sourceRoot = root.resolve("src/main/java");
+    Path testRoot = root.resolve("src/test/java");
+    write(sourceRoot, "demo/First.java",
+        "package demo; public class First {} class A$B {}");
+    write(testRoot, "demo/Duplicate.java",
+        "package demo; class A$B { class C {} }");
+    AnalysisContext context = baseBuilder("c30", root, sourceRoot)
+        .sourceRoot("src/test/java", testRoot,
+            AnalysisContext.Scope.TEST, true)
+        .build();
+    AdvisoryTypeLookup before = AdvisoryTypeLookup.of(context);
+    assertTrue(before.resolve("demo.A$B$C")
+        .filter(answer -> !answer.nestedTypeUnverified()).isPresent());
+
+    // REWRITE the test duplicate to an EMPTY A\$B — the file stays on
+    // disk, the content no longer declares C.
+    Files.writeString(testRoot.resolve("demo/Duplicate.java"),
+        "package demo; class A$B {}\n");
+    AdvisoryTypeLookup after = AdvisoryTypeLookup.of(context);
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> answer =
+        after.resolve("demo.A$B$C");
+    assertTrue(answer.isPresent(),
+        "the enclosing owner is still current — the answer keeps the "
+            + "sites with the chain degraded to UNVERIFIED: " + answer);
+    assertTrue(answer.get().nestedTypeUnverified(),
+        "the cached hit confirms a chain no current source declares — "
+            + "degraded to unverified, never a confirmed chain: "
+            + answer.get());
+  }
+
+  /**
+   * PLAN-211 §16 cell 26 (CodeRabbit B-69a): a coverage-degraded
+   * index cannot REFUTE a chain, but it still owns the
+   * enclosing-declaration sites it saw — the degraded branch retains
+   * the enclosing sites with the chain unverified instead of
+   * collapsing to resolved=false while the control top-level query
+   * answers with both sites.
+   */
+  @Test
+  void degradedIndexKeepsEnclosingSitesForNestedQueries() throws IOException {
+    Path root = temp.resolve("c26");
+    Path sourceRoot = root.resolve("src/main/java");
+    write(sourceRoot, "demo/First.java",
+        "package demo; public class First {} class Second {}");
+    // Second is SECONDARY in both files: the walk's first-type key has
+    // no demo.Second entry — only the javac index sees the enclosing
+    // declarations (the CodeRabbit 69a shape).
+    write(sourceRoot, "demo/Second.java",
+        "package demo; public class Holder {} class Second {}");
+    AnalysisContext context = baseBuilder("c26", root, sourceRoot).build();
+    AdvisoryTypeLookup lookup = AdvisoryTypeLookup.of(context);
+
+    // Control: the top-level duplicate answers with both sites.
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> control =
+        lookup.resolve("demo.Second");
+    assertTrue(control.isPresent());
+    assertEquals(2, control.get().sites().size(),
+        control.get().toString());
+
+    // The nested query: the index is duplicate_binary_name-degraded
+    // (never refutes the chain) — but the two enclosing declarations
+    // still carry the answer's sites where the walk's first-type key
+    // cannot.
+    Optional<AdvisoryTypeLookup.AdvisoryTypeAnswer> nested =
+        lookup.resolve("demo.Second$Missing");
+    assertTrue(nested.isPresent(),
+        "the degraded index retains the enclosing sites — the walk "
+            + "keys First-type names only, so falling to the textual "
+            + "verdict would lose them");
+    assertEquals("demo.Second", nested.get().typeName());
+    assertTrue(nested.get().nestedTypeUnverified(),
+        "the poisoned duplicate group never refutes or confirms the "
+            + "chain: " + nested.get());
   }
 
   /** A14: a top-level type whose name contains `$` resolves exactly. */

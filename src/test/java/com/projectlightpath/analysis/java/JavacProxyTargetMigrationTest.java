@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
@@ -64,6 +65,7 @@ class JavacProxyTargetMigrationTest {
   // shape repairs the row match flag-on. Flag-off keeps the textual
   // abstention (no proxy fact). A14 rides here: the seam carries no
   // evidence channel (diagnostics stay empty).
+  @Tag("sootup")
   @Test
   void nestedBinarySpellingRepairsFlagOn() throws IOException {
     Path sourceRoot = root("a1");
@@ -87,6 +89,7 @@ class JavacProxyTargetMigrationTest {
   }
 
   // A2: the dotted canonical nested spelling (`demo.Outer.Inner`).
+  @Tag("sootup")
   @Test
   void nestedCanonicalSpellingRepairsFlagOn() throws IOException {
     Path sourceRoot = root("a2");
@@ -106,6 +109,7 @@ class JavacProxyTargetMigrationTest {
   }
 
   // A3: the nested SIMPLE name (`Inner`) — unique in the index.
+  @Tag("sootup")
   @Test
   void nestedSimpleNameRepairsFlagOn() throws IOException {
     Path sourceRoot = root("a3");
@@ -126,6 +130,7 @@ class JavacProxyTargetMigrationTest {
 
   // A4: the nested simple name is AMBIGUOUS in the index (a second
   // usable Inner elsewhere) — abstention is preserved.
+  @Tag("sootup")
   @Test
   void ambiguousNestedSimpleNameStaysUnmatched() throws IOException {
     Path sourceRoot = root("a4");
@@ -151,6 +156,7 @@ class JavacProxyTargetMigrationTest {
 
   // A5: two TOP-LEVEL files share the simple name — the textual arm-3
   // abstention (2 files) is preserved by the index count (2 usable).
+  @Tag("sootup")
   @Test
   void ambiguousTopLevelSimpleNameStaysUnmatched() throws IOException {
     Path sourceRoot = root("a5");
@@ -180,6 +186,7 @@ class JavacProxyTargetMigrationTest {
 
   // A6: qualified divergent spellings never repair (a different type
   // is a different type; case-divergence included).
+  @Tag("sootup")
   @Test
   void divergentQualifiedSpellingsNeverRepair() throws IOException {
     Path sourceRoot = root("a6");
@@ -204,6 +211,7 @@ class JavacProxyTargetMigrationTest {
 
   // A7: the control — a top-level target with the exact qualified
   // spelling matches in BOTH flag states (the textual arm 1 answer).
+  @Tag("sootup")
   @Test
   void topLevelExactSpellingMatchesInBothFlagStates() throws IOException {
     Path sourceRoot = root("a7");
@@ -230,6 +238,7 @@ class JavacProxyTargetMigrationTest {
   // A8: characterization — a row naming the TOP-LEVEL type of a
   // nested-method target still matches (the pre-existing arm-1
   // over-approximation, kept by repair-only).
+  @Tag("sootup")
   @Test
   void topLevelSpellingForNestedMethodKeepsTextualAnswer() throws IOException {
     Path sourceRoot = root("a8");
@@ -251,6 +260,7 @@ class JavacProxyTargetMigrationTest {
   // A9: an anonymous-class owner (`demo.Own$1` binary spelling) — the
   // anchor resolves `unknown`, which names no index type: decline in
   // both flag states.
+  @Tag("sootup")
   @Test
   void anonymousOwnerDeclines() throws IOException {
     Path sourceRoot = root("a9");
@@ -283,6 +293,7 @@ class JavacProxyTargetMigrationTest {
 
   // A10: a local-class owner — a STRUCTURAL decline (shapeIsUsable
   // excludes the LOCAL nesting kind), not a probe-dependent one.
+  @Tag("sootup")
   @Test
   void localClassOwnerDeclines() throws IOException {
     Path sourceRoot = root("a10");
@@ -320,6 +331,7 @@ class JavacProxyTargetMigrationTest {
   // A11/A11b: D1 — the shape arm performs NO generic erasure; both
   // the qualified and the unqualified generic spellings stay FALSE
   // (the textual arms already refused them).
+  @Tag("sootup")
   @Test
   void genericSpellingsNeverRepair() throws IOException {
     Path sourceRoot = root("a11");
@@ -374,6 +386,7 @@ class JavacProxyTargetMigrationTest {
   // A13: an error-shaped declaring type (CYCLIC inheritance — probe
   // P3: `extends missing.B` does NOT set type-level errorType) —
   // decline in both flag states.
+  @Tag("sootup")
   @Test
   void cyclicDeclaringTypeDeclines() throws IOException {
     Path sourceRoot = root("a13");
@@ -407,6 +420,7 @@ class JavacProxyTargetMigrationTest {
   // resolve demo.Outer$Inner$First (a usable index type), the
   // normalized anchor resolves demo.Outer$Inner. Red under exactly
   // the raw-anchor mutation.
+  @Tag("sootup")
   @Test
   void anchorDivergencePinRepairsTheTrueOwner() throws IOException {
     Path sourceRoot = root("a15");
@@ -445,6 +459,7 @@ class JavacProxyTargetMigrationTest {
   // cyclic duplicate in a SECOND package — same-package would trip
   // flagDuplicates and mark both unusable) and abstains; the index
   // sees exactly 1 USABLE Inner and repairs.
+  @Tag("sootup")
   @Test
   void errorTypedDuplicateSimpleNameRepairsThroughTheIndex() throws IOException {
     Path sourceRoot = root("a16");
@@ -477,6 +492,7 @@ class JavacProxyTargetMigrationTest {
   // by the candidateId filter (it compares TOP-LEVEL simple names;
   // the full binary spelling is also dropped). Characterization: the
   // candidateId filter is out of scope.
+  @Tag("sootup")
   @Test
   void candidateIdFilterStillComparesTopLevelSimpleNames() throws IOException {
     Path sourceRoot = root("a17");
@@ -502,6 +518,7 @@ class JavacProxyTargetMigrationTest {
   // DESCRIPTOR-BEARING row repairs its exact overload; a DESCRIPTORLESS
   // row keeps the descriptorless-ambiguity downgrade (the repair must
   // not bypass the overload guard).
+  @Tag("sootup")
   @Test
   void overloadedNestedOwnerKeepsDescriptorSemantics() throws IOException {
     Path sourceRoot = root("a18");
@@ -571,6 +588,7 @@ class JavacProxyTargetMigrationTest {
   // normalized anchor: the qualified arm compares exact identities,
   // and the member-membership confirmation would decline the sibling
   // even if the names agreed (receipt M8).
+  @Tag("sootup")
   @Test
   void rowNamingTheUsableSiblingNeverRepairs() throws IOException {
     Path sourceRoot = root("a19");
@@ -607,6 +625,7 @@ class JavacProxyTargetMigrationTest {
   // member — receipt M9: under the raw-anchor mutation with the kind
   // check removed, the constructor would satisfy the filter and
   // fabricate the repair).
+  @Tag("sootup")
   @Test
   void siblingNamedLikeTheMethodNeverRepairs() throws IOException {
     Path sourceRoot = root("a20");
@@ -644,6 +663,7 @@ class JavacProxyTargetMigrationTest {
   // count map under-declares the ambiguity and would repair a row
   // the arm-3 semantics refuse. Red under the lowercased-key
   // mutation (receipt M10).
+  @Tag("sootup")
   @Test
   void caseFoldVariantSiblingStaysAmbiguous() throws IOException {
     Path sourceRoot = root("a21");
@@ -673,6 +693,7 @@ class JavacProxyTargetMigrationTest {
 
   // Q1: a normal-scoped Quarkus nested owner repairs through the same
   // seam (binary spelling).
+  @Tag("sootup")
   @Test
   void quarkusNestedOwnerRepairs() throws IOException {
     Path sourceRoot = root("q1");
@@ -701,6 +722,7 @@ class JavacProxyTargetMigrationTest {
   // repaired active+selected non-overloaded row flips
   // exactMetadataTarget and the fact EMITS (the sanctioned
   // vacuum-fill promotion: external metadata naming the true target).
+  @Tag("sootup")
   @Test
   void quarkusNonNormalScopedTargetEmitsThroughTheRepairedRow()
       throws IOException {

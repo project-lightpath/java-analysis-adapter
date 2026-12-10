@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
@@ -60,6 +61,7 @@ class JavacValuesMirrorAnswerTest {
   // this slice exists for).
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void nestedProfileConflictAnswersFromTheMirror() throws IOException {
     AnalysisContext context = springContext("nested-mirror-answer", Map.of(
@@ -131,6 +133,7 @@ class JavacValuesMirrorAnswerTest {
   // transitively (the same count-0 conflict arm).
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void escapeProfileConflictAnswersFromTheMirror() throws IOException {
     AnalysisContext context = springContext("escape-mirror-answer", Map.of(
@@ -189,6 +192,7 @@ class JavacValuesMirrorAnswerTest {
   // TODAY's behavior as the boundary the mirror-answer must not cross.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void unrenderableMirrorConflictStaysFailClosed() throws IOException {
     AnalysisContext context = springContext("unrenderable-conflict", Map.of(
@@ -348,6 +352,7 @@ class JavacValuesMirrorAnswerTest {
   // unreadable and may have overridden.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void methodMarkerSurvivesEmptyMediaFallback() throws IOException {
     Map<String, String> files = Map.of(
@@ -456,6 +461,7 @@ class JavacValuesMirrorAnswerTest {
   // per-block merge keeps both blocks' TRUE values.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void producerSiteMirrorAnswerMergesBothBlocks() throws IOException {
     AnalysisContext context = springContext("producer-mirror-answer", Map.of(
@@ -566,6 +572,7 @@ class JavacValuesMirrorAnswerTest {
   // visibility channel); flag-off constructs no evidence.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void routeUnrenderableConflictMarksTheTextualResidual() throws IOException {
     Map<String, String> files = Map.of(
@@ -623,6 +630,7 @@ class JavacValuesMirrorAnswerTest {
   // PLAN-209 §5-R1a).
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void routeEmptyMirrorAnswerDropsLikeTheCleanSite() throws IOException {
     Map<String, String> files = Map.of(
@@ -672,6 +680,7 @@ class JavacValuesMirrorAnswerTest {
   // the mirror holds the true method path).
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void routeMethodValuesConflictAnswersFromTheMirror() throws IOException {
     Map<String, String> files = Map.of(
@@ -772,6 +781,7 @@ class JavacValuesMirrorAnswerTest {
   // fact carries the marker.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void duplicateRouteCandidatesMergeTheMarker() throws IOException {
     Map<String, String> files = Map.of(
@@ -847,6 +857,7 @@ class JavacValuesMirrorAnswerTest {
   // unprovable conflict does not mark the route.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void mediaEvidenceFollowsTheSelectedValuesBlock() throws IOException {
     Map<String, String> files = Map.of(
@@ -900,6 +911,7 @@ class JavacValuesMirrorAnswerTest {
   // not the method, whichever kind is merged first.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void classBlockEvidencePrecedesMethodBlockAcrossKinds() throws IOException {
     Map<String, String> files = Map.of(

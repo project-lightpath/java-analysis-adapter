@@ -535,8 +535,6 @@ static final List<String> SUPPORTED_HTTP_METHODS =
     }
   }
 
-  record ConstructorInfo(String annotations, String parameters, int start) {}
-
   record GeneratedMethod(SourceFile file, MethodInfo method) {}
 
   record LifecycleMethod(
