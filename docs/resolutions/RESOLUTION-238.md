@@ -20,22 +20,22 @@ full fixture, cross-suite, and e2e censuses).
    `Gate.BEAN` arm via `witnessedFor` (the same single-sourced key
    helper); type-level base admission is removed (per-plan mv2a
    proved it would fabricate overridden base methods). Cells
-   K96/K97/K97b; union-merge for same-named bases, no empty-set
+   K105/K106/K106b; union-merge for same-named bases, no empty-set
    entries, `getOrDefault` fail-closed lookup.
 2. **Scheduler promotions in the observer evidence channel (R3):
    FIXED.** `observerBeanEvidence` admits
    `schedulerAutoAddScopeTypes` (the one-line R3 fix, #238-sanctioned);
    the @Scheduled arm keeps `Set.of()` and gains nothing (K17
-   discipline re-derived green). Cell K98; instance-only filter
+   discipline re-derived green). Cell K107; instance-only filter
    retained in the mirror (K93b).
 3. **Proxy/registration gates' kind-blindness: FIXED at every audited
    site.** The weakness-disposition census found THREE
    annotation-driven `cdiBean` gates; all now use the unified
    `isQuarkusBeanCandidateDeclared` (findBeans candidate-loop model —
    Arc rejects enum/abstract/interface/vetoed/local/non-static-member
-   kinds before bean-annotation discovery): `proxyTargets` (K99/K100),
-   `FrameworkBeanScanning.addTypeCandidate` (K100b/K101), and
-   `FrameworkInjectionScanning.componentOrPath` (K100c/K102; the
+   kinds before bean-annotation discovery): `proxyTargets` (K108/K109),
+   `FrameworkBeanScanning.addTypeCandidate` (K109b/K110), and
+   `FrameworkInjectionScanning.componentOrPath` (K109c/K111; the
    constructor arm is `annotated`-only and unaffected; the `@Path`
    disjunct is untouched and faithful — JAX-RS annotations are
    inherited by implementing classes and interfaces cannot declare
@@ -50,7 +50,7 @@ full fixture, cross-suite, and e2e censuses).
    `routesForFile` carry (#159 item 3, inclusive bounds). An
    anonymous-class or enum-constant-body `@Produces` no longer
    fabricates the top-level owner through `candidateId` when an
-   injection consumer materializes the fact. Cells K103/K103b (the
+   injection consumer materializes the fact. Cells K112/K112b (the
    constant-body corner was plan-review round 3 finding 2 — the
    range list provably covers it; round 4 proved the members are
    enumerated and `factOwner` attributes them to the file's top level
@@ -59,7 +59,7 @@ full fixture, cross-suite, and e2e censuses).
    now pinned.** The scanner excludes `package-info.java` at
    selection (`isDescriptorSource`), so the text seam never sees the
    package veto (ArC 3.40.1 `isVetoed`'s second arm, javap 3662–3688,
-   FV1/FV2). K104 characterizes the over-approximation visible (the
+   FV1/FV2). K113 characterizes the over-approximation visible (the
    observer still emits); modeling it needs package-declaration
    parsing and is unbounded for this issue. The flag-on javac
    `packageAnnotations` surface is noted, not wired.
@@ -91,7 +91,7 @@ full fixture, cross-suite, and e2e censuses).
 
 ## RED-partition disclosures (no production change)
 
-- K100b/K101's first draft filtered `callee ==` bare type and passed
+- K109b/K110's first draft filtered `callee ==` bare type and passed
   vacuously — a type candidate's injection fact callee is
   `Type#<init>`; corrected to `startsWith("Type#")` and re-reddened.
 - mv2b's predicted partition omitted K42 (the private-namesake pin of
@@ -103,22 +103,22 @@ full fixture, cross-suite, and e2e censuses).
 FactsTest runs, exact partitions by run)
 
 - **mv1** (per-key witness reverted to the type-level collision skip)
-  ⇒ red exactly {K96, K97, K97b}, 319 green.
+  ⇒ red exactly {K105, K106, K106b}, 319 green.
 - **mv2a** (gate witness degraded to map-entry presence) ⇒ red
-  exactly {K96, K97} — the fabrication-direction door type
+  exactly {K105, K106} — the fabrication-direction door type
   granularity would reopen.
 - **mv2b** (colliding declaration no longer costs its key) ⇒ red by
-  run exactly {K37a, K37b, K42, K87, K96, K97}, 316 green.
-- **mv3** (scheduler admission dropped) ⇒ red exactly {K98}, 322
+  run exactly {K37a, K37b, K42, K87, K105, K106}, 316 green.
+- **mv3** (scheduler admission dropped) ⇒ red exactly {K107}, 322
   green.
-- **mv4** (proxy gate reverted) ⇒ red exactly {K99, K100, K58, K60,
+- **mv4** (proxy gate reverted) ⇒ red exactly {K108, K109, K58, K60,
   K61}, 324 green.
-- **mv5** (candidate gate reverted) ⇒ red exactly {K100b, K101}, 327
+- **mv5** (candidate gate reverted) ⇒ red exactly {K109b, K110}, 327
   green.
-- **mv6** (injection gate reverted) ⇒ red exactly {K100c, K102}, 327
+- **mv6** (injection gate reverted) ⇒ red exactly {K109c, K111}, 327
   green.
-- **mv7** (producer anonymous gate dropped) ⇒ red exactly {K103,
-  K103b}, 330 green.
+- **mv7** (producer anonymous gate dropped) ⇒ red exactly {K112,
+  K112b}, 330 green.
 
 ## Gates
 
@@ -143,6 +143,52 @@ Items 5–8 above; plus the ones inherited unchanged from the #159/#172
 records (generic-specialization under-match in the signature key,
 multi-level inheritance, the #84/#94 family, FLPATH-5124 policy work),
 and the bounded-out families the issue lists (#213, #231).
+
+Post-implementation round 1 additions (root-loss direction, safe):
+
+- **Implicit/compact-file delta of the unified candidate gate**
+  (finding 5): `isQuarkusBeanCandidateDeclared` requires the
+  declaring type's `typeDeclaration` to exist, which an implicit
+  (compact-file) class does not have — a bean-annotated compact file
+  now declines at the three item-3 gates for a SHAPE reason the old
+  pure annotation-text gate did not have. Root-loss only, no pin
+  added (the compact-file bean shape is rare and the decline is the
+  safe direction); recorded so the delta is not silent.
+
+## Post-implementation review round 1 (folded, PLAN-238 §6b)
+
+1. **MAJOR — branch staleness / K-cell collision:** origin/main
+   advanced through #236/#239 while this branch was in flight, and
+   #239 added its own K96 cell with receipt vocabulary
+   (`k96DirectStaticObservesOnConcreteBeanEmits`, RESOLUTION-213).
+   Rebased onto 045ace23; this branch's series renumbered
+   K96–K104 → **K105–K113** everywhere (test methods/roots/javadocs,
+   PLAN-238, this record, and every commit message — msg-filter
+   rewrite before push). #239's K33/K96-static javadoc upgrade to
+   `isAbstractObservesBeanBase` was merged into the restructured
+   file during the rebase; the per-key witness channel is CONSISTENT
+   with #239's receipts (findBeans has no staticness filter on
+   either walk — staticness-blind is the grounded behavior, and
+   `witnessedObserverSignatureKeys` consults no staticness).
+2. **The generated-source channel's position-blind owner (finding
+   4): FIXED.** `generatedMethods` had no anonymous-range gate while
+   `BoundedFrameworkModelGeneratedFacts` builds owners from the
+   file-level `factOwner` — an anonymous-body method in a generated
+   file fabricated the top-level mapper as its owner. The same
+   gate as proxy/route/producer now abstains those members; cell
+   **K114** (`JavaAnalysisAdapterTest.k114GeneratedAnonymousMemberAbstains`,
+   mv8 receipt). The Spring @Bean/registration paths were verified
+   safe (owners resolve through `typeContaining`, which returns
+   "unknown" inside anonymous ranges).
+3. **Stale-symbol test texts (finding 3):** the K17-region assertion
+   message and two cell javadocs cited the dead
+   `inheritedObserverBases`/`concreteSubclassBeanExists` names —
+   rewritten (sanctioned doc-only micro-edits).
+4. **Two NITs folded:** the dangling one-line javadoc restored onto
+   `gateAllows`; the per-method `QuarkusGateEvidence` allocation
+   hoisted (scan-constant no-witness record, per-method allocation
+   only when a witness fires). mv2b phrasing harmonized
+   cell-granular across PLAN and this record.
 
 ## Commit ledger
 

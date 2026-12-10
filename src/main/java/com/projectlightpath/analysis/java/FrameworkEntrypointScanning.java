@@ -232,6 +232,12 @@ final class FrameworkEntrypointScanning {
       Map<String, Set<String>> inheritedObserverWitnesses) {
     List<SourceMetadataScannerState.FrameworkEntrypointMethod> result = new ArrayList<>();
     Set<String> registeredBeanTypes = registeredBeanTypes(scanner, framework);
+    // #238 post-impl review round 1 finding 6: the two scan-constant
+    // members are shared — only the witness varies per method, so the
+    // empty-witness record is allocated once per scan (the per-method
+    // branch allocates only when a witness map exists).
+    QuarkusGateEvidence noWitnessEvidence =
+        new QuarkusGateEvidence(registeredBeanTypes, quarkusBeanEvidenceTypes, false);
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (SourceMetadataScannerState.MethodInfo method
           : SourceMetadataScanner.methods(file)) {
@@ -250,10 +256,12 @@ final class FrameworkEntrypointScanning {
         boolean inheritedObserverWitness = !inheritedObserverWitnesses.isEmpty()
             && InheritedObserverScanning.witnessedFor(
                 scanner, file, declaringType, method, inheritedObserverWitnesses);
+        QuarkusGateEvidence evidence = inheritedObserverWitness
+            ? new QuarkusGateEvidence(
+                registeredBeanTypes, quarkusBeanEvidenceTypes, true)
+            : noWitnessEvidence;
         if (!gateAllows(scanner, framework, gate, file, declaringType,
-            staticMethod, new QuarkusGateEvidence(
-                registeredBeanTypes, quarkusBeanEvidenceTypes,
-                inheritedObserverWitness))) {
+            staticMethod, evidence)) {
           continue;
         }
         String block = parameterPosition ? method.parameters() : method.annotationBlock();
@@ -335,7 +343,6 @@ final class FrameworkEntrypointScanning {
     return FrameworkMainMethodScanning.mainMethods(scanner);
   }
 
-  /** Applies one scan's declaring-type gate. */
   /**
    * The per-method gate inputs that vary by SCAN configuration plus
    * the one that varies by METHOD (#238 item 1): the Spring
@@ -349,6 +356,7 @@ final class FrameworkEntrypointScanning {
       Set<String> beanEvidenceTypes,
       boolean inheritedObserverWitness) {}
 
+  /** Applies one scan's declaring-type gate. */
   private static boolean gateAllows(
       SourceMetadataScanner scanner,
       AnalysisContext.Framework framework,

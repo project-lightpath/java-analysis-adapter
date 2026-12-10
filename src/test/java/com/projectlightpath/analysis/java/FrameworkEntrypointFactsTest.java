@@ -7415,8 +7415,9 @@ final class FrameworkEntrypointFactsTest {
         .filter(f -> f.relationshipType().equals("framework_entrypoint"))
         .filter(f -> f.callee().endsWith("#tick"))
         .toList().isEmpty(),
-        "the inheritedObserverBases channel reaches only the @Observes "
-            + "scan (the scheduled scan passes an empty evidence set); "
+        "the inheritedObserverSignatures channel reaches only the "
+            + "@Observes scan (the scheduled scan passes an empty "
+            + "witness map and evidence set); "
             + "facts: " + scheduledFacts.frameworkFacts());
   }
 
@@ -9243,8 +9244,9 @@ final class FrameworkEntrypointFactsTest {
   /**
    * K73 (PIN): TOP-LEVEL abstract `@ApplicationScoped` `@Observes`
    * base + concrete STATIC-NESTED `@ApplicationScoped` subclass — the
-   * base observer EMITS via `inheritedObserverBases` membership, the
-   * evidence-set disjunct that deliberately BYPASSES the candidate
+   * base observer EMITS via the inherited-observer witness channel
+   * (`inheritedObserverSignatures` — the per-signature evidence
+   * disjunct that deliberately BYPASSES the candidate
    * predicate (ArC registers through the subclass bean; the base's
    * own non-candidate shape is irrelevant). Guards a future over-fix
    * shape-gating the base arm. (A NESTED base is unresolvable as a
@@ -10047,7 +10049,8 @@ final class FrameworkEntrypointFactsTest {
    * K94 (P2.15.1, RED — the F5 × abstract-arm interaction): an
    * ABSTRACT `@ApplicationScoped` base with `@Observes` plus an
    * UNSCOPED child with an instance `@Scheduled`. F5's witness serves
-   * BOTH base arms (the shared concreteSubclassBeanExists), so the
+   * BOTH base arms (the shared per-key witness builder,
+   * `witnessedObserverSignatureKeys`), so the
    * abstract base's observer EMITS; a wiring defect admitting the
    * scheduler set into only the vetoed path reddens this cell.
    */
@@ -10117,7 +10120,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   // ------------------------------------------------------------------
-  // K96–K97b (#238 item 1, R2): the PER-SIGNATURE witness channel.
+  // K105–K106b (#238 item 1, R2): the PER-SIGNATURE witness channel.
   // ArC's inherited-method walk dedupes by MethodSignatureKey, so a
   // partial override must cost only ITS key — the non-overridden
   // base observers still register through the child bean. Today
@@ -10126,7 +10129,7 @@ final class FrameworkEntrypointFactsTest {
   // ------------------------------------------------------------------
 
   /**
-   * K96 (#238 item 1, RED — the abstract arm): an abstract
+   * K105 (#238 item 1, RED — the abstract arm): an abstract
    * bean-annotated base with TWO `@Observes` methods; the concrete
    * bean subclass overrides only ONE. Per-key: the base's
    * NON-overridden observer still registers through the child bean
@@ -10135,7 +10138,7 @@ final class FrameworkEntrypointFactsTest {
    * which the direct arm emits on its own).
    */
   @Test
-  void k96PartialOverrideKeepsNonOverriddenObserver() throws IOException {
+  void k105PartialOverrideKeepsNonOverriddenObserver() throws IOException {
     Path root = quarkusRoot("quarkus-k96/src/main/java");
     write(root, "demo/Pb96.java", """
         package demo;
@@ -10173,13 +10176,13 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K97 (#238 item 1, RED — the vetoed arm): the same partition on
+   * K106 (#238 item 1, RED — the vetoed arm): the same partition on
    * the CR-3/F4 vetoed corner; both base arms share the per-key
    * witness, so a wiring defect splitting them reddens a cell.
    */
   @Test
-  void k97VetoedBasePartialOverrideKeepsNonOverriddenObserver() throws IOException {
-    Path root = quarkusRoot("quarkus-k97/src/main/java");
+  void k106VetoedBasePartialOverrideKeepsNonOverriddenObserver() throws IOException {
+    Path root = quarkusRoot("quarkus-k106/src/main/java");
     write(root, "demo/Vb97.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -10216,7 +10219,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K97b (#238 item 1, RED — per-key, multiple children): TWO
+   * K106b (#238 item 1, RED — per-key, multiple children): TWO
    * bean-annotated children, each overriding a DISJOINT one of the
    * two base `@Observes` methods (plan-review round 2 finding 2: a
    * fully clean child would not redden — today's type-level witness
@@ -10225,8 +10228,8 @@ final class FrameworkEntrypointFactsTest {
    * and the type-level witness is lost entirely.
    */
   @Test
-  void k97bDisjointPartialOverridesKeepBothBaseObservers() throws IOException {
-    Path root = quarkusRoot("quarkus-k97b/src/main/java");
+  void k106bDisjointPartialOverridesKeepBothBaseObservers() throws IOException {
+    Path root = quarkusRoot("quarkus-k106b/src/main/java");
     write(root, "demo/Wb.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -10269,7 +10272,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K98 (#238 item 2, R3 closed): an UNSCOPED concrete class with a
+   * K107 (#238 item 2, R3 closed): an UNSCOPED concrete class with a
    * canonical INSTANCE `@Scheduled` method and its OWN `@Observes`
    * method. SchedulerProcessor's auto-add-scope build step promotes
    * the class to a bean (FV5), so the observer registers — the
@@ -10279,8 +10282,8 @@ final class FrameworkEntrypointFactsTest {
    * boundary); mv3 guards the admission.
    */
   @Test
-  void k98SchedulerPromotedClassOwnObserverEmits() throws IOException {
-    Path root = quarkusRoot("quarkus-k98/src/main/java");
+  void k107SchedulerPromotedClassOwnObserverEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k107/src/main/java");
     write(root, "demo/Sp98.java", """
         package demo;
         import jakarta.enterprise.event.Observes;
@@ -10307,7 +10310,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   // ------------------------------------------------------------------
-  // K99–K102 (incl. K100b/K100c) (#238 item 3): the findBeans-shaped
+  // K108–K111 (incl. K109b/K109c) (#238 item 3): the findBeans-shaped
   // gate at every annotation-driven Quarkus bean gate (proxyTargets,
   // addTypeCandidate, componentOrPath). ArC's candidate loop rejects
   // enum/abstract (and interface/vetoed/local/non-static-member)
@@ -10318,7 +10321,7 @@ final class FrameworkEntrypointFactsTest {
   // ------------------------------------------------------------------
 
   /**
-   * K99 (#238 item 3, RED): an `@ApplicationScoped` ENUM with an
+   * K108 (#238 item 3, RED): an `@ApplicationScoped` ENUM with an
    * enum-own plain method. ArC never creates the client proxy an
    * enum was annotated for (never a bean candidate — the findBeans
    * candidate loop); today the proxy family's annotation-driven gate
@@ -10326,8 +10329,8 @@ final class FrameworkEntrypointFactsTest {
    * fixture is the sanctioned-edit twin of this shape.
    */
   @Test
-  void k99EnumProxyFactKindGatedOut() throws IOException {
-    Path root = quarkusRoot("quarkus-k99/src/main/java");
+  void k108EnumProxyFactKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k108/src/main/java");
     write(root, "demo/EnumProxy.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -10348,14 +10351,14 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K100 (#238 item 3, RED): an `@ApplicationScoped` ABSTRACT class
+   * K109 (#238 item 3, RED): an `@ApplicationScoped` ABSTRACT class
    * with a plain method — the abstract arm of the same
    * candidate-loop rejection at the proxy gate (K60's
    * abstract-supermethod assertion is the sanctioned-edit twin).
    */
   @Test
-  void k100AbstractProxyFactKindGatedOut() throws IOException {
-    Path root = quarkusRoot("quarkus-k100/src/main/java");
+  void k109AbstractProxyFactKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k109/src/main/java");
     write(root, "demo/AbsProxy.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -10376,7 +10379,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K100b (#238 item 3, RED — the abstract shape at the CANDIDATE
+   * K109b (#238 item 3, RED — the abstract shape at the CANDIDATE
    * gate; plan-review round 1 finding 4): an `@ApplicationScoped`
    * abstract class with a concrete `@ApplicationScoped` consumer
    * whose field injects it. Today the candidate gate fabricates a
@@ -10386,8 +10389,8 @@ final class FrameworkEntrypointFactsTest {
    * recorded #84/#94 root-loss residual, PLAN-238 §2.3).
    */
   @Test
-  void k100bAbstractBeanCandidateKindGatedOut() throws IOException {
-    Path root = quarkusRoot("quarkus-k100b/src/main/java");
+  void k109bAbstractBeanCandidateKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k109b/src/main/java");
     write(root, "demo/AbsCand.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -10417,7 +10420,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K100c (#238 item 3, RED — the abstract shape at the INJECTION
+   * K109c (#238 item 3, RED — the abstract shape at the INJECTION
    * gate; rounds 1 finding 4 + 2 MINOR 2: the field AND the injected
    * method corner): an `@ApplicationScoped` abstract class carrying
    * an `@Inject` field and an `@Inject` setter of a concrete bean
@@ -10427,8 +10430,8 @@ final class FrameworkEntrypointFactsTest {
    * injection is the #84/#94 root-loss residual, PLAN-238 §2.3).
    */
   @Test
-  void k100cAbstractInjectionPointsKindGatedOut() throws IOException {
-    Path root = quarkusRoot("quarkus-k100c/src/main/java");
+  void k109cAbstractInjectionPointsKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k109c/src/main/java");
     write(root, "demo/Helper.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -10458,15 +10461,15 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K101 (#238 item 3, RED): the ENUM shape at the candidate gate —
+   * K110 (#238 item 3, RED): the ENUM shape at the candidate gate —
    * an `@ApplicationScoped` enum with a concrete `@ApplicationScoped`
    * consumer whose field injects it. The bounded model's fabricated
    * match target today names the enum; enums are never bean
    * candidates.
    */
   @Test
-  void k101EnumBeanCandidateKindGatedOut() throws IOException {
-    Path root = quarkusRoot("quarkus-k101/src/main/java");
+  void k110EnumBeanCandidateKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k110/src/main/java");
     write(root, "demo/EnumCand.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -10497,7 +10500,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K102 (#238 item 3, RED — the ENUM shape at the injection gate,
+   * K111 (#238 item 3, RED — the ENUM shape at the injection gate,
    * the field AND the injected-method corner): an `@ApplicationScoped`
    * enum carrying an `@Inject` field and an `@Inject` setter of its
    * own type. Today `componentOrPath` admits the enum's injection
@@ -10507,8 +10510,8 @@ final class FrameworkEntrypointFactsTest {
    * both gates.
    */
   @Test
-  void k102EnumInjectionPointsKindGatedOut() throws IOException {
-    Path root = quarkusRoot("quarkus-k102/src/main/java");
+  void k111EnumInjectionPointsKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k111/src/main/java");
     write(root, "demo/EnumInj.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -10533,7 +10536,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   // ------------------------------------------------------------------
-  // K103/K103b (#238 item 4): the producer channel's position-blind
+  // K112/K112b (#238 item 4): the producer channel's position-blind
   // candidateId — addProducerCandidates builds Top#method(params)
   // from the file-level factOwner, so a @Produces method declared in
   // an anonymous class or an enum constant body fabricates the
@@ -10543,7 +10546,7 @@ final class FrameworkEntrypointFactsTest {
   // ------------------------------------------------------------------
 
   /**
-   * K103 (#238 item 4, RED): a `@Produces` method inside an anonymous
+   * K112 (#238 item 4, RED): a `@Produces` method inside an anonymous
    * class in a bean field initializer + an `@Inject` consumer of the
    * produced type. Today `factOwner` names the top-level class, so
    * the producer candidate (and the consumer's match fact) fabricates
@@ -10552,8 +10555,8 @@ final class FrameworkEntrypointFactsTest {
    * abstains.
    */
   @Test
-  void k103AnonymousProducerCandidateAbstains() throws IOException {
-    Path root = quarkusRoot("quarkus-k103/src/main/java");
+  void k112AnonymousProducerCandidateAbstains() throws IOException {
+    Path root = quarkusRoot("quarkus-k112/src/main/java");
     write(root, "demo/AnonProducer.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -10588,7 +10591,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K103b (#238 item 4, RED; plan-review round 3 finding 2 — the
+   * K112b (#238 item 4, RED; plan-review round 3 finding 2 — the
    * constant-body corner the anonymous-range list provably covers
    * but no cell tested): a `@Produces` method inside an enum
    * constant body + an `@Inject` consumer of the produced type.
@@ -10597,8 +10600,8 @@ final class FrameworkEntrypointFactsTest {
    * member the enum does not have); the gate abstains it.
    */
   @Test
-  void k103bEnumConstantBodyProducerCandidateAbstains() throws IOException {
-    Path root = quarkusRoot("quarkus-k103b/src/main/java");
+  void k112bEnumConstantBodyProducerCandidateAbstains() throws IOException {
+    Path root = quarkusRoot("quarkus-k112b/src/main/java");
     write(root, "demo/EnumProducer.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -10633,7 +10636,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K104 (#238 item 5, PIN — the package-level veto residual,
+   * K113 (#238 item 5, PIN — the package-level veto residual,
    * characterized): a `package-info.java` carrying
    * `@jakarta.enterprise.inject.Vetoed` + a scoped concrete class
    * with `@Observes` in that package. The text seam never models the
@@ -10647,8 +10650,8 @@ final class FrameworkEntrypointFactsTest {
    * the cell makes the residual visible, not silent.
    */
   @Test
-  void k104PackageInfoVetoOverApproximationPinned() throws IOException {
-    Path root = quarkusRoot("quarkus-k104/src/main/java");
+  void k113PackageInfoVetoOverApproximationPinned() throws IOException {
+    Path root = quarkusRoot("quarkus-k113/src/main/java");
     write(root, "demo/package-info.java", """
         @jakarta.enterprise.inject.Vetoed
         package demo;
@@ -10811,7 +10814,7 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k96DirectStaticObservesOnConcreteBeanEmits() throws IOException {
-    Path root = quarkusRoot("quarkus-k96/src/main/java");
+    Path root = quarkusRoot("quarkus-k105/src/main/java");
     write(root, "demo/StaticObserver.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
