@@ -577,6 +577,53 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   JaCoCo agent too — no coverage loss; the pre-existing class-level
   tag on JavaAnalysisAdapterTest untouched).
 
+- **CodeRabbit follow-up round (round 7, on the CR-2 thread — the
+  INVERSE shape it re-opened):** CodeRabbit accepted the K115 fold
+  but flagged the opposite case (marked NOT addressed): a CANDIDATE
+  nested type inside a NON-CANDIDATE outer — the file-level
+  `componentOrPath` gate short-circuits the whole field/method
+  observation block when the OUTER fails, so an
+  `@ApplicationScoped` static nested class inside an abstract outer
+  (no `@Path`) never even gets OBSERVED; the fact-level gate cannot
+  restore missing observations. Design (observation completeness,
+  the AGENTS silent-skip principle; eligibility stays a FACT-layer
+  concept):
+  (a) SCANNER: for QUARKUS, the field/method injection scans run
+  for EVERY file (no file-level short-circuit) — the SPRING path
+  keeps its file-level `springComponent` gate, the constructor arm
+  is untouched (a top-level constructor's declaring type IS the
+  file type; its gate is the file-level one by construction);
+  (b) FACT: `memberGatewayAllows` becomes uniform — for Quarkus, a
+  non-owner-equals-fileType owner gates its own candidacy (exactly
+  as today), and a TOP-LEVEL owner gates through
+  `componentOrPath(file)` (candidacy ∨ `@Path`) instead of the
+  implicit trust in the (now absent) file-level pre-gate. Today's
+  behavior is preserved for every existing shape: gate-passing
+  files admit top-level members and candidate nested members, and
+  decline nested non-candidates (K115); gate-failing files admit
+  ONLY nested candidates (the new K118 shape) and decline
+  top-level members and nested non-candidates.
+  Cells: **K118** (RED — the CodeRabbit shape: abstract
+  `@ApplicationScoped` outer WITHOUT `@Path`, an
+  `@ApplicationScoped` static nested class with `@Inject`
+  field+setter of a concrete bean ⇒ the nested members'
+  dependency_injection facts EMIT; plus the outer's own `@Inject`
+  members DECLINE — both directions in one fixture). Mutation
+  receipts: **mv10** (scanner relaxation dropped: Quarkus restores
+  the file-level short-circuit) ⇒ red exactly {K118}; **mv11**
+  (memberGatewayAllows's top-level arm reverted to unconditional
+  true) ⇒ red exactly {K109c, K111} (the top-level enum/abstract
+  member facts return once observations are unconditional — the
+  file-level protection now lives at the member arm). Regression
+  guards by run: K115 (nested non-candidates in a passing file),
+  K109c/K111, the three adapted mechanics cells (candidate nested
+  owners in `@Path` files), the javac-parity local-owner cell
+  (observations preserved — grown for previously gate-failing
+  files, parity-neutral: both flag states scan the same larger
+  surface), all Spring injection cells (their file gate unchanged).
+  Gates after GREEN + receipts: make adapter-test (all three
+  executions), make java-lint, make adapter-coverage.
+
 ## 7. Confidence
 
 **0.85** overall (pre-review 0.78 → 0.81 R1 → 0.84 R2 → 0.85 R3,
