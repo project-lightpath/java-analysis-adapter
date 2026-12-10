@@ -211,7 +211,7 @@ class SourceTreeZeroRootsDiagnosticTest {
   /** Z6: a matching root among the declared set means no diagnostic. */
   @Tag("sootup")
   @Test
-  void z6MatchingRootAmongDeclaredRootsEmitsNothing() {
+  void z6MatchingRootAmongDeclaredRootsEmitsNoZeroRootsDiagnostic() {
     AnalysisContext context = baseBuilder()
         .analysisScope(AnalysisContext.Scope.TEST)
         .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, false)
