@@ -240,7 +240,7 @@ adapter-coverage:
 	  exit 1; \
 	fi; \
 	if [ "$$JAVA25_STATUS" -ne 0 ]; then \
-	  echo "adapter-coverage: java25 phase failed (exit $$JAVA25_STATUS); generating the coverage report anyway for diagnosis" >&2; \
+	  echo "adapter-coverage: java25 phase failed (exit $$JAVA25_STATUS); any session data written before the failure still feeds the report below" >&2; \
 	fi; \
 	if ! ls target/surefire-reports-java25/TEST-*.xml >/dev/null 2>&1; then \
 	  echo "adapter-coverage: java25 phase produced no surefire reports (execution skipped or never ran) — the lane's java25 cells are silently out of the coverage denominator" >&2; \

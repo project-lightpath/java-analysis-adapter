@@ -56,12 +56,27 @@ measure CI wall-time, bump only if needed.
   digest guard proves the merge could not have orphaned the 17 sessions
   (armed < unarmed is impossible under unchanged class-ids).
 - **E1′ (GREEN_3 re-run, after impl review round 1):** BUILD SUCCESS,
-  593 s wall; identical bundle totals (92.8449%) and exec size
-  (647,254) — the added visibility and digest-prefix guards are inert on
-  the pass path, as designed. Log: `/tmp/adapter-coverage-armed2-230.log`.
+  593 s wall; identical bundle totals (92.8449%) and exec 647,254 bytes
+  (E1: 647,253 — ±1-byte session-stamp variance) — the added visibility
+  and digest-prefix guards are inert on the pass path, as designed.
+  Measured on the pre-rebase tree (844312ef); post-rebase validation is
+  E1″ below. Log: `/tmp/adapter-coverage-armed2-230.log`.
+- **E1″ (post-rebase, final tree):** BUILD SUCCESS, 441 s wall; bundle
+  LINE covered 15,202 / missed 1,168 = **92.8650%**, floor check PASS
+  (totals moved from E1′'s 15,182/1,170 because #225's scan-global
+  diagnostic added production code — different denominator, not a
+  measurement drift; both run far above the 0.85 floor). exec 647,459
+  bytes; `surefire-reports-java25/` repopulated in-lane, 14 tests / 0
+  failures / 0 skipped; guards inert on the pass path. This is the
+  receipt measured on the tree CI will actually merge.
+- **E4″ (post-rebase, final tree):** `make adapter-test` exit 0, zero
+  failures; `make java-lint` exit 0, production run under pinned
+  Temurin 17.0.21.1, "java lint gate: PASS".
 - **E4 no-regression:** `make adapter-test` exit 0 (zero failures);
   `make java-lint` exit 0 — production run under pinned Temurin
   17.0.21.1, "java lint gate: PASS", no findings outside baseline.
+  (Measured pre-GREEN_3/pre-rebase; revalidated on the final tree — see
+  E1″/E4″.)
 - **E3 CI wall-time:** local delta +4 s on an 9-minute CI job with a
   30-minute timeout; no timeout change made. Watch the PR's
   adapter-coverage job; revisit only if it approaches the limit.
