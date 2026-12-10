@@ -1,12 +1,8 @@
 package com.projectlightpath.analysis.java;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.net.URISyntaxException;
-import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -20,27 +16,48 @@ import javax.tools.ToolProvider;
 
 /**
  * Shared machinery for e2e fixture scenarios: copies a fixture directory out
- * of the classpath (fixtures must be extracted directories, never jarred),
- * compiles its sources in-JVM, and builds the scenario's {@link
- * AnalysisContext}. Originally extracted verbatim from the former
- * {@code ServiceLoaderEndToEndTest} (REFACTOR, issue #153 step 3); the
- * scenario runner is now the sole consumer.
+ * of the SOURCE tree (fixtures live under {@code src/test/resources/e2e};
+ * issue #231: never the maven-copied classpath tree, which
+ * process-test-resources overwrites without deleting removed files — stale
+ * copies there must be unread), compiles its sources in-JVM, and builds the
+ * scenario's {@link AnalysisContext}. Originally extracted verbatim from
+ * the former {@code ServiceLoaderEndToEndTest} (REFACTOR, issue #153 step
+ * 3); the scenario runner is now the sole consumer.
  */
 final class E2eFixtureSupport {
 
   private E2eFixtureSupport() {}
 
-  /** Copies the classpath fixture {@code /e2e/<group>/<fixture>} to {@code destination}. */
+  /**
+   * The e2e fixture SOURCE root (issue #231): {@code
+   * src/test/resources/e2e}, resolved against the test JVM's working
+   * directory (the module base directory under surefire, {@code make}
+   * recipes, and plain {@code mvn} invocations). Discovery, fixture
+   * copy, and the orphan check all read this tree — the git-truth —
+   * never the maven-copied {@code target/test-classes} tree. Fail-loud
+   * on a non-directory (a launcher with a foreign working directory
+   * must be visible, never silent).
+   */
+  static Path e2eSourceRoot() throws IOException {
+    Path root = Path.of("src/test/resources/e2e").toAbsolutePath().normalize();
+    if (!Files.isDirectory(root)) {
+      throw new IOException("e2e fixture source root not found at "
+          + root + " (the suite reads src/test/resources/e2e; run tests"
+          + " from the module base directory)");
+    }
+    return root;
+  }
+
+  /**
+   * Copies the source-tree fixture {@code e2e/<group>/<fixture>} to
+   * {@code destination}. Fail-loud when the scenario directory is
+   * missing (#231: the source tree, never the stale classpath copy).
+   */
   static Path copyFixture(String group, String fixture, Path destination) throws IOException {
-    URL resource = E2eFixtureSupport.class.getResource("/e2e/" + group + "/" + fixture);
-    assertFalse(resource == null, "missing e2e fixture: " + group + "/" + fixture);
-    assertEquals("file", resource.getProtocol(),
-        "e2e fixtures must be extracted classpath directories: " + resource);
-    Path root;
-    try {
-      root = Path.of(resource.toURI()).toAbsolutePath().normalize();
-    } catch (URISyntaxException error) {
-      throw new IOException("cannot locate e2e fixture " + group + "/" + fixture, error);
+    Path root = e2eSourceRoot().resolve(group).resolve(fixture);
+    if (!Files.isDirectory(root)) {
+      throw new IOException("missing e2e fixture (source tree): "
+          + group + "/" + fixture + " — " + root);
     }
     try (Stream<Path> paths = Files.walk(root)) {
       for (Path source : paths.sorted().toList()) {

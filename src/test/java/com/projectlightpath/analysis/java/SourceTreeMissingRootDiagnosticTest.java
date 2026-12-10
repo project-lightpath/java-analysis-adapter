@@ -28,8 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
  * every cell here drives the TWO-ARG analyze path with a prebuilt graph
  * ({@code AnalysisGraph.empty()} unless a fact is asserted) — no SootUp
  * scene, which keeps the class in the default surefire execution under
- * the JaCoCo agent (plan-review finding 1: the sootup execution is
- * outside the coverage denominator). The one scene-earning cell (the
+ * the JaCoCo agent. The one scene-earning cell (the
  * surviving root still contributing on the real graph) lives in
  * {@code SourceTreeMissingRootSceneTest}.
  *

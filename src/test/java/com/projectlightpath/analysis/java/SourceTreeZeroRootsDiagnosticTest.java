@@ -27,11 +27,14 @@ import org.junit.jupiter.api.io.TempDir;
  * never look like a clean one): Z1/Z5/Z7 pin the emitted diagnostic,
  * Z2/Z3/Z8 pin the scan-global blast radius on service_loader promotion
  * (the {@code isUnique} diagnostics clause), Z4/Z6 pin non-firing and
- * non-downgrade controls. Scene-building cells (Z1/Z4/Z5/Z6/Z7, the
- * one-arg analyze path) place this class in the sootup surefire
- * execution per the lane convention.
+ * non-downgrade controls. Lane convention (#206/#231 fold-in): the
+ * five scene-building cells (Z1/Z4/Z5/Z6/Z7, the one-arg analyze
+ * path) carry method-level {@code @Tag("sootup")} per the AGENTS
+ * mixed-class convention; the cheap non-scene cells (Z2/Z3 two-arg
+ * analyze, Z8 scanner-direct, Z9 builder) stay in the fast default
+ * lane (their zero-roots firing-branch coverage is carried by the
+ * untagged SceneFreeZeroRootsDiagnosticTest).
  */
-@Tag("sootup")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class SourceTreeZeroRootsDiagnosticTest {
   private static final String CODE = "source_tree_zero_included_source_roots";
@@ -110,6 +113,7 @@ class SourceTreeZeroRootsDiagnosticTest {
   }
 
   /** Z1: the mismatch emits exactly one diagnostic naming the cause per root. */
+  @Tag("sootup")
   @Test
   void z1MismatchEmitsTheZeroRootsDiagnostic() {
     SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(mismatchContext());
@@ -157,6 +161,7 @@ class SourceTreeZeroRootsDiagnosticTest {
    * the plain invokes fact stays DEFINITE and the source-attribution loss
    * keeps its pre-existing interface_dispatch POSSIBLE shape.
    */
+  @Tag("sootup")
   @Test
   void z4NonServiceLoaderFactsAreNotDowngraded() {
     SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(mismatchContext());
@@ -174,6 +179,7 @@ class SourceTreeZeroRootsDiagnosticTest {
   }
 
   /** Z5: an unset input mode reads as SOURCE_TREE and fires identically. */
+  @Tag("sootup")
   @Test
   void z5UnsetInputModeBehavesAsSourceTree() {
     AnalysisContext context = baseBuilder()
@@ -203,6 +209,7 @@ class SourceTreeZeroRootsDiagnosticTest {
   }
 
   /** Z6: a matching root among the declared set means no diagnostic. */
+  @Tag("sootup")
   @Test
   void z6MatchingRootAmongDeclaredRootsEmitsNothing() {
     AnalysisContext context = baseBuilder()
@@ -223,6 +230,7 @@ class SourceTreeZeroRootsDiagnosticTest {
    * the detail names the exclusion per root, never claiming no TEST root
    * exists.
    */
+  @Tag("sootup")
   @Test
   void z7ExcludedGeneratedRootOfMatchingScopeFiresWithPerRootCause() {
     AnalysisContext context = baseBuilder()

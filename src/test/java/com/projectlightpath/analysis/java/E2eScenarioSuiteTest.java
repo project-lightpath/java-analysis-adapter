@@ -3,8 +3,6 @@ package com.projectlightpath.analysis.java;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.io.IOException;
-import java.net.URISyntaxException;
-import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -18,9 +16,14 @@ import org.junit.jupiter.api.TestFactory;
 
 /**
  * Generalized e2e scenario suite (issue #153): discovers scenarios by
- * directory under {@code /e2e/<group>/<scenario>/}, validates the
- * sidecar/directory pairing (the orphan check), and asserts each scenario's
- * pinned facts from its {@code expected-facts.json} sidecar.
+ * directory under {@code src/test/resources/e2e/<group>/<scenario>/}
+ * (issue #231: the SOURCE tree — never the maven-copied
+ * {@code target/test-classes} tree, whose incremental copy never
+ * deletes removed files and would keep renamed-away scenarios running
+ * from a stale copy), validates the sidecar/directory pairing (the
+ * orphan check — reading the source tree, so it checks git truth),
+ * and asserts each scenario's pinned facts from its
+ * {@code expected-facts.json} sidecar.
  *
  * <p>Every group — including service-loader — registers through directory
  * discovery; the temporary legacy method-to-fixture map used for the
@@ -184,14 +187,11 @@ class E2eScenarioSuiteTest {
   }
 
   private static Path e2eRoot() throws IOException {
-    URL resource = E2eScenarioSuiteTest.class.getResource("/e2e");
-    if (resource == null || !"file".equals(resource.getProtocol())) {
-      throw new IOException("e2e fixtures must be extracted classpath directories");
-    }
-    try {
-      return Path.of(resource.toURI()).toAbsolutePath().normalize();
-    } catch (URISyntaxException error) {
-      throw new IOException("cannot locate e2e fixture root", error);
-    }
+    // Issue #231: the SOURCE tree. The classpath copy under
+    // target/test-classes is unread by design — process-test-resources
+    // never deletes removed files, so a renamed/deleted upstream
+    // scenario would otherwise keep executing from a stale copy with
+    // its old expectations (observed on #224 after #214).
+    return E2eFixtureSupport.e2eSourceRoot();
   }
 }
