@@ -327,7 +327,8 @@ cell uses its own `quarkus-kNN` root (house convention).
    six-cell set above, 316 green.
 2. **RED_238_2** (K98) / **GREEN_238_2** (scheduler evidence
    admission + the finding-5 doc updates); mv3 (admission dropped) ⇒
-   red exactly {K98}; K17/K93/K93b/K94/K95 green by run.
+   red exactly {K98}, 322 green (receipt by run); K17/K93/K93b/K94/
+   K95 green by run through the full-lane adapter-test PASS.
 3. **RED_238_3** (K99, K100, K100b, K100c, K101, K102 + the four
    sanctioned edits, all RED on the pre-fix code) / **GREEN_238_3**
    (three gates); mv4 (proxy gate reverted) ⇒ red exactly {K99, K100,
