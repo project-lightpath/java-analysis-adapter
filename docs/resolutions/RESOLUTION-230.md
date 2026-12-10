@@ -51,10 +51,27 @@ measure CI wall-time, bump only if needed.
   unarmed. This is the expected union outcome — the java25 tests
   exercise production lines the 17-pinned lanes already cover (the issue
   itself: "nothing in the denominator is dark today"). NOT treated as
-  silent-inert: the exec-byte delta (≈ the full standalone probe data)
-  and the repopulated in-lane reports prove the session merged; the
-  digest guard proves the merge could not have orphaned the 17 sessions
-  (armed < unarmed is impossible under unchanged class-ids).
+  silent-inert; the merge chain is closed by three receipts:
+  1. the exec-byte delta (E1: 415,373 → 647,253 bytes, ≈ the full
+     standalone spike probe size for the same tests);
+  2. the repopulated in-lane reports (14 tests) and the classes digest
+     guard (unchanged class-ids → the report consumed the merged exec,
+     and armed < unarmed is impossible);
+  3. **the java25 session's own probe data, dumped with the pinned
+     JaCoCo 0.8.13 CLI (`execinfo`) on the E1″ exec** (CodeRabbit PR
+     finding, addressed in EVIDENCE_4): the final session
+     (`jgil-mac-ffb8c098`, 09:47:20–09:47:31 — the java25 fork's
+     duration in the log timeline, after the phase-1 sessions) records
+     **186 production classes with 3,852 probe hits of 13,750 probes**,
+     including `Java25ResolverObservationHarness` 189/241,
+     `CompactSourceFileDetection` 32/45,
+     `SourceMetadataScannerReflectionLayer04` 1/79. Production probe
+     data recorded by the JDK-25 agent is therefore present in the same
+     `target/jacoco.exec` the report step read (receipt:
+     `/tmp/execinfo-230.txt` excerpt below); with unchanged class-ids
+     the BUNDLE counter unions it, which is why the totals could only
+     stay equal or grow — they stayed equal, consistent with the issue's
+     "nothing dark today" prediction, not with data loss.
 - **E1′ (GREEN_3 re-run, after impl review round 1):** BUILD SUCCESS,
   593 s wall; identical bundle totals (92.8449%) and exec 647,254 bytes
   (E1: 647,253 — ±1-byte session-stamp variance) — the added visibility
@@ -104,6 +121,24 @@ consistency: no drop to investigate).
   shared-lock follow-up is an owner decision, not this change.
 
 ## Measurement convention (round-3 review)
+
+Appendix — java25-session excerpt from `jacococli execinfo target/jacoco.exec`
+(E1″ exec, pinned JaCoCo 0.8.13 CLI, run under the pinned JDK 17):
+
+```
+Session "jgil-mac-ffb8c098": Thu Dec 10 09:47:20 EST 2026 - Thu Dec 10 09:47:31 EST 2026
+49e4eb9bb6f36169   236 of  277   com/projectlightpath/analysis/java/Java25EndToEndTest
+5a6ff9267d3a94a5     3 of    6   com/projectlightpath/analysis/java/Java25EndToEndTest$Launch
+db9971f6838262c6   189 of  241   com/projectlightpath/analysis/java/Java25ResolverObservationHarness
+141d1220314e9c8c    32 of   45   com/projectlightpath/analysis/java/CompactSourceFileDetection
+f38fa129b9777bd5     1 of   79   com/projectlightpath/analysis/java/SourceMetadataScannerReflectionLayer04
+```
+
+Session totals over its class table: 186 `com/projectlightpath/analysis/java/`
+classes, 3,852 probe hits of 13,750 probes. The session dump begins after the
+phase-1 sessions in the file (append order) and its wall-clock window matches
+the java25 fork in the lane log.
+
 
 The totals recorded in E1/E1′/E1″/E2 are the all-classes REPORT bundle
 from `jacoco.csv` (every class row), the same convention as prior floor
