@@ -148,12 +148,17 @@
               <groups>java25</groups>
               <skip>${java25.skip}</skip>
               <!-- Visibility guard (#190 native-gates, owner policy
-                   2026-12-08): a zero-test run of this lane must fail.
-                   Surefire's native failIfNoTests (explicitly pinned here)
-                   plus failIfNoSpecifiedTests (native default, covers the
-                   -Dtest= filter matching nothing) replace the retired
-                   check_surefire_lane.py. The NUMBER of tests is not a
-                   quality measure — only absence is fatal. -->
+                   2026-12-08): a -Dtest= filter matching nothing fails
+                   natively via failIfNoSpecifiedTests. LIMIT (probed in
+                   #230 E1): surefire does NOT fail a group-filtered
+                   zero-test execution (phase-1 default/large-archive/
+                   sootup executions print "Tests run: 0" under the same
+                   -Dtest= filter and exit green), so failIfNoTests does
+                   not catch the skipped/all-skipped java25 case — that
+                   is guarded in the make adapter-coverage recipe, which
+                   requires repopulated TEST-*.xml with executed tests.
+                   The NUMBER of tests is not a quality measure — only
+                   absence is fatal. -->
               <failIfNoTests>true</failIfNoTests>
               <argLine>-Xmx4g ${jacoco.agent}
                 -Djunit.jupiter.execution.parallel.config.fixed.parallelism=1</argLine>

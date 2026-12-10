@@ -72,8 +72,10 @@ consistency: no drop to investigate).
 
 ## Review dispositions (adversarial plan review round 1)
 
-- F1 (pom comments false in tree): addressed — both rewritten in GREEN_1,
-  comment and code never diverged in any commit.
+- F1 (pom comments false in tree): addressed — both rewritten in the same
+  change-set; the pom comment and the armed-lane wiring landed together
+  (GREEN_1 comment describes GREEN_2's recipe; deliberate two-commit
+  sequence within one merged change, so no post-merge state is false).
 - F2 (missing doc rewrites): addressed — `java25-e2e` header and
   `bootstrap-jdk25.sh` header added to the change set (GREEN_2).
 - F3 (passive taint mitigation): addressed — mechanical guard
@@ -92,3 +94,30 @@ consistency: no drop to investigate).
   scope is main classes only; verified: zero `*Test` entries in
   jacoco.csv, 407 class rows).
 - CI wall-time to be confirmed on the PR pipeline before merge (E3).
+
+## Implementation review round 1 — dispositions
+
+- **F1 (MAJOR) — no zero-visibility guard on the armed java25 phase:**
+  accepted. The recipe now requires, after the phase, fresh
+  `TEST-*.xml` under `target/surefire-reports-java25` with
+  `tests > skipped > 0`-style execution (tests > 0 AND tests > skipped);
+  a skipped/zero-test/inert phase fails the lane with a diagnostic. The
+  pom's visibility-guard comment (pom:149) was corrected in the same
+  change: E1's log proves surefire exits green on a group-filtered
+  zero-test execution, so the native `failIfNoTests` pin does not carry
+  the skipped/all-skipped case — the Makefile check does.
+- **F2 (MINOR) — digest-before `&&` aborts unprefixed:** accepted. The
+  recipe now fail-closes with a lane-prefixed diagnostic when
+  `target/classes` is absent or empty (which also removes a
+  GNU-vs-BSD `xargs` empty-input hazard: GNU xargs would run a bare
+  `cksum` reading stdin), and only then computes the digest.
+- **F3 (MINOR) — resolution F1 wording overstated:** accepted, reworded
+  above (GREEN_1's comment described GREEN_2's recipe — same change-set,
+  two commits).
+- **F6 (INFO, optional strengthening):** recorded here — per-class CSV
+  diff and an exec session dump by name would be a still-stronger
+  receipt than the exec-byte-delta + in-lane-reports proof E1 uses; not
+  run (the unarmed CSV was overwritten by the armed run in the one
+  worktree; regenerating it costs a full lane run and E1's evidence
+  already disambiguates: the digest guard eliminates the orphaning
+  explanation, leaving union-no-new-lines as the only reading).

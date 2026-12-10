@@ -184,7 +184,11 @@ supply-chain-scan:
 # adapter-builds but make java25-e2e holds no lock and shares target/ —
 # since #230 the coverage lane occupies target/ through the java25 phase
 # too; CI is unaffected (separate jobs), local runs must not overlap the
-# two lanes.
+# two lanes. Visibility guard (#230 impl review round 1): surefire exits
+# green on a group-filtered zero-test or all-skipped execution (probed:
+# the phase-1 executions print "Tests run: 0" and succeed under the same
+# -Dtest= filter), so the recipe requires repopulated TEST-*.xml with
+# executed tests after the java25 phase — absence is fatal, count is not.
 adapter-coverage:
 	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
 	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
@@ -215,6 +219,11 @@ adapter-coverage:
 	if [ "$$TEST_STATUS" -ne 0 ]; then \
 	  echo "adapter-coverage: test run failed (exit $$TEST_STATUS); generating the coverage report anyway for diagnosis" >&2; \
 	fi; \
+	CLASSES_DIGEST_BEFORE="" && \
+	if ! find target/classes -type f -name '*.class' -print -quit 2>/dev/null | grep -q .; then \
+	  echo "adapter-coverage: target/classes missing or has no class files — the phase-1 build failed to leave compiled classes behind, so the java25 phase cannot be guarded against class-id taint" >&2; \
+	  exit 1; \
+	fi && \
 	CLASSES_DIGEST_BEFORE="$$(find target/classes -type f -name '*.class' -print0 | sort -z | xargs -0 cksum | cksum)" && \
 	rm -rf target/surefire-reports-java25 && \
 	( JDK25_HOME="$$(bash spike/scripts/bootstrap-jdk25.sh --verify-home "$${JDK25_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk25.sh)}")" && \
@@ -232,6 +241,16 @@ adapter-coverage:
 	fi; \
 	if [ "$$JAVA25_STATUS" -ne 0 ]; then \
 	  echo "adapter-coverage: java25 phase failed (exit $$JAVA25_STATUS); generating the coverage report anyway for diagnosis" >&2; \
+	fi; \
+	if ! ls target/surefire-reports-java25/TEST-*.xml >/dev/null 2>&1; then \
+	  echo "adapter-coverage: java25 phase produced no surefire reports (execution skipped or never ran) — the lane's java25 cells are silently out of the coverage denominator" >&2; \
+	  exit 1; \
+	fi; \
+	JAVA25_TESTS="$$(sed -n 's/^.* tests="\([0-9][0-9]*\)".*$$/\1/p' target/surefire-reports-java25/TEST-*.xml | awk '{s+=$$1} END {print s+0}')" && \
+	JAVA25_SKIPPED="$$(sed -n 's/^.* skipped="\([0-9][0-9]*\)".*$$/\1/p' target/surefire-reports-java25/TEST-*.xml | awk '{s+=$$1} END {print s+0}')" && \
+	if [ "$$JAVA25_TESTS" -eq 0 ] || [ "$$JAVA25_TESTS" -le "$$JAVA25_SKIPPED" ]; then \
+	  echo "adapter-coverage: java25 phase ran $$JAVA25_TESTS tests ($$JAVA25_SKIPPED skipped) — a zero-test or all-skipped java25 run leaves the lane's cells out of the denominator" >&2; \
+	  exit 1; \
 	fi; \
 	if [ ! -s target/jacoco.exec ]; then \
 	  echo "adapter-coverage: no execution data (target/jacoco.exec missing or empty) — tests were skipped or the agent never wrote data; the floor cannot be enforced" >&2; \
