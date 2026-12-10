@@ -477,6 +477,31 @@ run under the repo Maven test lane).
   `@ConsumeEvent`/`@Scheduled`): the veto gate deliberately follows the
   convention and the wildcard-import-veto shape stays emitting
   (documented over-approximation, cell K53 pins it).
+- **FV11 — the proxy/identity family is position-blind and crashes on
+  both manifestations (plan review round 1, BLOCKER — verified
+  first-hand).** `SourceMetadataScannerFrameworkLayer00.proxyTargets`
+  (lines 175–204) enumerates raw `methods(file)` for any file whose class
+  block passes `cdiBean` — an `@ApplicationScoped` enum qualifies — and
+  attributes every selected method to `file.typeName()`, with no
+  position awareness. `extractMethods` (TextLayer13:26–47) is a raw
+  regex over `declarationMaskedSource`, so constant-body AND
+  anonymous-class methods are members of `methods(file)` today.
+  `BoundedFrameworkModelIdentity.proxyFactId` (132–145) keys on
+  framework, typeName, path, candidateId, name, parameters, returnType,
+  proxy kind — NOT `method.start()` — so the enum's abstract method and
+  its constant-body override produce IDENTICAL fact IDs
+  (`SemanticCallFacts.immutableFacts:654` throws). Scratch probes,
+  first-hand: (P25) an `@ApplicationScoped` class with `public void
+  run()` plus a `new Runnable(){ public void run(){} }` inside another
+  method CRASHES today with `fact IDs must be unique ...:
+  quarkus-proxy-demo-anonpair-run-...` — the PRE-EXISTING anonymous
+  manifestation of the same weakness, independent of enums; (P26) a lone
+  anonymous `run()` (no outer collision) does not crash but the proxy
+  family emits a fact for it attributed to the top-level class — a
+  fabricated owner identity. Consequence: FV6's seam alone fixes every
+  `typeContaining`-based consumer but NOT the proxy family — a per-site
+  abstention edit is required (P2.2e), and both manifestations close in
+  the same change per the AGENTS weakness-disposition rule.
 
 ## P2.1 Probe behavior map (all first-hand, current code)
 
@@ -504,6 +529,8 @@ run under the repo Maven test lane).
 | P14 | Spring `@Component` enum + constant-body `@EventListener` | no fact |
 | P24 | constant body with nested anonymous + local class; enum-own sibling STATIC `@Scheduled` | enum-own sibling EMITS; no crash |
 | P15/P16/P22 | inherited `@Controller`; user meta-annotation; inherited `@RabbitListener` | no facts (FV9) |
+| P25 | `@ApplicationScoped` class: `public void run()` + anonymous `Runnable` `run()` pair | CRASH (latently pre-existing; FV11) |
+| P26 | `@ApplicationScoped` class: lone anonymous `run()`, no outer collision | no crash; proxy fact emitted attributed to the TOP-LEVEL class (fabricated owner; FV11) |
 
 ## P2.2 Fix design
 
@@ -597,13 +624,21 @@ for (TypeInfo type : extractTypeDeclarations(source)) {  // reuse TextLayer08, s
 Notes on the hazards, all fail-safe (a wrong range can only add
 `"unknown"` attribution = decline, never fabricate):
 
-- Comment braces in the constant region (`// {`, javadoc `{@code}`) can
-  mis-record or mis-balance — over-detection declines (safe),
-  under-detection preserves emission (safe). Same seam dialect as the
-  existing anonymous/type extraction (also literal-masked,
-  comment-blind).
+- Comments are STRIPPED before every extract
+  (`structuralSource = stripComments(raw)`, offset-preserving; the seam
+  input is `literalMaskedSource = maskStringLiterals(structuralSource)`)
+  — comment braces cannot mis-balance the scan (plan review round 1,
+  finding 2; the plan previously claimed the seam was comment-blind —
+  wrong). String/char literals are masked. The remaining hazard family
+  is malformed non-compiling input (stray code braces), which
+  over-detects → decline (safe) or under-detects → emission preserved
+  (safe).
 - `@Anno({1,2})` array initializers sit inside parens (paren>0): skipped
-  by the paren rule (K66 pins the boundary).
+  by the paren rule (K66 pins the annotated-constant boundary; the rule
+  is DEFENSIVE — the jump-via-`matchingDelimiter` algorithm balances
+  arg braces either way, so no mutation can observably redden a cell
+  through it — documented, not mutation-guarded — plan review round 1,
+  finding 3).
 - Nested types after the `;` sentinel are never scanned (the region
   breaks at depth-0 `;`) — K71 pins an enum-nested member class still
   emitting.
@@ -616,11 +651,27 @@ Notes on the hazards, all fail-safe (a wrong range can only add
   closing))`; the literal-masked source has balanced code braces).
 
 `computeTypeContaining` needs NO change: its anonymous short-circuit
-already maps anything inside a recorded range to `"unknown"`. All fact
-families inherit the behavior (entrypoints, routes, proxy/identity —
-which is what fixes the FV7 crash: the constant-body override attributes
-to `"unknown"`, every gate declines on it, and the enum's own method
-keeps its single fact).
+already maps anything inside a recorded range to `"unknown"`. Every
+consumption path rooted in `typeContaining` inherits the behavior
+(entrypoints, routes, reflection attribution) — but FV11 shows the
+proxy/identity family is NOT `typeContaining`-rooted, so one per-site
+edit is required (P2.2e); the "no per-family edits" claim of the first
+draft was wrong and is withdrawn.
+
+### 2e. Proxy-family abstention for anonymous-range methods (FV11)
+
+`proxyTargets` (SourceMetadataScannerFrameworkLayer00:175) selects from
+raw `methods(file)` and attributes at `file.typeName()` level. Add a
+position gate to the selection loop: a method whose start offset lies
+inside ANY anonymous range — `new X(){...}` bodies and, after P2.2c,
+enum-constant bodies — is NOT a proxy target. Honest abstention per
+FV6/FV11: the binary owner of such a method is an anonymous class
+(`Outer$1`/`E$1`) unnameable in the text seam; the current attribution
+fabricates a top-level owner (P26) and, on a name/signature collision
+with an outer method, crashes the adapter outright (P25, FV7). Both
+manifestations close with this one edit; Spring-side effects are the
+same abstention direction (`@Transactional`-style proxy methods
+declared inside anonymous classes no longer attribute to the class).
 
 ### 2d. Javadoc re-probe trigger (item 5)
 
@@ -651,10 +702,11 @@ crash):
 | K10r | K10 REWRITTEN (sanctioned): non-static member + `@ApplicationScoped` + instance `@Scheduled` | no fact (the 1R fix inverts the pin) |
 | K56 | non-static member + `@ApplicationScoped` + `@Observes` | no fact [P9] |
 | K57 | non-static member `@ApplicationScoped` subclass of abstract `@Observes` bean base | no fact (witness shape/nesting) |
-| K58 | enum + `@ApplicationScoped` + abstract `name()` + constant-body `@Override name()` | analyze() COMPLETES (no duplicate-ID crash); no constant-body fact [P10b] |
+| K58 | enum + `@ApplicationScoped` + abstract `name()` + constant-body `@Override name()` | analyze() COMPLETES (no duplicate-ID crash); exactly ONE `quarkus-proxy-` fact remains (the enum's own abstract method); no constant-body entrypoint fact [P10b, FV7/FV11] |
 | K59 | unscoped enum + constant-body STATIC `@Scheduled` | no fact [P11/FV8] |
 | K60 | enum + `@ApplicationScoped` + constant-body instance `@Scheduled` + constant-body override + enum-own instance `@Scheduled` | no crash; enum-own emits exactly one; body method declines [P10] |
 | K61 | two constant bodies, no trailing `;`, both overriding the abstract method | no crash; no constant-body fact |
+| K62b | `@ApplicationScoped` class with `public void run()` + anonymous `new Runnable(){ public void run(){} }` pair | analyze() COMPLETES; exactly ONE `quarkus-proxy-` fact (the outer method); the PRE-EXISTING anonymous manifestation closed by P2.2e [P25, FV11] |
 
 PIN cells (green before and after — guard exemptions and boundaries):
 
@@ -666,23 +718,29 @@ PIN cells (green before and after — guard exemptions and boundaries):
 | K54 | `@Vetoed` token only in comment + annotation argument + `@ConsumeEvent` | EMITS (masking boundaries) [P21] |
 | K55 | `@Vetoed @ApplicationScoped` abstract `@Observes` base + concrete `@ApplicationScoped` subclass | base method EMITS (FV3 index walk; the #172 residual-8 non-manifestation) [P18] |
 | K62 | enum + `@ApplicationScoped` + constant-body `@Observes` | no fact (enum kind gate; seam non-interference) [P12] |
+| K62b | (listed with the RED cells above — the pre-existing anonymous crash pair) | — |
 | K63 | unscoped enum + constant-body `@ConsumeEvent` | no fact [P13] |
 | K64 | Spring `@Component` enum + constant-body `@EventListener` | no fact (Spring arm shape) [P14] |
 | K65 | constant body with nested anonymous + local class; enum-own sibling STATIC `@Scheduled` | sibling EMITS; no crash [P24] |
-| K66 | `@Anno({1, 2})` annotated constant with a body carrying `@Scheduled`; enum-own STATIC `@Scheduled` after `;` | body declines; enum-own EMITS (paren boundary) |
+| K66 | `@Anno({1, 2})` annotated constant with a body carrying `@Scheduled`; enum-own STATIC `@Scheduled` after `;` | body declines; enum-own EMITS (annotated-constant boundary; arg braces cannot corrupt the jump-balanced scan) |
 | K67 | constant with arguments `FOO(1) { … }` (body carries `@Scheduled`); enum-own STATIC `@Scheduled` after `;` | body declines; enum-own EMITS |
 | K68 | inherited class-level `@Controller`/`@RestController` + subclass `@MessageMapping` | no fact (FV9 abstention pin) [P15] |
 | K69 | user meta-annotation `@MyController` + `@MessageMapping` | no fact (FV9) [P16] |
 | K70 | inherited class-level `@RabbitListener` + subclass `@RabbitHandler` | no fact (FV9) [P22] |
-| K71 | enum-nested member class (after `;`) + `@ApplicationScoped` + `@Observes` | EMITS (guards the `;` sentinel and nested-in-enum attribution) |
+| K71 | enum-nested EXPLICITLY-`static` member class (`public static class Inner`, after `;`) + `@ApplicationScoped` + `@Observes` | EMITS (guards the `;` sentinel and nested-in-enum attribution; a BARE member class of an enum is an inner class — javac-probed `E$Inner(E)` — and must keep declining via `hasStaticMemberEvidence`, so the cell spells `static` explicitly; review round 1, finding 5) |
+| K72 | `import javax.enterprise.inject.Vetoed` + `@Vetoed` + canonical `@ConsumeEvent` | EMITS (jakarta-only canonical set, ArC 3.40.1 vetoless for javax — FV1; review round 1, finding 4a) |
+| K73 | NON-STATIC-MEMBER abstract `@ApplicationScoped` base with `@Observes` + concrete STATIC-NESTED `@ApplicationScoped` subclass | base observer EMITS via `inheritedObserverBases` membership — the evidence-set disjunct deliberately BYPASSES the new candidate predicate (ArC registers through the subclass bean; the base's own non-candidate shape is irrelevant) — guards a future over-fix shape-gating the base arm (review round 1, finding 4b) |
 
 Existing cells that must stay green (regression set): K1–K9, K11–K16,
 K17–K43 (#172 — especially the K18/K19/K31 witness cells, the K38/K41
 resolution guards, K42/K43), N3 (static-nested `@Observes`), the
 E14/E16/E38 series (unvetoed `@ConsumeEvent`/auto-add-scope), E23–E26,
-E27, E29–E33, E36, and the Q/L series. The veto/nesting/constant-body
-filters may only redden the cells they were derived to close; any other
-reddening at GREEN is a defect in the fix, not the suite.
+E27, E29–E33, E36, and the Q/L series, plus the PROXY-family tests in
+`JavaAnalysisAdapterTest` (P2.2e abstains anonymous-range methods —
+collateral reddening there is a defect in the fix, not the suite). The
+veto/nesting/constant-body filters may only redden the cells they were
+derived to close; any other reddening at GREEN is a defect in the fix,
+not the suite.
 
 Sanctioned edits to existing tests: K10 only (its javadoc becomes the
 decline cell; the "STILL EMITS" pin is inverted by this issue's own 1R
@@ -690,11 +748,12 @@ fix). No other existing cell is edited.
 
 ## P2.4 TDD protocol
 
-1. **RED_159R2**: all Part-2 cells (K44–K71 above, K10 rewritten);
+1. **RED_159R2**: all Part-2 cells (K44–K73 above, K10 rewritten);
    delete the scratch probe class; focused run — the RED set is exactly
    {K44, K45, K46, K46b, K47, K48, K49, K50, K10r, K56, K57, K59} red +
-   {K58, K60, K61} ERROR (the FV7 crash); all pins green. Full-suite
-   gate note: `make adapter-test` CANNOT be green at RED (the three
+   {K58, K60, K61, K62b} ERROR (the FV7/FV11 duplicate-ID crashes); all
+   pins green. Full-suite
+   gate note: `make adapter-test` CANNOT be green at RED (the four
    crash cells error on unchanged production code). The RED commit
    carries them anyway (zero-edit discipline: no `@Disabled`); the
    plan owner verifies and records the focused partition, and the FULL
@@ -709,19 +768,31 @@ fix). No other existing cell is edited.
    mutations, focused Part-2 run, full red/green partitions recorded):
    - mv1 (veto filter dropped from `isArcBeanClassShape`) ⇒ red every
      veto DECLINE cell: K44, K45, K46, K46b, K47, K48, K49, K50; green
-     the pins K51–K55 and everything else. Partition recorded by run.
+     the pins K51–K55, K72 and everything else. Partition recorded by
+     run.
    - mv2 (shared candidate predicate reverted to `cdiBeanDeclared`-only
      in `concreteSubclassBeanExists`) ⇒ red K50, K57; green the rest
-     (witness-specific).
+     (witness-specific; K73 must stay green — the base arm is untouched).
    - mv3 (static-member-evidence filter dropped from the shared
      candidate predicate's shape arm — kind+abstract-only shape) ⇒ red
      K10r, K56, K57; green everything else.
    - mv4 (enum-constant-body arm dropped from `extractAnonymousTypes`) ⇒
-     ERROR K58, K60, K61; red K59; green all pins (K62–K67 stay green —
-     their declines predate the seam; the partition documents it).
+     ERROR K58, K60, K61, K62b (the proxy-crash returns; K62b errored
+     pre-fix too — its RED baseline is the same crash); red K59; green
+     all pins (K62–K67 stay green — their declines predate the seam; the
+     partition documents it).
    - mv5 (`;`-sentinel break dropped in the constant-list scan) ⇒ red
-     K71 (the enum-nested member class swallowed by the over-extended
-     scan); partition recorded by run.
+     K71 and possibly the K66/K67/K73 emission arms (over-extended scan
+     swallows nested members); partition recorded by run.
+   - mv8 (P2.2e position gate dropped from `proxyTargets`, seam kept) ⇒
+     ERROR K58, K60, K61, K62b (the duplicate-ID crash is
+     proxy-family-side); green everything else — proves the crash cells
+     depend on the proxy edit, not only the seam (review round 1
+     BLOCKER receipt).
+   - K66 has NO mutation receipt: the paren rule is defensive and no
+     legal-Java input observably distinguishes it (review round 1,
+     finding 3, disposition (b)) — documented here rather than
+     mutation-guarded.
    - mv6 (whole GREEN reverted) ⇒ the RED set again
      (RED-equivalence proof).
 5. Gates: `make adapter-test` zero failures; `make java-lint` zero
@@ -756,20 +827,64 @@ review` → disposition → monitor pipeline. Not merging.
    `...-proxy-...` facts) is annotation-driven, NOT kind-gated: an enum
    or abstract class with `@ApplicationScoped` still gets single
    proxy/identity facts for its own declared methods (no crash after
-   FV6). OUT OF the entrypoint-gate scope of #159; recorded for a
-   separate follow-up.
+   FV6 + P2.2e — the duplicate-ID manifestations are closed). OUT OF
+   the entrypoint-gate scope of #159; recorded for a separate
+   follow-up.
 6. Item 5 is documentation only (P2.2d); no monitoring automation — the
    re-probe stays a human check on Quarkus major bumps, recorded in
    RESOLUTION-159.
 
+## P2.8 Plan review round 1 (adversarial, READ-ONLY subagent) — disposition
+
+Verdict PLAN-NEEDS-WORK; five findings, all dispositioned:
+
+1. **BLOCKER — FV6's "no per-family edits" was false for the proxy
+   family.** Verified by this owner against source AND reproduced
+   first-hand (new probes P25/P26; FV11): `proxyTargets` attributes
+   position-blind at `file.typeName()`, `proxyFactId` has no
+   `method.start()`, and the crash has a PRE-EXISTING anonymous-class
+   manifestation. Fix: P2.2e added (proxy-family abstention), K58
+   expectation re-derived, K62b added, FV11 recorded, mv8 receipt
+   added. The "no per-family edits" claim withdrawn.
+2. **MINOR — comment-blind seam claim was wrong.** Comments are
+   stripped offset-preserving before extraction
+   (`structuralSource = stripComments(raw)`). Hazard paragraph
+   corrected; comment-hazard cells not added; K54 semantics unaffected
+   (verified by the P21 probe emission).
+3. **MINOR — K66 was vacuously guarded.** The paren rule is defensive
+   (jump-balanced scan cannot observably distinguish); K66 kept as an
+   annotated-constant boundary pin WITHOUT the paren claim; no mutation
+   receipt, documented (option (b)).
+4a. **MINOR — javax @Vetoed pin missing.** K72 added (EMITS,
+   ArC-faithful: 3.40.1 vetoes the jakarta spelling only).
+4b. **MINOR — 1R × #172 interplay pin missing.** K73 added (base
+   observer EMITS through evidence-set membership, bypassing the
+   candidate predicate by design — guards a future over-fix).
+5. **NIT — K71 must spell `static class`.** javac-probed by the
+   reviewer: a bare member class of an enum is an inner class
+   (`E$Inner(E)`), correctly declined by `hasStaticMemberEvidence`;
+   K71's cell description now spells the explicit `static`.
+
+Verified sound by the reviewer (recorded, no change): veto placement
+complete for all three `isArcBeanClassShape` sites and both
+`isArcBeanKindDeclaredType` sites; no over-decline path for a real root
+found; K10r/K56/K57 derivations; the RED-gate handling; the
+constant-list algorithm on the comment-stripped source for all
+probed boundary shapes.
+
 ## P2.7 Confidence
 
-0.90 — every decline restored or kept is backed by a first-hand artifact
-receipt (FV1–FV5 javap/raw-source; FV6 JLS + the in-file anonymous-seam
-precedent), the crash (FV7) reproduces minimally and the seam fix reuses
-the existing `"unknown"` short-circuit, and the full before/after
-behavior map (P2.1, 24 probe cells) was run first-hand. Residual risk:
-fixture mechanics for the enum-boundary cells (K66/K67 — the
-constant-with-args spelling in the text seam) and the RED-run semantics
-of the three crash cells (the focused partition is predictable; the
-full-suite gate cannot be green at RED — P2.4 step 1 records it).
+0.88 — every decline restored or kept is backed by a first-hand artifact
+receipt (FV1–FV5, FV11 javap/raw-source/probe; FV6 JLS + the in-file
+anonymous-seam precedent), the crash (FV7) reproduces minimally with
+both manifestations (constant-body P10b, anonymous P25) and the two-part
+fix (seam + proxy abstention) is grounded in verified source structure,
+and the full before/after behavior map (P2.1, 26 probe cells) was run
+first-hand. One adversarial round found and closed one blocker (the
+proxy-family reach) and four minor matrix gaps (K62b, K66, K72, K73).
+Residual risk: fixture mechanics for the enum-boundary cells (K66/K67 —
+the constant-with-args spelling in the text seam), the proxy-abstention
+blast radius in the existing proxy tests (guarded at GREEN), and the
+RED-run semantics of the four crash cells (the focused partition is
+predictable; the full-suite gate cannot be green at RED — P2.4 step 1
+records it).
