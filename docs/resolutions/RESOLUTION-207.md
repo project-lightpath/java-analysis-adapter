@@ -140,6 +140,26 @@ Findings 1-7 from the adversarial full review, all addressed:
 6 (LOW, TOCTOU): decision-of-record 6 above.
 7 (LOW, Z6 name): decision-of-record 7 above.
 
+## Implementation-review round 3 (post-REVIEW_207_2)
+
+Fresh full review: NO new addressable behavior findings — implementation
+sound. Round-3 verified with fresh probes: check/walk agreement on all
+three root shapes; the fire-set enlargement broke nothing (the LOADER
+rejects symlink root paths outright — `AnalysisContextLoaderLayer03
+.hasNoSymlinkComponents` — so loaded production contexts cannot carry
+symlink roots; no fixture declares a symlink included matching-scope
+root reaching analyze; no git-stored symlinks; the macOS /var
+intermediate symlink probe does not false-fire); the zero-declared-roots
+SOURCE_TREE cell is unreachable (validator's required-root build
+rejection). Three doc/receipt consistency items closed in this commit:
+(1) the test class header re-enumerates R13-R15, states the symlink
+scope, and cites the canonical sort instead of the retracted
+declaration-order claim; (2) R12's javadoc rewritten to the round-2
+predicate order and its assertion strengthened to pin the
+symlink-shaped detail (round 3's nit); (3) the coverage receipt
+re-measured on the round-2 HEAD: still 100%/100% on
+`sourceTreeMissingRootDiagnostics`, floor met.
+
 ## Evidence
 
 - RED `f3c19d57` (9 fire-cells failing for the right reason; controls
@@ -160,7 +180,10 @@ Findings 1-7 from the adversarial full review, all addressed:
     100% branches (`sourceTreeMissingRootDiagnostics(AnalysisContext)`
     in the JaCoCo class report), closing plan-review finding 1's
     honesty gap: the R-cells, not the sootup-only cells, carry the
-    coverage.
+    coverage. Receipt re-measured on the REVIEW_207_2 HEAD (80a9c9a2,
+    jacoco.exec 22:38) after the round-2 symlink branch was added:
+    still 100% lines / 100% branches, floor met — the earlier GREEN
+    receipt covered the pre-round-2 lines only.
 - Blast-radius audit outcome: NO pre-existing test changed an expected
   count or certainty. The Z6 new firing is assertion-invisible, and the
   advisory-channel missing-root cells never consult the facts channel.

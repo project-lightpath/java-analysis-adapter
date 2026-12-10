@@ -34,14 +34,18 @@ import org.junit.jupiter.api.io.TempDir;
  * {@code SourceTreeMissingRootSceneTest}.
  *
  * <p>Business level (AGENTS.md: any path that silently skips a declared
- * input is a defect — a typo'd or not-yet-generated root must never look
- * like a clean run): R1/R2/R7/R8/R9/R10/R11/R12 pin the emitted diagnostic
- * (missing path, present-as-file, unset mode reads as SOURCE_TREE, one
- * diagnostic per missing root in declaration order, required and
- * generated flags never gate, absolute declaredPath is echoed to its
- * caller, a dangling symlink counts as missing); R4 pins the scan-global
- * blast radius on service_loader promotion (the {@code isUnique}
- * diagnostics clause); R3/R5/R6 pin non-firing controls.
+ * input is a defect — a typo'd, not-yet-generated, or symlinked root
+ * must never look like a clean run): R1/R2/R7/R8/R9/R10/R11/R12/R13 pin
+ * the emitted diagnostic (missing path, present-as-file, unset mode
+ * reads as SOURCE_TREE, one diagnostic per missing root in the
+ * {@code SemanticCallFacts} canonical (code, path, detail) sort — see
+ * R14, required and generated flags never gate, absolute declaredPath is
+ * echoed to its caller, any symlink at the root path counts as missing
+ * because the walk never follows a link start); R14 pins the cross-kind
+ * canonical order; R4 pins the scan-global blast radius on
+ * service_loader promotion (the {@code isUnique} diagnostics clause);
+ * R3/R5/R6/R15 pin non-firing controls (all-present, out-of-scope,
+ * excluded, transpose).
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class SourceTreeMissingRootDiagnosticTest {
@@ -316,19 +320,20 @@ class SourceTreeMissingRootDiagnosticTest {
   }
 
   /**
-   * R12 (plan-review finding 7): a DANGLING SYMLINK at the root path
-   * counts as missing — {@code Files.isDirectory} follows the link, finds
-   * nothing, and the diagnostic fires. This is the desired direction: the
-   * walker silently continues such a path today
-   * ({@code SourceMetadataScannerState.files}), so fail-visible is the
-   * fix; the cell doubles as the empirical probe for the link semantics.
+   * R12: a DANGLING SYMLINK at the root path counts as missing. After the
+   * round-2 predicate ordering this input fires via the
+   * {@code isSymbolicLink} branch (checked BEFORE {@code isDirectory}),
+   * so the assertion pins the symlink-shaped detail; the old
+   * "isDirectory follows the link" observation is superseded by round 2 —
+   * ALL symlink roots fire because the walk never follows a link start.
    */
   @Test
   void r12DanglingSymlinkRootIsMissing() throws IOException {
     Path link = repositoryRoot.resolve("gen-link");
     Files.createSymbolicLink(link, repositoryRoot.resolve("never-created"));
     assertTrue(diagnosticsFor("gen-link", link).stream()
-            .anyMatch(diagnostic -> diagnostic.path().equals("gen-link")),
+            .anyMatch(diagnostic -> diagnostic.path().equals("gen-link")
+                && diagnostic.detail().contains("symbolic link")),
         "a symlink to nowhere is not a directory and must be diagnosed");
   }
 
