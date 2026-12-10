@@ -111,12 +111,46 @@ detector):
 - Duplicate `declaredPath`s collapse via canonical distinct() as in
   #207 D9.
 
+## Review round 1 (post-GREEN, adversarial engram-grounded full review)
+
+No HIGH findings. Folded: (1) MEDIUM — the round-1 GREEN sorted the FULL
+entry stream, buffering every directory entry where the pre-change walk
+buffered only selected files; sorted() was provably behavior-irrelevant
+(within one walk every key is unique; across overlapping roots the root
+loop's most-specific-first order governs; the read stage re-sorts by
+key) and was REMOVED — the walk now iterates unbuffered; (2) LOW —
+`skippedSymbolicLinks()` gained the same lazy null guard
+`selectedEntries()` has (a second call can no longer re-walk and replace
+the published maps); (3) LOW — javadoc precision: a symlink to a
+regular file contributes only when its own NAME ends in `.java`
+(a non-`.java`-named link neither fires nor contributes, decision
+below); (4) LOW — PLAN reconciled (28-cell count, E13 redirection,
+GREEN collapse); (5) LOW, no demand — `scanDiagnostics` can now surface
+the walk's `IllegalStateException` for non-SPRING frameworks where it
+previously walked nothing, accepted as behavior-identical (every
+framework model's enrich walks the same roots and would throw the same
+exception later in the same run).
+
+Incident note (first `make adapter-coverage` attempt): the lane's sootup
+execution failed 79/86 E2e cells with "missing e2e fixture" because the
+round-1 reviewer ran its verification `mvn test` CONCURRENTLY in this
+same worktree — two Maven builds raced on one `target/`. The default
+(1269) and large (1) executions of that run were failure-free; the
+79 failures are the collision, not the change. The lane is re-run ALONE
+after the review folds; subsequent reviewer prompts forbid running
+Maven in this worktree.
+
 ## Evidence
 
 - RED `871b51c4`: 28 cells; 19 fire-cells failing for the right reason,
   9 controls green at RED (E13's validator pin passes by construction).
-- GREEN: walk restructure + `sourceTreeWalkDiagnostics` (both halves in
-  one minimal edit — the #232 recording and the #233 emptiness read the
-  SAME cached walk, so the plan's GREEN_232/GREEN_233 split collapsed
-  into one behavior-minimal commit); 28/28 green.
-- Gates: see EVIDENCE commit receipts.
+- GREEN `4ce5aab5`: walk restructure + `sourceTreeWalkDiagnostics` (both
+  halves in one minimal edit — the #232 recording and the #233 emptiness
+  read the SAME cached walk, so the plan's GREEN_232/GREEN_233 split
+  collapsed into one behavior-minimal commit); 28/28 green.
+- Gates on GREEN: `make adapter-test` ZERO failures (default 1269 +
+  large-archive 1 + sootup 323); `make java-lint` PASS (0 new PMD
+  findings, 1 baseline finding resolved, 0 new CPD duplications,
+  suppression inventory 7 unchanged).
+- REVIEW_232_233_1: findings 1–4 folded; gates re-run after it —
+  receipts in the EVIDENCE commit.

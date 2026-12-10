@@ -45,8 +45,9 @@ final class AdapterScanDiagnostics {
    * an entry that is itself a declared root path (#207 owns symlinked
    * declared roots — at most one of the two codes names the same physical
    * link) or inside a #68-excluded subtree (nothing there governs the
-   * scan). A link to a regular .java file CONTRIBUTES
-   * ({@code Files.isRegularFile} follows links) and never fires. The path
+   * scan). A symlink to a regular file falls through to the selection
+   * filters and CONTRIBUTES when its own name ends in .java
+   * ({@code Files.isRegularFile} follows links); it never fires. The path
    * is the link RELATIVE to its owning walked root — stable and
    * caller-resolvable against the declaredPath, never an adapter-resolved
    * absolute disk path (the #33 leak precedent). Over-report is the

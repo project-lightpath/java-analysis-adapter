@@ -303,14 +303,17 @@ static final List<String> SUPPORTED_HTTP_METHODS =
   /**
    * Issue #232: entries the walk YIELDED but that contribute nothing — a
    * symlink the plain walk is never going to traverse (a link to a
-   * directory, or a dangling link; a link to a regular file passes
-   * {@code Files.isRegularFile} and CONTRIBUTES, probe-verified). Keyed
+   * directory, or a dangling link; a symlink to a regular file falls
+   * through to the selection filters and, when its own NAME ends in
+   * .java, CONTRIBUTES — probe-verified). Keyed
    * by absolute normalized link path, owned by the most specific walked
    * root (roots walk most-specific-first and the first recording wins,
    * mirroring how {@code includesSourceFile} attributes files).
    */
   Map<Path, AnalysisContext.SourceRoot> skippedSymbolicLinks() {
-    selectEntries();
+    if (skippedSymbolicLinks == null) {
+      selectEntries();
+    }
     return skippedSymbolicLinks;
   }
 
@@ -345,7 +348,14 @@ static final List<String> SUPPORTED_HTTP_METHODS =
         continue;
       }
       try (Stream<Path> paths = Files.walk(root.path())) {
-        paths.sorted().forEach(path -> {
+        // Review round 1: no sorted() — within ONE walk every path key is
+        // unique, so sorting cannot change putIfAbsent winners; across
+        // overlapping roots the root loop's most-specific-first order
+        // governs attribution, and the read stage re-sorts by key. The
+        // old filter-then-sort buffered only selected files; sorting the
+        // full entry stream (pre-round-1) would have buffered every
+        // directory entry as well.
+        paths.forEach(path -> {
           if (Files.isSymbolicLink(path) && !Files.isRegularFile(path)) {
             // Issue #232: record the skip instead of continuing
             // silently — but never for an entry that is itself a
