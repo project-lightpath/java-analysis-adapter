@@ -110,6 +110,23 @@ class SourceTreeMissingRootSceneTest {
                 && fact.callee().equals("demo.DefaultProvider#record")),
         "the surviving root's facts keep the degrade-not-empty contract: "
             + facts.providerFacts());
+    // CodeRabbit on PR #225: the invokes edge above is bytecode-derived
+    // (compiled classes) and survives a source-walker regression of the
+    // surviving root. The SOURCE-BACKED observation is the service_loader
+    // resolution: providerEligibilityBasis=source is answered by the
+    // javac index over the WALKED files (ServiceLoaderProviderEligibility
+    // .eligibility: index arm first, classfile fall-back), so it can only
+    // read "source" if the surviving root's files were actually walked.
+    SemanticCallFacts.Fact serviceLoader = facts.providerFacts().stream()
+        .filter(fact -> fact.relationshipType().equals("service_loader"))
+        .findFirst().orElseThrow(() -> new AssertionError(facts.providerFacts().toString()));
+    assertTrue(serviceLoader.evidence().stream().anyMatch(evidence ->
+            evidence.kind().equals("service_loader_resolution")
+                && "source".equals(
+                    evidence.attributes().get("providerEligibilityBasis"))
+                && evidence.attributes().containsKey("serviceType")),
+        "the surviving root must still answer eligibility from SOURCE: "
+            + serviceLoader.evidence());
   }
 
   /** S2 (control): the present-roots context stays clean end to end. */
