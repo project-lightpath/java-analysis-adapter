@@ -139,6 +139,29 @@ FactsTest runs, exact partitions by run)
   over the 17-pinned suite + the armed JDK-25 java25 execution;
   re-run on the post-round-1 merged tree, identical ratio).
 
+## CodeRabbit PR round on #242 (3 MINOR, no blockers — folded in-branch, PLAN-238 §6b round 6)
+
+1. **CR-1, signature-spelling (InheritedObserverScanning):** kept as
+   the documented under-match residual, now PINNED as the K116/K117
+   pair — the text seam cannot distinguish a same-erasure respelling
+   (ArC collides) from a genuine overload (ArC does not), and the
+   recorded resolution keeps the ArC-overload-faithful direction
+   (K117's real registration) while K116 pins the
+   over-approximated half visible (POSSIBLE, never a fabricated
+   DEFINITE).
+2. **CR-2, member-level injection gate (FrameworkInjectionScanning):
+   FIXED.** `memberDeclaringTypeAllowed` gates each field/method
+   injection member's DECLARING type (named nested owners must be
+   Arc bean candidates; "unknown" abstains; top-level members keep
+   the file-level decision; Spring unchanged). Cell K115 (RED→
+   GREEN, mv9); three JavaAnalysisAdapterTest mechanics cells'
+   fixtures adapted with candidate nested owners (sanctioned — the
+   annotation-less shapes never inject, and the cells' mechanics
+   coverage is byte-preserved).
+3. **CR-3, K114's lane membership:** moved to the untagged
+   `QuarkusGeneratedGateTest` per the scene-lane convention; no
+   coverage loss (the default lane carries the agent).
+
 ## Residuals deliberately left
 
 Items 5–8 above; plus the ones inherited unchanged from the #159/#172

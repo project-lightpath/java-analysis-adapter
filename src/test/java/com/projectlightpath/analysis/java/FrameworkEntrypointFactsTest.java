@@ -10597,6 +10597,107 @@ final class FrameworkEntrypointFactsTest {
   }
 
   // ------------------------------------------------------------------
+  // K116/K117 (#242 CodeRabbit round, finding 1): the signature key
+  // compares parameter/return TYPE TEXT, and the text seam cannot
+  // distinguish two same-name-different-text shapes that ArC decides
+  // OPPOSITELY: a same-erasure RESPPELLING (String vs
+  // java.lang.String — collides, child's registration only) and a
+  // genuine OVERLOAD (String vs Integer — no collision, both real).
+  // The recorded resolution (PLAN-172-coderabbit-rounds, re-carried
+  // by this channel) keeps the witness: K117's REAL root must not be
+  // lost, so K116's shape over-approximates (the base fact is
+  // POSSIBLE, never a fabricated DEFINITE). Both cells PIN the pair
+  // visible so the residual is not silent.
+  // ------------------------------------------------------------------
+
+  /**
+   * K116 (#242 CodeRabbit round, finding 1, PIN — the documented
+   * over-approximation half): the subclass overrides the base
+   * observer with a DIFFERENT SPELLING of the same type. ArC's
+   * MethodSignatureKey uses erased types, so the override DOES
+   * collide and only the child registers — but the text seam's key
+   * sees different texts, keeps the witness, and the base fact
+   * stays EMITTED (POSSIBLE). Dropping the witness here would flip
+   * the ArC-faithful overload behavior pinned by K117 — the pair is
+   * textually indistinguishable. Pinned, not fixed; the residual is
+   * the recorded under-match direction.
+   */
+  @Test
+  void k116RespellingOverApproximationPinned() throws IOException {
+    Path root = quarkusRoot("quarkus-k116/src/main/java");
+    write(root, "demo/B116.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class B116 {
+          void onEvt(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/C116.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class C116 extends B116 {
+          @Override
+          void onEvt(@Observes java.lang.String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.C116#onEvt").size(),
+        "the child's own respelled override rides the direct arm; "
+            + "facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.B116#onEvt").size(),
+        "the same-erasure respelling keeps the witness — the base "
+            + "fact is the DOCUMENTED over-approximation (text seam "
+            + "cannot distinguish it from the genuine overload, "
+            + "K117); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K117 (#242 CodeRabbit round, finding 1, PIN — the ArC-faithful
+   * half): the subclass declares a same-name GENUINE OVERLOAD with a
+   * different parameter type. ArC's key does NOT collide, so the
+   * base's observer still registers through the child bean — the
+   * witness MUST keep the overridden-key discipline only, and both
+   * registrations are real.
+   */
+  @Test
+  void k117OverloadKeepsBothRegistrationsPinned() throws IOException {
+    Path root = quarkusRoot("quarkus-k117/src/main/java");
+    write(root, "demo/B117.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class B117 {
+          void onStr(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/C117.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class C117 extends B117 {
+          void onStr(@Observes Integer event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.B117#onStr").size(),
+        "a genuine overload does NOT collide — the base's observer "
+            + "still registers through the child bean (ArC-faithful; "
+            + "this is WHY K116's shape cannot be tightened); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.C117#onStr").size(),
+        "the child's own overload registers through the direct arm; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
   // K112/K112b (#238 item 4): the producer channel's position-blind
   // candidateId — addProducerCandidates builds Top#method(params)
   // from the file-level factOwner, so a @Produces method declared in

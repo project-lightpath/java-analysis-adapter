@@ -253,72 +253,6 @@ class JavaAnalysisAdapterTest {
         generatedFacts.get(0).evidence().get(0).attributes().get("sourceRootFingerprint"));
   }
 
-  /**
-   * K114 (#238 post-impl review round 1 finding 4): a method declared
-   * inside an anonymous class body in a GENERATED source file. The
-   * generated fact channel builds each fact's owner from the
-   * file-level factOwner (BoundedFrameworkModelGeneratedFacts), which
-   * fabricated the top-level mapper as the anonymous member's owner
-   * (`GeneratedMapper$1` is unnameable in the text seam). The
-   * anonymous-range gate the proxy/route/producer sites carry
-   * (#159 item 3 / #238 item 4) abstains the member: the mapper's
-   * top-level method keeps its fact, the anonymous member yields
-   * NONE (mv8 guards the gate).
-   */
-  @Test
-  void k114GeneratedAnonymousMemberAbstains() throws IOException {
-    Path sourceRoot = temp.resolve("gen-anon/src/main/java");
-    Path generatedRoot = sourceRoot.resolve("generated-src/main/java");
-    write(generatedRoot, "demo/generated/GeneratedMapper.java", """
-        package demo.generated;
-        public class GeneratedMapper {
-          public String map(String value) { return value; }
-          Object holder = new Object() {
-            public String anonMap(String value) { return value; }
-          };
-        }
-        """);
-
-    AnalysisContext context = AnalysisContext.builder()
-        .id("quarkus-production")
-        .framework(AnalysisContext.Framework.QUARKUS)
-        .frameworkVersion("3.40.1")
-        .fixtureId("java21-quarkus")
-        .javaRelease(21)
-        .repositoryRoot(temp)
-        .applicationClasses(temp.resolve("classes"))
-        .selectedProfile("production")
-        .analysisScope(AnalysisContext.Scope.PRODUCTION)
-        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
-        .generatedSourceRoot(
-            "generated-src/main/java",
-            generatedRoot,
-            AnalysisContext.Scope.PRODUCTION,
-            true,
-            true,
-            "generated-root-fingerprint")
-        .dependencyClasspathRequired(false)
-        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
-            "quarkus-generated-source-root",
-            "generated_source_root",
-            AnalysisContext.MetadataStatus.OBSERVED,
-            "generated-src/main/java"))
-        .provenance(AnalysisContext.Provenance.forTesting())
-        .build();
-
-    SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
-    List<SemanticCallFacts.Fact> generatedFacts = facts.frameworkFacts().stream()
-        .filter(item -> item.relationshipType().equals("generated_implementation"))
-        .toList();
-    assertEquals(1, generatedFacts.size(),
-        "only the mapper's top-level method emits a generated fact; "
-            + "the anonymous-body member abstains; facts: " + generatedFacts);
-    assertTrue(generatedFacts.stream().noneMatch(
-            item -> item.callee().contains("#anonMap")),
-        "the anonymous member's owner (GeneratedMapper$1) is unnameable "
-            + "— no fact fabricates the top-level owner");
-  }
-
   /** Keeps excluded and wrong-scope nested roots out of generated provenance. */
   @Test
   void generatedProvenanceUsesOnlyIncludedActiveScopeNestedRoots() throws IOException {
@@ -2588,10 +2522,16 @@ class JavaAnalysisAdapterTest {
         package demo;
         import jakarta.inject.Inject;
         import jakarta.ws.rs.Path;
+        // #242 CodeRabbit round (member-level gate): the nested owners
+        // are Arc bean candidates in their own right (static nested
+        // concrete classes with a bean-defining annotation) — the
+        // annotation-less shape never injects and now declines.
         @Path("/transfers") public class TransferResource {
+          @jakarta.enterprise.context.ApplicationScoped
           static class First {
             @Inject DefaultTransferService service;
           }
+          @jakarta.enterprise.context.ApplicationScoped
           static class Second {
             @Inject DefaultTransferService service;
           }
@@ -2648,7 +2588,11 @@ class JavaAnalysisAdapterTest {
         package demo;
         import jakarta.inject.Inject;
         import jakarta.ws.rs.Path;
+        // #242 CodeRabbit round (member-level gate): the nested owner
+        // is an Arc bean candidate in its own right — the
+        // annotation-less shape never injects and now declines.
         @Path("/transfers") public class TransferResource {
+          @jakarta.enterprise.context.ApplicationScoped
           static class First {
             @Inject Service service;
           }
@@ -2722,7 +2666,13 @@ class JavaAnalysisAdapterTest {
         import api.Service;
         import jakarta.inject.Inject;
         import jakarta.ws.rs.Path;
+        // #242 CodeRabbit round (member-level gate): the Ambiguity
+        // under test is the OWNER NAME (two Outer$Nested across
+        // packages), which @ApplicationScoped on the nested owners
+        // does not touch; the annotation-less shape never injects
+        // and now declines.
         @Path("/one") public class Outer {
+          @jakarta.enterprise.context.ApplicationScoped
           static class Nested { @Inject Service service; }
         }
         """);
@@ -2732,6 +2682,7 @@ class JavaAnalysisAdapterTest {
         import jakarta.inject.Inject;
         import jakarta.ws.rs.Path;
         @Path("/two") public class Outer {
+          @jakarta.enterprise.context.ApplicationScoped
           static class Nested { @Inject Service service; }
         }
         """);

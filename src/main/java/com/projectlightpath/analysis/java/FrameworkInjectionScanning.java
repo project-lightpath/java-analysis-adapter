@@ -95,20 +95,49 @@ final class FrameworkInjectionScanning {
 
     private static boolean componentOrPath(
         SourceMetadataScanner scanner, AnalysisContext.Framework framework, SourceFile file) {
-      // #238 item 3: the Quarkus disjunct is the unified findBeans
-      // predicate — an @Inject member of a non-candidate kind is
-      // never injected (no bean, no instance). The @Path disjunct is
-      // untouched and faithful: JAX-RS annotations are inherited by
-      // implementing classes (spec §3.6) and interfaces cannot
-      // declare @Inject members, so the kind-blind @Path arm admits
-      // nothing on non-class kinds. This gate serves the field-and-
-      // method injection block only; the constructor arm is
-      // `annotated`-only and unaffected (plan-review round 2 NIT 2).
+      // #238 item 3 (+ #242 CodeRabbit round, finding 2): the Quarkus
+      // disjunct is the unified findBeans predicate — an @Inject
+      // member of a non-candidate kind is never injected (no bean, no
+      // instance). This is the FILE-level gate; each member's
+      // DECLARING type is gated separately by
+      // memberDeclaringTypeAllowed (a nested non-candidate type inside
+      // a bean file must not slip its members through this gate). The
+      // @Path disjunct is untouched and faithful: JAX-RS annotations
+      // are inherited by implementing classes (spec §3.6) and
+      // interfaces cannot declare @Inject members, so the kind-blind
+      // @Path arm admits nothing on non-class kinds. This gate serves
+      // the field-and-method injection block only; the constructor
+      // arm is `annotated`-only and unaffected (plan-review round 2
+      // NIT 2).
       return framework == AnalysisContext.Framework.QUARKUS
           ? FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
               scanner, file, file.typeName())
               || scanner.hasAnnotation(file.classAnnotationBlock(), "Path")
           : scanner.springComponent(file);
+    }
+
+    /**
+     * The #242 CodeRabbit-round member-level gate: for the Quarkus
+     * arm, an injection member whose declaring type is a NAMED NESTED
+     * type is admitted only when THAT type is an Arc bean candidate —
+     * the unified predicate against the nested type's own annotation
+     * block (an abstract member class or an enum nested inside a bean
+     * file is never a bean, so its @Inject members never inject; an
+     * anonymous-range owner resolves to no declaration and declines).
+     * Top-level members keep the file-level `componentOrPath`
+     * decision; the Spring arms are unchanged.
+     */
+    private static boolean memberDeclaringTypeAllowed(
+        SourceMetadataScanner scanner,
+        AnalysisContext.Framework framework,
+        SourceFile file,
+        String owner) {
+      if (framework != AnalysisContext.Framework.QUARKUS
+          || owner.equals(file.typeName())) {
+        return true;
+      }
+      return FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
+          scanner, file, owner);
     }
 
     private static List<InjectionPoint> fieldInjectionPoints(
@@ -122,6 +151,10 @@ final class FrameworkInjectionScanning {
           continue;
         }
         String owner = scanner.typeContaining(file, matcher.start());
+        // #242 CodeRabbit round, finding 2: the member-level gate.
+        if (!memberDeclaringTypeAllowed(scanner, framework, file, owner)) {
+          continue;
+        }
         // Issue #197 slice 1: the decline is authoritative (fail closed,
         // no textual re-guess); the field arity is unknown (*).
         Optional<List<String>> families = JavacFrameworkQualifierFamilies
@@ -161,6 +194,10 @@ final class FrameworkInjectionScanning {
         // declaring type, not the nested type the raw extraction
         // start anchored on.
         String owner = scanner.ownerTypeFor(file, method);
+        // #242 CodeRabbit round, finding 2: the member-level gate.
+        if (!memberDeclaringTypeAllowed(scanner, framework, file, owner)) {
+          continue;
+        }
         InjectionSite site = new InjectionSite(file, owner, method.name(), "method");
         ParametersOutcome outcome = injectionParameters(
             scanner, javac, framework, site, method.parameters(), true);

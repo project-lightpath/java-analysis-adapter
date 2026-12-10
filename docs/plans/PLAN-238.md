@@ -536,6 +536,47 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   merits IMPLEMENTATION-SOUND after these folds; a final convergence
   round confirms.
 
+- **Post-impl round 5** (fresh subagent, FINAL convergence
+  certification): verdict **IMPLEMENTATION-SOUND** — all R4 folds
+  verified on the tree, the 21-commit history coherent, no strays,
+  no scratch files. The loop closed; the branch was pushed and PR
+  #242 opened.
+
+- **CodeRabbit PR round (round 6, public)** (`@coderabbitai full
+  review` on #242 — 3 MINOR, no blockers; all three
+  dispositioned): CR-1 (InheritedObserverScanning: the signature key
+  treats different type spellings as non-colliding) ⇒ REPRODUCED,
+  disposition = the DOCUMENTED under-match residual, now PINNED as
+  the K116/K117 pair: the text seam cannot distinguish a
+  same-erasure respelling (String vs java.lang.String — ArC
+  collides, only the child registers) from a genuine overload
+  (String vs Integer — ArC does NOT collide, both registrations
+  real); dropping the witness for one would lose the other's REAL
+  root, so the recorded resolution keeps the ArC-overload-faithful
+  direction and K116 pins the over-approximated half visible (the
+  base fact stays POSSIBLE, never a fabricated DEFINITE). CR-2
+  (FrameworkInjectionScanning: the bean gate must apply to each
+  injection member's DECLARING type, not the file) ⇒ REPRODUCED
+  first-hand (K115 RED: a bean file's nested abstract member class
+  and nested enum fabricated four injection facts through the
+  file-level gate) and FIXED: `memberDeclaringTypeAllowed` gates
+  each field/method injection member — a named nested owner is
+  admitted only when IT is an Arc bean candidate (the unified
+  predicate on the nested type's own block), anonymous "unknown"
+  owners decline, top-level members keep the file-level decision,
+  Spring arms unchanged. Three JavaAnalysisAdapterTest mechanics
+  cells (fact-ID distinctness, nested binding selection, name
+  ambiguity) were pinning the over-approximation with
+  annotation-less nested owners inside `@Path` files (never ArC
+  beans) — their fixtures now make the nested owners true
+  `@ApplicationScoped` candidates (sanctioned fixture adaptation;
+  the cells' counts, callers, binding ids, and the ambiguity
+  under test are unchanged). mv9 receipt. CR-3 (K114 rides the
+  scene-tagged class without building a scene) ⇒ MOVED to the new
+  untagged `QuarkusGeneratedGateTest` (the default lane carries the
+  JaCoCo agent too — no coverage loss; the pre-existing class-level
+  tag on JavaAnalysisAdapterTest untouched).
+
 ## 7. Confidence
 
 **0.85** overall (pre-review 0.78 → 0.81 R1 → 0.84 R2 → 0.85 R3,
