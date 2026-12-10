@@ -1266,3 +1266,26 @@ flag=false on exactly that shape).
   content — the walk's declaration tree reads the CURRENT bytes; the
   only stale surface is `ADVISORY_CACHE` itself, exactly what T8
   targets).
+
+### §17 amendments (plan-review round 2, REVIEW_211_plan_17)
+
+- **F-R2-1 → cell 30 (MAJOR, doc-only, construction pinned — the F2
+  class).** "The cell-25b fixture variant" was ambiguous: the
+  both-duplicates-declare-C variant (built for T7's cell 29) leaves
+  the OTHER duplicate still declaring C after any one rewrite — the
+  post-fix retell passes there, flag=false, present-and-verified
+  (which is then the CORRECT answer: a current declaration exists);
+  cell 30 cannot go red on it. Cell 30 builds on the COMMITTED c25b
+  shape (C declared ONLY in the TEST duplicate) and rewrites that
+  duplicate to `class A$B {}` so NO current site declares C: pre-fix
+  the cached hit (file current, content stale) confirms with the
+  hardcoded false; post-fix the retell fails on every merged site —
+  present with `nestedTypeUnverified=true`.
+- **F-R2-2 (INFO, residual rider).** The F1 retell grounds the NESTED
+  CHAIN but not the OWNER top-level spelling (joinedSites validates
+  file existence, not content): a rewrite that removes the top-level
+  `A$B` itself still yields a present answer whose typeName no
+  current site declares (flag=true — the safe direction, strictly
+  better than the pre-F1 hardcoded false). Recorded inside the
+  already-documented "full content-index rebuild" follow-up as the
+  retell's remaining stale surface.
