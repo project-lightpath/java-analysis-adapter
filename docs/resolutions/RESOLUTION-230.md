@@ -1,0 +1,94 @@
+# RESOLUTION-230 — java25 execution in the coverage denominator
+
+Issue: #230. Plan: `docs/plans/PLAN-230.md`. Commits on
+`issue-230-coverage-java25`: GREEN_1 (pom agent + comments), GREEN_2
+(Makefile armed phase + guards; script comments), DOCS_1 (AGENTS + plan),
+EVIDENCE_1 (this record).
+
+## What changed
+
+- `pom.xml`: `java25-test` argLine carries `${jacoco.agent}` (empty property
+  in plain runs — `make adapter-test` / `make java25-e2e` behavior
+  unchanged, sootup-test precedent). Execution and jacoco-plugin comments
+  rewritten in the same change.
+- `Makefile`, `make adapter-coverage`: after the 17-pinned `mvn test`, a
+  subshell bootstraps the digest-pinned JDK 25 and runs the java25
+  execution with the same `-Djacoco.agent=...destfile=target/jacoco.exec`
+  (append-merge). Fail-closed guards: `-Dmaven.main.skip=true` (log shows
+  "Not compiling main sources") plus a before/after cksum digest of
+  `target/classes` (a JDK-25 recompile changes class-ids, orphans the
+  17-pinned sessions, and exits 1). Skip pins mirror `make java25-e2e`
+  (RESOLUTION-190 probe E). The phase exit folds into the final gate.
+- Comments: `java25-e2e` header, `adapter-coverage` recipe comment
+  (incl. the widened local `target/` occupancy — RESOLUTION-190:57-61
+  residual, CI unaffected: separate jobs), `bootstrap-jdk25.sh` header
+  (the pin is measurement-relevant since #230).
+- `AGENTS.md`: adapter-coverage paragraph — mixed-JVM bundle, both JDK
+  digests pinned (#64), guards, union-merge monotonicity.
+
+## Owner decisions (2026-12-10)
+
+Mixed bundle (append to one exec; no separate java25 gate) · keep 0.85,
+investigate any drop (analytically safe: union merge is monotone) ·
+measure CI wall-time, bump only if needed.
+
+## Evidence receipts (all on `ef49c44a`+GREEN, 2026-12-10, local arm64)
+
+- **E2 unarmed baseline** (pre-change recipe, same HEAD): BUILD SUCCESS.
+  Bundle LINE: covered 15,182 / missed 1,170 = **92.8449%**; floor check
+  PASS. exec 415,373 bytes.
+- **Spike (C3)**: JaCoCo 0.8.13 agent as javaagent on Temurin 25.0.5.1+2,
+  14 java25 tests, 0 failures, standalone exec 231,815 bytes.
+- **E1 armed run** (new recipe): BUILD SUCCESS in 578 s wall vs 574 s
+  unarmed. Bundle LINE: covered 15,182 / missed 1,170 = **92.8449%**,
+  floor check PASS. exec **647,253 bytes** (+231,880, matching the
+  standalone spike exec size to 0.03% — an empty session header would be
+  a few hundred bytes; the java25 probe data demonstrably merged).
+  `surefire-reports-java25/` repopulated in-lane (14 tests). Guards:
+  "Not compiling main sources" logged; classes digest unchanged; phase
+  exit 0.
+- **Contribution disposition:** armed CSV totals are byte-identical to
+  unarmed. This is the expected union outcome — the java25 tests
+  exercise production lines the 17-pinned lanes already cover (the issue
+  itself: "nothing in the denominator is dark today"). NOT treated as
+  silent-inert: the exec-byte delta (≈ the full standalone probe data)
+  and the repopulated in-lane reports prove the session merged; the
+  digest guard proves the merge could not have orphaned the 17 sessions
+  (armed < unarmed is impossible under unchanged class-ids).
+- **E4 no-regression:** `make adapter-test` exit 0 (zero failures);
+  `make java-lint` exit 0 — production run under pinned Temurin
+  17.0.21.1, "java lint gate: PASS", no findings outside baseline.
+- **E3 CI wall-time:** local delta +4 s on an 9-minute CI job with a
+  30-minute timeout; no timeout change made. Watch the PR's
+  adapter-coverage job; revisit only if it approaches the limit.
+
+## Floor disposition
+
+0.85 retained. Both measurements sit at 92.84%, far above the floor; the
+union-monotonicity argument (armed ≥ unarmed, given the guards) means
+adding java25 data cannot lower the ratio, so the pre-change floor
+derivation stays valid. No re-baseline needed (owner decision
+consistency: no drop to investigate).
+
+## Review dispositions (adversarial plan review round 1)
+
+- F1 (pom comments false in tree): addressed — both rewritten in GREEN_1,
+  comment and code never diverged in any commit.
+- F2 (missing doc rewrites): addressed — `java25-e2e` header and
+  `bootstrap-jdk25.sh` header added to the change set (GREEN_2).
+- F3 (passive taint mitigation): addressed — mechanical guard
+  (`-Dmaven.main.skip` + digest) in GREEN_2; E1 shows it live.
+- F4 (skip pins omitted from plan command): addressed in PLAN and Makefile.
+- F5 (target/ race widened): recorded in the recipe comment and here;
+  shared-lock follow-up is an owner decision, not this change.
+
+## Residuals / follow-ups
+
+- `make java25-e2e` still holds no build lock (pre-existing,
+  RESOLUTION-190); its overlap window with `adapter-coverage` is now
+  longer. CI unaffected (ci.yml runs them as separate jobs).
+- The digest guard protects `target/classes` only; `target/test-classes`
+  may recompile under the JDK-25 phase (probe: harmless — the report
+  scope is main classes only; verified: zero `*Test` entries in
+  jacoco.csv, 407 class rows).
+- CI wall-time to be confirmed on the PR pipeline before merge (E3).
