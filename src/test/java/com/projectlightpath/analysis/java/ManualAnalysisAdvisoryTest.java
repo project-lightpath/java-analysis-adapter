@@ -557,8 +557,10 @@ class ManualAnalysisAdvisoryTest {
     node.put("applicationClasses", classes.toString());
     node.put("dependencyClasspathRequired", false);
     node.putArray("dependencyClasspath");
+    com.fasterxml.jackson.databind.node.ArrayNode sourceRoots =
+        node.putArray("sourceRoots");
     com.fasterxml.jackson.databind.node.ObjectNode main =
-        node.putArray("sourceRoots").addObject();
+        sourceRoots.addObject();
     main.put("declaredPath", "src/main/java");
     main.put("path", sourceRoot.toString());
     main.put("scope", "production");
@@ -566,7 +568,7 @@ class ManualAnalysisAdvisoryTest {
     main.put("included", true);
     main.put("required", true);
     com.fasterxml.jackson.databind.node.ObjectNode test =
-        node.putArray("sourceRoots").addObject();
+        sourceRoots.addObject();
     test.put("declaredPath", "src/test/java");
     test.put("path", testRoot.toString());
     test.put("scope", "test");
