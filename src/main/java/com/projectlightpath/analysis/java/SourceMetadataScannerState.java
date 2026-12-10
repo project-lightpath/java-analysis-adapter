@@ -6,7 +6,6 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /** Responsibility layer for the source-backed Java metadata scanner. */
 abstract class SourceMetadataScannerState {
@@ -273,6 +272,7 @@ static final List<String> SUPPORTED_HTTP_METHODS =
   Set<String> declaredTypeNames;
   private Map<Path, AnalysisContext.SourceRoot> selectedEntries;
   private Map<Path, AnalysisContext.SourceRoot> skippedSymbolicLinks;
+  private List<RootWalkOutcome> rootOutcomes;
 
   SourceMetadataScannerState(AnalysisContext context) {
     this.context = Objects.requireNonNull(context, "analysis context");
@@ -333,9 +333,50 @@ static final List<String> SUPPORTED_HTTP_METHODS =
     return selectedEntries;
   }
 
+  /**
+   * Issue #237 item C: one included root's outcome inside the cached
+   * walk — the walk-time truth that replaces the #207 pre-check's
+   * separate disk probes. Probed in the pre-check's exact order: a
+   * symbolic link at the root path is SYMLINKED (the plain walk does
+   * not follow a link start — probe-verified, #207 round 2), a
+   * non-directory is NOT_PRESENT, everything else was walked. One
+   * outcome PER ROOT RECORD (not per declaredPath): duplicate
+   * declarations backed by different paths each keep their own.
+   */
+  enum RootWalkState { SYMBOLIC_LINK, NOT_PRESENT, WALKED }
+
+  record RootWalkOutcome(AnalysisContext.SourceRoot root, RootWalkState state) {}
+
+  /**
+   * The walk's own per-root classification, probe order mirroring the
+   * deleted #207 pre-check exactly (PMD CognitiveComplexity placement,
+   * #237 GREEN): the symbolic-link probe fires first — the plain walk
+   * does not follow a link start — then the directory probe.
+   */
+  private static RootWalkState rootWalkState(AnalysisContext.SourceRoot root) {
+    if (Files.isSymbolicLink(root.path())) {
+      return RootWalkState.SYMBOLIC_LINK;
+    }
+    return Files.isDirectory(root.path()) ? RootWalkState.WALKED : RootWalkState.NOT_PRESENT;
+  }
+
+  /**
+   * Issue #237 item C: the per-record root outcomes of the cached walk
+   * — the single root-state truth feeding the #207 codes and the #233
+   * all-present conjunct in {@code AdapterScanDiagnostics}. Forcing
+   * this accessor is walk-only (no file content is read).
+   */
+  List<RootWalkOutcome> walkRootOutcomes() {
+    if (rootOutcomes == null) {
+      selectEntries();
+    }
+    return rootOutcomes;
+  }
+
   private void selectEntries() {
     Map<Path, AnalysisContext.SourceRoot> walked = new LinkedHashMap<>();
     Map<Path, AnalysisContext.SourceRoot> skipped = new LinkedHashMap<>();
+    List<RootWalkOutcome> outcomes = new ArrayList<>();
     List<AnalysisContext.SourceRoot> declared =
         context.declaredRootsBySpecificity();
     Set<Path> declaredRootPaths = new HashSet<>();
@@ -344,18 +385,26 @@ static final List<String> SUPPORTED_HTTP_METHODS =
     }
     for (AnalysisContext.SourceRoot root :
         AnalysisContext.rootsBySpecificity(context.includedSourceRoots())) {
-      if (!Files.isDirectory(root.path())) {
+      // Issue #237 item C: record the walk's own root-state truth per
+      // RECORD (probe order mirroring the #207 pre-check exactly: the
+      // symbolic-link probe fires first) — the silent `continue` below
+      // is now visible to the diagnostics through walkRootOutcomes().
+      RootWalkState state = rootWalkState(root);
+      outcomes.add(new RootWalkOutcome(root, state));
+      if (state != RootWalkState.WALKED) {
         continue;
       }
-      try (Stream<Path> paths = Files.walk(root.path())) {
+      try {
         // Review round 1: no sorted() — within ONE walk every path key is
         // unique, so sorting cannot change putIfAbsent winners; across
         // overlapping roots the root loop's most-specific-first order
         // governs attribution, and the read stage re-sorts by key. The
         // old filter-then-sort buffered only selected files; sorting the
         // full entry stream (pre-round-1) would have buffered every
-        // directory entry as well.
-        paths.forEach(path -> {
+        // directory entry as well. The stream-open policy (#237 item A)
+        // lives in SourceRootWalkSupport.walkTree; the filter order and
+        // recording below are this site's own and stay unchanged.
+        SourceRootWalkSupport.walkTree(root.path(), false, path -> {
           if (Files.isSymbolicLink(path) && !Files.isRegularFile(path)) {
             // Issue #232: record the skip instead of continuing
             // silently — but never for an entry that is itself a
@@ -374,7 +423,7 @@ static final List<String> SUPPORTED_HTTP_METHODS =
           // to a regular .java file falls through and contributes.
           if (Files.isRegularFile(path)
               && path.toString().endsWith(".java")
-              && !isDescriptorSource(path)
+              && !SourceRootWalkSupport.isDescriptorSource(path)
               && context.includesSourceFile(path, declared)) {
             walked.putIfAbsent(path.toAbsolutePath().normalize(), root);
           }
@@ -385,12 +434,7 @@ static final List<String> SUPPORTED_HTTP_METHODS =
     }
     selectedEntries = walked;
     skippedSymbolicLinks = skipped;
-  }
-
-  /** Excludes Java compilation descriptors that do not declare a top-level type. */
-  private static boolean isDescriptorSource(Path path) {
-    String name = path.getFileName().toString();
-    return name.equals("package-info.java") || name.equals("module-info.java");
+    rootOutcomes = List.copyOf(outcomes);
   }
 
   record DynamicSite(int offset, String symbol, String target) {}
