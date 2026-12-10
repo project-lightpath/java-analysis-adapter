@@ -161,10 +161,12 @@ final class InheritedSuperclassResolution {
       SourceMetadataScannerState.SourceFile file,
       String simpleName,
       String typeName) {
-    // Walk each lexical enclosing scope of the chain name, outermost
-    // first: demo.A$B$C consults demo.A, then demo.A$B. The immediate
-    // enclosing prefix (the pre-F3 behavior) is the LAST iteration,
-    // so a walk replacing it would lose the single-enclosing case.
+    // Walk each lexical enclosing scope of the chain name, IMMEDIATE
+    // enclosure first: demo.A$B$C consults demo.A$B (the pre-F3
+    // single-enclosing scope — extend-not-replace), then demo.A. The
+    // order is immaterial to the disjunction (any hit returns), but
+    // the immediate prefix coming FIRST means the pre-F3 behavior is
+    // the first iteration, K80 by construction.
     int cursor = typeName.length();
     while (true) {
       int dollar = typeName.lastIndexOf('$', cursor - 1);

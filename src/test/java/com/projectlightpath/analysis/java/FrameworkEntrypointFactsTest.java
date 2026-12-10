@@ -6491,6 +6491,57 @@ final class FrameworkEntrypointFactsTest {
     assertTrue(quartzEntrypoints(facts).isEmpty(), facts.frameworkFacts().toString());
   }
 
+  /**
+   * Z40d (#159 P2.15 post-implementation review MAJOR): a LOCAL CLASS
+   * named JobBuilder declared in the SAME @Bean method's body — the
+   * receiver call site lives INSIDE the method, where a local class IS
+   * in scope (JLS 6.3) and binds the simple spelling (javac-probed: the
+   * call resolves to the local class and no quartz registration
+   * exists). The P2.15 F2 local filter in the shared
+   * memberTypeShadowsImport covers CLASS-LEVEL sites only; the
+   * method-body site needs the positional guard
+   * (localRegistrarTypeInMethodBody) — without it the post-F2 code
+   * FABRICATED a spring-quartz-job fact for this shape (the
+   * reviewer's first-hand causality run: reverting only the filter
+   * made the shape decline again).
+   */
+  @Test
+  void quartzLocalClassJobBuilderShadowsReceiver() throws IOException {
+    Path root = springRoot("z40d/src/main/java");
+    write(root, "demo/MyJob.java", """
+        package demo;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class MyJob implements Job {
+          public void execute(JobExecutionContext context) throws JobExecutionException { }
+        }
+        """);
+    write(root, "demo/Config.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        @Configuration
+        public class Config {
+          @Bean
+          public JobDetail myJobDetail() {
+            class JobBuilder {
+              static Object newJob(String ignored) { return null; }
+            }
+            return (JobDetail) JobBuilder.newJob(MyJob.class);
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, QUARTZ_JOB);
+    assertTrue(quartzEntrypoints(facts).isEmpty(),
+        "a same-method local class shadows the receiver at the call "
+            + "site — no quartz registration; facts: "
+            + facts.frameworkFacts());
+  }
+
   /** Z40c: a field named JobBuilder on the component shadows the receiver. */
   @Test
   void quartzFieldNamedJobBuilderShadowsReceiver() throws IOException {

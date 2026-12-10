@@ -249,7 +249,7 @@ the plan's two adversarial rounds independently re-verified them):
   extends-resolution, quartz arm-B, receiver — all closed, existing
   shadow pins member/inherited only, none local).
 - **F3 (K91):** the inherited-namesake guard walks EVERY lexical
-  enclosing scope (outermost first; extend-not-replace — the
+  enclosing scope (immediate enclosure first; extend-not-replace — the
   immediate prefix stays; single inheritance edge per level; the
   fail direction is root-loss, never fabrication).
 - **F4 (K92):** the vetoed arm of the #172 base predicate drops the
@@ -292,6 +292,38 @@ PASS. The scratch-probe-in-git violation recurs no more: the P2.15
 plan commits were amended (unpushed) the SECOND time it happened
 (fa12ba9d's class), with zero scratch classes tracked ever since.
 Full records: PLAN-159 P2.15/P2.15.1.
+
+### Post-implementation review (round 1, on the P2.15 implementation)
+
+Verdict NEEDS-WORK; one MAJOR, one MINOR, one NIT — all folded:
+
+1. **MAJOR — F2's blast radius missed the receiver arm's METHOD-BODY
+   use site:** a same-method local `class JobBuilder` in the @Bean
+   body IS in scope at the receiver call (JLS 6.3 — the class-level
+   "locals never shadow" argument does not cover method-body sites),
+   and with the F2 filter the simple arm accepted the canonical
+   import and FABRICATED a `spring-quartz-job` registration javac
+   would never make (the reviewer's first-hand causality run:
+   reverting only the filter restored the decline). Fold: the
+   positional guard `localRegistrarTypeInMethodBody` (same-method
+   local namesake ⇒ the simple arm declines for that @Bean method),
+   RED-proven against the pre-guard code (Z40d's cell then
+   fabricated `demo.MyJob#execute` exactly as the reviewer reported)
+   and green after; cell **Z40d** joins the Z40 shadow family. The
+   memberTypeShadowsImport javadoc now records the two-site split:
+   class-level sites take the local FILTER, the one method-body site
+   takes the positional guard.
+2. **MINOR — F3's ordering comment contradicted the code:** the walk
+   consults the IMMEDIATE enclosure first (the pre-F3 scope), not
+   outermost-first; comment + resolution line corrected (result
+   order-independent; the plan's "immediate first" was the correct
+   statement).
+3. **NIT — stacked duplicate javadoc** on memberTypeShadowsImport
+   merged into one block carrying both the original semantics and
+   the F2/F2′ record.
+
+Gates after the fold: `make adapter-test` PASS (FactsTest 317/317 —
+Z40d added), `make java-lint` PASS, `make adapter-coverage` PASS.
 
 ## Part 2 — residuals deliberately left (all recorded in PLAN-159 P2.6)
 
