@@ -1,5 +1,6 @@
 package com.projectlightpath.analysis.java;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -18,14 +19,87 @@ final class AdapterScanDiagnostics {
   /**
    * Computes the adapter-level scan-global diagnostics once, from the
    * (derived) context: the Spring Data diagnostics (SPRING_BOOT only) and
-   * the input-mode diagnostics (every framework).
+   * the input-mode diagnostics (every framework). ONE shared
+   * {@link SourceMetadataScanner} walks for the walk-based codes and the
+   * Spring Data pass alike (issue #232 review: same walk, no duplicate
+   * traversal for SPRING_BOOT).
    */
   static List<SemanticCallFacts.Diagnostic> scanDiagnostics(AnalysisContext context) {
     List<SemanticCallFacts.Diagnostic> diagnostics =
         new ArrayList<>(sourceTreeZeroRootsDiagnostics(context));
-    diagnostics.addAll(sourceTreeMissingRootDiagnostics(context));
-    diagnostics.addAll(springDataDiagnostics(context));
+    List<SemanticCallFacts.Diagnostic> missingRoots =
+        sourceTreeMissingRootDiagnostics(context);
+    diagnostics.addAll(missingRoots);
+    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    diagnostics.addAll(sourceTreeWalkDiagnostics(context, missingRoots.isEmpty(), scanner));
+    diagnostics.addAll(springDataDiagnostics(context, scanner));
     return List.copyOf(diagnostics);
+  }
+
+  /**
+   * Issue #232: a symbolic link INSIDE a surviving source root is yielded
+   * by the plain {@code Files.walk} but never traversed, so every source
+   * behind it silently vanishes — a per-entry skip no root-path check can
+   * see. The walk now RECORDS those entries and this method surfaces each
+   * recording as one scan-global diagnostic. Recording never happens for
+   * an entry that is itself a declared root path (#207 owns symlinked
+   * declared roots — at most one of the two codes names the same physical
+   * link) or inside a #68-excluded subtree (nothing there governs the
+   * scan). A symlink to a regular file falls through to the selection
+   * filters and CONTRIBUTES when its own name ends in .java
+   * ({@code Files.isRegularFile} follows links); it never fires. The path
+   * is the link RELATIVE to its owning walked root — stable and
+   * caller-resolvable against the declaredPath, never an adapter-resolved
+   * absolute disk path (the #33 leak precedent). Over-report is the
+   * accepted direction: the walk cannot know what lies beyond a link
+   * without following it.
+   *
+   * <p>Issue #233 (added in the same method): every included root is a
+   * present non-symlink directory (the #207 set is empty) yet the walk
+   * selected ZERO source files — the scan is silently clean while nothing
+   * was analyzed, covering both emptiness shapes (empty on disk and
+   * emptied by the #68 most-specific-root filter). ONE per-scan
+   * diagnostic, never per-root: a not-yet-populated module among
+   * contributing roots is a legal state, but a completely empty
+   * source-backed scan never looks clean. Disjoint by construction from
+   * #154 (which needs the included set empty — this requires it
+   * non-empty) and from #207 (whose non-empty set suppresses this).
+   * Fires for the unset input mode too, which reads as SOURCE_TREE;
+   * SOURCE_ARCHIVE/BINARY_ARCHIVE never reach the walk.
+   */
+  private static List<SemanticCallFacts.Diagnostic> sourceTreeWalkDiagnostics(
+      AnalysisContext context, boolean allIncludedRootsPresent,
+      SourceMetadataScanner scanner) {
+    if (context.inputMode() != AnalysisContext.InputMode.SOURCE_TREE
+        || context.includedSourceRoots().isEmpty()) {
+      return List.of();
+    }
+    List<SemanticCallFacts.Diagnostic> result = new ArrayList<>();
+    for (Map.Entry<Path, AnalysisContext.SourceRoot> skipped :
+        scanner.skippedSymbolicLinks().entrySet()) {
+      AnalysisContext.SourceRoot root = skipped.getValue();
+      String relative = root.path().relativize(skipped.getKey()).toString()
+          .replace(skipped.getKey().getFileSystem().getSeparator(), "/");
+      result.add(new SemanticCallFacts.Diagnostic(
+          "source_tree_unwalked_symbolic_link",
+          relative,
+          "symbolic link " + relative + " inside declared source root "
+              + root.declaredPath() + " [" + root.scope() + ", included]"
+              + " is not followed by the source walk (required=" + root.required()
+              + "); nothing beyond it is read"));
+    }
+    if (allIncludedRootsPresent && scanner.selectedEntriesEmpty()) {
+      result.add(new SemanticCallFacts.Diagnostic(
+          "source_tree_empty_source_scan",
+          context.includedSourceRoots().get(0).declaredPath(),
+          "the source walk selected no source files from "
+              + context.includedSourceRoots().size() + " included source roots ("
+              + context.includedSourceRoots().stream()
+                  .map(root -> root.declaredPath() + " [" + root.scope() + ", included]")
+                  .collect(java.util.stream.Collectors.joining(", "))
+              + "); the source-backed scan is empty"));
+    }
+    return result;
   }
 
   /**
@@ -146,11 +220,10 @@ final class AdapterScanDiagnostics {
    * for the whole scan and must stay visible on the facts output.
    */
   private static List<SemanticCallFacts.Diagnostic> springDataDiagnostics(
-      AnalysisContext context) {
+      AnalysisContext context, SourceMetadataScanner scanner) {
     if (context.framework() != AnalysisContext.Framework.SPRING_BOOT) {
       return List.of();
     }
-    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
     List<SourceMetadataScannerState.RepositoryBaseClass> baseClasses =
         scanner.springRepositoryBaseClasses();
     List<SemanticCallFacts.Diagnostic> result = new ArrayList<>();
