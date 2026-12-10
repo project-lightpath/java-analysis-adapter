@@ -44,10 +44,24 @@ walks W3/W4 have no root-state visibility at all.
 The #235/#207 record assumed driving the TOCTOU race needed injection
 hooks. It does not: the walk of a `SourceMetadataScanner` instance runs
  lazily at first touch and is CACHED. A test that (a) constructs the
-scanner, (b) forces the walk by reading any walk-derived surface
-(`files()`), then (c) mutates the disk, then (d) derives the diagnostics
-FROM THAT SAME INSTANCE makes both race windows deterministic
-single-threaded — the walk's logical time is under the test's control.
+scanner, (b) forces the walk, then (c) mutates the disk, then (d)
+derives the diagnostics FROM THAT SAME INSTANCE makes both race windows
+deterministic single-threaded — the walk's logical time is under the
+test's control.
+
+The forcing primitive matters (plan-review round 1, finding 2): the
+WALK-ONLY cache surfaces (`skippedSymbolicLinks()`,
+`selectedEntries()`, and C's new walk-outcomes accessor) cache just the
+traversal; `files()` (:290-301) is the READ stage — it walks and then
+reads and caches every selected file's contents, with NO per-file
+containment in the default scan (the read throws `IllegalStateException`
+on IO failure; containment exists only in the advisory channel,
+`AdvisoryDeclaredRootWalk:293-305`). Therefore: fact-carrying cells
+(TC2, TC3) force via `files()` so the walk AND contents are snapshotted;
+walk-only forcing + disk mutation + any later `files()` hits the
+pre-existing uncontained exception and is out of scope; TC1 may force
+walk-only (a root absent at walk time contributes no entries, so no
+read is attempted).
 This requires the production restructure to expose exactly that shape
 (one scanner, passed into the diagnostics and, for item C, W3/W4), which
 is the design the issue mandates anyway.
@@ -119,15 +133,29 @@ identity/dedup policy:
   declared-root-path and `includesSourceFile` conjuncts (#232 decisions
   1/7, unchanged).
 
-Behavior-identity guardrails: same filter evaluation ORDER per site
-(`Files.isRegularFile` follows links — probe #1 in GREEN prep re-pins a
-link-to-`.java` CONTRIBUTES through both helpers), same stream
-laziness (no `sorted()` reintroduction — RESOLUTION-232-233 round-1
-finding 1), descriptor exclusion stays SILENT in the selectEntries
-consumer surface and RECORDED in the advisory surface exactly as today.
-Acceptance is CPD: `make java-lint` reports no new duplication between
-the membership sites (the pre-extraction CPD exposure was the accepted
-#235 residual; this item retires it). PMD placement note goes in the
+Behavior-identity guardrails (plan-review round 1, finding 5): the two
+sites today evaluate the chain in DIFFERENT orders —
+`collectJavaSources` checks descriptor FIRST, then `.java` name, then
+regularity/unresolvability; `selectEntries` checks the symlink
+recording FIRST, then regularity + `.java` + descriptor (silent). The
+mixed-category entries diverge observably: a DANGLING
+`package-info.java` symlink lands in the advisory variant's DESCRIPTOR
+recorder but in selectEntries' #232 SYMLINK recorder; a dangling
+non-`.java` symlink reaches the selectEntries recorder but is filtered
+before exists-probing in the advisory chain. The helper is therefore
+extracted as COMPOSABLE PIECES (or an order-parameterized form) and
+each site keeps its exact current evaluation order — a single canonical
+order would silently re-categorize mixed entries, a behavior change
+with no RED cell. The CPD acceptance applies to the extracted common
+pieces (no duplication REMAINS between the two membership sites; the
+pre-extraction exposure was the accepted #235 residual, retired here),
+not to forcing one textual chain onto both. GREEN-prep probes: the
+link-to-`.java` CONTRIBUTES re-pin through both helpers, AND a dangling
+descriptor-named symlink pinned to its RESPECTIVE recorder through BOTH
+variants. Same stream laziness guardrail stands (no `sorted()`
+reintroduction — RESOLUTION-232-233 round-1 finding 1), and descriptor
+exclusion stays SILENT in the selectEntries surface and RECORDED in the
+advisory surface exactly as today. PMD placement note goes in the
 commit message if the GodClass boundary forces the helper's location.
 
 ### 3.2 B — hoist the shared scanner construction
@@ -151,15 +179,23 @@ no-op and no method is invoked on the never-touched instance.
 ### 4.1 Production design (GREEN shape)
 
 1. **Walk-recorded root state.** `selectEntries` records, per included
-   root, the outcome of its own traversal gate — mirroring the #207
-   pre-check predicate exactly: `Files.isSymbolicLink(root)` →
-   SYMLINKED (no walk attempted, same probe-verified no-follow shape),
-   `!Files.isDirectory(root)` → MISSING, else walked. This REPLACES the
-   silent `continue`. New package-private accessor on the scanner/state
-   (e.g. `walkRootOutcomes()` keyed by declaredPath). Duplicate
-   declaredPaths collapse as the walk's first-outcome-wins
-   (most-specific-first) — consistent with the #207 D9 canonical
-   distinct() rendering.
+   root RECORD (the loop variable of the most-specific-first root loop
+   — plan-review round 1, finding 1), the outcome of its own traversal
+   gate — mirroring the #207 pre-check predicate exactly:
+   `Files.isSymbolicLink(root)` → SYMLINKED (no walk attempted, same
+   probe-verified no-follow shape), `!Files.isDirectory(root)` →
+   MISSING, else walked. This REPLACES the silent `continue`. Keying
+   per RECORD (not per declaredPath) preserves the current per-record
+   probing exactly: two buildable root records sharing a declaredPath
+   but backed by different disk paths each get their own outcome, and
+   the downstream #207 derivation emits per record, leaving
+   `SemanticCallFacts`' (code, path, detail) canonical collapse as the
+   only dedup — #207 decision 9 unchanged. A declaredPath-keyed or
+   first-outcome-wins map would MASK a missing twin of a duplicate
+   declaration (false clean — the primary bug class) and shrink the
+   fire set outside the race windows. New package-private accessor on
+   the scanner/state carries the per-record outcomes (an insertion-
+   ordered list of root-record/outcome pairs).
 2. **Walk-derived missing-root diagnostics.** A new package-private
    `AdapterScanDiagnostics.scanDiagnostics(context, scanner)` derives
    the #207 codes (both detail variants) and the #233
@@ -175,6 +211,16 @@ no-op and no method is invoked on the never-touched instance.
    package-private `enrich(context, graph, scanner)` (public-interface
    method delegates with a fresh construction; non-BoundedFrameworkModel
    test models keep the current fresh-scan path, documented §8).
+   Dispatch mechanics (plan-review round 1, finding 6):
+   `selectedModel instanceof BoundedFrameworkModel bounded` → the
+   package-private scanner overload; otherwise the public-interface
+   `enrich(context, graph)` (fresh construction inside the implementor).
+   The new normalize overload takes the shared scanner NULLABLY: under
+   the B gate a BINARY_ARCHIVE two-arg run with caller-supplied
+   service_loader edges gets a null shared scanner (SOURCE_TREE and
+   SPRING_BOOT are the constructing arms), so the overload's null arm
+   falls back to construct-fresh — W3 behavior identical in every
+   non-SOURCE_TREE shape.
 
 No new diagnostic CODES: `source_tree_missing_declared_root`,
 `source_tree_empty_source_scan`, `source_tree_unwalked_symbolic_link`,
@@ -188,71 +234,120 @@ only codes on the channel; emission order stays unobservable
   diagnostic from walk truth even if it was PRESENT at an earlier
   pre-check (or appears later). Previously silent in the
   check-clean/walk-skip window.
-- D-C2 (over-report honesty): a root PRESENT at walk time — its sources
-  walked, read, and emitted into the facts — no longer fires #207 if it
-  vanishes before the (old) check instant. The old fire asserted "its
-  sources are excluded from the scan", which the facts falsified. The
-  FAIL direction is preserved (real missing roots fire; the fire set is
-  exactly the walk truth), and consumer-visible divergence between
-  diagnostics and facts disappears.
+- D-C2 (over-report honesty): a root PRESENT at walk time no longer
+  fires #207 if it vanishes before the (old) check instant. The walk
+  snapshot is the scan's input-inventory truth: the root's entries were
+  selected and — once `files()` runs — read and emitted; the old fire
+  asserted "its sources are excluded from the scan", which the shared
+  walk falsifies. A later read-stage failure is a loud, unchanged,
+  uncontained `IllegalStateException` (visible, fail-closed — NOT
+  "contained"; see §4.4). The FAIL direction is preserved (real
+  walk-time missing roots fire; the fire set is exactly the walk
+  truth), and consumer-visible divergence between diagnostics and
+  facts disappears.
 - D-C3: mid-run divergence between W2/W3/W4 is eliminated by the shared
   instance; W1 → shared-walk divergence becomes scan-globally VISIBLE
   (fail-closed), never silent.
 
 Blast radius statement (goes in every C commit message): the #207 and
 #233 codes remain scan-global, blocking DEFINITE promotion for the whole
-scan via `ServiceLoaderDescriptorScanner.isUnique`; no new codes; the
-fire set changes only inside the two race windows, in the directions
-above.
+scan via `ServiceLoaderDescriptorScanner.isUnique`; no new codes; on
+unmutated disks the fire set is UNCHANGED (the per-record walk truth
+equals the per-record pre-check truth, duplicate-declaration collapse
+included via D9); the fire set changes only inside the two race
+windows, in the directions above.
 
 ### 4.3 RED cells (deterministic, no injection hooks — new test class)
 
-New class `SourceTreeWalkTimingDiagnosticTest` (unpaired with any scene;
-two-arg `analyze(context, AnalysisGraph.empty())` and package-private
-seams; runs UNTAGGED in the default execution for JaCoCo). RED contains
-a behavior-neutral compile stub per AGENTS (the new overloads/accessor
-returning empty/pre-check-shaped values), so the cells compile and FAIL
-for the right reason:
+New class `SourceTreeWalkTimingDiagnosticTest` (unpaired with any
+scene; two-arg `analyze(context, AnalysisGraph.empty())` and
+package-private seams; runs UNTAGGED in the default execution for
+JaCoCo). Forcing primitives: TC1 forces walk-only (a root absent at walk time
+contributes no entries, so no read is attempted); TC2/TC3 force via
+`files()` (walk AND content snapshot — §1.3). RED contains a
+behavior-neutral compile stub per AGENTS (the new overloads/accessor
+returning empty/pre-check-shaped values), so the cells compile and fail
+for the right reason.
 
 - **TC1 (check-vs-walk vanish, the #207 D6 residual):** context with an
   included root ABSENT on disk; force the shared walk first
-  (`scanner.files()` — walk records MISSING); CREATE the root directory;
-  then `scanDiagnostics(context, scanner)` MUST fire
+  (walk-only); CREATE the root directory; then
+  `scanDiagnostics(context, scanner)` MUST fire
   `source_tree_missing_declared_root` (walk truth). Old code: the
   pre-check sees the directory and stays silent while the walked facts
   excluded it — FAILED observable at RED.
 - **TC2 (over-report direction, D-C2):** twin context, root PRESENT at
-  the forced walk (its `.java` selected); DELETE the root; then
-  `scanDiagnostics(context, scanner)` must NOT fire #207 (the facts
-  keep the root's contribution — same walk). Old code fires with a
-  falsified detail — FAILED observable at RED. Control twin: a root
-  missing at BOTH instants still fires (stays green even at RED, pin
-  against over-correcting).
+  a `files()`-forced walk (its `.java` selected and read); DELETE the
+  root; then `scanDiagnostics(context, scanner)` must NOT fire #207
+  (the shared walk is the run's truth). Old code fires with a
+  falsified detail — FAILED observable at RED. Control twin (root
+  missing at BOTH instants) still fires — GREEN at RED, the pin against
+  over-correcting.
 - **TC3 (two-walk divergence at the enrich seams):** service_loader
-  fixture; force the shared walk; delete the provider root; then
-  `ProviderFactNormalizer.normalize(..., scanner)` and
-  `BoundedFrameworkModel` enrich-with-scanner — the provider facts from
-  the walked root persist (the walk is the run's truth). The
-  construct-fresh overloads drop them silently — FAILED observable at
-  RED via the fresh-path control assertion.
-- **TC4 (control, green at RED):** no mutation — the context-only
+  fixture; force the shared walk+read via `files()`; delete the
+  provider root; then `ProviderFactNormalizer.normalize(..., scanner)`
+  and `BoundedFrameworkModel` enrich-with-scanner — the provider facts
+  from the walked root persist. The construct-fresh overloads drop
+  them silently — FAILED observable at RED via the fresh-path control
+  assertion.
+- **TC4 (control, GREEN at RED):** no mutation — the context-only
   `scanDiagnostics(context)` behaves exactly as the #207 R-cells pin
   (delegate shape pins existing consumers).
-- **TC5 (#233 conjunct):** forced walk over all-present roots selecting
-  zero files still fires `source_tree_empty_source_scan` through the
-  shared path; the all-present conjunct now reads walk state (TC1/TC2
-  interplay: a vanished-after-walk root keeps all-present TRUE from
-  walk truth — pinned).
+- **TC5 (#233 conjunct):** plain arm (forced walk over all-present
+  empty roots, no mutation) — CONTROL, GREEN at RED. Interplay arm:
+  root PRESENT during a zero-selection walk (all-present conjunct
+  captured as TRUE from walk state), then DELETE it — the
+  `source_tree_empty_source_scan` predicate must still evaluate from
+  WALK state, and #207 must NOT fire for the vanished root — FAILED
+  observable at RED.
+- **TC6 (duplicate-declaration keying pin, CONTROL, GREEN at RED —
+  plan-review round 1, finding 1):** two included root records, SAME
+  declaredPath, different disk paths, one missing one present — the
+  missing record fires exactly once (per-record outcomes; the
+  canonical (code, path, detail) collapse applies only at the facts
+  boundary). Guards the BLOCKER keying: a declaredPath-keyed map fails
+  this cell.
+- **TC7 (null-shared-scanner control, GREEN at RED — plan-review round
+  1, finding 6):** BINARY_ARCHIVE two-arg run with caller-supplied
+  service_loader edges — the normalize overload's null arm constructs
+  fresh and the facts are identical to today.
+
+Per-arm RED receipt (for the EVIDENCE commit), per plan-review round 1
+finding 4:
+
+| Cell | RED expectation |
+|------|-----------------|
+| TC1  | FAIL for the right reason |
+| TC2 main arm | FAIL for the right reason |
+| TC2 control twin | GREEN |
+| TC3 | FAIL (fresh-path control) |
+| TC4 | GREEN (control) |
+| TC5 plain arm | GREEN (control) |
+| TC5 interplay arm | FAIL for the right reason |
+| TC6 | GREEN (control) |
+| TC7 | GREEN (control) |
 
 ### 4.4 Explicitly NOT tested (honest residuals)
 
-- File-level (non-root) vanishes between walk and the read stage — the
-  read stage's own failure containment (unchanged; per-file advisory
-  visibility only).
-- W1 (`SootUpBaseGraphProvider`) internal skips — caller-replaceable
+- Vanishes between the walk snapshot and the first read — root-level
+  AND file-level — remain possible (plan-review round 1, finding 3):
+  post-C `scanDiagnostics` still consumes only walk-state surfaces
+  (`skippedSymbolicLinks`, selection emptiness, walk outcomes), so a
+  root or file vanishing between the walk and the first `files()` call
+  (inside normalize/enrich) hits the read stage's UNCONTAINED
+  `IllegalStateException` ("cannot read Java source",
+  `SourceMetadataScannerTextLayer02:90-96`) — a loud scan failure:
+  visible and fail-closed, but not covered by TC1-TC3/TC5 (which
+  `files()`-force up front), and NOT "containment" (per-file read
+  containment exists only in the advisory channel,
+  `AdvisoryDeclaredRootWalk:293-305`). Unchanged behavior, out of
+  scope; the honest D-C2 justification is walk-snapshot semantics
+  (§4.2), not facts-already-emitted.
+- W1 (`SootUpBaseGraphProvider`) internal walks — caller-replaceable
   provider; its divergence is made visible by D-C3, not restructured.
 - Advisory-channel walk timing — different walk semantics by design
-  (#71); its missing-root rows are advisory-local.
+  (#71); its missing-root rows are advisory-local, and its per-file
+  read containment is its own contract.
 - True-concurrency races — not needed: the lazy-cached walk makes both
   single-threaded orderings (walk-first and check-first) the exhaustive
   cells; untestable only in the sense that production interleavings
@@ -278,6 +373,14 @@ Placement decision: **own REFACTOR commit, separate from C** — both
 names document the #207/#233 lanes as merged on main, not C's
 single-walk lane; folding them into C would mislabel their rationale
 and entangle a sanctioned rename with a behavior change.
+
+Sanction-scope note (plan-review round 1, finding 7): the Z6 cell's
+javadoc ("a matching root among the declared set means no diagnostic")
+is FALSE on main today (#207 fires in its context) — but this issue's
+sanction is "pure renames, no assertion changes" and does not cover
+javadoc lines. The stale javadoc is recorded as a §8 residual and a
+follow-up candidate for the next sanctioned doc/test pass; item D
+edits the two method names only.
 
 ## 6. Review protocol
 
@@ -311,12 +414,17 @@ commits.
 
 - W1 walk not unified (caller-replaceable provider; visibility via D-C3).
 - Custom `FrameworkModel` test implementations keep a fresh walk.
-- File-level walk-to-read races unchanged.
+- Root- and file-level walk-to-read races unchanged (§4.4; the read
+  stage throws loudly — visible, fail-closed — not contained outside
+  the advisory channel).
 - Advisory-channel walk semantics untouched (item A unifies only the
-  membership chain, not the walk policy).
+  membership chain pieces, not the walk policy).
 - The `source_tree_empty_source_scan` and `source_tree_unwalked_symbolic_link`
   detail strings remain compiled consumer contract (RESOLUTION-232-233
   round-2 finding 4) — C must not touch them.
+- The Z6 javadoc line (`SourceTreeZeroRootsDiagnosticTest.java:205`)
+  still asserts the pre-#207 "no diagnostic" claim — false on main;
+  outside this issue's rename-only sanction, follow-up candidate.
 
 ## 9. Confidence score: 0.86
 
@@ -325,10 +433,16 @@ commits.
 - C: the design is owner-endorsed in the issue text; the spike found a
   deterministic RED mechanism (cached-walk timing) that the #207/#235
   records assumed impossible, which removes the largest honesty risk.
-  Residual risk concentrates in: (a) `FrameworkModel` public-interface
-  ripple — mitigated by the delegating package-private seam; (b) subtle
-  filter-order regressions in A's extraction — guarded by re-pinning
-  probes and existing green cells; (c) the D-C2 semantics change being
-  read as a covered-behavior regression by a reviewer — pre-dispositioned
-  in §4.2. No confidence-deflating unknowns remain in the walk/scanner
-  classes themselves after the spike.
+  Plan-review round 1 (7 findings, all folded): finding 1's BLOCKER
+  keying defect is closed by per-record outcomes + the TC6 pin; the
+  §9(c) D-C2-misread risk materialized as findings 2/3 in the
+  JUSTIFICATION text (walk-snapshot semantics, loud uncontained read
+  failure) and is edited, direction unchanged. Residual risk
+  concentrates in: (a) `FrameworkModel` public-interface ripple —
+  mitigated by the delegating package-private seam with spelled-out
+  instanceof dispatch; (b) subtle filter-order regressions in A's
+  extraction — guarded by the order-parameterized helper requirement
+  and the two GREEN-prep probes; (c) implementation drift from the
+  tabulated RED receipt — guarded by the EVIDENCE-gate discipline. No
+  confidence-deflating unknowns remain in the walk/scanner classes
+  themselves after the spike and round-1 review.
