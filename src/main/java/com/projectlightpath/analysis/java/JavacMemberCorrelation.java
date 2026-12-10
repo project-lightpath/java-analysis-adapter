@@ -232,6 +232,33 @@ final class JavacMemberCorrelation {
     return JavacCorrelation.empty();
   }
 
+  /**
+   * PLAN-211 §19 R19-1 (the BLOCKER corridors): the owner entries
+   * whose FILE equals the candidate's own file (absolute-normalized —
+   * the {@code JavacMainMethodAuthority.ownerResolvedInOwnFile}
+   * precedent). javac records same-named top-level duplicates across
+   * compilation units with the later-entered unit's members EMPTY —
+   * so an unfiltered group's survivors can live in a FOREIGN file
+   * while the candidate's own unit contributed nothing: a textual
+   * declaration cannot own a member of another file's declaration
+   * (the per-CU startOffset is not file identity, and the window
+   * alone is bypassable in the mirrored enter order). NO
+   * shapeIsUsable filter here (the R20-1 guard-rail): both duplicate
+   * copies carry the duplicate flag, and a usable-filter would empty
+   * the surviving same-file group and change standing pins.
+   */
+  private static List<JavacSourceSymbolIndex.MemberInfo> sameFileOwnerMembers(
+      SourceMetadataScannerState.SourceFile file,
+      String ownerType,
+      JavacSourceSymbolIndex index) {
+    java.nio.file.Path identity =
+        file.path().toAbsolutePath().normalize();
+    return index.type(ownerType).stream()
+        .filter(type -> identity.equals(type.file()))
+        .flatMap(type -> type.members().stream())
+        .toList();
+  }
+
   private JavacCorrelation correlatedWithIndex(
       SourceMetadataScannerState.SourceFile file,
       String ownerType,
@@ -251,8 +278,9 @@ final class JavacMemberCorrelation {
       return JavacCorrelation.abstained(new JavacAbstentionEvidence(
           "multi_type_file", identity, List.of()));
     }
-    List<JavacSourceSymbolIndex.MemberInfo> group = index
-        .members(ownerType, indexName).stream()
+    List<JavacSourceSymbolIndex.MemberInfo> group = sameFileOwnerMembers(
+        file, ownerType, index).stream()
+        .filter(member -> member.name().equals(indexName))
         .filter(member -> member.kind().equals(kind)
             && member.parameterTypes().size() == arity)
         .toList();
