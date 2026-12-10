@@ -534,7 +534,7 @@ run under the repo Maven test lane).
 | P11 | unscoped enum + constant-body STATIC `@Scheduled` | EMITS mis-attributed (FV8) |
 | P12 | enum + `@ApplicationScoped` + constant-body `@Observes` | no fact |
 | P13 | unscoped enum + constant-body `@ConsumeEvent` | no fact |
-| P14 | Spring `@Component` enum + constant-body `@EventListener` | no fact |
+| P14 | Spring `@Component` enum + constant-body `@EventListener` | RED-RUN CORRECTION: EMITS `demo.Named#onEvent` (`spring-message-listener`) — the original "no fact" probe reading was an artifact (superseded by the RED run of the K64 cell) |
 | P24 | constant body with nested anonymous + local class; enum-own sibling STATIC `@Scheduled` | enum-own sibling EMITS; no crash |
 | P15/P16/P22 | inherited `@Controller`; user meta-annotation; inherited `@RabbitListener` | no facts (FV9) |
 | P25 | `@ApplicationScoped` class: `public void run()` + anonymous `Runnable` `run()` pair | CRASH (latently pre-existing; FV11) |
@@ -773,7 +773,7 @@ crash):
 | K60 | enum + `@ApplicationScoped` + enum-own abstract `name()` + constant-body `@Override name()` + enum-own instance `@Scheduled enumTick()` + constant-body instance `@Scheduled constTick()` | analyze() COMPLETES; callee-scoped proxy assertions: exactly ONE `quarkus-proxy-` fact for `E#enumTick`, exactly ONE for `E#name`, ZERO for any constant-body callee (the v1 kind gate declines both scheduled sides per K2; review round 2 finding 3 + round 3 finding 2: the Quarkus proxy arm selects EVERY non-constructor method of the cdiBean file, so a bare count would be TWO — the assertions are callee-scoped); no entrypoint fact for the enum-own or body methods [P10] |
 | K61 | enum + `@ApplicationScoped` + enum-own abstract `name()` + TWO constant bodies, no trailing `;`, each `@Override name()` | no crash (the duplicate-ID crash REQUIRES the bean-defining annotation for `proxyTargets`' `cdiBean` gate — spelled, review round 3 finding 3); zero constant-body facts; exactly ONE `quarkus-proxy-` fact for `E#name` |
 | K62b | `@ApplicationScoped` class with `public void run()` + anonymous `new Runnable(){ public void run(){} }` pair | analyze() COMPLETES; exactly ONE `quarkus-proxy-` fact (the outer method); the PRE-EXISTING anonymous manifestation closed by P2.2e [P25, FV11] |
-| K74 | Spring `@RestController` (canonical single-type imports) with outer `@GetMapping m()` + anonymous-class `@GetMapping m()` pair | analyze() COMPLETES; exactly ONE route fact for `demo.Ctrl#m` (the anonymous method abstained) [PR1, FV11] |
+| K74 | Spring `@RestController` (canonical single-type imports) with outer `@GetMapping("x") m()` + anonymous-class `@GetMapping("x") m()` pair at the SAME rendered path | analyze() COMPLETES; exactly ONE route fact for `demo.Ctrl#m` (the anonymous method abstains). RED-RUN AMENDMENT: the original a/b distinct-path spelling renders DISTINCT ids — no crash, 2 facts — the collision needs identical rendered paths (PR1b); [PR1/PR1b, FV11] |
 | K75 | Quarkus `@Path("e")` enum, two constant bodies each `@GET public String m()` | analyze() COMPLETES; ZERO route facts (both constant-body methods abstained) [PR2, FV11] |
 | K76 | Spring `@RestController`, lone anonymous `@GetMapping anonOnly()` method | ZERO route facts (the fabricated top-level-owner route closes) [PR5, FV11] |
 
@@ -787,9 +787,8 @@ PIN cells (green before and after — guard exemptions and boundaries):
 | K54 | unscoped class + canonical `@ConsumeEvent`; the token `Vetoed` appears ONLY inside an annotation ARGUMENT on the class's own type block (e.g. `@RolesAllowed("Vetoed")`) — comments are stripped before extraction so their half is moot, and a method-block `@SuppressWarnings("Vetoed")` sits outside the type block entirely | consumer fact STILL EMITS (the veto check reads the declaring-type block with annotation arguments masked; the pin exercises exactly the surface it claims — round 4, finding 9) [P21] |
 | K55 | `@Vetoed @ApplicationScoped` abstract `@Observes` base + concrete `@ApplicationScoped` subclass | base method EMITS (FV3 index walk; the #172 residual-8 non-manifestation) [P18] |
 | K62 | enum + `@ApplicationScoped` + constant-body `@Observes` | no fact (enum kind gate; seam non-interference) [P12] |
-| K62b | (listed with the RED cells above — the pre-existing anonymous crash pair) | — |
-| K63 | unscoped enum + constant-body `@ConsumeEvent` | no fact [P13] |
-| K64 | Spring `@Component` enum + constant-body `@EventListener` | no fact (Spring arm shape) [P14] |
+| K62b | (listed with the RED cells above — the pre-existing anonymous crash pair) | — || K63 | unscoped enum + constant-body `@ConsumeEvent` | no fact [P13] |
+| K64 | Spring `@Component` enum + constant-body `@EventListener` | NO fact after the seam. RED-RUN AMENDMENT (supersedes the P14 probe row): the Spring bean arm EMITS the constant-body method today, attributed `demo.Named#onEvent` (`spring-message-listener`, POSSIBLE) — the earlier "no fact" probe reading was an artifact; the emission is precisely the item-3 mis-attribution on the SPRING side, so the cell is RED, not a pin [verified in the RED run] |
 | K65 | constant body with nested anonymous + local class; enum-own sibling STATIC `@Scheduled` | sibling EMITS; no crash [P24] |
 | K66 | `@Anno({1, 2})` annotated constant with a body carrying `@Scheduled`; enum-own STATIC `@Scheduled` after `;` | body declines; enum-own EMITS (annotated-constant boundary; arg braces cannot corrupt the jump-balanced scan) |
 | K67 | constant with arguments `FOO(1) { … }` (body carries `@Scheduled`); enum-own STATIC `@Scheduled` after `;` | body declines; enum-own EMITS |
@@ -848,10 +847,13 @@ reddening at GREEN is a defect in the fix, not the suite.
 ## P2.4 TDD protocol
 
 1. **RED_159R2**: all Part-2 cells (K44–K76 above, K10 rewritten);
-   delete the scratch probe class; focused run — the RED set is exactly
-   {K44, K45, K46, K46b, K47, K48, K49, K50, K10r, K56, K57, K59, K76}
-   red + {K58, K60, K61, K62b, K74, K75} ERROR (the FV7/FV11
-   duplicate-ID crashes); all pins green. Full-suite
+   delete the scratch probe class; focused run — the RED set is
+   {K44, K45, K46, K46b, K47, K48, K49, K50, K10r, K56, K57, K59, K64,
+   K76} red (K64 moved from pin to red in the RED-run amendment — the
+   Spring bean arm emits the constant-body method today; the P14
+   probe row was an artifact) + {K58, K60, K61, K62b, K74, K75} ERROR
+   (the FV7/FV11 duplicate-ID crashes; K74 spelled at identical
+   rendered paths). All pins green. Full-suite
    gate note: `make adapter-test` CANNOT be green at RED (the six
    crash cells error on unchanged production code). The RED commit
    carries them anyway (zero-edit discipline: no `@Disabled`); the
@@ -880,8 +882,9 @@ reddening at GREEN is a defect in the fix, not the suite.
      ERROR K58, K60, K61, K75 (the crashes whose colliding ranges come
      from the enum arm; round 4, MAJOR: K62b and K74 stay GREEN —
      their anonymous `new X(){}` ranges come from the pre-existing
-     arm, which mv4 does not touch); red K59; green all pins (the
-     partition documents it).
+     arm, which mv4 does not touch); red K59 and K64 (the enum-arm
+     mis-attributions, K64 via the Spring bean arm); green all pins
+     (the partition documents it).
    - mv5 (`;`-sentinel break dropped in the constant-list scan) ⇒ red
      K71 and the K66/K67 enum-own-static emission arms (over-extended
      scan swallows nested members; K73 contains no enum and cannot be
@@ -1191,6 +1194,19 @@ reached today.
 
 **Loop status: COMPLETE.** Five adversarial rounds, four blockers
 closed, zero open findings. Implementation proceeds per P2.4.
+
+**RED-run amendments (recorded by the plan owner during RED_159R2,
+supersedes the affected rows above):**
+1. K64 moved PIN → RED: the Spring bean arm EMITS the constant-body
+   method today (`demo.Named#onEvent`, `spring-message-listener`) —
+   the P14 probe row was an artifact (superseded). The cell is the
+   item-3 mis-attribution on the Spring side; the seam abstains it
+   post-fix. Added to the mv4 red partition.
+2. K74 re-spelled at identical rendered paths: the a/b distinct-path
+   spelling renders DISTINCT route ids — 2 facts, NO crash (verified
+   in the RED run); the duplicate-ID collision needs identical
+   rendered paths (the PR1b shape). RED partition unchanged (K74
+   ERROR).
 
 ## P2.7 Confidence (post-round-4)
 

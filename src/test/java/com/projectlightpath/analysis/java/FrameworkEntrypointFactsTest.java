@@ -7023,13 +7023,19 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K10 (tracked-residual pin): non-static member class + @ApplicationScoped
-   * + instance @Scheduled ⇒ STILL EMITS. The kind gate deliberately omits
-   * static-member evidence (issue #159 sibling residual stays tracked);
-   * this cell reddens if the helper copies isArcBeanClassShape wholesale.
+   * K10 (#159 item 1R, REWRITTEN — the sanctioned inversion): a
+   * NON-STATIC member class with `@ApplicationScoped` + instance
+   * `@Scheduled` ⇒ NO fact. Arc candidate filtering skips non-static
+   * inner classes before bean-defining-annotation discovery
+   * (RESOLUTION-159 F2 receipt, arc-processor 3.40.1 javap:
+   * NestingType.INNER + !static), so the pre-fix emission through the
+   * bean arm was a fabrication. K10 previously pinned the emission
+   * ("STILL EMITS") to keep the residual visible pending this fix;
+   * Part 2's candidate-predicate unification (PLAN-159 P2.2b) inverts
+   * the pin.
    */
   @Test
-  void k10InnerMemberBeanScheduledStillEmits() throws IOException {
+  void k10InnerMemberBeanScheduledDeclined() throws IOException {
     Path root = quarkusRoot("quarkus-k10/src/main/java");
     write(root, "demo/InnerBeanScheduled.java", """
         package demo;
@@ -7045,9 +7051,9 @@ final class FrameworkEntrypointFactsTest {
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
-    assertEquals(1, entrypoints(facts, "demo.InnerBeanScheduled$Inner#innerTick").size(),
-        "the non-static member-class residual is tracked in #159, "
-            + "deliberately unfixed; facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.InnerBeanScheduled$Inner#innerTick").size(),
+        "a non-static member class is never an Arc bean candidate (#159 "
+            + "item 1R, fixed); facts: " + facts.frameworkFacts());
   }
 
   /** K11 (pin): record + @ApplicationScoped + @Observes ⇒ emits (record kind passes the bean arm). */
@@ -8099,6 +8105,1106 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(facts, "demo.AbstractBase#onBaseEvent").size(),
         "a same-name overload does not collide with ArC's signature "
             + "key, so the base's observer stays registered; facts: "
+            + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // K44–K76 (issue #159 Part 2: veto, non-static-member unification,
+  // enum-constant-body seam, position abstention, item-4 pins).
+  // Plan: docs/plans/PLAN-159.md Part 2.
+  // ------------------------------------------------------------------
+
+  /** Counts all framework_entrypoint facts (the strong decline form). */
+  private static long entrypointFactCount(SemanticCallFacts facts) {
+    return facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .count();
+  }
+
+  /** Counts the facts of one id-prefix family (proxy/route receipts). */
+  private static long factIdCount(SemanticCallFacts facts, String idPrefix) {
+    return facts.frameworkFacts().stream()
+        .filter(item -> item.id().startsWith(idPrefix))
+        .count();
+  }
+
+  /**
+   * K44 (#159 item 2, RED): unscoped top-level class + canonical
+   * `@Vetoed` + canonical `@ConsumeEvent`. ArC honors the veto
+   * (`BeanDeployment.findBeans`, arc-processor 3.40.1 javap: candidate
+   * skip with SkippedReason.VETOED) so the auto-add-scope promotion is
+   * moot and `VertxProcessor.collectEventConsumers` (classBeans only)
+   * never registers the consumer — no fact may exist.
+   */
+  @Test
+  void k44VetoedUnscopedConsumeEventDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k44/src/main/java");
+    write(root, "demo/VetoedConsumer.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        import io.quarkus.vertx.ConsumeEvent;
+        @Vetoed
+        public class VetoedConsumer {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypointFactCount(facts),
+        "a vetoed class is never an Arc bean candidate, so its "
+            + "ConsumeEvent consumer never registers; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** K45 (#159 item 2, RED): `@Vetoed @ApplicationScoped` + `@Observes` ⇒ no fact. */
+  @Test
+  void k45VetoedScopedObservesDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k45/src/main/java");
+    write(root, "demo/VetoedObserver.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Vetoed;
+        import jakarta.enterprise.event.Observes;
+        @Vetoed
+        @ApplicationScoped
+        public class VetoedObserver {
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(0, entrypointFactCount(facts),
+        "a vetoed class is never a bean — its observer never "
+            + "registers; facts: " + facts.frameworkFacts());
+  }
+
+  /** K46 (#159 item 2, RED): `@Vetoed @ApplicationScoped` + instance `@Scheduled` ⇒ no fact. */
+  @Test
+  void k46VetoedScopedScheduledDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k46/src/main/java");
+    write(root, "demo/VetoedScheduled.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Vetoed;
+        import io.quarkus.scheduler.Scheduled;
+        @Vetoed
+        @ApplicationScoped
+        public class VetoedScheduled {
+          @Scheduled(every = "5s")
+          public void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(0, entrypointFactCount(facts),
+        "SchedulerProcessor collects non-static business methods from "
+            + "classBeans() — a vetoed class is never there; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K46b (#159 item 2, RED): unscoped `@Vetoed` + instance
+   * `@Scheduled` — the auto-add-scope shape arm. The build step adds
+   * `@Singleton` (SchedulerProcessor 3.40.1 raw source, no veto
+   * check), but ArC consumes it inside bean deployment where the veto
+   * skip applies — never a bean, never scheduled.
+   */
+  @Test
+  void k46bVetoedUnscopedScheduledDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k46b/src/main/java");
+    write(root, "demo/VetoedUnscopedScheduled.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        import io.quarkus.scheduler.Scheduled;
+        @Vetoed
+        public class VetoedUnscopedScheduled {
+          @Scheduled(every = "5s")
+          public void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(0, entrypointFactCount(facts),
+        "the auto-added @Singleton is moot under the veto; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K47 (#159 item 2, RED): unscoped `@Vetoed` class carrying BOTH a
+   * `@ConsumeEvent` method and an `@Observes` method, with BOTH
+   * metadata families observed — no fact for either method: the
+   * consumer gate declines on shape+veto and the observer's
+   * auto-add-scope evidence channel is closed for vetoed classes.
+   */
+  @Test
+  void k47VetoedConsumeEventAndObservesBothDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k47/src/main/java");
+    write(root, "demo/VetoedBoth.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        import io.quarkus.vertx.ConsumeEvent;
+        import jakarta.enterprise.event.Observes;
+        @Vetoed
+        public class VetoedBoth {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+          void onObs(@Observes String e) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypointFactCount(facts),
+        "veto closes both the consumer gate and the auto-add-scope "
+            + "evidence channel; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K48 (#159 item 2, RED): `@Vetoed` STATIC member class +
+   * `@ConsumeEvent` — the veto must be read from the NESTED type's own
+   * annotation block (typeAnnotationBlock backscan), not the outer
+   * class's.
+   */
+  @Test
+  void k48VetoedStaticMemberConsumeEventDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k48/src/main/java");
+    write(root, "demo/OuterConsumer.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class OuterConsumer {
+          @Vetoed
+          public static class Inner {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypointFactCount(facts),
+        "the nested @Vetoed block vetoes the inner class; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K49 (#159 item 2, RED): `@Vetoed` RECORD + unscoped
+   * `@ConsumeEvent`. The record kind passes the shape gate (implicit
+   * staticness, E29/E31/E33 precedent) — the VETO is the decline.
+   */
+  @Test
+  void k49VetoedRecordConsumeEventDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k49/src/main/java");
+    write(root, "demo/VetoedRecordConsumer.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        import io.quarkus.vertx.ConsumeEvent;
+        @Vetoed
+        public record VetoedRecordConsumer(String name) {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypointFactCount(facts),
+        "veto declines a record that the kind filter would pass; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K50 (#159 item 2, RED): `@Vetoed @ApplicationScoped` concrete
+   * subclass of an abstract `@ApplicationScoped` `@Observes` base. The
+   * subclass is not a bean, so it is no promotion witness (the #172
+   * evidence channel must be veto-checked at the WITNESS, never at the
+   * base — see K55).
+   */
+  @Test
+  void k50VetoedSubclassWitnessDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k50/src/main/java");
+    write(root, "demo/AbstractObsBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class AbstractObsBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/VetoedChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Vetoed;
+        @Vetoed
+        @ApplicationScoped
+        public class VetoedChild extends AbstractObsBase {
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(0, entrypoints(facts, "demo.AbstractObsBase#onBaseEvent").size(),
+        "a vetoed subclass is no promotion witness; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K56 (#159 item 1R, RED): non-static member class +
+   * `@ApplicationScoped` + `@Observes` ⇒ no fact. Arc candidate
+   * filtering skips non-static inner classes before
+   * bean-defining-annotation discovery (RESOLUTION-159 F2 receipt) —
+   * the observer never registers.
+   */
+  @Test
+  void k56InnerMemberBeanObservesDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k56/src/main/java");
+    write(root, "demo/InnerObserver.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        public class InnerObserver {
+          @ApplicationScoped
+          public class Inner {
+            void onEvent(@Observes String event) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(0, entrypoints(facts, "demo.InnerObserver$Inner#onEvent").size(),
+        "a non-static member class is never an Arc bean candidate; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K57 (#159 item 1R, RED): abstract `@Observes` bean base with a
+   * NON-STATIC-MEMBER `@ApplicationScoped` subclass — the nesting
+   * filter must also apply to the #172 promotion witness.
+   */
+  @Test
+  void k57InnerMemberSubclassWitnessDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k57/src/main/java");
+    write(root, "demo/Base2.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base2 {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/Holder.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        public class Holder {
+          @ApplicationScoped
+          public class InnerSub extends Base2 {
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(0, entrypoints(facts, "demo.Base2#onBaseEvent").size(),
+        "a non-static member subclass is no promotion witness; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K58 (#159 item 3, RED — the FV7 crash cell): enum +
+   * `@ApplicationScoped` + enum-own abstract `name()` + a
+   * constant-body `@Override name()`. Today the constant-body override
+   * and the enum's own declaration BOTH attribute to the enum in the
+   * position-blind proxy family and produce duplicate fact IDs
+   * (IllegalArgumentException). After the seam the analysis
+   * completes, the override abstains ("unknown" owner), and the
+   * enum's own method keeps its single proxy fact.
+   */
+  @Test
+  void k58EnumConstantBodyOverrideNoCrash() throws IOException {
+    Path root = quarkusRoot("quarkus-k58/src/main/java");
+    write(root, "demo/EnumBodyBare.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public enum EnumBodyBare {
+          FOO {
+            @Override public void name() { }
+          };
+          public abstract void name();
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, factIdCount(facts, "quarkus-proxy-"),
+        "exactly one proxy fact remains — the enum's own abstract "
+            + "declaration; the constant-body override abstains; "
+            + "facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypointFactCount(facts),
+        "no entrypoint facts exist in this fixture at all");
+  }
+
+  /**
+   * K59 (#159 item 3, RED): unscoped enum + constant-body STATIC
+   * `@Scheduled`. The members of a constant body belong to javac's
+   * anonymous `E$1` (JLS 8.9.1) — the previous emission named
+   * `demo.EnumStaticBody#constTick`, a member the enum does not have.
+   * The bounded model abstains (E$1 is unnameable in the text seam).
+   */
+  @Test
+  void k59EnumConstantBodyStaticScheduledDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k59/src/main/java");
+    write(root, "demo/EnumStaticBody.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public enum EnumStaticBody {
+          FOO {
+            @Scheduled(every = "3s")
+            public static void constTick() { }
+          };
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(0, entrypointFactCount(facts),
+        "a constant-body static method's real owner is the anonymous "
+            + "E$1, unnameable in the seam — abstention; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K60 (#159 item 3, RED): the FV7 crash compound — enum +
+   * `@ApplicationScoped` + enum-own abstract `name()` + constant-body
+   * `@Override name()` + enum-own instance `@Scheduled enumTick()` +
+   * constant-body instance `@Scheduled constTick()`. Callee-scoped
+   * proxy assertions (the Quarkus proxy arm selects EVERY
+   * non-constructor method of the cdiBean file, so bare counts are
+   * per-callee): ONE fact for the enum-own scheduled method, ONE for
+   * the abstract supermethod, ZERO for any constant-body callee. The
+   * scheduled side stays declined everywhere (v1 kind gate, K2).
+   */
+  @Test
+  void k60EnumConstantBodyCompoundNoCrash() throws IOException {
+    Path root = quarkusRoot("quarkus-k60/src/main/java");
+    write(root, "demo/EnumCompound.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import io.quarkus.scheduler.Scheduled;
+        @ApplicationScoped
+        public enum EnumCompound {
+          FOO {
+            @Override public void name() { }
+            @Scheduled(every = "3s")
+            public void constTick() { }
+          };
+          public abstract void name();
+          @Scheduled(every = "4s")
+          public void enumTick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.id().startsWith("quarkus-proxy-")
+                && item.callee().equals("demo.EnumCompound#enumTick"))
+            .count(),
+        "the enum-own scheduled method keeps its single proxy fact");
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.id().startsWith("quarkus-proxy-")
+                && item.callee().equals("demo.EnumCompound#name"))
+            .count(),
+        "the enum-own abstract supermethod keeps its single proxy "
+            + "fact");
+    assertEquals(0, entrypointFactCount(facts),
+        "no entrypoint facts: the kind gate declines the enum-own "
+            + "instance @Scheduled and the seam abstains the "
+            + "constant-body methods");
+  }
+
+  /**
+   * K61 (#159 item 3, RED): enum + `@ApplicationScoped` + enum-own
+   * abstract `name()` + TWO constant bodies (no trailing `;`) each
+   * `@Override name()` — six crash manifestations' no-sentinel
+   * boundary; both today-colliding overrides abstain, exactly one
+   * proxy fact remains.
+   */
+  @Test
+  void k61EnumTwoConstantBodiesNoSemicolonNoCrash() throws IOException {
+    Path root = quarkusRoot("quarkus-k61/src/main/java");
+    write(root, "demo/EnumTwo.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public enum EnumTwo {
+          FOO {
+            @Override public void name() { }
+          },
+          BAR {
+            @Override public void name() { }
+          };
+          public abstract void name();
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, factIdCount(facts, "quarkus-proxy-"),
+        "both constant-body overrides abstain; the enum's own "
+            + "abstract declaration keeps its single fact; facts: "
+            + facts.frameworkFacts());
+    assertEquals(0, entrypointFactCount(facts),
+        "no entrypoint facts exist in this fixture");
+  }
+
+  /**
+   * K62b (#159 item 3, RED — the PRE-EXISTING anonymous manifestation,
+   * FV11/P25): `@ApplicationScoped` class with an outer
+   * `public void run()` and a `new Runnable(){ public void run(){} }`
+   * pair — today a duplicate-ID crash in the position-blind proxy
+   * family, independent of enums. After the position gate the outer
+   * method keeps its single fact.
+   */
+  @Test
+  void k62bAnonymousSameSignaturePairNoCrash() throws IOException {
+    Path root = quarkusRoot("quarkus-k62b/src/main/java");
+    write(root, "demo/AnonPair.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class AnonPair {
+          public void run() { }
+          public void driver() {
+            Runnable r = new Runnable() { public void run() { } };
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, factIdCount(facts, "quarkus-proxy-"),
+        "only the outer run() remains a proxy target — the anonymous "
+            + "manifestation abstains; facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypointFactCount(facts),
+        "no entrypoint facts exist in this fixture");
+  }
+
+  /** K51 (PIN): `@Vetoed` + STATIC `@Scheduled` ⇒ STILL EMITS (FV5: the raw-index static arm is veto-blind). */
+  @Test
+  void k51VetoedStaticScheduledEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k51/src/main/java");
+    write(root, "demo/VetoedStatic.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        import io.quarkus.scheduler.Scheduled;
+        @Vetoed
+        public class VetoedStatic {
+          @Scheduled(every = "5s")
+          public static void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, entrypoints(facts, "demo.VetoedStatic#tick").size(),
+        "static @Scheduled methods are collected from the raw index "
+            + "with no veto filter; facts: " + facts.frameworkFacts());
+  }
+
+  /** K52 (PIN): same-package lookalike `@interface Vetoed` ⇒ STILL EMITS (canonical seam). */
+  @Test
+  void k52VetoedLookalikeEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k52/src/main/java");
+    write(root, "demo/Vetoed.java", """
+        package demo;
+        public @interface Vetoed { }
+        """);
+    write(root, "demo/LookalikeConsumer.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        @Vetoed
+        public class LookalikeConsumer {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.LookalikeConsumer#onEvent").size(),
+        "a user-defined lookalike annotation never vetoes; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K53 (PIN): `@Vetoed` via the on-demand import `import
+   * jakarta.enterprise.inject.*;` ⇒ STILL EMITS. The canonical seam
+   * resolves single-type imports and qualified spellings only
+   * (FV10) — the same family convention as a wildcard-imported
+   * `@ConsumeEvent`/`@Scheduled`; a documented over-approximation.
+   */
+  @Test
+  void k53VetoedWildcardImportEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k53/src/main/java");
+    write(root, "demo/WildcardVetoedConsumer.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import io.quarkus.vertx.ConsumeEvent;
+        @Vetoed
+        public class WildcardVetoedConsumer {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.WildcardVetoedConsumer#onEvent").size(),
+        "the canonical seam is single-import-driven family-wide; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K54 (PIN): the token `Vetoed` ONLY inside an annotation argument
+   * on the class's own type block (`@SuppressWarnings("Vetoed")`) ⇒
+   * the consumer fact STILL EMITS — the veto check reads the
+   * declaring-type block with annotation arguments masked; comments
+   * are stripped before extraction, and a method-block token sits
+   * outside the type block entirely.
+   */
+  @Test
+  void k54VetoedTokenInAnnotationArgumentEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k54/src/main/java");
+    write(root, "demo/TokenConsumer.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        @SuppressWarnings("Vetoed")
+        public class TokenConsumer {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.TokenConsumer#onEvent").size(),
+        "a string-argument token is masked, not a veto; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K55 (PIN): `@Vetoed @ApplicationScoped` ABSTRACT `@Observes` base
+   * + concrete `@ApplicationScoped` subclass ⇒ the base method STILL
+   * EMITS. ArC's inherited-observer walk reads the Jandex INDEX, not
+   * bean candidates (findBeans superclass walk via
+   * IndexClassLookupUtils.getClassByName, javap 1185–1212), so the
+   * base's veto is a non-manifestation — the veto must never leak
+   * into the #172 base promotion (RESOLUTION-172 residual 8).
+   */
+  @Test
+  void k55VetoedBaseWithSubclassBeanEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k55/src/main/java");
+    write(root, "demo/VetoedObsBase.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Vetoed;
+        import jakarta.enterprise.event.Observes;
+        @Vetoed
+        @ApplicationScoped
+        public abstract class VetoedObsBase {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/PlainChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class PlainChild extends VetoedObsBase {
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.VetoedObsBase#onBaseEvent").size(),
+        "the base's veto does not affect the subclass bean's "
+            + "inherited observer; facts: " + facts.frameworkFacts());
+  }
+
+  /** K62 (PIN): enum + `@ApplicationScoped` + constant-body `@Observes` ⇒ no fact (enum kind gate; seam non-interference). */
+  @Test
+  void k62EnumConstantBodyObservesDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k62/src/main/java");
+    write(root, "demo/EnumObs.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public enum EnumObs {
+          FOO {
+            void onEvent(@Observes String event) { }
+          };
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(0, entrypointFactCount(facts),
+        "the enum kind gate declined this before the seam and must "
+            + "keep declining after it; facts: " + facts.frameworkFacts());
+  }
+
+  /** K63 (PIN): unscoped enum + constant-body `@ConsumeEvent` ⇒ no fact (kind-gate decline preserved). */
+  @Test
+  void k63EnumConstantBodyConsumeEventDeclined() throws IOException {
+    Path root = quarkusRoot("quarkus-k63/src/main/java");
+    write(root, "demo/EnumConsumer.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public enum EnumConsumer {
+          FOO {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          };
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypointFactCount(facts),
+        "the kind-gated ConsumeEvent arm already declined enums; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /** K64 (PIN): Spring `@Component` enum + constant-body `@EventListener` ⇒ no fact (Spring arm shape). */
+  @Test
+  void k64SpringEnumComponentEventListenerDeclined() throws IOException {
+    Path root = springRoot("spring-k64/src/main/java");
+    write(root, "demo/Named.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.context.event.EventListener;
+        @Component
+        public enum Named {
+          FOO {
+            @EventListener
+            public void onEvent(String event) { }
+          };
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertEquals(0, entrypointFactCount(facts),
+        "the Spring arm already declined this shape; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K65 (PIN): constant body containing a nested anonymous class and
+   * a local class, with an enum-own sibling STATIC `@Scheduled` — the
+   * seam must not swallow the enum's own members.
+   */
+  @Test
+  void k65EnumConstantBodyNestedTypesSiblingEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k65/src/main/java");
+    write(root, "demo/EnumNested.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public enum EnumNested {
+          FOO {
+            public void bodyMethod() {
+              Runnable r = new Runnable() { public void run() { } };
+              class Local { void lm() { } }
+            }
+          };
+          @Scheduled(every = "5s")
+          public static void enumOwnStatic() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, entrypoints(facts, "demo.EnumNested#enumOwnStatic").size(),
+        "the enum's own static sibling keeps its root; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K66 (PIN): annotated constant (array-valued annotation argument
+   * `@Anno({1, 2})`, braces inside parens) with a body carrying
+   * `@Scheduled`, plus the enum-own STATIC `@Scheduled` after the `;`
+   * — the arg braces cannot corrupt the jump-balanced constant-list
+   * scan.
+   */
+  @Test
+  void k66AnnotatedConstantBodyBoundaryEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k66/src/main/java");
+    write(root, "demo/EnumAnnotated.java", """
+        package demo;
+        import java.lang.annotation.*;
+        import io.quarkus.scheduler.Scheduled;
+        public enum EnumAnnotated {
+          @Anno({1, 2})
+          FOO {
+            @Scheduled(every = "3s")
+            public void constTick() { }
+          };
+          public @interface Anno { int[] value() default {}; }
+          @Scheduled(every = "4s")
+          public static void ownTick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, entrypoints(facts, "demo.EnumAnnotated#ownTick").size(),
+        "the enum's own static method emits; the constant body does "
+            + "not; facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.EnumAnnotated#constTick").size(),
+        "the constant-body method abstains");
+  }
+
+  /**
+   * K67 (PIN): constant with constructor ARGUMENTS `FOO(1) { … }` —
+   * the paren rule skips the args; the body abstains, the enum-own
+   * static sibling emits.
+   */
+  @Test
+  void k67ConstantWithArgumentsBoundaryEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k67/src/main/java");
+    write(root, "demo/EnumArgs.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public enum EnumArgs {
+          FOO(1) {
+            @Scheduled(every = "3s")
+            public void constTick() { }
+          };
+          EnumArgs(int i) { }
+          @Scheduled(every = "4s")
+          public static void ownTick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, entrypoints(facts, "demo.EnumArgs#ownTick").size(),
+        "the enum's own static method emits; facts: "
+            + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.EnumArgs#constTick").size(),
+        "the constant-with-args body abstains");
+  }
+
+  /**
+   * K68 (PIN, #159 item 4): inherited class-level `@Controller` +
+   * subclass `@MessageMapping` ⇒ NO fact — the co-annotation gate
+   * reads only the declaring type's own block; Spring does not
+   * inherit the non-`@Inherited` `@Controller` stereotype. Bounded
+   * abstention (PLAN-159 P2.2c/FV9).
+   */
+  @Test
+  void k68InheritedControllerGateDeclines() throws IOException {
+    Path root = springRoot("spring-k68/src/main/java");
+    write(root, "demo/BaseController.java", """
+        package demo;
+        import org.springframework.stereotype.Controller;
+        @Controller
+        public abstract class BaseController {
+        }
+        """);
+    write(root, "demo/RealController.java", """
+        package demo;
+        import org.springframework.messaging.handler.annotation.MessageMapping;
+        public class RealController extends BaseController {
+          @MessageMapping("orders")
+          public void handle(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertEquals(0, entrypointFactCount(facts),
+        "inherited class-level listeners are not followed (safe "
+            + "abstention, tracked with the #84/#94 family); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K69 (PIN, #159 item 4): user meta-annotation `@MyController`
+   * (meta-annotated with the canonical `@Controller`) +
+   * `@MessageMapping` ⇒ NO fact — composed meta-annotations decline
+   * through the canonical seam (safe abstention).
+   */
+  @Test
+  void k69MetaAnnotationControllerGateDeclines() throws IOException {
+    Path root = springRoot("spring-k69/src/main/java");
+    write(root, "demo/MyController.java", """
+        package demo;
+        import java.lang.annotation.*;
+        import org.springframework.stereotype.Controller;
+        @Target(ElementType.TYPE)
+        @Retention(RetentionPolicy.RUNTIME)
+        @Controller
+        public @interface MyController {
+        }
+        """);
+    write(root, "demo/MetaController.java", """
+        package demo;
+        import org.springframework.messaging.handler.annotation.MessageMapping;
+        @MyController
+        public class MetaController {
+          @MessageMapping("orders")
+          public void handle(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertEquals(0, entrypointFactCount(facts),
+        "composed user meta-annotations decline on the "
+            + "controller/co-listener side (safe abstention); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K70 (PIN, #159 item 4): inherited class-level `@RabbitListener` +
+   * subclass `@RabbitHandler` ⇒ NO fact. `@RabbitListener` is
+   * `@Inherited`-meta-annotated in Spring, so a REAL root may exist
+   * for some shapes — restoring it needs per-annotation
+   * primary-source receipts plus the #84/#94 machinery; the bounded
+   * model abstains (loss-of-coverage side documented in
+   * RESOLUTION-159).
+   */
+  @Test
+  void k70InheritedRabbitListenerGateDeclines() throws IOException {
+    Path root = springRoot("spring-k70/src/main/java");
+    write(root, "demo/BaseRabbit.java", """
+        package demo;
+        import org.springframework.amqp.rabbit.annotation.RabbitListener;
+        @RabbitListener(queues = "orders")
+        public abstract class BaseRabbit {
+        }
+        """);
+    write(root, "demo/RealRabbit.java", """
+        package demo;
+        import org.springframework.amqp.rabbit.annotation.RabbitHandler;
+        public class RealRabbit extends BaseRabbit {
+          @RabbitHandler
+          public void handle(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertEquals(0, entrypointFactCount(facts),
+        "inherited class-level listeners are not followed; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K71 (PIN): enum-nested EXPLICITLY-static member class (after the
+   * `;`) + `@ApplicationScoped` + `@Observes` ⇒ EMITS — guards the
+   * `;` sentinel (the constant-list scan must not swallow the member
+   * region) and nested-in-enum attribution. A BARE member class of an
+   * enum is an inner class (`E$Inner(E)`, javac-probed) and keeps
+   * declining via `hasStaticMemberEvidence` — hence the explicit
+   * `static` spelling.
+   */
+  @Test
+  void k71EnumNestedStaticMemberObservesEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k71/src/main/java");
+    write(root, "demo/EnumMember.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        public enum EnumMember {
+          FOO;
+          @ApplicationScoped
+          public static class Inner {
+            void onEvent(@Observes String event) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.EnumMember$Inner#onEvent").size(),
+        "the static member class after the ; sentinel keeps emitting "
+            + "through the bean arm; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K72 (PIN): the javax spelling `javax.enterprise.inject.Vetoed` +
+   * canonical `@ConsumeEvent` ⇒ STILL EMITS. ArC 3.40.1's
+   * `DotNames.VETOED` is the jakarta spelling only (javap), so a javax
+   * `@Vetoed` is not a veto — ArC-faithful over-approximation.
+   */
+  @Test
+  void k72JavaxVetoedSpellingEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k72/src/main/java");
+    write(root, "demo/JavaxVetoedConsumer.java", """
+        package demo;
+        import javax.enterprise.inject.Vetoed;
+        import io.quarkus.vertx.ConsumeEvent;
+        @Vetoed
+        public class JavaxVetoedConsumer {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.JavaxVetoedConsumer#onEvent").size(),
+        "ArC 3.40.1 vetoes the jakarta spelling only; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K73 (PIN): TOP-LEVEL abstract `@ApplicationScoped` `@Observes`
+   * base + concrete STATIC-NESTED `@ApplicationScoped` subclass — the
+   * base observer EMITS via `inheritedObserverBases` membership, the
+   * evidence-set disjunct that deliberately BYPASSES the candidate
+   * predicate (ArC registers through the subclass bean; the base's
+   * own non-candidate shape is irrelevant). Guards a future over-fix
+   * shape-gating the base arm. (A NESTED base is unresolvable as a
+   * superclass by any extends spelling today — shadow-arm abstention,
+   * a name-resolution residual, not a #159 one.)
+   */
+  @Test
+  void k73TopLevelBaseStaticNestedSubclassEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k73/src/main/java");
+    write(root, "demo/Base3.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base3 {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/Outer3.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        public class Outer3 {
+          @ApplicationScoped
+          public static class Sub extends Base3 {
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Base3#onBaseEvent").size(),
+        "the base promotion is independent of the base's own "
+            + "candidate shape; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K74 (#159 item 3, RED — the FV11 route-family crash, PR1/PR1b):
+   * Spring `@RestController` with an outer `@GetMapping m()` and an
+   * anonymous-class `@GetMapping m()` pair rendered at the SAME path —
+   * today a duplicate-ID crash in the position-blind route family
+   * (distinct paths render distinct ids and do not collide, verified
+   * in the RED run; the crash needs identical rendered paths, the
+   * PR1b receipt shape). After the position gate the analysis
+   * completes and exactly one route fact remains (the outer method).
+   */
+  @Test
+  void k74RouteAnonymousPairNoCrash() throws IOException {
+    Path root = springRoot("spring-k74/src/main/java");
+    write(root, "demo/Ctrl.java", """
+        package demo;
+        import org.springframework.web.bind.annotation.GetMapping;
+        import org.springframework.web.bind.annotation.RestController;
+        @RestController
+        public class Ctrl {
+          @GetMapping("x")
+          public String m() { return "a"; }
+          public void driver() {
+            Runnable r = new Runnable() {
+              @GetMapping("x")
+              public String m() { return "b"; }
+            };
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("spring-web-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, metadata);
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.id().startsWith("spring-boot-route-")).count(),
+        "exactly one route fact remains — the outer method; the "
+            + "anonymous manifestation abstains; facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.id().startsWith("spring-boot-route-")
+                && item.callee().equals("demo.Ctrl#m"))
+            .count(),
+        "the surviving route fact belongs to the outer m()");
+  }
+
+  /**
+   * K75 (#159 item 3, RED — the FV11 enum route crash, PR2): Quarkus
+   * `@Path("e")` enum with TWO constant bodies each `@GET m()` —
+   * today a duplicate-ID crash. After the gate the analysis
+   * completes and ZERO route facts exist (both constant-body methods
+   * abstain; the enum itself has no other route-bearing members).
+   */
+  @Test
+  void k75EnumConstantBodyRoutePairNoCrash() throws IOException {
+    Path root = quarkusRoot("quarkus-k75/src/main/java");
+    write(root, "demo/ERes.java", """
+        package demo;
+        import jakarta.ws.rs.GET;
+        import jakarta.ws.rs.Path;
+        @Path("e")
+        public enum ERes {
+          FOO {
+            @GET
+            public String m() { return "f"; }
+          },
+          BAR {
+            @GET
+            public String m() { return "b"; }
+          };
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-rest-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, factIdCount(facts, "quarkus-route-"),
+        "both constant-body route methods abstain; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K76 (#159 item 3, RED): lone anonymous `@GetMapping anonOnly()`
+   * in a `@RestController` — today a FABRICATED route fact attributed
+   * to the top-level class (PR5). ZERO route facts after the gate.
+   */
+  @Test
+  void k76LoneAnonymousRouteDeclined() throws IOException {
+    Path root = springRoot("spring-k76/src/main/java");
+    write(root, "demo/C.java", """
+        package demo;
+        import org.springframework.web.bind.annotation.GetMapping;
+        import org.springframework.web.bind.annotation.RestController;
+        @RestController
+        public class C {
+          public void driver() {
+            Runnable r = new Runnable() {
+              @GetMapping("x")
+              public String anonOnly() { return "x"; }
+            };
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("spring-web-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, metadata);
+    assertEquals(0, factIdCount(facts, "spring-boot-route-"),
+        "the fabricated top-level-owner route closes; facts: "
             + facts.frameworkFacts());
   }
 
