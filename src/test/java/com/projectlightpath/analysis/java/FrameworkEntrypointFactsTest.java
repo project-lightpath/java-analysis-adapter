@@ -10260,6 +10260,44 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K98 (#238 item 2, R3 closed): an UNSCOPED concrete class with a
+   * canonical INSTANCE `@Scheduled` method and its OWN `@Observes`
+   * method. SchedulerProcessor's auto-add-scope build step promotes
+   * the class to a bean (FV5), so the observer registers — the
+   * scheduler set is admitted into the observer evidence channel
+   * (previously ConsumeEvent-only, the bounded #172 channel R3
+   * deliberately left). Today the observer declines (witness-only
+   * boundary); mv3 guards the admission.
+   */
+  @Test
+  void k98SchedulerPromotedClassOwnObserverEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k98/src/main/java");
+    write(root, "demo/Sp98.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.scheduler.Scheduled;
+        public class Sp98 {
+          @Scheduled(every = "7s")
+          public void tick() { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.Sp98#tick").size(),
+        "the unscooped class's instance schedule emits (the "
+            + "auto-add-scope arm, unchanged); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Sp98#onEvent").size(),
+        "the scheduler-promoted class's OWN observer registers — the "
+            + "scheduler set joins the observer evidence channel; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
    * K31 (#172): same-package base WINS over an on-demand-imported
    * namesake in another package (JLS: on-demand is the weakest form —
    * it does not shadow same-package declarations).
