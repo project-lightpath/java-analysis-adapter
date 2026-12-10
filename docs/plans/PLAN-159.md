@@ -1213,6 +1213,56 @@ reached today.
 **Loop status: COMPLETE.** Five adversarial rounds, four blockers
 closed, zero open findings. Implementation proceeded per P2.4.
 
+## P2.14 Unresolved-comment triage round (CodeRabbit thread audit on #226)
+
+TRIAGE (first-hand, GraphQL thread state at the round's start):
+CR-1 and CR-2 threads are resolved (CodeRabbit's own analysis confirmed
+CR-2 — "✅ Confirmed as addressed"). The UNRESOLVED thread is CR-3
+(4871117731, concrete vetoed bases) — but its requested fix is
+already implemented and replied (RED c6231033 → GREEN 68afc6a4:
+base predicate admits concrete-vetoed bases with witness; K82, mv11;
+standalone stays declined per K45; the scheduled path untouched).
+Re-triaging BOTH full comment bodies sub-clause by sub-clause against
+HEAD found NO remaining production defect — every clause is
+satisfied — but THREE UNPINNED boundary behaviors that the comments
+name explicitly and nothing guards:
+
+1. CR-2 says "The same check also removes its consumer and
+   instance-scheduler facts." The shadow guard (ArcVetoScanning)
+   lives in the shared isArcBeanClassShape, so the OBSERVER and
+   INSTANCE-SCHEDULER arms inherit it — but only the CONSUMER arm is
+   pinned (K78/K79/K80). **K85** (PIN): the member-shadow lookalike
+   veto on a nested `@ApplicationScoped` + `@Observes` observer ⇒
+   EMITS (probe T1: it does, at HEAD). **K86** (PIN): the
+   member-shadow lookalike veto on a nested `@ApplicationScoped` +
+   instance `@Scheduled` worker ⇒ EMITS (probe T2).
+2. CR-3's own fixture wording ("a Child that does not override it")
+   implies the override interaction: a concrete vetoed base + a
+   subclass DECLARING a colliding override. The #172 signature-key
+   rule excludes the witness (K37a/K37b territory) and the direct arm
+   emits the override. **K87** (PIN both directions): the
+   `@ApplicationScoped` child's own `@Observes` override EMITS
+   (direct arm — the child is a bean) and the VETOED BASE's
+   `onBaseEvent` DECLINES (the witness is excluded, and the base's
+   direct arm is veto-gated) — probe T3 confirms exactly this
+   partition at HEAD.
+
+All three are green at HEAD by probe (T1/T2/T3, first-hand); they are
+PINS, not fixes — no production change. The plan's deliverables:
+the three cells, this triage record in RESOLUTION-159, the thread
+actions (inline replies with the receipts, and RESOLVING the CR-3
+thread after the round), and no other change. Prior-round review
+loops (P2.8–P2.13) remain the record for the fixes themselves.
+
+## P2.14 review protocol
+
+Plan-review subagent (READ-ONLY, Engram-grounded) → disposition →
+implement (cells only) → post-implementation subagent (adversarial,
+fact-grounded with Engram, verifying plan alignment AND probing the
+result) → loop with NEW subagents until no actionable findings →
+commit (REVIEW_159R2 unresolved-comments round) → push → inline
+replies on the CodeRabbit threads + resolve the CR-3 thread.
+
 ## P2.13 CodeRabbit PR review round 1 (on #226) — disposition
 
 3 actionable findings + 1 nitpick, all adjudicated with first-hand
