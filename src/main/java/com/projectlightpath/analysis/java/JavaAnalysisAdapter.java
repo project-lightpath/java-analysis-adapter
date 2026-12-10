@@ -161,12 +161,43 @@ public final class JavaAnalysisAdapter {
     FrameworkModel selectedModel = frameworkModel == null
         ? FrameworkModels.forContext(context.framework())
         : frameworkModel;
+    // Issue #237 item C: ONE walk per enrich run — the shared scanner's
+    // lazily-cached walk is the run's root-state snapshot. The shared
+    // gate (AdapterScanDiagnostics.needsScanner — stated once,
+    // implementation review round 1 finding 1) keeps every other shape
+    // scanner-free.
+    SourceMetadataScanner sharedScanner = AdapterScanDiagnostics.needsScanner(context)
+        ? new SourceMetadataScanner(context) : null;
     List<SemanticCallFacts.Diagnostic> diagnostics =
-        AdapterScanDiagnostics.scanDiagnostics(context);
+        AdapterScanDiagnostics.scanDiagnostics(context, sharedScanner);
+    // CodeRabbit CR-1 (PR #241): materialize the shared content
+    // snapshot BEFORE any intervening IO — the walk above fixed the
+    // root-state inventory, and this read fixes its CONTENT, so the
+    // dependency/descriptor work in normalize and the enrichment passes
+    // below can no longer observe a disk that drifted from the
+    // snapshot (a root vanishing DURING that work used to abort the
+    // run at the first per-file read). Behavior-identical on unmutated
+    // disks: every constructing shape's consumers read the same cache
+    // either way — the read only moves earlier. The residual
+    // walk-to-read window (inside scanDiagnostics) is the documented
+    // PLAN-237 §4.4 accepted shape: a loud, fail-closed
+    // IllegalStateException — full containment would be a NEW
+    // scan-global diagnostic outside #237's no-new-codes scope.
+    if (sharedScanner != null) {
+      sharedScanner.files();
+    }
     List<SemanticCallFacts.Fact> providerFacts = new ArrayList<>(
-        ProviderFactNormalizer.normalize(context, graph, dependencies, diagnostics));
+        ProviderFactNormalizer.normalize(
+            context, graph, dependencies, diagnostics, sharedScanner));
     List<SemanticCallFacts.Fact> frameworkFacts = attachExactProviderIdentities(
-        selectedModel.enrich(context, graph), providerFacts);
+        // Package-private seam when the model carries it (the default
+        // BoundedFrameworkModel); the public-interface path stays for
+        // caller-supplied models, whose fresh-construction behavior is
+        // unchanged.
+        selectedModel instanceof BoundedFrameworkModel boundedModel
+            ? boundedModel.enrich(context, graph, sharedScanner)
+            : selectedModel.enrich(context, graph),
+        providerFacts);
     return new SemanticCallFacts(
         context,
         graph,

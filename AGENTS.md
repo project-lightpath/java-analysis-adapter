@@ -149,11 +149,13 @@ green in isolation do not prove their composition.
   `adapter-coverage` job is a merge-blocking required check. The former
   Python gate scripts were REMOVED at the owner's direction (#190,
   2026-12-08): hand-rolled enforcement was replaced by the tools' native
-  features; `tools/gates/` now holds the license-inventory generator,
-  the awk triage-guard program (`trivyignore_guard.awk`, invoked by
-  `make supply-chain-scan`), and its bash matrix runner
-  (`test_trivyignore_guard.sh`, `make trivyignore-guard-test`) — a test
-  harness, not a validator replacement.
+  features; `tools/gates/` now holds ONLY the awk triage-guard program
+  (`trivyignore_guard.awk`, invoked by `make supply-chain-scan`) and its
+  bash matrix runner (`test_trivyignore_guard.sh`,
+  `make trivyignore-guard-test`) — a test harness, not a validator
+  replacement. (The license-inventory generator that briefly lived here
+  was in turn removed by #219's move to the MojoHaus license plugin,
+  #205 native-tool direction.)
 - `make supply-chain-scan` (#74) is the supply-chain lane: it generates
   CycloneDX SBOMs for BOTH poms and runs Trivy against the
   with-tests SBOMs, failing on MEDIUM/HIGH/CRITICAL. The scan definition
@@ -175,9 +177,13 @@ green in isolation do not prove their composition.
   diffs the committed `THIRD-PARTY-NOTICES.md` against a fresh
   regeneration and never writes it;
   `make license-inventory-write` updates it deliberately.
-  `config/license-missing.properties` is the plugin's missing-file triage
-  for dependencies whose POM omits `<licenses>`; `failOnMissing` keeps
-  the gate fail-closed. The former Python generator (and, before that,
+  `config/license-missing.properties` is the plugin's missing-file
+  triage path: the recipe wires `-Dlicense.missingFile` and
+  `-Dlicense.useMissingFile=true`, but the file itself is INTENTIONALLY
+  ABSENT from the tree — every runtime dependency self-reports a license
+  today, so nothing to triage exists; if a dependency ever omits
+  `<licenses>`, `failOnMissing=true` fails the lane until the omission is
+  triaged by deliberately creating the file. The former Python generator (and, before that,
   the reviewed Java port in the closed PR #204) was removed at the
   owner's direction: the plugin's native output lists POM-declared
   license names as-is and makes no SPDX-validity claims, which removes

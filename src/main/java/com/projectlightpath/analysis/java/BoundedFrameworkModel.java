@@ -1120,11 +1120,26 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
   /** Enriches the provider graph with framework-owned facts without replacing it. */
   @Override
   public final List<SemanticCallFacts.Fact> enrich(AnalysisContext context, AnalysisGraph graph) {
+    return enrich(context, graph, null);
+  }
+
+  /**
+   * Issue #237 item C: the shared-walk seam. A non-null scanner is the
+   * enrich run's ONE walk (the adapter threads the same instance it
+   * derived the diagnostics from, so framework facts and diagnostics
+   * read the same root-state snapshot). A null scanner keeps the
+   * pre-#237 construct-fresh behavior — the public-interface entry
+   * point and the non-BoundedFrameworkModel implementors' path. The
+   * framework guard applies identically on both entries.
+   */
+  List<SemanticCallFacts.Fact> enrich(
+      AnalysisContext context, AnalysisGraph graph, SourceMetadataScanner sharedScanner) {
     if (context.framework() != framework) {
       throw new IllegalArgumentException(
           "framework model " + framework.id() + " cannot analyze " + context.framework().id());
     }
-    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    SourceMetadataScanner scanner = sharedScanner != null
+        ? sharedScanner : new SourceMetadataScanner(context);
     List<SemanticCallFacts.Fact> facts = new ArrayList<>();
     facts.addAll(routeFacts(context, scanner));
     facts.addAll(injectionFacts(context, scanner));
