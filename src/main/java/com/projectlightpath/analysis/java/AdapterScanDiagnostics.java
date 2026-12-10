@@ -30,7 +30,18 @@ final class AdapterScanDiagnostics {
     List<SemanticCallFacts.Diagnostic> missingRoots =
         sourceTreeMissingRootDiagnostics(context);
     diagnostics.addAll(missingRoots);
-    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    // Issue #237 item B: construct the shared scanner only on the shapes
+    // that touch it — SOURCE_TREE (the walk-based #232/#233 codes; the
+    // unset input mode reads as SOURCE_TREE) or SPRING_BOOT (the Spring
+    // Data pass). BINARY_ARCHIVE/SOURCE_ARCHIVE non-SPRING runs get no
+    // scanner: both consumers below return at their own gates before
+    // reading it, so this removes the dead allocation (the constructor
+    // is a verified lazy no-op, RESOLUTION-232-233 round-2 finding 2)
+    // with zero behavior change in any shape.
+    SourceMetadataScanner scanner =
+        context.inputMode() == AnalysisContext.InputMode.SOURCE_TREE
+            || context.framework() == AnalysisContext.Framework.SPRING_BOOT
+        ? new SourceMetadataScanner(context) : null;
     diagnostics.addAll(sourceTreeWalkDiagnostics(context, missingRoots.isEmpty(), scanner));
     diagnostics.addAll(springDataDiagnostics(context, scanner));
     return List.copyOf(diagnostics);
@@ -65,7 +76,10 @@ final class AdapterScanDiagnostics {
    * #154 (which needs the included set empty — this requires it
    * non-empty) and from #207 (whose non-empty set suppresses this).
    * Fires for the unset input mode too, which reads as SOURCE_TREE;
-   * SOURCE_ARCHIVE/BINARY_ARCHIVE never reach the walk.
+   * SOURCE_ARCHIVE/BINARY_ARCHIVE never reach the walk. Issue #237
+   * item B: the scanner argument is null when the caller's gate
+   * (SOURCE_TREE or SPRING_BOOT) excluded construction — this method
+   * returns at its own mode/included-set gate before reading it.
    */
   private static List<SemanticCallFacts.Diagnostic> sourceTreeWalkDiagnostics(
       AnalysisContext context, boolean allIncludedRootsPresent,
@@ -217,7 +231,9 @@ final class AdapterScanDiagnostics {
   /**
    * Computes the Spring Data scan-global diagnostics once, from the (derived)
    * context: an out-of-scope repository base class blocks DEFINITE promotion
-   * for the whole scan and must stay visible on the facts output.
+   * for the whole scan and must stay visible on the facts output. Issue #237
+   * item B: the scanner argument is null for non-SPRING_BOOT runs — this
+   * method returns at its framework gate before reading it.
    */
   private static List<SemanticCallFacts.Diagnostic> springDataDiagnostics(
       AnalysisContext context, SourceMetadataScanner scanner) {
