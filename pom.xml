@@ -12,7 +12,7 @@
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <sootup.version>3.0.1</sootup.version>
+    <sootup.version>4.0.0</sootup.version>
     <jackson.version>2.23.0</jackson.version>
     <junit.version>6.1.3</junit.version>
     <test.heap>-Xmx10g</test.heap>
@@ -188,7 +188,7 @@
       <plugin>
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>
-        <version>0.8.13</version>
+        <version>0.8.16</version>
         <executions>
           <execution>
             <id>coverage-floor</id>

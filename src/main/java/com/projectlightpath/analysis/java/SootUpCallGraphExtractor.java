@@ -20,6 +20,7 @@ import sootup.core.jimple.common.expr.JVirtualInvokeExpr;
 import sootup.core.model.SootClass;
 import sootup.core.model.SootMethod;
 import sootup.core.signatures.MethodSignature;
+import sootup.core.signatures.SignatureInterner;
 import sootup.java.core.views.JavaView;
 
 /** Extracts application-owned SootUp calls and exact dependency target context. */
@@ -223,7 +224,7 @@ final class SootUpCallGraphExtractor {
       if (superclass.isEmpty()) {
         return Optional.empty();
       }
-      current = new MethodSignature(superclass.get(), current.getSubSignature());
+      current = SignatureInterner.getMethodSignature(superclass.get(), current.getSubSignature());
     }
   }
 
