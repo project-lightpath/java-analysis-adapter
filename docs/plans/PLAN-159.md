@@ -2,7 +2,16 @@
 
 Issue: project-lightpath/java-analysis-adapter#159, residual item 1 ONLY
 (items 2–5 stay tracked in the issue; do not touch them).
+
 Branch: `issue-159-bean-arm-shape` (from main @ f8d3e7d, the #161 merge).
+
+> **v1 STATUS: DELIVERED.** The item-1 work below shipped as PR #169
+> (RED_159 3863cf9 → GREEN_159 fcfdd2a → EVIDENCE_159 6f4e69e → REVIEW
+> commits; record: RESOLUTION-159.md; K1–K16). The sections from §0 to §8
+> are the delivered item-1 plan, kept verbatim. **Part 2** (below) plans
+> the REMAINING #159 residuals — items 1R, 2, 3, 4, 5 — on branch
+> `issue-159-entrypoint-residuals` rebased onto post-#172/#214 main.
+> Highest existing K-cell: K43 (#172 rounds); Part 2 continues at K44.
 
 NOTE: this file is the plan owner's authoritative version (round-1 review
 repaired). An earlier unsolicited on-disk rewrite by the round-1 reviewer
@@ -330,3 +339,437 @@ K13 local-deferral pin, K14 abstract-token boundary pin, receipts r5/r6
 proving K10/K11 non-vacuous). Residual risk: fixture mechanics for the new
 cells (low — E17b/E25/E27/E38b fixtures show every shape) and PMD placement
 churn (protocol step 3).
+
+---
+
+# PLAN-159 Part 2 — Remaining #159 residuals (items 1R, 2, 3, 4, 5)
+
+Round 2, branch `issue-159-entrypoint-residuals` (rebased onto post-#172
+main; HEAD 4a205e3b, the #214 merge). Scope ruling, verified against
+RESOLUTION-159/RESOLUTION-172 and the merged K1–K43 cells before any
+design:
+
+- **Item 1 residual (1R)** = the non-static member class + bean-defining
+  annotation shape that still emits through the bean arm (K10 pins the
+  emission; RESOLUTION-172 §"item 1 disposition" left it with #159 and
+  names the seam: static-member-evidence filtering in
+  `isArcBeanKindDeclaredType`). The abstract/enum shapes of the issue text
+  are already declined (K1–K4, PR #169) — NOT redone here. Follow-up
+  #213 (static inherited @Observes) is a separate issue, not pulled in.
+- **Item 2** = `@Vetoed` vs. the auto-add-scope model (fix).
+- **Item 3** = enum-constant-body method attribution (fix; a scratch probe
+  found it is not just mis-attribution — a constant-body override of the
+  enum's abstract method under a bean-defining annotation CRASHES the
+  adapter with duplicate fact IDs).
+- **Item 4** = single-level class-level co-annotation gates (KEEP
+  DECLINING; pins + documentation — restoring inheritance following
+  needs per-annotation `@Inherited` verification and hierarchy machinery
+  from the #84/#94 out-of-scope family; composed user meta-annotations
+  stay declined by the canonical seam).
+- **Item 5** = Quarkus build-step re-probe trigger (DOCUMENTATION only).
+
+All probe observations below are first-hand scratch-probe runs (ephemeral
+class `Scratch159ProbeTest`, deleted before the RED commit; 24 probe cells
+run under the repo Maven test lane).
+
+## P2.0 Artifact-verified facts (preflight, all first-hand)
+
+- **FV1 — ArC vetoed candidate skip.** arc-processor 3.40.1
+  `BeanDeployment.findBeans`, javap (`~/.m2/.../arc-processor-3.40.1.jar`,
+  bytecode 471–500 in the candidate loop): a class for which
+  `isVetoed(ClassInfo)` is true is added to `SkippedClass` with
+  `SkippedReason.VETOED` — never a bean candidate. `isVetoed`
+  (javap 3662–3688): `@Vetoed` on the class, OR a
+  `<package>.package-info` class annotated `@Vetoed` (package-level veto).
+  `DotNames.VETOED` = `jakarta.enterprise.inject.Vetoed` only (javap
+  DotNames: `ldc class jakarta/enterprise/inject/Vetoed`) — a javax
+  spelling is NOT vetoed in ArC 3.40.1, so the adapter gate recognizes the
+  jakarta canonical spelling only. This runs INSIDE the same candidate
+  loop as the kind/abstract/local/nesting filters of F2
+  (RESOLUTION-159) — veto completes the candidate model of
+  `isArcBeanClassShape`.
+- **FV2 — package-level veto needs package-info modeling.** The
+  `package-info` arm of `isVetoed` cannot be modeled without
+  package-declaration parsing (out-of-scope machinery for this bounded
+  change); recorded as a documented over-approximation residual (the
+  shape keeps emitting — same fail direction as today).
+- **FV3 — inherited observers are veto-exempt at the INDEX level.**
+  `findBeans`' superclass walk reads `IndexClassLookupUtils.getClassByName`
+  (javap offsets 1185–1212: `superName()` → `getClassByName`) — the Jandex
+  index, NOT bean candidates. So an abstract `@Vetoed` base with a
+  concrete `@ApplicationScoped` subclass bean still gets its `@Observes`
+  method registered (RESOLUTION-172 residual 8's non-manifestation claim
+  is first-hand verified). Consequence: the veto filter must NOT be added
+  to `cdiBeanDeclared` (the #172 base-promotion condition 2 uses it) — it
+  is added at the DIRECT bean-candidate sites only, and the #172 base
+  keeps promoting (cell K55).
+- **FV4 — VertxProcessor is veto-blind but downstream is not.** Raw
+  source 3.40.1 `io.quarkus.vertx.deployment.VertxProcessor`:
+  `autoAddScope()` produces `AutoAddScopeBuildItem` with no veto check,
+  BUT `collectEventConsumers` iterates
+  `beanRegistrationPhase.getContext().beans().classBeans()` — the
+  post-veto bean stream. A vetoed class's `@ConsumeEvent` consumer is
+  never registered (item 2's exact claim, primary-source verified).
+- **FV5 — SchedulerProcessor: static arm veto-blind, business arm
+  post-veto.** Raw source 3.40.1
+  `SchedulerProcessor.collectScheduledMethods`: STATIC `@Scheduled`
+  methods are collected from the raw `BeanArchiveIndexBuildItem` index
+  with NO declaring-type filter beyond the abstract/interface build-error
+  rule (a static method on a vetoed class IS scheduled — keep emitting,
+  cell K51); non-static business methods come from
+  `beanDiscovery.beanStream().classBeans()` (vetoed classes are excluded
+  BEFORE the stream exists) — instance methods on a vetoed class are
+  never scheduled, whether scoped (bean arm) or unscoped
+  (auto-add-scope arm; `autoAddScope()` itself has no veto check — ArC
+  consumes the build item inside bean deployment where FV1's skip
+  applies; the added `@Singleton` is moot).
+- **FV6 — enum constant bodies are anonymous classes (JLS 8.9.1).**
+  javac compiles each constant body with methods into an anonymous nested
+  class (`E$1`); the members belong to that class, not the enum. The
+  adapter's text seam has no `E$N` model, so the honest bounded model is
+  ABSTENTION: constant-body members never attribute to the enum. This
+  matches the existing anonymous-class seam exactly
+  (`computeTypeContaining` returns `"unknown"` when
+  `anonymousTypeContaining` hits — the `new X() {...}` precedent), so
+  the fix extends `AnonymousType` extraction with enum-constant-body
+  ranges and every consumer inherits the behavior; no per-family edits.
+- **FV7 — the crash.** Scratch probe: `enum E { FOO { @Override public
+  void name() {} }; public abstract void name(); }` with
+  `@ApplicationScoped` on the enum makes `JavaAnalysisAdapter.analyze`
+  throw `IllegalArgumentException: fact IDs must be unique within a
+  relationship set: quarkus-proxy-demo-...-name...` — the constant-body
+  override AND the enum's own abstract declaration both attribute to
+  `E#name` and the proxy/identity family (`BoundedFrameworkModelIdentity`,
+  `framework.id() + "-proxy-"`) emits two facts with one ID. Minimal
+  shape needs no `@Scheduled`/`@Observes` — only a bean-defining
+  annotation on the enum plus a constant-body override of an abstract
+  method. Legal Java; the adapter crashes on it. FV6's seam fixes the
+  root cause (the override attributes to `"unknown"`, the abstract
+  declaration keeps its single fact).
+- **FV8 — constant-body static `@Scheduled` mis-attribution.** Scratch
+  probe: unscoped `enum E { FOO { @Scheduled public static void m(){} }; }`
+  emits `quarkus-scheduled-task` for `demo.E#m` today — a callee that is
+  not a member of `E` (the real root, if any, is `E$1#m`). Under FV6 the
+  attributed type becomes `"unknown"` and all gates decline (even the
+  static raw-index arm requires a declared type). Abstention, documented;
+  restoring would need the `E$N` model (follow-up candidate).
+- **FV9 — item 4 declines are structural.** Scratch probes: inherited
+  class-level `@Controller` (+ subclass `@MessageMapping`), user
+  meta-annotation `@MyController` (meta-annotated with the canonical
+  `@Controller`) + `@MessageMapping`, and inherited class-level
+  `@RabbitListener` (+ subclass `@RabbitHandler`) all produce ZERO facts
+  today: `coAnnotationsSatisfied` reads only the declaring type's own
+  annotation block. Spring registers neither the inherited
+  non-`@Inherited` `@Controller` stereotype nor (for the composition
+  shape) anything the bounded model can prove; the `@RabbitListener`/
+  `@KafkaListener` side is `@Inherited`-meta-annotated in Spring, so a
+  REAL root may exist there — restoring it needs per-annotation
+  `@Inherited` receipts plus the #84/#94 inheritance-following
+  machinery. Decision: KEEP DECLINING (safe abstention), pin all three
+  shapes, document both directions honestly (loss-of-coverage side
+  included).
+- **FV10 — the canonical seam is single-import-driven family-wide.**
+  `importedTypes` resolves EXPLICIT imports only (TextLayer06:58–72;
+  `extractOnDemandImportPackages` exists but is not consulted by
+  `canonicalAnnotationOccurrences`). A `@Vetoed` spelled via
+  `import jakarta.enterprise.inject.*;` is therefore NOT canonical under
+  the family convention (the same residual shape as a wildcard-imported
+  `@ConsumeEvent`/`@Scheduled`): the veto gate deliberately follows the
+  convention and the wildcard-import-veto shape stays emitting
+  (documented over-approximation, cell K53 pins it).
+
+## P2.1 Probe behavior map (all first-hand, current code)
+
+| Probe | Shape | Today |
+|-------|-------|-------|
+| P1 | unscoped `@Vetoed` top-level + `@ConsumeEvent` | EMITS consumer |
+| P2 | `@Vetoed @ApplicationScoped` + `@Observes` | EMITS observer |
+| P3 | `@Vetoed @ApplicationScoped` + instance `@Scheduled` | EMITS |
+| P3b | unscoped `@Vetoed` + instance `@Scheduled` | EMITS (shape arm) |
+| P4 | `@Vetoed` + STATIC `@Scheduled` | EMITS (keep, FV5) |
+| P5/P8 | unscoped `@Vetoed` + `@ConsumeEvent` + `@Observes`, both metadata | consumer EMITS; observer EMITS through the auto-add-scope evidence channel |
+| P6 | same-package lookalike `@interface Vetoed` + `@ConsumeEvent` | EMITS (keep) |
+| P7 | `@Vetoed` via wildcard import + `@ConsumeEvent` | EMITS (keep, FV10) |
+| P20 | `@Vetoed` static member class + `@ConsumeEvent` | EMITS |
+| P21 | `@Vetoed` token in comment/annotation argument + `@ConsumeEvent` | EMITS (keep) |
+| P17 | `@Vetoed @ApplicationScoped` concrete subclass of abstract `@Observes` bean base | base EMITS (witness bug) |
+| P18 | `@Vetoed @ApplicationScoped` abstract `@Observes` base + concrete subclass bean | base EMITS (keep, FV3) |
+| P19 | plain #172 control | base EMITS |
+| P9 | non-static member + `@ApplicationScoped` + `@Observes` | EMITS (1R) |
+| K10 | non-static member + `@ApplicationScoped` + instance `@Scheduled` | EMITS (1R, existing pin) |
+| P10/P10b | enum + `@ApplicationScoped` + constant-body override of abstract method | CRASH (FV7) |
+| P11 | unscoped enum + constant-body STATIC `@Scheduled` | EMITS mis-attributed (FV8) |
+| P12 | enum + `@ApplicationScoped` + constant-body `@Observes` | no fact |
+| P13 | unscoped enum + constant-body `@ConsumeEvent` | no fact |
+| P14 | Spring `@Component` enum + constant-body `@EventListener` | no fact |
+| P24 | constant body with nested anonymous + local class; enum-own sibling STATIC `@Scheduled` | enum-own sibling EMITS; no crash |
+| P15/P16/P22 | inherited `@Controller`; user meta-annotation; inherited `@RabbitListener` | no facts (FV9) |
+
+## P2.2 Fix design
+
+### 2a. Veto completes the Arc candidate shape (item 2, FV1/FV4/FV5)
+
+`FrameworkEntrypointScanning`:
+
+- New canonical set `VETOED_CANONICAL_NAMES =
+  Set.of("jakarta.enterprise.inject.Vetoed")` (ArC 3.40.1 recognizes the
+  jakarta spelling only — FV1 javap).
+- New helper `isArcVetoed(scanner, file, declaringType)`: canonical
+  `@Vetoed` occurrence on the declaring type's annotation block (the
+  same `declaringTypeAnnotationBlock` channel `cdiBeanDeclared` uses;
+  canonical via `canonicalAnnotationOccurrences` — FV10 convention:
+  qualified spelling or single-type import only).
+- `isArcBeanClassShape` gains the veto filter. Its javadoc becomes the
+  complete `findBeans` candidate-loop model: kind class/record,
+  non-abstract, non-local, nesting/static evidence, and not vetoed.
+  This covers all three call sites, each ArC-faithful: the
+  `@ConsumeEvent` `Gate.DECLARED_STATIC` arm (auto-add-scope shape
+  model; FV4), the `@Scheduled` `Gate.BEAN_OR_DECLARED_STATIC` shape
+  disjunct (FV5, INSTANCE methods only — the static disjunct returns
+  before any shape predicate, keeping FV5's static arm), and
+  `consumeEventAutoAddScopeTypes` (the evidence channel closes for
+  vetoed classes — the @Observes-on-vetoed-@ConsumeEvent-class shape
+  declines).
+
+### 2b. Bean-candidate predicate unification (item 1R + veto wiring)
+
+The K10 non-static-member residual (1R) and the veto fix share one
+predicate. New package-private helper in `FrameworkEntrypointScanning`:
+
+```java
+static boolean isQuarkusBeanCandidateDeclared(
+    SourceMetadataScanner scanner,
+    SourceMetadataScannerState.SourceFile file,
+    String declaringType) {
+  return isArcBeanClassShape(scanner, file, declaringType)
+      && cdiBeanDeclared(scanner, file, declaringType);
+}
+```
+
+- `isBeanDeclared` Quarkus branch second disjunct becomes
+  `isQuarkusBeanCandidateDeclared(...)`. The static-member-evidence and
+  non-local filters now apply to the `@Observes`/`@Scheduled` bean arms:
+  a non-static member class is never an Arc bean candidate
+  (RESOLUTION-159 F2 candidate-filter receipt, `NestingType.INNER` +
+  `!static` skip) so the emission was a fabrication — K10 flips to a
+  decline cell, K56 (the `@Observes` form) reddens.
+- `InheritedObserverScanning.concreteSubclassBeanExists` second disjunct
+  becomes `isQuarkusBeanCandidateDeclared(...)`: a non-static-member
+  subclass (K57) or vetoed subclass (K50) is no promotion witness — both
+  ArC-faithful; a plain concrete bean subclass still witnesses (existing
+  #172 cells guard).
+- `isArcBeanKindDeclaredType` is DELETED (both its call sites now share
+  the candidate predicate; its javadoc narrative moves to
+  `isArcBeanClassShape`/`isQuarkusBeanCandidateDeclared`).
+- `cdiBeanDeclared` stays veto-blind DELIBERATELY (FV3): the #172
+  base-promotion condition must keep promoting vetoed bases. The veto
+  only filters bean-candidate sites (direct arms, witness arm) and the
+  shape/auto-add-scope sites (2a) — never base promotion.
+- Spring branch untouched (veto is CDI-only; `registeredBeanTypes` and
+  the stereotype arm keep their semantics).
+
+### 2c. Enum-constant-body ranges at the anonymous seam (item 3, FV6–FV8)
+
+`SourceMetadataScannerTextLayer15.extractAnonymousTypes(source)` gains a
+second arm, enum-constant bodies:
+
+```java
+for (TypeInfo type : extractTypeDeclarations(source)) {  // reuse TextLayer08, same string
+  if (!"enum".equals(type.kind())) continue;
+  int bodyOpening = matchingOpening(source, type.end());  // '}' at end() → its '{'
+  int depth = 0, paren = 0, i = bodyOpening + 1;
+  while (i < type.end()) {
+    char c = source.charAt(i++);
+    if (c == '(') paren++;
+    else if (c == ')') paren = Math.max(0, paren - 1);
+    else if (c == '{' && paren == 0 && depth == 0) {      // constant body opens
+      int closing = matchingDelimiter(source, i - 1, '{', '}');
+      if (closing < 0) break;
+      ranges.add(new AnonymousType(i - 1, closing));
+      i = closing + 1;                                    // jump the interior
+    } else if (c == '{') depth++;
+    else if (c == '}') depth--;
+    else if (c == ';' && paren == 0 && depth == 0) break; // end of the constant list
+  }
+}
+```
+
+Notes on the hazards, all fail-safe (a wrong range can only add
+`"unknown"` attribution = decline, never fabricate):
+
+- Comment braces in the constant region (`// {`, javadoc `{@code}`) can
+  mis-record or mis-balance — over-detection declines (safe),
+  under-detection preserves emission (safe). Same seam dialect as the
+  existing anonymous/type extraction (also literal-masked,
+  comment-blind).
+- `@Anno({1,2})` array initializers sit inside parens (paren>0): skipped
+  by the paren rule (K66 pins the boundary).
+- Nested types after the `;` sentinel are never scanned (the region
+  breaks at depth-0 `;`) — K71 pins an enum-nested member class still
+  emitting.
+- Constant-body interiors are jumped (their nested anonymous/local types
+  inherit `"unknown"` attribution via the recorded range — honest per
+  FV6: the real binaries are `E$1`, `E$1$1`, unnameable in the seam).
+- `matchingOpening` is a small reverse brace scan from `type.end()`
+  (TypeInfo.end() is the body's closing brace by construction,
+  TextLayer08: `result.add(new TypeInfo(name, kind, matcher.start(),
+  closing))`; the literal-masked source has balanced code braces).
+
+`computeTypeContaining` needs NO change: its anonymous short-circuit
+already maps anything inside a recorded range to `"unknown"`. All fact
+families inherit the behavior (entrypoints, routes, proxy/identity —
+which is what fixes the FV7 crash: the constant-body override attributes
+to `"unknown"`, every gate declines on it, and the enum's own method
+keeps its single fact).
+
+### 2d. Javadoc re-probe trigger (item 5)
+
+One paragraph in the `FrameworkEntrypointScanning` class javadoc (and a
+mirror section in RESOLUTION-159): the auto-add-scope arms model the
+Quarkus 3.40.1 build steps (`VertxProcessor.autoAddScope`,
+`SchedulerProcessor.autoAddScope`, `collectScheduledMethods`,
+`BeanDeployment.findBeans`); all receipts pinned to 3.40.1; a Quarkus
+major that changes those steps requires re-probing the receipts before
+trusting the model. No code, no test — a documentation/monitoring note,
+as the issue asks ("record it properly rather than implementing").
+
+## P2.3 Cell matrix (FrameworkEntrypointFactsTest, K44+)
+
+RED cells (fail/crash today — the fabricated emissions and the FV7
+crash):
+
+| Cell | Shape | Expect after fix |
+|------|-------|------------------|
+| K44 | unscoped top-level `@Vetoed` + canonical `@ConsumeEvent` | no consumer fact [P1] |
+| K45 | `@Vetoed @ApplicationScoped` + `@Observes` | no fact [P2] |
+| K46 | `@Vetoed @ApplicationScoped` + instance `@Scheduled` | no fact [P3] |
+| K46b | unscoped `@Vetoed` + instance `@Scheduled` (auto-add-scope arm) | no fact [P3b] |
+| K47 | unscoped `@Vetoed` + `@ConsumeEvent` + `@Observes`, both metadata | no fact for `onEvent`; no fact for `onObs` (evidence channel closed; family separation unchanged) [P5/P8] |
+| K48 | `@Vetoed` static member class + `@ConsumeEvent` | no fact [P20] |
+| K49 | `@Vetoed` record + unscoped `@ConsumeEvent` | no fact (record kind passes shape; veto drops) |
+| K50 | `@Vetoed @ApplicationScoped` concrete subclass of abstract `@ApplicationScoped` `@Observes` base | no fact (witness closed) [P17] |
+| K10r | K10 REWRITTEN (sanctioned): non-static member + `@ApplicationScoped` + instance `@Scheduled` | no fact (the 1R fix inverts the pin) |
+| K56 | non-static member + `@ApplicationScoped` + `@Observes` | no fact [P9] |
+| K57 | non-static member `@ApplicationScoped` subclass of abstract `@Observes` bean base | no fact (witness shape/nesting) |
+| K58 | enum + `@ApplicationScoped` + abstract `name()` + constant-body `@Override name()` | analyze() COMPLETES (no duplicate-ID crash); no constant-body fact [P10b] |
+| K59 | unscoped enum + constant-body STATIC `@Scheduled` | no fact [P11/FV8] |
+| K60 | enum + `@ApplicationScoped` + constant-body instance `@Scheduled` + constant-body override + enum-own instance `@Scheduled` | no crash; enum-own emits exactly one; body method declines [P10] |
+| K61 | two constant bodies, no trailing `;`, both overriding the abstract method | no crash; no constant-body fact |
+
+PIN cells (green before and after — guard exemptions and boundaries):
+
+| Cell | Shape | Expect (unchanged) |
+|------|-------|--------------------|
+| K51 | `@Vetoed` + STATIC `@Scheduled` | EMITS (FV5 static raw-index arm) [P4] |
+| K52 | same-package lookalike `@interface Vetoed` + `@ConsumeEvent` | EMITS (canonical seam) [P6] |
+| K53 | `@Vetoed` via `import jakarta.enterprise.inject.*` + `@ConsumeEvent` | EMITS (FV10 family convention; documented over-approximation) [P7] |
+| K54 | `@Vetoed` token only in comment + annotation argument + `@ConsumeEvent` | EMITS (masking boundaries) [P21] |
+| K55 | `@Vetoed @ApplicationScoped` abstract `@Observes` base + concrete `@ApplicationScoped` subclass | base method EMITS (FV3 index walk; the #172 residual-8 non-manifestation) [P18] |
+| K62 | enum + `@ApplicationScoped` + constant-body `@Observes` | no fact (enum kind gate; seam non-interference) [P12] |
+| K63 | unscoped enum + constant-body `@ConsumeEvent` | no fact [P13] |
+| K64 | Spring `@Component` enum + constant-body `@EventListener` | no fact (Spring arm shape) [P14] |
+| K65 | constant body with nested anonymous + local class; enum-own sibling STATIC `@Scheduled` | sibling EMITS; no crash [P24] |
+| K66 | `@Anno({1, 2})` annotated constant with a body carrying `@Scheduled`; enum-own STATIC `@Scheduled` after `;` | body declines; enum-own EMITS (paren boundary) |
+| K67 | constant with arguments `FOO(1) { … }` (body carries `@Scheduled`); enum-own STATIC `@Scheduled` after `;` | body declines; enum-own EMITS |
+| K68 | inherited class-level `@Controller`/`@RestController` + subclass `@MessageMapping` | no fact (FV9 abstention pin) [P15] |
+| K69 | user meta-annotation `@MyController` + `@MessageMapping` | no fact (FV9) [P16] |
+| K70 | inherited class-level `@RabbitListener` + subclass `@RabbitHandler` | no fact (FV9) [P22] |
+| K71 | enum-nested member class (after `;`) + `@ApplicationScoped` + `@Observes` | EMITS (guards the `;` sentinel and nested-in-enum attribution) |
+
+Existing cells that must stay green (regression set): K1–K9, K11–K16,
+K17–K43 (#172 — especially the K18/K19/K31 witness cells, the K38/K41
+resolution guards, K42/K43), N3 (static-nested `@Observes`), the
+E14/E16/E38 series (unvetoed `@ConsumeEvent`/auto-add-scope), E23–E26,
+E27, E29–E33, E36, and the Q/L series. The veto/nesting/constant-body
+filters may only redden the cells they were derived to close; any other
+reddening at GREEN is a defect in the fix, not the suite.
+
+Sanctioned edits to existing tests: K10 only (its javadoc becomes the
+decline cell; the "STILL EMITS" pin is inverted by this issue's own 1R
+fix). No other existing cell is edited.
+
+## P2.4 TDD protocol
+
+1. **RED_159R2**: all Part-2 cells (K44–K71 above, K10 rewritten);
+   delete the scratch probe class; focused run — the RED set is exactly
+   {K44, K45, K46, K46b, K47, K48, K49, K50, K10r, K56, K57, K59} red +
+   {K58, K60, K61} ERROR (the FV7 crash); all pins green. Full-suite
+   gate note: `make adapter-test` CANNOT be green at RED (the three
+   crash cells error on unchanged production code). The RED commit
+   carries them anyway (zero-edit discipline: no `@Disabled`); the
+   plan owner verifies and records the focused partition, and the FULL
+   zero-failure gate becomes binding from GREEN onward.
+2. **GREEN_159R2**: minimal fix (P2.2a/2b/2c); focused K44–K71 run
+   green; full `make adapter-test` zero failures (any collateral
+   reddening in unrelated cells = defect in the fix, investigate before
+   proceeding); `make java-lint` zero findings.
+3. **REFACTOR_159R2** only if PMD forces helper placement changes
+   (behavior identical, documented in the commit message).
+4. **EVIDENCE_159R2**: mutation receipts (temporary production
+   mutations, focused Part-2 run, full red/green partitions recorded):
+   - mv1 (veto filter dropped from `isArcBeanClassShape`) ⇒ red every
+     veto DECLINE cell: K44, K45, K46, K46b, K47, K48, K49, K50; green
+     the pins K51–K55 and everything else. Partition recorded by run.
+   - mv2 (shared candidate predicate reverted to `cdiBeanDeclared`-only
+     in `concreteSubclassBeanExists`) ⇒ red K50, K57; green the rest
+     (witness-specific).
+   - mv3 (static-member-evidence filter dropped from the shared
+     candidate predicate's shape arm — kind+abstract-only shape) ⇒ red
+     K10r, K56, K57; green everything else.
+   - mv4 (enum-constant-body arm dropped from `extractAnonymousTypes`) ⇒
+     ERROR K58, K60, K61; red K59; green all pins (K62–K67 stay green —
+     their declines predate the seam; the partition documents it).
+   - mv5 (`;`-sentinel break dropped in the constant-list scan) ⇒ red
+     K71 (the enum-nested member class swallowed by the over-extended
+     scan); partition recorded by run.
+   - mv6 (whole GREEN reverted) ⇒ the RED set again
+     (RED-equivalence proof).
+5. Gates: `make adapter-test` zero failures; `make java-lint` zero
+   findings; `make adapter-coverage` holds the 85.0 floor (native JaCoCo
+   `check@coverage-floor`; the production changes are in three files,
+   all inside the measured denominator).
+
+## P2.5 Review protocol (owner instruction)
+
+Adversarial pre-implementation plan review (subagent, READ-ONLY,
+Engram-grounded) → findings dispositioned here → implement →
+post-implementation adversarial review subagent (full, READ-ONLY) → loop
+with NEW subagents until no new addressable findings → one PR
+(referencing #159, itemizing per-item outcomes) → `@coderabbitai full
+review` → disposition → monitor pipeline. Not merging.
+
+## P2.6 Residuals this change deliberately leaves (all documented)
+
+1. Package-level veto (`package-info` `@Vetoed`, FV2) — needs
+   package-declaration modeling; the shape keeps emitting
+   (over-approximation).
+2. Wildcard-import veto (FV10, K53) — family convention,
+   over-approximation.
+3. The `E$N` constant-subclass model (FV8): a constant-body STATIC
+   `@Scheduled` method may be scheduled as `E$1#m` in a real Quarkus
+   build; the adapter abstains because `E$1` is unnameable in the text
+   seam.
+4. Restoring inherited `@RabbitListener`/`@KafkaListener` (FV9):
+   `@Inherited`-meta-annotated in Spring, so a real root may exist;
+   needs per-annotation primary-source receipts + #84/#94 machinery.
+5. The proxy/identity family's own bean gate (`BoundedFrameworkModel`
+   `...-proxy-...` facts) is annotation-driven, NOT kind-gated: an enum
+   or abstract class with `@ApplicationScoped` still gets single
+   proxy/identity facts for its own declared methods (no crash after
+   FV6). OUT OF the entrypoint-gate scope of #159; recorded for a
+   separate follow-up.
+6. Item 5 is documentation only (P2.2d); no monitoring automation — the
+   re-probe stays a human check on Quarkus major bumps, recorded in
+   RESOLUTION-159.
+
+## P2.7 Confidence
+
+0.90 — every decline restored or kept is backed by a first-hand artifact
+receipt (FV1–FV5 javap/raw-source; FV6 JLS + the in-file anonymous-seam
+precedent), the crash (FV7) reproduces minimally and the seam fix reuses
+the existing `"unknown"` short-circuit, and the full before/after
+behavior map (P2.1, 24 probe cells) was run first-hand. Residual risk:
+fixture mechanics for the enum-boundary cells (K66/K67 — the
+constant-with-args spelling in the text seam) and the RED-run semantics
+of the three crash cells (the focused partition is predictable; the
+full-suite gate cannot be green at RED — P2.4 step 1 records it).
