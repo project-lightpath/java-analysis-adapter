@@ -29,8 +29,11 @@ import org.junit.jupiter.api.io.TempDir;
  * schema/javaVersion/runtimeFeature, so a wrong-pin or wrong-record
  * substitution fails loudly.
  *
- * <p>BEHAVIOR lane only: {@code make java-lint} stays pinned to Temurin
- * 17.0.21.1 and this class has no measurement role. The lane runs with
+ * <p>BEHAVIOR lane when run standalone ({@code make java25-e2e}); since
+ * #230 its cells join the adapter-coverage denominator when that lane
+ * arms this execution under the same pinned JDK. {@code make java-lint}
+ * stays pinned to Temurin 17.0.21.1 and PMD numbers are never taken
+ * under 25. The lane runs with
  * surefire parallelism 1, so the memoized observation below is safe.
  */
 @Tag("java25")
