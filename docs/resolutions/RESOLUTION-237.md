@@ -169,6 +169,18 @@ folded and one observation recorded:
    exactly one production call site (the adapter), so no cross-context
    path exists today — contract noted for any future caller.
 
+Round 3 (convergence round, fresh reviewer): ZERO BLOCKER/MAJOR/MEDIUM;
+ONE LOW folded (REVIEW_237_impl_03): the evidence log ended at the
+REFACTOR_237_04 gates and RESOLUTION still labeled b0453679 the "final
+HEAD" while the branch tip is bf92f271 — the twin-commit gate receipts
+are now appended to the committed log and the final-state labels
+re-pointed (production lines last moved at b0453679, whose coverage
+receipt remains the production measurement). Everything else verified
+clean: the needsScanner fold, the TC6 twin's javadoc claims, the full
+test sweep (no dead weight, no flake vectors), the production seams,
+and every cited hash and receipt line-number against the actual
+history.
+
 ## Residuals
 
 - W1 (`SootUpBaseGraphProvider`) walk not unified (caller-replaceable
@@ -198,10 +210,12 @@ folded and one observation recorded:
 - Post-rebase (main `1338f616`, #236) full re-run: `make adapter-test`
   ZERO failures (default 1341 [1 pre-existing skip], large-archive 1,
   sootup 320); `make java-lint` PASS.
-- Final HEAD `b0453679` (after REFACTOR_237_04): `make adapter-test`
-  ZERO failures (same shapes) and `make java-lint` PASS;
-  `make adapter-coverage` PASS — "All coverage checks have been met",
-  floor 0.85 met on the true final HEAD.
+- Final branch state (HEAD of this work, post review folds):
+  `make adapter-test` ZERO failures (default 1342 — the TC6 twin adds
+  one cell, large-archive 1, sootup 320) and `make java-lint` PASS;
+  production lines last moved at `b0453679`, whose
+  `make adapter-coverage` receipt ("All coverage checks have been met",
+  floor 0.85) remains the production measurement for the tip.
 - Full receipts: `docs/evidence/issue-237-gates.log`.
 - Coverage incident note: the FIRST post-rebase `adapter-coverage` run
   FAILED at bundle 0.79 with class-id mismatch warnings on classes the

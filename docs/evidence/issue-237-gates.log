@@ -81,3 +81,12 @@ final HEAD b0453679 (post REFACTOR_237_04):
 [INFO] PMD new findings: 0; resolved baseline findings: 1
 [INFO] CPD new duplications: 0; resolved baseline duplications: 0
 [INFO] java lint gate: PASS (no findings outside the reviewed baseline)
+
+-- final branch HEAD bf92f271 (REVIEW_237_impl_02: TC6 twin cell + documentation folds; review round 3, finding 1) --
+[INFO] Tests run: 1342, Failures: 0, Errors: 0, Skipped: 1
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 320, Failures: 0, Errors: 0, Skipped: 0
+[INFO] PMD new findings: 0; resolved baseline findings: 1
+[INFO] CPD new duplications: 0; resolved baseline duplications: 0
+[INFO] java lint gate: PASS (no findings outside the reviewed baseline)
+Test-only + documentation changes: no production lines moved, so the adapter-coverage receipt at b0453679 remains the production measurement (JaCoCo union-merge monotonicity; the twin cell adds one default-lane test only).
