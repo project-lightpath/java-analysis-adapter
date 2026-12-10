@@ -3,17 +3,10 @@
   "matrixProvenance": {
     "caseId": "scheduled-inner-member-bean-residual",
     "expectedRelationship": "framework_owned",
-    "note": "K10 (tracked residual, #159 sibling): non-static member class + @ApplicationScoped + instance @Scheduled STILL EMITS — the kind gate deliberately omits static-member evidence (copying isArcBeanClassShape wholesale would close it). Pinned as a visible over-approximation so a future fix is a deliberate, visible change; contrast E27 (the unscoped inner declines) in scheduled-bean-arm-declines."
+    "note": "FLIPPED by #159 Part 2 (item 1R; PLAN-159 P2.2b): a non-static member class is never an Arc bean candidate (findBeans skips NestingType.INNER non-static classes before bean-annotation discovery, arc-processor 3.40.1 javap), so the bean-arm emission was a fabrication. The scenario previously pinned the K10 'STILL EMITS' over-approximation so a fix would be a deliberate, visible change; the unified bean-candidate predicate (isQuarkusBeanCandidateDeclared = shape + cdiBeanDeclared) closes it. FactsTest counterpart: K10 (rewritten). Contrast E27 (the unscoped inner declines through the auto-add arm) in scheduled-bean-arm-declines."
   },
   "analysisContext": { "kind": "quarkus-scheduler" },
-  "expectedFacts": [
-    {
-      "relationshipType": "framework_entrypoint",
-      "caller": "Quarkus scheduler",
-      "callee": "demo.InnerBeanScheduled$Inner#innerTick",
-      "certainty": "POSSIBLE",
-      "status": "EMITTED",
-      "evidence": [{ "kind": "scheduling_annotation", "attributes": { "mechanism": "Scheduled", "registrationMetadataObserved": "false" } }]
-    }
+  "expectedAbsent": [
+    { "relationshipType": "framework_entrypoint", "callee": "demo.InnerBeanScheduled$Inner#innerTick" }
   ]
 }

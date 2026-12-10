@@ -94,15 +94,66 @@ final class QuartzRegistrarSiteScanning {
     // shadows the canonical import at the call (JLS 6.4.1) — the simple
     // arm declines for this seam only; a member of an unrelated type in
     // the same file does not shadow it, and the qualified
-    // org.quartz.JobBuilder path always stays.
+    // org.quartz.JobBuilder path always stays. A LOCAL class JobBuilder
+    // declared in THIS @Bean method's body is in scope at the call
+    // site (JLS 6.3 — the use site is inside the method body, where a
+    // local IS in scope; the class-level sites of the other
+    // memberTypeShadowsImport callers take the local FILTER, this
+    // method-body site takes the positional guard — the P2.15
+    // post-implementation review's MAJOR: without it, a same-method
+    // local namesake rebound the simple arm and fabricated a quartz
+    // registration javac would never make).
     boolean simpleArmAllowed =
-        !memberTypeShadowsImport(scanner, file, "JobBuilder", declaringType);
+        !memberTypeShadowsImport(scanner, file, "JobBuilder", declaringType)
+        && !localRegistrarTypeInMethodBody(scanner, file, method)
+        // P2.15 post-impl round-2 MAJOR: members INHERITED into the
+        // declaring type (or an enclosing type) shadow the canonical
+        // import at the call site (JLS 6.4.1/6.3; javac-probed — the
+        // reviewer's fixture: Config extends Base, Base declares
+        // JobBuilder, the import-bound call cannot compile against the
+        // inherited member's shape). Including-Self variant: the
+        // method-BODY site sees the declaring type's own inherited
+        // members too.
+        && !InheritedSuperclassResolution
+            .inheritedMemberTypeShadowsImportIncludingSelf(
+                scanner, file, "JobBuilder", declaringType);
     collect(scanner, file, masked, method.end(), bodyEnd,
         QUALIFIED_REGISTRAR.matcher(masked), declaringType, result);
     if (canonicalBuilderImport && simpleArmAllowed) {
       collect(scanner, file, masked, method.end(), bodyEnd,
           SIMPLE_REGISTRAR.matcher(masked), declaringType, result);
     }
+  }
+
+  /**
+   * True when a local class named {@code JobBuilder} is declared
+   * anywhere in this @Bean method's body — the guard declines the
+   * WHOLE method, a deliberate SUPERSET of the JLS 6.3 declaration
+   * scope (a local declared AFTER the call, or inside a nested block
+   * not containing the call, still suppresses — javac-probed both
+   * shapes bind to the import and hold REAL registrations, so this is
+   * an over-decline in the safe direction; recorded as the guard's
+   * bounded approximation). When the local IS in scope at the call
+   * (the round-1 MAJOR shape) it shadows the import — JLS 6.3: the
+   * use site lives inside the method, where a local class is in
+   * scope; the class-level sites of the veto, extends-resolution and
+   * arm-B callers instead take the memberTypeShadowsImport LOCAL
+   * FILTER, because their use sites are outside any method body.
+   * P2.15 post-implementation review MAJOR + round-2 MINOR.
+   */
+  private static boolean localRegistrarTypeInMethodBody(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if ("JobBuilder".equals(type.name())
+          && scanner.isLocalType(file, type)
+          && SourceMetadataScanner.methodContains(file, method, type.start())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -125,14 +176,23 @@ final class QuartzRegistrarSiteScanning {
   }
 
   /**
-   * True when a member type with the simple name is IN SCOPE for the
-   * named type — declared by the type itself or by one of its enclosing
-   * types — and therefore shadows a same-named single-type import (JLS
-   * 6.4.1). Shared by the receiver arm (JobBuilder, scoped to the @Bean
-   * method's declaring type) and the arm-B superclass resolution
-   * (QuartzJobBean, scoped to the job type's enclosing chain). Bounded
-   * to the file's own declarations: an inherited member type from a
-   * superclass is the documented house inheritance residual.
+   * True when a MEMBER type (never a LOCAL declaration at a
+   * CLASS-LEVEL site — JLS 6.3: a local class is in scope only inside
+   * its method, so it cannot shadow an import at a sibling
+   * declaration; the local filter was added by #159 P2.15 F2 after a
+   * method-local namesake wrongly suppressed a REAL veto — the
+   * fabrication direction. A METHOD-BODY use site is different: a
+   * same-method local IS in scope there, and the one such caller —
+   * the quartz receiver arm — adds the positional guard
+   * localRegistrarTypeInMethodBody) named {@code simpleName} is
+   * declared within the enclosing chain of {@code typeName} — and
+   * therefore shadows a same-named single-type import (JLS 6.4.1).
+   * Shared by the receiver arm (JobBuilder, scoped to the @Bean
+   * method's declaring type), the arm-B superclass resolution
+   * (QuartzJobBean, scoped to the job type's enclosing chain), and
+   * the veto spelling-shadow guard (ArcVetoScanning). Bounded to the
+   * file's own declarations: an inherited member type from a
+   * superclass is the inheritedMemberTypeShadowsImport arm.
    */
   static boolean memberTypeShadowsImport(
       SourceMetadataScanner scanner,
@@ -141,7 +201,8 @@ final class QuartzRegistrarSiteScanning {
       String typeName) {
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
-      if (!simpleName.equals(type.name())) {
+      if (!simpleName.equals(type.name())
+          || scanner.isLocalType(file, type)) {
         continue;
       }
       String enclosing = SourceMetadataScanner.typeDeclarations(file).stream()

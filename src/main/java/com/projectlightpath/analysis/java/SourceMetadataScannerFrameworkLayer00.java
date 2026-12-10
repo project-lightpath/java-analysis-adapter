@@ -184,6 +184,19 @@ static boolean springBeanAnnotation(SourceFile file, String block) {
       }
       boolean normalScoped = CDI_NORMAL_SCOPES.stream().anyMatch(name -> hasAnnotation(classBlock, name));
       for (MethodInfo method : methods(file)) {
+        // #159 item 3 (FV11): a method declared inside an anonymous
+        // class (or an enum constant body — the anonymous range list
+        // covers both) has an unnameable binary owner (Outer$1 / E$1);
+        // attributing it to the file's top-level type fabricated an
+        // owner (and, colliding with an outer same-signature method,
+        // a duplicate-ID crash). Inclusive bounds are load-bearing:
+        // the METHOD regex's leading token is `[;{}\n]`, so the first
+        // method inside an anonymous body starts AT the range's
+        // opening brace.
+        if (anonymousTypeContaining(
+                file, declarationStart(file, method.start())) != null) {
+          continue;
+        }
         boolean selected = framework == AnalysisContext.Framework.QUARKUS
             ? !method.name().equals(file.simpleTypeName())
             : SPRING_PROXY_ANNOTATIONS.stream()

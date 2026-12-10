@@ -10,7 +10,10 @@ import java.util.Set;
  * and adds the inherited observer to the observer map BEFORE the
  * declaring-class abstract check (which only gates the
  * {@code @Dependent} promotion); javap receipts in RESOLUTION-159 and
- * RESOLUTION-172, arc-processor 3.40.1.
+ * RESOLUTION-172, arc-processor 3.40.1. The walk reads the Jandex
+ * INDEX ({@code IndexClassLookupUtils.getClassByName}), not bean
+ * candidates — so the base's own veto (K55) or non-candidate shape
+ * is irrelevant to registration.
  *
  * <p>Bounded to ONE level of extends-clause resolution ({@link
  * InheritedSuperclassResolution}, the AGENTS site-filter precedent) and
@@ -26,17 +29,27 @@ import java.util.Set;
  * <p>The subclass's bean evidence is evaluated against the UN-WIDENED
  * auto-add-scope set only — a base entering this set must never become
  * bean evidence for ITS OWN superclass (the non-circularity pin, K20:
- * a chain leaf → middle → top restores the middle, not the top).
+ * a chain leaf → middle → top restores the middle, not the top). The
+ * witness uses the unified #159 Part 2 bean-candidate predicate
+ * ({@code isQuarkusBeanCandidateDeclared}): a non-static-member
+ * subclass (K57) or a vetoed subclass (K50) is not a bean candidate
+ * and witnesses nothing.
  */
 final class InheritedObserverScanning {
 
   /**
-   * Declaring-type names of abstract bean-annotated bases that declare a
-   * canonical {@code @Observes} method and have a single-level concrete
-   * subclass bean in the selected files.
+   * Declaring-type names of abstract or vetoed bases that declare a
+   * canonical {@code @Observes} method and have a single-level
+   * concrete subclass bean in the selected files. #159 P2.15 F5: the
+   * witness consults THREE local-evidence kinds — the ConsumeEvent
+   * auto-add-scope promotions, the unified bean-candidate predicate,
+   * and the SCHEDULER auto-add-scope promotions (witness-only; never
+   * in the observer evidence channel, R3).
    */
   static Set<String> inheritedObserverBases(
-      SourceMetadataScanner scanner, Set<String> autoAddScopeTypes) {
+      SourceMetadataScanner scanner,
+      Set<String> consumeEventAutoAddScopeTypes,
+      Set<String> schedulerAutoAddScopeTypes) {
     Set<String> result = new HashSet<>();
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (SourceMetadataScannerState.TypeInfo type
@@ -47,7 +60,8 @@ final class InheritedObserverScanning {
         if (isAbstractObservesBeanBase(scanner, file, type, typeName)
             && !observesMethodSignatureKeys.isEmpty()
             && concreteSubclassBeanExists(
-                scanner, typeName, observesMethodSignatureKeys, autoAddScopeTypes)) {
+                scanner, typeName, observesMethodSignatureKeys,
+                consumeEventAutoAddScopeTypes, schedulerAutoAddScopeTypes)) {
           result.add(typeName);
         }
       }
@@ -56,22 +70,37 @@ final class InheritedObserverScanning {
   }
 
   /**
-   * True when the type meets base conditions 1–3 (PLAN-172 §4): a class
-   * (a record cannot be extended; interfaces and enums cannot be
-   * superclasses), abstract, and carrying a CDI bean-defining annotation.
-   * The canonical-@Observes condition is the non-empty method-name set.
-   * Staticness is deliberately not consulted — the direct arm
-   * (Gate.BEAN) ignores it too, and the inherited arm inherits that
-   * behavior through the same gate (K33, the adapter-consistency
-   * contract).
+   * True when the type meets base conditions 1–3 (PLAN-172 §4,
+   * extended by the CodeRabbit rounds on #226 — CR-3 and P2.15 F4):
+   * (class ∧ abstract ∧ bean-annotated) ∨ (class ∧ vetoed). A record
+   * cannot be extended; interfaces and enums cannot be superclasses.
+   * The ABSTRACT arm is byte-identical to #172's (an accident
+   * restoration bounded there — the un-annotated-abstract shape stays
+   * declined with the #84/#94 family, pinned by K95). For the VETOED
+   * arm F4 drops the annotation conjunct: under the veto the base's
+   * own bean evidence is MOOT — ArC registers the inherited observer
+   * through the CHILD bean by the index walk (javap
+   * {@code IndexClassLookupUtils.getClassByName}, offsets 1185–1212)
+   * for concrete and abstract bases alike, and the base is never a
+   * candidate regardless of its annotations (the kind and veto checks
+   * remain). The canonical-@Observes condition is the non-empty
+   * method-name set. Staticness is deliberately not consulted — the
+   * direct arm (Gate.BEAN) ignores it too, and the inherited arm
+   * inherits that behavior through the same gate (K33, the
+   * adapter-consistency contract).
    */
   private static boolean isAbstractObservesBeanBase(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo type,
       String typeName) {
-    return "class".equals(type.kind())
-        && SourceMetadataScanner.hasModifier(
+    if (!"class".equals(type.kind())) {
+      return false;
+    }
+    if (ArcVetoScanning.isArcVetoed(scanner, file, typeName)) {
+      return true;
+    }
+    return SourceMetadataScanner.hasModifier(
             scanner.typeAnnotationBlock(file, type.start()), "abstract")
         && FrameworkEntrypointScanning.cdiBeanDeclared(scanner, file, typeName);
   }
@@ -173,13 +202,15 @@ final class InheritedObserverScanning {
    * PLAN-172-coderabbit-rounds); a PARTIAL override (the subclass
    * overrides one of several @Observes methods) loses the
    * non-overridden methods' registration at type granularity — both
-   * bounded residuals of the type-level channel.
+   * bounded residuals of the type-level channel (R2, extended to
+    * the vetoed-base corners by the #159 P2.15 round).
    */
   private static boolean concreteSubclassBeanExists(
       SourceMetadataScanner scanner,
       String baseTypeName,
       Set<String> baseObservesMethodNames,
-      Set<String> autoAddScopeTypes) {
+      Set<String> consumeEventAutoAddScopeTypes,
+      Set<String> schedulerAutoAddScopeTypes) {
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(file)) {
@@ -193,11 +224,14 @@ final class InheritedObserverScanning {
         if (declaresCollidingMethod(scanner, file, typeName, baseObservesMethodNames)) {
           continue;
         }
-        if (autoAddScopeTypes.contains(typeName)
-            || (FrameworkEntrypointScanning.isArcBeanKindDeclaredType(
-                    scanner, file, typeName)
-                && FrameworkEntrypointScanning.cdiBeanDeclared(
-                    scanner, file, typeName))) {
+        // P2.15 F5: the SCHEDULER auto-add-scope promotions are a
+        // third witness evidence kind (witness-only — never in the
+        // observer evidence channel, R3); the raw-index static branch
+        // promotes no bean (FV5, K93b's instance-only filter).
+        if (consumeEventAutoAddScopeTypes.contains(typeName)
+            || schedulerAutoAddScopeTypes.contains(typeName)
+            || FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
+                scanner, file, typeName)) {
           return true;
         }
       }
