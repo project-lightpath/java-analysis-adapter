@@ -18,15 +18,17 @@ this issue is the "the root is included but does not exist" cell.
   an excluded root. So the fire condition is: inputMode SOURCE_TREE
   (explicit or unset — unset reads as SOURCE_TREE, #154 Z5 precedent) AND a
   root in `includedSourceRoots()` whose `Files.isDirectory(path)` is false.
-- SOURCE_ARCHIVE exclusion rests on the MODE GATE, not on root replacement
-  (plan-review round-1 finding 2, corrected): `withExtractedSourceRoots`
-  replaces only the application roots — `copyContext` PRESERVES the
-  caller's `generatedSourceRoots` into the derived context, and the
-  validator permits declared roots on a caller-built SOURCE_ARCHIVE
-  context. What actually excludes the cell is that the derived context
-  keeps `inputMode == SOURCE_ARCHIVE` while the gate checks
-  `context.inputMode() != SOURCE_TREE`. BINARY_ARCHIVE is rejected at
-  build time for any source root (validator).
+- SOURCE_ARCHIVE exclusion rests on the MODE GATE, with the validator
+  making caller-declared roots unreachable outright
+  (implementation-review round 1, finding 5, corrected): the validator
+  REJECTS any caller-built SOURCE_ARCHIVE context that declares a source
+  or generated root ("inputMode SOURCE_ARCHIVE must not declare source
+  roots"), and the `extractedSourceRoots` builder marker that re-permits
+  them is package-private, adapter-internal
+  ({@code JavaAnalysisAdapter.copyContext} is the only writer). So the
+  only SOURCE_ARCHIVE roots reaching `enrich` are the extractor's freshly
+  created trees; the mode gate is defense in depth. BINARY_ARCHIVE is
+  rejected at build time for any source root (validator).
 - Path-leak precedent (PR #33 round-3, missing_source_root): the detail
   message must name only the `declaredPath`, never the absolute path.
 - `Files.isDirectory` covers BOTH defect shapes: a nonexistent path (typo,

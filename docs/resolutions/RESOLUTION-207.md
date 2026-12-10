@@ -78,6 +78,43 @@ absence on a clean context). Non-service_loader lanes are unaffected.
    same line. Candidate follow-up with an owner policy decision.
 5. A dangling symlink counts as missing (R12 probe): the walker silently
    continues it today, so fail-visible is the fix.
+6. TOCTOU (implementation-review round 1, finding 6): the existence check
+   runs in `enrich` and the walk runs later — a root that vanishes
+   between the two is skipped silently with no diagnostic (the reverse
+   race, a root appearing mid-run, only over-reports, the safe
+   direction). Documented residual; not addressable without restructuring
+   the walk to report its own skips.
+7. `SourceTreeZeroRootsDiagnosticTest.z6MatchingRootAmongDeclaredRoots
+   EmitsNothing` (finding 7): after #207 the Z6 context legitimately
+   emits the MISSING-root diagnostic (its `src/test/java` is declared
+   included TEST but never created); the cell stays green because it
+   asserts absence of the zero-roots CODE specifically. The name is now
+   narrower than the cell — left unedited under the zero-edit rule; any
+   sanctioned rename pass should retitle it.
+
+## Implementation-review round 1 (post-EVIDENCE)
+
+Findings 1-7 from the adversarial full review, all addressed:
+1 (MEDIUM, R7 vacuous — the context set the mode explicitly): R7 rebuilt
+   on the flagged builder and now asserts `explicitInputMode() == null`.
+2 (MEDIUM, no control for a symlink to a REAL directory): R13 pins
+   non-firing — kills a `NOFOLLOW_LINKS` regression (false scan-global
+   fire on every legitimate symlink-rooted run).
+3 (LOW, cross-kind order unpinned): R14 added — and its first pin FAILED,
+   documenting an empirical fact neither the reviewer nor the plan had:
+   `includedSourceRoots()` emits application-then-generated, but
+   `SemanticCallFacts` canonicalizes diagnostics by (code, path, detail),
+   so the CONSUMER-OBSERVABLE order is lexicographic by declaredPath.
+   The cell now pins the canonical order (R8's javadoc corrected to
+   match); emission order is not an observable contract.
+4 (LOW, transpose scope cell): R15 pins that neither #207 nor #154 fires
+   on a TEST-scope scan with a present TEST root and missing PRODUCTION
+   root.
+5 (LOW, wrong SOURCE_ARCHIVE rationale in plan/javadoc): corrected — the
+   validator rejects caller-declared roots outright; mode gate is defense
+   in depth (conclusion unchanged, justification now factual).
+6 (LOW, TOCTOU): decision-of-record 6 above.
+7 (LOW, Z6 name): decision-of-record 7 above.
 
 ## Evidence
 

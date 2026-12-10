@@ -86,11 +86,12 @@ final class AdapterScanDiagnostics {
    * <p>Like the #154 zero-roots diagnostic, this is scan-global (it
    * blocks DEFINITE promotion for the whole scan) and fires for the unset
    * input mode too, which reads as SOURCE_TREE. The SOURCE_ARCHIVE mode
-   * is excluded by the MODE GATE, not by root replacement: the derived
-   * context keeps {@code inputMode == SOURCE_ARCHIVE}
-   * ({@code JavaAnalysisAdapter.copyContext} preserves the caller's
-   * generated roots, so root replacement covers application roots only).
-   * BINARY_ARCHIVE cannot declare source roots (validator). Disjoint from
+   * is doubly excluded: a caller-built SOURCE_ARCHIVE context cannot
+   * declare source roots at all (validator rejection — the
+   * extracted-roots builder marker is adapter-internal), so the only
+   * SOURCE_ARCHIVE roots reaching this code are the extractor's freshly
+   * created trees; the mode gate is defense in depth. BINARY_ARCHIVE
+   * cannot declare source roots. Disjoint from
    * the #154 code by construction: that one requires
    * {@code includedSourceRoots().isEmpty()}, this one requires it
    * non-empty, so at most one of the two fires.

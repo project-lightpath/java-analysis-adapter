@@ -2,6 +2,7 @@ package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -80,7 +81,16 @@ class SourceTreeMissingRootDiagnosticTest {
   }
 
   private AnalysisContext.Builder baseBuilder() {
-    return AnalysisContext.builder()
+    return baseBuilder(/* setInputMode= */ true);
+  }
+
+  /**
+   * REVIEW_207_1: the R7 cell needs the mode genuinely UNSET, and the
+   * builder rejects null, so the shared fixture carries the flag rather
+   * than each cell reconstructing the builder.
+   */
+  private AnalysisContext.Builder baseBuilder(boolean setInputMode) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
         .id("missing-root-207")
         .framework(AnalysisContext.Framework.QUARKUS)
         .frameworkVersion("3.40.1")
@@ -90,7 +100,6 @@ class SourceTreeMissingRootDiagnosticTest {
         .applicationClasses(classes)
         .selectedProfile("test")
         .analysisScope(AnalysisContext.Scope.PRODUCTION)
-        .inputMode(AnalysisContext.InputMode.SOURCE_TREE)
         .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
         .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
             "service-loader-resources", "service_loader_descriptor",
@@ -98,6 +107,10 @@ class SourceTreeMissingRootDiagnosticTest {
             "src/main/resources/META-INF/services"))
         .dependencyClasspathRequired(false)
         .provenance(AnalysisContext.Provenance.forTesting());
+    if (setInputMode) {
+      builder.inputMode(AnalysisContext.InputMode.SOURCE_TREE);
+    }
+    return builder;
   }
 
   private SemanticCallFacts missingRootFacts(Path path, String declaredPath) {
@@ -197,21 +210,29 @@ class SourceTreeMissingRootDiagnosticTest {
         facts.diagnostics().toString());
   }
 
-  /** R7: an unset input mode reads as SOURCE_TREE and fires identically. */
+  /** R7: an UNSET input mode reads as SOURCE_TREE and fires identically. */
   @Test
   void r7UnsetInputModeBehavesAsSourceTree() {
-    AnalysisContext context = baseBuilder()
+    AnalysisContext context = baseBuilder(/* setInputMode= */ false)
         .sourceRoot("src/typo/java", repositoryRoot.resolve("src/typo/java"),
             AnalysisContext.Scope.PRODUCTION, false)
         .build();
     assertEquals(AnalysisContext.InputMode.SOURCE_TREE, context.inputMode());
-    SemanticCallFacts facts =
-        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    // REVIEW_207_1: the mode is genuinely unset - this assertion makes the
+    // cell unable to regress into the explicit-mode path.
+    assertNull(context.explicitInputMode(), context.toString());
+    SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
     assertEquals(1, facts.diagnostics().size(), facts.diagnostics().toString());
     assertEquals(CODE, facts.diagnostics().get(0).code());
   }
 
-  /** R8: two missing application roots yield two diagnostics, declared order. */
+  /**
+   * R8: two missing application roots yield two diagnostics. The
+   * consumer-observable order is the {@code SemanticCallFacts} canonical
+   * (code, path, detail) sort — see R14's empirical note — so this
+   * deliberately-declared a<b pair pins cardinality and per-root
+   * emission, not emission order.
+   */
   @Test
   void r8TwoMissingApplicationRootsYieldTwoDiagnosticsInOrder() {
     AnalysisContext context = baseBuilder()
@@ -311,8 +332,82 @@ class SourceTreeMissingRootDiagnosticTest {
         "a symlink to nowhere is not a directory and must be diagnosed");
   }
 
-  private SemanticCallFacts.Fact serviceLoaderFact(SemanticCallFacts facts) {
-    return facts.providerFacts().stream()
+  /**
+   * R13 (implementation-review round 1, finding 2): a root that is a
+   * SYMLINK TO AN EXISTING DIRECTORY must NOT fire — {@code
+   * Files.isDirectory} follows links, and the walker descends a link
+   * start-point the same way. Kills a {@code NOFOLLOW_LINKS} regression,
+   * which would emit a false scan-global diagnostic (the noisy-fire
+   * direction AGENTS bans) on every legitimate symlink-rooted run.
+   */
+  @Test
+  void r13SymlinkToRealDirectoryDoesNotFire() throws IOException {
+    Path realRoot = Files.createDirectories(repositoryRoot.resolve("src/real/java"));
+    Path link = repositoryRoot.resolve("src/main/java-link");
+    Files.createSymbolicLink(link, realRoot);
+    AnalysisContext context = baseBuilder()
+        .sourceRoot("src/main/java-link", link, AnalysisContext.Scope.PRODUCTION, false)
+        .build();
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    assertFalse(facts.diagnostics().stream()
+            .anyMatch(diagnostic -> diagnostic.code().equals(CODE)),
+        facts.diagnostics().toString());
+  }
+
+  /**
+   * R14 (implementation-review round 1, finding 3): cross-kind pairwise —
+   * one missing APPLICATION root and one missing GENERATED root in the
+   * same context. EMPIRICAL RESULT (the first pin assumed
+   * `includedSourceRoots()`'s application-then-generated emission order
+   * and failed): `SemanticCallFacts` canonicalizes diagnostics by
+   * (code, path, detail), so the CONSUMER-OBSERVABLE order is
+   * lexicographic by declaredPath, and that — not emission order — is
+   * the contract this cell pins. A change to either the emission order
+   * or the canonical sort fails here.
+   */
+  @Test
+  void r14CrossKindMissingOrderIsCanonicallySorted() {
+    AnalysisContext context = baseBuilder()
+        .sourceRoot("src/a/java", repositoryRoot.resolve("src/a/java"),
+            AnalysisContext.Scope.PRODUCTION, false)
+        .generatedSourceRoot("gen/missing", repositoryRoot.resolve("gen/missing"),
+            AnalysisContext.Scope.PRODUCTION, true, false)
+        .build();
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    assertEquals(List.of("gen/missing", "src/a/java"),
+        facts.diagnostics().stream()
+            .filter(diagnostic -> diagnostic.code().equals(CODE))
+            .map(SemanticCallFacts.Diagnostic::path).toList(),
+        facts.diagnostics().toString());
+  }
+
+  /**
+   * R15 (implementation-review round 1, finding 4): the transpose scope
+   * control — TEST analysis scope with a PRESENT included TEST root and a
+   * missing out-of-scope PRODUCTION root. Neither the missing-root code
+   * (scope conjunct) nor the #154 zero-roots code (the included set is
+   * non-empty) may fire.
+   */
+  @Test
+  void r15TransposeScopeControlFiresNeitherDiagnostic() throws IOException {
+    Path testRoot = Files.createDirectories(repositoryRoot.resolve("src/test/java"));
+    AnalysisContext context = baseBuilder()
+        .analysisScope(AnalysisContext.Scope.TEST)
+        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .sourceRoot("src/typo/java", repositoryRoot.resolve("src/typo/java"),
+            AnalysisContext.Scope.PRODUCTION, false)
+        .build();
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    assertTrue(facts.diagnostics().stream()
+            .noneMatch(diagnostic -> diagnostic.code().equals(CODE)
+                || diagnostic.code().equals("source_tree_zero_included_source_roots")),
+        facts.diagnostics().toString());
+  }
+
+  private SemanticCallFacts.Fact serviceLoaderFact(SemanticCallFacts facts) {    return facts.providerFacts().stream()
         .filter(fact -> fact.relationshipType().equals("service_loader"))
         .findFirst().orElseThrow(() -> new AssertionError(facts.providerFacts().toString()));
   }
