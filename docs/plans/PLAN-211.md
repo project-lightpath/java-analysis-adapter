@@ -1308,3 +1308,24 @@ flag=false on exactly that shape).
   committed-fixture construction, the T8-T5 branch identity, the F3
   corpus claim, and the §16/§17 cross-consistency with the committed
   cells).
+
+## 18. Owner round 4: the three standing threads — closure evidence
+
+The three unresolved §15 threads whose fixes landed in GREEN_211_03/04
+are re-verified at the current HEAD `e95b7747` with fresh runs:
+`JavacMainMethodAuthorityTest` 23/23 and `AdvisoryTypeLookupTest`
+48/48 — every pinning cell inside them green (the targeted run also
+confirmed both a1Z pinning cells 2/2). No code change is required by
+any of the three; the plan records the closure evidence for the
+inline replies:
+
+- **a1Z** (commented-out main): the D14-1 shared-seam declaration
+  window (`declaration_window_mismatch`) abstains the fake candidate
+  at the correlation seam for every consumer; cells 11 and 23 pin.
+- **7O5T** (exact indexed top-level name): reDerivedAnswer's
+  exact-name-first on the raw query; cell 16 pins.
+- **7O5t** (mixed spellings): candidateSpellings' binary-normalized
+  query + owner-hierarchy re-derivation; cell 21 pins.
+
+The resolving action is CodeRabbit's analysis pass (rate-limited at
+press time); the receipts are re-posted pointing at this section.
