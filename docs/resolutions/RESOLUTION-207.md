@@ -91,6 +91,30 @@ absence on a clean context). Non-service_loader lanes are unaffected.
    asserts absence of the zero-roots CODE specifically. The name is now
    narrower than the cell — left unedited under the zero-edit rule; any
    sanctioned rename pass should retitle it.
+8. ANY symbolic link at the root path fires (round-2 HIGH, probe
+   re-verified on this host: plain `Files.walk(link)` yields only the
+   link entry, zero children — and `AdvisoryDeclaredRootWalk` documents
+   the same no-follow semantics): the walk provably contributes zero
+   files from a link root, so check and walk now agree —
+   `Files.isSymbolicLink` fires FIRST (a link to an existing directory
+   would otherwise pass `Files.isDirectory` and report false-clean),
+   with a symlink-specific detail. Round 1's non-firing control pinned
+   the defect; R13 is flipped to a fire-cell. ADJACENT RESIDUAL: files
+   reachable only through NESTED symlinks inside a surviving root are
+   still silently dropped by the plain walk (a per-file, not per-root,
+   omission a root-level diagnostic cannot express) — candidate
+   follow-up issue; giving the walk FOLLOW_LINKS was rejected here (it
+   changes the walker's blast radius well beyond #207, including cycle
+   guards).
+9. Duplicate `declaredPath`s are buildable (no validator), and
+   `SemanticCallFacts` canonicalizes diagnostics with
+   sort-then-`distinct()` on (code, path, detail): two missing INCLUDED
+   roots declared with the SAME declaredPath+scope+required collapse to
+   ONE diagnostic. Decision of record: the channel reports unique
+   missing DECLARATIONS — the detail deliberately carries no disk-path
+   identity (the echo decision and the #33 leak precedent), so the
+   collapse is the honest rendering; a duplicate-root build-rejection
+   would be the owner's alternative if it ever matters.
 
 ## Implementation-review round 1 (post-EVIDENCE)
 

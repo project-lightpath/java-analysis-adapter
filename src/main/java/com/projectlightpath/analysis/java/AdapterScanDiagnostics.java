@@ -75,13 +75,15 @@ final class AdapterScanDiagnostics {
 
   /**
    * Issue #207: a declared source root that is INCLUDED and matches the
-   * analysisScope but is not a directory on disk (a typo'd path, a
-   * not-yet-generated tree, a regular file at the root path, a dangling
-   * symlink) is silently skipped by the source walk
-   * ({@code SourceMetadataScannerState.files} continues non-directories)
-   * — an incomplete scan that must be visible, never clean. One
-   * diagnostic PER missing root: a partially missing root set degrades
-   * the scan even when surviving roots still contribute files.
+   * analysisScope but contributes nothing to the source walk (a typo'd
+   * path, a not-yet-generated tree, a regular file at the root path, or
+   * ANY symbolic link at the root path — the walk's plain
+   * {@code Files.walk} does not follow a link start, probe-verified, so
+   * a link root yields zero files while {@code Files.isDirectory} alone
+   * would say true) is an incomplete scan that must be visible, never
+   * clean. One diagnostic PER non-contributing root: a partially
+   * missing root set degrades the scan even when surviving roots still
+   * contribute files.
    *
    * <p>Like the #154 zero-roots diagnostic, this is scan-global (it
    * blocks DEFINITE promotion for the whole scan) and fires for the unset
@@ -111,15 +113,29 @@ final class AdapterScanDiagnostics {
     }
     List<SemanticCallFacts.Diagnostic> result = new ArrayList<>();
     for (AnalysisContext.SourceRoot root : context.includedSourceRoots()) {
-      if (java.nio.file.Files.isDirectory(root.path())) {
+      if (java.nio.file.Files.isSymbolicLink(root.path())) {
+        // Round-2 review HIGH, probe-verified: the walk (plain Files.walk,
+        // no FOLLOW_LINKS) does not follow a symlinked START, so any link
+        // at the root path contributes zero files - a silent skip the
+        // check must mirror, never report clean (Files.isDirectory alone
+        // follows the link and would).
+        result.add(new SemanticCallFacts.Diagnostic(
+            "source_tree_missing_declared_root",
+            root.declaredPath(),
+            "declared source root " + root.declaredPath() + " [" + root.scope()
+                + ", included] is a symbolic link the source walk does not"
+                + " follow (required=" + root.required()
+                + "); its sources are excluded from the scan"));
         continue;
       }
-      result.add(new SemanticCallFacts.Diagnostic(
-          "source_tree_missing_declared_root",
-          root.declaredPath(),
-          "declared source root " + root.declaredPath() + " [" + root.scope()
-              + ", included] is not a directory on disk (required="
-              + root.required() + "); its sources are excluded from the scan"));
+      if (!java.nio.file.Files.isDirectory(root.path())) {
+        result.add(new SemanticCallFacts.Diagnostic(
+            "source_tree_missing_declared_root",
+            root.declaredPath(),
+            "declared source root " + root.declaredPath() + " [" + root.scope()
+                + ", included] is not a directory on disk (required="
+                + root.required() + "); its sources are excluded from the scan"));
+      }
     }
     return result;
   }

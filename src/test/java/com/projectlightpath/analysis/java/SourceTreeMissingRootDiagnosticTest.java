@@ -333,16 +333,18 @@ class SourceTreeMissingRootDiagnosticTest {
   }
 
   /**
-   * R13 (implementation-review round 1, finding 2): a root that is a
-   * SYMLINK TO AN EXISTING DIRECTORY must NOT fire — {@code
-   * Files.isDirectory} follows links, and the walker descends a link
-   * start-point the same way. Kills a {@code NOFOLLOW_LINKS} regression,
-   * which would emit a false scan-global diagnostic (the noisy-fire
-   * direction AGENTS bans) on every legitimate symlink-rooted run.
+   * R13 (round-2 HIGH, probe-verified on this host: plain {@code
+   * Files.walk(link)} yields ONLY the link entry — zero children — while
+   * {@code Files.isDirectory(link)} follows the link and returns true):
+   * a root that is a SYMLINK TO AN EXISTING DIRECTORY is a silent skip
+   * the walk provably makes — the check must fire so check and walk
+   * agree. (Round 1 inverted this: a symlink-rooted run contributes
+   * zero files today, so non-firing is the false-clean cell, not the
+   * legitimate-run protection.) The detail distinguishes the shape.
    */
   @Test
-  void r13SymlinkToRealDirectoryDoesNotFire() throws IOException {
-    Path realRoot = Files.createDirectories(repositoryRoot.resolve("src/real/java"));
+  void r13SymlinkToRealDirectoryIsASilentSkipAndFires() throws IOException {
+    Path realRoot = Files.createDirectories(repositoryRoot.resolve("src/real-link-target"));
     Path link = repositoryRoot.resolve("src/main/java-link");
     Files.createSymbolicLink(link, realRoot);
     AnalysisContext context = baseBuilder()
@@ -350,9 +352,11 @@ class SourceTreeMissingRootDiagnosticTest {
         .build();
     SemanticCallFacts facts =
         new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
-    assertFalse(facts.diagnostics().stream()
-            .anyMatch(diagnostic -> diagnostic.code().equals(CODE)),
-        facts.diagnostics().toString());
+    SemanticCallFacts.Diagnostic diagnostic = facts.diagnostics().stream()
+        .filter(item -> item.code().equals(CODE)).findFirst()
+        .orElseThrow(() -> new AssertionError(facts.diagnostics().toString()));
+    assertEquals("src/main/java-link", diagnostic.path());
+    assertTrue(diagnostic.detail().contains("symbolic link"), diagnostic.detail());
   }
 
   /**
@@ -392,10 +396,14 @@ class SourceTreeMissingRootDiagnosticTest {
    */
   @Test
   void r15TransposeScopeControlFiresNeitherDiagnostic() throws IOException {
-    Path testRoot = Files.createDirectories(repositoryRoot.resolve("src/test/java"));
+    // Round-2 review MEDIUM: this cell must not CREATE src/test/java — R5
+    // declares that same path as MISSING and the class runs method-parallel
+    // on one shared @TempDir; a shared name makes both cells racy and can
+    // vacuous-ify R5's scope-conjunct mutation kill.
+    Path testRoot = Files.createDirectories(repositoryRoot.resolve("src/it/java-r15"));
     AnalysisContext context = baseBuilder()
         .analysisScope(AnalysisContext.Scope.TEST)
-        .sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, true)
+        .sourceRoot("src/it/java-r15", testRoot, AnalysisContext.Scope.TEST, true)
         .sourceRoot("src/typo/java", repositoryRoot.resolve("src/typo/java"),
             AnalysisContext.Scope.PRODUCTION, false)
         .build();

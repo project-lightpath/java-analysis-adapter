@@ -40,13 +40,26 @@ this issue is the "the root is included but does not exist" cell.
 
 ## Decision (policy)
 
-Fire ONE diagnostic PER missing included matching-scope root,
-unconditionally — even when sibling included roots still contribute files.
-Rationale: AGENTS bans any silent skip of a declared input; a partially
-missing root set is an incomplete scan even when the scan is non-empty.
-`required` does NOT gate the diagnostic (a declared optional root silently
-skipped is equally invisible to a default-facts consumer); the flag rides
-in the detail.
+Fire ONE diagnostic PER included matching-scope root that contributes
+nothing to the walk, unconditionally — even when sibling included roots
+still contribute files. Rationale: AGENTS bans any silent skip of a
+declared input; a partially missing root set is an incomplete scan even
+when the scan is non-empty. `required` does NOT gate the diagnostic (a
+declared optional root silently skipped is equally invisible to a
+default-facts consumer); the flag rides in the detail.
+
+Contribution predicate (round-2 review HIGH, probe-verified): a root
+fires when `Files.isSymbolicLink(path)` (checked FIRST — the walk's
+plain `Files.walk` never follows a link START, so a link to a real
+directory provably contributes zero files while `Files.isDirectory`
+alone would pass it false-clean; probe on this host: plain walk of a
+symlink-to-directory yields only the link entry, zero children) OR when
+`!Files.isDirectory(path)` (nonexistent, or a present non-directory
+file). Residual in the same family: files reachable only through NESTED
+symlinks inside a surviving root are still silently dropped — a per-file
+omission a root-level diagnostic cannot express (candidate follow-up;
+`FOLLOW_LINKS` was rejected as a walker blast-radius change beyond
+#207).
 
 Diagnostic shape (mirrors #154's emission exactly):
 
