@@ -1118,6 +1118,20 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
     }
     return List.copyOf(facts);
   }
+
+  /**
+   * RED stub for issue #237 item C (PLAN-237 §4.3): deliberately
+   * IGNORES the shared scanner and delegates to the construct-fresh
+   * {@link #enrich(AnalysisContext, AnalysisGraph)} — behavior-neutral.
+   * GREEN makes this package-private seam the shared-walk path the
+   * adapter dispatches to (the public-interface method keeps its own
+   * fresh construction for non-BoundedFrameworkModel implementors);
+   * the framework guard above applies identically.
+   */
+  List<SemanticCallFacts.Fact> enrich(
+      AnalysisContext context, AnalysisGraph graph, SourceMetadataScanner sharedScanner) {
+    return enrich(context, graph);
+  }
   private List<SemanticCallFacts.Fact> injectionFacts(
       AnalysisContext context, SourceMetadataScanner scanner) {
     return InjectionScanning.injectionFacts(this, context, scanner);

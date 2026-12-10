@@ -57,6 +57,25 @@ final class ProviderFactNormalizer {
     return List.copyOf(facts);
   }
 
+  /**
+   * RED stub for issue #237 item C (PLAN-237 §4.3): deliberately
+   * IGNORES the shared scanner and delegates to the existing
+   * construct-fresh overload — behavior-neutral. GREEN makes this
+   * overload the shared-walk seam: a non-null scanner is used as-is
+   * (one walk per enrich run, the mid-run two-walk divergence closed);
+   * a null scanner (the item-B gate excluded construction, e.g. a
+   * BINARY_ARCHIVE two-arg run with service_loader edges) falls back
+   * to exactly today's conditional construct.
+   */
+  static List<SemanticCallFacts.Fact> normalize(
+      AnalysisContext context,
+      AnalysisGraph graph,
+      Supplier<SootUpInputLocationFactory.DependencyResolution> dependencies,
+      List<SemanticCallFacts.Diagnostic> diagnostics,
+      SourceMetadataScanner sharedScanner) {
+    return normalize(context, graph, dependencies, diagnostics);
+  }
+
   /** Collects graph edges and the application collision counts used for stable IDs. */
   private static CallReferences collectCallReferences(AnalysisGraph graph) {
     List<EdgeRef> edgeRefs = new ArrayList<>();

@@ -26,8 +26,7 @@ final class AdapterScanDiagnostics {
    */
   static List<SemanticCallFacts.Diagnostic> scanDiagnostics(AnalysisContext context) {
     List<SemanticCallFacts.Diagnostic> diagnostics =
-        new ArrayList<>(sourceTreeZeroRootsDiagnostics(context));
-    List<SemanticCallFacts.Diagnostic> missingRoots =
+        new ArrayList<>(sourceTreeZeroRootsDiagnostics(context));    List<SemanticCallFacts.Diagnostic> missingRoots =
         sourceTreeMissingRootDiagnostics(context);
     diagnostics.addAll(missingRoots);
     // Issue #237 item B: construct the shared scanner only on the shapes
@@ -45,6 +44,21 @@ final class AdapterScanDiagnostics {
     diagnostics.addAll(sourceTreeWalkDiagnostics(context, missingRoots.isEmpty(), scanner));
     diagnostics.addAll(springDataDiagnostics(context, scanner));
     return List.copyOf(diagnostics);
+  }
+
+  /**
+   * RED stub for issue #237 item C (PLAN-237 §4.3): deliberately
+   * IGNORES the shared scanner and delegates to the pre-check-based
+   * {@link #scanDiagnostics(AnalysisContext)} — behavior-neutral so
+   * the TC cells compile and fail for the right reason. GREEN
+   * replaces this with the walk-state derivation: the #207 codes and
+   * the #233 all-present conjunct read the shared walk's per-record
+   * root outcomes (mode conjuncts retained), and the pre-check's
+   * separate disk probes are deleted.
+   */
+  static List<SemanticCallFacts.Diagnostic> scanDiagnostics(
+      AnalysisContext context, SourceMetadataScanner sharedScanner) {
+    return scanDiagnostics(context);
   }
 
   /**
