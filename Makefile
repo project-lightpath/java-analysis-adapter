@@ -27,18 +27,23 @@ adapter-test:
 e2e-test:
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && "$${MAVEN_BIN}" -B -ntp -Dtest=E2eScenarioSuiteTest test -f pom.xml
 
-# Issue #164: JDK 25 BEHAVIOR lane (never a measurement lane — make java-lint
-# stays pinned to Temurin 17.0.21.1). Compiles AND RUNS real Java 25 fixtures
-# (instance main, compact source files) and runs the javac CHA over the same
-# sources under the digest-pinned Temurin 25, asserting the
-# framework_entrypoint roots emit. The reports directory is cleaned first so
-# no stale run can influence anything. The visibility guard is Surefire-native
-# (#190 native-gates): failIfNoTests is pinned in the pom's java25-test
-# execution and failIfNoSpecifiedTests (native default) fails a -Dtest=
-# filter matching nothing — a zero-test run fails the lane. The NUMBER of
-# tests is not a quality measure (owner direction 2026-12-08); coverage is
-# the adequacy gate, and this lane is deliberately outside the coverage
-# denominator.
+# Issue #164/#230: JDK 25 BEHAVIOR lane (this recipe itself never
+# measures coverage — ${jacoco.agent} stays pom-empty here, so make
+# java25-e2e is behavior-only; the coverage measurement of these same
+# cells runs only inside make adapter-coverage as its separate
+# surefire:test@java25-test leg, #230). make java-lint stays pinned to
+# Temurin 17.0.21.1. Compiles AND RUNS real Java 25 fixtures
+# (instance main, compact source files) and runs the javac CHA over
+# the same sources under the digest-pinned Temurin 25, asserting the
+# framework_entrypoint roots emit. The reports directory is cleaned
+# first so no stale run can influence anything. The visibility guard
+# is Surefire-native (#190 native-gates): failIfNoTests is pinned in
+# the pom's java25-test execution and failIfNoSpecifiedTests (native
+# default) fails a -Dtest= filter matching nothing — a zero-test run
+# fails the lane. The NUMBER of tests is not a quality measure (owner
+# direction 2026-12-08); coverage is the adequacy gate, and the java25
+# cells have been part of the adapter-coverage denominator since #230
+# (mixed-JVM bundle, owner ruling 2026-12-10).
 java25-e2e:
 	rm -rf target/surefire-reports-java25
 	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk25.sh --verify-home "$${JDK25_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk25.sh)}")" && \
@@ -198,6 +203,15 @@ adapter-coverage:
 	if [ "$$TEST_STATUS" -ne 0 ]; then \
 	  echo "adapter-coverage: test run failed (exit $$TEST_STATUS); generating the coverage report anyway for diagnosis" >&2; \
 	fi; \
+	JAVA25_LEG_STATUS=0; \
+	( JDK25_HOME="$$(bash spike/scripts/bootstrap-jdk25.sh --verify-home "$${JDK25_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk25.sh)}")" && \
+	  export JAVA_HOME="$$JDK25_HOME" PATH="$$JDK25_HOME/bin:$$PATH" && \
+	  "$${MAVEN_BIN}" -B -ntp surefire:test@java25-test -f pom.xml -Djava25.skip=false \
+	  -Djacoco.agent="-javaagent:target/jacoco/org.jacoco.agent-$(JACOCO_VERSION)-runtime.jar=destfile=target/jacoco.exec" ); \
+	JAVA25_LEG_STATUS=$$?; \
+	if [ "$$JAVA25_LEG_STATUS" -ne 0 ]; then \
+	  echo "adapter-coverage: java25 measurement leg failed (exit $$JAVA25_LEG_STATUS); continuing to the floor check for diagnosis" >&2; \
+	fi; \
 	if [ ! -s target/jacoco.exec ]; then \
 	  echo "adapter-coverage: no execution data (target/jacoco.exec missing or empty) — tests were skipped or the agent never wrote data; the floor cannot be enforced" >&2; \
 	  exit 1; \
@@ -205,8 +219,8 @@ adapter-coverage:
 	"$${MAVEN_BIN}" -B -ntp org.jacoco:jacoco-maven-plugin:$(JACOCO_VERSION):report -f pom.xml && \
 	"$${MAVEN_BIN}" -B -ntp org.jacoco:jacoco-maven-plugin:$(JACOCO_VERSION):check@coverage-floor -f pom.xml; \
 	GATE_STATUS=$$?; \
-	if [ "$$TEST_STATUS" -ne 0 ] || [ "$$GATE_STATUS" -ne 0 ]; then \
-	  echo "adapter-coverage: FAIL (test exit $$TEST_STATUS, report/floor exit $$GATE_STATUS)" >&2; \
+	if [ "$$TEST_STATUS" -ne 0 ] || [ "$$JAVA25_LEG_STATUS" -ne 0 ] || [ "$$GATE_STATUS" -ne 0 ]; then \
+	  echo "adapter-coverage: FAIL (test exit $$TEST_STATUS, java25 leg exit $$JAVA25_LEG_STATUS, report/floor exit $$GATE_STATUS)" >&2; \
 	  exit 1; \
 	fi
 

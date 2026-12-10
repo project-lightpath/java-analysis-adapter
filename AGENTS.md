@@ -126,17 +126,27 @@ green in isolation do not prove their composition.
   `mvn` invocation); the Temurin vendor/build is verified by the bootstrap
   script on the `make java-lint` path, which is the authoritative gate.
 
-- `make adapter-coverage` (#75) is the coverage lane: it runs the same suite
-  as adapter-test under the pinned JDK with the JaCoCo agent attached (the
-  agent reaches the default, large-archive AND sootup surefire executions
-  — #206 ruling 4, 2026-12-09: once every scene-building cell is tagged
-  into the sootup lane, that lane is the only measurer of the SootUp
-  scene pipeline, so measured == tested; the java25 execution stays
-  uninstrumented per #164) and enforces the business-logic line floor
-  natively via JaCoCo's `check` goal (`check@coverage-floor` execution in
-  pom.xml, #190 native-gates): BUNDLE LINE COVEREDRATIO >= 0.85, excluding
-  `ManualAnalysisMain` (manual-analysis CLI entry point; #75 rationale;
-  floor 85.0 derived from the measured 86.07% baseline). The CI
+- `make adapter-coverage` (#75, #230) is the coverage lane: it runs the
+  same suite as adapter-test under the pinned JDKs with the JaCoCo
+  agent attached (the agent reaches the default, large-archive, sootup
+  AND java25 surefire executions — the sootup lane per #206 ruling 4,
+  2026-12-09: once every scene-building cell is tagged into the sootup
+  lane, that lane is the only measurer of the SootUp scene pipeline,
+  so measured == tested; the java25 execution per #230, owner rulings
+  2026-12-10 (mixed-JVM bundle): one reactor cannot run under two
+  JVMs, so the lane runs a separate surefire:test@java25-test leg
+  under the digest-pinned Temurin 25 that APPENDS its exec data to the
+  same target/jacoco.exec as the 17-pinned legs — a pure
+  covered-lines union, measured to add zero new lines (92.93%
+  identical either way), so the floor stays a 17-anchored gate the
+  java25 cells can strengthen but never weaken) and enforces the
+  business-logic line floor natively via JaCoCo's `check` goal
+  (`check@coverage-floor` execution in pom.xml, #190 native-gates):
+  BUNDLE LINE COVEREDRATIO >= 0.85, excluding `ManualAnalysisMain`
+  (manual-analysis CLI entry point; #75 rationale). Floor policy
+  (#230, owner ruling 2026-12-10): floor 85.0 held; the measured
+  mixed-JVM baseline is 92.93% — the floor is a minimum, never
+  re-derived downward. The CI
   `adapter-coverage` job is a merge-blocking required check. The former
   Python gate scripts were REMOVED at the owner's direction (#190,
   2026-12-08): hand-rolled enforcement was replaced by the tools' native
