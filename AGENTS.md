@@ -16,6 +16,15 @@ living document: when a review cycle reveals a new failure class, add it here.
   one diagnostic downgrades certainty for the WHOLE scan, not one archive or
   entry. State this blast radius in the commit message when adding a
   diagnostic.
+- Stale suite inputs must be visible too (the suite-level mirror of
+  incomplete-scan visibility, found in the #217 GREEN transient):
+  `E2eScenarioSuiteTest` enumerates fixtures from the CLASSPATH
+  (`target/test-classes/e2e`), and Maven's incremental resource copy never
+  deletes removed scenario directories — a renamed or removed scenario
+  silently keeps executing from a stale target copy. After renaming or
+  removing a scenario under `src/test/resources/e2e/`, delete the stale
+  `target/test-classes/e2e/**` copy (`rm -rf target/test-classes/e2e`) before
+  trusting a lane result; a discovery-side guard is a follow-up candidate.
 
 ## Review scope: derive equivalence classes from the spec
 Do not enumerate test cases from examples. When a change touches name

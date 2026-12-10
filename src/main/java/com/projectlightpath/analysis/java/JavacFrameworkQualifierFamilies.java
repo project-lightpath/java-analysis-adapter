@@ -41,6 +41,17 @@ final class JavacFrameworkQualifierFamilies {
       String block,
       List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
       boolean guarded) {
+    // Issue #217: a sentinel-bearing mirror (javac's <error> string for
+    // an unresolved constant — QUOTED, so render usability cannot catch
+    // it) must never render as a qualifier family. The block declines
+    // as a whole (fail closed, one correlation verdict per block), the
+    // same conservative boundary the values seam pinned in PR #216; the
+    // textual re-guess would publish the source spelling javac has
+    // proven unresolved — the retired slice-1 decline-to-textual class.
+    if (mirrors.stream().anyMatch(
+        mirror -> !JavacFrameworkAnnotationValues.mirrorReadable(mirror))) {
+      return Optional.empty();
+    }
     String source = SourceMetadataScanner.stripComments(block == null ? "" : block);
     String masked = SourceMetadataScanner.maskStringLiterals(source);
     List<String> result = new ArrayList<>();
