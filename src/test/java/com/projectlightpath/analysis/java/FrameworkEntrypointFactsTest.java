@@ -8532,10 +8532,15 @@ final class FrameworkEntrypointFactsTest {
 
   /**
    * K61 (#159 item 3, RED): enum + `@ApplicationScoped` + enum-own
-   * abstract `name()` + TWO constant bodies (no trailing `;`) each
-   * `@Override name()` — six crash manifestations' no-sentinel
-   * boundary; both today-colliding overrides abstain, exactly one
-   * proxy fact remains.
+   * abstract `name()` + TWO constant bodies each `@Override name()` —
+   * the SEPARATOR-path collision (the required `;` before the abstract
+   * member terminates the constant list after both bodies). Both
+   * today-colliding overrides abstain, exactly one proxy fact remains.
+   * The TRUE no-sentinel shape — nothing after the last constant body —
+   * is pinned separately by K84 (CodeRabbit round on #226: K61's
+   * original "no trailing `;`" wording was wrong; the fixture's `;` is
+   * load-bearing for the member declaration, so the sentinel path is
+   * what this cell exercises).
    */
   @Test
   void k61EnumTwoConstantBodiesNoSemicolonNoCrash() throws IOException {
@@ -9221,6 +9226,227 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(0, factIdCount(facts, "spring-boot-route-"),
         "the fabricated top-level-owner route closes; facts: "
             + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // K78–K84 (CodeRabbit round on PR #226): the veto spelling-shadow
+  // guard, the concrete-vetoed-base inherited-observer restoration,
+  // and the true no-sentinel pin. Plan: PLAN-159 P2.13.
+  // ------------------------------------------------------------------
+
+  /**
+   * K78 (CodeRabbit CR-2, RED): a member `@interface Vetoed` declared
+   * in the ENCLOSING type shadows the canonical single-type import at
+   * the nested class's annotation position (JLS 6.4.1; javac-probed:
+   * the simple spelling resolves to the member and javac rejects a
+   * non-annotation member with "incompatible types: Vetoed cannot be
+   * converted to Annotation"). The lookalike is NOT the jakarta veto
+   * — ArC's DotNames check never sees it — so the consumer registers
+   * and the fact must EMIT. Today the canonical-import arm treats the
+   * shadowed spelling as the real veto and wrongly declines.
+   */
+  @Test
+  void k78VetoedMemberShadowOfImportEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k78/src/main/java");
+    write(root, "demo/Y.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class Y {
+          public @interface Vetoed { }
+          @Vetoed
+          public static class Consumer {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.Y$Consumer#onEvent").size(),
+        "the member type shadows the canonical import — the lookalike "
+            + "annotation is no veto; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K79 (CodeRabbit CR-2, RED): the SELF-member shape — a member
+   * `@interface Vetoed` declared inside the consuming class shadows at
+   * the class's OWN annotation position (javac-probed: the same
+   * resolution error fires for the self-member shape), so the consumer
+   * registers and the fact must EMIT.
+   */
+  @Test
+  void k79VetoedSelfMemberShadowEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k79/src/main/java");
+    write(root, "demo/Y.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class Y {
+          @Vetoed
+          public static class Consumer {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+            public @interface Vetoed { }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.Y$Consumer#onEvent").size(),
+        "the self-member shadows at the class's own declaration "
+            + "annotation; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K80 (CodeRabbit CR-2, RED): the INHERITED-member shape — the
+   * consuming class's ENCLOSING type extends a selected superclass
+   * declaring a visible member `@interface Vetoed`; the inherited
+   * member is in scope at the declaration (JLS 6.4.1, the same
+   * single-level arm the extends-resolution guard uses), shadows the
+   * import, and the consumer must EMIT.
+   */
+  @Test
+  void k80VetoedInheritedMemberShadowEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k80/src/main/java");
+    write(root, "demo/Super.java", """
+        package demo;
+        public class Super {
+          public @interface Vetoed { }
+        }
+        """);
+    write(root, "demo/Y.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class Y extends Super {
+          @Vetoed
+          public static class Consumer {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.Y$Consumer#onEvent").size(),
+        "the single-level inherited member shadows the canonical "
+            + "import; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K81 (CodeRabbit CR-2, PIN): the QUALIFIED spelling is
+   * shadow-proof — with a member `@interface Vetoed` in scope AND the
+   * annotation written `@jakarta.enterprise.inject.Vetoed`, the veto
+   * applies and the consumer declines (both spellings are legal Java;
+   * the qualified spelling names the real annotation).
+   */
+  @Test
+  void k81QualifiedVetoBeatsMemberShadowDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k81/src/main/java");
+    write(root, "demo/Y.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class Y {
+          public @interface Vetoed { }
+          @jakarta.enterprise.inject.Vetoed
+          public static class Consumer {
+            @ConsumeEvent("orders")
+            public void onEvent(String message) { }
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypointFactCount(facts),
+        "the qualified canonical spelling applies regardless of the "
+            + "member shadow; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K82 (CodeRabbit CR-3, RED): a CONCRETE vetoed `@ApplicationScoped`
+   * base with an `@Observes` method plus a concrete `@ApplicationScoped`
+   * subclass bean. ArC registers the inherited observer through the
+   * subclass bean — the findBeans superclass walk reads the Jandex
+   * index for CONCRETE bases too, and the base's veto only removes the
+   * base from candidacy, not the walk — so the observer CAN be a real
+   * root. The Part-2 veto closed the direct arm for this shape
+   * (K45-direction); the base promotion restores it through the #172
+   * evidence channel exactly as the abstract-base shape is restored
+   * (K55), keeping the standalone vetoed class declined.
+   */
+  @Test
+  void k82ConcreteVetoedBaseInheritedObserverEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k82/src/main/java");
+    write(root, "demo/Cvb.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Vetoed;
+        import jakarta.enterprise.event.Observes;
+        @Vetoed
+        @ApplicationScoped
+        public class Cvb {
+          void onBaseEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/CvbChild.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class CvbChild extends Cvb {
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Cvb#onBaseEvent").size(),
+        "a concrete vetoed base registers its observer through the "
+            + "subclass bean (ArC index walk); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K84 (CodeRabbit CR-4, PIN): the TRUE no-sentinel shape — two
+   * constant bodies and NOTHING after the last one (no `;`, no
+   * enum-owned members; the constant list runs to the enum's closing
+   * brace). The constant-list scan must terminate at the body end,
+   * record both ranges, and the constant-body methods abstain: the
+   * analysis completes with zero constant-body proxy facts. Today's
+   * behavior is already correct (probe-verified post-GREEN); the pin
+   * guards the terminal loop boundary. K61 keeps the separator-path
+   * collision coverage.
+   */
+  @Test
+  void k84TrueNoSentinelThroughClosingBraceNoCrash() throws IOException {
+    Path root = quarkusRoot("quarkus-k84/src/main/java");
+    write(root, "demo/EnumNoSemi.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public enum EnumNoSemi {
+          FOO {
+            public void hook() { }
+          },
+          BAR {
+            public void hook() { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(0, factIdCount(facts, "quarkus-proxy-"),
+        "the terminal-loop boundary records both constant bodies and "
+            + "abstains every constant-body method; facts: "
+            + facts.frameworkFacts());
+    assertEquals(0, entrypointFactCount(facts),
+        "no entrypoint facts exist in this fixture");
   }
 
   /**
