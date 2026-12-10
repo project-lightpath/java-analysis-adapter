@@ -8575,14 +8575,17 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K58 (#159 item 3, RED — the FV7 crash cell): enum +
-   * `@ApplicationScoped` + enum-own abstract `name()` + a
-   * constant-body `@Override name()`. Today the constant-body override
-   * and the enum's own declaration BOTH attribute to the enum in the
-   * position-blind proxy family and produce duplicate fact IDs
-   * (IllegalArgumentException). After the seam the analysis
-   * completes, the override abstains ("unknown" owner), and the
-   * enum's own method keeps its single proxy fact.
+   * K58 (#159 item 3; #238 item 3 sanctioned edit — the single
+   * remaining fact the FV7 crash fix kept was the item-3
+   * fabrication): enum + `@ApplicationScoped` + enum-own abstract
+   * `name()` + a constant-body `@Override name()`. The
+   * position-blind crash family was closed by #159's anonymous-range
+   * gate; the remaining `quarkus-proxy` fact for the enum's own
+   * declaration is now ALSO gone — an enum is never an Arc bean
+   * candidate (the findBeans candidate loop), so #238's unified gate
+   * at proxyTargets declines the whole file. The analysis still
+   * completes with no duplicate-ID crash (the seam's half of the
+   * cell).
    */
   @Test
   void k58EnumConstantBodyOverrideNoCrash() throws IOException {
@@ -8600,10 +8603,10 @@ final class FrameworkEntrypointFactsTest {
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
-    assertEquals(1, factIdCount(facts, "quarkus-proxy-"),
-        "exactly one proxy fact remains — the enum's own abstract "
-            + "declaration; the constant-body override abstains; "
-            + "facts: " + facts.frameworkFacts());
+    assertEquals(0, factIdCount(facts, "quarkus-proxy-"),
+        "an enum is never an Arc bean candidate (#238 item 3 kind "
+            + "gate) — no proxy fact for ANY member, enum-own or "
+            + "constant-body; facts: " + facts.frameworkFacts());
     assertEquals(0, entrypointFactCount(facts),
         "no entrypoint facts exist in this fixture at all");
   }
@@ -8637,15 +8640,16 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K60 (#159 item 3, RED): the FV7 crash compound — enum +
-   * `@ApplicationScoped` + enum-own abstract `name()` + constant-body
-   * `@Override name()` + enum-own instance `@Scheduled enumTick()` +
-   * constant-body instance `@Scheduled constTick()`. Callee-scoped
-   * proxy assertions (the Quarkus proxy arm selects EVERY
-   * non-constructor method of the cdiBean file, so bare counts are
-   * per-callee): ONE fact for the enum-own scheduled method, ONE for
-   * the abstract supermethod, ZERO for any constant-body callee. The
-   * scheduled side stays declined everywhere (v1 kind gate, K2).
+   * K60 (#159 item 3; #238 item 3 sanctioned edit): the FV7 crash
+   * compound — enum + `@ApplicationScoped` + enum-own abstract
+   * `name()` + constant-body `@Override name()` + enum-own instance
+   * `@Scheduled enumTick()` + constant-body instance `@Scheduled
+   * constTick()`. #159's anonymous-range seam closed the duplicate-ID
+   * crash and #238's item-3 kind gate removes the two remaining
+   * enum-attributed proxy facts (enumTick and the abstract
+   * supermethod) — an enum is never an Arc bean candidate, so NO
+   * proxy fact survives. The scheduled side declines everywhere (v1
+   * kind gate, K2).
    */
   @Test
   void k60EnumConstantBodyCompoundNoCrash() throws IOException {
@@ -8668,17 +8672,17 @@ final class FrameworkEntrypointFactsTest {
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
-    assertEquals(1, facts.frameworkFacts().stream()
+    assertEquals(0, facts.frameworkFacts().stream()
             .filter(item -> item.id().startsWith("quarkus-proxy-")
                 && item.callee().equals("demo.EnumCompound#enumTick"))
             .count(),
-        "the enum-own scheduled method keeps its single proxy fact");
-    assertEquals(1, facts.frameworkFacts().stream()
+        "no proxy fact for the enum-own scheduled method (an enum is "
+            + "never an Arc bean candidate, #238 item 3)");
+    assertEquals(0, facts.frameworkFacts().stream()
             .filter(item -> item.id().startsWith("quarkus-proxy-")
                 && item.callee().equals("demo.EnumCompound#name"))
             .count(),
-        "the enum-own abstract supermethod keeps its single proxy "
-            + "fact");
+        "no proxy fact for the enum-own abstract supermethod");
     assertEquals(0, entrypointFactCount(facts),
         "no entrypoint facts: the kind gate declines the enum-own "
             + "instance @Scheduled and the seam abstains the "
@@ -8686,16 +8690,18 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K61 (#159 item 3, RED): enum + `@ApplicationScoped` + enum-own
-   * abstract `name()` + TWO constant bodies each `@Override name()` —
-   * the SEPARATOR-path collision (the required `;` before the abstract
-   * member terminates the constant list after both bodies). Both
-   * today-colliding overrides abstain, exactly one proxy fact remains.
-   * The TRUE no-sentinel shape — nothing after the last constant body —
-   * is pinned separately by K84 (CodeRabbit round on #226: K61's
-   * original "no trailing `;`" wording was wrong; the fixture's `;` is
-   * load-bearing for the member declaration, so the sentinel path is
-   * what this cell exercises).
+   * K61 (#159 item 3; #238 item 3 sanctioned edit): enum +
+   * `@ApplicationScoped` + enum-own abstract `name()` + TWO constant
+   * bodies each `@Override name()` — the SEPARATOR-path collision
+   * (the required `;` before the abstract member terminates the
+   * constant list after both bodies). #159's seam closed the
+   * duplicate-ID crash; #238 item 3 removes the remaining enum-own
+   * proxy fact (never a bean candidate), so NO proxy fact survives.
+   * The TRUE no-sentinel shape — nothing after the last constant
+   * body — is pinned separately by K84 (CodeRabbit round on #226:
+   * K61's original "no trailing `;`" wording was wrong; the fixture's
+   * `;` is load-bearing for the member declaration, so the sentinel
+   * path is what this cell exercises).
    */
   @Test
   void k61EnumTwoConstantBodiesNoSemicolonNoCrash() throws IOException {
@@ -8716,9 +8722,10 @@ final class FrameworkEntrypointFactsTest {
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
-    assertEquals(1, factIdCount(facts, "quarkus-proxy-"),
-        "both constant-body overrides abstain; the enum's own "
-            + "abstract declaration keeps its single fact; facts: "
+    assertEquals(0, factIdCount(facts, "quarkus-proxy-"),
+        "an enum is never an Arc bean candidate (#238 item 3) — no "
+            + "proxy fact for any member; the analysis still "
+            + "completes with no duplicate-ID crash; facts: "
             + facts.frameworkFacts());
     assertEquals(0, entrypointFactCount(facts),
         "no entrypoint facts exist in this fixture");
@@ -9692,12 +9699,14 @@ final class FrameworkEntrypointFactsTest {
    * the un-vetoed child's own registration); the BASE's observer
    * DECLINES (the colliding override excludes the promotion witness
    * by the #172 signature-key rule — K37a/K37b territory — and the
-   * base's own direct arm is veto-gated). The fixture also yields
-   * TWO proxy_dispatch side facts (the base's and the child's
-   * observers through the annotation-driven proxy family — the
-   * recorded P2.6 item-5 residual), so the assertions are
-   * callee-scoped through the entrypoints() filter; a bare
-   * frameworkFacts() count would see three facts.
+   * base's own direct arm is veto-gated). #238 item 3 sanctioned
+   * javadoc-only edit (plan-review round 1 finding 3): the
+   * annotation-driven proxy family previously yielded TWO
+   * proxy_dispatch side facts here (the recorded P2.6 proxy-gate
+   * residual); the unified findBeans-shaped gate now declines the
+   * VETOED base, so only the CHILD's proxy_dispatch side fact
+   * remains — the assertions were already callee-scoped through the
+   * entrypoints() filter and are unchanged.
    */
   @Test
   void k87VetoedBaseCollidingOverridePartition() throws IOException {
@@ -10295,6 +10304,232 @@ final class FrameworkEntrypointFactsTest {
         "the scheduler-promoted class's OWN observer registers — the "
             + "scheduler set joins the observer evidence channel; "
             + "facts: " + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // K99–K102 (incl. K100b/K100c) (#238 item 3): the findBeans-shaped
+  // gate at every annotation-driven Quarkus bean gate (proxyTargets,
+  // addTypeCandidate, componentOrPath). ArC's candidate loop rejects
+  // enum/abstract (and interface/vetoed/local/non-static-member)
+  // classes BEFORE bean-annotation discovery (findBeans receipts,
+  // RESOLUTION-159) — today all three gates are annotation-driven
+  // only and fabricate for the non-candidate kinds. Plan: PLAN-238
+  // §2.3/§3; mutation receipts mv4/mv5/mv6.
+  // ------------------------------------------------------------------
+
+  /**
+   * K99 (#238 item 3, RED): an `@ApplicationScoped` ENUM with an
+   * enum-own plain method. ArC never creates the client proxy an
+   * enum was annotated for (never a bean candidate — the findBeans
+   * candidate loop); today the proxy family's annotation-driven gate
+   * yields one `quarkus-proxy` fact for the method. K58's enum
+   * fixture is the sanctioned-edit twin of this shape.
+   */
+  @Test
+  void k99EnumProxyFactKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k99/src/main/java");
+    write(root, "demo/EnumProxy.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public enum EnumProxy {
+          ;
+          public void work() { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, factIdCount(facts, "quarkus-proxy-"),
+        "an enum is never an Arc bean candidate — no client proxy "
+            + "fact for its members; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K100 (#238 item 3, RED): an `@ApplicationScoped` ABSTRACT class
+   * with a plain method — the abstract arm of the same
+   * candidate-loop rejection at the proxy gate (K60's
+   * abstract-supermethod assertion is the sanctioned-edit twin).
+   */
+  @Test
+  void k100AbstractProxyFactKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k100/src/main/java");
+    write(root, "demo/AbsProxy.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public abstract class AbsProxy {
+          public void work() { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, factIdCount(facts, "quarkus-proxy-"),
+        "an abstract class is never an Arc bean candidate — no "
+            + "client proxy fact for its members; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K100b (#238 item 3, RED — the abstract shape at the CANDIDATE
+   * gate; plan-review round 1 finding 4): an `@ApplicationScoped`
+   * abstract class with a concrete `@ApplicationScoped` consumer
+   * whose field injects it. Today the candidate gate fabricates a
+   * bounded-model match target for the abstract type; the unified
+   * predicate declines it (an abstract class is never a bean
+   * candidate — injection through a concrete subclass bean is the
+   * recorded #84/#94 root-loss residual, PLAN-238 §2.3).
+   */
+  @Test
+  void k100bAbstractBeanCandidateKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k100b/src/main/java");
+    write(root, "demo/AbsCand.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public abstract class AbsCand {
+          public void work() { }
+        }
+        """);
+    write(root, "demo/AbsConsumer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class AbsConsumer {
+          @Inject AbsCand dep;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("dependency_injection"))
+            .filter(item -> item.callee().startsWith("demo.AbsCand#"))
+            .count(),
+        "no bean candidate exists for an abstract type — no bounded-"
+            + "model match names it; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K100c (#238 item 3, RED — the abstract shape at the INJECTION
+   * gate; rounds 1 finding 4 + 2 MINOR 2: the field AND the injected
+   * method corner): an `@ApplicationScoped` abstract class carrying
+   * an `@Inject` field and an `@Inject` setter of a concrete bean
+   * type. Today `componentOrPath` admits the abstract class's
+   * injection block, so its members fabricate consumption facts; the
+   * unified predicate declines them (the concrete-subclass-bean
+   * injection is the #84/#94 root-loss residual, PLAN-238 §2.3).
+   */
+  @Test
+  void k100cAbstractInjectionPointsKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k100c/src/main/java");
+    write(root, "demo/Helper.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper { }
+        """);
+    write(root, "demo/AbsInj.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class AbsInj {
+          @Inject Helper helper;
+          @Inject void setHelper(Helper helper) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("dependency_injection"))
+            .filter(item -> item.caller().contains("demo.AbsInj#"))
+            .count(),
+        "an abstract class's members are never injected (no bean, no "
+            + "instance) — no consumption facts name them; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K101 (#238 item 3, RED): the ENUM shape at the candidate gate —
+   * an `@ApplicationScoped` enum with a concrete `@ApplicationScoped`
+   * consumer whose field injects it. The bounded model's fabricated
+   * match target today names the enum; enums are never bean
+   * candidates.
+   */
+  @Test
+  void k101EnumBeanCandidateKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k101/src/main/java");
+    write(root, "demo/EnumCand.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public enum EnumCand {
+          ;
+          public void work() { }
+        }
+        """);
+    write(root, "demo/EnumConsumer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class EnumConsumer {
+          @Inject EnumCand dep;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("dependency_injection"))
+            .filter(item -> item.callee().startsWith("demo.EnumCand#"))
+            .count(),
+        "no bean candidate exists for an enum — no bounded-model "
+            + "match names it; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K102 (#238 item 3, RED — the ENUM shape at the injection gate,
+   * the field AND the injected-method corner): an `@ApplicationScoped`
+   * enum carrying an `@Inject` field and an `@Inject` setter of its
+   * own type. Today `componentOrPath` admits the enum's injection
+   * block AND the candidate gate fabricates the enum's own candidate
+   * (the self-typed members make both observable through one
+   * dependency_injection fact each); the unified predicate declines
+   * both gates.
+   */
+  @Test
+  void k102EnumInjectionPointsKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k102/src/main/java");
+    write(root, "demo/EnumInj.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public enum EnumInj {
+          ;
+          @Inject EnumInj self;
+          @Inject void setSelf(EnumInj self) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("dependency_injection"))
+            .filter(item -> item.caller().contains("demo.EnumInj#"))
+            .count(),
+        "an enum's members are never injected (never a bean, never "
+            + "an instance) — no consumption facts name them; facts: "
+            + facts.frameworkFacts());
   }
 
   /**
