@@ -60,6 +60,20 @@ public final class AdvisoryTypeLookup {
   }
 
   /**
+   * The healthy advisory index for this context, or empty when the
+   * shared javac seam is opted out, the build failed, or the
+   * compilation was release-clamped (the scoped #25 contract — a
+   * failed build's empty maps are not answers, and a clamped
+   * compilation's name answers are not provable at the estate's
+   * language level).
+   */
+  private Optional<AdvisoryJavacIndex> advisoryIndex() {
+    return AdvisoryJavacIndex.of(context)
+        .filter(index -> !index.buildFailed())
+        .filter(index -> !index.releaseClamped());
+  }
+
+  /**
    * Resolves a named type wherever it is declared under ANY declared
    * root (included or excluded, any scope). Both nested spellings map
    * to the enclosing top-level declaration: binary
@@ -76,44 +90,37 @@ public final class AdvisoryTypeLookup {
     }
     String query = canonicalOrBinaryName.trim();
     QueryShape shape = deriveQuery(query);
-    List<AdvisoryDeclaredRootWalk.WalkedFile> declarations = walk.walked().get(shape.topLevel());
-    if (declarations == null || declarations.isEmpty()) {
+    List<AdvisoryDeclaredRootWalk.WalkedFile> declarations =
+        walk.walked().get(shape.topLevel());
+    List<AdvisoryDeclaredRootWalk.WalkedFile> sites =
+        declarations == null ? List.of() : declarations;
+    // Issue #211 (PLAN-211 §3.3 + §13, the CodeRabbit round): the
+    // index answers the NAME questions when it is healthy, DERIVED
+    // FROM THE HIT'S STRUCTURE — never from the query's spelling
+    // (the decision ladder lives in AdvisoryJavacNameAnswers, the
+    // #94 extraction precedent). Empty means javac has no provable
+    // opinion and the textual verdict stands.
+    AdvisoryJavacNameAnswers javac = new AdvisoryJavacNameAnswers(walk, context);
+    Optional<AdvisoryJavacIndex> index = advisoryIndex();
+    if (index.isPresent()) {
+      Optional<AdvisoryTypeAnswer> answered = javac.answer(
+          index.orElseThrow(), query, shape.topLevel(), shape.nested(), sites);
+      if (answered.isPresent()) {
+        return answered;
+      }
+    }
+    if (sites.isEmpty()) {
       return Optional.empty();
     }
-    List<AnalysisContext.SourceRoot> rootOrder =
-        context.declaredRootsBySpecificity();
-    Map<AnalysisContext.SourceRoot, Integer> rootIndex = new LinkedHashMap<>();
-    for (int index = 0; index < rootOrder.size(); index++) {
-      rootIndex.put(rootOrder.get(index), index);
-    }
-    record OrderedSite(
-        int rootOrderIndex, AdvisoryTypeAnswer.DeclarationSite site) {}
-    List<OrderedSite> sites = new ArrayList<>();
-    for (AdvisoryDeclaredRootWalk.WalkedFile file : declarations) {
-      AnalysisContext.SourceRoot root = file.governingRoot();
-      sites.add(new OrderedSite(
-          rootIndex.getOrDefault(root, Integer.MAX_VALUE),
-          new AdvisoryTypeAnswer.DeclarationSite(
-              file.source().displayPath(),
-              root.declaredPath(),
-              root.generated(),
-              root.scope().name().toLowerCase(Locale.ROOT)
-                  + "/" + (root.included() ? "included" : "excluded"),
-              file.admittedToDefaultFacts())));
-    }
-    // Plan-pinned order: governing-root specificity, then display path
-    // in natural String order (Path.compareTo is segment-wise and can
-    // differ from display-path string order).
-    sites.sort(java.util.Comparator
-        .comparingInt((OrderedSite ordered) -> ordered.rootOrderIndex())
-        .thenComparing(ordered -> ordered.site().displayPath()));
     boolean nestedUnverified = shape.nested() != null
-        && declarations.stream().noneMatch(file ->
+        && sites.stream().noneMatch(file ->
             declaresNestedChain(file.source(), shape.topLevel(), shape.nested()));
     return Optional.of(new AdvisoryTypeAnswer(
         query, shape.topLevel(), shape.nested(), nestedUnverified,
-        sites.stream().map(OrderedSite::site).toList()));
+        javac.orderedSites(sites)));
   }
+
+
 
   /**
    * Whether one declaring file declares the nested chain as DIRECT
@@ -122,9 +129,12 @@ public final class AdvisoryTypeLookup {
    * the walk; the nested segment is the query's spelling and must be
    * verified against the file's declaration tree — ownership included,
    * not just name presence — or the answer carries the abstention flag
-   * instead of a fabricated confirmation.
+   * instead of a fabricated confirmation. Package-private: the §16 T5
+   * degraded branch (AdvisoryJavacNameAnswers) computes the chain
+   * verdict from the merged walked sites through this ONE check
+   * (visibility-only change).
    */
-  private static boolean declaresNestedChain(
+  static boolean declaresNestedChain(
       SourceMetadataScannerState.SourceFile file,
       String topLevel,
       String nested) {

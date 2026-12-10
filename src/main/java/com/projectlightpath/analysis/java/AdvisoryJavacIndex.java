@@ -164,6 +164,20 @@ final class AdvisoryJavacIndex {
         FAILURE_CODES.contains(row.code()));
   }
 
+  /**
+   * Whether the advisory index compiled at a release below the
+   * estate's {@code javaRelease} (the partitioner's
+   * {@code release_clamped} degradation): name answers from a clamped
+   * compilation are not provable at the estate's language level
+   * (newer-syntax units poison sibling name resolution), so the
+   * advisory javac-first lookup declines to the textual verdict
+   * (issue #211).
+   */
+  boolean releaseClamped() {
+    return diagnostics.stream()
+        .anyMatch(row -> "release_clamped".equals(row.code()));
+  }
+
   /** The walked files by real-path identity — the site truth. */
   Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> sites() {
     return sites;

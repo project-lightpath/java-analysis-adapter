@@ -45,19 +45,68 @@ final class FrameworkMainMethodScanning {
         }
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
-        if (isClassicMain(scanner, file, method)) {
-          result.add(classicMain(file, method, declaringType,
-              usesQuarkusRunner(scanner, file, method)));
-          continue;
-        }
-        SourceMetadataScannerState.FrameworkEntrypointMethod launchProtocol =
-            launchProtocolMain(scanner, file, method, declaringType);
-        if (launchProtocol != null) {
-          result.add(launchProtocol);
-        }
+        emitMain(scanner, file, method, declaringType, result);
       }
     }
     return List.copyOf(result);
+  }
+
+  /**
+   * The classic/launch decision and emission for one main candidate.
+   * Issue #211 (slice 5 of #197): javac's correlated member shape is
+   * PRIMARY for the classic gate — the decision ladder lives in
+   * {@link JavacMainMethodAuthority} (the #94 extraction precedent);
+   * every decline/abstention path keeps the #186 textual ladder.
+   */
+  private static void emitMain(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method,
+      String declaringType,
+      List<SourceMetadataScannerState.FrameworkEntrypointMethod> result) {
+    String ownerType = scanner.ownerTypeFor(file, method);
+    JavacCorrelation correlation = JavacMemberCorrelation.of(scanner)
+        .correlatedMethod(file, ownerType, method);
+    switch (JavacMainMethodAuthority.decide(
+        scanner, file, ownerType, correlation, method)) {
+      case CLASSIC -> result.add(classicMain(file, method, declaringType,
+          usesQuarkusRunner(scanner, file, method)));
+      case LAUNCH_ONLY -> addLaunchProtocol(scanner, file, method, declaringType, result);
+      case DECLINE -> {
+        // The owner-resolved member_absent false attribution: no fact,
+        // no diagnostic (R4, the launch-arm precedent).
+      }
+      case LADDER -> emitTextual(scanner, file, method, declaringType, result);
+    }
+  }
+
+  /** The pre-#211 textual ladder arm: classic first, then launch. */
+  private static void emitTextual(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method,
+      String declaringType,
+      List<SourceMetadataScannerState.FrameworkEntrypointMethod> result) {
+    if (isClassicMain(scanner, file, method)) {
+      result.add(classicMain(file, method, declaringType,
+          usesQuarkusRunner(scanner, file, method)));
+      return;
+    }
+    addLaunchProtocol(scanner, file, method, declaringType, result);
+  }
+
+  /** Emits the JEP 512 launch-protocol fact when the shape is launchable. */
+  private static void addLaunchProtocol(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method,
+      String declaringType,
+      List<SourceMetadataScannerState.FrameworkEntrypointMethod> result) {
+    SourceMetadataScannerState.FrameworkEntrypointMethod launchProtocol =
+        launchProtocolMain(scanner, file, method, declaringType);
+    if (launchProtocol != null) {
+      result.add(launchProtocol);
+    }
   }
 
   /** The classic-protocol fact record for one classic main method. */
