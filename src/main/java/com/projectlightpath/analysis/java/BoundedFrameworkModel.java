@@ -457,6 +457,17 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       if (request.activeTypeMatchDeclined()) {
         return SemanticCallFacts.Certainty.POSSIBLE;
       }
+      // Issue #211 D14-2 (PLAN-211 §14, the BLOCKING R1 finding, the
+      // #202 cap pattern): an exact rule whose producer-signature row
+      // match rested on a descriptor the correlation DECLINED is not
+      // provable — the textual rendering javac disproves cannot ground
+      // a DEFINITE. Caps BOTH exact arms (exactBindingSelection and
+      // exactCandidateSelection ride the same unproven row match).
+      // Flag-off constructs no abstentions; the goldens keep their
+      // DEFINITE.
+      if (producerSignatureMatchUnproven(request)) {
+        return SemanticCallFacts.Certainty.UNRESOLVED;
+      }
       return exactBindingSelection(request)
               || exactCandidateSelection(request)
               || exactActiveSet(request)
@@ -464,8 +475,21 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           : SemanticCallFacts.Certainty.POSSIBLE;
     }
 
-    private static boolean uncertainMetadata(CertaintyRequest request) {
-      BoundedFrameworkModel model = request.model();
+    /** D14-2: any match's producer-signature row selection is textual-on-decline. */
+    private static boolean producerSignatureMatchUnproven(
+        CertaintyRequest request) {
+      if (!JavacSourceSymbolIndex.enabled()) {
+        return false;
+      }
+      return request.matches().stream().anyMatch(candidate ->
+          BoundedFrameworkModelCandidateMetadata
+              .signatureRowMatchedOnTextualDescriptor(
+                  request.scanner(), candidate,
+                  request.model().matchingCandidateMetadata(
+                      request.context(), request.scanner(), candidate)));
+    }
+
+    private static boolean uncertainMetadata(CertaintyRequest request) {      BoundedFrameworkModel model = request.model();
       List<SourceMetadataScannerState.BeanCandidate> matches = request.matches();
       boolean conditionUnknown = matches.stream().anyMatch(candidate ->
           model.hasConditions(request.context(), request.scanner(), candidate))

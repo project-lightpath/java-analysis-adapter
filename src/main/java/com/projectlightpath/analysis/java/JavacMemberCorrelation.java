@@ -162,9 +162,57 @@ final class JavacMemberCorrelation {
     if (index.isEmpty()) {
       return JavacCorrelation.empty();
     }
+    int arity =
+        SourceMetadataScanner.parameters(declaration.parameters()).size();
+    String identity =
+        JavacAbstentionEvidence.memberIdentity(ownerType, indexName, arity);
     return withSilencedEvidence(index.orElseThrow(),
-        correlatedWithIndex(file, ownerType, declaration, declarations, kind, indexName,
-            index.orElseThrow()));
+        windowed(declaration, identity,
+            correlatedWithIndex(file, ownerType, declaration, declarations, kind, indexName,
+                index.orElseThrow())));
+  }
+
+  /**
+   * Issue #211 D14-1 (PLAN-211 §14, the owner round): validates the
+   * correlation outcome's member as the declaration's OWN member —
+   * the launch-arm offset-window discipline ({@code
+   * JavacLaunchProtocol.withinDeclarationWindow}, [declaration start,
+   * match end)). Name+kind+arity group uniqueness is NOT declaration
+   * identity: a textual scanner's non-unicode-decoding can see a
+   * declaration javac does not (an escaped-comment lookalike), which
+   * must not borrow the real member's shape — every consumer shares
+   * the exposure, so the check lives in the shared seam and a
+   * mismatch abstains with the {@code declaration_window_mismatch}
+   * evidence code (the #62 blast-radius-safe channel, never
+   * {@code scan.diagnostics()}), handing the declaration to each
+   * consumer's own decline path.
+   */
+  private static JavacCorrelation windowed(
+      SourceMetadataScannerState.MethodInfo declaration,
+      String identity,
+      JavacCorrelation outcome) {
+    if (outcome.member() == null
+        || withinDeclarationWindow(outcome.member(), declaration)) {
+      return outcome;
+    }
+    return JavacCorrelation.abstained(new JavacAbstentionEvidence(
+        "declaration_window_mismatch", identity, List.of()));
+  }
+
+  /**
+   * The launch-arm offset window: the member's declaration starts
+   * within the textual declaration's own window {@code [declaration
+   * start, match end)}. An UNKNOWN position (null or a non-positive
+   * start offset) is identity not proven — the correlation declines.
+   */
+  private static boolean withinDeclarationWindow(
+      JavacSourceSymbolIndex.MemberInfo member,
+      SourceMetadataScannerState.MethodInfo declaration) {
+    if (member.position() == null || member.position().startOffset() < 0) {
+      return false;
+    }
+    long start = member.position().startOffset();
+    return start >= declaration.start() && start < declaration.end();
   }
 
   /**
@@ -182,6 +230,33 @@ final class JavacMemberCorrelation {
       return outcome;
     }
     return JavacCorrelation.empty();
+  }
+
+  /**
+   * PLAN-211 §19 R19-1 (the BLOCKER corridors): the owner entries
+   * whose FILE equals the candidate's own file (absolute-normalized —
+   * the {@code JavacMainMethodAuthority.ownerResolvedInOwnFile}
+   * precedent). javac records same-named top-level duplicates across
+   * compilation units with the later-entered unit's members EMPTY —
+   * so an unfiltered group's survivors can live in a FOREIGN file
+   * while the candidate's own unit contributed nothing: a textual
+   * declaration cannot own a member of another file's declaration
+   * (the per-CU startOffset is not file identity, and the window
+   * alone is bypassable in the mirrored enter order). NO
+   * shapeIsUsable filter here (the R20-1 guard-rail): both duplicate
+   * copies carry the duplicate flag, and a usable-filter would empty
+   * the surviving same-file group and change standing pins.
+   */
+  private static List<JavacSourceSymbolIndex.MemberInfo> sameFileOwnerMembers(
+      SourceMetadataScannerState.SourceFile file,
+      String ownerType,
+      JavacSourceSymbolIndex index) {
+    java.nio.file.Path identity =
+        file.path().toAbsolutePath().normalize();
+    return index.type(ownerType).stream()
+        .filter(type -> identity.equals(type.file()))
+        .flatMap(type -> type.members().stream())
+        .toList();
   }
 
   private JavacCorrelation correlatedWithIndex(
@@ -203,8 +278,9 @@ final class JavacMemberCorrelation {
       return JavacCorrelation.abstained(new JavacAbstentionEvidence(
           "multi_type_file", identity, List.of()));
     }
-    List<JavacSourceSymbolIndex.MemberInfo> group = index
-        .members(ownerType, indexName).stream()
+    List<JavacSourceSymbolIndex.MemberInfo> group = sameFileOwnerMembers(
+        file, ownerType, index).stream()
+        .filter(member -> member.name().equals(indexName))
         .filter(member -> member.kind().equals(kind)
             && member.parameterTypes().size() == arity)
         .toList();
