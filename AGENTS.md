@@ -18,13 +18,20 @@ living document: when a review cycle reveals a new failure class, add it here.
   diagnostic.
 - Stale suite inputs must be visible too (the suite-level mirror of
   incomplete-scan visibility, found in the #217 GREEN transient):
-  `E2eScenarioSuiteTest` enumerates fixtures from the CLASSPATH
-  (`target/test-classes/e2e`), and Maven's incremental resource copy never
-  deletes removed scenario directories — a renamed or removed scenario
-  silently keeps executing from a stale target copy. After renaming or
-  removing a scenario under `src/test/resources/e2e/`, delete the stale
-  `target/test-classes/e2e/**` copy (`rm -rf target/test-classes/e2e`) before
-  trusting a lane result; a discovery-side guard is a follow-up candidate.
+  `E2eScenarioSuiteTest` and `E2eFixtureSupport` resolve fixtures from
+  the SOURCE tree (`src/test/resources/e2e`) — fixed in #231. Before
+  #231 they read the maven-copied `target/test-classes/e2e` tree, and
+  Maven's incremental resource copy never deletes removed scenario
+  directories, so a renamed or removed scenario silently kept
+  executing from a stale target copy (observed on #224 after #214
+  renamed `inherited-observer-decline`; receipt in
+  RESOLUTION-230-231). No code path reads the copied tree anymore —
+  the old `rm -rf target/test-classes/e2e` workaround is historical.
+  Residual (documented in PLAN-230-231's weakness disposition):
+  `Java25EndToEndTest`'s `/java25-e2e` fixtures still resolve from the
+  copied tree, but name their fixtures directly (no discovery), so the
+  phantom arm cannot fire there — re-check at the next java25-fixture
+  rename.
 
 ## Review scope: derive equivalence classes from the spec
 Do not enumerate test cases from examples. When a change touches name
