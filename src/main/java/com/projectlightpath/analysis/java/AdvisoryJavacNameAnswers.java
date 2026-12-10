@@ -56,8 +56,8 @@ final class AdvisoryJavacNameAnswers {
       return reDerivedAnswer(index, query, sites);
     }
     boolean chainConfirmed = nested == null
-        || !memberChainHits(index, topLevel, nested,
-            candidateSpellings(query)).isEmpty();
+        || confirmChainGroundedInWalk(index, topLevel, nested,
+            candidateSpellings(query), sites);
     List<AdvisoryDeclaredRootWalk.WalkedFile> siteFiles =
         mergeSites(sites, joinedSites(enclosing));
     if (!chainConfirmed && coverageDegraded(index)) {
@@ -113,25 +113,23 @@ final class AdvisoryJavacNameAnswers {
       }
       return Optional.empty();
     }
-    List<JavacSourceSymbolIndex.TypeInfo> memberHit =
+    Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> byFile =
+        walkedFileByPath();
+    // PLAN-211 §17 T7 (CodeRabbit B-CCrLT): filter the candidates to
+    // CURRENT hits BEFORE selecting — the get(0) hit may be a deleted
+    // file's while a surviving duplicate still declares the chain;
+    // rejection applies only when NO usable candidate remains.
+    List<JavacSourceSymbolIndex.TypeInfo> currentHit =
         candidateSpellings(query).stream()
             .map(index::resolve)
             .flatMap(List::stream)
             .filter(type -> "MEMBER".equals(type.nestingKind()))
+            .filter(type -> byFile.containsKey(type.file()))
             .toList();
-    if (memberHit.isEmpty()) {
+    if (currentHit.isEmpty()) {
       return Optional.empty();
     }
-    JavacSourceSymbolIndex.TypeInfo hit = memberHit.get(0);
-    // PLAN-211 §16 T4 (CodeRabbit B-69Q, the re-derivation arm): the
-    // confirming hit must exist in THIS lookup's current walk — a
-    // stale hit from a deleted file proves nothing about the current
-    // declarations, and the arm derives BOTH the decomposition and
-    // the sites from it, so ownership is unproven: empty, the textual
-    // verdict stands (abstention is the safe direction).
-    if (!walkedFileByPath().containsKey(hit.file())) {
-      return Optional.empty();
-    }
+    JavacSourceSymbolIndex.TypeInfo hit = currentHit.get(0);
     String owner = topLevelOwner(index, hit.binaryName());
     if (owner == null) {
       return Optional.empty();
@@ -141,9 +139,48 @@ final class AdvisoryJavacNameAnswers {
     if (ownerSites.isEmpty()) {
       return Optional.empty();
     }
+    // PLAN-211 §17 T8 (CodeRabbit B-CCrLd + the round-1 F1 dual-arm):
+    // the WALK is the site-truth source — the chain confirmation
+    // grounds in the CURRENT WALKED SOURCE, not the cached hit (the
+    // hardcoded false confirmed content-stale declarations). A
+    // content-stale hit degrades to UNVERIFIED with the sites
+    // retained (abstention is the safe direction); a healthy chain
+    // retells through the same declaresNestedChain the resolve
+    // fallback uses.
+    String derivedNested = hit.binaryName().substring(owner.length() + 1);
+    boolean unverified = ownerSites.stream().noneMatch(file ->
+        AdvisoryTypeLookup.declaresNestedChain(
+            file.source(), owner, derivedNested));
     return Optional.of(new AdvisoryTypeLookup.AdvisoryTypeAnswer(
-        query, owner, hit.binaryName().substring(owner.length() + 1),
-        false, orderedSites(ownerSites)));
+        query, owner, derivedNested, unverified,
+        orderedSites(ownerSites)));
+  }
+
+  /**
+   * PLAN-211 §17 T8 (CodeRabbit B-CCrLd + the round-1 F1 dual-arm):
+   * the chain confirmation grounds in the CURRENT WALKED SOURCE —
+   * the walk is the site-truth source (the cached advisory index is
+   * not content-invalidated). A `memberChainHits` record counts only
+   * when at least one MERGED CURRENT SITE retells the chain through
+   * the same `declaresNestedChain` the resolve fallback applies: a
+   * file-current but content-stale hit degrades to UNVERIFIED (the
+   * §16 T5 answer shape), never a fabricated confirmation. The
+   * healthy path is byte-identical (a genuine index hit retells on
+   * its own current declaration — corpus-verified, PLAN-211 §17 F3
+   * records the retellability narrowing).
+   */
+  private boolean confirmChainGroundedInWalk(
+      AdvisoryJavacIndex index,
+      String topLevel,
+      String nested,
+      List<String> spellings,
+      List<AdvisoryDeclaredRootWalk.WalkedFile> sites) {
+    if (memberChainHits(index, topLevel, nested, spellings).isEmpty()) {
+      return false;
+    }
+    List<AdvisoryDeclaredRootWalk.WalkedFile> current =
+        mergeSites(sites, joinedSites(topLevelHits(index, topLevel)));
+    return !chainUnverified(current, topLevel, nested);
   }
 
   /**
