@@ -342,7 +342,8 @@ cell uses its own `quarkus-kNN` root (house convention).
    K56/K57, E17/E38 family) green by run, all three surefire
    executions green (full adapter-test PASS, java-lint PASS).
 4. **RED_238_4** (K103, K103b) / **GREEN_238_4** (anonymous gate);
-   mv7 (gate dropped) ⇒ red exactly {K103, K103b}.
+   mv7 (gate dropped) ⇒ red exactly {K103, K103b}, 330 green
+   (receipt by run).
 5. **PIN_238_5** (K104, probe-verified green at RED time — lands with
    the RED_238_4 batch or its own commit; no production change).
 6. **REFACTOR**: only if PMD forces placement changes (behavior
