@@ -235,7 +235,7 @@ class SourceTreeWalkTimingDiagnosticTest {
     write(extra, "demo/Bridge.java", """
         package demo;
         import java.util.ServiceLoader;
-        class Bridge { void audit() { ServiceLoader.load(Provider.class); } }
+        class Bridge { void audit() { ServiceLoader.load(Provider.class).findFirst().ifPresent(p -> p.record()); } }
         """);
     AnalysisContext context = builder("tc3a", repository,
             AnalysisContext.Framework.QUARKUS, "3.40.1")
@@ -243,10 +243,13 @@ class SourceTreeWalkTimingDiagnosticTest {
         .sourceRoot("src/extra/java", extra, AnalysisContext.Scope.PRODUCTION, true)
         .build();
     Path bridgeRelative = Path.of("src/extra/java/demo/Bridge.java");
+    // The load site sits on Bridge.java line 3 — the resolver binds a
+    // site only when site.line() <= edge.line(), so the edge must carry
+    // the real statement line.
     CallEdge edge = new CallEdge(
         new MethodSymbol("demo.Bridge", "audit", "()V"),
         new MethodSymbol("demo.Provider", "record", "()V"),
-        1,
+        3,
         bridgeRelative.toString().replace('\\', '/'),
         SemanticCallFacts.Certainty.DEFINITE,
         "service_loader");
@@ -285,7 +288,7 @@ class SourceTreeWalkTimingDiagnosticTest {
     write(extra, "demo/Bridge.java", """
         package demo;
         import java.util.ServiceLoader;
-        class Bridge { void audit() { ServiceLoader.load(Provider.class); } }
+        class Bridge { void audit() { ServiceLoader.load(Provider.class).findFirst().ifPresent(p -> p.record()); } }
         """);
     AnalysisContext context = builder("tc3a-control", repository,
             AnalysisContext.Framework.QUARKUS, "3.40.1")
@@ -296,7 +299,7 @@ class SourceTreeWalkTimingDiagnosticTest {
     CallEdge edge = new CallEdge(
         new MethodSymbol("demo.Bridge", "audit", "()V"),
         new MethodSymbol("demo.Provider", "record", "()V"),
-        1,
+        3,
         bridgeRelative.toString().replace('\\', '/'),
         SemanticCallFacts.Certainty.DEFINITE,
         "service_loader");

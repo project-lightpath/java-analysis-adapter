@@ -272,6 +272,7 @@ static final List<String> SUPPORTED_HTTP_METHODS =
   Set<String> declaredTypeNames;
   private Map<Path, AnalysisContext.SourceRoot> selectedEntries;
   private Map<Path, AnalysisContext.SourceRoot> skippedSymbolicLinks;
+  private List<RootWalkOutcome> rootOutcomes;
 
   SourceMetadataScannerState(AnalysisContext context) {
     this.context = Objects.requireNonNull(context, "analysis context");
@@ -332,9 +333,50 @@ static final List<String> SUPPORTED_HTTP_METHODS =
     return selectedEntries;
   }
 
+  /**
+   * Issue #237 item C: one included root's outcome inside the cached
+   * walk — the walk-time truth that replaces the #207 pre-check's
+   * separate disk probes. Probed in the pre-check's exact order: a
+   * symbolic link at the root path is SYMLINKED (the plain walk does
+   * not follow a link start — probe-verified, #207 round 2), a
+   * non-directory is NOT_PRESENT, everything else was walked. One
+   * outcome PER ROOT RECORD (not per declaredPath): duplicate
+   * declarations backed by different paths each keep their own.
+   */
+  enum RootWalkState { SYMBOLIC_LINK, NOT_PRESENT, WALKED }
+
+  record RootWalkOutcome(AnalysisContext.SourceRoot root, RootWalkState state) {}
+
+  /**
+   * The walk's own per-root classification, probe order mirroring the
+   * deleted #207 pre-check exactly (PMD CognitiveComplexity placement,
+   * #237 GREEN): the symbolic-link probe fires first — the plain walk
+   * does not follow a link start — then the directory probe.
+   */
+  private static RootWalkState rootWalkState(AnalysisContext.SourceRoot root) {
+    if (Files.isSymbolicLink(root.path())) {
+      return RootWalkState.SYMBOLIC_LINK;
+    }
+    return Files.isDirectory(root.path()) ? RootWalkState.WALKED : RootWalkState.NOT_PRESENT;
+  }
+
+  /**
+   * Issue #237 item C: the per-record root outcomes of the cached walk
+   * — the single root-state truth feeding the #207 codes and the #233
+   * all-present conjunct in {@code AdapterScanDiagnostics}. Forcing
+   * this accessor is walk-only (no file content is read).
+   */
+  List<RootWalkOutcome> walkRootOutcomes() {
+    if (rootOutcomes == null) {
+      selectEntries();
+    }
+    return rootOutcomes;
+  }
+
   private void selectEntries() {
     Map<Path, AnalysisContext.SourceRoot> walked = new LinkedHashMap<>();
     Map<Path, AnalysisContext.SourceRoot> skipped = new LinkedHashMap<>();
+    List<RootWalkOutcome> outcomes = new ArrayList<>();
     List<AnalysisContext.SourceRoot> declared =
         context.declaredRootsBySpecificity();
     Set<Path> declaredRootPaths = new HashSet<>();
@@ -343,7 +385,13 @@ static final List<String> SUPPORTED_HTTP_METHODS =
     }
     for (AnalysisContext.SourceRoot root :
         AnalysisContext.rootsBySpecificity(context.includedSourceRoots())) {
-      if (!Files.isDirectory(root.path())) {
+      // Issue #237 item C: record the walk's own root-state truth per
+      // RECORD (probe order mirroring the #207 pre-check exactly: the
+      // symbolic-link probe fires first) — the silent `continue` below
+      // is now visible to the diagnostics through walkRootOutcomes().
+      RootWalkState state = rootWalkState(root);
+      outcomes.add(new RootWalkOutcome(root, state));
+      if (state != RootWalkState.WALKED) {
         continue;
       }
       try {
@@ -386,6 +434,7 @@ static final List<String> SUPPORTED_HTTP_METHODS =
     }
     selectedEntries = walked;
     skippedSymbolicLinks = skipped;
+    rootOutcomes = List.copyOf(outcomes);
   }
 
   record DynamicSite(int offset, String symbol, String target) {}

@@ -161,12 +161,28 @@ public final class JavaAnalysisAdapter {
     FrameworkModel selectedModel = frameworkModel == null
         ? FrameworkModels.forContext(context.framework())
         : frameworkModel;
+    // Issue #237 item C: ONE walk per enrich run — the shared scanner's
+    // lazily-cached walk is the run's root-state snapshot. The item-B
+    // gate (SOURCE_TREE or SPRING_BOOT) keeps every other shape
+    // scanner-free.
+    SourceMetadataScanner sharedScanner =
+        context.inputMode() == AnalysisContext.InputMode.SOURCE_TREE
+            || context.framework() == AnalysisContext.Framework.SPRING_BOOT
+        ? new SourceMetadataScanner(context) : null;
     List<SemanticCallFacts.Diagnostic> diagnostics =
-        AdapterScanDiagnostics.scanDiagnostics(context);
+        AdapterScanDiagnostics.scanDiagnostics(context, sharedScanner);
     List<SemanticCallFacts.Fact> providerFacts = new ArrayList<>(
-        ProviderFactNormalizer.normalize(context, graph, dependencies, diagnostics));
+        ProviderFactNormalizer.normalize(
+            context, graph, dependencies, diagnostics, sharedScanner));
     List<SemanticCallFacts.Fact> frameworkFacts = attachExactProviderIdentities(
-        selectedModel.enrich(context, graph), providerFacts);
+        // Package-private seam when the model carries it (the default
+        // BoundedFrameworkModel); the public-interface path stays for
+        // caller-supplied models, whose fresh-construction behavior is
+        // unchanged.
+        selectedModel instanceof BoundedFrameworkModel boundedModel
+            ? boundedModel.enrich(context, graph, sharedScanner)
+            : selectedModel.enrich(context, graph),
+        providerFacts);
     return new SemanticCallFacts(
         context,
         graph,

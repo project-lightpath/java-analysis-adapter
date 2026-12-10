@@ -34,13 +34,32 @@ final class ProviderFactNormalizer {
       AnalysisGraph graph,
       Supplier<SootUpInputLocationFactory.DependencyResolution> dependencies,
       List<SemanticCallFacts.Diagnostic> diagnostics) {
+    return normalize(context, graph, dependencies, diagnostics, null);
+  }
+
+  /**
+   * Issue #237 item C: the shared-walk seam. A non-null scanner is the
+   * enrich run's ONE walk — used as-is so the provider facts and the
+   * diagnostics read the same root-state snapshot (the mid-run
+   * two-walk divergence is closed). A null scanner (the adapter's
+   * item-B gate excluded construction, e.g. a BINARY_ARCHIVE two-arg
+   * run) falls back to exactly the pre-#237 conditional construct
+   * below — behavior identical in every non-SOURCE_TREE shape.
+   */
+  static List<SemanticCallFacts.Fact> normalize(
+      AnalysisContext context,
+      AnalysisGraph graph,
+      Supplier<SootUpInputLocationFactory.DependencyResolution> dependencies,
+      List<SemanticCallFacts.Diagnostic> diagnostics,
+      SourceMetadataScanner sharedScanner) {
     Set<String> ids = new HashSet<>();
     CallReferences references = collectCallReferences(graph);
     Map<Integer, String> callIds = callIds(references, ids);
     boolean hasServiceLoaderEdges = references.edges().stream()
         .anyMatch(ref -> ref.edge().relationshipType().equals("service_loader"));
-    SourceMetadataScanner sourceScanner = hasServiceLoaderEdges
-        ? new SourceMetadataScanner(context) : null;
+    SourceMetadataScanner sourceScanner = sharedScanner != null
+        ? sharedScanner
+        : (hasServiceLoaderEdges ? new SourceMetadataScanner(context) : null);
     ServiceLoaderDescriptorScanner.Scan descriptors = hasServiceLoaderEdges
         ? ServiceLoaderDescriptorScanner.scan(context, dependencies.get())
         : new ServiceLoaderDescriptorScanner.Scan(List.of());
@@ -55,25 +74,6 @@ final class ProviderFactNormalizer {
         context, references.edges(), callIds, descriptors, sourceScanner, evidenceCache);
     facts.addAll(dynamicFacts(context, graph.dynamicFeatures(), ids));
     return List.copyOf(facts);
-  }
-
-  /**
-   * RED stub for issue #237 item C (PLAN-237 §4.3): deliberately
-   * IGNORES the shared scanner and delegates to the existing
-   * construct-fresh overload — behavior-neutral. GREEN makes this
-   * overload the shared-walk seam: a non-null scanner is used as-is
-   * (one walk per enrich run, the mid-run two-walk divergence closed);
-   * a null scanner (the item-B gate excluded construction, e.g. a
-   * BINARY_ARCHIVE two-arg run with service_loader edges) falls back
-   * to exactly today's conditional construct.
-   */
-  static List<SemanticCallFacts.Fact> normalize(
-      AnalysisContext context,
-      AnalysisGraph graph,
-      Supplier<SootUpInputLocationFactory.DependencyResolution> dependencies,
-      List<SemanticCallFacts.Diagnostic> diagnostics,
-      SourceMetadataScanner sharedScanner) {
-    return normalize(context, graph, dependencies, diagnostics);
   }
 
   /** Collects graph edges and the application collision counts used for stable IDs. */

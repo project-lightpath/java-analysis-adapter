@@ -25,40 +25,48 @@ final class AdapterScanDiagnostics {
    * traversal for SPRING_BOOT).
    */
   static List<SemanticCallFacts.Diagnostic> scanDiagnostics(AnalysisContext context) {
-    List<SemanticCallFacts.Diagnostic> diagnostics =
-        new ArrayList<>(sourceTreeZeroRootsDiagnostics(context));    List<SemanticCallFacts.Diagnostic> missingRoots =
-        sourceTreeMissingRootDiagnostics(context);
-    diagnostics.addAll(missingRoots);
-    // Issue #237 item B: construct the shared scanner only on the shapes
-    // that touch it — SOURCE_TREE (the walk-based #232/#233 codes; the
-    // unset input mode reads as SOURCE_TREE) or SPRING_BOOT (the Spring
-    // Data pass). BINARY_ARCHIVE/SOURCE_ARCHIVE non-SPRING runs get no
-    // scanner: both consumers below return at their own gates before
-    // reading it, so this removes the dead allocation (the constructor
-    // is a verified lazy no-op, RESOLUTION-232-233 round-2 finding 2)
-    // with zero behavior change in any shape.
-    SourceMetadataScanner scanner =
-        context.inputMode() == AnalysisContext.InputMode.SOURCE_TREE
-            || context.framework() == AnalysisContext.Framework.SPRING_BOOT
-        ? new SourceMetadataScanner(context) : null;
-    diagnostics.addAll(sourceTreeWalkDiagnostics(context, missingRoots.isEmpty(), scanner));
-    diagnostics.addAll(springDataDiagnostics(context, scanner));
-    return List.copyOf(diagnostics);
+    return scanDiagnostics(context, null);
   }
 
   /**
-   * RED stub for issue #237 item C (PLAN-237 §4.3): deliberately
-   * IGNORES the shared scanner and delegates to the pre-check-based
-   * {@link #scanDiagnostics(AnalysisContext)} — behavior-neutral so
-   * the TC cells compile and fail for the right reason. GREEN
-   * replaces this with the walk-state derivation: the #207 codes and
-   * the #233 all-present conjunct read the shared walk's per-record
-   * root outcomes (mode conjuncts retained), and the pre-check's
-   * separate disk probes are deleted.
+   * Issue #237 item C — one walk, one truth: derives the adapter-level
+   * scan-global diagnostics from the SHARED scanner's cached walk (the
+   * run's root-state snapshot) instead of independent disk pre-checks.
+   * The #207 missing-root codes (both detail variants) and the #233
+   * all-present conjunct read
+   * {@link SourceMetadataScannerState#walkRootOutcomes()} — the
+   * per-record walk-time truth — so a root vanishing or appearing
+   * between check and walk (or between the two walks) can no longer
+   * diverge the diagnostic channel from the facts: both read the same
+   * snapshot. A null shared scanner falls back to the item-B gate
+   * (SOURCE_TREE or SPRING_BOOT construct; other modes read no
+   * scanner), preserving the context-only entry point's behavior
+   * exactly. The deleted pre-check's mode conjuncts are RETAINED on
+   * the derivation: SOURCE_ARCHIVE/BINARY_ARCHIVE runs never feed the
+   * source-tree codes even when the shared scanner HAS walked
+   * extracted roots (the SOURCE_ARCHIVE+SPRING_BOOT shape).
    */
   static List<SemanticCallFacts.Diagnostic> scanDiagnostics(
       AnalysisContext context, SourceMetadataScanner sharedScanner) {
-    return scanDiagnostics(context);
+    if (sharedScanner == null
+        && (context.inputMode() == AnalysisContext.InputMode.SOURCE_TREE
+            || context.framework() == AnalysisContext.Framework.SPRING_BOOT)) {
+      // The item-B gate: a null shared scanner means no caller-side
+      // construction — construct ONLY for the shapes that read it
+      // (BINARY_ARCHIVE/SOURCE_ARCHIVE non-SPRING runs read no scanner;
+      // the dead-allocation removal, RESOLUTION-232-233 round-2
+      // finding 2).
+      sharedScanner = new SourceMetadataScanner(context);
+    }
+    List<SemanticCallFacts.Diagnostic> diagnostics =
+        new ArrayList<>(sourceTreeZeroRootsDiagnostics(context));
+    List<SemanticCallFacts.Diagnostic> missingRoots =
+        sourceTreeMissingRootDiagnostics(context, sharedScanner);
+    diagnostics.addAll(missingRoots);
+    diagnostics.addAll(sourceTreeWalkDiagnostics(
+        context, missingRoots.isEmpty(), sharedScanner));
+    diagnostics.addAll(springDataDiagnostics(context, sharedScanner));
+    return List.copyOf(diagnostics);
   }
 
   /**
@@ -175,52 +183,27 @@ final class AdapterScanDiagnostics {
             + "); zero source roots are included and the source-backed scan is empty"));
   }
 
-  /**
-   * Issue #207: a declared source root that is INCLUDED and matches the
-   * analysisScope but contributes nothing to the source walk (a typo'd
-   * path, a not-yet-generated tree, a regular file at the root path, or
-   * ANY symbolic link at the root path — the walk's plain
-   * {@code Files.walk} does not follow a link start, probe-verified, so
-   * a link root yields zero files while {@code Files.isDirectory} alone
-   * would say true) is an incomplete scan that must be visible, never
-   * clean. One diagnostic PER non-contributing root: a partially
-   * missing root set degrades the scan even when surviving roots still
-   * contribute files.
-   *
-   * <p>Like the #154 zero-roots diagnostic, this is scan-global (it
-   * blocks DEFINITE promotion for the whole scan) and fires for the unset
-   * input mode too, which reads as SOURCE_TREE. The SOURCE_ARCHIVE mode
-   * is doubly excluded: a caller-built SOURCE_ARCHIVE context cannot
-   * declare source roots at all (validator rejection — the
-   * extracted-roots builder marker is adapter-internal), so the only
-   * SOURCE_ARCHIVE roots reaching this code are the extractor's freshly
-   * created trees; the mode gate is defense in depth. BINARY_ARCHIVE
-   * cannot declare source roots. Disjoint from
-   * the #154 code by construction: that one requires
-   * {@code includedSourceRoots().isEmpty()}, this one requires it
-   * non-empty, so at most one of the two fires.
-   *
-   * <p>The {@code required} flag never gates the diagnostic (a silently
-   * skipped optional declared root is equally invisible to a default
-   * facts consumer); it rides in the detail. The detail names only the
-   * caller-supplied declaredPath — echoed as-is (the absolute-path
-   * decision: the string is returned to the same caller that declared
-   * it, unlike the #33 leak where the adapter resolved and added a disk
-   * path).
-   */
   private static List<SemanticCallFacts.Diagnostic> sourceTreeMissingRootDiagnostics(
-      AnalysisContext context) {
+      AnalysisContext context, SourceMetadataScanner scanner) {
     if (context.inputMode() != AnalysisContext.InputMode.SOURCE_TREE) {
+      // Retained verbatim from the deleted pre-check (plan review
+      // round 2, finding 1): the source-tree codes stay scoped to
+      // SOURCE_TREE runs even when the shared scanner HAS walked
+      // extracted roots (SOURCE_ARCHIVE+SPRING_BOOT).
       return List.of();
     }
     List<SemanticCallFacts.Diagnostic> result = new ArrayList<>();
-    for (AnalysisContext.SourceRoot root : context.includedSourceRoots()) {
-      if (java.nio.file.Files.isSymbolicLink(root.path())) {
-        // Round-2 review HIGH, probe-verified: the walk (plain Files.walk,
-        // no FOLLOW_LINKS) does not follow a symlinked START, so any link
-        // at the root path contributes zero files - a silent skip the
-        // check must mirror, never report clean (Files.isDirectory alone
-        // follows the link and would).
+    // One outcome PER ROOT RECORD of the shared walk — a duplicate
+    // declaration backed by a missing path keeps its own fire (#207
+    // decision 9; the (code, path, detail) canonical collapse at the
+    // facts boundary remains the only dedup).
+    for (SourceMetadataScannerState.RootWalkOutcome outcome :
+        scanner.walkRootOutcomes()) {
+      AnalysisContext.SourceRoot root = outcome.root();
+      if (outcome.state() == SourceMetadataScannerState.RootWalkState.SYMBOLIC_LINK) {
+        // The walk (plain Files.walk, no FOLLOW_LINKS) does not follow
+        // a symlinked START, so any link at the root path contributes
+        // zero files — the walk's own record, no separate probe.
         result.add(new SemanticCallFacts.Diagnostic(
             "source_tree_missing_declared_root",
             root.declaredPath(),
@@ -230,7 +213,7 @@ final class AdapterScanDiagnostics {
                 + "); its sources are excluded from the scan"));
         continue;
       }
-      if (!java.nio.file.Files.isDirectory(root.path())) {
+      if (outcome.state() == SourceMetadataScannerState.RootWalkState.NOT_PRESENT) {
         result.add(new SemanticCallFacts.Diagnostic(
             "source_tree_missing_declared_root",
             root.declaredPath(),

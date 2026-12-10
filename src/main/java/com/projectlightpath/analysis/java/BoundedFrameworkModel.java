@@ -1100,11 +1100,26 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
   /** Enriches the provider graph with framework-owned facts without replacing it. */
   @Override
   public final List<SemanticCallFacts.Fact> enrich(AnalysisContext context, AnalysisGraph graph) {
+    return enrich(context, graph, null);
+  }
+
+  /**
+   * Issue #237 item C: the shared-walk seam. A non-null scanner is the
+   * enrich run's ONE walk (the adapter threads the same instance it
+   * derived the diagnostics from, so framework facts and diagnostics
+   * read the same root-state snapshot). A null scanner keeps the
+   * pre-#237 construct-fresh behavior — the public-interface entry
+   * point and the non-BoundedFrameworkModel implementors' path. The
+   * framework guard applies identically on both entries.
+   */
+  List<SemanticCallFacts.Fact> enrich(
+      AnalysisContext context, AnalysisGraph graph, SourceMetadataScanner sharedScanner) {
     if (context.framework() != framework) {
       throw new IllegalArgumentException(
           "framework model " + framework.id() + " cannot analyze " + context.framework().id());
     }
-    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    SourceMetadataScanner scanner = sharedScanner != null
+        ? sharedScanner : new SourceMetadataScanner(context);
     List<SemanticCallFacts.Fact> facts = new ArrayList<>();
     facts.addAll(routeFacts(context, scanner));
     facts.addAll(injectionFacts(context, scanner));
@@ -1117,20 +1132,6 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       facts.addAll(springLifecycleFacts(context, scanner));
     }
     return List.copyOf(facts);
-  }
-
-  /**
-   * RED stub for issue #237 item C (PLAN-237 §4.3): deliberately
-   * IGNORES the shared scanner and delegates to the construct-fresh
-   * {@link #enrich(AnalysisContext, AnalysisGraph)} — behavior-neutral.
-   * GREEN makes this package-private seam the shared-walk path the
-   * adapter dispatches to (the public-interface method keeps its own
-   * fresh construction for non-BoundedFrameworkModel implementors);
-   * the framework guard above applies identically.
-   */
-  List<SemanticCallFacts.Fact> enrich(
-      AnalysisContext context, AnalysisGraph graph, SourceMetadataScanner sharedScanner) {
-    return enrich(context, graph);
   }
   private List<SemanticCallFacts.Fact> injectionFacts(
       AnalysisContext context, SourceMetadataScanner scanner) {
