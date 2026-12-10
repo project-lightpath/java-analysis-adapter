@@ -4,11 +4,13 @@ import io.quarkus.vertx.ConsumeEvent;
 import jakarta.enterprise.inject.Vetoed;
 
 /**
- * Recorded residual (#94, restated in #159): the Vert.x transformer adds a
- * scope unconditionally but Arc honors the veto, so the class is not a bean.
- * The adapter has no @Vetoed handling (zero matches in src/main) and the
- * auto-add-scope evidence keys on the mechanism + Arc shape only, so the
- * fact still emits — pinned here as a visible over-approximation.
+ * FIXED by #159 Part 2 (K44; PLAN-159 P2.2a): a canonical @Vetoed class is
+ * never an Arc bean candidate (BeanDeployment.findBeans candidate-loop veto
+ * skip, arc-processor 3.40.1 javap), so the Vert.x transformer's
+ * unconditionally added @Singleton is moot and the consumer never registers.
+ * The scenario previously pinned the pre-fix emission as a visible
+ * documented over-approximation; the veto arm of isArcBeanClassShape closes
+ * it — the deliberate, visible change the pin existed to force.
  */
 @Vetoed
 public class VetoedConsumer {

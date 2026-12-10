@@ -99,6 +99,20 @@ final class FrameworkRouteScanning {
       List<Route> result = new ArrayList<>();
       TypeInfo topLevelType = scanner.innermostType(file, file.typeDeclarationStart());
       for (MethodInfo method : SourceMetadataScanner.methods(file)) {
+        // #159 item 3 (FV11): a method declared inside an anonymous
+        // class (or an enum constant body — the anonymous range list
+        // covers both) renders its callee through the position-blind
+        // factOwner; route selection is TypeInfo-based only
+        // (innermostType), so such methods USED to pass and either
+        // fabricate a top-level-owner route or crash on a same-id
+        // collision. Abstain: the binary owner (Outer$1 / E$1) is
+        // unnameable in the text seam. Inclusive bounds
+        // (anonymousTypeContaining) catch the first-method-at-brace
+        // boundary.
+        if (SourceMetadataScannerTextLayer15.anonymousTypeContaining(
+                file, SourceMetadataScanner.declarationStart(file, method.start())) != null) {
+          continue;
+        }
         TypeInfo methodType = scanner.innermostType(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
         if (topLevelType == null || methodType == null

@@ -10,7 +10,10 @@ import java.util.Set;
  * and adds the inherited observer to the observer map BEFORE the
  * declaring-class abstract check (which only gates the
  * {@code @Dependent} promotion); javap receipts in RESOLUTION-159 and
- * RESOLUTION-172, arc-processor 3.40.1.
+ * RESOLUTION-172, arc-processor 3.40.1. The walk reads the Jandex
+ * INDEX ({@code IndexClassLookupUtils.getClassByName}), not bean
+ * candidates — so the base's own veto (K55) or non-candidate shape
+ * is irrelevant to registration.
  *
  * <p>Bounded to ONE level of extends-clause resolution ({@link
  * InheritedSuperclassResolution}, the AGENTS site-filter precedent) and
@@ -26,7 +29,11 @@ import java.util.Set;
  * <p>The subclass's bean evidence is evaluated against the UN-WIDENED
  * auto-add-scope set only — a base entering this set must never become
  * bean evidence for ITS OWN superclass (the non-circularity pin, K20:
- * a chain leaf → middle → top restores the middle, not the top).
+ * a chain leaf → middle → top restores the middle, not the top). The
+ * witness uses the unified #159 Part 2 bean-candidate predicate
+ * ({@code isQuarkusBeanCandidateDeclared}): a non-static-member
+ * subclass (K57) or a vetoed subclass (K50) is not a bean candidate
+ * and witnesses nothing.
  */
 final class InheritedObserverScanning {
 
@@ -194,10 +201,8 @@ final class InheritedObserverScanning {
           continue;
         }
         if (autoAddScopeTypes.contains(typeName)
-            || (FrameworkEntrypointScanning.isArcBeanKindDeclaredType(
-                    scanner, file, typeName)
-                && FrameworkEntrypointScanning.cdiBeanDeclared(
-                    scanner, file, typeName))) {
+            || FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
+                scanner, file, typeName)) {
           return true;
         }
       }

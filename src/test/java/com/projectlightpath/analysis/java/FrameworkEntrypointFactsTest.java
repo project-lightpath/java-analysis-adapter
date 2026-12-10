@@ -8586,9 +8586,22 @@ final class FrameworkEntrypointFactsTest {
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
-    assertEquals(1, factIdCount(facts, "quarkus-proxy-"),
-        "only the outer run() remains a proxy target — the anonymous "
-            + "manifestation abstains; facts: " + facts.frameworkFacts());
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.id().startsWith("quarkus-proxy-")
+                && item.callee().equals("demo.AnonPair#run"))
+            .count(),
+        "exactly ONE proxy fact for demo.AnonPair#run — the outer "
+            + "method; the anonymous same-signature manifestation "
+            + "abstains (the Quarkus proxy arm selects every "
+            + "non-constructor method of the cdiBean file, so the "
+            + "bare id-family count is callee-scoped — the driver "
+            + "sibling keeps its own fact); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.id().startsWith("quarkus-proxy-")
+                && item.callee().equals("demo.AnonPair#driver"))
+            .count(),
+        "the unrelated driver sibling keeps its own proxy fact");
     assertEquals(0, entrypointFactCount(facts),
         "no entrypoint facts exist in this fixture");
   }

@@ -841,8 +841,20 @@ commit messages:
 
 Beyond the two edits, the standing constraint: the
 veto/nesting/constant-body filters may only redden the cells they were
-derived to close plus the two sanctioned inversions; any other
+derived to close plus the sanctioned inversions; any other
 reddening at GREEN is a defect in the fix, not the suite.
+
+GREEN-RUN AMENDMENT (sanctioned edits 3 and 4 — the e2e `*-residual`
+scenario pins, flipped after the first full-gate run exposed them;
+both fixtures/expected-facts carry a FLIPPED note): **`quarkus-event-bus/
+consume-event-vetoed-residual`** and **`quarkus-scheduler/
+scheduled-inner-member-bean-residual`** pin, with in-code notes naming
+exactly the moment a fix should flip them, the two over-approximations
+this change closes (item 2's veto consumer, item 1R's non-static-member
+scheduled method). Their `expectedFacts` become `expectedAbsent`
+counterparts (the suite's decline form). These are the K44/K10 story at
+end-to-end granularity — the same sanctioned class of inversion,
+recorded in the GREEN commit message and RESOLUTION-159.
 
 ## P2.4 TDD protocol
 
