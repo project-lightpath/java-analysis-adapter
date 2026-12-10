@@ -29,6 +29,21 @@ final class AdapterScanDiagnostics {
   }
 
   /**
+   * The item-B/item-C scanner gate, stated ONCE (implementation review
+   * round 1, finding 1 — the previously textually duplicated predicate
+   * at the adapter and here could drift apart, resurrecting the
+   * two-walk divergence with no cell to catch it). A scanner is
+   * constructed exactly for the shapes that read it: SOURCE_TREE input
+   * mode (the unset mode reads as SOURCE_TREE; walk-based #232/#233
+   * codes and the #207 walk-state derivation) or SPRING_BOOT framework
+   * (the Spring Data pass). Every other shape reads no scanner.
+   */
+  static boolean needsScanner(AnalysisContext context) {
+    return context.inputMode() == AnalysisContext.InputMode.SOURCE_TREE
+        || context.framework() == AnalysisContext.Framework.SPRING_BOOT;
+  }
+
+  /**
    * Issue #237 item C — one walk, one truth: derives the adapter-level
    * scan-global diagnostics from the SHARED scanner's cached walk (the
    * run's root-state snapshot) instead of independent disk pre-checks.
@@ -48,14 +63,12 @@ final class AdapterScanDiagnostics {
    */
   static List<SemanticCallFacts.Diagnostic> scanDiagnostics(
       AnalysisContext context, SourceMetadataScanner sharedScanner) {
-    if (sharedScanner == null
-        && (context.inputMode() == AnalysisContext.InputMode.SOURCE_TREE
-            || context.framework() == AnalysisContext.Framework.SPRING_BOOT)) {
-      // The item-B gate: a null shared scanner means no caller-side
-      // construction — construct ONLY for the shapes that read it
-      // (BINARY_ARCHIVE/SOURCE_ARCHIVE non-SPRING runs read no scanner;
-      // the dead-allocation removal, RESOLUTION-232-233 round-2
-      // finding 2).
+    if (sharedScanner == null && needsScanner(context)) {
+      // The shared gate (needsScanner): a null shared scanner means no
+      // caller-side construction — construct ONLY for the shapes that
+      // read it (BINARY_ARCHIVE/SOURCE_ARCHIVE non-SPRING runs read no
+      // scanner; the dead-allocation removal, RESOLUTION-232-233
+      // round-2 finding 2).
       sharedScanner = new SourceMetadataScanner(context);
     }
     List<SemanticCallFacts.Diagnostic> diagnostics =

@@ -162,12 +162,11 @@ public final class JavaAnalysisAdapter {
         ? FrameworkModels.forContext(context.framework())
         : frameworkModel;
     // Issue #237 item C: ONE walk per enrich run — the shared scanner's
-    // lazily-cached walk is the run's root-state snapshot. The item-B
-    // gate (SOURCE_TREE or SPRING_BOOT) keeps every other shape
+    // lazily-cached walk is the run's root-state snapshot. The shared
+    // gate (AdapterScanDiagnostics.needsScanner — stated once,
+    // implementation review round 1 finding 1) keeps every other shape
     // scanner-free.
-    SourceMetadataScanner sharedScanner =
-        context.inputMode() == AnalysisContext.InputMode.SOURCE_TREE
-            || context.framework() == AnalysisContext.Framework.SPRING_BOOT
+    SourceMetadataScanner sharedScanner = AdapterScanDiagnostics.needsScanner(context)
         ? new SourceMetadataScanner(context) : null;
     List<SemanticCallFacts.Diagnostic> diagnostics =
         AdapterScanDiagnostics.scanDiagnostics(context, sharedScanner);
