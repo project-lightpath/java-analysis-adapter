@@ -1,0 +1,82 @@
+package com.projectlightpath.analysis.java;
+
+import java.util.Set;
+
+/**
+ * The Arc {@code @Vetoed} gate (#159 Part 2, split from
+ * {@link FrameworkEntrypointScanning} after the CodeRabbit-round
+ * additions made that class a PMD God Class — the
+ * {@link InheritedObserverScanning} precedent).
+ *
+ * <p>Recognition is canonical: the jakarta spelling only (ArC 3.40.1's
+ * {@code DotNames.VETOED} = jakarta.enterprise.inject.Vetoed, javap),
+ * resolved by qualified spelling or single-type import — with the JLS
+ * 6.4.1 member-shadow guard: an in-scope member type namesake shadows
+ * the import at the declaration annotation (javac-probed for both the
+ * enclosing-member and the self-member shape), making the simple
+ * spelling a lookalike, not a veto.
+ */
+final class ArcVetoScanning {
+
+  /**
+   * The canonical `@Vetoed` spellings ArC 3.40.1 recognizes: the
+   * jakarta annotation only ({@code DotNames.VETOED}, javap-verified —
+   * the javax spelling is not a veto in ArC 3.x). #159 Part 2.
+   */
+  private static final Set<String> VETOED_CANONICAL_NAMES =
+      Set.of("jakarta.enterprise.inject.Vetoed");
+
+  /**
+   * True when the declaring type carries a canonical `@Vetoed`
+   * (jakarta only) on its own annotation block. Deliberately does NOT
+   * model the package-level veto (a {@code package-info} class
+   * annotated {@code @Vetoed}, the second arm of ArC's
+   * {@code isVetoed}) — package-declaration modeling is out of scope
+   * for this bounded change and the shape keeps emitting (documented
+   * over-approximation, PLAN-159 P2.6).
+   *
+   * <p>The QUALIFIED spelling is self-identifying and always applies.
+   * A SIMPLE spelling resolves through the single-type import, which
+   * an in-scope member type namesake SHADOWS (JLS 6.4.1; javac-probed:
+   * the member shadows at the declaration annotation for both the
+   * enclosing-member and the self-member shape — "incompatible types:
+   * Vetoed cannot be converted to Annotation") — such occurrences are
+   * lookalikes, not vetoes (CodeRabbit round on #226, CR-2). The
+   * shadow guards are the same single-level arms the
+   * extends-resolution uses: file-local member declarations
+   * (inherited single level), with deeper inheritance the documented
+   * house residual. Package-private consumers:
+   * {@link FrameworkEntrypointScanning} (the Arc bean-class shape)
+   * and {@link InheritedObserverScanning} (CR-3: concrete vetoed
+   * bases).
+   */
+  static boolean isArcVetoed(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String declaringType) {
+    boolean qualified = false;
+    boolean simple = false;
+    for (SourceMetadataScannerState.AnnotationOccurrence occurrence
+        : SourceMetadataScanner.canonicalAnnotationOccurrences(
+            file, FrameworkEntrypointScanning.declaringTypeAnnotationBlock(
+                scanner, file, declaringType),
+            "Vetoed", VETOED_CANONICAL_NAMES)) {
+      if (VETOED_CANONICAL_NAMES.contains(
+          SourceMetadataScanner.annotationType(occurrence.source()))) {
+        qualified = true;
+      } else {
+        simple = true;
+      }
+    }
+    if (qualified) {
+      return true;
+    }
+    return simple
+        && !QuartzRegistrarSiteScanning.memberTypeShadowsImport(
+            scanner, file, "Vetoed", declaringType)
+        && !InheritedSuperclassResolution.inheritedMemberTypeShadowsImport(
+            scanner, file, "Vetoed", declaringType);
+  }
+
+  private ArcVetoScanning() {}
+}

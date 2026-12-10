@@ -143,14 +143,6 @@ final class FrameworkEntrypointScanning {
       Map.of("ConsumeEvent", AnnotationMechanism.of(
           "io.quarkus.vertx.ConsumeEvent"));
 
-  /**
-   * The canonical `@Vetoed` spellings ArC 3.40.1 recognizes: the
-   * jakarta annotation only ({@code DotNames.VETOED}, javap-verified —
-   * the javax spelling is not a veto in ArC 3.x). #159 Part 2.
-   */
-  private static final Set<String> VETOED_CANONICAL_NAMES =
-      Set.of("jakarta.enterprise.inject.Vetoed");
-
   /** Extracts Spring and Quarkus message-listener entrypoint methods. */
   static List<SourceMetadataScannerState.FrameworkEntrypointMethod> messageListenerMethods(
       SourceMetadataScanner scanner, AnalysisContext.Framework framework) {
@@ -281,8 +273,12 @@ final class FrameworkEntrypointScanning {
     return false;
   }
 
-  /** Annotation-bearing declaration prefix of the declaring type. */
-  private static String declaringTypeAnnotationBlock(
+  /**
+   * Annotation-bearing declaration prefix of the declaring type.
+   * Package-private for {@link ArcVetoScanning} (#159 Part 2; widened,
+   * behavior-identical).
+   */
+  static String declaringTypeAnnotationBlock(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String declaringType) {
@@ -367,12 +363,7 @@ final class FrameworkEntrypointScanning {
    * class ArC then skips (VertxProcessor/SchedulerProcessor
    * autoAddScope have no veto check of their own; raw-source 3.40.1;
    * the consumers are classBeans()-only). Veto recognition is
-   * canonical: the jakarta spelling only ({@code DotNames.VETOED} =
-   * jakarta.enterprise.inject.Vetoed, javap), resolved by qualified
-   * spelling or single-type import — the family-wide canonical-seam
-   * convention (TextLayer12:49–60); the javax spelling and the
-   * wildcard-import veto are documented over-approximations
-   * (RESOLUTION-159).
+   * canonical and shadow-guarded — see {@link ArcVetoScanning}.
    */
   private static boolean isArcBeanClassShape(
       SourceMetadataScanner scanner,
@@ -383,29 +374,9 @@ final class FrameworkEntrypointScanning {
         .filter(type -> !scanner.isLocalType(file, type))
         .filter(type -> !SourceMetadataScanner.hasModifier(
             scanner.typeAnnotationBlock(file, type.start()), "abstract"))
-        .filter(type -> !isArcVetoed(scanner, file, declaringType))
+        .filter(type -> !ArcVetoScanning.isArcVetoed(scanner, file, declaringType))
         .filter(type -> hasStaticMemberEvidence(scanner, file, type))
         .isPresent();
-  }
-
-  /**
-   * True when the declaring type carries a canonical
-   * {@code @Vetoed} (jakarta only — ArC 3.40.1's
-   * {@code DotNames.VETOED}, javap-verified) on its own annotation
-   * block. Deliberately does NOT model the package-level veto (a
-   * {@code package-info} class annotated {@code @Vetoed}, the second
-   * arm of ArC's {@code isVetoed}) — package-declaration modeling is
-   * out of scope for this bounded change and the shape keeps
-   * emitting (documented over-approximation, PLAN-159 P2.6).
-   */
-  private static boolean isArcVetoed(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String declaringType) {
-    return !SourceMetadataScanner.canonicalAnnotationOccurrences(
-            file, declaringTypeAnnotationBlock(scanner, file, declaringType),
-            "Vetoed", VETOED_CANONICAL_NAMES)
-        .isEmpty();
   }
 
   /** True when a nested declaration is effectively static. */

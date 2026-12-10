@@ -156,7 +156,53 @@ four blockers closed, verdict loop-complete at round 5).
   `expectedFacts` → `expectedAbsent` — both fixtures carried notes
   naming this exact flip as the pin's purpose.
 
-## Part 2 — residuals deliberately left (PLAN-159 P2.6)
+## Part 2 — CodeRabbit PR review (round on #226, 3 actionable + 1 nitpick — all folded)
+
+1. **CR-1 (plan table):** the K62b pointer row had swallowed K63's row
+   — fixed (CR-2's own red-flagged row lives in the RED table).
+2. **CR-2 (veto spelling-shadow) — VALID, reproduced, FIXED.** An
+   in-scope member type named `Vetoed` shadows the canonical
+   single-type import at the declaration annotation (JLS 6.4.1;
+   javac-probed for the ENCLOSING-member and SELF-member shapes:
+   the annotation resolves to the member — "incompatible types:
+   Vetoed cannot be converted to Annotation" — so the simple spelling
+   is a lookalike that ArC never sees as the veto). The pre-fix
+   canonical-import arm applied the jakarta veto and wrongly declined
+   (probe-verified). Fix: `isArcVetoed` splits the QUALIFIED spelling
+   (self-identifying, always a veto — K81) from the SIMPLE spelling,
+   which vetoes only when not shadowed by the same single-level arms
+   the extends-resolution uses (`memberTypeShadowsImport`,
+   `inheritedMemberTypeShadowsImport`). The addition tripped PMD's
+   GodClass on `FrameworkEntrypointScanning` (WMC 49), so the veto
+   logic moved to the new `ArcVetoScanning` class (the
+   `InheritedObserverScanning` split precedent). Cells K78/K79/K80
+   (RED → EMIT), K81 (pin). Deeper inheritance chains remain the
+   documented house residual of both guards.
+3. **CR-3 (concrete vetoed bases lose inherited observers) — VALID,
+   FIXED.** ArC registers an inherited observer through a concrete
+   subclass bean for CONCRETE bases too (the superclass walk reads
+   the Jandex index — FV3), and the base's veto only removes the base
+   from candidacy; the Part-2 direct-arm veto therefore lost the
+   concrete-vetoed-base inherited root. Fix: the #172 base predicate
+   admits concrete VETOED bean-annotated bases (class ∧
+   cdiBeanDeclared ∧ (abstract ∨ vetoed)); witness, attribution,
+   non-circularity and the @Scheduled channel unchanged. Cell K82
+   (RED → EMIT); the standalone shape stays declined (K45).
+4. **CR-4 (K61 did not exercise the no-sentinel boundary) — VALID.**
+   K61's fixture `;` is load-bearing (separator path); javadoc/row
+   corrected, and the TRUE no-sentinel shape (nothing after the last
+   constant body) is pinned by K84 (green today, probe-verified).
+
+Mutation receipts: mv10 (shadow guards dropped, veto kept) ⇒ red
+exactly {K78, K79, K80}; mv11 (the CR-3 arm dropped) ⇒ red exactly
+{K82}. A first mv10 attempt mis-targeted (killed the veto arm,
+reddened K44–K50) and was discarded; the corrected run is the
+receipt. Gates after the fold: `make adapter-test` PASS (FactsTest
+304/304, MigrationTest 22/22, e2e 86/86), `make java-lint` PASS
+(GodClass cleared by the ArcVetoScanning split), `make
+adapter-coverage` PASS. Full record: PLAN-159 P2.13.
+
+## Part 2 — residuals deliberately left (all recorded in PLAN-159 P2.6)
 
 Package-level veto (package-info), wildcard-import veto, the `E$N`
 constant-subclass model (a real constant-body static `@Scheduled`

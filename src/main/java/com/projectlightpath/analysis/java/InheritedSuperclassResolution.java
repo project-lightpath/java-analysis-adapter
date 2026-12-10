@@ -140,7 +140,14 @@ final class InheritedSuperclassResolution {
    * or cross-package-inaccessible namesake does not shadow the import
    * and must not cost the root (CodeRabbit round on #214, K39/K40).
    */
-  private static boolean inheritedMemberTypeShadowsImport(
+  /**
+   * True when an INHERITED member type (single level into the
+   * enclosing chain, the #214 K39/K40 rule) namesakes the spelling and
+   * therefore shadows a same-named single-type import. Package-private
+   * for the veto spelling-shadow guard (CodeRabbit round on #226,
+   * CR-2); behavior-identical widening.
+   */
+  static boolean inheritedMemberTypeShadowsImport(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName,

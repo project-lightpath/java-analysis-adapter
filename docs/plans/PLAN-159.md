@@ -776,6 +776,10 @@ crash):
 | K74 | Spring `@RestController` (canonical single-type imports) with outer `@GetMapping("x") m()` + anonymous-class `@GetMapping("x") m()` pair at the SAME rendered path | analyze() COMPLETES; exactly ONE route fact for `demo.Ctrl#m` (the anonymous method abstains). RED-RUN AMENDMENT: the original a/b distinct-path spelling renders DISTINCT ids — no crash, 2 facts — the collision needs identical rendered paths (PR1b); [PR1/PR1b, FV11] |
 | K75 | Quarkus `@Path("e")` enum, two constant bodies each `@GET public String m()` | analyze() COMPLETES; ZERO route facts (both constant-body methods abstained) [PR2, FV11] |
 | K76 | Spring `@RestController`, lone anonymous `@GetMapping anonOnly()` method | ZERO route facts (the fabricated top-level-owner route closes) [PR5, FV11] |
+| K78 | member `@interface Vetoed` in the ENCLOSING type shadows the canonical import; `@Consumer` + `@ConsumeEvent` | EMITS (the shadowed simple spelling is a lookalike — JLS 6.4.1, javac-probed; CodeRabbit CR-2, RED pre-fix) |
+| K79 | the SELF-member shape: member `@interface Vetoed` inside the consuming class | EMITS (javac-probed: the self-member shadows at the class's own declaration annotation; CodeRabbit CR-2, RED pre-fix) |
+| K80 | the INHERITED-member shape: enclosing type extends a selected superclass declaring a visible member `@interface Vetoed` | EMITS (the single-level inherited-member shadow, CR-2's third arm; RED pre-fix) |
+| K81 | the QUALIFIED spelling `@jakarta.enterprise.inject.Vetoed` WITH the member lookalike in scope | declines (qualified is shadow-proof — PIN) |
 
 PIN cells (green before and after — guard exemptions and boundaries):
 
@@ -787,7 +791,7 @@ PIN cells (green before and after — guard exemptions and boundaries):
 | K54 | unscoped class + canonical `@ConsumeEvent`; the token `Vetoed` appears ONLY inside an annotation ARGUMENT on the class's own type block (e.g. `@RolesAllowed("Vetoed")`) — comments are stripped before extraction so their half is moot, and a method-block `@SuppressWarnings("Vetoed")` sits outside the type block entirely | consumer fact STILL EMITS (the veto check reads the declaring-type block with annotation arguments masked; the pin exercises exactly the surface it claims — round 4, finding 9) [P21] |
 | K55 | `@Vetoed @ApplicationScoped` abstract `@Observes` base + concrete `@ApplicationScoped` subclass | base method EMITS (FV3 index walk; the #172 residual-8 non-manifestation) [P18] |
 | K62 | enum + `@ApplicationScoped` + constant-body `@Observes` | no fact (enum kind gate; seam non-interference) [P12] |
-| K62b | (listed with the RED cells above — the pre-existing anonymous crash pair) | — || K63 | unscoped enum + constant-body `@ConsumeEvent` | no fact [P13] |
+| K63 | unscoped enum + constant-body `@ConsumeEvent` | no fact [P13] |
 | K64 | Spring `@Component` enum + constant-body `@EventListener` | NO fact after the seam. RED-RUN AMENDMENT (supersedes the P14 probe row): the Spring bean arm EMITS the constant-body method today, attributed `demo.Named#onEvent` (`spring-message-listener`, POSSIBLE) — the earlier "no fact" probe reading was an artifact; the emission is precisely the item-3 mis-attribution on the SPRING side, so the cell is RED, not a pin [verified in the RED run] |
 | K65 | constant body with nested anonymous + local class; enum-own sibling STATIC `@Scheduled` | sibling EMITS; no crash [P24] |
 | K66 | `@Anno({1, 2})` annotated constant with a body carrying `@Scheduled`; enum-own STATIC `@Scheduled` after `;` | body declines; enum-own EMITS (annotated-constant boundary; arg braces cannot corrupt the jump-balanced scan) |
@@ -798,6 +802,8 @@ PIN cells (green before and after — guard exemptions and boundaries):
 | K71 | enum-nested EXPLICITLY-`static` member class (`public static class Inner`, after `;`) + `@ApplicationScoped` + `@Observes` | EMITS (guards the `;` sentinel and nested-in-enum attribution; a BARE member class of an enum is an inner class — javac-probed `E$Inner(E)` — and must keep declining via `hasStaticMemberEvidence`, so the cell spells `static` explicitly; review round 1, finding 5) |
 | K72 | `import javax.enterprise.inject.Vetoed` + `@Vetoed` + canonical `@ConsumeEvent` | EMITS (jakarta-only canonical set, ArC 3.40.1 vetoless for javax — FV1; review round 1, finding 4a) |
 | K73 | TOP-LEVEL abstract `@ApplicationScoped` base with `@Observes` + concrete STATIC-NESTED (`public static class Sub extends Base` inside an outer class) `@ApplicationScoped` subclass | base observer EMITS via `inheritedObserverBases` membership — the evidence-set disjunct deliberately BYPASSES the new candidate predicate (ArC registers through the subclass bean; the base's own non-candidate shape is irrelevant) — guards a future over-fix shape-gating the base arm (review round 1 finding 4b; RE-SPELLED round 4 BLOCKER: the original nested-BASE spelling is unresolvable today — `memberTypeShadowsImport` abstains on an in-scope member namesake, no extends spelling binds to `Outer$Base` — a NAME-RESOLUTION residual, not a #159 one, recorded here honestly; the witness holds in the re-spelled shape pre- and post-fix through the static-nested subclass, N3 precedent) |
+| K82 | CONCRETE vetoed `@ApplicationScoped` base with `@Observes` + concrete `@ApplicationScoped` subclass | base observer EMITS — the BASE promotion extended to concrete-vetoed bases (ArC's index walk registers the inherited observer for concrete bases too; the veto only removes the base from candidacy — CodeRabbit CR-3, RED pre-fix; the standalone shape stays declined via K45) |
+| K84 | TRUE no-sentinel shape: two constant bodies, NOTHING after the last one (no `;`, no enum-owned members) | completes; ZERO constant-body proxy facts (the terminal loop boundary; CodeRabbit CR-4 PIN — K61 keeps the separator-path coverage; probe-verified green post-GREEN) |
 
 Existing cells that must stay green (regression set): K1–K9, K11–K16,
 K17–K43 (#172 — especially the K18/K19/K31 witness cells, the K38/K41
@@ -1205,7 +1211,67 @@ K48/P20's nested type-annotation-block channel is demonstrably
 reached today.
 
 **Loop status: COMPLETE.** Five adversarial rounds, four blockers
-closed, zero open findings. Implementation proceeds per P2.4.
+closed, zero open findings. Implementation proceeded per P2.4.
+
+## P2.13 CodeRabbit PR review round 1 (on #226) — disposition
+
+3 actionable findings + 1 nitpick, all adjudicated with first-hand
+probes before folding (RED c6231033 → GREEN + docs, this round):
+
+1. **CR-1 (plan table): the K62b pointer row swallowed K63's row.**
+   Valid — the row glued two cells into a malformed single line
+   during the round-5 folds. Fixed: the pointer row removed (K62b's
+   real row lives in the RED table), K63 on its own row.
+2. **CR-2 (veto spelling-shadow): VALID and REPRODUCED.** A member
+   type namesake shadowing the canonical single-type import made the
+   simple `@Vetoed` spelling resolve to the LOOKALIKE (javac-probed
+   for the enclosing-member AND self-member shapes: "incompatible
+   types: Vetoed cannot be converted to Annotation"; the annotation's
+   binary type is the member), while the adapter's canonical-import
+   arm applied the jakarta veto and wrongly DECLINED (probe-verified
+   against the then-current tree). Fix: `isArcVetoed` (moved to the
+   new `ArcVetoScanning` class after the addition tripped PMD's
+   GodClass on `FrameworkEntrypointScanning` — WMC 49 — the
+   `InheritedObserverScanning` split precedent) distinguishes the
+   QUALIFIED spelling (self-identifying, always applies, K81) from
+   the SIMPLE spelling, which applies only when NOT shadowed — the
+   same single-level arms the extends-resolution uses
+   (`memberTypeShadowsImport`, `inheritedMemberTypeShadowsImport`,
+   widened behavior-identically). Cells K78/K79/K80 (enclosing,
+   self, inherited shapes — all RED pre-fix, EMIT post-fix), K81
+   (shadow-proof qualified pin). Residual: deeper inheritance chains
+   (the documented house residual of both guards).
+3. **CR-3 (concrete vetoed bases lose inherited observers): VALID.**
+   The direct arm's veto (K45-direction) also removed the CONCRETE
+   vetoed base's observer from the #172 inherited channel, but ArC
+   registers the inherited observer through the subclass bean for
+   concrete bases too — the superclass walk reads the Jandex index
+   (FV3 receipt), and the base's veto only removes the base from
+   candidacy. Fix: the base predicate admits CONCRETE VETOED
+   bean-annotated bases (`isAbstractObservesBeanBase` = class ∧
+   cdiBeanDeclared ∧ (abstract ∨ vetoed)); the witness, attribution,
+   non-circularity, and @Scheduled channel are unchanged (#172
+   structure). Cell K82 (RED pre-fix, EMITS post-fix); the standalone
+   shape stays declined (K45 existing pin).
+4. **CR-4 (K61 does not exercise the no-sentinel boundary): VALID.**
+   K61's fixture's `;` before the abstract member is load-bearing —
+   the cell exercises the SEPARATOR path, not termination at the
+   enum's closing brace. K61's javadoc and plan row corrected; the
+   TRUE no-sentinel shape (nothing after the last constant body) is
+   pinned by K84, probe-verified green on the current tree.
+
+Mutation receipts (focused runs): **mv10** (both shadow guards
+dropped, veto kept) ⇒ red EXACTLY {K78, K79, K80}; **mv11** (the CR-3
+vetoed-concrete arm dropped from the base predicate) ⇒ red EXACTLY
+{K82}. A first mv10 attempt mis-targeted the mutation (returned
+`false` for the whole simple arm, killing the veto — reddened
+K44–K50) and was discarded; the corrected run is the receipt.
+
+Gates after the fold: `make adapter-test` PASS zero failures
+(FactsTest 304/304, JavacProxyTargetMigrationTest 22/22,
+E2eScenarioSuiteTest 86/86),
+`make java-lint` PASS (GodClass cleared by the ArcVetoScanning
+split), `make adapter-coverage` PASS.
 
 **RED-run amendments (recorded by the plan owner during RED_159R2,
 supersedes the affected rows above):**

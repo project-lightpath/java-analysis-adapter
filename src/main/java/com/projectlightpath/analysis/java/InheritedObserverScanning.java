@@ -63,14 +63,25 @@ final class InheritedObserverScanning {
   }
 
   /**
-   * True when the type meets base conditions 1–3 (PLAN-172 §4): a class
-   * (a record cannot be extended; interfaces and enums cannot be
-   * superclasses), abstract, and carrying a CDI bean-defining annotation.
-   * The canonical-@Observes condition is the non-empty method-name set.
-   * Staticness is deliberately not consulted — the direct arm
-   * (Gate.BEAN) ignores it too, and the inherited arm inherits that
-   * behavior through the same gate (K33, the adapter-consistency
-   * contract).
+   * True when the type meets base conditions 1–3 (PLAN-172 §4,
+   * extended by the CodeRabbit round on #226, CR-3): a class (a record
+   * cannot be extended; interfaces and enums cannot be superclasses),
+   * carrying a CDI bean-defining annotation, and NOT a standalone bean
+   * under its own shape — ABSTRACT (the original #172 condition:
+   * Arc's candidate loop rejects abstract classes) OR CONCRETE BUT
+   * VETOED (the Part-2 condition: the candidate loop skips
+   * `SkippedReason.VETOED`, so the base's `@Observes` method is never
+   * registered standalone). In both shapes ArC still registers the
+   * inherited observer through a concrete subclass BEAN — the
+   * superclass walk reads the Jandex index, not candidates, for
+   * abstract and concrete bases alike (javap
+   * `IndexClassLookupUtils.getClassByName`, offsets 1185–1212), and
+   * the base's veto/abstractness only removes the base from
+   * candidacy. The canonical-@Observes condition is the non-empty
+   * method-name set. Staticness is deliberately not consulted — the
+   * direct arm (Gate.BEAN) ignores it too, and the inherited arm
+   * inherits that behavior through the same gate (K33, the
+   * adapter-consistency contract).
    */
   private static boolean isAbstractObservesBeanBase(
       SourceMetadataScanner scanner,
@@ -78,9 +89,10 @@ final class InheritedObserverScanning {
       SourceMetadataScannerState.TypeInfo type,
       String typeName) {
     return "class".equals(type.kind())
-        && SourceMetadataScanner.hasModifier(
-            scanner.typeAnnotationBlock(file, type.start()), "abstract")
-        && FrameworkEntrypointScanning.cdiBeanDeclared(scanner, file, typeName);
+        && FrameworkEntrypointScanning.cdiBeanDeclared(scanner, file, typeName)
+        && (SourceMetadataScanner.hasModifier(
+                scanner.typeAnnotationBlock(file, type.start()), "abstract")
+            || ArcVetoScanning.isArcVetoed(scanner, file, typeName));
   }
 
   /**
