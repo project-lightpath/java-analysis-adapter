@@ -50,6 +50,26 @@ final class AdvisoryJavacNameAnswers {
       String topLevel,
       String nested,
       List<AdvisoryDeclaredRootWalk.WalkedFile> sites) {
+    // PLAN-211 §19 F3 (CodeRabbit 7O5T, the owner-present open cell +
+    // R19-3/R19-5/R20-4): the exact TOP_LEVEL resolve of the RAW
+    // query answers FIRST — the coherence principle (one precedence
+    // rule across both authorities; the index-side exceeds the
+    // walk-keyed rule on secondary literal top-levels — the A10
+    // recovery direction, cell 16). A MULTI-entry (duplicate-flagged)
+    // resolve falls through to the enclosing branch — never get(0);
+    // an exact hit whose current-walk join comes up empty (a
+    // stale-deleted file) also falls through (the arm-scope class:
+    // never lose the enclosing branch's answer).
+    List<JavacSourceSymbolIndex.TypeInfo> exact =
+        topLevelHits(index, query);
+    if (exact.size() == 1) {
+      List<AdvisoryDeclaredRootWalk.WalkedFile> exactSites =
+          mergeSites(sites, joinedSites(exact));
+      if (!exactSites.isEmpty()) {
+        return Optional.of(new AdvisoryTypeLookup.AdvisoryTypeAnswer(
+            query, query, null, false, orderedSites(exactSites)));
+      }
+    }
     List<JavacSourceSymbolIndex.TypeInfo> enclosing =
         topLevelHits(index, topLevel);
     if (enclosing.isEmpty()) {
@@ -102,19 +122,12 @@ final class AdvisoryJavacNameAnswers {
     if (!sites.isEmpty()) {
       return Optional.empty();
     }
-    List<JavacSourceSymbolIndex.TypeInfo> exact =
-        topLevelHits(index, query);
-    if (!exact.isEmpty()) {
-      List<AdvisoryDeclaredRootWalk.WalkedFile> exactSites =
-          joinedSites(exact);
-      if (!exactSites.isEmpty()) {
-        return Optional.of(new AdvisoryTypeLookup.AdvisoryTypeAnswer(
-            query, query, null, false, orderedSites(exactSites)));
-      }
-      return Optional.empty();
-    }
     Map<Path, AdvisoryDeclaredRootWalk.WalkedFile> byFile =
         walkedFileByPath();
+    // (The answer()-level exact-first branch answers the raw query's
+    // TOP_LEVEL hit before this arm is reached — PLAN-211 §19 R19-4:
+    // the former exact check is deleted here; its multi-entry
+    // fall-through and empty-join fall-through live in answer().)
     // PLAN-211 §17 T7 (CodeRabbit B-CCrLT): filter the candidates to
     // CURRENT hits BEFORE selecting — the get(0) hit may be a deleted
     // file's while a surviving duplicate still declares the chain;
@@ -252,23 +265,34 @@ final class AdvisoryJavacNameAnswers {
   }
 
   /**
-   * The candidate spellings one query resolves under: the raw
-   * spelling plus its BINARY-normalized form (the first {@code .} —
-   * the package/type boundary — kept, every later {@code .} a
-   * {@code $}), which is the index's binary key for every mixed
-   * separator sequence ({@code demo.A$B.C} and
-   * {@code demo.Secondary.Middle$Leaf} both normalize to their
-   * members' binary names).
+   * The candidate spellings one query resolves under (PLAN-211 §19 F4,
+   * CodeRabbit 7O5t's multi-segment open cell): the raw spelling
+   * FIRST, then for each boundary dot {@code i} (dots 1..i kept —
+   * multi-segment packages keep their prefix dots) every later dot a
+   * {@code $} — tried rightmost-boundary-BACKWARD so the
+   * least-exotic, usually-correct spelling precedes. The index's
+   * exact-map lookup safely discards wrong candidates (a {@code $} is
+   * illegal in package spellings, so wrong-boundary candidates are
+   * structurally non-keys, the one recorded default-package exception
+   * being the §15 get(0) INFO note).
    */
   private static List<String> candidateSpellings(String query) {
-    int firstDot = query.indexOf('.');
-    if (firstDot < 0) {
+    if (query.indexOf('.') < 0 || query.indexOf('$') < 0) {
       return List.of(query);
     }
-    String normalized = query.substring(0, firstDot + 1)
-        + query.substring(firstDot + 1).replace('.', '$');
-    return normalized.equals(query)
-        ? List.of(query) : List.of(query, normalized);
+    LinkedHashSet<String> spellings = new LinkedHashSet<>();
+    spellings.add(query);
+    List<Integer> dots = new ArrayList<>();
+    for (int index = query.indexOf('.'); index >= 0;
+        index = query.indexOf('.', index + 1)) {
+      dots.add(index);
+    }
+    for (int position = dots.size() - 2; position >= 0; position--) {
+      int boundary = dots.get(position);
+      spellings.add(query.substring(0, boundary + 1)
+          + query.substring(boundary + 1).replace('.', '$'));
+    }
+    return List.copyOf(spellings);
   }
 
   /**

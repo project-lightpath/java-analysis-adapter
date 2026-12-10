@@ -514,11 +514,19 @@ class JavacMainMethodAuthorityTest {
   }
 
   /**
-   * Cell 14 (CR-M-ownership): a top-level type literally named
-   * {@code Outer$Inner} is not Outer's member and cannot confirm a chain.
+   * Cell 14 (CR-M-ownership, FLIPPED per PLAN-211 §19 F3 + R19-5/R21
+   * — the one sanctioned pin edit): a top-level type literally named
+   * {@code Outer$Inner} IS the exact answer for the raw query — the
+   * exact TOP_LEVEL resolve answers first (the coherence principle:
+   * one precedence rule across both authorities; the index side
+   * EXCEEDS the walk-keyed rule on secondary literal top-levels —
+   * the A10 recovery direction, cell 16). The ownership discipline
+   * is unchanged: a same-spelling top-level never confirms a CHAIN
+   * (the {@code a0l} intent stays pinned by cell 18's both-spelling
+   * assertions and {@code memberChainHits} canonical equality).
    */
   @Test
-  void literalDollarTopLevelDoesNotConfirmAChain() throws IOException {
+  void literalDollarTopLevelIsTheExactAnswer() throws IOException {
     Path sourceRoot = root("cell14");
     write(sourceRoot, "demo/Outer.java",
         "package demo; public class Outer { }\n");
@@ -528,9 +536,13 @@ class JavacMainMethodAuthorityTest {
     AdvisoryTypeLookup.AdvisoryTypeAnswer answer =
         AdvisoryTypeLookup.of(context(sourceRoot, null, 17))
             .resolve("demo.Outer$Inner").orElseThrow();
-    assertTrue(answer.nestedTypeUnverified(),
-        "demo.Outer declares no member Inner — a same-spelling top-level "
-            + "type is not ownership: " + answer);
+    assertEquals("demo.Outer$Inner", answer.typeName(),
+        "the exact TOP_LEVEL declaration answers the raw query: "
+            + answer);
+    assertNull(answer.nestedTypeName(), answer.toString());
+    assertFalse(answer.nestedTypeUnverified(),
+        "the exact declaration verifies itself — no chain borrowed: "
+            + answer);
   }
 
   /**
@@ -707,7 +719,88 @@ class JavacMainMethodAuthorityTest {
     assertEquals("C", answer.nestedTypeName(), answer.toString());
   }
 
-  /** Cell 21 (7O5t): a mixed multi-level spelling recovers like its dotted twin. */
+  /**
+   * Cell 32 (PLAN-211 §19 F4, R19-6/R19-7): a MULTI-SEGMENT package's
+   * mixed spelling recovers through the every-split-point
+   * normalization — {@code com.demo.Secondary.Middle$Leaf} keeps the
+   * two-segment prefix and $-joins the class chain
+   * ({@code com.demo.Secondary$Middle$Leaf}, the member's real binary
+   * key). The full CHAIN {@code Middle { Leaf }} recovers verified.
+   */
+  @Test
+  void multiSegmentPackageMixedSpellingRecovers() throws IOException {
+    Path sourceRoot = root("cell32");
+    write(sourceRoot, "com/demo/First.java", """
+        package com.demo;
+        public class First { }
+        class Secondary {
+          class Middle { class Leaf { } }
+        }
+        """);
+    System.setProperty(FLAG, "true");
+    AdvisoryTypeLookup.AdvisoryTypeAnswer answer =
+        AdvisoryTypeLookup.of(context(sourceRoot, null, 17))
+            .resolve("com.demo.Secondary.Middle$Leaf")
+            .orElseThrow(() -> new org.opentest4j.AssertionFailedError(
+                "the multi-segment normalization recovers the member's "
+                    + "binary key com.demo.Secondary$Middle$Leaf"));
+    assertEquals("com.demo.Secondary", answer.typeName(),
+        answer.toString());
+    assertEquals("Middle$Leaf", answer.nestedTypeName(),
+        answer.toString());
+    assertFalse(answer.nestedTypeUnverified(),
+        "the full chain Middle { Leaf } verifies: " + answer);
+  }
+
+  /**
+   * Cell 34 (PLAN-211 §19 R20-3, the annotation seam-B sibling —
+   * landed per the pre-authorized green-at-HEAD fallback): the
+   * mirrored duplicate @interface geometry. javac's duplicate
+   * handling kills the later-entered unit's decl, and a CROSS-FILE
+   * usage in the killed file binds (by javac's own resolution) to
+   * the SURVIVING @interface — so the member the lookup returns IS
+   * the one the usage denotes: no false attribution; the former
+   * "member shape" corridor is closed by binding semantics (member
+   * questions answer about the TYPE, whose file-identity is the
+   * @interface's own, not the usage's). The pin: the usage in the
+   * killed file resolves against the surviving member with NO
+   * fabricated member shape for the killed copy's own member —
+   * both-copy ambiguity would decline (the existing ambiguity
+   * guard), single-survivor is correct attribution.
+   */
+  @Test
+  void duplicateInterfaceUsageBindsTheSurvivingMember() throws IOException {
+    Path sourceRoot = root("cell34");
+    write(sourceRoot, "demo/Aa.java", """
+        package demo;
+        public @interface Foo { String value() default "a"; }
+        """);
+    write(sourceRoot, "demo/Zz.java", """
+        package demo;
+        @interface Foo { int count(); }
+        @Foo(value = "x")
+        public class ZzUsage { }
+        """);
+    System.setProperty(FLAG, "true");
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(context(sourceRoot, null, 17));
+    Optional<JavacSourceSymbolIndex.MemberInfo> member =
+        JavacAnnotationAccess.of(scanner).member("demo.Foo", "value", 0);
+    assertTrue(member.isPresent(),
+        "the SURVIVING @interface's member answers the cross-file "
+            + "usage's question — javac binds the killed file's usage "
+            + "to the surviving type: " + member);
+    assertTrue(member.orElseThrow().errorType() == false,
+        "the surviving member is not error-typed: " + member);
+    Optional<JavacSourceSymbolIndex.MemberInfo> killedCopy =
+        JavacAnnotationAccess.of(scanner).member("demo.Foo", "count", 0);
+    assertTrue(killedCopy.isEmpty(),
+        "the killed copy's OWN member is never recorded — no member "
+            + "shape can be fabricated from it: " + killedCopy);
+  }
+
+  /**
+   * Cell 21 (7O5t): a mixed multi-level spelling recovers like its dotted twin. */
   @Test
   void mixedMultiLevelSpellingRecovers() throws IOException {
     Path sourceRoot = root("cell21");
