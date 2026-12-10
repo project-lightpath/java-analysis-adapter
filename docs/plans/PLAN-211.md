@@ -1505,3 +1505,28 @@ is corrected here; the honest state and dispositions:
 - **R20-6 (verified):** R19-6's arithmetic confirmed (i ranges 1..n-1
   rightmost-backward; wrong-boundary candidates structurally
   non-keys); F2/F3/F4 mutually orthogonal; no other interactions.
+
+### §19 amendments (plan-review round 3, REVIEW_211_plan_21)
+
+- **R21-1 (MAJOR, doc-only — the R19-1/R20-2 fixture fork
+  reconciled).** R19-1's measured numbers (flag-on 2 / flag-off 1)
+  belong to the round-1 probe fixture (whose candidate file carried
+  one textually-classic main); R20-2's pinned cell-33 content has no
+  classic textual main. Cell 33's CANONICAL fixture, resolving the
+  fork so the business assertion is neither failing nor vacuous:
+  the CANDIDATE file declares an int-return `main(String[] args)`
+  and the escaped-comment fake `void main(int n)` (both textually
+  NON-classic); the DUPLICATE foreign file (sorting first) declares
+  `public static void main(String[] args)` (classic). Expectations —
+  RED: flag-on = 2 classic facts (the fake AND the int-return
+  candidate both borrow the foreign member's classic shape through
+  the open corridor; flag-off = 0 — the documented control,
+  fix-independent by construction); GREEN: flag-on = 0 / flag-off =
+  0. The seam-level assertion (correlated member PRESENT at RED,
+  `member_absent` post-fix — R20-5's code pin) is the cell's second
+  arm; both arms fail at RED by measurement. The round-1 probe's
+  flag-off=1 is recorded here as the probe fixture's own content,
+  superseded by the canonical cell.
+- **INFO (verified, no action):** the seam-B guard threads through
+  both callers' in-scope candidate file; the §19 fold convention is
+  consistent with the earlier amendment blocks.
