@@ -2,6 +2,6 @@ package demo;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
-/** K16: the concrete subclass bean that would inherit the observer. */
+/** K16 (#172): the concrete subclass bean that registers the inherited observer. */
 @ApplicationScoped
 public class ConcreteChild extends AbstractBase { }
