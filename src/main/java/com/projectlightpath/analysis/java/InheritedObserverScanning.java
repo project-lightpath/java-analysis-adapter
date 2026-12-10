@@ -1,6 +1,8 @@
 package com.projectlightpath.analysis.java;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -20,14 +22,22 @@ import java.util.Set;
  * to bases that themselves carry a bean-defining annotation — the
  * accidental coverage the #159 kind gate lost. The un-annotated-base
  * shape belongs to the #84/#94 inheritance-following family and stays
- * declined. The returned set rides the {@code @Observes} scan's
- * bean-evidence channel ONLY: the {@code @Scheduled} scan keeps
- * declining the same shape (a non-static {@code @Scheduled} on an
- * abstract class is a guaranteed Quarkus build failure,
+ * declined.
+ *
+ * <p>#238 item 1 (R2): the witness is PER-SIGNATURE. The returned map
+ * rides the {@code @Observes} scan's bean-evidence channel ONLY — and
+ * at SIGNATURE granularity: a base key registers only when at least
+ * one single-level bean-evidence subclass does not itself declare a
+ * colliding key (ArC's inherited-method walk dedupes per
+ * {@code MethodSignatureKey}, so a partial override costs only the
+ * overridden key; cells K96/K97/K97b, PLAN-238 §2.1). The
+ * {@code @Scheduled} scan keeps declining the same shapes (a
+ * non-static {@code @Scheduled} on an abstract class is a guaranteed
+ * Quarkus build failure,
  * {@code SchedulerProcessor.collectScheduledMethods}).
  *
  * <p>The subclass's bean evidence is evaluated against the UN-WIDENED
- * auto-add-scope set only — a base entering this set must never become
+ * auto-add-scope set only — a base entering this map must never become
  * bean evidence for ITS OWN superclass (the non-circularity pin, K20:
  * a chain leaf → middle → top restores the middle, not the top). The
  * witness uses the unified #159 Part 2 bean-candidate predicate
@@ -38,19 +48,27 @@ import java.util.Set;
 final class InheritedObserverScanning {
 
   /**
-   * Declaring-type names of abstract or vetoed bases that declare a
-   * canonical {@code @Observes} method and have a single-level
-   * concrete subclass bean in the selected files. #159 P2.15 F5: the
-   * witness consults THREE local-evidence kinds — the ConsumeEvent
-   * auto-add-scope promotions, the unified bean-candidate predicate,
-   * and the SCHEDULER auto-add-scope promotions (witness-only; never
-   * in the observer evidence channel, R3).
+   * The WITNESSED {@code @Observes} SIGNATURE KEYS (ONE level of
+   * extends-clause resolution) of abstract or vetoed bases: map base
+   * declaring type → the base's signature keys that at least one
+   * single-level bean-evidence subclass does not itself declare
+   * (per-key — #238 item 1, R2). A base whose every key is overridden
+   * on every bean-evidence subclass gets NO entry (never an
+   * empty-set value); a base with zero canonical {@code @Observes}
+   * methods is never entered. #159 P2.15 F5: the witness consults
+   * THREE local-evidence kinds — the ConsumeEvent auto-add-scope
+   * promotions, the unified bean-candidate predicate, and the
+   * SCHEDULER auto-add-scope promotions (witness-only; never in the
+   * observer evidence channel, R3). Same-named bases across files are
+   * UNION-MERGED (plan-review round 2, NIT 4 — a put-overwrite would
+   * silently narrow the pre-existing type-channel
+   * over-approximation).
    */
-  static Set<String> inheritedObserverBases(
+  static Map<String, Set<String>> inheritedObserverSignatures(
       SourceMetadataScanner scanner,
       Set<String> consumeEventAutoAddScopeTypes,
       Set<String> schedulerAutoAddScopeTypes) {
-    Set<String> result = new HashSet<>();
+    Map<String, Set<String>> result = new HashMap<>();
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(file)) {
@@ -58,15 +76,40 @@ final class InheritedObserverScanning {
         Set<String> observesMethodSignatureKeys =
             observesMethodSignatureKeys(scanner, file, typeName);
         if (isAbstractObservesBeanBase(scanner, file, type, typeName)
-            && !observesMethodSignatureKeys.isEmpty()
-            && concreteSubclassBeanExists(
-                scanner, typeName, observesMethodSignatureKeys,
-                consumeEventAutoAddScopeTypes, schedulerAutoAddScopeTypes)) {
-          result.add(typeName);
+            && !observesMethodSignatureKeys.isEmpty()) {
+          Set<String> witnessed = witnessedObserverSignatureKeys(
+              scanner, typeName, observesMethodSignatureKeys,
+              consumeEventAutoAddScopeTypes, schedulerAutoAddScopeTypes);
+          if (!witnessed.isEmpty()) {
+            result.merge(typeName, witnessed, (a, b) -> {
+              Set<String> union = new HashSet<>(a);
+              union.addAll(b);
+              return union;
+            });
+          }
         }
       }
     }
-    return Set.copyOf(result);
+    return Map.copyOf(result);
+  }
+
+  /**
+   * True when the method's (declaring type, signature key) carries an
+   * inherited-observer witness — the gate-side lookup of the map
+   * built by {@link #inheritedObserverSignatures}. Fails closed on an
+   * absent entry ({@code getOrDefault}; plan-review round 2, NIT 4 —
+   * {@code Map.get}'s null return is never consulted). Key format is
+   * the SAME helper the witness uses ({@link #observerSignatureKey}).
+   * Package-private for {@link FrameworkEntrypointScanning}.
+   */
+  static boolean witnessedFor(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String declaringType,
+      SourceMetadataScannerState.MethodInfo method,
+      Map<String, Set<String>> witnesses) {
+    return witnesses.getOrDefault(declaringType, Set.of())
+        .contains(observerSignatureKey(scanner, file, method));
   }
 
   /**
@@ -110,10 +153,7 @@ final class InheritedObserverScanning {
    * The SIGNATURE KEYS of the type's own methods carrying a canonical
    * {@code @Observes} parameter annotation (jakarta or javax — the
    * CDI_OBSERVES_ANNOTATIONS canonical set); empty when the type
-   * declares none. The key mirrors ArC's MethodSignatureKey as far as
-   * the text seam allows: method name, parameter TYPE texts
-   * (annotations and names ignored — the parameters() parser), and the
-   * return type, whitespace-normalized.
+   * declares none.
    */
   private static Set<String> observesMethodSignatureKeys(
       SourceMetadataScanner scanner,
@@ -137,24 +177,21 @@ final class InheritedObserverScanning {
   }
 
   /**
-   * True when the type declares a method whose signature key collides
-   * with one of the given base keys — ArC's
-   * {@code Methods.isOverridden}-equivalent dedupe (name + parameter
-   * types + return type; visibility and staticness ignored, JLS
-   * override semantics do NOT apply — a private same-signature
-   * namesake still costs the witness because ArC's key ignores
-   * visibility; a same-name OVERLOAD with a different signature does
-   * not). See {@link #concreteSubclassBeanExists}.
+   * True when the type declares a method with the GIVEN signature key
+   * — ArC's {@code Methods.isOverridden}-equivalent dedupe check for
+   * ONE key: name, parameter types, and return type, with visibility
+   * and staticness IGNORED (JLS override semantics do NOT apply — a
+   * private same-signature namesake still costs the key, a same-name
+   * OVERLOAD with a different signature does not).
    */
-  private static boolean declaresCollidingMethod(
+  private static boolean declaresSignature(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String typeName,
-      Set<String> baseObserverSignatureKeys) {
+      String signatureKey) {
     for (SourceMetadataScannerState.MethodInfo method
         : SourceMetadataScanner.methods(file)) {
-      if (!baseObserverSignatureKeys.contains(
-              observerSignatureKey(scanner, file, method))) {
+      if (!signatureKey.equals(observerSignatureKey(scanner, file, method))) {
         continue;
       }
       if (scanner.typeContaining(
@@ -166,8 +203,88 @@ final class InheritedObserverScanning {
     return false;
   }
 
-  /** The signature key of one method (see {@link #observesMethodSignatureKeys}). */
-  private static String observerSignatureKey(
+  /**
+   * The base's signature keys WITNESSED by a selected type whose
+   * extends-clause first name resolves to the base (condition 4a —
+   * ONE level, {@link InheritedSuperclassResolution}) and that is
+   * bean-declared by the UN-WIDENED evidence of condition 4b: the
+   * auto-add-scope promotions, or the Arc bean-candidate kind plus a
+   * CDI bean-defining annotation. The map being built is never
+   * consulted here (non-circularity, K20).
+   *
+   * <p>#238 item 1 (R2): the witness is PER-KEY. ArC's
+   * inherited-method walk dedupes by {@code MethodSignatureKey} —
+   * name, parameter types, and return type, with visibility and
+   * staticness IGNORED (Jandex: "everything else is ignored,
+   * including visibility") — and skips the inherited observer when
+   * the subclass declares a colliding key; a re-declared
+   * @Observes override is registered as the SUBCLASS's observer
+   * (which the direct arm emits on its own). So a subclass's
+   * colliding declaration costs only ITS key — every base key the
+   * bean subclass does not declare stays witnessed through that bean
+   * (and a key overridden by one child is witnessed through any
+   * other bean child that does not declare it; K97b). The key is
+   * compared on parameter/return TYPE TEXT, approximating Jandex's
+   * erased types: the under-match residual is generic specialization
+   * (different text, same erasure keeps the witness — recorded in
+   * PLAN-172-coderabbit-rounds), carried unchanged by this
+   * per-signature channel, which closes R2 on both the abstract- and
+   * the vetoed-base arms (cells K96/K97/K97b).
+   */
+  private static Set<String> witnessedObserverSignatureKeys(
+      SourceMetadataScanner scanner,
+      String baseTypeName,
+      Set<String> baseObserverSignatureKeys,
+      Set<String> consumeEventAutoAddScopeTypes,
+      Set<String> schedulerAutoAddScopeTypes) {
+    Set<String> witnessed = new HashSet<>();
+    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(file)) {
+        String typeName = scanner.typeContaining(file, type.start());
+        if (typeName.equals(baseTypeName)
+            || !InheritedSuperclassResolution.extendedSuperclass(scanner, file, typeName)
+                .map(baseTypeName::equals)
+                .orElse(false)) {
+          continue;
+        }
+        // P2.15 F5: the SCHEDULER auto-add-scope promotions are a
+        // third witness evidence kind (witness-only — never in the
+        // observer evidence channel, R3); the raw-index static branch
+        // promotes no bean (FV5, K93b's instance-only filter).
+        if (!(consumeEventAutoAddScopeTypes.contains(typeName)
+            || schedulerAutoAddScopeTypes.contains(typeName)
+            || FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
+                scanner, file, typeName))) {
+          continue;
+        }
+        // #238 item 1 (R2): a subclass's colliding declaration costs
+        // only ITS key — ArC dedupes per MethodSignatureKey, so every
+        // base key this subclass does not declare stays witnessed
+        // through THIS bean (and per-key through any other bean
+        // subclass that does not declare it).
+        for (String key : baseObserverSignatureKeys) {
+          if (!declaresSignature(scanner, file, typeName, key)) {
+            witnessed.add(key);
+          }
+        }
+      }
+    }
+    return Set.copyOf(witnessed);
+  }
+
+  /**
+   * The signature key of one method, mirroring ArC's
+   * MethodSignatureKey as far as the text seam allows: method name,
+   * parameter TYPE texts (annotations and names ignored — the
+   * parameters() parser), and the return type,
+   * whitespace-normalized. Package-private and SINGLE-SOURCED: the
+   * SAME helper computes the witness map, the per-subclass collision
+   * check, and the gate-side lookup (one key format — the duplication
+   * hazard RESOLUTION-159 records for the kind-filter text applies
+   * with force here).
+   */
+  static String observerSignatureKey(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.MethodInfo method) {
@@ -179,65 +296,6 @@ final class InheritedObserverScanning {
     return key.append('\u0000')
         .append(method.returnType().replaceAll("\\s+", ""))
         .toString();
-  }
-
-  /**
-   * True when a selected type's extends-clause first name resolves to the
-   * base (condition 4a) and that type is bean-declared by the UN-WIDENED
-   * evidence of condition 4b: the auto-add-scope promotion, or the Arc
-   * bean-candidate kind plus a CDI bean-defining annotation. The bases
-   * set being built is never consulted here (non-circularity, K20).
-   *
-   * <p>A subclass that declares a method with the SAME SIGNATURE KEY as
-   * one of the base's @Observes methods is not a promotion witness
-   * (CodeRabbit round on #214): ArC's inherited-method walk dedupes by
-   * {@code MethodSignatureKey} — name, parameter types, and return
-   * type, with visibility and staticness IGNORED (Jandex: "everything
-   * else is ignored, including visibility") — and skips the inherited
-   * observer when the subclass declares a colliding key; a re-declared
-   * @Observes override is registered as the SUBCLASS's observer (which
-   * the direct arm emits on its own). The key is compared on
-   * parameter/return TYPE TEXT, approximating Jandex's erased types:
-   * the under-match residual is generic specialization (different
-   * text, same erasure keeps the witness — recorded in
-   * PLAN-172-coderabbit-rounds); a PARTIAL override (the subclass
-   * overrides one of several @Observes methods) loses the
-   * non-overridden methods' registration at type granularity — both
-   * bounded residuals of the type-level channel (R2, extended to
-    * the vetoed-base corners by the #159 P2.15 round).
-   */
-  private static boolean concreteSubclassBeanExists(
-      SourceMetadataScanner scanner,
-      String baseTypeName,
-      Set<String> baseObservesMethodNames,
-      Set<String> consumeEventAutoAddScopeTypes,
-      Set<String> schedulerAutoAddScopeTypes) {
-    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(file)) {
-        String typeName = scanner.typeContaining(file, type.start());
-        if (typeName.equals(baseTypeName)
-            || !InheritedSuperclassResolution.extendedSuperclass(scanner, file, typeName)
-                .map(baseTypeName::equals)
-                .orElse(false)) {
-          continue;
-        }
-        if (declaresCollidingMethod(scanner, file, typeName, baseObservesMethodNames)) {
-          continue;
-        }
-        // P2.15 F5: the SCHEDULER auto-add-scope promotions are a
-        // third witness evidence kind (witness-only — never in the
-        // observer evidence channel, R3); the raw-index static branch
-        // promotes no bean (FV5, K93b's instance-only filter).
-        if (consumeEventAutoAddScopeTypes.contains(typeName)
-            || schedulerAutoAddScopeTypes.contains(typeName)
-            || FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
-                scanner, file, typeName)) {
-          return true;
-        }
-      }
-    }
-    return false;
   }
 
   /** The canonical @Observes spellings, shared with the scan's mechanism map. */

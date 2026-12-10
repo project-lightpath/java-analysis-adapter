@@ -152,7 +152,7 @@ final class FrameworkEntrypointScanning {
       SourceMetadataScanner scanner, AnalysisContext.Framework framework) {
     if (framework == AnalysisContext.Framework.SPRING_BOOT) {
       return entrypointMethods(scanner, framework, SPRING_LISTENER_ANNOTATIONS,
-          false, "message_listener", Gate.BEAN, Set.of());
+          false, "message_listener", Gate.BEAN, Set.of(), Map.of());
     }
     // Quarkus is the union of two scans with different gates and
     // annotation positions: @Observes (parameter, bean-gated) and
@@ -167,29 +167,30 @@ final class FrameworkEntrypointScanning {
     // classes as bean candidates.
     Set<String> autoAddScopeTypes =
         AutoAddScopeTypesScanning.consumeEventAutoAddScopeTypes(scanner);
-    // Issue #172: abstract bean-annotated bases whose @Observes methods
-    // ArC registers through a concrete subclass bean ride the SAME
-    // channel — but only into this @Observes scan. The @Scheduled scan
-    // below keeps declining that shape (a non-static @Scheduled on an
-    // abstract class fails the Quarkus build), so the union is formed
-    // HERE, never inside the shared gate predicates.
-    Set<String> observerBeanEvidence = new HashSet<>(autoAddScopeTypes);
-    // P2.15 F5: SchedulerProcessor's auto-add-scope promotions are a
-    // THIRD local-evidence kind for the WITNESS only — never in the
-    // observer evidence channel (R3: the channel stays ConsumeEvent-
-    // only, bounded). The mirror reuses the mechanism map's canonical
-    // names (no literal re-spelling) and takes INSTANCE methods only:
-    // the raw-index STATIC branch schedules methods on non-bean
-    // classes (FV5) and is not bean evidence.
+    // Issue #172 / #238 item 1: abstract or vetoed bean-annotated bases
+    // whose @Observes methods ArC registers through a concrete subclass
+    // bean ride a PER-SIGNATURE channel into this @Observes scan — a
+    // base key registers only while some bean-evidence subclass does
+    // not itself declare the colliding key (ArC's MethodSignatureKey
+    // dedupe; PLAN-238 §2.1). The @Scheduled scan keeps declining the
+    // same shapes (a non-static @Scheduled on an abstract class fails
+    // the Quarkus build), so the channel is consumed HERE, never
+    // inside the shared gate predicates.
     Set<String> schedulerAutoAddScopeTypes =
         AutoAddScopeTypesScanning.schedulerAutoAddScopeTypes(scanner);
-    observerBeanEvidence.addAll(
-        InheritedObserverScanning.inheritedObserverBases(
-            scanner, autoAddScopeTypes, schedulerAutoAddScopeTypes));
+    Map<String, Set<String>> inheritedObserverWitnesses =
+        InheritedObserverScanning.inheritedObserverSignatures(
+            scanner, autoAddScopeTypes, schedulerAutoAddScopeTypes);
+    // The ConsumeEvent promotions stay the scan's TYPE-level evidence;
+    // the inherited bases ride the per-signature map ONLY (admitting
+    // a base at type granularity would fabricate its overridden
+    // methods as base facts after mv2a's probe, PLAN-238 §2.1).
+    Set<String> observerBeanEvidence = new HashSet<>(autoAddScopeTypes);
     result.addAll(entrypointMethods(scanner, framework, CDI_OBSERVES_ANNOTATIONS,
-        true, "message_listener", Gate.BEAN, observerBeanEvidence));
+        true, "message_listener", Gate.BEAN, observerBeanEvidence,
+        inheritedObserverWitnesses));
     result.addAll(entrypointMethods(scanner, framework, QUARKUS_CONSUME_EVENT_ANNOTATIONS,
-        false, "message_listener", Gate.DECLARED_STATIC, Set.of()));
+        false, "message_listener", Gate.DECLARED_STATIC, Set.of(), Map.of()));
     return List.copyOf(result);
   }
 
@@ -207,7 +208,7 @@ final class FrameworkEntrypointScanning {
     Gate gate = framework == AnalysisContext.Framework.SPRING_BOOT
         ? Gate.BEAN : Gate.BEAN_OR_DECLARED_STATIC;
     return entrypointMethods(scanner, framework, annotations, false,
-        "scheduled_task", gate, Set.of());
+        "scheduled_task", gate, Set.of(), Map.of());
   }
 
   /** Shared gated scan over annotated methods for one kind. */
@@ -218,7 +219,8 @@ final class FrameworkEntrypointScanning {
       boolean parameterPosition,
       String kind,
       Gate gate,
-      Set<String> quarkusBeanEvidenceTypes) {
+      Set<String> quarkusBeanEvidenceTypes,
+      Map<String, Set<String>> inheritedObserverWitnesses) {
     List<SourceMetadataScannerState.FrameworkEntrypointMethod> result = new ArrayList<>();
     Set<String> registeredBeanTypes = registeredBeanTypes(scanner, framework);
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
@@ -228,8 +230,21 @@ final class FrameworkEntrypointScanning {
             file, SourceMetadataScanner.declarationStart(file, method.start()));
         boolean staticMethod = SourceMetadataScanner.hasModifier(
             method.annotationBlock(), "static");
+        // #238 item 1: the per-signature inherited-observer witness —
+        // computed from the SAME signature-key helper that built the
+        // map (InheritedObserverScanning.witnessedFor). The witness is
+        // false for every caller that passes an empty map; the other
+        // two evidence elements do not vary per method. The trio rides
+        // the QuarkusGateEvidence record (PMD ExcessiveParameterList:
+        // the nine-argument gateAllows tripped the limit; grouping is
+        // behavior-identical and documented in GREEN_238_1's message).
+        boolean inheritedObserverWitness = !inheritedObserverWitnesses.isEmpty()
+            && InheritedObserverScanning.witnessedFor(
+                scanner, file, declaringType, method, inheritedObserverWitnesses);
         if (!gateAllows(scanner, framework, gate, file, declaringType,
-            registeredBeanTypes, staticMethod, quarkusBeanEvidenceTypes)) {
+            staticMethod, new QuarkusGateEvidence(
+                registeredBeanTypes, quarkusBeanEvidenceTypes,
+                inheritedObserverWitness))) {
           continue;
         }
         String block = parameterPosition ? method.parameters() : method.annotationBlock();
@@ -312,18 +327,36 @@ final class FrameworkEntrypointScanning {
   }
 
   /** Applies one scan's declaring-type gate. */
+  /**
+   * The per-method gate inputs that vary by SCAN configuration plus
+   * the one that varies by METHOD (#238 item 1): the Spring
+   * @Bean-registered types, the Quarkus type-level bean-evidence set,
+   * and the per-signature inherited-observer witness. Grouped so the
+   * shared gate predicate stays under PMD's ExcessiveParameterList
+   * limit (behavior-identical, GREEN_238_1).
+   */
+  private record QuarkusGateEvidence(
+      Set<String> registeredBeanTypes,
+      Set<String> beanEvidenceTypes,
+      boolean inheritedObserverWitness) {}
+
   private static boolean gateAllows(
       SourceMetadataScanner scanner,
       AnalysisContext.Framework framework,
       Gate gate,
       SourceMetadataScannerState.SourceFile file,
       String declaringType,
-      Set<String> registeredBeanTypes,
       boolean staticMethod,
-      Set<String> quarkusBeanEvidenceTypes) {
+      QuarkusGateEvidence evidence) {
     if (gate == Gate.BEAN) {
       return isBeanDeclared(scanner, framework, file, declaringType,
-          registeredBeanTypes, quarkusBeanEvidenceTypes);
+          evidence.registeredBeanTypes(), evidence.beanEvidenceTypes())
+          // #238 item 1: the per-signature inherited-observer witness
+          // rides ONLY this gate arm (the bases are abstract/vetoed,
+          // so isBeanDeclared declines them by design — K16/K55); the
+          // disjunct is false for every caller that passes an empty
+          // witness map.
+          || evidence.inheritedObserverWitness();
     }
     if (gate == Gate.BEAN_OR_DECLARED_STATIC) {
       // Quarkus SchedulerProcessor collects STATIC @Scheduled methods from
@@ -335,7 +368,7 @@ final class FrameworkEntrypointScanning {
         return true;
       }
       return isBeanDeclared(scanner, framework, file, declaringType,
-              registeredBeanTypes, quarkusBeanEvidenceTypes)
+              evidence.registeredBeanTypes(), evidence.beanEvidenceTypes())
           || isArcBeanClassShape(scanner, file, declaringType);
     }
     return isArcBeanClassShape(scanner, file, declaringType);
