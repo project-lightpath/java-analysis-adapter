@@ -66,11 +66,18 @@ if (mirrors.stream().anyMatch(
   conservative literal `"<error>"` boundary (CR-1 disposition, P3) comes
   for free and stays consistent across seams.
 - **Every arm covered at once**: `qualifiers()` is the single choke point
-  of all six call sites — bean class-level block, constructor
-  annotations, constructor parameters (aggregated), field
-  injectionQualifiers, method injectionQualifiers — plus both internal
-  render arms (occurrence-paired `mirrorCanReplace`, and the
-  remaining-mirrors pure-index-correction loop).
+  of every mirror-feeding path (review round 1, finding 3 — exact
+  enumeration): `qualifierOutcome` (itself serving the type candidate,
+  the producer class block, and the producer method block,
+  `FrameworkBeanScanning.java:68, 308-312`), the constructor member-level
+  block (`FrameworkInjectionScanning.java:79`), the parameter level via
+  `injectionParameters` (`:263`, serving both the constructor and the
+  method paths), the field site (`injectionQualifiers`, `:130`), and the
+  method site (`injectionQualifiers`, `:175`); plus both internal render
+  arms (occurrence-paired `mirrorCanReplace`, and the remaining-mirrors
+  pure-index-correction loop). `injectionQualifiers` calls `qualifiers()`
+  first, so the `Named:`/`ResourceDefault:` enrichments (which live inside
+  the `.map`) can never enrich a declined result.
 - **The decline is fail-closed, not a textual re-guess**: at a
   sentinel-bearing mirror javac has PROVEN the value wrong, so falling
   to the textual arm (rendering the source spelling) or re-guessing
@@ -110,6 +117,21 @@ unreadable annotation is not a trustworthy qualifier answer anywhere.
 - P6 (unresolved annotation TYPE, textual family retained) is the
   documented no-mirror arm (`JavacFrameworkQualifierFamilies` javadoc),
   unchanged by this fix; the textual spelling is the flag-off golden.
+- Flag-on with NO mirror (index miss, member-lookup decline, or
+  `countsMatch == false` feeding `List.of()`): the gate no-ops and the
+  textual occurrence arm answers from the SOURCE spelling — so a literal
+  `@Qualifier("<error>")` with no mirror answers `Qualifier:<error>`
+  textually at flag-on (review round 1, finding 4). This is the
+  non-conflict-decline class the values seam also keeps (the
+  pre-existing answer where no mirror exists), disclosed here; the
+  sentinel GATE is about mirrors javac actually holds.
+- The remaining-mirrors (pure index-correction) render arm is covered
+  BY CONSTRUCTION (the head gate runs before both the occurrence walk
+  and the loop) and is not separately cell-tested: reaching it needs a
+  Unicode-initial-named sentinel-bearing mirror whose value ALSO lands
+  in a value-rendering family (Resource/bean-name/Qualifier/Named are
+  all ASCII-initial names, so the value arms there are unreachable for
+  that loop); disclosed, review round 1, finding 5.
 
 ## 4. RED/GREEN protocol
 
@@ -125,12 +147,15 @@ Deriving from the seam's equivalence classes (site × family arm × sentinel veh
 | 4 | fieldSiteSentinelDeclines — P4: Resource family arm on a field site; no `Resource:<error>` | RED | Resource render arm |
 | 5 | methodSiteSentinelDeclines — `@Autowired @Named(MISSING)` setter-style method: member-level decline | RED | method injectionQualifiers arm |
 | 6 | literalErrorBoundaryDeclines — P3 conservative boundary on the bean site | RED | literal `<error>` fabricates today |
+| 9 | producerMethodSentinelDeclinesFailClosed — `@Bean @Qualifier(MISSING)` producer method: producer requested set declines, evidence re-identified `demo.Config#greeter(0)` (the producerQualifiers arity spelling) | RED | producer method arm (review round 1, finding 1); measured RED |
+| 10 | mixedCleanAndSentinelBlockDeclinesWholeSite — `@Component @Qualifier("c") @Qualifier(MISSING)`: BOTH families absent (the clean sibling does not survive), requested set empty, evidence present | RED | whole-site single-verdict contract pin (review round 1, finding 2); measured RED |
 | 7 | sentinelFlagOffKeepsTheTextualGolden — P1 flag-off: textual `Qualifier:MISSING` survives, NO abstention constructed | GREEN (disclosed) | opt-out golden (#66 convention, RESOLUTION-202 findings-2 precedent) |
 | 8 | plainQualifierSiteIsUnchangedFlagOn — `@Qualifier("c")` parameter: `Qualifier:c`, no abstention | GREEN (disclosed) | no-decline control (boundary guard) |
 
-Expected RED set: cells 1–6 fail (measured asserts on the fabricated
-families), cells 7–8 green-at-RED (disclosed guards). RED commit holds
-tests + plan only, zero production changes.
+Expected RED set (measured pre-review): cells 1–6, 9, 10 fail — 8
+failures, all asserting the fabricated/leaking families — and cells
+7–8 green-at-RED (disclosed guards). RED commit holds tests + plan
+only, zero production changes.
 
 ### GREEN_217_01 — the §3 gate (production only)
 
@@ -151,7 +176,14 @@ Adversarial plan-review rounds by fresh subagents (CodeRabbit style,
 Engram-grounded, full-loop-until-converged) before RED; adversarial
 implementation-review rounds by fresh subagents after GREEN; each round
 folded into this doc + commit REVIEW_217_*; converge criterion: a round
-reports no new addressable findings. PR opened against #217, CI +
+reports no new addressable findings. Plan review round 1 (REVIEW_217_plan_01):
+5 findings — F1 MAJOR producer-method cell (added, cell 9), F2 MAJOR
+whole-site mixed-block pin (added, cell 10), F3 MINOR call-site
+enumeration corrected (§3 — choke point itself verified), F4 MINOR
+no-mirror textual-literal residual disclosed (§3), F5 MINOR
+remaining-mirrors arm covered-by-construction rationale documented
+(§3). Verdict after fold: matrix closed, enumerable residuals
+disclosed. Confidence 0.86 → 0.88. PR opened against #217, CI +
 `@coderabbitai full review` monitored, findings dispositioned before
 merge request.
 
