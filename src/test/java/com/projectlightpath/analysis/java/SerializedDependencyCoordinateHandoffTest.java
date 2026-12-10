@@ -22,6 +22,7 @@ import java.util.jar.JarOutputStream;
 import javax.tools.JavaCompiler;
 import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -54,6 +55,7 @@ class SerializedDependencyCoordinateHandoffTest {
    * logic integrity). Business objective: preserve supplied coordinates and
    * prevent dependency evidence from being attributed to application code.
    */
+  @Tag("sootup")
   @Test
   void serializedCoordinatesReachDependencyEvidenceWithoutAttributingApplicationFacts()
       throws IOException {
@@ -91,6 +93,7 @@ class SerializedDependencyCoordinateHandoffTest {
    * Business objective: preserve path-only compatibility without inventing
    * Maven coordinates from filenames or repository paths.
    */
+  @Tag("sootup")
   @Test
   void legacySerializedContextKeepsPathOnlyEvidenceAndDoesNotInferCoordinates()
       throws IOException {

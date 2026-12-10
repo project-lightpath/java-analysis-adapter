@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
@@ -57,6 +58,7 @@ class JavacTypeShapeAuthorityTest {
   // the ladder grants DEFINITE on the wrong callee.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void nestedShadowWrongBeanCannotFabricateDefinite() throws IOException {
     AnalysisContext context = context("cell1", Map.of(
@@ -110,6 +112,7 @@ class JavacTypeShapeAuthorityTest {
   // documented opt-out golden (green at HEAD, regression guard).
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void nestedShadowFlagOffKeepsTheTextualGolden() throws IOException {
     AnalysisContext context = context("cell2", Map.of(
@@ -156,6 +159,7 @@ class JavacTypeShapeAuthorityTest {
   // wrong bean carries the DEFINITE; post-flip the true bean matches.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void trueBeanRecoveredUnderDivergentIdentity() throws IOException {
     AnalysisContext context = context("cell3", Map.of(
@@ -206,6 +210,7 @@ class JavacTypeShapeAuthorityTest {
   // as an eligible competitor — never an unopposed DEFINITE.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void competitorRowCountedUnderShapeIdentity() throws IOException {
     AnalysisContext context = context("cell4", Map.of(
@@ -264,6 +269,7 @@ class JavacTypeShapeAuthorityTest {
   // identity is the shape, so it matches a demo.Outer.Inner injection.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void candidateSideDivergenceYieldsToShape() throws IOException {
     AnalysisContext context = context("cell5", Map.of(
@@ -312,6 +318,7 @@ class JavacTypeShapeAuthorityTest {
   // flags, no divergence evidence (green at HEAD, regression guard).
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void plainSiteIsUnchangedFlagOn() throws IOException {
     AnalysisContext context = context("cell6", Map.of(
@@ -353,6 +360,7 @@ class JavacTypeShapeAuthorityTest {
   // guard pinning the plan-review-5 finding-1 empty-case policy).
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void vacuumRepairStillWorks() throws IOException {
     AnalysisContext context = context("cell7", Map.of(
@@ -396,6 +404,7 @@ class JavacTypeShapeAuthorityTest {
   // certainty abstains (plan §3.4, plan-review round 1 finding 2).
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void genericRequestKeepsTextualIdentity() throws IOException {
     AnalysisContext context = context("cell8", Map.of(
@@ -450,6 +459,7 @@ class JavacTypeShapeAuthorityTest {
   // itself is unchanged), while flag-off keeps it uncounted.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void soleAuthorityRowCompetitorsAreCounted() throws IOException {
     // (a) divergent site: the true bean matched, the row-only TRUE-type
@@ -555,6 +565,7 @@ class JavacTypeShapeAuthorityTest {
   // certainty abstains with evidence.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void deselectedRowWithTypeAmbiguousSpellingCannotFabricateAFact()
       throws IOException {
@@ -623,6 +634,7 @@ class JavacTypeShapeAuthorityTest {
   // against dropping the shape arm (the AGENTS boundary rule).
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void vacuumRowTypeSpellingDoesNotFabricateAmbiguity() throws IOException {
     AnalysisContext context = context("cell11", Map.of(
@@ -688,6 +700,7 @@ class JavacTypeShapeAuthorityTest {
   // visible: never an unopposed DEFINITE for the clean producer.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void genericCompetitorWithDisprovenCandidateRawStaysVisible()
       throws IOException {
@@ -771,6 +784,7 @@ class JavacTypeShapeAuthorityTest {
   // the source-contract identity.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void staticImportContractCannotMatchAShapeProvenRequest() throws IOException {
     AnalysisContext context = context("cell13", Map.of(
@@ -839,6 +853,7 @@ class JavacTypeShapeAuthorityTest {
   // sole match for an Annotation-typed injection.
   // ------------------------------------------------------------------
 
+  @Tag("sootup")
   @Test
   void implicitSupertypeOmissionDoesNotHideCompetitors() throws IOException {
     AnalysisContext context = context("cell14", Map.of(

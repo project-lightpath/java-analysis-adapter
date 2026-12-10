@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
@@ -61,6 +62,7 @@ class JavacInjectionContractMigrationTest {
   // the correlated member's parameter shape repairs the raw comparison and
   // the binding row promotes the match to DEFINITE flag-on. Flag-off keeps
   // the textual abstention (UNRESOLVED, no candidate).
+  @Tag("sootup")
   @Test
   void onDemandJdkImportConstructorInjectionMatchesProducerDefinitely()
       throws IOException {
@@ -104,6 +106,7 @@ class JavacInjectionContractMigrationTest {
   }
 
   // A2: the field-injection shape arm (fields carry type shapes).
+  @Tag("sootup")
   @Test
   void fieldInjectionOnDemandJdkImportMatches() throws IOException {
     Path sourceRoot = root("a2");
@@ -136,6 +139,7 @@ class JavacInjectionContractMigrationTest {
   }
 
   // A3: the method-injection shape arm.
+  @Tag("sootup")
   @Test
   void methodInjectionOnDemandJdkImportMatches() throws IOException {
     Path sourceRoot = root("a3");
@@ -171,6 +175,7 @@ class JavacInjectionContractMigrationTest {
   // A4: the file-INDEPENDENT identity — the same spelling under an explicit
   // import and under an on-demand import keeps ONE identity: both consumers
   // match the same producer flag-on; flag-off only the explicit one does.
+  @Tag("sootup")
   @Test
   void importStyleIndependenceKeepsOneIdentity() throws IOException {
     Path sourceRoot = root("a4");
@@ -222,6 +227,7 @@ class JavacInjectionContractMigrationTest {
   // (probe P7: "@Mar$k Greeter" extracts type "$k Greeter") AND pollutes
   // the parameter qualifiers — the shape arm repairs the TYPE, but the
   // qualifier ladder must still decline the match: no bypass.
+  @Tag("sootup")
   @Test
   void dollarAnnotationCorruptionRepairsShapeWithoutBypassingQualifiers()
       throws IOException {
@@ -259,6 +265,7 @@ class JavacInjectionContractMigrationTest {
   // spelling is a textual vacuum (uppercase first segment, no same-package
   // top-level match); the producer correlation's canonical return repairs
   // the candidate raw.
+  @Tag("sootup")
   @Test
   void producerNestedTypeCandidateShapeRepairs() throws IOException {
     Path sourceRoot = root("a6");
@@ -297,6 +304,7 @@ class JavacInjectionContractMigrationTest {
 
   // A7: a same-arity constructor overload pair never repairs — the unique
   // member lookup abstains on ambiguity, fail closed.
+  @Tag("sootup")
   @Test
   void sameArityOverloadPairAbstains() throws IOException {
     Path sourceRoot = root("a7");
@@ -338,6 +346,7 @@ class JavacInjectionContractMigrationTest {
   // resolves uniquely repairs LEGITIMATELY — the lookup's owner guard is
   // name-scoped, unlike the correlation seam's file-scoped guard; probe
   // P-RED measured that repair as correct.)
+  @Tag("sootup")
   @Test
   void ambiguousOwnerDeclines() throws IOException {
     Path project = temp.resolve("a8");
@@ -413,6 +422,7 @@ class JavacInjectionContractMigrationTest {
 
   // A9: an error-typed member (an unresolvable parameter elsewhere in the
   // signature) blocks the member's shapes entirely.
+  @Tag("sootup")
   @Test
   void errorTypedMemberAbstains() throws IOException {
     Path sourceRoot = root("a9");
@@ -447,6 +457,7 @@ class JavacInjectionContractMigrationTest {
   // A10: the phantom-constructor guard — a void method spelled like the
   // class inflates the textual constructor-site count above the index's;
   // the whole file's constructor shapes decline.
+  @Tag("sootup")
   @Test
   void phantomConstructorGuardDeclines() throws IOException {
     Path sourceRoot = root("a10");
@@ -483,6 +494,7 @@ class JavacInjectionContractMigrationTest {
   // A11 (probe P5a): a varargs parameter keeps its textual parity — the
   // extractor normalizes "..." to "[]" and both arms render
   // java.lang.String[].
+  @Tag("sootup")
   @Test
   void varargsParameterKeepsParity() throws IOException {
     Path sourceRoot = root("a11");
@@ -516,6 +528,7 @@ class JavacInjectionContractMigrationTest {
   // A12 (probe P5b, pinned by the #23 corpus): a type-variable parameter
   // erases to its bound in the index — the shape repairs the unresolvable
   // "T" spelling.
+  @Tag("sootup")
   @Test
   void typeVariableParameterErasesToBound() throws IOException {
     Path sourceRoot = root("a12");
@@ -549,6 +562,7 @@ class JavacInjectionContractMigrationTest {
 
   // A13: the Quarkus arm — the same repair through @Inject constructor
   // injection.
+  @Tag("sootup")
   @Test
   void quarkusConstructorInjectionRepairs() throws IOException {
     Path sourceRoot = root("a13");
@@ -588,6 +602,7 @@ class JavacInjectionContractMigrationTest {
   // B1: the contract arm — an implements spelling that is a textual vacuum
   // (a non-generic JDK interface through an on-demand import) matches
   // through the candidate's index supertype shapes.
+  @Tag("sootup")
   @Test
   void contractSupertypeIndexShapeMatches() throws IOException {
     Path sourceRoot = root("b1");
@@ -622,6 +637,7 @@ class JavacInjectionContractMigrationTest {
 
   // B2: transitive contracts stay unmatched — the index supertypes are
   // DIRECT, mirroring the declared-contracts semantics.
+  @Tag("sootup")
   @Test
   void transitiveContractStaysUnmatched() throws IOException {
     Path sourceRoot = root("b2");
@@ -663,6 +679,7 @@ class JavacInjectionContractMigrationTest {
   // the textual contract ladder still answers (the declared extends
   // spelling resolves textually), so both flags agree (parity, probe
   // P-RED: the textual contract match is the pre-existing answer).
+  @Tag("sootup")
   @Test
   void errorSupertypeKeepsTextualLadder() throws IOException {
     Path sourceRoot = root("b3");
@@ -696,6 +713,7 @@ class JavacInjectionContractMigrationTest {
   // B4: the generics gate (C4) — a generic requested type with the same
   // ERASED contract but a different type argument must NOT match through
   // the index disjunct. Red under a gate-removal mutation.
+  @Tag("sootup")
   @Test
   void genericRequestedTypeDoesNotMatchSameErasedContract() throws IOException {
     Path sourceRoot = root("b4");
@@ -744,6 +762,7 @@ class JavacInjectionContractMigrationTest {
   // (with a producer match present, the row would otherwise enter the
   // eligible set and downgrade the DEFINITE). Red under a gate-removal
   // mutation.
+  @Tag("sootup")
   @Test
   void genericRequestedTypeDoesNotMatchErasedMetadataRow() throws IOException {
     Path sourceRoot = root("b5");
@@ -792,6 +811,7 @@ class JavacInjectionContractMigrationTest {
   // C2: no fabricated match — the shape is a canonical identity, never a
   // simple-name match: an unimported java.lang.String requested type does
   // not match a source demo.String candidate.
+  @Tag("sootup")
   @Test
   void shadowedSimpleNameDoesNotFabricateAMatch() throws IOException {
     Path sourceRoot = root("c2");
@@ -827,6 +847,7 @@ class JavacInjectionContractMigrationTest {
   // diagnostics empty (the seam carries no evidence channel). The
   // ServiceLoader harness replicates the #62 D1 pattern (compiled
   // fixture + services descriptor in a dependency jar).
+  @Tag("sootup")
   @Test
   void abstainingInjectionDoesNotBlockServiceLoaderDefinitePromotion()
       throws IOException {
@@ -1036,6 +1057,7 @@ class JavacInjectionContractMigrationTest {
   // longer wins flag-on (the consumer injects its own nested
   // demo.Consumer.Item; nothing provides it — no-match, with the
   // divergence evidence). Flag-off keeps the textual golden.
+  @Tag("sootup")
   @Test
   void samePackagePopulatedRungYieldsToNestedShape() throws IOException {
     Path sourceRoot = root("d8p");
@@ -1118,6 +1140,7 @@ class JavacInjectionContractMigrationTest {
   // PRIMARY, so the JLS-wrong java.lang answer no longer wins flag-on
   // (the consumer injects its own nested String; no bean provides it).
   // Flag-off keeps the textual golden.
+  @Tag("sootup")
   @Test
   void javaLangRungYieldsToNestedShadow() throws IOException {
     Path sourceRoot = root("d10");
@@ -1156,6 +1179,7 @@ class JavacInjectionContractMigrationTest {
   // D11: an inherited member type (cross-file, single level — the AGENTS
   // scope): the unqualified spelling of a superclass's nested type has no
   // textual rung; javac resolves it.
+  @Tag("sootup")
   @Test
   void inheritedMemberTypeShape() throws IOException {
     Path sourceRoot = root("d11");
@@ -1193,6 +1217,7 @@ class JavacInjectionContractMigrationTest {
   // JLS-ordered (single-type import > same-package > on-demand >
   // java.lang), so each populated rung answers identically flag-on and
   // flag-off; the repair never overrides a non-null textual answer.
+  @Tag("sootup")
   @Test
   void resolverRungOrderKeepsParity() throws IOException {
     Path sourceRoot = root("d-rungs");
@@ -1266,6 +1291,7 @@ class JavacInjectionContractMigrationTest {
   // row whose type matches only through the requested shape is HONESTLY
   // counted in the eligible set, downgrading an otherwise-DEFINITE match
   // to POSSIBLE (flag-off: the row does not match, DEFINITE).
+  @Tag("sootup")
   @Test
   void metadataOnlyRowIsCountedThroughTheRequestedShape() throws IOException {
     Path sourceRoot = root("c5");
@@ -1311,6 +1337,7 @@ class JavacInjectionContractMigrationTest {
   // java.lang.annotation.Annotation is omitted (explicit-or-implicit,
   // conservative — the omission direction can only lose matches, never
   // fabricate one).
+  @Tag("sootup")
   @Test
   void implicitSupertypesAreOmitted() throws IOException {
     Path sourceRoot = root("b6");
@@ -1360,6 +1387,7 @@ class JavacInjectionContractMigrationTest {
   // match a GENERIC metadata row through erasure, in EITHER flag state
   // (the disjunct requires the requested side to be a textual vacuum
   // filled by the shape; the textual ladder compares full canonicals).
+  @Tag("sootup")
   @Test
   void rawRequestedTypeDoesNotMatchGenericRow() throws IOException {
     Path sourceRoot = root("b7");
@@ -1397,6 +1425,7 @@ class JavacInjectionContractMigrationTest {
   // the requested type — otherwise an active competitor is invisible in
   // the vacuum case and an unopposed DEFINITE is emitted (the textual
   // ladder counts the same row when the requested type resolves).
+  @Tag("sootup")
   @Test
   void metadataOnlyRowContractsAreCountedThroughTheRequestedShape()
       throws IOException {
@@ -1441,6 +1470,7 @@ class JavacInjectionContractMigrationTest {
   // the same-CU member type wins over the single-type import; the 2-arg
   // textual resolver has no nested rung). The index contract disjunct
   // must not build a match on the divergent textual identity.
+  @Tag("sootup")
   @Test
   void nestedShadowContractDoesNotMatchThroughTheIndex() throws IOException {
     Path sourceRoot = root("cr2");
@@ -1481,6 +1511,7 @@ class JavacInjectionContractMigrationTest {
   // the textual arity and misaligns the shape lookup — a same-arity
   // sibling overload would attribute the WRONG formal type. The seam
   // abstains for receiver-parameter injections.
+  @Tag("sootup")
   @Test
   void receiverParameterAbstains() throws IOException {
     Path sourceRoot = root("cr3");
@@ -1509,6 +1540,7 @@ class JavacInjectionContractMigrationTest {
   // rejected identically under both import forms — the wildcard form's
   // shape must not erase the row's type arguments into an admission the
   // explicit form refuses (the ONE-identity acceptance).
+  @Tag("sootup")
   @Test
   void wildcardImportRejectsParameterizedMetadataRow() throws IOException {
     Path sourceRoot = root("cr4");
@@ -1547,6 +1579,7 @@ class JavacInjectionContractMigrationTest {
   // overload pair makes the unique-member lookup ambiguous), the
   // requested identity is UNVERIFIED and the index contract arm must
   // abstain rather than admit the unverified textual identity.
+  @Tag("sootup")
   @Test
   void absentShapeDoesNotAdmitAnUnverifiedIdentity() throws IOException {
     Path sourceRoot = root("cr2b");
@@ -1592,6 +1625,7 @@ class JavacInjectionContractMigrationTest {
   // CR2-8554 (CodeRabbit 4724438554): an UNQUALIFIED row contract that the
   // consumer file cannot resolve (wildcard import) must keep the row's
   // eligibility — import-style independence for the contract arm.
+  @Tag("sootup")
   @Test
   void unqualifiedRowContractKeepsEligibility() throws IOException {
     Path sourceRoot = root("cr4b");
@@ -1630,6 +1664,7 @@ class JavacInjectionContractMigrationTest {
   // SCANNED producer whose ASSOCIATED row declares the requested
   // contract — the textual path counts it, so the vacuum repair must not
   // hide a competitor and leave an unopposed DEFINITE.
+  @Tag("sootup")
   @Test
   void vacuumPathCountsProducersWithMatchingContractRows()
       throws IOException {
@@ -1680,6 +1715,7 @@ class JavacInjectionContractMigrationTest {
   // cannot match any scanned candidate — the generic tail needs the full
   // canonical, which needs the base resolved — a pre-existing
   // limitation, so the row's admission is pinned directly.)
+  @Tag("sootup")
   @Test
   void genericGuardAloneHoldsTheVacuumRow() throws IOException {
     Path sourceRoot = root("cr6");
@@ -1735,6 +1771,7 @@ class JavacInjectionContractMigrationTest {
   // preserved): excluding it would risk an unopposed DEFINITE, the
   // repo's primary bug class. Red at HEAD (the C6 count guard rejects
   // the row -> DEFINITE).
+  @Tag("sootup")
   @Test
   void ambiguousSimpleNameRowContractPreservesUncertainty()
       throws IOException {
@@ -1779,6 +1816,7 @@ class JavacInjectionContractMigrationTest {
   // an ambiguous "List" contract row must not become a DEFINITE match
   // for a java.util.List injection. Red at HEAD (the fallback feeds
   // typeMatchCertain -> DEFINITE).
+  @Tag("sootup")
   @Test
   void unresolvedContractCannotEstablishCertainty() throws IOException {
     Path sourceRoot = root("cr8");
@@ -1827,6 +1865,7 @@ class JavacInjectionContractMigrationTest {
   // non-generic requests, so dropping it in the vacuum case hides a
   // competitor and yields an unopposed DEFINITE. Red at HEAD (the
   // generics gate on the row spelling rejects it -> DEFINITE).
+  @Tag("sootup")
   @Test
   void genericSpelledRowContractStaysEligibleForRawRequests()
       throws IOException {
