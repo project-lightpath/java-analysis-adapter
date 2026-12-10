@@ -166,27 +166,27 @@
           </execution>
         </executions>
       </plugin>
-       <!-- Coverage floor (#190 native-gates, #230 inclusion): the 85.0
-            business-logic LINE floor, enforced by JaCoCo's native check
-            goal. Replaces
-            tools/gates/check_coverage_floor.py + config/coverage-floor.json
-            (owner direction 2026-12-08: no hand-rolled gate scripts). Invoked
-            by make adapter-coverage as check@coverage-floor after the report
-            step; it reads the same target/jacoco.exec the agents wrote (the
-            default, large-archive, sootup AND java25 surefire executions
-            carry ${jacoco.agent} — the sootup lane per #206, owner ruling
-            2026-12-09: once every scene-building cell is tagged into the
-            sootup lane, that lane is the only measurer of the scene
-            pipeline, so measured == tested; the java25 execution per #230,
-            owner ruling 2026-12-10 (mixed-JVM bundle): it runs as a separate
-            surefire:test@java25-test leg under the JDK 25 bootstrap inside
-            make adapter-coverage and APPENDS its exec data to the same file
-            — a pure covered-lines union, measured to add zero new lines
-            (92.93% identical either way, receipt in
-            RESOLUTION-230-231), so the java25 cells can
-            strengthen but never weaken the floor).
-            ManualAnalysisMain stays excluded (manual-analysis CLI entry
-            point; #75 rationale). -->
+      <!-- Coverage floor (#190 native-gates, #230 inclusion): the 85.0
+           business-logic LINE floor, enforced by JaCoCo's native check
+           goal. Replaces
+           tools/gates/check_coverage_floor.py + config/coverage-floor.json
+           (owner direction 2026-12-08: no hand-rolled gate scripts). Invoked
+           by make adapter-coverage as check@coverage-floor after the report
+           step; it reads the same target/jacoco.exec the agents wrote (the
+           default, large-archive, sootup AND java25 surefire executions
+           carry ${jacoco.agent} — the sootup lane per #206, owner ruling
+           2026-12-09: once every scene-building cell is tagged into the
+           sootup lane, that lane is the only measurer of the scene
+           pipeline, so measured == tested; the java25 execution per #230,
+           owner ruling 2026-12-10 (mixed-JVM bundle): it runs as a separate
+           surefire:test@java25-test leg under the JDK 25 bootstrap inside
+           make adapter-coverage and APPENDS its exec data to the same file
+           — a pure covered-lines union, measured to add zero new lines
+           (92.93% identical either way, receipt in
+           RESOLUTION-230-231), so the java25 cells can
+           strengthen but never weaken the floor).
+           ManualAnalysisMain stays excluded (manual-analysis CLI entry
+           point; #75 rationale). -->
       <plugin>
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>
