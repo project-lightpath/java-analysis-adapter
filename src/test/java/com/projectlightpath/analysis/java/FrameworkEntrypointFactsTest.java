@@ -10975,9 +10975,14 @@ final class FrameworkEntrypointFactsTest {
    * occurrence scan is F1-masked), and the MINT-side mask already
    * blocks any phantom emission at the gate-passed method — no
    * inherited-observer fact fires. The cell PINS the green state
-   * under BOTH guards; the plan records that a witness-side-only
-   * mask drop reddens no cell (defense-in-depth by construction,
-   * not an independently-killed change).
+   * under BOTH guards. #242 round 15 (DAgVR) reworks the claim:
+   * Wb123 now IMPORTS jakarta.enterprise.event.Observes — the
+   * nested occurrence is canonical in its own file — so the cell
+   * finally pins its depth claim BY RUN: green with BOTH masks in
+   * place, RED when both are removed, and green when only the
+   * witness-side mask is removed (the mint-side guard stays
+   * effective — the corrected, verified form of the earlier
+   * defense-in-depth note).
    */
   @Test
   void k123WitnessSidePhantomUnderTwoLayerGuardPinned() throws IOException {
@@ -10992,6 +10997,7 @@ final class FrameworkEntrypointFactsTest {
     write(root, "demo/Wb123.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
         @ApplicationScoped
         public abstract class Wb123 {
           void phantom(@WCarrier(@Observes) String event) { }
@@ -11840,6 +11846,170 @@ final class FrameworkEntrypointFactsTest {
             + "shape keeps admitting through the masked chain "
             + "(maskStringLiterals interposed — control); facts: "
             + injections);
+  }
+
+  /**
+   * K133 (#242 round 15, DAgUv, RED): the MEMBER-annotation shadow.
+   * A class imports io.quarkus.scheduler.Scheduled AND declares its
+   * own member `@interface Scheduled` — JLS 6.4.1 puts the member
+   * above the single-type import inside the class body, so the
+   * method's @Scheduled binds to the MEMBER annotation, but the
+   * canonical occurrence check read only the import and FALSELY
+   * promoted the class (the fabricated bean evidence admitted its
+   * own @Observes). The fix rejects the SIMPLE-name spelling when
+   * the file declares a member namesake (local namesakes excluded
+   * — the K90 discipline; qualified spellings still match).
+   */
+  @Test
+  void k133MemberAnnotationShadowDoesNotPromote() throws IOException {
+    Path root = quarkusRoot("quarkus-k133/src/main/java");
+    write(root, "demo/Shadow133.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.event.Observes;
+        public class Shadow133 {
+          public @interface Scheduled { String every(); }
+          @Scheduled(every = "1s")
+          public void tick() { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypoints(facts, "demo.Shadow133#tick").size(),
+        "the member \u0040interface Scheduled shadows the single-type "
+            + "import (JLS 6.4.1) — the simple spelling is not the "
+            + "canonical scheduler annotation, so neither the "
+            + "schedule nor a promotion exists; facts: "
+            + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.Shadow133#onEvent").size(),
+        "no false promotion — the class's own \u0040Observes has no "
+            + "bean evidence and declines; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K134 (#242 round 15, DAgU0, RED): the `unknown` sentinel
+   * collision. A default-package class NAMED unknown with an
+   * instance @Scheduled is a REAL promoted bean; anonymous
+   * injection positions also report owner "unknown" — pre-fix
+   * the promoted branch admitted the ANONYMOUS member and
+   * fabricated `quarkus:injection:unknown#f(...)`. The fix is the
+   * declaration-start-normalized anonymous probe hoisted to the
+   * top of the Quarkus member gate: the anonymous member declines,
+   * the real class's OWN member stays admitted.
+   */
+  @Test
+  void k134AnonymousUnknownMemberDeclinesRealUnknownStays() throws IOException {
+    Path root = quarkusRoot("quarkus-k134/src/main/java");
+    write(root, "unknown.java", """
+        import io.quarkus.scheduler.Scheduled;
+        public class unknown {
+          @Scheduled(every = "1s")
+          public void tick() { }
+          @jakarta.inject.Inject Helper134 helper;
+        }
+        """);
+    write(root, "Helper134.java", """
+        public class Helper134 { }
+        """);
+    write(root, "Outer134.java", """
+        import jakarta.inject.Inject;
+        public class Outer134 {
+          Object anonymous = new Runnable() {
+            @Inject Missing134 missing;
+            @Override public void run() { }
+          };
+        }
+        """);
+    write(root, "Missing134.java", """
+        public class Missing134 { }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("unknown#helper"))
+            .count(),
+        "the REAL promoted class named unknown keeps its own "
+            + "\u0040Inject member admitted (the anonymous probe is "
+            + "declaration-start-normalized and never touches "
+            + "it); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("unknown#missing"))
+            .count(),
+        "the ANONYMOUS member's owner collides with the real class "
+            + "name but the anonymous-position probe declines it "
+            + "— no fabricated quarkus:injection:unknown#missing "
+            + "fact; facts: " + injections);
+  }
+
+  /**
+   * K135 (#242 round 15, DAgU8, RED): hasModifier masked annotation
+   * arguments WITHOUT maskStringLiterals — `@Note("@c(") public
+   * static @End(")")` around a nested bean declaration made the
+   * two-literal quote-state swallow erase the intervening `static`,
+   * the nested shape checks saw a non-static member class and
+   * declined a REAL nested bean's injection fact. The fix runs the
+   * full C7vu5 chain in hasModifier; the finding's exact shape
+   * keeps its fact, the ordinary-text control stays green.
+   */
+  @Test
+  void k135NestedStaticModifierSurvivesStringLiterals() throws IOException {
+    Path root = quarkusRoot("quarkus-k135/src/main/java");
+    write(root, "demo/Note135.java", """
+        package demo;
+        public @interface Note135 {
+          String value();
+        }
+        """);
+    write(root, "demo/End135.java", """
+        package demo;
+        public @interface End135 {
+          String value();
+        }
+        """);
+    write(root, "demo/H135.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H135 { }
+        """);
+    write(root, "demo/LitOuter135.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class LitOuter135 {
+          @Note135("@c(")
+          public static @End135(")")
+          @ApplicationScoped
+          class Inner {
+            @Inject H135 service;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("LitOuter135$Inner#service"))
+            .count(),
+        "the modifiers between the two literals survive hasModifier "
+            + "(“static” preserved — the static nested "
+            + "@ApplicationScoped bean's shape check passes and its "
+            + "injection fact emits; facts: " + injections);
   }
 
   /**

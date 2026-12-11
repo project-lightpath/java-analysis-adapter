@@ -75,10 +75,16 @@ final class InheritedObserverScanning {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(file)) {
         String typeName = scanner.typeContaining(file, type.start());
+        // #242 round 15 (DAgVI): base eligibility BEFORE the key
+        // collection — the per-method canonical correlation walk is
+        // wasted on every concrete bean's observers (verdict-
+        // identical: the keys are consumed only inside the branch).
+        if (!isAbstractObservesBeanBase(scanner, file, type, typeName)) {
+          continue;
+        }
         Set<String> observesMethodSignatureKeys =
             observesMethodSignatureKeys(scanner, file, typeName);
-        if (isAbstractObservesBeanBase(scanner, file, type, typeName)
-            && !observesMethodSignatureKeys.isEmpty()) {
+        if (!observesMethodSignatureKeys.isEmpty()) {
           Set<String> witnessed = witnessedObserverSignatureKeys(
               scanner, typeName, observesMethodSignatureKeys,
               consumeEventAutoAddScopeTypes, schedulerAutoAddScopeTypes);

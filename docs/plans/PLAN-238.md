@@ -198,11 +198,18 @@ receipts RESOLUTION-159 Part 1/Part 2):
   (K1–K4, K10/K56/K57, K45/K50, E17/E38 family) — the plan adds
   abstract-shape cells (K109b/K109c) alongside the enum ones, and the
   abstract-shape root-loss nuance above is recorded for BOTH kinds;
-  the `@Path` disjunct is FAITHFUL: JAX-RS
-  annotations are inherited by implementing classes (spec §3.6), and
+  the `@Path` disjunct is FAITHFUL: the arm admits the
+  `@Path`-annotated TYPE ITSELF as a Quarkus REST resource (its own
+  annotation block, the code's own arm contract — implementor
+  inheritance is no part of the admission rationale; Jakarta REST
+  3.1 §3.6 scopes annotation inheritance to METHOD annotations on
+  superclasses/interfaces, DAgUe correction), and
   although interfaces cannot declare `@Inject` constructors, they CAN
   declare `@Inject` default methods (the interface-resource
-  pattern: injection fires through any CDI bean implementor), so the
+  pattern: injection fires through the implementors that INHERIT
+  the default method UN-OVERRIDDEN — an implementor overriding it
+  without `@Inject` carries no initializer, Jakarta Inject; DAgUl
+  correction), so the
   kind-blind `@Path` arm's default-method admission on interface
   kinds is the REAL member-side surface; the arm also admits
   interface `@Inject` FIELDS textually
@@ -1190,6 +1197,38 @@ all ten round-14 threads are fixed with cells or reworked records
 (K127d/e/f/g/h, C-p1N, C-p1k, C-p0f/p0x/p01/p08/p1U); every open
 thread except the four #243 findings carries a fix receipt
 awaiting CodeRabbit's own resolution.
+
+
+## Post-CodeRabbit round 15 (the seven new Minor threads on HEAD 088cc322)
+
+All seven are Quick-win class by CodeRabbit's own tags — all are
+addressed in THIS PR per the owner's direction (the four heavy stays
+in #243). Three REAL code bugs from the same root family as round 14
+(the mask/canonical discipline applied to more sites), one perf
+ordering bug, one test-canonical defect, two docs corrections.
+
+| # | Type | Finding | Disposition |
+|---|------|---------|-------------|
+| DAgUe | docs | "JAX-RS annotations are inherited by implementing classes (spec 3.6)" is a false rationale — 3.6 permits METHOD-annotation inheritance, not class/interface annotation inheritance | Both passages (PLAN 2.3, RESOLUTION item 3) reworded: the @Path arm admits the annotated TYPE ITSELF as a Quarkus REST resource; implementor inheritance is no part of the admission rationale |
+| DAgUl | docs | "injection fires through any CDI bean implementor" is too broad — an implementor overriding the default method without @Inject kills the injection (Jakarta Inject) | ALL THREE passages corrected (PLAN 2.3, RESOLUTION item 3, AND the FrameworkInjectionScanning componentOrPath comment — the same three the round-13 C7vun round edited): injection fires through implementors that inherit the default method UN-OVERRIDDEN; the textual over-approximation stays |
+| DAgUv | code | MEMBER-annotation shadowing: a class can import io.quarkus.scheduler.Scheduled AND declare its own member `@interface Scheduled` — JLS 6.4.1 makes the member shadow the single-type import, so the method's @Scheduled binds to the MEMBER, but canonicalAnnotationOccurrences checks only the import → FALSE promotion (fabrication-direction; the class's own @Observes admits) | FIX in canonicalAnnotationOccurrences (the single shared seam; both promotion builders, the observer scan, and every canonical site inherit it): when the occurrence's spelling is the SIMPLE name, reject it if the FILE declares a MEMBER type with that simple name — member-only and LOCAL-EXCLUDED (`!isLocalType`, the memberTypeShadowsImport/K90 discipline: a method-local namesake is in scope only inside its method and never shadows the header/parameter positions this seam reads, JLS 6.3), a member being a type CONTAINED by another declared type of the file. Fail-closed; fully-qualified spellings still match. RECORDED residuals: (a) file-wide over-reach — a member namesake in a SIBLING unrelated type of the file does not really shadow there but now declines real promotions (decline-safe); (b) the CROSS-FILE inherited-member shadow (the K91 shape generalized to Scheduled/Observes/ConsumeEvent) stays caught only by the veto arm's inheritedMemberTypeShadowsImport, not the shared seam. Cell K133 (RED): the member-shadow shape does not promote (the sibling observer declines); regression guards by run: K78/K79/K80/K81/K85/K86/K88/K90/K91 (the existing shadow family), Q3, the e2e lookalike scenarios. mv21: the member-shadow reject reverted ⇒ red exactly {K133} |
+| DAgU0 | code | a default-package class NAMED `unknown` with an instance @Scheduled enters promotedTypes; anonymous injection fields also report owner "unknown" → the promoted branch admits ANONYMOUS members and fabricates `quarkus:injection:unknown#f(...)` facts | FIX, weakness-disposition COMPLETE (all three memberGatewayAllows arms share the collision): memberGatewayAllows gains an `anonymousPosition` boolean and declines it at the TOP of the Quarkus arm — one probe closes the promoted branch AND the top-level arm (owner "unknown" == file.typeName()) AND the nested arm (name resolution of a same-file "unknown"). The probe is DECLARATION-START-NORMALIZED exactly like the owner it protects: anonymousTypeContaining(file, declarationStart(file, injection.sourceOffset())) != null (the raw method.start() can anchor on a preceding ANONYMOUS body's closing brace and false-positive a real member). Computed by the single caller (BoundedFrameworkModel:148) per injection point; a REAL class named unknown keeps its own members admitted (identity for field offsets). Anonymous classes are never beans, so the decline is ArC-faithful. RECORDED residual: the MINT-side siblings (isBeanDeclared's quarkusBeanEvidenceTypes.contains and the witnessedFor map lookup admit an anonymous-body @Observes when a real `unknown` is promoted/witnessed) — different pipeline, #243-class, not silently skipped. Cell K134 (RED): the anonymous member declines while the real `unknown` class's own member stays admitted. Regression guards by run: K115/K118/K119/K121, the anonymous/producer cells K112/K113, e2e. mv22: the hoisted decline reverted ⇒ red exactly {K134} |
+| DAgU8 | code | hasModifier masks arguments WITHOUT maskStringLiterals — `@Note("@c(") public static @End(")")` erases `static`; the nested shape checks then fail and a REAL nested bean's injection fact is lost | FIX: hasModifier runs the full chain maskAnnotationArguments(maskStringLiterals(stripComments(...))) — the single shared modifier helper, so every modifier check inherits; the swallow can only have been ERASING real modifiers (literals inside annotation parens were already blanked by the argument mask), so no existing green can flip. The former "~12 pre-existing sites" census wording updates: hasModifier (a TextLayer12 site inside that census) closes, TextLayer12's returnType and the other census sites stay the documented seam-wide residual. Cell K135 (RED): the finding's exact shape keeps the injection fact; ordinary-text control. Regression guards by run: the hasModifier feeders — AutoAddScopeTypesScanning:97's instance filter, FrameworkEntrypointScanning:468's hasStaticMemberEvidence, K93b/K107, the abstract/static shape cells K109/K115, K119. mv23: hasModifier's literal mask reverted ⇒ red exactly {K135} |
+| DAgVI | perf | the witness pass builds canonical keys for EVERY observer method (correlation per method) BEFORE checking whether the owner can even be a base — 500 observers on a concrete bean = wasted correlation | FIX: isAbstractObservesBeanBase checked BEFORE observesMethodSignatureKeys in inheritedObserverSignatures (keys discarded for every non-base; eligible bases identical; concrete beans still emit through the direct scan). No cell — behavior-identical reordering under the green witness cells |
+| DAgVR | test | K123's Wb123.java uses simple `@Observes` but imports nothing — the nested occurrence never canonical-matches, so the zero-fact assertion passes even with both masks removed (the cell pins nothing) | FIX: `import jakarta.enterprise.event.Observes;` added to Wb123.java; the cell then verifies by run — green with both masks in place AND red when both are removed (removing only the witness-side mask still leaves the mint-side guard effective, exactly as the cell's javadoc always claimed) |
+
+
+Mutation receipts (all run-verified before the push): mv21 (the
+member-shadow reject reverted) ⇒ red exactly {K133}; mv22 (the
+hoisted anonymous decline reverted) ⇒ red exactly {K134}; mv23
+(hasModifier's literal mask reverted) ⇒ red exactly {K135}; K123's
+import fix verified both ways (green with the masks in place, RED
+with BOTH the witness-side and mint-side masks removed,
+witness-side-only removal still green — the cell finally pins its
+defense-in-depth claim). DAgVI needs no cell: verdict-identical
+reordering under the green witness cells (the C7vvH/C7vvP
+precedent). Gates after GREEN + receipts: make adapter-test, make
+java-lint, make adapter-coverage.
 
 
 ## 7. Confidence

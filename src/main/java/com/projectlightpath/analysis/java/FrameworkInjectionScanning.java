@@ -116,11 +116,16 @@ final class FrameworkInjectionScanning {
       // field/method observation is complete (observations were never
       // the fabrication). The
       // @Path disjunct carries the full C7vu5 mask discipline since
-      // #242 round 14 (K127h — see the file-level arm below); its
-      // shape claims (C7vun/C-p0x, rounds 13-14): interfaces cannot
-      // declare @Inject CONSTRUCTORS; default METHODS are the real
-      // member-side surface (injected through any CDI bean
-      // implementor — the interface-resource pattern); and interfaces
+      // #242 round 14 (K127h — see the file-level arm below); it
+      // admits the @Path-annotated TYPE ITSELF (implementor
+      // inheritance is no part of the rationale — Jakarta REST 3.1
+      // 3.6 scopes annotation inheritance to METHOD annotations,
+      // DAgUe); its shape claims (C7vun/C-p0x/DAgUl, rounds 13-15):
+      // interfaces cannot declare
+      // @Inject CONSTRUCTORS; default METHODS are the real
+      // member-side surface (injected through the implementors
+      // that inherit them UN-OVERRIDDEN — Jakarta Inject); and
+      // interfaces
       // CAN syntactically declare @Inject FIELDS (implicitly public
       // static final, JLS 9.3 — never an injected field under CDI
       // 4.1 §3.6, which requires a NON-STATIC, NON-FINAL field of a
@@ -177,9 +182,29 @@ final class FrameworkInjectionScanning {
         AnalysisContext.Framework framework,
         SourceFile file,
         String owner,
-        java.util.Set<String> promotedTypes) {
+        java.util.Set<String> promotedTypes,
+        boolean anonymousPosition) {
       if (framework != AnalysisContext.Framework.QUARKUS) {
         return true;
+      }
+      // #242 round 15 (DAgU0), weakness-disposition COMPLETE — hoisted
+      // above ALL three admission arms: anonymous injection
+      // positions report owner "unknown", which collides with a
+      // REAL default-package class named unknown (promotion entry,
+      // top-level file-typeName equality, nested name resolution
+      // all matched the sentinel and fabricated
+      // quarkus:injection:unknown#... attributions). An anonymous
+      // class is never a bean, so the decline is ArC-faithful; the
+      // probe is DECLARATION-START-NORMALIZED like the owner it
+      // protects (a raw method.start() can anchor on a preceding
+      // anonymous body's closing brace and false-positive a real
+      // member of a real bean). Mint-side siblings (the entrypoint
+      // bean-evidence and witnessedFor lookups admitting an
+      // anonymous-body @Observes when a real unknown is promoted)
+      // are a different pipeline and are the recorded #243-class
+      // residual, not silently skipped.
+      if (anonymousPosition) {
+        return false;
       }
       // #242 CodeRabbit round 12, F-8: an auto-add-scope PROMOTED type
       // (scheduler- or ConsumeEvent-auto-promoted, whether top-level

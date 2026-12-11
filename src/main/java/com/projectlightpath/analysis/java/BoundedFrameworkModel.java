@@ -147,7 +147,15 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           .filter(injection -> injection.kind().equals("constructor")
               || FrameworkInjectionScanning.memberGatewayAllows(
                   scanner, model.framework, injection.file(),
-                  injection.ownerType(), promotions))
+                  injection.ownerType(), promotions,
+                  // #242 round 15 (DAgU0): declaration-start-normalized
+                  // anonymous probe, the same normalization the
+                  // owner derivation uses (ReflectionLayer00) — see
+                  // memberGatewayAllows.
+                  SourceMetadataScanner.anonymousTypeContaining(
+                      injection.file(),
+                      SourceMetadataScanner.declarationStart(
+                          injection.file(), injection.sourceOffset())) != null))
           .toList();
       Map<String, Integer> injectionParameterCounts = new HashMap<>();
       for (SourceMetadataScannerState.InjectionPoint injection : injectionPoints) {

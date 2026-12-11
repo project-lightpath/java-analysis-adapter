@@ -40,10 +40,13 @@ full fixture, cross-suite, and e2e censuses).
    constructor arm is `annotated`-only and unaffected; the `@Path`
    disjunct is faithful — masked with the full C7vu5 chain since
    #242 round 14 (K127h: literal-blindness closed, member-kind
-   blindness unchanged); JAX-RS annotations are
-   inherited by implementing classes; interfaces cannot declare
+   blindness unchanged); the arm admits the `@Path`-annotated TYPE
+   ITSELF (implementor inheritance is no part of the rationale;
+   Jakarta REST 3.1 3.6 scopes annotation inheritance to METHOD
+   annotations); interfaces cannot declare
    `@Inject` constructors; they CAN declare `@Inject` default
-   methods (injected through any CDI bean implementor — the real
+   methods (injected through the implementors that inherit them
+   UN-OVERRIDDEN — Jakarta Inject; the real
    member-side surface), and they CAN syntactically declare
    `@Inject` FIELDS (implicitly public static final, JLS 9.3 — never
    an injected field under CDI 4.1 §3.6, which requires a

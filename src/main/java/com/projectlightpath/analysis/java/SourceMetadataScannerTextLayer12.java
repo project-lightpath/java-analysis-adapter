@@ -53,15 +53,47 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
       return List.of();
     }
     boolean canonicalImport = importedTypes(simpleName, file).stream().anyMatch(canonical::contains);
+    // #242 round 15 (DAgUv): JLS 6.4.1 — a MEMBER type with the
+    // annotation's simple name declares itself above the
+    // single-type import inside its enclosing class body, so the
+    // simple spelling can no longer mean the imported canonical
+    // annotation in this file. MEMBER-only and LOCAL-EXCLUDED: a
+    // method-local namesake is in scope only inside its method,
+    // and every position this seam reads (class headers, method
+    // annotation blocks, parameter lists) lies outside any
+    // body-local scope (JLS 6.3; the K90 discipline, mirroring
+    // memberTypeShadowsImport's shape). Fail-closed: qualified
+    // spellings still match through the first arm, and the
+    // file-wide over-reach (a member namesake in a SIBLING
+    // unrelated type of the file) declines a real promotion —
+    // the safe direction, recorded with the residuals in
+    // PLAN-238's round-15 table.
+    boolean memberNamesake = SourceMetadataScanner.typeDeclarations(file).stream()
+        .filter(type -> type.name().equals(simpleName))
+        .filter(type -> !SourceMetadataScanner.isLocalType(file, type))
+        .anyMatch(type -> SourceMetadataScanner.typeDeclarations(file).stream()
+            .anyMatch(outer -> outer != type
+                && outer.start() <= type.start() && type.start() <= outer.end()));
     return occurrences.stream()
         .filter(occurrence -> canonical.contains(annotationType(occurrence.source()))
-            || annotationType(occurrence.source()).equals(simpleName) && canonicalImport)
+            || annotationType(occurrence.source()).equals(simpleName) && canonicalImport
+                && !memberNamesake)
         .toList();
   }
 
   /** Checks a method declaration modifier without reading annotation arguments as modifiers. */
 static boolean hasModifier(String block, String modifier) {
-    String structural = maskAnnotationArguments(stripComments(block == null ? "" : block));
+    // #242 round 15 (DAgU8): the full C7vu5 chain — maskStringLiterals
+    // interposed BETWEEN stripComments and maskAnnotationArguments
+    // (the single shared modifier helper, every caller inherits). A
+    // two-literal quote-state swallow could otherwise erase a REAL
+    // modifier between the literals (“@Note("@c(") public static
+    // @End(")")” lost its static); literals inside annotation
+    // arguments were already blanked by the argument mask, so the
+    // interposition can only restore erased modifiers, never
+    // unmask new ones.
+    String structural = maskAnnotationArguments(
+        maskStringLiterals(stripComments(block == null ? "" : block)));
     return Pattern.compile("\\b" + Pattern.quote(modifier) + "\\b").matcher(structural).find();
   }
 
