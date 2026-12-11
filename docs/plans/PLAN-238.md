@@ -670,6 +670,60 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   adapter-test (all three executions), make java-lint, make
   adapter-coverage.
 
+- **CodeRabbit round 8 (the two new MINOR threads on HEAD dd0df6ed,
+  both consequences of rounds 6-7 — triaged with Engram, both
+  reproducible on inspection):**
+  F-A ("Exclude nested annotation values from observer matching",
+  thread 4881338403): the parameter-position observer scan matches
+  `canonicalAnnotationOccurrences` against the RAW `parameters()`
+  text, so a nested annotation VALUE (`@Carrier(@Observes)`, where
+  `Carrier.value()` is of annotation type `Observes` — javac puts no
+  direct `@Observes` on the parameter, CR's JDK-17-probe confirms,
+  the F1/K89 precedent shape) counts as an observer occurrence.
+  Round 6's evidence admission (K107) is what un-hides it: an
+  unscoped scheduler-promoted class now clears Gate.BEAN and the
+  phantom observer EMITS where the pre-#248 bean gate declined the
+  whole class. FIX: the F1 mask (`maskAnnotationArguments`, paren
+  interiors only — a DIRECT `@Observes(priority = 1)` keeps its
+  name token and still matches, K89's exact discipline) applied to
+  the parameter-position block in `entrypointMethods` AND to the
+  witness-side occurrence scan
+  (`InheritedObserverScanning.observesMethodSignatureKeys` — a
+  nested value there would mint a bogus witness key for the same
+  seam). Cell **K120** (RED: unscoped class with instance
+  `@Scheduled` + `@Carrier(@Observes String)` parameter — the
+  schedule EMITS, the phantom observer DECLINES; PIN half: direct
+  `@Observes(priority = 1)` still EMITS, proving the mask keeps
+  argumented direct forms). mv12 (mask dropped) ⇒ predicted red
+  exactly {K120}.
+  F-B ("Nested `@Path` resources lose their injection facts",
+  thread 4881338425): round 7's nested-owner arm admits only
+  `isQuarkusBeanCandidateDeclared` (scope/stereotype/named) — a
+  `public static` nested class annotated only with `@Path` fails,
+  while Quarkus REST treats `@Path` classes as beans: their
+  `@Inject` members are REAL injections the pre-round-7 file gate
+  kept (the file-level `@Path` disjunct admits the whole file when
+  the outer passes). Round 7 regressed them. FIX (per the finding's
+  scoping, NOT in the shared `isQuarkusBeanCandidateDeclared`): the
+  nested arm of `memberGatewayAllows` additionally admits
+  `isArcBeanClassShape(owner) ∧ hasAnnotation(the owner's own
+  type-annotation block, "Path")` — the shape keeps the
+  abstract/local/vetoed/non-static-member exclusions, the simple
+  `hasAnnotation` matches the file-level arm's exact (non-canonical)
+  rigor, referenced as an inherited F1-family residual, not
+  extended. Cell **K121** (RED: `@ApplicationScoped` outer with a
+  `public static` nested `@Path`-only class carrying `@Inject`
+  field+setter of a concrete bean ⇒ today declined, must EMIT after
+  the fix; the K115 nested non-candidate guards unchanged). mv13
+  (nested `@Path` disjunct dropped) ⇒ predicted red exactly
+  {K121}.
+  Regression guards by run: K89 (the F1 mask precedent), K107 (the
+  scheduler evidence), K115/K118/K119 (the injection member-gate
+  family), K116/K117, the @Path file-level cells, the six scanner
+  lane sites, e2e. Receipts run-observed-matched. Gates after
+  GREEN + receipts: make adapter-test, make java-lint,
+  make adapter-coverage.
+
 ## 7. Confidence
 
 **0.85** overall (pre-review 0.78 → 0.81 R1 → 0.84 R2 → 0.85 R3,
