@@ -243,6 +243,25 @@ final class FrameworkEntrypointScanning {
           : SourceMetadataScanner.methods(file)) {
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
+        // #242 round 16 (DDbGM, the mint-side sibling of the round-15
+        // DAgU0 sentinel fix): an ANONYMOUS declaration position's
+        // owner string collides with a REAL default-package class
+        // named `unknown` — that class's promotion/witness evidence
+        // must not mint the ANONYMOUS method's fact (the real class
+        // has no such method, and an anonymous class is never a
+        // bean). The probe is DECLARATION-START-NORMALIZED like the
+        // owner it protects; declared positions are never
+        // anonymous, so the real class's own members are untouched
+        // (cell K144). Quarkus + Gate.BEAN only — the Spring
+        // listener arm rides the same gate but has no
+        // promotion-evidence channel.
+        if (framework == AnalysisContext.Framework.QUARKUS
+            && gate == Gate.BEAN
+            && SourceMetadataScanner.anonymousTypeContaining(
+                   file,
+                   SourceMetadataScanner.declarationStart(file, method.start())) != null) {
+          continue;
+        }
         boolean staticMethod = SourceMetadataScanner.hasModifier(
             method.annotationBlock(), "static");
         // #238 item 1: the per-signature inherited-observer witness —
@@ -266,8 +285,8 @@ final class FrameworkEntrypointScanning {
         }
         // #242 CodeRabbit rounds 8/12/13: the parameter-position block
         // is F1-masked to exclude nested annotation VALUES — three
-        // preprocessing steps, in order: stripComments first (matching
-        //Delimiter must never see comment content), then maskStringLiterals
+        // preprocessing steps, in order: stripComments first (the
+        // delimiter matcher must never see comment content), then maskStringLiterals
         // (a @Fake( inside a string literal must not start delimiter
         // matching), then maskAnnotationArguments. Direct argumented
         // forms still match (name token preserved); evidence symbols

@@ -144,11 +144,16 @@ static boolean cdiProducerAnnotation(SourceFile file, String ownerTypeName, Stri
     boolean wildcardCdiImporter = file.structuralSource().contains(
             "import jakarta.enterprise.inject.*;")
         || file.structuralSource().contains("import javax.enterprise.inject.*;");
+    // #242 round 16 (DDbGR): anyMatch, NOT noneMatch — a file with
+    // NO Produces declaration has an EMPTY stream and noneMatch
+    // returned true vacuously, rejecting every valid wildcard-import
+    // producer. The guard requires an ACTUAL top-level Produces
+    // declaration (a Produces type with NO enclosing type).
     boolean topLevelProduces = SourceMetadataScanner.typeDeclarations(file).stream()
         .filter(type -> type.name().equals("Produces"))
         .filter(type -> !SourceMetadataScanner.isLocalType(file, type))
-        .noneMatch(type -> SourceMetadataScanner.typeDeclarations(file).stream()
-            .anyMatch(outer -> outer.start() < type.start()
+        .anyMatch(type -> SourceMetadataScanner.typeDeclarations(file).stream()
+            .noneMatch(outer -> outer.start() < type.start()
                 && type.start() < outer.end()));
     boolean shadowed = memberTypeShadowsImportFor(file, "Produces", ownerTypeName)
         || (wildcardCdiImporter && topLevelProduces);

@@ -12162,7 +12162,7 @@ final class FrameworkEntrypointFactsTest {
         import jakarta.enterprise.inject.Produces;
         @ApplicationScoped
         public class Farm142 {
-          public @interface Produces { String value(); }
+          public @interface Produces { String value() default ""; }
           @Produces
           Widget142 produce() { return null; }
         }
@@ -12194,6 +12194,135 @@ final class FrameworkEntrypointFactsTest {
             + "CDI producer, no producer candidate forms, and the "
             + "consumer's injection does not resolve to it; facts: "
             + injections);
+  }
+
+  /**
+   * K143 (#242 round 16, DDbGR, RED): the wildcard-import producer.
+   * A file importing `jakarta.enterprise.inject.*` with a bare
+   * @Produces method is a REAL CDI producer (importsCdiProducer's
+   * on-demand arm admits it) — the round-18 top-level-namesake
+   * guard's first draft used noneMatch on the (empty) Produces
+   * stream and rejected EVERY such producer vacuously (the
+   * inverted-guard Major). The anyMatch form requires an ACTUAL
+   * top-level Produces declaration; the wildcard producer resolves,
+   * the top-level-namesake twin declines.
+   */
+  @Test
+  void k143WildcardImportProducerEmitsTopLevelNamesakeDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k143/src/main/java");
+    write(root, "demo/WildProd143.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        @ApplicationScoped
+        public class WildProd143 {
+          @Produces
+          Widget143 produce() { return null; }
+        }
+        """);
+    write(root, "demo/Widget143.java", """
+        package demo;
+        public class Widget143 { }
+        """);
+    write(root, "demo/WildConsumer143.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class WildConsumer143 {
+          @Inject Widget143 widget;
+        }
+        """);
+    write(root, "demo/NamesakeProd143.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        @interface Produces { }
+        @ApplicationScoped
+        public class NamesakeProd143 {
+          @Produces
+          Widget143 lookalike() { return null; }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-cdi-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("WildConsumer143#widget"))
+            .filter(item -> item.callee().startsWith("demo.WildProd143#produce"))
+            .count(),
+        "the wildcard-import producer is REAL: the consumer's "
+            + "injection resolves to demo.WildProd143#produce " 
+            + "(the namesake guard requires an actual top-level " 
+            + "Produces DECLARATION, not an empty stream \u2014 the "
+            + "DDbGR inversion); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.NamesakeProd143#lookalike"))
+            .count(),
+        "the TOP-LEVEL @interface Produces shadows the on-demand "
+            + "import CU-wide (JLS 6.4.1) \u2014 the lookalike is no "
+            + "producer and NOTHING resolves to it; facts: "
+            + injections);
+  }
+
+  /**
+   * K144 (#242 round 16, DDbGM, RED): the mint-side sentinel sibling.
+   * A default-package class named `unknown` with an instance
+   * @Scheduled is promoted into the observer evidence set; an
+   * ANONYMOUS method in another file also reports owner `unknown`
+   * — pre-guard the anonymous @Observes BORROWED the real class's
+   * promotion and minted `unknown#onEvent` for a method the real
+   * class does not have. The declaration-start-normalized anonymous
+   * guard at the observer scan declines the borrow; the real
+   * class's OWN observer keeps its fact.
+   */
+  @Test
+  void k144AnonymousObserverDoesNotBorrowUnknownPromotion() throws IOException {
+    Path root = quarkusRoot("quarkus-k144/src/main/java");
+    write(root, "unknown.java", """
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.event.Observes;
+        public class unknown {
+          @Scheduled(every = "1s")
+          public void tick() { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "Outer144.java", """
+        import jakarta.enterprise.event.Observes;
+        public class Outer144 {
+          Object anonymous = new Runnable() {
+            void onEvent(@Observes String event) { }
+            @Override public void run() { }
+          };
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    long real = entrypoints(facts, "unknown#onEvent").stream()
+        .filter(item -> item.evidence().stream()
+            .anyMatch(ev -> ev.path().contains("unknown.java")))
+        .count();
+    long borrowed = entrypoints(facts, "unknown#onEvent").stream()
+        .filter(item -> item.evidence().stream()
+            .anyMatch(ev -> ev.path().contains("Outer144")))
+        .count();
+    assertEquals(1, real,
+        "the REAL promoted class's own @Observes still emits "
+            + "(declaration positions are never anonymous); facts: "
+            + facts.frameworkFacts());
+    assertEquals(0, borrowed,
+        "the ANONYMOUS method's owner string collides with the real "
+            + "class but its DECLARATION POSITION is anonymous \u2014 the "
+            + "guard declines the borrow, no unknown#onEvent from "
+            + "Outer144's anonymous body; facts: " + facts.frameworkFacts());
   }
 
   /**
