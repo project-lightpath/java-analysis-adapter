@@ -724,6 +724,55 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   GREEN + receipts: make adapter-test, make java-lint,
   make adapter-coverage.
 
+- **Round 9 (owner direction on the CR-1 thread, 2026-12-11): the
+  under-match residual closed for FLAG-ON runs via index-canonical
+  signature keys.** The javac index has been default-armed since #66
+  (`flpath.java.symbolindex=false` is the opt-out); the residual
+  survived only because `observerSignatureKey` compares parameter/
+  return TYPE TEXT and never consults the index. Design:
+  `InheritedObserverScanning.observerSignatureKey` becomes
+  flag-aware — when `JavacSourceSymbolIndex.enabled()` and the
+  method correlates
+  (`JavacMemberCorrelation.of(scanner).correlatedMethod(file,
+  ownerTypeFor(file, method), method)`, the #77/#90 owner
+  normalization the producer/member seams use), the key renders the
+  correlated member's CANONICAL parameter types and return type;
+  un-correlated members keep the text key (fail-safe: a mixed domain
+  yields FEWER collisions, the safe direction — the residual returns
+  for exactly the un-correlated set). Single source: every key site
+  (the witness map builder, `declaresSignature`, the gate-side
+  `witnessedFor`) flows through the one helper, so all three stay in
+  the same key domain per arm. Consequences:
+  - **K116 flips (owner-sanctioned)**: the respelling shape
+    (`String` vs `java.lang.String`) now collides through canonical
+    erasure — the base's observer DECLINES and the child's emits,
+    the ArC-true partition, under the DEFAULT (flag-on) run.
+  - **K122 (new PIN)**: with the opt-out
+    (`System.setProperty("flpath.java.symbolindex", "false")`,
+    try/finally restore, the migration-lane pattern), the text
+    residual returns — both emit; the documented under-match is
+    pinned to the opt-out/un-correlated set only.
+  - **K117 unchanged under both arms**: a genuine overload stays a
+    genuine overload canonically; asserted green by run under both.
+  - The PLAN-172 record's residual scope NARROWS from "the under-match
+    residual is generic specialization (different text, same erasure
+    keeps the witness)" to the opt-out/un-correlated set; RESOLUTION-
+    238's CR-1 disposition reworded accordingly.
+  Mutation receipts: mv14 (the canonicalization arm dropped — the
+  helper reverted to text-only) ⇒ predicted red exactly {K116}'s new
+  base-decline assertion; mv15 (the K122 opt-out cell's flag restore
+  dropped — cross-checking the flag is reliably restored; expected
+  to leave K122 green and redden any flag-pollution-sensitive cell
+  — run-observed-matched). Regression guards by run: the entire
+  #172 family (single-collision cells use identical spellings, so
+  canonical/text parity holds — K82/K87/K92-K95/K105-K107/K116/
+  K117), Q2 (the argumented-form observer), K120 (the parameter-
+  position mask — the key parser reads RAW parameters text, the
+  mask is detection-only, orthogonal), the flag-state hygiene cells
+  (the migration lanes' off/on golden pairs), e2e. Receipts
+  run-observed-matched. Gates after GREEN: make adapter-test,
+  make java-lint, make adapter-coverage.
+
 ## 7. Confidence
 
 **0.85** overall (pre-review 0.78 → 0.81 R1 → 0.84 R2 → 0.85 R3,
