@@ -3,6 +3,7 @@ package com.projectlightpath.analysis.java;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -279,19 +280,48 @@ final class InheritedObserverScanning {
 
   /**
    * The signature key of one method, mirroring ArC's
-   * MethodSignatureKey as far as the text seam allows: method name,
-   * parameter TYPE texts (annotations and names ignored — the
-   * parameters() parser), and the return type,
-   * whitespace-normalized. Package-private and SINGLE-SOURCED: the
-   * SAME helper computes the witness map, the per-subclass collision
-   * check, and the gate-side lookup (one key format — the duplication
-   * hazard RESOLUTION-159 records for the kind-filter text applies
-   * with force here).
+   * MethodSignatureKey as far as the seam allows. FLAG-AWARE since
+   * #242 round 9 (the owner's direction, PLAN-238 §6b round 9): when
+   * the javac index is armed (default since #66) and the method
+   * CORRELATES, the key renders the index's CANONICAL parameter types
+   * and return type (the #77/#90 ownerTypeFor normalization the
+   * producer/member seams use) — so a same-erasure RESPPELLING
+   * (`String` vs `java.lang.String`) collides exactly as ArC's
+   * erased keys do (K116: the base declines, the child emits), while
+   * a genuine OVERLOAD stays distinct (K117). An UN-CORRELATED member
+   * keeps the text key: the domains mix by falling OPEN (a text key
+   * can equal a canonical key only when the raw spelling already IS
+   * the erased qualified name — same erasure by construction, so any
+   * cross-domain collision is ArC-correct; un-correlated members
+   * keep the witness, the root-loss direction, never fabrication).
+   * The #62 abstention channel never enters `scan.diagnostics()`
+   * (JavacMemberCorrelation), so there is no DEFINITE-promotion blast
+   * radius. OPT-OUT (`flpath.java.symbolindex=false`) keeps the
+   * documented text residual for the whole set (K122). Single-sourced
+   * by design: the witness map, the subclass collision check, and
+   * the gate-side lookup all flow through THIS helper, so every site
+   * shares one key domain per arm.
    */
   static String observerSignatureKey(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.MethodInfo method) {
+    if (JavacSourceSymbolIndex.enabled()) {
+      Optional<JavacSourceSymbolIndex.MemberInfo> correlated =
+          JavacMemberCorrelation.of(scanner)
+              .correlatedMethod(file, scanner.ownerTypeFor(file, method), method)
+              .memberOptional();
+      if (correlated.isPresent()) {
+        JavacSourceSymbolIndex.MemberInfo member = correlated.orElseThrow();
+        StringBuilder key = new StringBuilder(method.name()).append('\u0000');
+        for (String parameter : member.parameterTypes()) {
+          key.append(parameter.replaceAll("\\s+", "")).append(',');
+        }
+        return key.append('\u0000')
+            .append(member.returnType().replaceAll("\\s+", ""))
+            .toString();
+      }
+    }
     StringBuilder key = new StringBuilder(method.name()).append('\u0000');
     for (SourceMetadataScannerState.Parameter parameter
         : SourceMetadataScanner.parameters(file, method.parameters())) {
