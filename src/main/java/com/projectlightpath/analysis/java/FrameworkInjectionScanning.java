@@ -115,21 +115,42 @@ final class FrameworkInjectionScanning {
       // top-level arm of the fact-level memberGatewayAllows — Quarkus
       // field/method observation is complete (observations were never
       // the fabrication). The
-      // @Path disjunct is untouched and faithful: JAX-RS annotations
-      // are inherited by implementing classes (spec §3.6); interfaces
-      // cannot declare @Inject fields or constructors but CAN declare
-      // @Inject default methods (injected through any CDI bean
-      // implementor — the interface-resource pattern), so the
-      // kind-blind @Path arm's admission on interface kinds is
-      // limited to the real default-method shape (C7vun correction,
-      // #242 round-13 re-review). The constructor
+      // @Path disjunct carries the full C7vu5 mask discipline since
+      // #242 round 14 (K127h — see the file-level arm below); its
+      // shape claims (C7vun/C-p0x, rounds 13-14): interfaces cannot
+      // declare @Inject CONSTRUCTORS; default METHODS are the real
+      // member-side surface (injected through any CDI bean
+      // implementor — the interface-resource pattern); and interfaces
+      // CAN syntactically declare @Inject FIELDS (implicitly public
+      // static final, JLS 9.3 — never an injected field under CDI
+      // 4.1 §3.6, which requires a NON-STATIC, NON-FINAL field of a
+      // BEAN CLASS), so the member-kind-blind arm's textual admission
+      // of interface @Inject fields is a documented over-approximation
+      // (observed by the kind-blind INJECT_FIELD scanner, admitted
+      // only through the textual @Path/candidacy arms). The constructor
       // arm is `annotated`-only and unaffected (its documented
       // over-approximation is pinned by K119); the Spring field/method
       // block keeps this file gate.
       return framework == AnalysisContext.Framework.QUARKUS
           ? FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
               scanner, file, file.typeName())
-              || scanner.hasAnnotation(file.classAnnotationBlock(), "Path")
+              // #242 round 14 (the plan-review gap, K127h): the
+              // file-level @Path disjunct gets the SAME masked chain
+              // as the nested arm — maskAnnotationArguments(
+              // maskStringLiterals(stripComments(...))). This CLOSES
+              // the round-10 asymmetry (a @Wrap(@Path("/unused"))
+              // nested VALUE on a top-level class no longer false-
+              // admits; the K124 file-level twin) and carries the
+              // C7vu5 literal discipline (a two-literal shape does
+              // not void the real @Path). The arm stays member-kind-
+              // blind (the interface @Inject-field textual
+              // over-approximation, C-p0x — a documented residual).
+              || scanner.hasAnnotation(
+                  SourceMetadataScanner.maskAnnotationArguments(
+                      SourceMetadataScanner.maskStringLiterals(
+                          SourceMetadataScanner.stripComments(
+                              file.classAnnotationBlock()))),
+                  "Path")
           : scanner.springComponent(file);
     }
 
@@ -193,11 +214,11 @@ final class FrameworkInjectionScanning {
       // the block is F1-masked before the hasAnnotation check so a
       // nested @Wrapper(@Path("/unused")) VALUE does not match (only
       // paren interiors are blanked — a direct @Path("/nested") keeps
-      // its name token, the K89/K120 discipline) — this arm is
-      // deliberately STRONGER than the file-level componentOrPath arm
-      // which stays raw (the top-level asymmetry recorded in
-      // PLAN-238 round 10). isQuarkusBeanCandidateDeclared itself is
-      // unchanged.
+      // its name token, the K89/K120 discipline) — and since #242
+      // round 14 the file-level arm carries the SAME chain, closing
+      // the round-10 top-level asymmetry (K127h: the
+      // @Wrap(@Path("/unused")) file-level twin declines too).
+      // isQuarkusBeanCandidateDeclared itself is unchanged.
       return FrameworkEntrypointScanning.isArcBeanClassShape(
               scanner, file, owner)
           && scanner.hasAnnotation(
@@ -206,11 +227,15 @@ final class FrameworkInjectionScanning {
               // matchingDelimiter saw comment content before
               // stripComments could neutralize it; round 12 corrects
               // to maskAnnotationArguments(stripComments(...)), the
-              // same order at both masking sites).
+              // same order at both masking sites); #242 round 14
+              // (C-p1G) interposes maskStringLiterals BETWEEN them —
+              // the full C7vu5 discipline, a two-literal shape no
+              // longer blanks the real @Path.
               SourceMetadataScanner.maskAnnotationArguments(
-                  SourceMetadataScanner.stripComments(
-                      FrameworkEntrypointScanning.declaringTypeAnnotationBlock(
-                          scanner, file, owner))),
+                  SourceMetadataScanner.maskStringLiterals(
+                      SourceMetadataScanner.stripComments(
+                          FrameworkEntrypointScanning.declaringTypeAnnotationBlock(
+                              scanner, file, owner)))),
               "Path");
     }
 

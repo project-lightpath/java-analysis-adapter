@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -10647,6 +10648,12 @@ final class FrameworkEntrypointFactsTest {
         }
         """);
 
+    // #242 round 14 (C-p1k): this cell pins the FLAG-ON partition and
+    // must not run (let alone fail) when the JVM has explicitly
+    // opted out of the index — the opt-out arm is K122's partition
+    // and the unconditional canonical canary is K122b (which arms
+    // the flag itself). No property toggling in the parallel class.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
     assertEquals(1, entrypoints(facts, "demo.C116#onEvt").size(),
         "the child's own respelled override rides the direct arm; "
@@ -10915,8 +10922,9 @@ final class FrameworkEntrypointFactsTest {
    * disjunct kept these REAL injection facts; round 7's nested-owner
    * arm (candidacy only) regressed them. The nested arm now admits
    * shape-passing `@Path` nested declarations (the exclusions stay:
-   * abstract/local/vetoed/non-static; the simple `hasAnnotation`
-   * matches the file-level arm's exact rigor — the inherited
+   * abstract/local/vetoed/non-static; the F1-masked hasAnnotation
+   * mirrors the file-level arm's masked chain since #242 round 14
+   * — K127h closed the round-10 top-level asymmetry; the inherited
    * F1-family residual, not extended). The K115 nested non-candidate
    * guards are unchanged (no scope, no `@Path` ⇒ still declines).
    */
@@ -11255,8 +11263,12 @@ final class FrameworkEntrypointFactsTest {
    * previously rejected it (no anonymous range recorded, the
    * producer's anonymous gate never fired, and the top-level owner
    * was fabricated as the producer's identity). The fix delegates to
-   * `skipTypeUseAnnotations` when the post-dot segment starts with
-   * `@`, preserving the anonymous range.
+   * the INLINE type-use skipper — `qualifiedIdentifierEnd` ->
+   * `segmentAfterDot` (the PMD-extracted helper) -> TextLayer08's
+   * OWN `skipInlineTypeUseAnnotations` (C-p08 correction: NOT
+   * TextLayer11's separate `skipTypeUseAnnotations`, which only
+   * TextLayer13 uses) — when the post-dot segment starts with `@`,
+   * preserving the anonymous range.
    */
   @Test
   void k129TypeUseAnnotatedAnonymousDeclines() throws IOException {
@@ -11303,7 +11315,8 @@ final class FrameworkEntrypointFactsTest {
             .count(),
         "the type-use-annotated anonymous allocation's producer "
             + "ABSTAINS — the anonymous range is recorded (the fix "
-            + "delegates the post-dot @ to skipTypeUseAnnotations), "
+            + "delegates the post-dot @ to TextLayer08's inline "
+            + "skipInlineTypeUseAnnotations), "
             + "no fabricated top-level owner; facts: " + injections);
   }
 
@@ -11375,8 +11388,10 @@ final class FrameworkEntrypointFactsTest {
    * — so the nested value is masked, no promotion, the observer
    * declines. The tick SCHEDULE still mints 1 fact: the method-
    * position occurrence arm reads the raw annotation block and the
-   * shape gate passes the concrete class — the same documented
-   * F1-family residual the ConsumeEvent companion documents (leaves
+   * shape gate passes the concrete class — the raw method-position
+   * arm itself is the documented F1-family residual (since K127h
+   * closed the file-level @Path arm's raw half), the same residual
+   * the ConsumeEvent companion documents (leaves
    * unasserted); pinned here deliberately so the cell makes no
    * false zero claim.
    */
@@ -11521,6 +11536,310 @@ final class FrameworkEntrypointFactsTest {
             + "builder masks annotation arguments — the second builder "
             + "of the C7vuz fix, the same F1 discipline) — the class's "
             + "own observer declines; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K127d (#242 round 14, C-p1C, RED): the two-literal quote-state
+   * swallow at the ConsumeEvent PROMOTION builder. `@Note127d("@c(")`
+   * before a REAL direct `@ConsumeEvent("orders")`, `@End127d(")")`
+   * after it, on an unscoped class with an `@Observes` sibling.
+   * Pre-fix, the ed8103b5 promotion chain blanks the direct
+   * @ConsumeEvent through the desync — the promotion is lost and
+   * the sibling observer loses its ONLY bean evidence. The fix
+   * interposes maskStringLiterals (the C7vu5 discipline). The
+   * listener fact on the annotated method itself rides the raw
+   * method-position arm and is asserted green in BOTH states (a
+   * control, not the variable).
+   */
+  @Test
+  void k127dConsumeEventPromotionSurvivesStringLiterals() throws IOException {
+    Path root = quarkusRoot("quarkus-c-p1c/src/main/java");
+    write(root, "demo/Note127d.java", """
+        package demo;
+        public @interface Note127d {
+          String value();
+        }
+        """);
+    write(root, "demo/End127d.java", """
+        package demo;
+        public @interface End127d {
+          String value();
+        }
+        """);
+    write(root, "demo/LitConsume127.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        import jakarta.enterprise.event.Observes;
+        public class LitConsume127 {
+          @Note127d("@c(")
+          @ConsumeEvent("orders")
+          @End127d(")")
+          public void nested(String message) { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        BOTH_QUARKUS_LISTENER_METADATA);
+    assertEquals(1, entrypoints(facts, "demo.LitConsume127#nested").size(),
+        "the real direct @ConsumeEvent listener fact rides the raw "
+            + "method-position arm in both states (control); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.LitConsume127#onEvent").size(),
+        "the direct @ConsumeEvent survives the promotion builder's "
+            + "mask (maskStringLiterals interposed — the literal "
+            + "interiors are blanked BEFORE the argument masker, so "
+            + "the parens balance and the direct token keeps its "
+            + "name) and promotes the class — the sibling observer's "
+            + "only bean evidence is restored; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K127e (#242 round 14, C-p1E, RED): the same swallow at the
+   * Scheduled promotion builder — `@Note127e("@c(")` /
+   * `@Scheduled(every = "1s")` / `@End127e(")")` on the only
+   * scheduled method of an unscoped class with an `@Observes`
+   * sibling. The schedule fact itself rides the raw position arm
+   * (green in both states); the promotion carries the observer
+   * evidence (K107), which the pre-fix chain lost.
+   */
+  @Test
+  void k127eScheduledPromotionSurvivesStringLiterals() throws IOException {
+    Path root = quarkusRoot("quarkus-c-p1e/src/main/java");
+    write(root, "demo/Note127e.java", """
+        package demo;
+        public @interface Note127e {
+          String value();
+        }
+        """);
+    write(root, "demo/End127e.java", """
+        package demo;
+        public @interface End127e {
+          String value();
+        }
+        """);
+    write(root, "demo/LitSched127.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.event.Observes;
+        public class LitSched127 {
+          @Note127e("@c(")
+          @Scheduled(every = "1s")
+          @End127e(")")
+          public void tick() { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.LitSched127#tick").size(),
+        "the real direct @Scheduled fact rides the raw position arm "
+            + "in both states (control); facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.LitSched127#onEvent").size(),
+        "the direct @Scheduled survives the promotion builder's mask "
+            + "(maskStringLiterals interposed) and the promotion "
+            + "carries the observer evidence (K107) — the sibling "
+            + "observer emits; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K127f (#242 round 14, C-p1G, RED): the same swallow at the
+   * NESTED-@Path arm of memberGatewayAllows — a nested static
+   * resource annotated `@Note127f("@c(") @Path(P127f) @End127f(")")`
+   * inside an `@ApplicationScoped` outer. Pre-fix, the copy of the
+   * nested-@Path mask blanks the real @Path through the desync and
+   * the resource's `@Inject` member is filtered out. The fix
+   * interposes maskStringLiterals at this arm too.
+   */
+  @Test
+  void k127fNestedPathSurvivesStringLiterals() throws IOException {
+    Path root = quarkusRoot("quarkus-c-p1g/src/main/java");
+    write(root, "demo/Note127f.java", """
+        package demo;
+        public @interface Note127f {
+          String value();
+        }
+        """);
+    write(root, "demo/End127f.java", """
+        package demo;
+        public @interface End127f {
+          String value();
+        }
+        """);
+    write(root, "demo/H127f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H127f { }
+        """);
+    write(root, "demo/LitOuter127.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @ApplicationScoped
+        public class LitOuter127 {
+          static final String P127f = "/nested";
+          @Note127f("@c(")
+          @Path(P127f)
+          @End127f(")")
+          public static class Inner {
+            @Inject H127f service;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.size(),
+        "the real @Path(P127f) survives the nested-@Path arm's mask "
+            + "(maskStringLiterals interposed — the parenless-after-"
+            + "name arg is blanked but the name token stays) — the "
+            + "nested resource's injection fact emits; facts: "
+            + injections);
+  }
+
+  /**
+   * K127g (#242 round 14, the WITNESS-side sibling of C-p1C/E/G — the
+   * changeset's fourth literal-blind mask, weakness-disposition
+   * audit, RED): the K126b mint at
+   * `InheritedObserverScanning.observesMethodSignatureKeys` also
+   * masks the BASE's parameter text without maskStringLiterals. A
+   * bean base whose `@Observes` parameter sits between the two
+   * literals loses the witness through the desync and its observer
+   * declines through the child bean; with the interposition the
+   * witness mints. Distinct from K127c, which pins the GATE-side
+   * parameter-position block, not the mint.
+   */
+  @Test
+  void k127gWitnessMintSurvivesStringLiterals() throws IOException {
+    Path root = quarkusRoot("quarkus-c-p1x/src/main/java");
+    write(root, "demo/Note127g.java", """
+        package demo;
+        public @interface Note127g {
+          String value();
+        }
+        """);
+    write(root, "demo/End127g.java", """
+        package demo;
+        public @interface End127g {
+          String value();
+        }
+        """);
+    write(root, "demo/B127g.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class B127g {
+          void onBase(@Note127g("@c(") @Observes String event,
+              @End127g(")") String tail) { }
+        }
+        """);
+    write(root, "demo/C127g.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class C127g extends B127g {
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.B127g#onBase").size(),
+        "the base's real @Observes between the two literals still "
+            + "mints the witness (maskStringLiterals interposed at "
+            + "the witness-side occurrence scan) — the base's "
+            + "observer emits through the child bean; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K127h (#242 round 14, the plan-review gap the adversary found —
+   * the FILE-LEVEL @Path disjunct, RED): componentOrPath's
+   * `hasAnnotation(file.classAnnotationBlock(), "Path")` is a raw
+   * maskless lookup. (1) A top-level class whose ONLY "resource"
+   * annotation is a nested annotation VALUE —
+   * `@Wrap127h(@Path("/unused"))` — is admitted today by the raw
+   * match and gets a FALSE injection fact (the file-level twin of
+   * K124's nested phantom; the round-10 asymmetry the docs recorded
+   * as "stays raw" — round 15 CLOSES it). (2) The CONTROL: a real
+   * top-level `@Path("/top")` under the two-literal shape keeps its
+   * injection fact through the new masked chain (the C7vu5
+   * discipline at the file-level arm).
+   */
+  @Test
+  void k127hFilePathValueDeclinesAndRealPathSurvivesLiterals() throws IOException {
+    Path root = quarkusRoot("quarkus-k127h/src/main/java");
+    write(root, "demo/Wrap127h.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        public @interface Wrap127h {
+          Path value();
+        }
+        """);
+    write(root, "demo/Note127h.java", """
+        package demo;
+        public @interface Note127h {
+          String value();
+        }
+        """);
+    write(root, "demo/End127h.java", """
+        package demo;
+        public @interface End127h {
+          String value();
+        }
+        """);
+    write(root, "demo/H127h.java", """
+        package demo;
+        public class H127h { }
+        """);
+    write(root, "demo/PhantomTop127.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        @Wrap127h(@Path("/unused"))
+        public class PhantomTop127 {
+          @Inject H127h service;
+        }
+        """);
+    write(root, "demo/RealTop127.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @Note127h("@c(")
+        @Path("/top")
+        @End127h(")")
+        public class RealTop127 {
+          @Inject H127h service;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("PhantomTop127#service"))
+            .count(),
+        "the @Wrap127h(@Path(\"/unused\")) VALUE is not a direct @Path "
+            + "— the file-level arm now masks annotation arguments, "
+            + "closing the round-10 asymmetry (the nested twin of "
+            + "K124); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("RealTop127#service"))
+            .count(),
+        "the real top-level @Path(\"/top\") under the two-literal "
+            + "shape keeps admitting through the masked chain "
+            + "(maskStringLiterals interposed — control); facts: "
+            + injections);
   }
 
   /**

@@ -38,9 +38,16 @@ final class AutoAddScopeTypesScanning {
             file, SourceMetadataScanner.declarationStart(file, method.start()));
         if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
                 file,
+                // #242 round 14 (C-p1C/p1E): the full F1 discipline is
+                // maskAnnotationArguments(maskStringLiterals(
+                // stripComments(...))) — a literal containing "@c(" before
+                // a real direct annotation would otherwise desync the
+                // masker's quote-state (with a closing ")" literal after
+                // it) and blank the direct token, losing the promotion.
                 SourceMetadataScanner.maskAnnotationArguments(
-                    SourceMetadataScanner.stripComments(
-                        method.annotationBlock())),
+                    SourceMetadataScanner.maskStringLiterals(
+                        SourceMetadataScanner.stripComments(
+                            method.annotationBlock()))),
                 "ConsumeEvent",
                 Set.of("io.quarkus.vertx.ConsumeEvent")).isEmpty()
             && FrameworkEntrypointScanning.isArcBeanClassShape(
@@ -74,9 +81,16 @@ final class AutoAddScopeTypesScanning {
             file, SourceMetadataScanner.declarationStart(file, method.start()));
         if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
                 file,
+                // #242 round 14 (C-p1C/p1E): the full F1 discipline is
+                // maskAnnotationArguments(maskStringLiterals(
+                // stripComments(...))) — a literal containing "@c(" before
+                // a real direct annotation would otherwise desync the
+                // masker's quote-state (with a closing ")" literal after
+                // it) and blank the direct token, losing the promotion.
                 SourceMetadataScanner.maskAnnotationArguments(
-                    SourceMetadataScanner.stripComments(
-                        method.annotationBlock())),
+                    SourceMetadataScanner.maskStringLiterals(
+                        SourceMetadataScanner.stripComments(
+                            method.annotationBlock()))),
                 "Scheduled",
                 Set.copyOf(FrameworkEntrypointScanning.QUARKUS_SCHEDULED_ANNOTATIONS
                     .get("Scheduled").canonicalNames())).isEmpty()

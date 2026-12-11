@@ -21,7 +21,8 @@ full fixture, cross-suite, and e2e censuses).
    helper); type-level base admission is removed (per-plan mv2a
    proved it would fabricate overridden base methods). Cells
    K105/K106/K106b; union-merge for same-named bases, no empty-set
-   entries, `getOrDefault` fail-closed lookup.
+   entries, `Map.get` + explicit null/empty fail-closed lookup (the
+   pre-C7vvH spelling was `getOrDefault`; C-p0f corrected).
 2. **Scheduler promotions in the observer evidence channel (R3):
    FIXED.** `observerBeanEvidence` admits
    `schedulerAutoAddScopeTypes` (the one-line R3 fix, #238-sanctioned);
@@ -37,12 +38,19 @@ full fixture, cross-suite, and e2e censuses).
    `FrameworkBeanScanning.addTypeCandidate` (K109b/K110), and
    `FrameworkInjectionScanning.componentOrPath` (K109c/K111; the
    constructor arm is `annotated`-only and unaffected; the `@Path`
-   disjunct is untouched and faithful — JAX-RS annotations are
+   disjunct is faithful — masked with the full C7vu5 chain since
+   #242 round 14 (K127h: literal-blindness closed, member-kind
+   blindness unchanged); JAX-RS annotations are
    inherited by implementing classes; interfaces cannot declare
-   `@Inject` fields or constructors but CAN declare `@Inject`
-   default methods (injected through any CDI bean implementor), so
-   the arm's admission on interface kinds is limited to the real
-   default-method shape — C7vun correction). The abstract-class root-loss side (injection of
+   `@Inject` constructors; they CAN declare `@Inject` default
+   methods (injected through any CDI bean implementor — the real
+   member-side surface), and they CAN syntactically declare
+   `@Inject` FIELDS (implicitly public static final, JLS 9.3 — never
+   an injected field under CDI 4.1 §3.6, which requires a
+   NON-STATIC, NON-FINAL field of a BEAN CLASS): the member-kind-
+   blind arm's textual admission of those fields is a documented
+   over-approximation — C7vun/C-p0x corrections, rounds 13-14). The
+   abstract-class root-loss side (injection of
    an abstract bean-annotated class's members is real only through a
    concrete subclass bean) follows the #159 K16 precedent: abstention,
    the #84/#94 inheritance-following family. `cdiBeanDeclared`'s own
@@ -163,8 +171,9 @@ FactsTest runs, exact partitions by run)
    candidate (the unified predicate; "unknown" abstains), or a
    SHAPE-ELIGIBLE nested `@Path` owner without a CDI bean-defining
    annotation (round 8, F-B — a Quarkus REST resource is a real
-   bean; the block is F1-masked, deliberately stronger than the raw
-   file-level arm); Spring unchanged. Cell K115 (RED→
+   bean; the block carries the same F1+literal masked chain as the
+   file-level arm since #242 round 14, K127h closed the former
+   raw-arm asymmetry); Spring unchanged. Cell K115 (RED→
    GREEN, mv9); three JavaAnalysisAdapterTest mechanics cells'
    fixtures adapted with candidate nested owners (sanctioned — the
    annotation-less shapes never inject, and the cells' mechanics

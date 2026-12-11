@@ -66,9 +66,14 @@ abstract class SourceMetadataScannerTextLayer08 extends SourceMetadataScannerTex
   }
 
   /**
-   * Skips type-use annotation(s) after the post-dot position — the
-   * same logic as TextLayer11's {@code skipTypeUseAnnotations},
-   * inlined here because {@code qualifiedIdentifierEnd} lives in an
+   * Skips type-use annotation(s) after the post-dot position —
+   * TextLayer08's OWN INLINE skipper (a SEPARATE implementation
+   * from TextLayer11's {@code skipTypeUseAnnotations}, used only by
+   * TextLayer13; the two diverge genuinely: this one scans bare
+   * identifier/dot chars while TextLayer11 resolves the annotation
+   * name via {@code qualifiedIdentifierEnd}, whitespace-tolerant
+   * after dots — C-p08 correction, #242 round 14), inlined here
+   * because {@code qualifiedIdentifierEnd} lives in an
    * EARLIER layer and cannot call into TextLayer11 (#242 round 12,
    * F-5). Returns the start of the following identifier, or -1 when
    * the annotation is malformed.

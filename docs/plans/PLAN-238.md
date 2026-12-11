@@ -127,8 +127,10 @@ work, `ManualAnalysisAdvisoryTest` (never touched).
 - Map boundary conditions (plan-review round 1, NIT 7; round 2, NIT
   4): a base whose every key is overridden gets NO map entry — never
   an empty-set value — and the gate-side lookup is
-  `map.getOrDefault(declaringType, Set.of()).contains(key)`
-  (`Map.get` NPE discipline is NOT assumed). Same-named types in
+  `map.get(declaringType)` + an explicit null/empty check (C7vvH
+  skips the key computation on the absent/empty path; the pre-C7vvH
+  form was `getOrDefault(declaringType, Set.of()).contains(key)`,
+  same verdicts — C-p0f corrected). Same-named types in
   different files are MERGED (union of witnessed-key sets) so the
   granularity matches today's `Set<String>` channel exactly — a
   put-overwrite would silently narrow a pre-existing
@@ -196,15 +198,24 @@ receipts RESOLUTION-159 Part 1/Part 2):
   (K1–K4, K10/K56/K57, K45/K50, E17/E38 family) — the plan adds
   abstract-shape cells (K109b/K109c) alongside the enum ones, and the
   abstract-shape root-loss nuance above is recorded for BOTH kinds;
-  the `@Path` disjunct is UNTOUCHED and FAITHFUL as-is: JAX-RS
+  the `@Path` disjunct is FAITHFUL: JAX-RS
   annotations are inherited by implementing classes (spec §3.6), and
-  although interfaces cannot declare `@Inject` fields or constructors,
-  they CAN declare `@Inject` default methods (the interface-resource
+  although interfaces cannot declare `@Inject` constructors, they CAN
+  declare `@Inject` default methods (the interface-resource
   pattern: injection fires through any CDI bean implementor), so the
-  kind-blind `@Path` arm's admission on interface kinds is limited to
-  the DEFAULT-METHOD shape — a real injection, not a fabrication
-  (C7vun correction, round-13 re-review: the earlier "admits nothing
-  on non-class kinds" claim was too strong — recorded so the next
+  kind-blind `@Path` arm's default-method admission on interface
+  kinds is the REAL member-side surface; the arm also admits
+  interface `@Inject` FIELDS textually
+  (C7vun/C-p0x corrections, rounds 13-14: the earlier "admits
+  nothing on non-class kinds" claim was too strong, and the "cannot
+  declare fields" half of the round-13 revision was too strong TOO
+  — interfaces CAN syntactically declare `@Inject` FIELDS (implicitly
+  public static final, JLS 9.3; never an injected field under CDI
+  4.1 §3.6, which requires a NON-STATIC, NON-FINAL field of a BEAN
+  CLASS), so the member-kind-blind arm's textual admission of
+  interface `@Inject` fields is a documented over-approximation:
+  observed by the kind-blind INJECT_FIELD scanner, admitted only
+  through the textual @Path/candidacy arms; recorded so the next
   reviewer does not re-litigate);
 
 Spring arms untouched everywhere (the recorded Spring
@@ -818,11 +829,14 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
     base declines — child emits) land in their OWN dedicated
     `@Isolated @Execution(SAME_THREAD)` class with the
     `Jep512LaunchProtocolFlagOffTest` pattern
-    (`System.setProperty` + try/finally in the cell,
-    `@AfterEach` property-clear restoration at class level), named
-    `ObserverSignatureKeyFlagStateTest`. K116 itself stays in
+    (`System.setProperty` + try/finally in the cell; since the
+    round-13b/C-p01 rework `@AfterEach` is a NO-OP and each cell
+    restores the INCOMING value with a post-cleanup comparison),
+    named `ObserverSignatureKeyFlagStateTest`. K116 itself stays in
     FactsTest asserting the flag-on partition (no toggle: the
-    default run IS flag-on). The class carries
+    default run IS flag-on; since round 14/C-p1k the cell is
+    ASSUMPTION-gated on `JavacSourceSymbolIndex.enabled()` so a
+    JVM-wide opt-out skips it instead of failing it). The class carries
     `@TestMethodOrder(MethodOrderer.MethodName.class)` —
     `@Execution(SAME_THREAD)` alone does NOT fix method order
     (plan-review round 9b F1); the orderer plus the
@@ -986,8 +1000,16 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   gate). F2 (MAJOR): the qualifiedIdentifierEnd fix CORRECTED — do
   NOT blindly accept '@' in the post-dot branch (the returned end
   would land at the annotation name, not the type name); DELEGATE to
-  the existing skipTypeUseAnnotations (TextLayer11:83-99, which
-  handles @name, qualified names, balanced-paren args) and then read
+  the existing INLINE type-use skipper — corrected (C-p08, round 14):
+  the delegation actually implemented is
+  qualifiedIdentifierEnd -> segmentAfterDot (the PMD-extracted
+  helper) -> TextLayer08's OWN
+  `skipInlineTypeUseAnnotations`, NOT TextLayer11's
+  `skipTypeUseAnnotations` (a SEPARATE implementation, used only by
+  TextLayer13; the two diverge genuinely — the inline version scans
+  bare identifier/dot chars while TextLayer11 resolves the
+  annotation name via `qualifiedIdentifierEnd`, whitespace-tolerant
+  after dots) — then read
   the following identifier. Blast radius: qualifiedIdentifierEnd has
   exactly two callers (TextLayer13:134 target; TextLayer11:85 — the
   broadening only affects illegal @A.@B text). F3 (MAJOR): the
@@ -1030,10 +1052,10 @@ norm for this codebase.
 | # | Severity | Type | Finding | Disposition |
 |---|----------|------|---------|-------------|
 | C7vub | Minor | docs | Plan's fallback text conflates absent witness and text-key fallback | Fixed (text corrected) |
-| C7vun | Minor | docs | @Path interface claim wrong (can have @Inject default methods) | Fixed (claim corrected) |
+| C7vun | Minor | docs | @Path interface claim wrong (can have @Inject default methods) | Fixed (claim corrected; further superseded by round 14's C-p0x — the fields half of THIS round's own correction was too strong, see the round-14 table) |
 | C7vuu | Minor | docs | RESOLUTION-238 says memberDeclaringTypeAllowed (renamed) | Fixed (name + exceptions updated) |
 | C7vvb | Minor | test | K126/K126b comments outside the parameter group | Fixed (fixture corrected) |
-| C7vvk | Minor | test | K122b flag restoration doesn't detect K122's leak | Fixed (K122b asserts the flag is armed) |
+| C7vvk | Minor | test | K122b flag restoration doesn't detect K122's leak | Fixed (reworked round-13b/C-p01: the tautological armed-assertion REMOVED; each cell restores the INCOMING value and asserts it post-cleanup, so a broken restore reddens the leaking cell itself — `@AfterEach` is a no-op, each cell's try/finally owns the restore) |
 
 ### Code fixes (fixed in this round)
 
@@ -1101,6 +1123,55 @@ Adjacent same-commit receipts (not re-review items, carried so the
 round-13 table above stays honest): the C7vvP precompute refactor,
 the K127b (both promotion arms, Scheduled + ConsumeEvent) and
 K127c cells, and this round's code-fix receipt paragraph.
+
+
+## Post-CodeRabbit round 14 (the ten new threads on HEAD 434243a2)
+
+Triage: 10 Minor threads — 4 REAL code bugs of ONE root cause (the
+C7vu5 lesson: `maskStringLiterals` missing from the F1 chains THIS
+PR introduced — the promotion builders, the nested-@Path arm, and
+the K126b witness-side scan; a literal containing `( `+`@` before a
+real direct annotation + a literal containing `)` after it blanks
+the real token), 1 REAL perf follow-up (C7vvP's precompute still
+walks every child method), 1 REAL test fragility (K116 assumes the
+index the JVM may have opted out of), 1 comment-nuance, and 4
+docs-accuracy items. Weakness-disposition audit of ALL
+`maskAnnotationArguments` call sites: 4 of the @-literal-blind class
+are THIS changeset's (AutoAddScopeTypesScanning x2,
+FrameworkInjectionScanning nested-@Path arm, InheritedObserverScanning
+witness-side scan) — all four are fixed here; the ~12 pre-existing
+sites (TextLayer07/11/12/13/19, FrameworkLayer00, FrameworkMainMethodScanning
+x2, ArcVetoScanning, CompactSourceFileDetection, SourceMetadataScannerFileExtracts,
+FrameworkInjectionScanning:410) predate the PR and are recorded as
+the documented codebase-wide F1-literal residual — a seam-wide
+policy question (the K81 precedent: seam-wide or not at all), an
+#243 follow-up candidate, not a silent skip. Census precision: the
+PR added FIVE maskAnnotationArguments call sites; the fifth
+(FrameworkEntrypointScanning:275) already carries maskStringLiterals
+(the C7vu5 fix) and is not of the literal-blind class — recorded so
+a future diff-counting review does not misread the four. The
+plan-review round also found the file-level @Path disjunct
+(FrameworkInjectionScanning, componentOrPath's
+`hasAnnotation(file.classAnnotationBlock(), "Path")`) is a RAW
+maskless occurrence lookup outside both the 4-site fix and the
+12-site census — the same two-literal swallow applies to it in the
+DECLINE direction (a top-level @Path file's whole injection fact set
+silently voids); it gets the identical one-line interposition four
+lines from the nested-@Path arm (cell K127h), not a residual.
+
+| # | Type | Disposition |
+|---|------|-------------|
+| C-p0f | docs | witnessedFor uses `Map.get` + explicit null check, NOT `getOrDefault` (the pre-C7vvH wording survived in three places, and BOTH javadoc clauses are stale — the "Map.get's null return is never consulted" half is now exactly inverted): fix PLAN 2.1's fail-safe bullet, RESOLUTION-238 item 1, and the helper javadoc; the two remaining getOrDefault mentions (the round-2 F4 record and the round-13 C7vvH "getOrDefault-minus-key-compute" receipt) are HISTORICAL records and stay, said explicitly |
+| C-p0x | docs | interfaces CAN syntactically declare `@Inject` fields (implicitly public static final, JLS 9.3; never an injected field under CDI 4.1 3.6 — an injected field is a NON-STATIC, NON-FINAL field of a BEAN CLASS, so an interface field fails all three criteria and is simply never injected — not a definition-error claim): the "cannot declare fields" half of the C7vun correction was itself too strong. PLAN 2.3 + RESOLUTION-238 item 3 + the componentOrPath comment record the honest residual level: interface `@Inject` fields ARE observed by the kind-blind INJECT_FIELD textual scanner and reach fact level only through the member-kind-blind top-level `@Path`/candidacy arms (K127h masked the disjunct's literals; member-kind blindness unchanged) — a bounded over-approximation; default methods are the real member-side surface |
+| C-p01 | docs | the round-13 quick-wins table row (C7vvk "asserts the flag is armed") and the ~822 passage predate the rework: both now describe the @AfterEach no-op + per-cell incoming-value restore |
+| C-p08 | docs | `qualifiedIdentifierEnd` delegates through the PMD-extracted `segmentAfterDot` to TextLayer08's OWN `skipInlineTypeUseAnnotations`, NOT TextLayer11's `skipTypeUseAnnotations` (a separate implementation used only by TextLayer13) — the two diverge genuinely: the inline version scans bare identifier/dot chars while TextLayer11 resolves the annotation name via `qualifiedIdentifierEnd` (Record the implemented approach + the layering constraint + the divergence; fix K129's javadoc and failure message, and TextLayer08's "the same logic" comment nuance |
+| C-p1C | code | `maskStringLiterals` interposed in the ConsumeEvent promotion chain — `maskAnnotationArguments(maskStringLiterals(stripComments(...)))`; cell K127d (RED: direct `@ConsumeEvent` under `@Note("@c(")` ... `@End(")")` regains the promotion; the sibling observer's only bean evidence) |
+| C-p1E | code | same interposition in the Scheduled promotion chain; cell K127e |
+| C-p1G | code | same interposition in the nested-@Path arm of `memberGatewayAllows`; cell K127f (nested `@Note("@c(") @Path(P) @End(")")` resource keeps its injection fact) |
+| (sibling) | code | same interposition in the K126b witness-side occurrence scan (InheritedObserverScanning) — the changeset's 4th site, not separately flagged; cell K127g (base `@Observes` parameters under the two-literal shape still mint the witness) |
+| C-p1N | code | declaredSignatureKeys pre-filters by NAME: the base keys' name prefixes (before the first \u0000; both key domains start `method.name() + '\u0000'`, so key string equality IMPLIES name equality) form a set built ONCE per base inside `witnessedObserverSignatureKeys` and passed into the per-type walk; a child method whose name is not in the set is skipped before any correlation walk. Malformed-key boundary (AGENTS discipline): a base key with NO delimiter abandons the filter for that base entirely (fail-open — never substring(0, -1), never a sentinel that drops all children). Same-name overloads pass the filter and still collide per-key exactly as today; the K122 opt-out's text keys share the prefix shape |
+| C-p1U | comment | observerSignatureKey's javadoc REWRITES two now-dead sentences (:314-318 claim cross-domain text/canonical matches happen and are "ArC-correct", and that un-correlated members "keep the witness, the root-loss direction, never fabrication" — with the \u0001 tag there are NO cross-domain collisions at all, and a one-side-correlated GENUINE override falls open so the base keeps an EXTRA fact, emitted at POSSIBLE — never a false DEFINITE): the honest direction pair replaces both sentences, and the \u0001 split's decline-side protection of K125's obscured overload is kept |
+| C-p1k | test | K116 gates on `Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled())` — with the JVM-wide opt-out the cell skips (the documented opt-out is K122's partition, and K122b stays the unconditional canonical canary); NO property toggling in the parallel FactsTest class |
 
 
 ## 7. Confidence

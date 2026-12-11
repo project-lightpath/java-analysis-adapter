@@ -99,8 +99,11 @@ final class InheritedObserverScanning {
    * True when the method's (declaring type, signature key) carries an
    * inherited-observer witness — the gate-side lookup of the map
    * built by {@link #inheritedObserverSignatures}. Fails closed on an
-   * absent entry ({@code getOrDefault}; plan-review round 2, NIT 4 —
-   * {@code Map.get}'s null return is never consulted). Key format is
+   * absent or EMPTY entry: {@code Map.get} plus an explicit
+   * null/empty check (the pre-C7vvH form was
+   * {@code getOrDefault(...).contains(key)} — same verdicts; C7vvH
+   * skips the key computation on the absent/empty path; #242 round
+   * 14, C-p0f — the null return IS consulted here). Key format is
    * the SAME helper the witness uses ({@link #observerSignatureKey}).
    * Package-private for {@link FrameworkEntrypointScanning}.
    */
@@ -183,15 +186,43 @@ final class InheritedObserverScanning {
               // order as the mint-side fix (the mask must never see
               // comment content; matchingDelimiter pairs commented
               // parens and can suppress an inherited-observer witness).
+              // #242 round 14: maskStringLiterals interposed (the full
+              // C7vu5 discipline — a two-literal shape around the real
+              // @Observes no longer suppresses the witness mint,
+              // K127g).
               SourceMetadataScanner.maskAnnotationArguments(
-                  SourceMetadataScanner.stripComments(
-                      method.parameters())),
+                  SourceMetadataScanner.maskStringLiterals(
+                      SourceMetadataScanner.stripComments(
+                          method.parameters()))),
               "Observes", observesCanonicalNames())
           .isEmpty()) {
         result.add(observerSignatureKey(scanner, file, method));
       }
     }
     return result;
+  }
+
+  /**
+   * #242 round 14 (C-p1N): the base keys' name prefixes — one set
+   * per BASE, derived once and shared by every child walk in
+   * {@link #witnessedObserverSignatureKeys}. Both key domains start
+   * {@code method.name() + '\u0000'} (name equality is implied by
+   * key equality), so the filter is verdict-preserving. Boundary: a
+   * malformed key (no delimiter) abandons the filter for that base
+   * ENTIRELY (the null return — fail-open, never
+   * {@code substring(0, -1)}, never a sentinel that silently drops
+   * every child method).
+   */
+  private static Set<String> baseKeyNames(Set<String> keys) {
+    Set<String> names = new HashSet<>();
+    for (String key : keys) {
+      int delimiter = key.indexOf('\u0000');
+      if (delimiter < 0) {
+        return null;
+      }
+      names.add(key.substring(0, delimiter));
+    }
+    return names;
   }
 
   /**
@@ -207,15 +238,28 @@ final class InheritedObserverScanning {
    * {@code declaresSignature} probe: the set membership test has the
    * same verdict as the per-key scan because a key is declared by
    * the type exactly when some method contained in the type carries
-   * it.
+   * it. #242 round 14 (C-p1N): the pass is pre-filtered by NAME —
+   * both key domains start {@code method.name() + '\u0000'}, so key
+   * equality implies name equality, and a child method whose name
+   * is not among the base keys' name prefixes (built once per base,
+   * fail-open on a malformed key) is skipped BEFORE the correlation
+   * walk.
    */
   private static Set<String> declaredSignatureKeys(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String typeName) {
+      String typeName,
+      Set<String> baseNames) {
     Set<String> declared = new HashSet<>();
     for (SourceMetadataScannerState.MethodInfo method
         : SourceMetadataScanner.methods(file)) {
+      // C-p1N: the cheap containment test runs FIRST; a method
+      // whose name is not among the base keys' name prefixes can
+      // never contribute a colliding key (both key domains start
+      // name + '\u0000'), so the correlation walk is skipped.
+      if (baseNames != null && !baseNames.contains(method.name())) {
+        continue;
+      }
       if (!scanner.typeContaining(
               file, SourceMetadataScanner.declarationStart(file, method.start()))
           .equals(typeName)) {
@@ -260,6 +304,9 @@ final class InheritedObserverScanning {
       Set<String> baseObserverSignatureKeys,
       Set<String> consumeEventAutoAddScopeTypes,
       Set<String> schedulerAutoAddScopeTypes) {
+    // #242 round 14 (C-p1N): one name-prefix set per BASE, shared by
+    // every child walk (verdict-preserving — see baseKeyNames).
+    Set<String> baseNames = baseKeyNames(baseObserverSignatureKeys);
     Set<String> witnessed = new HashSet<>();
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (SourceMetadataScannerState.TypeInfo type
@@ -289,7 +336,14 @@ final class InheritedObserverScanning {
         // subclass that does not declare it). C7vvP: the child's
         // declared-key set is precomputed per type (one
         // observerSignatureKey pass), not re-probed per base key.
-        Set<String> declared = declaredSignatureKeys(scanner, file, typeName);
+        // #242 round 14 (C-p1N): the child walk is pre-filtered by
+        // NAME — both key domains start method.name() + '\u0000', so
+        // key equality implies name equality; a child method whose
+        // name is not among the base keys' name prefixes can never
+        // contribute a colliding key and is skipped BEFORE the
+        // correlation walk (bounds the per-method walk C7vvP left).
+        Set<String> declared =
+            declaredSignatureKeys(scanner, file, typeName, baseNames);
         for (String key : baseObserverSignatureKeys) {
           if (!declared.contains(key)) {
             witnessed.add(key);
@@ -311,11 +365,23 @@ final class InheritedObserverScanning {
    * (`String` vs `java.lang.String`) collides exactly as ArC's
    * erased keys do (K116: the base declines, the child emits), while
    * a genuine OVERLOAD stays distinct (K117). An UN-CORRELATED member
-   * keeps the text key: the domains mix by falling OPEN (a text key
-   * can equal a canonical key only when the raw spelling already IS
-   * the erased qualified name — same erasure by construction, so any
-   * cross-domain collision is ArC-correct; un-correlated members
-   * keep the witness, the root-loss direction, never fabrication).
+   * keeps the text key. #242 round 10's  domain tag makes a TEXT
+   * key never equal a CANONICAL key under the COMPILING-ARCHIVE
+   * contract (see the tag block below: a NON-compiling file's raw
+   * \u0001 could theoretically survive parameter-type text and
+   * collide — the false-DECLINE direction, never a false DEFINITE),
+   * so there are no cross-domain collisions in every archive the
+   * scanner accepts; the earlier claim in this javadoc ("a text
+   * key can equal a canonical key ... cross-domain collision is
+   * ArC-correct; ... the root-loss direction, never fabrication")
+   * predates the tag and is SUPERSEDED. The mixed-domain truth (#242
+   * round 14, C-p1U): when only ONE side correlates, a GENUINE
+   * override compares across domains, falls OPEN, and the base
+   * keeps an EXTRA fact — emitted at POSSIBLE, never a false
+   * DEFINITE (the same one-side-correlated over-approximation K122
+   * pins for the un-correlated set; the decline-direction root loss
+   * was only half the truth; the tag still protects K125's obscured
+   * overload from the ArC-INCORRECT decline, a false collision).
    * The #62 abstention channel never enters `scan.diagnostics()`
    * (JavacMemberCorrelation), so there is no DEFINITE-promotion blast
    * radius. OPT-OUT (`flpath.java.symbolindex=false`) keeps the
