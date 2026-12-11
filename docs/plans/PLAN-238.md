@@ -836,6 +836,55 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   pairs), e2e. Gates after GREEN: make adapter-test, make java-lint,
   make adapter-coverage.
 
+- **CodeRabbit round 10 (four new threads on 828523c1, all Minor,
+  all four dispositioned; triaged with Engram):**
+  CR-A ("Correct the fallback impact", docs plan — the K122/K122b
+  partition shows the text-key fallback retains an EXTRA base fact
+  over-approximation, not just root loss): ⇒ the plan's round-9
+  residual text corrected to state both directions — the fallback
+  KEEPS a real root that canonicalization would have declined
+  (root loss of the decline), AND RETAINS an extra base fact in
+  the respelling shape (the over-approximation K122 pins); the
+  safe direction is the decline of the FABRICATION arm only, not
+  the net fact count.
+  CR-B ("Correct the mv15 mutation receipt", docs plan): ⇒ the
+  plan's mv15 receipt wording already amended (the actual mutation
+  removed BOTH the try/finally and the AFTEREACH); corrected.
+  CR-C ("Mask annotation arguments before checking for @Path",
+  REAL — FrameworkInjectionScanning memberGatewayAllows): the K121
+  fix checks `hasAnnotation(declaringTypeAnnotationBlock(owner),
+  "Path")` on the RAW block — a `@Wrapper(@Path("/unused"))` on an
+  otherwise non-bean nested class matches (the @Wrapper(@Path)
+  cells' false-positive residual, now EXTENDED by K121's new
+  admission surface). FIX: apply `maskAnnotationArguments` before
+  `hasAnnotation`, preserving direct `@Path("/nested")` (paren
+  interiors masked, name token intact — the same F1/K89/K120
+  discipline). Cell **K124** (RED: an unannotated outer with a
+  `@Wrapper(@Path("/unused"))`-only nested class + @Inject field
+  ⇒ NO injection fact; direct `@Path` nested K121 guard stays
+  green). mv16 (the mask dropped from the @Path check) ⇒ predicted
+  {K124}.
+  CR-D ("Keep canonical keys distinct from text keys", REAL —
+  InheritedObserverScanning.observerSignatureKey): the round-9
+  canonicalization makes a TEXT key `java.lang.String` equal a
+  CANONICAL key `java.lang.String` even when they denote DIFFERENT
+  types — a package-name-obscuring child (`static class java {
+  static class lang { static class String {} } }`) forces
+  multi_type_file abstention (the child's key stays text), while
+  the base canonicalizes; `declaresSignature` treats them as equal
+  and kills the base's witness (a REAL root lost — the wrong
+  direction). FIX: canonical keys carry a domain tag the text key
+  cannot produce — prefix the canonical parameter types with `\u0001`
+  (a character the raw text seam cannot produce in a type
+  spelling), making a canonical-to-text comparison never equal. A
+  canonical-to-canonical comparison of the SAME type still equals
+  (the round-9 K116 flip preserved); a text-to-text comparison of
+  the same spelling still equals (the opt-out K122 preserved).
+  Cell **K125** (RED: the obscuring-codebase shape — base
+  canonicalizes, child abstains to text, the base's only observer
+  must still EMIT; previously the text/canonical collision killed
+  the witness). mv17 (the domain tag dropped) ⇒ predicted {K125}.
+
 ## 7. Confidence
 
 **0.85** overall (pre-review 0.78 → 0.81 R1 → 0.84 R2 → 0.85 R3,
