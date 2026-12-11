@@ -243,23 +243,23 @@ final class FrameworkEntrypointScanning {
           : SourceMetadataScanner.methods(file)) {
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
-        // #242 round 16 (DDbGM, the mint-side sibling of the round-15
-        // DAgU0 sentinel fix): an ANONYMOUS declaration position's
-        // owner string collides with a REAL default-package class
-        // named `unknown` — that class's promotion/witness evidence
-        // must not mint the ANONYMOUS method's fact (the real class
-        // has no such method, and an anonymous class is never a
-        // bean). The probe is DECLARATION-START-NORMALIZED like the
-        // owner it protects; declared positions are never
-        // anonymous, so the real class's own members are untouched
-        // (cell K144). Quarkus + Gate.BEAN only — the Spring
-        // listener arm rides the same gate but has no
-        // promotion-evidence channel.
-        if (framework == AnalysisContext.Framework.QUARKUS
-            && gate == Gate.BEAN
-            && SourceMetadataScanner.anonymousTypeContaining(
-                   file,
-                   SourceMetadataScanner.declarationStart(file, method.start())) != null) {
+        // #242 rounds 16-17 (DDbGM, widened by the round-17 plan-review
+        // F1 fold): an ANONYMOUS declaration position's owner string
+        // collides with a REAL same-file class named `unknown` — and
+        // an anonymous class is never a bean or a member in ANY
+        // framework's bounded model, so NOTHING mints at an
+        // anonymous position. Round 16 covered (QUARKUS, Gate.BEAN);
+        // round 17 widens to EVERY framework and gate: the Quarkus
+        // shape arms let an anonymous @Scheduled/@ConsumeEvent mint
+        // its own fact by resolving `unknown` to the real class
+        // with NO promotion involved, and the Spring
+        // registeredBeanTypes/springComponent channels are the same
+        // name-keyed borrow. The probe is DECLARATION-START-NORMALIZED
+        // like the owner it protects; declared positions are never
+        // anonymous, so real members are untouched (K144/K145).
+        if (SourceMetadataScanner.anonymousTypeContaining(
+                file,
+                SourceMetadataScanner.declarationStart(file, method.start())) != null) {
           continue;
         }
         boolean staticMethod = SourceMetadataScanner.hasModifier(

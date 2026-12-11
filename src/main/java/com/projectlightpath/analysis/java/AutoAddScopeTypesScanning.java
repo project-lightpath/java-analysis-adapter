@@ -34,6 +34,16 @@ final class AutoAddScopeTypesScanning {
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (SourceMetadataScannerState.MethodInfo method
           : SourceMetadataScanner.methods(file)) {
+        // #242 round 17 (DFTIf): an ANONYMOUS declaration promotes
+        // NOTHING — its owner string is the `unknown` sentinel and
+        // would credit a real same-file class with a promotion it
+        // never earned (K145). Declared positions are never
+        // anonymous, so real schedules/consumers are untouched.
+        if (SourceMetadataScanner.anonymousTypeContaining(
+                file,
+                SourceMetadataScanner.declarationStart(file, method.start())) != null) {
+          continue;
+        }
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
         if (canonicalMethodAnnotation(file, declaringType, method,
@@ -65,6 +75,13 @@ final class AutoAddScopeTypesScanning {
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (SourceMetadataScannerState.MethodInfo method
           : SourceMetadataScanner.methods(file)) {
+        // #242 round 17 (DFTIf): see the ConsumeEvent twin — an
+        // anonymous declaration promotes nothing (K145).
+        if (SourceMetadataScanner.anonymousTypeContaining(
+                file,
+                SourceMetadataScanner.declarationStart(file, method.start())) != null) {
+          continue;
+        }
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
         if (canonicalMethodAnnotation(file, declaringType, method,

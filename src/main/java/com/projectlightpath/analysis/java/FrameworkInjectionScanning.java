@@ -274,6 +274,19 @@ final class FrameworkInjectionScanning {
         if (!scanner.hasInjectionAnnotation(annotations)) {
           continue;
         }
+        // #242 round 17 (DFTIp, the F2 fold): CDI 4.1 §3.6 — an
+        // injected field is a NON-STATIC, NON-FINAL field. The
+        // modifiers sit in the declaration slice BETWEEN the
+        // annotation group and the type group (group(1) captures
+        // annotations alone); both modifier words declare the member out
+        // of the injection surface, for EVERY owner (the contract
+        // FIS's componentOrPath comment records).
+        String fieldModifiers = file.structuralSource().substring(
+            matcher.end(1), matcher.start(2));
+        if (SourceMetadataScanner.hasModifier(fieldModifiers, "static")
+            || SourceMetadataScanner.hasModifier(fieldModifiers, "final")) {
+          continue;
+        }
         String owner = scanner.typeContaining(file, matcher.start());
         // Issue #197 slice 1: the decline is authoritative (fail closed,
         // no textual re-guess); the field arity is unknown (*).
@@ -307,6 +320,12 @@ final class FrameworkInjectionScanning {
       for (MethodInfo method : SourceMetadataScanner.methods(file)) {
         if (method.name().equals(file.simpleTypeName())
             || !scanner.hasInjectionAnnotation(method.annotationBlock())) {
+          continue;
+        }
+        // #242 round 17 (DFTIp, the F2 fold): only a NON-STATIC
+        // method can be an initializer (CDI 4.1 §3.6); the probe is
+        // the same one the promotion builders use.
+        if (SourceMetadataScanner.hasModifier(method.annotationBlock(), "static")) {
           continue;
         }
         // The owner keeps the #77/#90 declarationStart normalization:

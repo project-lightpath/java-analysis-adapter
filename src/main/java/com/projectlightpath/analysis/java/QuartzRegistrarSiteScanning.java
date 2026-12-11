@@ -214,7 +214,11 @@ final class QuartzRegistrarSiteScanning {
       if (enclosing == null) {
         continue;
       }
-      if (typeName.equals(enclosing) || typeName.startsWith(enclosing + "$")) {
+      // #242 round 17 (DFTI5): positional containment via the shared
+      // helper — the former `startsWith(enclosing + "$")` test
+      // misread a real top-level `Repo$X`-named type as nested.
+      if (SourceMetadataScannerTextLayer12.ownerNestedInEnclosing(
+          file, typeName, enclosing)) {
         return true;
       }
     }

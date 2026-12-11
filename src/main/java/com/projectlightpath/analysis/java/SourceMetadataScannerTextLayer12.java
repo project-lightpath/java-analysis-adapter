@@ -103,12 +103,49 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
       if (enclosing == null) {
         continue;
       }
-      if (ownerTypeName.equals(enclosing)
-          || ownerTypeName.startsWith(enclosing + "$")) {
+      if (ownerNestedInEnclosing(file, ownerTypeName, enclosing)) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * #242 round 17 (DFTI5): positional containment, never a `$`-name
+   * prefix — a REAL TOP-LEVEL type whose simple name CONTAINS `$`
+   * (a CU may legally declare `Repo$X` beside `Repo`) is not nested
+   * inside the other. The owner counts as nested only when its OWN
+   * declaration position lies inside the enclosing type's
+   * declaration span, LEFT-EDGE INCLUSIVE so owner == enclosing
+   * (self-containment, the z23c8/K133 shape) keeps firing. The
+   * name-to-declaration resolution must be UNIQUE: a CU may hold a
+   * top-level `Repo$X` AND a nested member rendering to the same
+   * containing-name, so ZERO or MULTIPLE matches are UNRESOLVABLE
+   * — fail closed to the prefix test (the decline-safe direction).
+   */
+  static boolean ownerNestedInEnclosing(
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName,
+      String enclosingName) {
+    if (ownerTypeName.equals(enclosingName)) {
+      return true;
+    }
+    java.util.List<SourceMetadataScannerState.TypeInfo> owners =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(type -> SourceMetadataScanner.typeContaining(file, type.start())
+                .equals(ownerTypeName))
+            .toList();
+    java.util.List<SourceMetadataScannerState.TypeInfo> enclosings =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(type -> SourceMetadataScanner.typeContaining(file, type.start())
+                .equals(enclosingName))
+            .toList();
+    if (owners.size() != 1 || enclosings.size() != 1) {
+      return ownerTypeName.startsWith(enclosingName + "$");
+    }
+    SourceMetadataScannerState.TypeInfo owner = owners.get(0);
+    SourceMetadataScannerState.TypeInfo enclosing = enclosings.get(0);
+    return enclosing.start() <= owner.start() && owner.start() < enclosing.end();
   }
 
   /** Checks a method declaration modifier without reading annotation arguments as modifiers. */

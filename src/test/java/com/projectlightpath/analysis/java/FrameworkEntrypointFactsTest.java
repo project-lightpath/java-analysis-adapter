@@ -12326,6 +12326,180 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K145 (#242 round 17, DFTIf + the plan-review F1 fold, RED): the
+   * `unknown` sentinel at its LAST two admissions. A default-package
+   * class named unknown with an ANONYMOUS @Scheduled initializer
+   * gets a phantom promotion (the anonymous position reports owner
+   * `unknown`, the shape check finds the REAL class) and its own
+   * observer emits on evidence the class never earned; the
+   * anonymous method's own schedule fact rides the shape arm with
+   * no promotion involved. Post-fix both decline: the promotion
+   * builders skip anonymous schedule declarations, and the
+   * entrypoint scan skips anonymous positions outright (an
+   * anonymous class is never a bean or a member in any framework's
+   * bounded model). The DECLARED control (a real @Scheduled with
+   * its promotion-backed observer) keeps both facts.
+   */
+  @Test
+  void k145AnonymousSchedulePhantomPromotionDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k145/src/main/java");
+    write(root, "unknown.java", """
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.event.Observes;
+        public class unknown {
+          Object anonymous = new Runnable() {
+            @Scheduled(every = "1s")
+            void phantom() { }
+            @Override public void run() { }
+          };
+          void onEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "Real145.java", """
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.event.Observes;
+        public class Real145 {
+          @Scheduled(every = "2s")
+          void tick() { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypoints(facts, "unknown#onEvent").size(),
+        "the real class's observer gains NOTHING from the phantom "
+            + "anonymous schedule — the promotion is not recorded "
+            + "and no evidence exists; facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "unknown#phantom").size(),
+        "the ANONYMOUS method's own schedule fact declines too "
+            + "(the shape arm resolves `unknown` to the real class; "
+            + "the entrypoint scan's anonymous position guard "
+            + "declines it); facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "Real145#tick").size(),
+        "the DECLARED schedule keeps its fact (control); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "Real145#onEvent").size(),
+        "the real declared promotion keeps backing its observer "
+            + "(control); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K146 (#242 round 17, DFTIp + the plan-review F2 fold, RED):
+   * CDI 4.1 \u00a73.6 — an injected field is a NON-STATIC, NON-FINAL
+   * field of a bean class, and only a non-static method can be an
+   * initializer. The static field, the final field, and the static
+   * method all decline in a real bean (top-level here; the nested
+   * admission path is the same code), while the instance field and
+   * the instance initializer method in the same bean still emit.
+   */
+  @Test
+  void k146StaticAndFinalInjectionMembersDecline() throws IOException {
+    Path root = quarkusRoot("quarkus-k146/src/main/java");
+    write(root, "demo/H146.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H146 { }
+        """);
+    write(root, "demo/T146.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class T146 {
+          @Inject static H146 staticField;
+          @Inject final H146 finalField = null;
+          @Inject H146 instanceField;
+          @Inject static void staticInit(H146 helper) { }
+          @Inject void instanceInit(H146 helper) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("T146#staticField")
+                || item.caller().contains("T146#finalField")
+                || item.caller().contains("T146#staticInit"))
+            .count(),
+        "static/final members are never injection points (CDI 4.1 "
+            + "\u00a73.6) — no fabricated facts; facts: " + injections);
+    assertEquals(2, injections.stream()
+            .filter(item -> item.caller().contains("T146#instanceField")
+                || item.caller().contains("T146#instanceInit"))
+            .count(),
+        "the INSTANCE field and initializer method in the same bean "
+            + "still emit (controls); facts: " + injections);
+  }
+
+  /**
+   * K147 (#242 round 17, DFTI5, RED): a REAL TOP-LEVEL type whose
+   * name CONTAINS `$` — `Farm$X` declared beside `Farm`, with the
+   * member `@interface Produces` inside `Farm`. The prefix test
+   * read `Farm$X` as nested inside `Farm` and rejected its valid
+   * canonical producer; the positional containment reads the
+   * declaration offsets and admits it. The genuinely-nested twin
+   * (`Farm`'s own member-annotated method) still declines.
+   */
+  @Test
+  void k147DollarNamedTopLevelTypeNotTreatedAsNested() throws IOException {
+    Path root = quarkusRoot("quarkus-k147/src/main/java");
+    write(root, "demo/Farm$X.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        @ApplicationScoped
+        public class Farm$X {
+          @Produces
+          Widget147 real() { return null; }
+        }
+        class Farm {
+          public @interface Produces { String value() default ""; }
+          @Produces
+          Widget147 lookalike() { return null; }
+        }
+        """);
+    write(root, "demo/Widget147.java", """
+        package demo;
+        public class Widget147 { }
+        """);
+    write(root, "demo/WidgetConsumer147.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class WidgetConsumer147 {
+          @Inject Widget147 widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.Farm$X#real"))
+            .count(),
+        "the top-level Farm$X's REAL producer resolves — the "
+            + "positional containment reads declaration offsets, a "
+            + "$-in-NAME is not nesting; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.Farm#lookalike"))
+            .count(),
+        "the GENUINELY nested member-namesake method inside Farm "
+            + "still declines (its member @interface Produces "
+            + "shadows the import at its own scope); facts: "
+            + injections);
+  }
+
+  /**
    * K125 (#242 CodeRabbit round 10, CR-D, RED): the package-name
    * obscuring shape — a scoped abstract base whose override lives in
    * a child with nested `static class java { static class lang {
