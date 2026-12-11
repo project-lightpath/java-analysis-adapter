@@ -38,8 +38,11 @@ full fixture, cross-suite, and e2e censuses).
    `FrameworkInjectionScanning.componentOrPath` (K109c/K111; the
    constructor arm is `annotated`-only and unaffected; the `@Path`
    disjunct is untouched and faithful — JAX-RS annotations are
-   inherited by implementing classes and interfaces cannot declare
-   `@Inject` members). The abstract-class root-loss side (injection of
+   inherited by implementing classes; interfaces cannot declare
+   `@Inject` fields or constructors but CAN declare `@Inject`
+   default methods (injected through any CDI bean implementor), so
+   the arm's admission on interface kinds is limited to the real
+   default-method shape — C7vun correction). The abstract-class root-loss side (injection of
    an abstract bean-annotated class's members is real only through a
    concrete subclass bean) follows the #159 K16 precedent: abstention,
    the #84/#94 inheritance-following family. `cdiBeanDeclared`'s own
@@ -152,9 +155,16 @@ FactsTest runs, exact partitions by run)
    canonical-to-text never equal).
 2. **CR-2, member-level injection gate (FrameworkInjectionScanning):
    FIXED.** `memberGatewayAllows` gates each field/method
-   injection member's DECLARING type (named nested owners must be
-   Arc bean candidates; "unknown" abstains; top-level members keep
-   the file-level decision; Spring unchanged). Cell K115 (RED→
+   injection member's DECLARING type with the full arm set as
+   implemented: an auto-add-scope PROMOTED owner (round 12, F-8 —
+   admitted before the top-level/nested split), a TOP-LEVEL owner
+   (the exact file-level `componentOrPath` decision, candidacy ∨
+   `@Path`, since round 7), a named NESTED owner that is an Arc bean
+   candidate (the unified predicate; "unknown" abstains), or a
+   SHAPE-ELIGIBLE nested `@Path` owner without a CDI bean-defining
+   annotation (round 8, F-B — a Quarkus REST resource is a real
+   bean; the block is F1-masked, deliberately stronger than the raw
+   file-level arm); Spring unchanged. Cell K115 (RED→
    GREEN, mv9); three JavaAnalysisAdapterTest mechanics cells'
    fixtures adapted with candidate nested owners (sanctioned — the
    annotation-less shapes never inject, and the cells' mechanics

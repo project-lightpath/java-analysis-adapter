@@ -116,9 +116,13 @@ final class FrameworkInjectionScanning {
       // field/method observation is complete (observations were never
       // the fabrication). The
       // @Path disjunct is untouched and faithful: JAX-RS annotations
-      // are inherited by implementing classes (spec §3.6) and
-      // interfaces cannot declare @Inject members, so the kind-blind
-      // @Path arm admits nothing on non-class kinds. The constructor
+      // are inherited by implementing classes (spec §3.6); interfaces
+      // cannot declare @Inject fields or constructors but CAN declare
+      // @Inject default methods (injected through any CDI bean
+      // implementor — the interface-resource pattern), so the
+      // kind-blind @Path arm's admission on interface kinds is
+      // limited to the real default-method shape (C7vun correction,
+      // #242 round-13 re-review). The constructor
       // arm is `annotated`-only and unaffected (its documented
       // over-approximation is pinned by K119); the Spring field/method
       // block keeps this file gate.

@@ -100,9 +100,18 @@ work, `ManualAnalysisAdvisoryTest` (never touched).
   TYPE-level admission of inherited bases into
   `observerBeanEvidence` is REMOVED (that is the fabrication door for
   overridden base methods once the witness is per-key).
-- Fail-safe direction: an unresolvable/absent signature contributes NO
-  witness (root loss of a REAL DECLINE and an extra over-approximated base fact (the K122/K122b partition shows BOTH directions: the fallback KEEPS a root canonicalization would decline AND RETAINS an extra base fact)) — same `.orElse(false)`
-  discipline as F3.
+- Fail-safe direction, TWO separate cases (C7vub correction — an
+  absent witness and the K122 fallback are NOT the same direction):
+  (a) an unresolvable/absent signature contributes NO witness — an
+  absent entry makes `witnessedFor` return FALSE at the gate, so
+  `Gate.BEAN` declines the inherited base outright (plain root loss;
+  same `.orElse(false)` discipline as F3); (b) the K122 OPT-OUT's
+  text-key fallback is the SOFTER direction and works only when a
+  witness was minted as TEXT: it KEEPS a root that canonicalization
+  would have declined AND RETAINS the extra over-approximated base
+  fact (the K122/K122b partition) — case (b) never applies when the
+  witness is absent; the two are recorded separately so the next
+  reviewer does not conflate them.
 - Doc updates folded into GREEN_238_1 (round 4 finding 1 — the same
   exhaustiveness discipline §2.2 applies to item 2): the
   `InheritedObserverScanning` CLASS javadoc's channel sentence
@@ -188,10 +197,15 @@ receipts RESOLUTION-159 Part 1/Part 2):
   abstract-shape cells (K109b/K109c) alongside the enum ones, and the
   abstract-shape root-loss nuance above is recorded for BOTH kinds;
   the `@Path` disjunct is UNTOUCHED and FAITHFUL as-is: JAX-RS
-  annotations are inherited by implementing classes (spec §3.6) and
-  interfaces cannot declare `@Inject` fields or constructors, so the
-  kind-blind `@Path` arm admits nothing on non-class kinds (round 1,
-  NIT 8 — recorded so the next reviewer does not re-litigate);
+  annotations are inherited by implementing classes (spec §3.6), and
+  although interfaces cannot declare `@Inject` fields or constructors,
+  they CAN declare `@Inject` default methods (the interface-resource
+  pattern: injection fires through any CDI bean implementor), so the
+  kind-blind `@Path` arm's admission on interface kinds is limited to
+  the DEFAULT-METHOD shape — a real injection, not a fabrication
+  (C7vun correction, round-13 re-review: the earlier "admits nothing
+  on non-class kinds" claim was too strong — recorded so the next
+  reviewer does not re-litigate);
 
 Spring arms untouched everywhere (the recorded Spring
 over-approximations, K7b etc.).
@@ -828,13 +842,18 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   arm dropped — the helper reverted to text-only) ⇒ predicted red
   exactly K116's new base-decline assertion (and K122b's identical
   assertion in the flag-state class); **mv15 replaced per plan-review
-  round 9 finding 2 — the original cross-class pollution design was
-  suite-order-nondeterministic. The deterministic receipt: drop ONLY
-  K122's try/finally property-restore and run the isolated
-  `ObserverSignatureKeyFlagStateTest` class (SAME_THREAD plus the
-  MethodName orderer and the prefix naming, above: K122 before
-  K122b holds by CONSTRUCTION) ⇒ the leaked
-  opt-out reddens exactly {K122b}.** Regression guards by run: the
+  round 9 finding 2, and RE-VERIFIED after the round-13 C7vvk
+  rework (the round-9 claim that a K122 leak reddens {K122b} was
+  FALSE with the tautological armed-assertion K122b carried — it
+  set the flag to true before checking it, so no incoming leak
+  could reach its behavior). The verified-by-run receipt: drop
+  ONLY K122's finally-restore and run the isolated
+  `ObserverSignatureKeyFlagStateTest` class ⇒ the flag stays at
+  `false` and K122's OWN post-cleanup leak check reddens exactly
+  {K122}
+  (expected: <null>, was: <false>; K122b green — its explicit arm
+  masks incoming pollution by design, which is why the leak check
+  lives in K122's cell).** Regression guards by run: the
   entire #172 family (single-collision cells use identical
   spellings, so canonical/text parity holds — K82/K87/K92-K95/
   K105-K107/K116/K117), Q2 (the argumented-form observer), K120
@@ -1025,6 +1044,29 @@ norm for this codebase.
 | C7vvH | Minor | perf | witnessedFor computes keys for methods with no witness base | Skip when the map has no entry for the declaring type |
 | C7vvP | Minor | perf | O(base_keys × child_methods) signature key recomputation | Precompute the child declared-key set per type |
 
+Code-fix receipts (the follow-up session, HEAD after ed8103b5): the
+C7vuz and C7vu5 PRODUCTION code landed at ed8103b5 — ed8103b5's own
+message is explicit that its cells were still pending (“No test
+cells for the three fixes yet”) — and the K127b cells (Scheduled
+arm + the ConsumeEvent companion, the SECOND promotion builder's
+cell of the C7vuz matrix) and the K127c cell land in THIS follow-up
+commit, reworked per the adversarial plan review (the first drafts
+omitted the canonical import and were never RED — the review caught
+it before commit, RED receipts re-verified by run pre-commit):
+C7vvH landed at ed8103b5 with NO dedicated cell — a DELIBERATE
+deviation from ed8103b5's promised “the C7vvH performance
+assertion”: the pre-filter is behavior-identical (getOrDefault-minus-
+key-compute, phi-equivalent on the absent/empty path), guarded by
+the existing witness cells (K105/K106/K106b/K123/K125/K126b), and a
+timing assertion would be flaky by construction; C7vvP landed in the
+follow-up commit as a REFACTOR (declaresSignature per-key probe →
+declaredSignatureKeys one-pass precompute, one observerSignatureKey
+computation per child method per witnessed base, instead of one per
+base-key × child method per base)
+— same cells guard it, no new cell (behavior-identical by
+construction: a key is declared by the type exactly when some method
+contained in the type carries it).
+
 ### Heavy lifts (DISPOSITIONED as documented residuals)
 
 | # | Severity | Type | Finding | Disposition |
@@ -1039,6 +1081,27 @@ AGENTS principle. The three heavy-lift shapes (#84/#94 family,
 producer-channel, asymmetric correlation) are all KNOWN
 over-approximations/under-approximations in the decline direction,
 consistent with the codebase's documented model.
+
+## Post-CodeRabbit round-13 re-review (the four re-verified findings)
+
+CodeRabbit re-checked HEAD 239aef56 and found that the round-13
+"fixed now" docs/test items were NOT in the tree — the same
+uncommitted-claim failure class as round 12 (dd11445a). All four
+are re-implemented HERE, in the same commit as the code (no
+claim-without-tree-text remains):
+
+| # | Re-review finding | Re-implementation |
+|---|-------------------|-------------------|
+| C7vub | PLAN §2.1 fallback bullet conflates absent witness and the K122 text-key fallback | Bullet split into TWO cases: (a) absent witness ⇒ `witnessedFor` false ⇒ `Gate.BEAN` declines outright (plain root loss, F3 discipline); (b) the K122 fallback applies ONLY when a text witness was minted — keeps a root canonicalization would decline AND retains the extra base fact |
+| C7vun | "interfaces cannot declare @Inject members / the @Path arm admits nothing on non-class kinds" is too strong (interfaces CAN declare @Inject default methods) | All THREE passages corrected: PLAN §2.3 bullet, RESOLUTION-238 item 3, and the production comment in `FrameworkInjectionScanning.componentOrPath` — admission on interface kinds is limited to the real default-method shape (comment-only; no behavior change) |
+| C7vuu | CR-2's gate description omits promoted owners and shape-eligible nested `@Path` owners | RESOLUTION-238 item 2 rewritten to the full arm set as implemented: promoted (round 12 F-8, before the split) ∨ top-level `componentOrPath` ∨ nested Arc bean candidate ∨ shape-eligible nested `@Path` (round 8 F-B, F1-masked, deliberately stronger than the raw file-level arm) |
+| C7vvk | K122b's armedAssertion was tautological (set "true" then assert "true") — cannot detect a K122 leak | K122b's pre-analysis assertion REMOVED; BOTH cells now compare the post-cleanup property with the INCOMING value (null/false/true alike) after their own restore — a broken restore reddens the leaking cell itself. mv15 receipt re-verified by run (above) |
+
+Adjacent same-commit receipts (not re-review items, carried so the
+round-13 table above stays honest): the C7vvP precompute refactor,
+the K127b (both promotion arms, Scheduled + ConsumeEvent) and
+K127c cells, and this round's code-fix receipt paragraph.
+
 
 ## 7. Confidence
 

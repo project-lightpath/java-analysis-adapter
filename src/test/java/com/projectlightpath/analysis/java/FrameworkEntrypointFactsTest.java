@@ -11345,10 +11345,182 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(facts, "demo.B126b#onBaseEvent").size(),
         "the commented-paren @Observes on the BASE still mints the "
             + "witness (comments stripped before the mask at the "
-            + "INHERITED-OBSERVER occurrence scan, the witness-side "
+            + "INHERIVED-OBSERVER occurrence scan, the witness-side "
             + "companion to K126's mint-side fix); the base's "
             + "observer emits through the child bean; facts: "
             + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // K127b/K127c (#242 CodeRabbit round 13, C7vuz/C7vu5): the
+  // promotion-mask and string-literal folds. C7vvH (witnessedFor's
+  // pre-filter) is a performance-only refactor with provably
+  // identical behavior — the null/empty arm it adds is exercised by
+  // every observer cell whose declaring type has no witness entry
+  // (K126's Obs126 among them), and the entry arm by K105/K106/K106b;
+  // pinned green here rather than by a redundant cell.
+  // ------------------------------------------------------------------
+
+  /**
+   * K127b (#242 round 13, C7vuz, RED — reworked after the plan
+   * review: the fixture needs the canonical `Scheduled` import in
+   * the SAME file, and tick's fact never rode the promotion): a
+   * nested annotation VALUE — `@Wrap127b(@Scheduled(every = "9s"))`
+   * — on an unscoped class. Before the fix, the promotion builders
+   * read the RAW annotation block, so the nested canonical Scheduled
+   * occurrence promoted the class as a bean and its own @Observes
+   * registered (the K107 direction — a fabricated bean fact; the
+   * RED assertion of this cell). The fix applies the F1 mask at both
+   * promotion builders — `maskAnnotationArguments(stripComments(...))`
+   * — so the nested value is masked, no promotion, the observer
+   * declines. The tick SCHEDULE still mints 1 fact: the method-
+   * position occurrence arm reads the raw annotation block and the
+   * shape gate passes the concrete class — the same documented
+   * F1-family residual the ConsumeEvent companion documents (leaves
+   * unasserted); pinned here deliberately so the cell makes no
+   * false zero claim.
+   */
+  @Test
+  void k127bNestedScheduledValueDoesNotPromoteClass() throws IOException {
+    Path root = quarkusRoot("quarkus-k127b/src/main/java");
+    write(root, "demo/Wrap127b.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public @interface Wrap127b {
+          Scheduled value();
+        }
+        """);
+    write(root, "demo/Sp127b.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.event.Observes;
+        public class Sp127b {
+          @Wrap127b(@Scheduled(every = "9s"))
+          public void tick() { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypoints(facts, "demo.Sp127b#onEvent").size(),
+        "the nested @Scheduled VALUE inside @Wrap127b does not promote "
+            + "the unscoped class (the promotion builders now mask "
+            + "annotation arguments, the same F1 discipline as the "
+            + "observer scan) — the class's own observer declines; "
+            + "facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Sp127b#tick").size(),
+        "the tick schedule still mints through the RAW method-position "
+            + "occurrence arm and the concrete-class shape gate — the "
+            + "F1-family residual, pinned here deliberately (the "
+            + "promotion channel this cell tests is the OBSERVER's "
+            + "bean evidence, not the schedule); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K127c (#242 round 13, C7vu5, RED — reworked after the plan
+   * review: ONE unbalanced literal is insufficient, because the
+   * pseudo-match's delimiter scan ends with NO closing paren and
+   * masks nothing; it takes a SECOND literal to un-flip the quote
+   * state): the parameter group carries two literal annotations —
+   * `@Note127c("@c(")` before the REAL `@Observes`, and
+   * `@End127c(")")` after it. The argument masker's regex matches
+   * the PSEUDO `@c(` anchored mid-literal; its delimiter scan flips
+   * to quoted state at the first literal's closing quote, and the
+   * second literal's OPENING quote un-flips it, so the `)` INSIDE
+   * `")"` terminates the pseudo-match — the mask region spans the
+   * parameter group THROUGH the real `@Observes`, blanking it
+   * (verified by scratch probe against the real masker classes).
+   * The fix interposes `maskStringLiterals` between stripComments
+   * and maskAnnotationArguments at the parameter-position block:
+   * both literals are blanked before the argument masker runs, the
+   * parens balance, and the entrypoint emits.
+   */
+  @Test
+  void k127cStringLiteralFakeAnnotationDoesNotBlankObserves() throws IOException {
+    Path root = quarkusRoot("quarkus-k127c/src/main/java");
+    write(root, "demo/Note127c.java", """
+        package demo;
+        public @interface Note127c {
+          String value();
+        }
+        """);
+    write(root, "demo/End127c.java", """
+        package demo;
+        public @interface End127c {
+          String value();
+        }
+        """);
+    write(root, "demo/Obs127c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Obs127c {
+          void onEvent(@Note127c("@c(") @Observes String event,
+              @End127c(")") String tail) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Obs127c#onEvent").size(),
+        "a '(' inside a string literal can no longer unbalance the "
+            + "argument masker's delimiter scan into blanking the real "
+            + "@Observes (maskStringLiterals runs "
+            + "between stripComments and maskAnnotationArguments at "
+            + "the parameter-position block) — the real @Observes "
+            + "after the literal survives; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K127b, ConsumeEvent arm (#242 round 13, C7vuz's SECOND builder,
+   * reworked after the plan review — the fixture needs the canonical
+   * `ConsumeEvent` import in the SAME file for the promotion builder
+   * to ever match, pre-fix): the same nested-value promotion shape
+   * through the OTHER auto-add-scope builder —
+   * `@Wrap127d(@ConsumeEvent("orders"))` on an unscoped class.
+   * The fix masks annotation arguments at the ConsumeEvent promotion
+   * builder too (`maskAnnotationArguments(stripComments(...))`, the
+   * same F1 discipline), so the nested VALUE does not promote the
+   * class and its own @Observes member declines (the observer's
+   * Gate.BEAN has no evidence). The nested method's consume-event
+   * LISTENER fact is NOT asserted here: the method-position occurrence
+   * arm reads the raw annotation block, the same documented F1-family
+   * residual as the file-level @Path disjunct (K121's note) — this
+   * cell isolates the promotion channel C7vuz fixed.
+   */
+  @Test
+  void k127bConsumeEventNestedValueDoesNotPromoteClass() throws IOException {
+    Path root = quarkusRoot("quarkus-k127d/src/main/java");
+    write(root, "demo/Wrap127d.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public @interface Wrap127d {
+          ConsumeEvent value();
+        }
+        """);
+    write(root, "demo/Sp127d.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        import jakarta.enterprise.event.Observes;
+        public class Sp127d {
+          @Wrap127d(@ConsumeEvent("orders"))
+          public void nested(String message) { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        BOTH_QUARKUS_LISTENER_METADATA);
+    assertEquals(0, entrypoints(facts, "demo.Sp127d#onEvent").size(),
+        "the nested @ConsumeEvent VALUE inside @Wrap127d does not "
+            + "promote the unscoped class (the ConsumeEvent promotion "
+            + "builder masks annotation arguments — the second builder "
+            + "of the C7vuz fix, the same F1 discipline) — the class's "
+            + "own observer declines; facts: " + facts.frameworkFacts());
   }
 
   /**

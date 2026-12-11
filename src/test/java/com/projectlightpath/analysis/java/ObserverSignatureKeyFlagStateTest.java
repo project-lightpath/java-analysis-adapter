@@ -25,9 +25,10 @@ import org.junit.jupiter.api.parallel.Isolated;
  * parallel FactsTest lane: the class is `@Isolated` +
  * `SAME_THREAD` (the `Jep512LaunchProtocolFlagOffTest` pattern) and
  * `@TestMethodOrder(MethodName.class)` — `SAME_THREAD` alone does
- * not fix method order, and the `k122OptOut…`/`k122bFlagOn…` prefix
- * naming makes K122-before-K122b hold by construction ('O' sorts
- * before 'b'), which the mv15 receipt depends on.
+ * not fix method order (belt-and-braces only: the post-C7vvk
+ * leak checks make the cells order-INDEPENDENT — each cell
+ * catches its own restore breakage, so the mv15 receipt holds in
+ * either method order).
  */
 @Isolated
 @Execution(ExecutionMode.SAME_THREAD)
@@ -74,7 +75,7 @@ class ObserverSignatureKeyFlagStateTest {
         }
         """);
 
-    String saved = System.getProperty("flpath.java.symbolindex");
+    String incoming = System.getProperty("flpath.java.symbolindex");
     System.setProperty("flpath.java.symbolindex", "false");
     try {
       SemanticCallFacts facts = analyze(root);
@@ -87,16 +88,27 @@ class ObserverSignatureKeyFlagStateTest {
               + "both emit, the documented residual of the opt-out/"
               + "un-correlated set; facts: " + facts.frameworkFacts());
     } finally {
-      restore(saved);
+      restore(incoming);
     }
+    // #242 CodeRabbit round 13 (C7vvk REWORK): the leak check compares
+    // the post-cleanup value with the INCOMING value (null/unset
+    // included) — a broken restore fails HERE, in the leaking cell
+    // itself, before K122b can mask the pollution (K122b arms the
+    // flag explicitly, so it cannot see an incoming leak).
+    assertEquals(incoming, System.getProperty("flpath.java.symbolindex"),
+        "the restore returns the INCOMING value exactly (unset/"
+            + "false/true alike) — the C7vvk leak check; a failure "
+            + "here means this cell leaks its opt-out state into "
+            + "the JVM");
   }
 
   /**
-   * K122b (#242 round 9, the flag-on CANARY — the same partition as
-   * FactsTest's K116, in this class so the mv15 pollution receipt is
-   * deterministic): with the default (armed) index the correlated
-   * members canonicalize, the respelling collides, and the base
-   * declines while the child emits — the ArC-true partition.
+   * K122b (#242 round 9, the flag-on CANARY — the same partition
+   * as FactsTest's K116, in this class so the pollution receipt
+   * (order-independent since the C7vvk rework) has a fixed home):
+   * with the default (armed) index the correlated members
+   * canonicalize, the respelling collides, and the base declines
+   * while the child emits — the ArC-true partition.
    */
   @Test
   void k122bFlagOnRespellingCollidesCanonically() throws IOException {
@@ -121,17 +133,9 @@ class ObserverSignatureKeyFlagStateTest {
         }
         """);
 
-    String saved = System.getProperty("flpath.java.symbolindex");
+    String incoming = System.getProperty("flpath.java.symbolindex");
     System.setProperty("flpath.java.symbolindex", "true");
     try {
-      // #242 CodeRabbit round 13 (C7vvk): assert the flag is actually
-      // ARMED — if K122 leaked the opt-out state, this assertion
-      // fails BEFORE the analysis runs, proving therestore.
-      assertEquals("true",
-          System.getProperty("flpath.java.symbolindex"),
-          "the index flag must be ARMED for the canary — if this "
-              + "fails, K122 leaked the opt-out state (the restore "
-              + "is broken)");
       SemanticCallFacts facts = analyze(root);
       assertEquals(1, entrypoints(facts, "demo.C122b#onEvt").size(),
           "the child's override rides the direct arm; facts: "
@@ -141,8 +145,17 @@ class ObserverSignatureKeyFlagStateTest {
               + "the respelling — the base declines (the mv15 canary); "
               + "facts: " + facts.frameworkFacts());
     } finally {
-      restore(saved);
+      restore(incoming);
     }
+    // #242 CodeRabbit round 13 (C7vvk REWORK): K122b deliberately
+    // ARMS the flag itself (the default-on canary must not depend on
+    // the incoming JVM state — which is also why it cannot detect an
+    // incoming leak, and why the leak check lives in K122's own
+    // cell); leak detection HERE covers THIS cell's own restore.
+    assertEquals(incoming, System.getProperty("flpath.java.symbolindex"),
+        "the restore returns the INCOMING value exactly (unset/"
+            + "false/true alike) — the C7vvk leak check for this "
+            + "cell's own cleanup");
   }
 
   private static void restore(String saved) {
