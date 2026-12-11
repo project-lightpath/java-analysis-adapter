@@ -128,11 +128,26 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // decision; Spring arms are unchanged (constructor points have
       // no member owner distinction — the injection kind itself is
       // the site).
+      // #242 CodeRabbit round 12, F-8: the auto-add-scope promotion
+      // sets are computed ONCE here (never per injection point — the
+      // static builders are full files×methods passes) and passed to
+      // the member arm; a promoted type (scheduler- or ConsumeEvent-
+      // auto-promoted, whether top-level or nested) is a real Arc
+      // bean whose @Inject members are real injections.
+      Set<String> promotedTypes = model.framework == AnalysisContext.Framework.QUARKUS
+          ? new java.util.HashSet<>(AutoAddScopeTypesScanning
+              .consumeEventAutoAddScopeTypes(scanner))
+          : java.util.Set.of();
+      if (model.framework == AnalysisContext.Framework.QUARKUS) {
+        promotedTypes.addAll(AutoAddScopeTypesScanning
+            .schedulerAutoAddScopeTypes(scanner));
+      }
+      java.util.Set<String> promotions = java.util.Set.copyOf(promotedTypes);
       injectionPoints = injectionPoints.stream()
           .filter(injection -> injection.kind().equals("constructor")
               || FrameworkInjectionScanning.memberGatewayAllows(
                   scanner, model.framework, injection.file(),
-                  injection.ownerType()))
+                  injection.ownerType(), promotions))
           .toList();
       Map<String, Integer> injectionParameterCounts = new HashMap<>();
       for (SourceMetadataScannerState.InjectionPoint injection : injectionPoints) {

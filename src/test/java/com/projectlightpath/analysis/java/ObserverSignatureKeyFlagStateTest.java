@@ -37,12 +37,11 @@ class ObserverSignatureKeyFlagStateTest {
   @TempDir
   Path temp;
 
-  /* The flag is JVM-global and every other lane expects the default
-   * (armed); clear it after each cell regardless of the finally
-   * blocks inside them. */
+  /* The flag is JVM-global; save and restore the CALLER's setting in
+   * each cell, never clear unconditionally. */
   @AfterEach
   void clearIndexFlag() {
-    System.clearProperty("flpath.java.symbolindex");
+    // No-op: each cell's try/finally handles save/restore
   }
 
   /**
@@ -75,6 +74,7 @@ class ObserverSignatureKeyFlagStateTest {
         }
         """);
 
+    String saved = System.getProperty("flpath.java.symbolindex");
     System.setProperty("flpath.java.symbolindex", "false");
     try {
       SemanticCallFacts facts = analyze(root);
@@ -87,7 +87,7 @@ class ObserverSignatureKeyFlagStateTest {
               + "both emit, the documented residual of the opt-out/"
               + "un-correlated set; facts: " + facts.frameworkFacts());
     } finally {
-      System.clearProperty("flpath.java.symbolindex");
+      restore(saved);
     }
   }
 
@@ -121,14 +121,28 @@ class ObserverSignatureKeyFlagStateTest {
         }
         """);
 
-    SemanticCallFacts facts = analyze(root);
-    assertEquals(1, entrypoints(facts, "demo.C122b#onEvt").size(),
-        "the child's override rides the direct arm; facts: "
-            + facts.frameworkFacts());
-    assertEquals(0, entrypoints(facts, "demo.B122b#onEvt").size(),
-        "FLAG-ON (the default): the index's canonical key collides "
-            + "the respelling — the base declines (the mv15 canary); "
-            + "facts: " + facts.frameworkFacts());
+    String saved = System.getProperty("flpath.java.symbolindex");
+    System.setProperty("flpath.java.symbolindex", "true");
+    try {
+      SemanticCallFacts facts = analyze(root);
+      assertEquals(1, entrypoints(facts, "demo.C122b#onEvt").size(),
+          "the child's override rides the direct arm; facts: "
+              + facts.frameworkFacts());
+      assertEquals(0, entrypoints(facts, "demo.B122b#onEvt").size(),
+          "FLAG-ON (the default): the index's canonical key collides "
+              + "the respelling — the base declines (the mv15 canary); "
+              + "facts: " + facts.frameworkFacts());
+    } finally {
+      restore(saved);
+    }
+  }
+
+  private static void restore(String saved) {
+    if (saved == null) {
+      System.clearProperty("flpath.java.symbolindex");
+    } else {
+      System.setProperty("flpath.java.symbolindex", saved);
+    }
   }
 
   private Path quarkusRoot(String relative) {

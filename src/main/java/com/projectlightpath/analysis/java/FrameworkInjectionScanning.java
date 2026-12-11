@@ -151,8 +151,20 @@ final class FrameworkInjectionScanning {
         SourceMetadataScanner scanner,
         AnalysisContext.Framework framework,
         SourceFile file,
-        String owner) {
+        String owner,
+        java.util.Set<String> promotedTypes) {
       if (framework != AnalysisContext.Framework.QUARKUS) {
+        return true;
+      }
+      // #242 CodeRabbit round 12, F-8: an auto-add-scope PROMOTED type
+      // (scheduler- or ConsumeEvent-auto-promoted, whether top-level
+      // or nested) is a real Arc bean whose @Inject members are real
+      // injections — admitted BEFORE the top-level/nested split (the
+      // same evidence at both positions; a partial fix would be the
+      // AGENTS weakness-disposition violation). The promotions are
+      // computed ONCE per model build (BoundedFrameworkModel), never
+      // here (O(points×files)).
+      if (promotedTypes.contains(owner)) {
         return true;
       }
       if (owner.equals(file.typeName())) {
@@ -185,15 +197,14 @@ final class FrameworkInjectionScanning {
       return FrameworkEntrypointScanning.isArcBeanClassShape(
               scanner, file, owner)
           && scanner.hasAnnotation(
-              // #238 CodeRabbit round 11 (thread C3F8L): strip comments
-              // before masking — matchingDelimiter does not ignore
-              // comment content, so a commented paren (// @Example()
-              // could pair with a later commented close and blank the
-              // real @Path token. stripComments preserves offsets
-              // (the CommentMasker blanks comment interiors), so the
-              // mask operates on the same character positions.
-              SourceMetadataScanner.stripComments(
-                  SourceMetadataScanner.maskAnnotationArguments(
+              // #238 CodeRabbit rounds 8/11/12: strip comments FIRST,
+              // then mask (round 11 wrote the nesting BACKWARDS —
+              // matchingDelimiter saw comment content before
+              // stripComments could neutralize it; round 12 corrects
+              // to maskAnnotationArguments(stripComments(...)), the
+              // same order at both masking sites).
+              SourceMetadataScanner.maskAnnotationArguments(
+                  SourceMetadataScanner.stripComments(
                       FrameworkEntrypointScanning.declaringTypeAnnotationBlock(
                           scanner, file, owner))),
               "Path");

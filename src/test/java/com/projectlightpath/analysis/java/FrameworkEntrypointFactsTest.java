@@ -10237,7 +10237,7 @@ final class FrameworkEntrypointFactsTest {
         @ApplicationScoped
         public abstract class Wb {
           void onKeptBySecond(@Observes String event) { }
-          abstract void onKeptByFirst(@Observes Integer event);
+          void onKeptByFirst(@Observes Integer event) { }
         }
         """);
     write(root, "demo/Wc1.java", """
@@ -11098,6 +11098,214 @@ final class FrameworkEntrypointFactsTest {
             + "stripped BEFORE matchingDelimiter runs (CodeRabbit "
             + "round 11); the nested resource's injection fact "
             + "emits; facts: " + injections);
+  }
+
+  // ------------------------------------------------------------------
+  // K126-K129 (#242 CodeRabbit round 12, the deep full review —
+  // K126/K127: the two order bugs corrected; K128: auto-scope nested
+  // admission; K129: type-use-annotated anonymous allocations).
+  // ------------------------------------------------------------------
+
+  /**
+   * K126 (#242 round 12, F-6, RED): the parameter-position comment
+   * shape. With the mask-before-strip order (the round-11 bug), a
+   * commented opening paren before the real `@Observes` pairs with
+   * the commented close, blanking the real annotation. No `@Path`,
+   * no nested beans (fixture orthogonality). The fix:
+   * `maskAnnotationArguments(stripComments(...))`.
+   */
+  @Test
+  void k126ParameterPositionCommentsPreserved() throws IOException {
+    Path root = quarkusRoot("quarkus-k126/src/main/java");
+    write(root, "demo/Mark126.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        public @interface Mark126 {
+          Mark126 value() default @Mark126;
+        }
+        """);
+    write(root, "demo/Obs126.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Obs126 {
+          /* @Mark126( */
+          void real(@Observes String event) { }
+          /* ) */
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Obs126#real").size(),
+        "the real @Observes under commented parens still matches — "
+            + "comments stripped BEFORE masking (round 12 fixes the "
+            + "round-11 order bug); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K127 (#242 round 12, F-7, RED): the block-comment @Path crossing
+   * shape on a nested resource — the order-distinguisher K124b could
+   * not be. `/* @Example( *\/ @Path("/nested") /* ) *\/` — with the
+   * wrong order (mask first), the masker pairs the commented paren
+   * with @Path's real close, swallowing the real annotation. The fix:
+   * `maskAnnotationArguments(stripComments(...))`. Parameters in the
+   * fixture are comment-free (fixture orthogonality).
+   */
+  @Test
+  void k127NestedBlockCommentPathCrossingEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k127/src/main/java");
+    write(root, "demo/H127.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H127 { }
+        """);
+    write(root, "demo/Rest127.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @ApplicationScoped
+        public class Rest127 {
+          /* @Example( */
+          @Path("/nested")
+          /* ) */
+          public static class Inner {
+            @Inject H127 service;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.size(),
+        "the block-comment crossing shape: the real @Path survives "
+            + "the mask (comments stripped FIRST — round 12 order "
+            + "fix at the @Path site); the nested resource's "
+            + "injection fact emits; facts: " + injections);
+  }
+
+  /**
+   * K128 (#242 round 12, F-8, RED): a nested auto-scope-promoted bean
+   * inside a `@Path` outer — an unscoped static nested class with an
+   * instance `@Scheduled` method (the SchedulerProcessor auto-add-scope
+   * promotion makes it a real Arc bean). Its `@Inject` members are
+   * real injections the pre-round-7 file gate kept; the promotion-set
+   * admission in `memberGatewayAllows` restores them at both positions
+   * (top-level and nested — the same evidence, one arm before the
+   * split).
+   */
+  @Test
+  void k128AutoScopeNestedBeanInjectionEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k128/src/main/java");
+    write(root, "demo/H128.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H128 { }
+        """);
+    write(root, "demo/Rest128.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @Path("/outer")
+        public class Rest128 {
+          @Path("/nested")
+          public static class Inner {
+            @Inject H128 service;
+          }
+          public static class Promoted {
+            @Scheduled(every = "9s")
+            void job() { }
+            @Inject H128 helper;
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Rest128$Inner#"))
+            .count(),
+        "the @Path nested resource's member emits (K121 unchanged); "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Rest128$Promoted#helper"))
+            .count(),
+        "the auto-scope-promoted nested bean's @Inject member emits — "
+            + "the promotion makes it a real Arc bean (the same "
+            + "evidence as the observer channel's K107/K93 witnesses, "
+            + "now admitted at the member arm before the split); "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K129 (#242 round 12, F-5, RED): a type-use-annotated anonymous
+   * allocation — `new java.lang.@Mark Object() { @Produces ... }`.
+   * Java 17 permits the `@` after the dot; `qualifiedIdentifierEnd`
+   * previously rejected it (no anonymous range recorded, the
+   * producer's anonymous gate never fired, and the top-level owner
+   * was fabricated as the producer's identity). The fix delegates to
+   * `skipTypeUseAnnotations` when the post-dot segment starts with
+   * `@`, preserving the anonymous range.
+   */
+  @Test
+  void k129TypeUseAnnotatedAnonymousDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k129/src/main/java");
+    write(root, "demo/Mark129.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.TYPE_USE)
+        public @interface Mark129 { }
+        """);
+    write(root, "demo/AnonProd129.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        @ApplicationScoped
+        public class AnonProd129 {
+          Object holder = new java.lang.@Mark129 Object() {
+            @Produces Widget129 produce() { return null; }
+          };
+        }
+        """);
+    write(root, "demo/Widget129.java", """
+        package demo;
+        public class Widget129 { }
+        """);
+    write(root, "demo/WidgetConsumer129.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class WidgetConsumer129 {
+          @Inject Widget129 widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.AnonProd129#produce"))
+            .count(),
+        "the type-use-annotated anonymous allocation's producer "
+            + "ABSTAINS — the anonymous range is recorded (the fix "
+            + "delegates the post-dot @ to skipTypeUseAnnotations), "
+            + "no fabricated top-level owner; facts: " + injections);
   }
 
   /**

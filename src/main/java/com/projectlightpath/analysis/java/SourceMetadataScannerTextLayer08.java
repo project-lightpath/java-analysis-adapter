@@ -32,6 +32,33 @@ static int qualifiedIdentifierEnd(String source, int start) {
         return position;
       }
       int segmentStart = skipWhitespace(source, dot + 1);
+      if (segmentStart >= source.length()) {
+        return -1;
+      }
+      // #242 CodeRabbit round 12, F-5: a type-use-annotated segment
+      // (`java.lang.@Mark Object`) — the post-dot '@' is legal Java
+      // 17 and must not reject the whole identifier. Inline the
+      // type-use skip (the same logic as TextLayer11's
+      // skipTypeUseAnnotations — inlined because this method is in
+      // an EARLIER layer and cannot call into TextLayer11).
+      if (source.charAt(segmentStart) == '@') {
+        int after = segmentStart + 1;
+        after = skipWhitespace(source, after);
+        while (after < source.length()
+            && (Character.isJavaIdentifierPart(source.charAt(after))
+                || source.charAt(after) == '.')) {
+          after++;
+        }
+        after = skipWhitespace(source, after);
+        if (after < source.length() && source.charAt(after) == '(') {
+          int close = matchingDelimiter(source, after, '(', ')');
+          if (close < 0) {
+            return -1;
+          }
+          after = close + 1;
+        }
+        segmentStart = skipWhitespace(source, after);
+      }
       if (segmentStart >= source.length()
           || !Character.isJavaIdentifierStart(source.charAt(segmentStart))) {
         return -1;
