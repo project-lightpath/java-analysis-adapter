@@ -10597,33 +10597,35 @@ final class FrameworkEntrypointFactsTest {
   }
 
   // ------------------------------------------------------------------
-  // K116/K117 (#242 CodeRabbit round, finding 1): the signature key
-  // compares parameter/return TYPE TEXT, and the text seam cannot
-  // distinguish two same-name-different-text shapes that ArC decides
-  // OPPOSITELY: a same-erasure RESPPELLING (String vs
-  // java.lang.String — collides, child's registration only) and a
-  // genuine OVERLOAD (String vs Integer — no collision, both real).
-  // The recorded resolution (PLAN-172-coderabbit-rounds, re-carried
-  // by this channel) keeps the witness: K117's REAL root must not be
-  // lost, so K116's shape over-approximates (the base fact is
-  // POSSIBLE, never a fabricated DEFINITE). Both cells PIN the pair
-  // visible so the residual is not silent.
+  // K116/K117 (#242 CodeRabbit round 6, finding 1 — as SUPERSEDED by
+  // ROUND 9's owner direction): the signature key compares type
+  // spellings, and the text seam alone cannot distinguish a
+  // same-erasure RESPPELLING (String vs java.lang.String — collides,
+  // child's registration only) from a genuine OVERLOAD (String vs
+  // Integer — no collision, both real). Round 9 closes the residual
+  // for FLAG-ON runs (the default since #66): the key helper
+  // canonicalizes correlated members through the javac index, so the
+  // K116 partition below is the ArC-TRUE one — the respelled override
+  // COLLIDES canonically and the base DECLINES, the child emits. The
+  // residual narrows to the OPT-OUT/UN-CORRELATED set, pinned in
+  // ObserverSignatureKeyFlagStateTest (K122/K122b).
   // ------------------------------------------------------------------
 
   /**
-   * K116 (#242 CodeRabbit round, finding 1, PIN — the documented
-   * over-approximation half): the subclass overrides the base
-   * observer with a DIFFERENT SPELLING of the same type. ArC's
-   * MethodSignatureKey uses erased types, so the override DOES
-   * collide and only the child registers — but the text seam's key
-   * sees different texts, keeps the witness, and the base fact
-   * stays EMITTED (POSSIBLE). Dropping the witness here would flip
-   * the ArC-faithful overload behavior pinned by K117 — the pair is
-   * textually indistinguishable. Pinned, not fixed; the residual is
-   * the recorded under-match direction.
+   * K116 (#242 round 9, owner-sanctioned FLIP to the ArC-true
+   * partition under the default flag-on run): the subclass overrides
+   * the base observer with a DIFFERENT SPELLING of the same type.
+   * ArC's MethodSignatureKey uses erased types, so the override
+   * collides and only the child registers — and the javac index is
+   * armed by default (#66), so the key helper canonicalizes both
+   * members through it: `String` and `java.lang.String` render the
+   * same canonical key, the subclass's declaration costs its key,
+   * and the BASE DECLINES. The child's override rides the direct
+   * arm. (The text-seam residual remains for the
+   * opt-out/un-correlated set — K122 pins it.)
    */
   @Test
-  void k116RespellingOverApproximationPinned() throws IOException {
+  void k116RespellingCollidesCanonicallyBaseDeclines() throws IOException {
     Path root = quarkusRoot("quarkus-k116/src/main/java");
     write(root, "demo/B116.java", """
         package demo;
@@ -10649,11 +10651,11 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(facts, "demo.C116#onEvt").size(),
         "the child's own respelled override rides the direct arm; "
             + "facts: " + facts.frameworkFacts());
-    assertEquals(1, entrypoints(facts, "demo.B116#onEvt").size(),
-        "the same-erasure respelling keeps the witness — the base "
-            + "fact is the DOCUMENTED over-approximation (text seam "
-            + "cannot distinguish it from the genuine overload, "
-            + "K117); facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.B116#onEvt").size(),
+        "the same-erasure respelling COLLIDES through the index's "
+            + "canonical key (the flag-on arm of round 9) — ArC "
+            + "registers only the child, so the base declines; "
+            + "facts: " + facts.frameworkFacts());
   }
 
   /**
