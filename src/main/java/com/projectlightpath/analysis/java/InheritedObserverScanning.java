@@ -313,9 +313,24 @@ final class InheritedObserverScanning {
               .memberOptional();
       if (correlated.isPresent()) {
         JavacSourceSymbolIndex.MemberInfo member = correlated.orElseThrow();
+        // #242 round 10 (CR-D): the canonical key carries a \u0001
+        // domain tag the text key cannot produce in a compiling
+        // archive (U+0001 is not an identifier character and the
+        // 6-char \u0001 escape sequence is raw text, outside the
+        // compiling-archive contract) — so a TEXT key can NEVER equal
+        // a CANONICAL key even when their parameter texts are
+        // byte-identical (the package-name-obscuring child whose
+        // multi_type_file abstention forces it to text while the base
+        // canonicalizes — K125). Same-domain comparisons are
+        // tag-invariant (both-or-neither tagged), so the K116 flip
+        // (canonical-to-canonical collision) and the K122 opt-out
+        // (text-to-text) are unaffected. INVARIANT: every witnessed
+        // key derives from an @Observes method (>= 1 parameter — the
+        // tagged section is never empty, so the untagged return
+        // slot cannot complete a cross-domain string match).
         StringBuilder key = new StringBuilder(method.name()).append('\u0000');
         for (String parameter : member.parameterTypes()) {
-          key.append(parameter.replaceAll("\\s+", "")).append(',');
+          key.append('\u0001').append(parameter.replaceAll("\\s+", "")).append(',');
         }
         return key.append('\u0000')
             .append(member.returnType().replaceAll("\\s+", ""))

@@ -101,7 +101,7 @@ work, `ManualAnalysisAdvisoryTest` (never touched).
   `observerBeanEvidence` is REMOVED (that is the fabrication door for
   overridden base methods once the witness is per-key).
 - Fail-safe direction: an unresolvable/absent signature contributes NO
-  witness (root loss, never fabrication) — same `.orElse(false)`
+  witness (root loss of a REAL DECLINE and an extra over-approximated base fact (the K122/K122b partition shows BOTH directions: the fallback KEEPS a root canonicalization would decline AND RETAINS an extra base fact)) — same `.orElse(false)`
   discipline as F3.
 - Doc updates folded into GREEN_238_1 (round 4 finding 1 — the same
   exhaustiveness discipline §2.2 applies to item 2): the
@@ -772,7 +772,7 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   JavacSourceSymbolIndex:1074-1081/:900) — which implies
   same-erasure, so any collision across domains is ArC-correct by
   construction; a member that fails to correlate falls OPEN to text,
-  keeping the witness (root loss, never fabrication). Arm-build
+  keeping the witness (root loss of a REAL DECLINE and an extra over-approximated base fact (the K122/K122b partition shows BOTH directions: the fallback KEEPS a root canonicalization would decline AND RETAINS an extra base fact)). Arm-build
   blast radius: `JavacMemberCorrelation.of` is a trivial per-call
   2-field ctor; the index builds at most once per context (the
   CACHE at JavacSourceSymbolIndex:118-125); observer-only scans

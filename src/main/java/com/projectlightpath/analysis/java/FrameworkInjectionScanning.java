@@ -174,16 +174,20 @@ final class FrameworkInjectionScanning {
       // @Inject members are real injections the pre-round-7 file-level
       // @Path disjunct kept (K121). The shape exclusions stand
       // (abstract/local/vetoed/non-static via isArcBeanClassShape);
-      // the simple hasAnnotation matches the file-level arm's exact
-      // rigor — the @Wrapper(@Path(...)) false-positive residual is
-      // INHERITED from that arm, not extended. isQuarkusBeanCandidate
-      // Declared itself is unchanged (it serves FrameworkBeanScanning,
-      // InheritedObserverScanning, and the proxy gate too).
+      // the block is F1-masked before the hasAnnotation check so a
+      // nested @Wrapper(@Path("/unused")) VALUE does not match (only
+      // paren interiors are blanked — a direct @Path("/nested") keeps
+      // its name token, the K89/K120 discipline) — this arm is
+      // deliberately STRONGER than the file-level componentOrPath arm
+      // which stays raw (the top-level asymmetry recorded in
+      // PLAN-238 round 10). isQuarkusBeanCandidateDeclared itself is
+      // unchanged.
       return FrameworkEntrypointScanning.isArcBeanClassShape(
               scanner, file, owner)
           && scanner.hasAnnotation(
-              FrameworkEntrypointScanning.declaringTypeAnnotationBlock(
-                  scanner, file, owner),
+              SourceMetadataScanner.maskAnnotationArguments(
+                  FrameworkEntrypointScanning.declaringTypeAnnotationBlock(
+                      scanner, file, owner)),
               "Path");
     }
 

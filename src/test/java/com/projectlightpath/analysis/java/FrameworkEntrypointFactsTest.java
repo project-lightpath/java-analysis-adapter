@@ -11008,6 +11008,108 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
+  /**
+   * K124 (#242 CodeRabbit round 10, CR-C, RED): an unannotated outer
+   * with a nested class whose only "resource" annotation is a nested
+   * annotation VALUE — `@Wrapper(@Path("/unused"))`. The K121
+   * admission checked `hasAnnotation(block, "Path")` on the RAW
+   * block, which matched the `@Path` inside `@Wrapper`'s parentheses
+   * and produced a false `dependency_injection` fact. The fix masks
+   * annotation arguments before the `@Path` check (the F1/K89/K120
+   * discipline — paren interiors blanked, name tokens preserved, so
+   * a direct `@Path("/nested")` matches while a nested VALUE does
+   * not). The K121 direct-@Path guard stays green by run.
+   */
+  @Test
+  void k124NestedWrapperPathValueDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k124/src/main/java");
+    write(root, "demo/P124.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        public class P124 {
+          public @interface Wrapper {
+            Path value();
+          }
+          @Wrapper(@Path("/unused"))
+          public static class PhantomInner {
+            @Inject H124 service;
+          }
+        }
+        """);
+    write(root, "demo/H124.java", """
+        package demo;
+        public class H124 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.size(),
+        "the @Wrapper(@Path(...)) VALUE is not a direct @Path — the "
+            + "F1 mask blanks its paren interior, the nested "
+            + "non-bean phantom declines; facts: " + injections);
+  }
+
+  /**
+   * K125 (#242 CodeRabbit round 10, CR-D, RED): the package-name
+   * obscuring shape — a scoped abstract base whose override lives in
+   * a child with nested `static class java { static class lang {
+   * static class String {} } }` (compilation-legal, JLS 6.5.2). In
+   * the child's file, `java.lang.String` resolves to the NESTED type
+   * (not the JDK type), so the override is a GENUINE OVERLOAD — but
+   * the child's multi-type file forces JavacMemberCorrelation to
+   * abstain, so its key stays TEXT `java.lang.String` while the base
+   * canonicalizes to CANONICAL `java.lang.String`. Before the domain
+   * tag, `declaresSignature` treated these DIFFERENT types as equal
+   * and killed the base's witness (a REAL root lost). The fix:
+   * canonical keys carry a `\u0001` tag the text path cannot
+   * produce, so a canonical-to-text comparison is never equal.
+   */
+  @Test
+  void k125ObscuredKeyDomainSplitPreservesOverload() throws IOException {
+    Path root = quarkusRoot("quarkus-k125/src/main/java");
+    write(root, "demo/Base125.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base125 {
+          void onEvt(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/Child125.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child125 extends Base125 {
+          void onEvt(@Observes java.lang.String event) { }
+          static class java {
+            static class lang {
+              static class String { }
+            }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child125#onEvt").size(),
+        "the child's GENUINE overload (java.lang.String resolves to "
+            + "the NESTED type, not the JDK String — a genuinely "
+            + "different type) still emits through the direct arm; "
+            + "facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Base125#onEvt").size(),
+        "the base's observer STILL REGISTERS through the child bean — "
+            + "the obscured text key no longer collides with the "
+            + "canonical key across domains (the \\u0001 tag makes "
+            + "canonical-to-text never equal); facts: "
+            + facts.frameworkFacts());
+  }
+
   // ------------------------------------------------------------------
   // K112/K112b (#238 item 4): the producer channel's position-blind
   // candidateId — addProducerCandidates builds Top#method(params)
