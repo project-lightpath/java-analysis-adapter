@@ -264,7 +264,18 @@ final class FrameworkEntrypointScanning {
             staticMethod, evidence)) {
           continue;
         }
-        String block = parameterPosition ? method.parameters() : method.annotationBlock();
+        // #242 CodeRabbit round 8, F-A: the parameter-position block is
+        // F1-masked (paren interiors only, the K89 discipline) — a
+        // nested annotation VALUE (@Carrier(@Observes)) is not a direct
+        // parameter annotation and must not mint an observer. The mask
+        // preserves the direct name token, so argumented direct forms
+        // (@Observes(during = ...)) still match; their evidence symbols
+        // render with masked arguments — the documented contract
+        // change, pinned by K120 (noneMatch contains 'during'). The
+        // annotation-block (method-position) path is unchanged.
+        String block = parameterPosition
+            ? SourceMetadataScanner.maskAnnotationArguments(method.parameters())
+            : method.annotationBlock();
         addMatchingMechanisms(scanner, file, method, declaringType, annotations,
             block, kind, result);
       }

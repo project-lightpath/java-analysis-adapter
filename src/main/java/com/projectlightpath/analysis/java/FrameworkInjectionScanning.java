@@ -165,8 +165,26 @@ final class FrameworkInjectionScanning {
         // field-decline half).
         return componentOrPath(scanner, framework, file);
       }
-      return FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
-          scanner, file, owner);
+      if (FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
+          scanner, file, owner)) {
+        return true;
+      }
+      // #242 CodeRabbit round 8, F-B: a NESTED declaration annotated
+      // only with @Path is a Quarkus REST resource — a real bean whose
+      // @Inject members are real injections the pre-round-7 file-level
+      // @Path disjunct kept (K121). The shape exclusions stand
+      // (abstract/local/vetoed/non-static via isArcBeanClassShape);
+      // the simple hasAnnotation matches the file-level arm's exact
+      // rigor — the @Wrapper(@Path(...)) false-positive residual is
+      // INHERITED from that arm, not extended. isQuarkusBeanCandidate
+      // Declared itself is unchanged (it serves FrameworkBeanScanning,
+      // InheritedObserverScanning, and the proxy gate too).
+      return FrameworkEntrypointScanning.isArcBeanClassShape(
+              scanner, file, owner)
+          && scanner.hasAnnotation(
+              FrameworkEntrypointScanning.declaringTypeAnnotationBlock(
+                  scanner, file, owner),
+              "Path");
     }
 
     private static List<InjectionPoint> fieldInjectionPoints(

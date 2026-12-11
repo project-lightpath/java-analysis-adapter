@@ -169,7 +169,9 @@ final class InheritedObserverScanning {
         continue;
       }
       if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
-              file, method.parameters(), "Observes", observesCanonicalNames())
+              file, SourceMetadataScanner.maskAnnotationArguments(
+                  method.parameters()),
+              "Observes", observesCanonicalNames())
           .isEmpty()) {
         result.add(observerSignatureKey(scanner, file, method));
       }
