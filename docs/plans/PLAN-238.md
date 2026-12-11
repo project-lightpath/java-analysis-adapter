@@ -885,6 +885,73 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   must still EMIT; previously the text/canonical collision killed
   the witness). mv17 (the domain tag dropped) ⇒ predicted {K125}.
 
+- **CodeRabbit ROUND 12 (the deep full-review, 10 Minor threads —
+  all Quick win):** triaged with Engram, all 10 reproducible on
+  inspection. 4 docs-staleness, 3 real code, 3 test hygiene:
+  F-1 (docs): the round-9 cross-domain audit (PLAN-238's
+  "a text/canonical coincidental collision implies same-erasure
+  … ArC-correct by construction") is SUPERSEDED by round 10's
+  K125 obscuring counterexample and the \u0001 domain tag. Requires a
+  supersession marker pointing at the correction.
+  F-2 (docs): RESOLUTION-238's CR-1 disposition (:183-185) and its
+  residual list do not distinguish the flag-on partition (K116: the
+  base DECLINES) from the opt-out partition (K122: BOTH emit).
+  Reword + supersedes.
+  F-3 (docs): the "336/336" gate receipt predates rounds 8-11 (the
+  test count is now 344). Label the tree each receipt covered
+  and add the current-tree gate status.
+  F-4 (docs): RESOLUTION-238 still says K114 lives in
+  JavaAnalysisAdapterTest — it moved to QuarkusGeneratedGateTest.
+  F-5 (code, REAL): a type-use-annotated anonymous allocation
+  (`new java.lang.@Mark Object()` where @Mark targets TYPE_USE,
+  legal Java 17) bypasses the anonymous-range scanner —
+  `qualifiedIdentifierEnd` (TextLayer08:29-38) rejects `@` after
+  a dot, no range is recorded, and the producer's anonymous gate
+  (K112) does not fire. Fix: include the `@` token in
+  `qualifiedIdentifierEnd`'s accepted post-dot characters.
+  F-6 (code, REAL): the parameter-position block in
+  `entrypointMethods` masks BEFORE stripping comments — the same
+  order bug K124b found on the @Path side. `/* @Example( */
+  @Observes /* ) */` blanks the real `@Observes` (commented parens
+  pair) and `@Carrier(/* ) */ @Observes)` LEAKS the nested value
+  (the mask stops at the commented close). Fix:
+  `maskAnnotationArguments(stripComments(method.parameters()))` —
+  strip first, then mask.
+  F-7 (code, K124b ORDER BUG CONSEQUENCE): the @Path check at
+  FrameworkInjectionScanning:195-199 is still
+  `stripComments(maskAnnotationArguments(...))` — the WRONG ORDER.
+  Fix: `maskAnnotationArguments(stripComments(...))`. K124b's
+  fixture is strengthened (block comments that distinguish orders
+  per the finding).
+  F-8 (code): a nested auto-scope-promoted bean (unscoped static
+  nested with instance `@Scheduled` or `@ConsumeEvent` inside a
+  `@Path` outer) is not admitted by `memberGatewayAllows`'s nested
+  arm — neither a scope candidate nor `@Path`-enabled — but the
+  promotion makes it a real bean. Fix: admit members whose
+  declaring type is in `AutoAddScopeTypesScanning`'s promotion sets
+  (the same evidence the observer channel already consults).
+  F-9 (test): K106b's `Wb.onKeptByFirst` is declared abstract but
+  `Wc2` never implements it — the class cannot compile as concrete.
+  Fix: give `onKeptByFirst` a body in `Wb` (both children still
+  override exactly one each).
+  F-10 (test): `ObserverSignatureKeyFlagStateTest` does not set
+  the flag explicitly for K122b (a JVM started with the flag false
+  makes it fail alone) and does not save/restore the caller's
+  incoming setting. Fix: K122b explicitly sets the flag true;
+  each test saves and restores the incoming value in a
+  try/finally.
+  Mutation receipts: mv18 (F-6: the parameter-position order
+  reverted) ⇒ predicted red exactly {K126}; mv19 (F-7: the @Path
+  order reverted) ⇒ predicted red exactly {K127}; mv20 (F-8:
+  the auto-scope nested admission dropped) ⇒ predicted red exactly
+  {K128}. Cells: **K126** (RED: the parameter-position comment
+  shape — the direct @Observes under commented parens must emit,
+  the nested @Carrier(/*) */ @Observes) value must decline);
+  **K127** (RED: the block-comment @Path shape — the real @Path
+  must survive, per the finding's exact fixture);
+  **K128** (RED: the auto-scope nested bean inside a @Path outer
+  — its @Inject members must emit).
+
 ## 7. Confidence
 
 **0.85** overall (pre-review 0.78 → 0.81 R1 → 0.84 R2 → 0.85 R3,
