@@ -766,6 +766,14 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   `witnessedFor`) flows through the one helper, so all three stay in
   the same key domain per arm.
   Cross-domain false-collision AUDIT (plan-review round 9 finding 5):
+  [SUPERSEDED BY ROUNDS 10/12: the round-10 K125 obscuring
+  counterexample disproved the "ArC-correct by construction" claim
+  for cross-domain collisions, and the implementation now separates
+  the key domains via the \u0001 tag; the cross-domain audit holds
+  only for the pre-tag text/canonical coincidence, not across the
+  tagged domain boundary. The corrected record: canonical-to-text
+  comparisons are NEVER equal (by the tag), same-domain comparisons
+  are tag-invariant.] Original text for the historical record:
   a text key can equal a canonical key only when the raw spelling
   already IS the erased qualified name
   (`shapes.canonicalType(variable.asType())` renders the erasure,

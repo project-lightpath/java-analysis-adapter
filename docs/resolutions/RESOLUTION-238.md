@@ -142,13 +142,14 @@ FactsTest runs, exact partitions by run)
 ## CodeRabbit PR round on #242 (3 MINOR, no blockers — folded in-branch, PLAN-238 §6b round 6)
 
 1. **CR-1, signature-spelling (InheritedObserverScanning):** kept as
-   the documented under-match residual, now PINNED as the K116/K117
-   pair — the text seam cannot distinguish a same-erasure respelling
-   (ArC collides) from a genuine overload (ArC does not), and the
-   recorded resolution keeps the ArC-overload-faithful direction
-   (K117's real registration) while K116 pins the
-   over-approximated half visible (POSSIBLE, never a fabricated
-   DEFINITE).
+   the documented under-match residual, SUPERSEDED by rounds 9-10
+   for the flag-on arm: the owner-directed canonical signature key
+   flips K116 to the ArC-true partition — the respelling collides
+   through the javac index's canonical types, the base DECLINES.
+   K122 pins the opt-out residual (both emit, the text-key
+   under-match documented for the opt-out/un-correlated set only);
+   K125 pins the obscuring-child domain-split (the \u0001 tag makes
+   canonical-to-text never equal).
 2. **CR-2, member-level injection gate (FrameworkInjectionScanning):
    FIXED.** `memberDeclaringTypeAllowed` gates each field/method
    injection member's DECLARING type (named nested owners must be
@@ -173,7 +174,10 @@ FactsTest runs, exact partitions by run)
    passes with its ORIGINAL fixture. mv9 receipt by run on the FINAL
    placement (gate dropped at the filter ⇒ red exactly {K115}, 335
    green). Final-tree gates: adapter-test PASS zero failures across
-   all three executions (FactsTest 336/336; QuarkusGeneratedGateTest
+   all three executions (FactsTest tree-state-relative: 336/336 at
+   the round-6 fold tree, 341/341 at the round-8 tree, 344/344 at
+   the round-10 tree, 348/348 at HEAD 7dd89558 — each gate receipt
+   in this section identifies its tree); QuarkusGeneratedGateTest
    1/1 in the default lane), java-lint PASS zero new findings,
    adapter-coverage PASS — bundle line covered-ratio 0.9300
    (15395/1158) vs the 0.85 floor.
@@ -217,7 +221,7 @@ Post-implementation round 1 additions (root-loss direction, safe):
    file-level `factOwner` — an anonymous-body method in a generated
    file fabricated the top-level mapper as its owner. The same
    gate as proxy/route/producer now abstains those members; cell
-   **K114** (`JavaAnalysisAdapterTest.k114GeneratedAnonymousMemberAbstains`,
+   **K114** (`QuarkusGeneratedGateTest.k114GeneratedAnonymousMemberAbstains`,
    mv8 receipt). The Spring @Bean/registration paths were verified
    safe (owners resolve through `typeContaining`, which returns
    "unknown" inside anonymous ranges).
