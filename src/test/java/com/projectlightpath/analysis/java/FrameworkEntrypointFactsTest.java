@@ -10829,6 +10829,134 @@ final class FrameworkEntrypointFactsTest {
   }
 
   // ------------------------------------------------------------------
+  // K120/K121 (#242 CodeRabbit round 8 — the two new-HEAD threads,
+  // PLAN-238 §6b round 8; plan-review rounds 8b/9, PLAN-SOUND): the
+  // nested-annotation-value phantom exposed by round 6's evidence
+  // admission, and the nested @Path regression of round 7.
+  // ------------------------------------------------------------------
+
+  /**
+   * K120 (#242 CodeRabbit round 8, F-A, RED): an unscoped class with an
+   * instance `@Scheduled` (K107 evidence) carrying a parameter whose
+   * `@Observes` is a nested annotation VALUE (`@Carrier(@Observes)`,
+   * `Carrier.value()` of annotation type `Observes` — javac puts no
+   * direct `@Observes` on the parameter; the F1/K89 shape). Previously
+   * the bean gate declined the whole class and hid the textual
+   * over-match; the K107 admission exposes the phantom observer. The
+   * parameter-position block is F1-masked before matching (paren
+   * interiors only). The PIN half holds the direct argumented form
+   * (`@Observes(during = TransactionPhase.IN_PROGRESS)`, the Q2
+   * spelling — real member, no `priority` on the harness annotation)
+   * and PINS THE FLATTENED SYMBOL explicitly: the evidence-contract
+   * change (argumented parameter-position occurrences render with
+   * masked arguments) is deliberate, visible, and distinct from Q2's
+   * untouched certainty-level pin (the promotion-path × argumented-form
+   * pair is this cell's new variable).
+   */
+  @Test
+  void k120NestedAnnotationValueObserverDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k120/src/main/java");
+    write(root, "demo/Carrier.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        public @interface Carrier {
+          Observes value();
+        }
+        """);
+    write(root, "demo/Phantom120.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.event.Observes;
+        import jakarta.enterprise.event.TransactionPhase;
+        public class Phantom120 {
+          @Scheduled(every = "2s")
+          void tick() { }
+          void phantom(@Carrier(@Observes) String event) { }
+          void real(@Observes(during = TransactionPhase.IN_PROGRESS) String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.Phantom120#tick").size(),
+        "the scheduler-promoted class's schedule emits (the K107 "
+            + "evidence, unchanged); facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.Phantom120#phantom").size(),
+        "a nested annotation VALUE is not a direct @Observes (javac "
+            + "puts only @Carrier on the parameter; the F1/K89 "
+            + "discipline) — the phantom declines; facts: "
+            + facts.frameworkFacts());
+    List<SemanticCallFacts.Fact> real =
+        entrypoints(facts, "demo.Phantom120#real");
+    assertEquals(1, real.size(),
+        "the DIRECT argumented form still matches (paren interiors "
+            + "masked, name token preserved); facts: "
+            + facts.frameworkFacts());
+    assertTrue(real.get(0).evidence().get(0).symbols().stream()
+            .anyMatch(symbol -> symbol.startsWith("@Observes"))
+            && real.get(0).evidence().get(0).symbols().stream()
+                .noneMatch(symbol -> symbol.contains("during")),
+        "the evidence symbol is FLATTENED under the F1 mask — the "
+            + "documented contract change for parameter-position "
+            + "occurrences (argument interiors render blanked), "
+            + "pinned deliberately here; symbols: "
+            + real.get(0).evidence().get(0).symbols());
+  }
+
+  /**
+   * K121 (#242 CodeRabbit round 8, F-B, RED): a `public static` nested
+   * class annotated only with `@Path` (a Quarkus REST resource — a
+   * real bean) carrying `@Inject` members of a concrete bean inside an
+   * `@ApplicationScoped` outer. Pre-round-7 the file-level `@Path`
+   * disjunct kept these REAL injection facts; round 7's nested-owner
+   * arm (candidacy only) regressed them. The nested arm now admits
+   * shape-passing `@Path` nested declarations (the exclusions stay:
+   * abstract/local/vetoed/non-static; the simple `hasAnnotation`
+   * matches the file-level arm's exact rigor — the inherited
+   * F1-family residual, not extended). The K115 nested non-candidate
+   * guards are unchanged (no scope, no `@Path` ⇒ still declines).
+   */
+  @Test
+  void k121NestedPathResourceInjectionEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k121/src/main/java");
+    write(root, "demo/Helper121.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper121 { }
+        """);
+    write(root, "demo/RestOuter.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @ApplicationScoped
+        public class RestOuter {
+          @Path("/nested")
+          public static class NestedResource {
+            @Inject Helper121 service;
+            @Inject void setService(Helper121 helper) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(2, injections.size(),
+        "the nested @Path resource is a real Quarkus bean — its field "
+            + "and setter injection facts emit; facts: " + injections);
+    assertEquals(2, injections.stream()
+            .filter(item -> item.caller().contains("demo.RestOuter$NestedResource#"))
+            .count(),
+        "both facts name the nested resource; facts: " + injections);
+  }
+
+  // ------------------------------------------------------------------
   // K112/K112b (#238 item 4): the producer channel's position-blind
   // candidateId — addProducerCandidates builds Top#method(params)
   // from the file-level factOwner, so a @Produces method declared in
