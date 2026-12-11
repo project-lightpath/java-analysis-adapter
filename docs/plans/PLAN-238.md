@@ -687,16 +687,36 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   unscoped scheduler-promoted class now clears Gate.BEAN and the
   phantom observer EMITS where the pre-#248 bean gate declined the
   whole class. FIX: the F1 mask (`maskAnnotationArguments`, paren
-  interiors only — a DIRECT `@Observes(priority = 1)` keeps its
+  interiors only — a DIRECT `@Observes(during = TransactionPhase.IN_PROGRESS)` keeps its
   name token and still matches, K89's exact discipline) applied to
   the parameter-position block in `entrypointMethods` AND to the
   witness-side occurrence scan
   (`InheritedObserverScanning.observesMethodSignatureKeys` — a
   nested value there would mint a bogus witness key for the same
-  seam). Cell **K120** (RED: unscoped class with instance
+  seam — WITNESS-SIDE DISPOSITION (post-impl round-8 finding 1):
+  the witness-side mask is DEFENSE-IN-DEPTH by construction — a
+  phantom witness key alone cannot emit a fact because the MINT-side
+  mask (`entrypointMethods`) already blocks the phantom's
+  `addMatchingMechanisms` occurrence at the gate-passed method, so
+  a witness-side-only mask drop reddens NO cell (verified by the
+  reviewer's trace); the pin cell **K123** (abstract bean base with
+  a `@Carrier(@Observes)` parameter + concrete bean subclass => NO
+  inherited-observer fact) holds under the two-layer guard, and the
+  plan records the reasoning so the next reviewer does not read the
+  witness mask as an independently-killed change. TYPE-USE RESIDUAL
+  (finding 4, recorded): a paren-free `@Observes` in a parameter
+  TYPE position (`List<@Observes String>`) is not masked — but that
+  source is ILLEGAL with the real annotation (`@Target(PARAMETER)`),
+  so it is outside the compiling-archive contract, out by record.
+  The mv12/mv13 receipts (finding 3): taken in this branch's
+  session (the plan's predicted partitions matched by run; the
+  earlier-session /tmp path names were not carried forward — the
+  commit messages at 02e82d01/646f77e9 carry the exact partitions,
+  and the plan's receipt line records them by construction).
+  Cell **K120** (RED: unscoped class with instance
   `@Scheduled` + `@Carrier(@Observes String)` parameter — the
   schedule EMITS, the phantom observer DECLINES; PIN half: direct
-  `@Observes(priority = 1)` still EMITS, proving the mask keeps
+  `@Observes(during = TransactionPhase.IN_PROGRESS)` still EMITS, proving the mask keeps
   argumented direct forms). mv12 (mask dropped) ⇒ predicted red
   exactly {K120}.
   F-B ("Nested `@Path` resources lose their injection facts",

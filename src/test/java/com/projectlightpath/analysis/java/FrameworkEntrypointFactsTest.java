@@ -10958,6 +10958,56 @@ final class FrameworkEntrypointFactsTest {
         "both facts name the nested resource; facts: " + injections);
   }
 
+  /**
+   * K123 (#242 post-impl round 8, finding 1 — the witness-side
+   * phantom under the TWO-LAYER guard): an abstract bean-annotated
+   * base whose only "@Observes" is a nested annotation VALUE
+   * (`@Carrier(@Observes)`), plus a concrete bean subclass. The
+   * witness-side mask cannot mint a key for the phantom (the
+   * occurrence scan is F1-masked), and the MINT-side mask already
+   * blocks any phantom emission at the gate-passed method — no
+   * inherited-observer fact fires. The cell PINS the green state
+   * under BOTH guards; the plan records that a witness-side-only
+   * mask drop reddens no cell (defense-in-depth by construction,
+   * not an independently-killed change).
+   */
+  @Test
+  void k123WitnessSidePhantomUnderTwoLayerGuardPinned() throws IOException {
+    Path root = quarkusRoot("quarkus-k123/src/main/java");
+    write(root, "demo/WCarrier.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        public @interface WCarrier {
+          Observes value();
+        }
+        """);
+    write(root, "demo/Wb123.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public abstract class Wb123 {
+          void phantom(@WCarrier(@Observes) String event) { }
+        }
+        """);
+    write(root, "demo/Wc123.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Wc123 extends Wb123 {
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .count(),
+        "no entrypoint facts at all — the base's only '@Observes' is "
+            + "a nested annotation VALUE, the witness-side mask "
+            + "cannot mint a key, and the mint-side mask blocks "
+            + "emission; the two-layer guard holds; facts: "
+            + facts.frameworkFacts());
+  }
+
   // ------------------------------------------------------------------
   // K112/K112b (#238 item 4): the producer channel's position-blind
   // candidateId — addProducerCandidates builds Top#method(params)
