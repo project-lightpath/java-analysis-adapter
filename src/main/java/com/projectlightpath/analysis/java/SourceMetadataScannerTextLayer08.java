@@ -17,7 +17,7 @@ abstract class SourceMetadataScannerTextLayer08 extends SourceMetadataScannerTex
 
 
 
-static int qualifiedIdentifierEnd(String source, int start) {
+  static int qualifiedIdentifierEnd(String source, int start) {
     int position = start;
     if (position >= source.length() || !Character.isJavaIdentifierStart(source.charAt(position))) {
       return -1;
@@ -31,43 +31,68 @@ static int qualifiedIdentifierEnd(String source, int start) {
       if (dot >= source.length() || source.charAt(dot) != '.') {
         return position;
       }
-      int segmentStart = skipWhitespace(source, dot + 1);
-      if (segmentStart >= source.length()) {
+      position = segmentAfterDot(source, dot + 1);
+      if (position < 0) {
         return -1;
       }
-      // #242 CodeRabbit round 12, F-5: a type-use-annotated segment
-      // (`java.lang.@Mark Object`) — the post-dot '@' is legal Java
-      // 17 and must not reject the whole identifier. Inline the
-      // type-use skip (the same logic as TextLayer11's
-      // skipTypeUseAnnotations — inlined because this method is in
-      // an EARLIER layer and cannot call into TextLayer11).
-      if (source.charAt(segmentStart) == '@') {
-        int after = segmentStart + 1;
-        after = skipWhitespace(source, after);
-        while (after < source.length()
-            && (Character.isJavaIdentifierPart(source.charAt(after))
-                || source.charAt(after) == '.')) {
-          after++;
-        }
-        after = skipWhitespace(source, after);
-        if (after < source.length() && source.charAt(after) == '(') {
-          int close = matchingDelimiter(source, after, '(', ')');
-          if (close < 0) {
-            return -1;
-          }
-          after = close + 1;
-        }
-        segmentStart = skipWhitespace(source, after);
-      }
-      if (segmentStart >= source.length()
-          || !Character.isJavaIdentifierStart(source.charAt(segmentStart))) {
-        return -1;
-      }
-      position = segmentStart + 1;
       while (position < source.length() && Character.isJavaIdentifierPart(source.charAt(position))) {
         position++;
       }
     }
+  }
+
+  /**
+   * Finds the start of the identifier segment after a dot, skipping
+   * whitespace and type-use annotations (#242 round 12, F-5). Returns
+   * the identifier start, or -1 when malformed. Extracted from
+   * qualifiedIdentifierEnd (PMD thresholds; behavior-identical).
+   */
+  static int segmentAfterDot(String source, int afterDot) {
+    int segmentStart = skipWhitespace(source, afterDot);
+    if (segmentStart >= source.length()) {
+      return -1;
+    }
+    if (source.charAt(segmentStart) == '@') {
+      segmentStart = skipInlineTypeUseAnnotations(source, segmentStart);
+      if (segmentStart < 0) {
+        return -1;
+      }
+    }
+    if (segmentStart >= source.length()
+        || !Character.isJavaIdentifierStart(source.charAt(segmentStart))) {
+      return -1;
+    }
+    return segmentStart;
+  }
+
+  /**
+   * Skips type-use annotation(s) after the post-dot position — the
+   * same logic as TextLayer11's {@code skipTypeUseAnnotations},
+   * inlined here because {@code qualifiedIdentifierEnd} lives in an
+   * EARLIER layer and cannot call into TextLayer11 (#242 round 12,
+   * F-5). Returns the start of the following identifier, or -1 when
+   * the annotation is malformed.
+   */
+  static int skipInlineTypeUseAnnotations(String source, int position) {
+    while (position < source.length() && source.charAt(position) == '@') {
+      int after = position + 1;
+      after = skipWhitespace(source, after);
+      while (after < source.length()
+          && (Character.isJavaIdentifierPart(source.charAt(after))
+              || source.charAt(after) == '.')) {
+        after++;
+      }
+      after = skipWhitespace(source, after);
+      if (after < source.length() && source.charAt(after) == '(') {
+        int close = matchingDelimiter(source, after, '(', ')');
+        if (close < 0) {
+          return -1;
+        }
+        after = close + 1;
+      }
+      position = skipWhitespace(source, after);
+    }
+    return position;
   }
 
   /** Finds declared top-level and nested Java types with bounded body ranges. */
