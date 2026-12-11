@@ -170,8 +170,15 @@ final class InheritedObserverScanning {
         continue;
       }
       if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
-              file, SourceMetadataScanner.maskAnnotationArguments(
-                  method.parameters()),
+              file,
+              // #242 CodeRabbit round 12 (thread C6BFi, the witness-side
+              // follow-up): strip comments BEFORE masking — the same
+              // order as the mint-side fix (the mask must never see
+              // comment content; matchingDelimiter pairs commented
+              // parens and can suppress an inherited-observer witness).
+              SourceMetadataScanner.maskAnnotationArguments(
+                  SourceMetadataScanner.stripComments(
+                      method.parameters())),
               "Observes", observesCanonicalNames())
           .isEmpty()) {
         result.add(observerSignatureKey(scanner, file, method));

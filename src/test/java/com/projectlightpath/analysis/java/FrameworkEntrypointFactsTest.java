@@ -11309,6 +11309,51 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K126b (#242 CodeRabbit round 12, the C6BFi witness-side
+   * follow-up, RED): the inherited-observer WITNESS occurrence scan
+   * at `InheritedObserverScanning.observesMethodSignatureKeys` also
+   * masks `method.parameters()` — the same stripComments order fix,
+   * now with a regression cell (K126 tested the mint-side direct
+   * bean; this tests the witness-side inherited path). An abstract
+   * bean base with commented parens around its `@Observes` parameter:
+   * without the fix, the mask pairs the commented parens, blanks the
+   * `@Observes`, and suppresses the witness (the base's observer
+   * declines through the child bean); with the fix, comments are
+   * stripped first, the `@Observes` survives, and the witness fires.
+   */
+  @Test
+  void k126bWitnessSideCommentedParensInheritedObserverEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k126b/src/main/java");
+    write(root, "demo/B126b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class B126b {
+          /* @Example( */
+          void onBaseEvent(@Observes String event) { }
+          /* ) */
+        }
+        """);
+    write(root, "demo/C126b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class C126b extends B126b {
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.B126b#onBaseEvent").size(),
+        "the commented-paren @Observes on the BASE still mints the "
+            + "witness (comments stripped before the mask at the "
+            + "INHERITED-OBSERVER occurrence scan, the witness-side "
+            + "companion to K126's mint-side fix); the base's "
+            + "observer emits through the child bean; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
    * K125 (#242 CodeRabbit round 10, CR-D, RED): the package-name
    * obscuring shape — a scoped abstract base whose override lives in
    * a child with nested `static class java { static class lang {
