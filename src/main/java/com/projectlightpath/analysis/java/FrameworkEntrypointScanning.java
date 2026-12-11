@@ -264,17 +264,19 @@ final class FrameworkEntrypointScanning {
             staticMethod, evidence)) {
           continue;
         }
-        // #242 CodeRabbit rounds 8/12: the parameter-position block is
-        // F1-masked to exclude nested annotation VALUES — comments are
-        // stripped FIRST (round 12 fixes the round-11 order bug: the
-        // mask must never see comment content, because matchingDelimiter
-        // pairs commented parens): maskAnnotationArguments(stripComments(...)).
-        // Direct argumented forms still match (name token preserved);
-        // their evidence symbols render with masked arguments — the
-        // documented contract change, pinned by K120/K126.
+        // #242 CodeRabbit rounds 8/12/13: the parameter-position block
+        // is F1-masked to exclude nested annotation VALUES — three
+        // preprocessing steps, in order: stripComments first (matching
+        //Delimiter must never see comment content), then maskStringLiterals
+        // (a @Fake( inside a string literal must not start delimiter
+        // matching), then maskAnnotationArguments. Direct argumented
+        // forms still match (name token preserved); evidence symbols
+        // render with masked arguments (the documented contract change).
         String block = parameterPosition
             ? SourceMetadataScanner.maskAnnotationArguments(
-                SourceMetadataScanner.stripComments(method.parameters()))
+                SourceMetadataScanner.maskStringLiterals(
+                    SourceMetadataScanner.stripComments(
+                        method.parameters())))
             : method.annotationBlock();
         addMatchingMechanisms(scanner, file, method, declaringType, annotations,
             block, kind, result);

@@ -37,7 +37,11 @@ final class AutoAddScopeTypesScanning {
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
         if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
-                file, method.annotationBlock(), "ConsumeEvent",
+                file,
+                SourceMetadataScanner.maskAnnotationArguments(
+                    SourceMetadataScanner.stripComments(
+                        method.annotationBlock())),
+                "ConsumeEvent",
                 Set.of("io.quarkus.vertx.ConsumeEvent")).isEmpty()
             && FrameworkEntrypointScanning.isArcBeanClassShape(
                 scanner, file, declaringType)) {
@@ -69,7 +73,11 @@ final class AutoAddScopeTypesScanning {
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
         if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
-                file, method.annotationBlock(), "Scheduled",
+                file,
+                SourceMetadataScanner.maskAnnotationArguments(
+                    SourceMetadataScanner.stripComments(
+                        method.annotationBlock())),
+                "Scheduled",
                 Set.copyOf(FrameworkEntrypointScanning.QUARKUS_SCHEDULED_ANNOTATIONS
                     .get("Scheduled").canonicalNames())).isEmpty()
             && !SourceMetadataScanner.hasModifier(

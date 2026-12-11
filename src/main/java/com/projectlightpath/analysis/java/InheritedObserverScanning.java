@@ -110,8 +110,15 @@ final class InheritedObserverScanning {
       String declaringType,
       SourceMetadataScannerState.MethodInfo method,
       Map<String, Set<String>> witnesses) {
-    return witnesses.getOrDefault(declaringType, Set.of())
-        .contains(observerSignatureKey(scanner, file, method));
+    // #242 CodeRabbit round 13, C7vvH: pre-filter — when the
+    // declaring type has NO witness entry (the common case for every
+    // non-base method in the scan), skip the expensive signature-key
+    // computation entirely.
+    Set<String> witnessed = witnesses.get(declaringType);
+    if (witnessed == null || witnessed.isEmpty()) {
+      return false;
+    }
+    return witnessed.contains(observerSignatureKey(scanner, file, method));
   }
 
   /**
