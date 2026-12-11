@@ -952,6 +952,41 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   **K128** (RED: the auto-scope nested bean inside a @Path outer
   — its @Inject members must emit).
 
+- **Round-12 plan review (adversarial, READ-ONLY, Engram-grounded):
+  verdict NEEDS-WORK — 4 MAJOR + 4 MINOR + 2 NIT, all 10 folded:**
+  F1 (MAJOR): K129 + mv21 added for the type-use-annotated anonymous
+  allocation (the fix ships no RED cell and no receipt — AGENTS TDD
+  gate). F2 (MAJOR): the qualifiedIdentifierEnd fix CORRECTED — do
+  NOT blindly accept '@' in the post-dot branch (the returned end
+  would land at the annotation name, not the type name); DELEGATE to
+  the existing skipTypeUseAnnotations (TextLayer11:83-99, which
+  handles @name, qualified names, balanced-paren args) and then read
+  the following identifier. Blast radius: qualifiedIdentifierEnd has
+  exactly two callers (TextLayer13:134 target; TextLayer11:85 — the
+  broadening only affects illegal @A.@B text). F3 (MAJOR): the
+  promotion-set admission is placed BEFORE the top-level/nested
+  split (one arm for both positions — the top-level promoted class's
+  @Inject members are the SAME ArC beans as the nested; partial
+  fix = AGENTS weakness-disposition violation). F4 (MAJOR): K124b
+  left untouched (its trailing comment is order-indifferent); the
+  order-distinguishing shape is K127's (crossing block comment
+  /* @Example( */ @Path("/nested") /* ) */). mv19 amended: red
+  exactly {K127} (not {K124b, K127}). F5 (MINOR): the doc comment
+  at FrameworkInjectionScanning:188-194 (which says the RIGHT order
+  while the code has the WRONG nesting) is fixed alongside the code.
+  F6 (MINOR): memberGatewayAllows grows a QuarkusInjectionPromotions
+  record (two Set<String> fields, the QuarkusGateEvidence precedent),
+  computed ONCE per model build in BoundedFrameworkModel — never per
+  injection point. GREEN message records the cost (two extra
+  full files×methods passes) and the unchanged name-granularity
+  residual. F7 (MINOR): fixture orthogonality recorded (K126 no
+  @Path/no nested bean; K127 parameters comment-free; K128's nested
+  class block comment-free). F8 (confirmed): F-9 is convention-only
+  (the harness never compiles fixtures; giving onKeptByFirst a body
+  does not touch signature-key semantics). F9 (NIT): F-10 saves and
+  restores in BOTH flag-state cells. F10 (NIT): gate receipts written
+  tree-state-relative, not as another absolute number.
+
 ## 7. Confidence
 
 **0.85** overall (pre-review 0.78 → 0.81 R1 → 0.84 R2 → 0.85 R3,
