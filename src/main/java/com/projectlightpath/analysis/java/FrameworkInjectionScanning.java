@@ -185,9 +185,17 @@ final class FrameworkInjectionScanning {
       return FrameworkEntrypointScanning.isArcBeanClassShape(
               scanner, file, owner)
           && scanner.hasAnnotation(
-              SourceMetadataScanner.maskAnnotationArguments(
-                  FrameworkEntrypointScanning.declaringTypeAnnotationBlock(
-                      scanner, file, owner)),
+              // #238 CodeRabbit round 11 (thread C3F8L): strip comments
+              // before masking — matchingDelimiter does not ignore
+              // comment content, so a commented paren (// @Example()
+              // could pair with a later commented close and blank the
+              // real @Path token. stripComments preserves offsets
+              // (the CommentMasker blanks comment interiors), so the
+              // mask operates on the same character positions.
+              SourceMetadataScanner.stripComments(
+                  SourceMetadataScanner.maskAnnotationArguments(
+                      FrameworkEntrypointScanning.declaringTypeAnnotationBlock(
+                          scanner, file, owner))),
               "Path");
     }
 

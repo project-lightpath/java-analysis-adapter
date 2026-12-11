@@ -11055,6 +11055,52 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K124b (#242 CodeRabbit round 11, the comment-shape corner of
+   * thread C3F8L): a nested `@Path` resource whose annotation prefix
+   * contains a COMMENTED parent — `// @Example(` — before the real
+   * `@Path("/nested")`. Pre-fix, the masker paired the commented
+   * opening paren with the commented closing paren (matching
+   *Delimiter does not ignore comment content) and blanked the real
+   * `@Path` token. With `stripComments` applied before the mask, the
+   * real `@Path` survives and the nested resource's `@Inject` members
+   * emit.
+   */
+  @Test
+  void k124bCommentedParenBeforePathStillEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k124b/src/main/java");
+    write(root, "demo/H124b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H124b { }
+        """);
+    write(root, "demo/Rest124b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @ApplicationScoped
+        public class Rest124b {
+          @Path("/nested") // ) Example(
+          public static class Inner {
+            @Inject H124b service;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.size(),
+        "the real @Path('/nested') survives the mask — comments are "
+            + "stripped BEFORE matchingDelimiter runs (CodeRabbit "
+            + "round 11); the nested resource's injection fact "
+            + "emits; facts: " + injections);
+  }
+
+  /**
    * K125 (#242 CodeRabbit round 10, CR-D, RED): the package-name
    * obscuring shape — a scoped abstract base whose override lives in
    * a child with nested `static class java { static class lang {
