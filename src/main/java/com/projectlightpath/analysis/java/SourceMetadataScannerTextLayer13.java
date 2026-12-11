@@ -159,14 +159,21 @@ static boolean hasInjectionAnnotation(String block) {
   /** Recognizes an annotation only when its source spelling resolves canonically. */
 static boolean canonicalAnnotation(
       SourceFile file, String block, String simpleName, String... canonicalNames) {
-    return !canonicalAnnotationOccurrences(file, block, simpleName, Set.of(canonicalNames)).isEmpty();
+    // #242 round 18: null owner — this wrapper's call sites have no
+    // owner in hand; the member-namesake guard is SKIPPED here (the
+    // recorded residual: the Spring stereotype/evidence wrappers
+    // keep their pre-#242 behavior; see PLAN-238 round 18).
+    return !canonicalAnnotationOccurrences(
+        file, null, block, simpleName, Set.of(canonicalNames)).isEmpty();
   }
 
   /** Returns only annotation occurrences whose source spelling resolves canonically. */
 static List<AnnotationOccurrence> canonicalSpringAnnotationOccurrences(
       SourceFile file, String block, String simpleName) {
+    // #242 round 18: null owner (the same residual as canonicalAnnotation).
     return canonicalAnnotationOccurrences(
         file,
+        null,
         block,
         simpleName,
         canonicalSpringAnnotationTypes(simpleName));

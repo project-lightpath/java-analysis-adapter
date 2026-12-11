@@ -64,10 +64,15 @@ final class JavacFrameworkQualifierTable {
   }
 
   /**
-   * Resolves the canonical Spring FQN one occurrence denotes, mirroring
-   * {@code canonicalAnnotationOccurrences}: the qualified spelling when it
-   * is itself canonical, else the canonical import matched through
-   * {@code importedTypes}; null when the occurrence is a lookalike.
+   * Resolves the canonical Spring FQN one occurrence denotes — the
+   * qualified spelling when it is itself canonical, else the canonical
+   * import matched through {@code importedTypes}; null when the
+   * occurrence is a lookalike. The member-namesake case (a same-CU
+   * member type shadowing the import, JLS 6.4.1) needs NO explicit
+   * guard here: the caller cross-checks the resolution against the
+   * JAVAC MIRROR's canonicalName (a misresolved import mismatches
+   * the mirror and declines), which is stronger than any textual
+   * scope check (#242 round 18 design note).
    */
   private static String occurrenceCanonicalFqn(
       SourceMetadataScannerState.SourceFile file,

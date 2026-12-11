@@ -492,7 +492,16 @@ final class FrameworkMainMethodScanning {
     if (QUARKUS_RUN_QUALIFIED.matcher(body).find()) {
       return true;
     }
-    if (!scanner.importedTypes("Quarkus", file).contains("io.quarkus.runtime.Quarkus")) {
+    // #242 round 18 (the namesake-class completion), ENCLOSING-SCOPED:
+    // a MEMBER type named Quarkus shadows the single-type import only
+    // inside its enclosing type's body (JLS 6.4.1/6.3, the
+    // memberTypeShadowsImport pattern; a namesake in a SIBLING type
+    // is out of scope at the usage, z23c10's rule).
+    String runnerOwner = scanner.typeContaining(
+        file, scanner.declarationStart(file, method.start()));
+    if (!scanner.importedTypes("Quarkus", file).contains("io.quarkus.runtime.Quarkus")
+        || SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+            file, "Quarkus", runnerOwner)) {
       return false;
     }
     return QUARKUS_RUN_SIMPLE.matcher(body).find();

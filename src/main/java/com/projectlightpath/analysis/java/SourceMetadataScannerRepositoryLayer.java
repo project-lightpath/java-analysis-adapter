@@ -128,8 +128,11 @@ abstract class SourceMetadataScannerRepositoryLayer
 
   /** Matches only the canonical Spring Data query annotation, not lookalikes. */
   boolean queryAnnotated(SourceFile file, MethodInfo method) {
+    // #242 round 18: the canonical Query occurrence is scoped to the
+    // method's declaring type for the member-namesake guard.
+    String queryOwner = typeContaining(file, declarationStart(file, method.start()));
     if (!canonicalAnnotationOccurrences(
-        file, method.annotationBlock(), "Query",
+        file, queryOwner, method.annotationBlock(), "Query",
         SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS).isEmpty()) {
       return true;
     }

@@ -36,20 +36,8 @@ final class AutoAddScopeTypesScanning {
           : SourceMetadataScanner.methods(file)) {
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
-        if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
-                file,
-                // #242 round 14 (C-p1C/p1E): the full F1 discipline is
-                // maskAnnotationArguments(maskStringLiterals(
-                // stripComments(...))) — a literal containing "@c(" before
-                // a real direct annotation would otherwise desync the
-                // masker's quote-state (with a closing ")" literal after
-                // it) and blank the direct token, losing the promotion.
-                SourceMetadataScanner.maskAnnotationArguments(
-                    SourceMetadataScanner.maskStringLiterals(
-                        SourceMetadataScanner.stripComments(
-                            method.annotationBlock()))),
-                "ConsumeEvent",
-                Set.of("io.quarkus.vertx.ConsumeEvent")).isEmpty()
+        if (canonicalMethodAnnotation(file, declaringType, method,
+                "ConsumeEvent", Set.of("io.quarkus.vertx.ConsumeEvent"))
             && FrameworkEntrypointScanning.isArcBeanClassShape(
                 scanner, file, declaringType)) {
           result.add(declaringType);
@@ -79,21 +67,10 @@ final class AutoAddScopeTypesScanning {
           : SourceMetadataScanner.methods(file)) {
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
-        if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
-                file,
-                // #242 round 14 (C-p1C/p1E): the full F1 discipline is
-                // maskAnnotationArguments(maskStringLiterals(
-                // stripComments(...))) — a literal containing "@c(" before
-                // a real direct annotation would otherwise desync the
-                // masker's quote-state (with a closing ")" literal after
-                // it) and blank the direct token, losing the promotion.
-                SourceMetadataScanner.maskAnnotationArguments(
-                    SourceMetadataScanner.maskStringLiterals(
-                        SourceMetadataScanner.stripComments(
-                            method.annotationBlock()))),
+        if (canonicalMethodAnnotation(file, declaringType, method,
                 "Scheduled",
                 Set.copyOf(FrameworkEntrypointScanning.QUARKUS_SCHEDULED_ANNOTATIONS
-                    .get("Scheduled").canonicalNames())).isEmpty()
+                    .get("Scheduled").canonicalNames()))
             && !SourceMetadataScanner.hasModifier(
                 method.annotationBlock(), "static")
             && FrameworkEntrypointScanning.isArcBeanClassShape(
@@ -103,6 +80,35 @@ final class AutoAddScopeTypesScanning {
       }
     }
     return Set.copyOf(result);
+  }
+
+  /**
+   * True when the method's annotation block carries a canonical
+   * occurrence of the given simple name, through the full C7vu5
+   * mask discipline and the ENCLOSING-SCOPED member-namesake guard
+   * (#242 rounds 14-18: a literal containing {@code "@c(} before a
+   * real direct annotation desyncs a masker that has not seen
+   * masked literals, and a member type with the annotation's name
+   * shadows the import at the declaring scope — the shared
+   * canonicalAnnotationOccurrences seam carries both guards). PMD
+   * CPD placement note: extracted from the two promotion builders
+   * in round 18 — behavior identical, the duplication the round-14
+   * edits introduced tripped the CPD gate.
+   */
+  private static boolean canonicalMethodAnnotation(
+      SourceMetadataScannerState.SourceFile file,
+      String declaringType,
+      SourceMetadataScannerState.MethodInfo method,
+      String simpleName,
+      java.util.Set<String> canonicalNames) {
+    return !SourceMetadataScanner.canonicalAnnotationOccurrences(
+            file, declaringType,
+            SourceMetadataScanner.maskAnnotationArguments(
+                SourceMetadataScanner.maskStringLiterals(
+                    SourceMetadataScanner.stripComments(
+                        method.annotationBlock()))),
+            simpleName, canonicalNames)
+        .isEmpty();
   }
 
   private AutoAddScopeTypesScanning() {}

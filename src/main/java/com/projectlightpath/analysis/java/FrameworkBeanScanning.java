@@ -221,7 +221,10 @@ final class FrameworkBeanScanning {
         SourceMetadataScanner scanner, AnalysisContext.Framework framework,
         SourceFile file, MethodInfo method) {
       return framework == AnalysisContext.Framework.QUARKUS
-          ? scanner.cdiProducerAnnotation(file, method.annotationBlock())
+          // #242 round 18: the producer gate is scoped to the method's
+          // declaring type for the member-namesake guard.
+          ? scanner.cdiProducerAnnotation(file,
+              scanner.ownerTypeFor(file, method), method.annotationBlock())
           : scanner.springBeanAnnotation(file, method.annotationBlock());
     }
 

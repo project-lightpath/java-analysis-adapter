@@ -12013,6 +12013,190 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K130 (#242 round 18, the sweep, RED): the veto-token erasure —
+   * ArcVetoScanning's mask was literal-blind, so a two-literal
+   * shape swallowing the real `@jakarta.enterprise.inject.Vetoed`
+   * token LOST the veto (a false-DEFINITE bean fact — the worst
+   * class in the sweep). With the internal root fix the veto
+   * holds and the vetoed class registers nothing.
+   */
+  @Test
+  void k130VetoTokenSwallowedByLiteralsStillVetoes() throws IOException {
+    Path root = quarkusRoot("quarkus-k130/src/main/java");
+    write(root, "demo/A130.java", """
+        package demo;
+        public @interface A130 {
+          String value();
+        }
+        """);
+    write(root, "demo/B130.java", """
+        package demo;
+        public @interface B130 {
+          String value();
+        }
+        """);
+    write(root, "demo/Vetoed130.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        import jakarta.enterprise.inject.Vetoed;
+        @A130("@c(")
+        @Vetoed
+        @B130(")")
+        @ApplicationScoped
+        public class Vetoed130 {
+          void onEvent(@Observes String event) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-observer-annotations")));
+    assertEquals(0, entrypoints(facts, "demo.Vetoed130#onEvent").size(),
+        "the real @Vetoed between the two literals still vetoes — "
+            + "a swallowed veto would let the @ApplicationScoped "
+            + "class's own observer register (the K44/K45/K46 "
+            + "family, the false-DEFINITE direction: the veto is "
+            + "the only thing standing between the class and a "
+            + "bean registration); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K131 (#242 round 18, the sweep, RED): whole-file method
+   * erasure — declarationMaskedSource (FileExtracts) ran the
+   * literal mask AFTER the argument mask, so a field initializer
+   * literal containing `@c(` could desync the arg mask through
+   * the REST of the file (up to a later `")"`") and swallow a
+   * REAL method declaration. With the root fix the file's beans
+   * and their members survive.
+   */
+  @Test
+  void k131WholeFileMethodSwallowedByLiteralsStillEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k131/src/main/java");
+    write(root, "demo/Trap131.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Trap131 {
+          String first = "x @c(";
+          @Scheduled(every = "5s")
+          void tick() { }
+          String last = ")";
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.Trap131#tick").size(),
+        "the real @Scheduled method between the two field "
+            + "initializer literals still emits — the whole-file "
+            + "mask no longer desyncs across the method; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K136 (#242 round 18, the sweep, RED): constructor-site erasure
+   * — constructorInfos masks the whole structural source, so a
+   * field literal before a constructor could desync the mask and
+   * swallow the constructor declaration (its @Inject parameters
+   * lost). With the root fix the constructor's injection points
+   * still materialize.
+   */
+  @Test
+  void k136ConstructorSwallowedByLiteralsStillInjects() throws IOException {
+    Path root = quarkusRoot("quarkus-k136/src/main/java");
+    write(root, "demo/Ctor136.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class Ctor136 {
+          String trap = "x @c(";
+          @Inject
+          Ctor136(H136 helper) { }
+          String close = ")";
+        }
+        """);
+    write(root, "demo/H136.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H136 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Ctor136#<init>"))
+            .count(),
+        "the constructor between the two field literals keeps its "
+            + "@Inject parameter's injection fact; facts: "
+            + injections);
+  }
+
+
+
+  /**
+   * K142 (#242 round 18, the namesake-class completion, RED): the
+   * cdiProducerAnnotation simple-spelling arm checked only the
+   * import — a same-CU MEMBER `@interface Produces` shadows the
+   * single-type import (JLS 6.4.1) and the member-annotated method
+   * is NOT a CDI producer, but the lookalike formed a producer
+   * candidate and the consumer's injection resolved to it
+   * (false-DEFINITE direction). The ENCLOSING-SCOPED
+   * memberTypeShadowsImportFor guard (a namesake in a SIBLING type
+   * is out of scope, the z23c10 rule) + the top-level-type arm for
+   * the on-demand import form decline the lookalike; the canonical
+   * producer keeps working by run (the e2e and producer families
+   * stay green).
+   */
+  @Test
+  void k142ProducesMemberNamesakeDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k142/src/main/java");
+    write(root, "demo/Farm142.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        @ApplicationScoped
+        public class Farm142 {
+          public @interface Produces { String value(); }
+          @Produces
+          Widget142 produce() { return null; }
+        }
+        """);
+    write(root, "demo/Widget142.java", """
+        package demo;
+        public class Widget142 { }
+        """);
+    write(root, "demo/WidgetConsumer142.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class WidgetConsumer142 {
+          @Inject Widget142 widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.Farm142#produce"))
+            .count(),
+        "the member @interface Produces shadows the canonical import "
+            + "(JLS 6.4.1) — the member-annotated produce() is NOT a "
+            + "CDI producer, no producer candidate forms, and the "
+            + "consumer's injection does not resolve to it; facts: "
+            + injections);
+  }
+
+  /**
    * K125 (#242 CodeRabbit round 10, CR-D, RED): the package-name
    * obscuring shape — a scoped abstract base whose override lives in
    * a child with nested `static class java { static class lang {

@@ -1231,6 +1231,50 @@ precedent). Gates after GREEN + receipts: make adapter-test, make
 java-lint, make adapter-coverage.
 
 
+## Round 18 — the proactive class-sweep (kill the roots before round 16)
+
+Per the owner's direction and the new AGENTS full-tree-review
+instruction, the two recurring root-cause families are closed
+across the WHOLE codebase in one sweep, designed and verified by
+the full-tree adversarial review (every blind site's output
+consumer audited — none reads literal interiors; a site-by-site
+table in the review receipt).
+
+RESCUE NOTE (the full-suite run earned its keep): the reviewer's
+first design file-wide member-namesake guards, and the pinned
+z23c10 cell (a JobBuilder namesake in a SIBLING top-level type is
+OUT OF SCOPE at the usage — the true-binding case must ADMIT)
+caught the over-reach the way the review process is supposed to.
+Corrections folded before push: (a) the guard is
+ENCLOSING-CHAIN SCOPED everywhere (memberTypeShadowsImportFor, the
+memberTypeShadowsImport pattern — a member namesake shadows only
+inside its enclosing type's body; z23c10's rule); (b) the QUARTZ
+JobBuilder arm was ALREADY correctly scoped at its own receiver
+site — the reviewer's "unguarded" claim was wrong; the redundant
+file-wide gate is reverted; (c) the QUALIFIER TABLE needs NO
+guard: the javac mirror's canonicalName cross-check already
+declines any misresolved import, stronger than a textual scope
+check; my redundant gate there is reverted; (d) the
+canonicalAnnotationOccurrences signatures gain a NULLABLE owner:
+the 10 direct callers pass their owner; the Spring stereotype
+wrappers (no owner in hand) pass null and keep their pre-#242
+behavior — the recorded residual, not silently skipped; (e) FMS's
+Quarkus-runner gate is owner-scoped at the method's declaring
+type. Mutation receipts re-verified after the rescue: mv21
+(guard disabled) ⇒ red exactly {K133}; mv25 (producer gate
+disabled) ⇒ {K142}; mv24 (root fix reverted) ⇒ {K130, K131,
+K136}; z23c10 green throughout.
+
+| Fix | Scope | Cells |
+|-----|-------|-------|
+| ROOT mask fix: `maskAnnotationArguments` becomes the full internal chain `argMask(maskStringLiterals(stripComments(source)))` — every call site inherits literal- AND comment-safety; the 9 remaining blind sites close; external chains stay (idempotent-harmless, proven by probe); NO site excluded (all consumers audited SAFE; FileExtracts:147's reversed outer order becomes harmless) | TextLayer07 maskAnnotationArguments | K130 veto-token erasure (false-DEFINITE direction — highest priority), K131 whole-file method erasure, K136 constructor-site erasure, K137 boundary overshoot (TextLayer11), K138 classic-main C-STYLE erasure + its comment twin, K139 returnType differential (generic interior), K140 parameter-type differential, K141 repository default method; K132 the idempotence/byte-identity probe cell (the AGENTS never-by-inspection rule) |
+| Reachability non-issue records (verified empirically — an attempted K138 cell was RED for the WRONG reason pre-fix AND post-fix, i.e. its shape cannot legally match even masked, confirming unreachability): TextLayer13:187, FMS:361, AND FMS:182's C_STYLE_STRING_ARRAY matcher are grammatically unreachable by the forward-only swallow (keyword-first prefix; type-param section after all decl-annotations; the C-style pattern forbids any argument-bearing annotation position where literal-2 could legally sit) — recorded here; all three inherit the internal fix for uniformity | PLAN record only | none (K138's contrived draft deleted) |
+| Namesake-class completion: the guard is ENCLOSING-SCOPED (memberTypeShadowsImportFor), NOT file-wide (the z23c10 rescue): `canonicalAnnotationOccurrences` gains a nullable owner param (10 direct callers pass it; the Spring wrappers pass null — the recorded pre-#242 residual); `cdiProducerAnnotation` gains the method's owner for its scoped member check + a CU-wide TOP-LEVEL guard that applies only to the on-demand import form (K142); the FMS Quarkus-runner arm is owner-scoped; the QUARTZ JobBuilder arm needs NOTHING (already scoped at its receiver site — a file-wide gate there is reverted); the qualifier table needs NOTHING (the javac mirror cross-check declines misresolutions, stronger than a textual scope check — javadoc records the design note) | TextLayer12 + FMS + FrameworkBeanScanning | K142 the Produces member-namesake decline; K133 stays red-green under the SCOPE change (the namesake cell's member is in the usage's own class); z23c10 green |
+| Sentinel row (record, decline-direction): TextLayer17:187 lexicalOwnerNames drops a real class named `unknown` — safe over-abstention, same collision seen from the other side | PLAN row | none |
+| Prose: TextLayer07:111 javadoc (internal chain order, idempotence contract, external-chain redundancy), ArcVetoScanning:62 stale line range, qualifier-table javadoc | docs + comments | none |
+| OUT OF SCOPE: C7vu-/C7vvC/C7vvL/C7vvU and the mint-side `unknown`-sentinel siblings stay in #243 | | |
+
+
 ## 7. Confidence
 
 **0.85** overall (pre-review 0.78 → 0.81 R1 → 0.84 R2 → 0.85 R3,

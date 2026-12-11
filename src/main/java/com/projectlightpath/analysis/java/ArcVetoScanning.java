@@ -58,9 +58,11 @@ final class ArcVetoScanning {
     // sees only DIRECT annotations — a nested annotation value
     // (@Marker(@jakarta.enterprise.inject.Vetoed)) is a value INSIDE
     // Marker's arguments and javac puts no veto on the class, so it
-    // must not match. The mask preserves annotation name tokens
-    // (paren interiors only, TextLayer07:110–135), so a direct
-    // @jakarta.enterprise.inject.Vetoed survives.
+    // must not match. Since #242 round 18 the mask runs the full
+    // internal C7vu5 chain (comments + literals + argument
+    // interiors, TextLayer07), so a direct
+    // @jakarta.enterprise.inject.Vetoed survives literals too
+    // (K130).
     String block = SourceMetadataScanner.maskAnnotationArguments(
         FrameworkEntrypointScanning.declaringTypeAnnotationBlock(
             scanner, file, declaringType));
@@ -68,7 +70,7 @@ final class ArcVetoScanning {
     boolean simple = false;
     for (SourceMetadataScannerState.AnnotationOccurrence occurrence
         : SourceMetadataScanner.canonicalAnnotationOccurrences(
-            file, block, "Vetoed", VETOED_CANONICAL_NAMES)) {
+            file, declaringType, block, "Vetoed", VETOED_CANONICAL_NAMES)) {
       if (VETOED_CANONICAL_NAMES.contains(
           SourceMetadataScanner.annotationType(occurrence.source()))) {
         qualified = true;

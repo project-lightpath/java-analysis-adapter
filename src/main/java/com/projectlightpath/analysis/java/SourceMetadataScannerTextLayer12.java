@@ -47,38 +47,68 @@ static boolean hasAnnotation(String block, String name) {
   }
 
 static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
-      SourceFile file, String block, String simpleName, Set<String> canonical) {
+      SourceFile file, String ownerTypeName, String block,
+      String simpleName, Set<String> canonical) {
     List<AnnotationOccurrence> occurrences = annotationOccurrences(block, simpleName);
     if (occurrences.isEmpty()) {
       return List.of();
     }
     boolean canonicalImport = importedTypes(simpleName, file).stream().anyMatch(canonical::contains);
-    // #242 round 15 (DAgUv): JLS 6.4.1 — a MEMBER type with the
-    // annotation's simple name declares itself above the
-    // single-type import inside its enclosing class body, so the
-    // simple spelling can no longer mean the imported canonical
-    // annotation in this file. MEMBER-only and LOCAL-EXCLUDED: a
-    // method-local namesake is in scope only inside its method,
-    // and every position this seam reads (class headers, method
-    // annotation blocks, parameter lists) lies outside any
-    // body-local scope (JLS 6.3; the K90 discipline, mirroring
-    // memberTypeShadowsImport's shape). Fail-closed: qualified
-    // spellings still match through the first arm, and the
-    // file-wide over-reach (a member namesake in a SIBLING
-    // unrelated type of the file) declines a real promotion —
-    // the safe direction, recorded with the residuals in
-    // PLAN-238's round-15 table.
-    boolean memberNamesake = SourceMetadataScanner.typeDeclarations(file).stream()
-        .filter(type -> type.name().equals(simpleName))
-        .filter(type -> !SourceMetadataScanner.isLocalType(file, type))
-        .anyMatch(type -> SourceMetadataScanner.typeDeclarations(file).stream()
-            .anyMatch(outer -> outer != type
-                && outer.start() <= type.start() && type.start() <= outer.end()));
+    // #242 rounds 15-18 (DAgUv, ENCLOSING-SCOPED after the z23c10
+    // regression): a simple spelling admits only when the name
+    // BINDS to the import at the occurrence's scope. JLS
+    // 6.4.1/6.3: a MEMBER type with the annotation's simple name
+    // shadows the single-type import inside its ENCLOSING TYPE'S
+    // BODY — not file-wide (a namesake in a SIBLING top-level type
+    // is out of scope at the occurrence, z23c10 pins the
+    // true-binding case) and not a method-local namesake (in scope
+    // only inside its method; the positions this seam reads are
+    // headers/annotation blocks/parameter lists, outside any
+    // body-local scope, K90). ownerTypeName == null means the
+    // caller's wrapper has no owner in hand: the guard is SKIPPED
+    // and the path keeps its pre-#242 behavior (the recorded
+    // residual, PLAN-238 round 18).
     return occurrences.stream()
         .filter(occurrence -> canonical.contains(annotationType(occurrence.source()))
             || annotationType(occurrence.source()).equals(simpleName) && canonicalImport
-                && !memberNamesake)
+                && (ownerTypeName == null
+                    || !memberTypeShadowsImportFor(
+                        file, simpleName, ownerTypeName)))
         .toList();
+  }
+
+  /**
+   * #242 rounds 15-18: the member-type-shadows-import guard,
+   * ENCLOSING-CHAIN SCOPED (the memberTypeShadowsImport pattern):
+   * a member type named {@code simpleName} shadows the single-type
+   * import at the occurrence only when its ENCLOSING type is the
+   * occurrence's owner or an ancestor of it (ownerTypeName equals
+   * the enclosing type, or startsWith enclosing + "$"). MEMBER-only
+   * and LOCAL-EXCLUDED (the K90 discipline).
+   */
+  static boolean memberTypeShadowsImportFor(
+      SourceFile file, String simpleName, String ownerTypeName) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (!simpleName.equals(type.name())
+          || SourceMetadataScanner.isLocalType(file, type)) {
+        continue;
+      }
+      String enclosing = SourceMetadataScanner.typeDeclarations(file).stream()
+          .filter(outer -> outer.start() < type.start() && type.start() < outer.end())
+          .max(java.util.Comparator.comparingInt(
+              SourceMetadataScannerState.TypeInfo::start))
+          .map(outer -> SourceMetadataScanner.typeContaining(file, outer.start()))
+          .orElse(null);
+      if (enclosing == null) {
+        continue;
+      }
+      if (ownerTypeName.equals(enclosing)
+          || ownerTypeName.startsWith(enclosing + "$")) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Checks a method declaration modifier without reading annotation arguments as modifiers. */
@@ -98,12 +128,36 @@ static boolean hasModifier(String block, String modifier) {
   }
 
   /** Recognizes only the CDI producer annotation, not JAX-RS response producers. */
-static boolean cdiProducerAnnotation(SourceFile file, String block) {
+static boolean cdiProducerAnnotation(SourceFile file, String ownerTypeName, String block) {
+    // #242 round 18 (the namesake-class completion), ENCLOSING-SCOPED:
+    // the simple @Produces spelling admits only when the name BINDS
+    // to the imported canonical annotation at the method's scope.
+    // A MEMBER type named Produces shadows a SINGLE-TYPE import inside
+    // its enclosing type's body (memberTypeShadowsImportFor, JLS
+    // 6.4.1; a namesake in a SIBLING type is out of scope, z23c10's
+    // rule). The ON-DEMAND import form is shadowed CU-WIDE by any
+    // same-CU TOP-LEVEL type named Produces (JLS 6.4.1 — the weakest
+    // declaration form; file-level scope is CORRECT for top-level).
+    // Pre-fix a same-CU member namesake made a lookalike a CDI
+    // producer — the false-DEFINITE direction (K142). Residual: the
+    // same-PACKAGE arm (cross-file sight) stays with #243's class.
+    boolean wildcardCdiImporter = file.structuralSource().contains(
+            "import jakarta.enterprise.inject.*;")
+        || file.structuralSource().contains("import javax.enterprise.inject.*;");
+    boolean topLevelProduces = SourceMetadataScanner.typeDeclarations(file).stream()
+        .filter(type -> type.name().equals("Produces"))
+        .filter(type -> !SourceMetadataScanner.isLocalType(file, type))
+        .noneMatch(type -> SourceMetadataScanner.typeDeclarations(file).stream()
+            .anyMatch(outer -> outer.start() < type.start()
+                && type.start() < outer.end()));
+    boolean shadowed = memberTypeShadowsImportFor(file, "Produces", ownerTypeName)
+        || (wildcardCdiImporter && topLevelProduces);
     return annotationOccurrences(block, "Produces").stream()
         .map(AnnotationOccurrence::source)
         .map(SourceMetadataScanner::annotationType)
         .anyMatch(annotation -> CDI_PRODUCER_ANNOTATIONS.contains(annotation)
-            || annotation.equals("Produces") && importsCdiProducer(file));
+            || annotation.equals("Produces") && importsCdiProducer(file)
+                && !shadowed);
   }
 
 static String selectedValue(String args, String attribute) {

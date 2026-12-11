@@ -186,7 +186,7 @@ final class InheritedObserverScanning {
         continue;
       }
       if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
-              file,
+              file, typeName,
               // #242 CodeRabbit round 12 (thread C6BFi, the witness-side
               // follow-up): strip comments BEFORE masking — the same
               // order as the mint-side fix (the mask must never see
