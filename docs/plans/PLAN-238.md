@@ -780,16 +780,21 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
     `@AfterEach` property-clear restoration at class level), named
     `ObserverSignatureKeyFlagStateTest`. K116 itself stays in
     FactsTest asserting the flag-on partition (no toggle: the
-    default run IS flag-on).
+    default run IS flag-on). The class carries
+    `@TestMethodOrder(MethodOrderer.MethodName.class)` —
+    `@Execution(SAME_THREAD)` alone does NOT fix method order
+    (plan-review round 9b F1); the orderer plus the
+    `k122OptOut…`/`k122bFlagOn…` prefix naming makes
+    K122-before-K122b hold by construction ('O' sorts before 'b').
   - **K117 unchanged under both arms**: a genuine overload stays a
     genuine overload canonically; asserted green by run under both.
   - The PLAN-172 record's residual scope NARROWS from "the under-match
     residual is generic specialization (different text, same erasure
     keeps the witness)" to the opt-out/un-correlated set; RESOLUTION-
     238's CR-1 disposition reworded accordingly; the ROUND-6 CR-1
-    disposition sentence carries a supersession marker
-    ("superseded by round 9 for the flag-on arm; the K116 flip is
-    owner-sanctioned" — plan-review round 9 finding 3, the round-4
+    disposition sentence carries a supersession marker superseding
+    the flag-on arm of that CR-1 disposition (the K116 flip is
+    owner-sanctioned; plan-review round 9 finding 3, the round-4
     F2 precedent).
   Mutation receipts (run-observed-matched): mv14 (the canonicalization
   arm dropped — the helper reverted to text-only) ⇒ predicted red
@@ -798,8 +803,9 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   round 9 finding 2 — the original cross-class pollution design was
   suite-order-nondeterministic. The deterministic receipt: drop ONLY
   K122's try/finally property-restore and run the isolated
-  `ObserverSignatureKeyFlagStateTest` class (SAME_THREAD:
-  intra-class order is fixed, K122 before K122b) ⇒ the leaked
+  `ObserverSignatureKeyFlagStateTest` class (SAME_THREAD plus the
+  MethodName orderer and the prefix naming, above: K122 before
+  K122b holds by CONSTRUCTION) ⇒ the leaked
   opt-out reddens exactly {K122b}.** Regression guards by run: the
   entire #172 family (single-collision cells use identical
   spellings, so canonical/text parity holds — K82/K87/K92-K95/
