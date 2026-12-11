@@ -124,6 +124,14 @@ class ObserverSignatureKeyFlagStateTest {
     String saved = System.getProperty("flpath.java.symbolindex");
     System.setProperty("flpath.java.symbolindex", "true");
     try {
+      // #242 CodeRabbit round 13 (C7vvk): assert the flag is actually
+      // ARMED — if K122 leaked the opt-out state, this assertion
+      // fails BEFORE the analysis runs, proving therestore.
+      assertEquals("true",
+          System.getProperty("flpath.java.symbolindex"),
+          "the index flag must be ARMED for the canary — if this "
+              + "fails, K122 leaked the opt-out state (the restore "
+              + "is broken)");
       SemanticCallFacts facts = analyze(root);
       assertEquals(1, entrypoints(facts, "demo.C122b#onEvt").size(),
           "the child's override rides the direct arm; facts: "

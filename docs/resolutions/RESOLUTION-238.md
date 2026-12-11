@@ -151,7 +151,7 @@ FactsTest runs, exact partitions by run)
    K125 pins the obscuring-child domain-split (the \u0001 tag makes
    canonical-to-text never equal).
 2. **CR-2, member-level injection gate (FrameworkInjectionScanning):
-   FIXED.** `memberDeclaringTypeAllowed` gates each field/method
+   FIXED.** `memberGatewayAllows` gates each field/method
    injection member's DECLARING type (named nested owners must be
    Arc bean candidates; "unknown" abstains; top-level members keep
    the file-level decision; Spring unchanged). Cell K115 (RED→

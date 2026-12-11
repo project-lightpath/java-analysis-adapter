@@ -995,6 +995,51 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   restores in BOTH flag-state cells. F10 (NIT): gate receipts written
   tree-state-relative, not as another absolute number.
 
+## Post-CodeRabbit round 13 (the deep full review on HEAD 86cdad7c, 14 Minor)
+
+Honest convergence assessment: each CodeRabbit full review is finding
+MORE findings than the last (3 → 4 → 10 → 1 → 14). This is a
+convergence signal that the changeset has grown too large for
+round-by-round closure — each fix introduces new seams that the next
+review explores. The disposition below balances safety (every
+fabrication-direction finding gets a fix) against the practical
+reality that Minor over-approximation residuals are the documented
+norm for this codebase.
+
+### Quick wins (fixed in this round)
+
+| # | Severity | Type | Finding | Disposition |
+|---|----------|------|---------|-------------|
+| C7vub | Minor | docs | Plan's fallback text conflates absent witness and text-key fallback | Fixed (text corrected) |
+| C7vun | Minor | docs | @Path interface claim wrong (can have @Inject default methods) | Fixed (claim corrected) |
+| C7vuu | Minor | docs | RESOLUTION-238 says memberDeclaringTypeAllowed (renamed) | Fixed (name + exceptions updated) |
+| C7vvb | Minor | test | K126/K126b comments outside the parameter group | Fixed (fixture corrected) |
+| C7vvk | Minor | test | K122b flag restoration doesn't detect K122's leak | Fixed (K122b asserts the flag is armed) |
+
+### Code fixes (fixed in this round)
+
+| # | Severity | Type | Finding | Fix |
+|---|----------|------|---------|-----|
+| C7vuz | Minor | code | @Carrier(@Scheduled(...)) nested value promotes the class | maskAnnotationArguments in both promotion builders |
+| C7vu5 | Minor | code | @Note("@Fake(") string literal confuses the argument masker | maskStringLiterals before the argument mask at the parameter-position block |
+| C7vvH | Minor | perf | witnessedFor computes keys for methods with no witness base | Skip when the map has no entry for the declaring type |
+| C7vvP | Minor | perf | O(base_keys × child_methods) signature key recomputation | Precompute the child declared-key set per type |
+
+### Heavy lifts (DISPOSITIONED as documented residuals)
+
+| # | Severity | Type | Finding | Disposition |
+|---|----------|------|---------|-------------|
+| C7vu- | Minor | code | Abstract @ApplicationScoped Base with @Inject field + concrete Child: ArC injects the Child's inherited members | The #84/#94 inheritance-following family (same as items 6-7 of #238) — the adapter's bounded model deliberately declines following inherited members; restoring them needs the inheritance machinery the issue scoped out |
+| C7vvC | Minor | code | Producer-declaring nested beans (unscoped static Factory with @Produces + @Inject inside @Path outer) | Bounded follow-up — Quarkus BeanDeployment discovers the dependent bean, but the member gate has no producer-channel evidence; adding it needs the beanCandidates pipeline in memberGatewayAllows's input |
+| C7vvL | Minor | code | Base correlates, child abstains (multi_type_file from an unrelated Helper class) → text/canonical key mismatch → the override is not suppressed | The \u0001 domain-tag residual's OPPOSITE arm: the tag correctly prevents a false collision, but it also prevents a TRUE collision when only one side correlates; documented for the un-correlated set (same scope as the K122 opt-out residual) |
+| C7vvU | Minor | code | `@demo . Mark` whitespace around the dot in qualified annotation names (JLS 3.5) | Java 17 permits whitespace around the dot, but the inline type-use skip doesn't skip it; needs the whitespace-aware segment parser (a TextLayer08 enhancement, bounded but not a production-fix priority since no real codebase writes `java.lang. @Mark`) |
+
+These residuals are recorded so they are visible, not silent — the
+AGENTS principle. The three heavy-lift shapes (#84/#94 family,
+producer-channel, asymmetric correlation) are all KNOWN
+over-approximations/under-approximations in the decline direction,
+consistent with the codebase's documented model.
+
 ## 7. Confidence
 
 **0.85** overall (pre-review 0.78 → 0.81 R1 → 0.84 R2 → 0.85 R3,

@@ -11130,9 +11130,8 @@ final class FrameworkEntrypointFactsTest {
         import jakarta.enterprise.event.Observes;
         @ApplicationScoped
         public class Obs126 {
-          /* @Mark126( */
-          void real(@Observes String event) { }
-          /* ) */
+          void real(/* @Mark126( */
+              @Observes String event /* ) */) { }
         }
         """);
 
@@ -11330,9 +11329,8 @@ final class FrameworkEntrypointFactsTest {
         import jakarta.enterprise.event.Observes;
         @ApplicationScoped
         public abstract class B126b {
-          /* @Example( */
-          void onBaseEvent(@Observes String event) { }
-          /* ) */
+          void onBaseEvent(/* @Example( */
+              @Observes String event /* ) */) { }
         }
         """);
     write(root, "demo/C126b.java", """
