@@ -554,7 +554,10 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   real); dropping the witness for one would lose the other's REAL
   root, so the recorded resolution keeps the ArC-overload-faithful
   direction and K116 pins the over-approximated half visible (the
-  base fact stays POSSIBLE, never a fabricated DEFINITE). CR-2
+  base fact stays POSSIBLE, never a fabricated DEFINITE). [SUPERSEDED BY ROUND 9 for the
+   flag-on arm: the owner-sanctioned index-canonical key flips K116
+   to the ArC-true partition; the residual narrows to the
+   opt-out/un-correlated set, still visible via K122.] CR-2
   (FrameworkInjectionScanning: the bean gate must apply to each
   injection member's DECLARING type, not the file) ⇒ REPRODUCED
   first-hand (K115 RED: a bean file's nested abstract member class
@@ -727,7 +730,8 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
 - **Round 9 (owner direction on the CR-1 thread, 2026-12-11): the
   under-match residual closed for FLAG-ON runs via index-canonical
   signature keys.** The javac index has been default-armed since #66
-  (`flpath.java.symbolindex=false` is the opt-out); the residual
+  (`flpath.java.symbolindex=false` is the opt-out; no lane sets it —
+  every lane sees the flag-on partition); the residual
   survived only because `observerSignatureKey` compares parameter/
   return TYPE TEXT and never consults the index. Design:
   `InheritedObserverScanning.observerSignatureKey` becomes
@@ -737,41 +741,74 @@ any e2e fixture: `rm -rf target/test-classes/e2e` first (none planned).
   ownerTypeFor(file, method), method)`, the #77/#90 owner
   normalization the producer/member seams use), the key renders the
   correlated member's CANONICAL parameter types and return type;
-  un-correlated members keep the text key (fail-safe: a mixed domain
-  yields FEWER collisions, the safe direction — the residual returns
-  for exactly the un-correlated set). Single source: every key site
-  (the witness map builder, `declaresSignature`, the gate-side
+  un-correlated members keep the text key. Single source: every key
+  site (the witness map builder, `declaresSignature`, the gate-side
   `witnessedFor`) flows through the one helper, so all three stay in
-  the same key domain per arm. Consequences:
+  the same key domain per arm.
+  Cross-domain false-collision AUDIT (plan-review round 9 finding 5):
+  a text key can equal a canonical key only when the raw spelling
+  already IS the erased qualified name
+  (`shapes.canonicalType(variable.asType())` renders the erasure,
+  JavacSourceSymbolIndex:1074-1081/:900) — which implies
+  same-erasure, so any collision across domains is ArC-correct by
+  construction; a member that fails to correlate falls OPEN to text,
+  keeping the witness (root loss, never fabrication). Arm-build
+  blast radius: `JavacMemberCorrelation.of` is a trivial per-call
+  2-field ctor; the index builds at most once per context (the
+  CACHE at JavacSourceSymbolIndex:118-125); observer-only scans
+  newly arm the javac build per context, and the #62 abstention
+  channel never enters `scan.diagnostics()`
+  (JavacMemberCorrelation:26-28) — no DEFINITE-promotion blast
+  radius. Consequences:
   - **K116 flips (owner-sanctioned)**: the respelling shape
     (`String` vs `java.lang.String`) now collides through canonical
     erasure — the base's observer DECLINES and the child's emits,
-    the ArC-true partition, under the DEFAULT (flag-on) run.
-  - **K122 (new PIN)**: with the opt-out
-    (`System.setProperty("flpath.java.symbolindex", "false")`,
-    try/finally restore, the migration-lane pattern), the text
-    residual returns — both emit; the documented under-match is
-    pinned to the opt-out/un-correlated set only.
+    the ArC-true partition, under the DEFAULT (flag-on) run. The
+    flip's section comment, cell javadoc, and assertion-message
+    rewrites are on the round-9 SANCTIONED-EDIT list (the zero-edit
+    rule; amend-RED disclosure — the section's round-6 narration of
+    the over-approximation as the recorded resolution is rewritten
+    to the round-9 semantics).
+  - **K122/K122b (new cells, plan-review round 9 finding 1):** the
+    flag toggle CANNOT live in the parallel unisolated FactsTest —
+    K122 (the opt-out text residual: both emit) and K122b (the
+    flag-on canary: the same respelling shape with the default flag,
+    base declines — child emits) land in their OWN dedicated
+    `@Isolated @Execution(SAME_THREAD)` class with the
+    `Jep512LaunchProtocolFlagOffTest` pattern
+    (`System.setProperty` + try/finally in the cell,
+    `@AfterEach` property-clear restoration at class level), named
+    `ObserverSignatureKeyFlagStateTest`. K116 itself stays in
+    FactsTest asserting the flag-on partition (no toggle: the
+    default run IS flag-on).
   - **K117 unchanged under both arms**: a genuine overload stays a
     genuine overload canonically; asserted green by run under both.
   - The PLAN-172 record's residual scope NARROWS from "the under-match
     residual is generic specialization (different text, same erasure
     keeps the witness)" to the opt-out/un-correlated set; RESOLUTION-
-    238's CR-1 disposition reworded accordingly.
-  Mutation receipts: mv14 (the canonicalization arm dropped — the
-  helper reverted to text-only) ⇒ predicted red exactly {K116}'s new
-  base-decline assertion; mv15 (the K122 opt-out cell's flag restore
-  dropped — cross-checking the flag is reliably restored; expected
-  to leave K122 green and redden any flag-pollution-sensitive cell
-  — run-observed-matched). Regression guards by run: the entire
-  #172 family (single-collision cells use identical spellings, so
-  canonical/text parity holds — K82/K87/K92-K95/K105-K107/K116/
-  K117), Q2 (the argumented-form observer), K120 (the parameter-
-  position mask — the key parser reads RAW parameters text, the
-  mask is detection-only, orthogonal), the flag-state hygiene cells
-  (the migration lanes' off/on golden pairs), e2e. Receipts
-  run-observed-matched. Gates after GREEN: make adapter-test,
-  make java-lint, make adapter-coverage.
+    238's CR-1 disposition reworded accordingly; the ROUND-6 CR-1
+    disposition sentence carries a supersession marker
+    ("superseded by round 9 for the flag-on arm; the K116 flip is
+    owner-sanctioned" — plan-review round 9 finding 3, the round-4
+    F2 precedent).
+  Mutation receipts (run-observed-matched): mv14 (the canonicalization
+  arm dropped — the helper reverted to text-only) ⇒ predicted red
+  exactly K116's new base-decline assertion (and K122b's identical
+  assertion in the flag-state class); **mv15 replaced per plan-review
+  round 9 finding 2 — the original cross-class pollution design was
+  suite-order-nondeterministic. The deterministic receipt: drop ONLY
+  K122's try/finally property-restore and run the isolated
+  `ObserverSignatureKeyFlagStateTest` class (SAME_THREAD:
+  intra-class order is fixed, K122 before K122b) ⇒ the leaked
+  opt-out reddens exactly {K122b}.** Regression guards by run: the
+  entire #172 family (single-collision cells use identical
+  spellings, so canonical/text parity holds — K82/K87/K92-K95/
+  K105-K107/K116/K117), Q2 (the argumented-form observer), K120
+  (the parameter-position mask — the key parser reads RAW
+  parameters text, the mask is detection-only, orthogonal), the
+  flag-state hygiene cells (the migration lanes' off/on golden
+  pairs), e2e. Gates after GREEN: make adapter-test, make java-lint,
+  make adapter-coverage.
 
 ## 7. Confidence
 
