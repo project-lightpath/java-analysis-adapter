@@ -195,30 +195,35 @@ final class InheritedObserverScanning {
   }
 
   /**
-   * True when the type declares a method with the GIVEN signature key
-   * — ArC's {@code Methods.isOverridden}-equivalent dedupe check for
-   * ONE key: name, parameter types, and return type, with visibility
+   * The child's DECLARED signature-key set, precomputed once per
+   * child type per witnessed base (the map builder runs one pass per
+   * base; #242 round 13, C7vvP): the keys of every method the type itself
+   * declares — ArC's {@code Methods.isOverridden}-equivalent dedupe
+   * domain: name, parameter types, and return type, with visibility
    * and staticness IGNORED (JLS override semantics do NOT apply — a
    * private same-signature namesake still costs the key, a same-name
-   * OVERLOAD with a different signature does not).
+   * OVERLOAD with a different signature does not). One pass per
+   * subclass replaces the former O(base_keys x child_methods) per-key
+   * {@code declaresSignature} probe: the set membership test has the
+   * same verdict as the per-key scan because a key is declared by
+   * the type exactly when some method contained in the type carries
+   * it.
    */
-  private static boolean declaresSignature(
+  private static Set<String> declaredSignatureKeys(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String typeName,
-      String signatureKey) {
+      String typeName) {
+    Set<String> declared = new HashSet<>();
     for (SourceMetadataScannerState.MethodInfo method
         : SourceMetadataScanner.methods(file)) {
-      if (!signatureKey.equals(observerSignatureKey(scanner, file, method))) {
-        continue;
-      }
-      if (scanner.typeContaining(
+      if (!scanner.typeContaining(
               file, SourceMetadataScanner.declarationStart(file, method.start()))
           .equals(typeName)) {
-        return true;
+        continue;
       }
+      declared.add(observerSignatureKey(scanner, file, method));
     }
-    return false;
+    return declared;
   }
 
   /**
@@ -281,9 +286,12 @@ final class InheritedObserverScanning {
         // only ITS key — ArC dedupes per MethodSignatureKey, so every
         // base key this subclass does not declare stays witnessed
         // through THIS bean (and per-key through any other bean
-        // subclass that does not declare it).
+        // subclass that does not declare it). C7vvP: the child's
+        // declared-key set is precomputed per type (one
+        // observerSignatureKey pass), not re-probed per base key.
+        Set<String> declared = declaredSignatureKeys(scanner, file, typeName);
         for (String key : baseObserverSignatureKeys) {
-          if (!declaresSignature(scanner, file, typeName, key)) {
+          if (!declared.contains(key)) {
             witnessed.add(key);
           }
         }
