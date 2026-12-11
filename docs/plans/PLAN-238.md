@@ -1174,6 +1174,24 @@ lines from the nested-@Path arm (cell K127h), not a residual.
 | C-p1k | test | K116 gates on `Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled())` — with the JVM-wide opt-out the cell skips (the documented opt-out is K122's partition, and K122b stays the unconditional canonical canary); NO property toggling in the parallel FactsTest class |
 
 
+## Round 16 — owner direction, restated: the four heavy lifts stay in #243
+
+The owner has ruled: the FOUR heavy-lift findings (C7vu- inherited
+injection sites, C7vvC producer-declaring nested beans, C7vvL
+one-side-correlated override suppression, C7vvU whitespace around
+dots in qualified annotation names) REMAIN in the follow-up issue
+#243 as documented, visible residuals (decline-safe; each already
+carries its in-thread disposition). EVERYTHING else is addressed in
+THIS PR, and that is already the tree's state: the round-13
+quick wins (C7vuz/C7vu5 production code + the K127b Scheduled and
+ConsumeEvent arms, K127c) are fixed with RED-verified cells;
+C7vvH/C7vvP landed (pre-filter + precompute, REFACTOR-verified);
+all ten round-14 threads are fixed with cells or reworked records
+(K127d/e/f/g/h, C-p1N, C-p1k, C-p0f/p0x/p01/p08/p1U); every open
+thread except the four #243 findings carries a fix receipt
+awaiting CodeRabbit's own resolution.
+
+
 ## 7. Confidence
 
 **0.85** overall (pre-review 0.78 → 0.81 R1 → 0.84 R2 → 0.85 R3,
