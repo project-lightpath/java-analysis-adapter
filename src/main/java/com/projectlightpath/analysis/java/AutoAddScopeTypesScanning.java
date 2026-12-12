@@ -46,7 +46,7 @@ final class AutoAddScopeTypesScanning {
         if (declaringType == null) {
           continue;
         }
-        if (canonicalMethodAnnotation(file, method, "ConsumeEvent",
+        if (canonicalMethodAnnotation(file, method, declaringType, "ConsumeEvent",
                 Set.of("io.quarkus.vertx.ConsumeEvent"))
             && FrameworkEntrypointScanning.isArcBeanClassShape(
                 scanner, file, declaringType)) {
@@ -83,7 +83,7 @@ final class AutoAddScopeTypesScanning {
         if (declaringType == null) {
           continue;
         }
-        if (canonicalMethodAnnotation(file, method, "Scheduled",
+        if (canonicalMethodAnnotation(file, method, declaringType, "Scheduled",
                 Set.copyOf(FrameworkEntrypointScanning.QUARKUS_SCHEDULED_ANNOTATIONS
                     .get("Scheduled").canonicalNames()))
             && !SourceMetadataScanner.hasModifier(
@@ -108,15 +108,20 @@ final class AutoAddScopeTypesScanning {
   private static boolean canonicalMethodAnnotation(
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.MethodInfo method,
+      // #246 item B: the method's DECLARING type — the
+      // member-type-shadows-import guard's scope anchor (JLS
+      // 6.4.1/6.3; the method-block occurrence's owner).
+      String declaringType,
       String simpleName,
       Set<String> canonicalNames) {
     return !SourceMetadataScanner.canonicalAnnotationOccurrences(
             file,
+            declaringType,
             SourceMetadataScanner.maskAnnotationArguments(
                 SourceMetadataScanner.maskStringLiterals(
                     SourceMetadataScanner.stripComments(
                         method.annotationBlock()))),
-            simpleName, canonicalNames)
+            simpleName, canonicalNames, false)
         .isEmpty();
   }
 

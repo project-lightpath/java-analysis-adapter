@@ -39,8 +39,8 @@ final class FrameworkInjectionScanning {
             && !componentOrPath(scanner, framework, file)) {
           continue;
         }
-        result.addAll(fieldInjectionPoints(scanner, framework, file, javac));
-        result.addAll(methodInjectionPoints(scanner, framework, file, javac));
+        result.addAll(InjectionMemberScanning.fieldInjectionPoints(scanner, framework, file, javac));
+        result.addAll(InjectionMemberScanning.methodInjectionPoints(scanner, framework, file, javac));
       }
       return List.copyOf(result);
     }
@@ -62,6 +62,13 @@ final class FrameworkInjectionScanning {
           continue;
         }
         String owner = scanner.typeContaining(file, constructorInfo.start());
+        if (SourceMetadataScanner.isAnonymousOwner(owner)) {
+          // #246 item A: an anonymous class is never a bean — a
+          // constructor in an anonymous body is not an injection
+          // point (also declined by the constructor extractor's own
+          // shape rules; this mark is the mint-side belt).
+          continue;
+        }
         // The unanchored constructor regex also matches void methods spelled
         // like the class: when the textual site count exceeds the index's
         // constructor count, correlating would attribute the wrong member's
@@ -248,97 +255,14 @@ final class FrameworkInjectionScanning {
               "Path");
     }
 
-    private static List<InjectionPoint> fieldInjectionPoints(
-        SourceMetadataScanner scanner, AnalysisContext.Framework framework, SourceFile file,
-        JavacFrameworkAnnotations javac) {
-      List<InjectionPoint> result = new ArrayList<>();
-      Matcher matcher = SourceMetadataScanner.INJECT_FIELD.matcher(file.structuralSource());
-      while (matcher.find()) {
-        String annotations = matcher.group(1);
-        if (!scanner.hasInjectionAnnotation(annotations)) {
-          continue;
-        }
-        String owner = scanner.typeContaining(file, matcher.start());
-        // Issue #197 slice 1: the decline is authoritative (fail closed,
-        // no textual re-guess); the field arity is unknown (*).
-        Optional<List<String>> families = JavacFrameworkQualifierFamilies
-            .injectionQualifiers(
-                file, annotations,
-                javac.memberAnnotations(owner, matcher.group(3), "field", -1)
-                    .orElse(List.of()),
-                matcher.group(3), framework == AnalysisContext.Framework.QUARKUS, false);
-        List<String> qualifiers = families.orElse(List.of());
-        result.add(new InjectionPoint(
-            file,
-            List.of(new Parameter(matcher.group(2), matcher.group(3), qualifiers)),
-            file.lineAt(matcher.start()),
-            matcher.start(),
-            owner,
-            matcher.group(3),
-            "field",
-            qualifiers,
-            qualifierAbstention(families,
-                JavacAbstentionEvidence.memberIdentity(
-                    owner, matcher.group(3), -1))));
-      }
-      return result;
-    }
 
-    private static List<InjectionPoint> methodInjectionPoints(
-        SourceMetadataScanner scanner, AnalysisContext.Framework framework, SourceFile file,
-        JavacFrameworkAnnotations javac) {
-      List<InjectionPoint> result = new ArrayList<>();
-      for (MethodInfo method : SourceMetadataScanner.methods(file)) {
-        if (method.name().equals(file.simpleTypeName())
-            || !scanner.hasInjectionAnnotation(method.annotationBlock())) {
-          continue;
-        }
-        // The owner keeps the #77/#90 declarationStart normalization:
-        // a member declared after a nested type is owned by its true
-        // declaring type, not the nested type the raw extraction
-        // start anchored on.
-        String owner = scanner.ownerTypeFor(file, method);
-        InjectionSite site = new InjectionSite(file, owner, method.name(), "method");
-        ParametersOutcome outcome = injectionParameters(
-            scanner, javac, framework, site, method.parameters(), true);
-        List<Parameter> parameters = outcome.parameters();
-        if (!parameters.isEmpty()) {
-          // Issue #197 slice 1: the decline is authoritative (fail
-          // closed, no textual re-guess); member- and parameter-level
-          // declines both attach to the point, member-level first.
-          Optional<List<String>> families = JavacFrameworkQualifierFamilies
-              .injectionQualifiers(
-                  file, method.annotationBlock(),
-                  javac.memberAnnotations(
-                      owner, method.name(), "method",
-                      JavacFrameworkAnnotations.parameterArity(method.parameters()))
-                      .orElse(List.of()),
-                  method.name(), framework == AnalysisContext.Framework.QUARKUS, true);
-          JavacAbstentionEvidence memberAbstention = qualifierAbstention(
-              families, JavacAbstentionEvidence.memberIdentity(
-                  owner, method.name(), parameters.size()));
-          result.add(new InjectionPoint(
-              file,
-              parameters,
-              method.line(),
-              method.start(),
-              owner,
-               method.name(),
-               "method",
-               families.orElse(List.of()),
-               memberAbstention.present() ? memberAbstention
-                   : outcome.abstention()));
-        }
-      }
-      return result;
-    }
 
     /** One injection member site for index correlation. */
-    private record InjectionSite(
+    record InjectionSite(
         SourceFile file, String owner, String memberName, String kind) {}
 
     /** Injection parameters plus any parameter-site qualifier decline. */
-    private record ParametersOutcome(
+    record ParametersOutcome(
         List<Parameter> parameters, JavacAbstentionEvidence abstention) {
 
       static ParametersOutcome textual(List<Parameter> parameters) {
@@ -351,7 +275,7 @@ final class FrameworkInjectionScanning {
      * the seam's {@code Optional.empty()} is the authoritative decline;
      * the caller fails closed instead of re-guessing textually.
      */
-    private static JavacAbstentionEvidence qualifierAbstention(
+    static JavacAbstentionEvidence qualifierAbstention(
         Optional<List<String>> families, String member) {
       return families.isPresent()
           ? JavacAbstentionEvidence.NONE
@@ -360,7 +284,7 @@ final class FrameworkInjectionScanning {
     }
 
     /** Parses injection parameters, repairing qualifiers from the index. */
-    private static ParametersOutcome injectionParameters(
+    static ParametersOutcome injectionParameters(
         SourceMetadataScanner scanner,
         JavacFrameworkAnnotations javac,
         AnalysisContext.Framework framework,

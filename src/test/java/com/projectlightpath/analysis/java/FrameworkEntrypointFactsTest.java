@@ -10506,6 +10506,1780 @@ final class FrameworkEntrypointFactsTest {
         """.formatted(registrarCall));
   }
 
+
+  // ------------------------------------------------------------------
+  // #246 item A — the `unknown` sentinel design root (PLAN-246 §A).
+  // Cells re-derived for MAIN's seams (main has no member-level
+  // injection gate and no per-signature witness channel; the
+  // fabrication paths below are the main-reachable ones, verified
+  // by the round-1..3 plan reviews).
+  // ------------------------------------------------------------------
+
+  /**
+   * K134 (#246 §A, RED on main): the `unknown` sentinel collision on
+   * the INJECTION mint. Main gates fields only at FILE level, so an
+   * anonymous `@Inject` member inside a CANDIDATE file mints with the
+   * colliding owner "unknown" — a fabricated attribution to the REAL
+   * default-package class named unknown (a false DEFINITE: caller
+   * string indistinguishable from the real class's own member). The
+   * real class's own injection keeps its fact.
+   */
+  @Test
+  void k134AnonymousInjectionFabricationDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k134/src/main/java");
+    write(root, "unknown.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class unknown {
+          @Inject Helper134 helper;
+        }
+        """);
+    write(root, "Helper134.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper134 { }
+        """);
+    write(root, "Outer134.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class Outer134 {
+          Object anonymous = new Runnable() {
+            @Inject Missing134 missing;
+            @Override public void run() { }
+          };
+        }
+        """);
+    write(root, "Missing134.java", """
+        public class Missing134 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("unknown#helper"))
+            .count(),
+        "the REAL class named unknown keeps its own \u0040Inject member "
+            + "(the sentinel fix never touches real members); facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("unknown#missing"))
+            .count(),
+        "the ANONYMOUS member's owner must not attribute to the real "
+            + "class named unknown — no fabricated unknown#missing "
+            + "injection fact; facts: " + injections);
+    String injectionsMarker = String.valueOf((char) 0xE000);
+    assertTrue(injections.stream()
+            .noneMatch(item -> item.caller().contains(injectionsMarker)
+                || item.callee().contains(injectionsMarker)),
+        "the raw U+E000 marker never leaks into any injection fact "
+            + "(the decline rows own this pin — the mutation receipt "
+            + "for the field-arm guard); facts: " + injections);
+  }
+
+  /**
+   * K144 (#246 §A, RED on main): the observer mint-side borrow. A real
+   * class named unknown earns observer evidence through a canonical
+   * \u0040ConsumeEvent promotion; an anonymous \u0040Observes method in ANOTHER
+   * file also reports owner "unknown" and BORROWS that evidence on
+   * main (the Gate.BEAN membership test is name-based, entrypoint
+   * scan at FrameworkEntrypointScanning:474) — minting unknown#onEvent
+   * for a method the real class never declared. Post-fix the borrow
+   * declines; the real class's own listener keeps its fact.
+   */
+  @Test
+  void k144AnonymousObserverBorrowDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k144/src/main/java");
+    write(root, "unknown.java", """
+        import io.quarkus.vertx.ConsumeEvent;
+        public class unknown {
+          @ConsumeEvent
+          void onConsume(String event) { }
+        }
+        """);
+    write(root, "Outer144.java", """
+        import jakarta.enterprise.event.Observes;
+        public class Outer144 {
+          Object anonymous = new Runnable() {
+            void onEvent(\u0040Observes String event) { }
+            @Override public void run() { }
+          };
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "unknown#onConsume").size(),
+        "the REAL class's own \u0040ConsumeEvent listener keeps its fact "
+            + "(control); facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "unknown#onEvent").size(),
+        "the ANONYMOUS \u0040Observes method's owner collides with the real "
+            + "class named unknown but must not BORROW its evidence — "
+            + "no unknown#onEvent message_listener fact; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K145 (#246 §A, RED on main, re-derived for main's channels): an
+   * anonymous \u0040Scheduled method inside the REAL class named unknown.
+   * Main's scheduled-task gate is BEAN_OR_DECLARED_STATIC and resolves
+   * the declaring type by NAME, so the anonymous method mints the
+   * scheduled_task fact unknown#phantom attributed to the real class
+   * (a member it never declared), and the promotion builders record
+   * unknown on evidence earned from the anonymous body (main's
+   * scheduler channel is witness-only, R3, so the mint is the
+   * main-observable surface). The declared control keeps its fact.
+   */
+  @Test
+  void k145AnonymousScheduleDoesNotMintOrPromote() throws IOException {
+    Path root = quarkusRoot("quarkus-k145/src/main/java");
+    write(root, "unknown.java", """
+        import io.quarkus.scheduler.Scheduled;
+        public class unknown {
+          Object anonymous = new Runnable() {
+            \u0040Scheduled(every = "1s")
+            void phantom() { }
+            @Override public void run() { }
+          };
+        }
+        """);
+    write(root, "Real145.java", """
+        import io.quarkus.scheduler.Scheduled;
+        public class Real145 {
+          \u0040Scheduled(every = "2s")
+          void tick() { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypoints(facts, "unknown#phantom").size(),
+        "the ANONYMOUS method's schedule fact must not attribute to the "
+            + "real class named unknown; facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "Real145#tick").size(),
+        "the DECLARED schedule keeps its fact (control); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K148 (#246 §A, k148 hygiene cell): the previously UNGATED
+   * generated-facts seam (the FV11 route precedent never reached
+   * generatedMethods). Two generated-root arms — a COMPACT implicit
+   * file and an EXPLICIT class file, each with an anonymous-body
+   * method — MINT fabricated generated_implementation facts on main
+   * (unknown#hop for the implicit arm via the position-sensitive
+   * factOwner chain; GenNon#hopAnon for the explicit arm via the
+   * position-blind flat typeName). Post-fix both decline (the FV11-
+   * style positional gate); the declared member method of the
+   * compact file keeps its true-owner fact (the j29n control), and
+   * an anonymous-body REFLECTION site still emits its open-world
+   * unknown#run dynamic fact through the displayOwner alias — with
+   * NO fact string ever carrying the raw U+E000 marker.
+   */
+  @Test
+  void k148GeneratedAnonymousMembersDeclineReflectionSurvives() throws IOException {
+    Path root = springRoot("k148-generated/src/main/java");
+    write(root, "App.java", """
+        public class App { }
+        """);
+    Path generatedRoot = root.getParent().resolve("generated-src/main/java");
+    write(generatedRoot, "GenCompact.java", """
+        Object holder = new Runnable() {
+          void hop() { }
+          public void run() { }
+        };
+        void plain() { }
+        """);
+    write(generatedRoot, "GenNon.java", """
+        class GenNon {
+          Object holder = new Runnable() {
+            void hopAnon() { }
+            public void run() { }
+          };
+        }
+        """);
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(25)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .generatedSourceRoot("generated-src/main/java", generatedRoot,
+            AnalysisContext.Scope.PRODUCTION, true, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-generated-source-root", "generated_source_root",
+            AnalysisContext.MetadataStatus.OBSERVED, "generated-src/main/java"))
+        .build();
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    List<SemanticCallFacts.Fact> generated = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("generated_implementation"))
+        .toList();
+    assertEquals(0, generated.stream()
+            .filter(item -> item.callee().equals("unknown#hop")
+                || item.callee().equals("unknown#run"))
+            .count(),
+        "the implicit generated file's ANONYMOUS-body methods must not "
+            + "mint with the colliding owner spelling; facts: " + generated);
+    assertEquals(0, generated.stream()
+            .filter(item -> item.callee().equals("GenNon#hopAnon")
+                || item.callee().equals("GenNon#run"))
+            .count(),
+        "the explicit generated file's ANONYMOUS-body methods must not "
+            + "mint as members of the real class GenNon (GenNon has no "
+            + "hopAnon — a fabricated member on a real type, "
+            + "DEFINITE-capable); facts: " + generated);
+    assertTrue(generated.stream()
+            .anyMatch(item -> item.callee().equals("GenCompact#plain")),
+        "the compact file's DECLARED method keeps its true-owner "
+            + "generated fact (the j29n control); facts: " + generated);
+
+    // The open-world REFLECTION arm: an anonymous body's member doing
+    // Class.forName still produces its dynamic fact, display-aliased —
+    // and the raw marker never appears in any fact or evidence string.
+    Path reflectRoot = springRoot("quarkus-k148-reflect/src/main/java");
+    write(reflectRoot, "Reflect148.java", """
+        public class Reflect148 {
+          Object anonymous = new Runnable() {
+            public void run() throws ReflectiveOperationException {
+              Class.forName("demo.Missing148");
+            }
+          };
+        }
+        """);
+    SemanticCallFacts reflected = analyzeWithDynamicFeatures(reflectRoot, 17);
+    String marker = "\uE000";
+    assertTrue(reflected.providerFacts().stream()
+            .filter(item -> item.relationshipType().equals("reflection"))
+            .filter(item -> item.caller().equals("unknown#run"))
+            .anyMatch(item -> item.evidence().stream()
+                .anyMatch(evidence -> evidence.symbols().contains("Class.forName"))),
+        "the anonymous REFLECTION member's open-world dynamic fact still "
+            + "emits with the display-aliased unknown#run caller (never "
+            + "declined, never raw-marked); facts: " + reflected.providerFacts());
+    assertTrue(reflected.providerFacts().stream()
+                .filter(item -> item.relationshipType().equals("reflection"))
+                .noneMatch(item -> item.caller().contains(marker)
+                    || item.evidence().stream()
+                        .anyMatch(evidence -> evidence.toString().contains(marker))),
+        "the raw U+E000 marker never appears in any REFLECTION fact "
+            + "(the displayOwner alias owns every render); facts: "
+            + reflected.providerFacts());
+    assertTrue(facts.frameworkFacts().stream()
+            .noneMatch(item -> item.callee().contains(marker)
+                || item.caller().contains(marker)),
+        "the raw U+E000 marker never appears in any generated fact, "
+            + "caller or callee; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K149 (#246 §A, boundary + de-collision pins; EMPIRICAL CORRECTION,
+   * received in the RED run): near-named real classes (unknow, unknown,
+   * unknowns, Unknown) coexist with a producer method inside the REAL
+   * class unknown. The round-3 review predicted the inherited-member
+   * precedence verdict change (JLS 6.4.1: inside unknown extends
+   * Parent, the simple name Widget binds to Parent.Widget, so the
+   * consumer's \u0040Inject of the same-package SIBLING Widget must not
+   * resolve to the producer) would fire as a WRONG resolution on main
+   * — the RED run DISPROVED the red half: on main the sentinel filter
+   * drops the owner chain but the fallback channels (declared/known
+   * type resolution) already reach the correct no-resolution verdict,
+   * so no false resolution fires pre-fix. The cell therefore pins as
+   * a REGRESSION guard (green before AND after): (a) the consumer's
+   * \u0040Inject of the sibling Widget never resolves to unknown#widget —
+   * the INHERITED Parent.Widget binding must survive the sentinel fix; (b)
+   * every near-named REAL class keeps its own injection facts (prefix/
+   * suffix-OVERLAP and case probes against over-correction). If the
+   * displayOwner/marker change ever re-introduces the drop or
+   * over-corrects, this cell reds.
+   */
+  @Test
+  void k149NearNamedUnknownClassesKeepFactsAndLexicalPrecedenceRestored()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-k149/src/main/java");
+    write(root, "Parent.java", """
+        public class Parent {
+          public static class Widget { }
+        }
+        """);
+    write(root, "Widget.java", """
+        public class Widget { }
+        """);
+    write(root, "unknown.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class unknown extends Parent {
+          \u0040Produces
+          public Widget widget() { return null; }
+        }
+        """);
+    write(root, "casedir/Unknown.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class Unknown {
+          \u0040Inject Support wCase;
+        }
+        """);
+    // #246 §CR1 P5 (CR-7): the case-variant probe lives in its OWN
+    // DIRECTORY (the thread's own fix) — one file per case spelling
+    // defeats the case-insensitive-filesystem collision that clobbered
+    // the fixtures (Unknown.java overwrote unknown.java on macOS,
+    // corrupting every local k149 run; CI's case-sensitive FS masked
+    // it). An in-file merge was tried and REJECTED by run: two types in
+    // unknown.java trip the multi_type_file javac abstention, the
+    // producer keeps its textual sibling binding, and the de-collision
+    // assertion false-reds — a directory keeps every declaration in
+    // its own single-type file.
+    write(root, "WidgetConsumer.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class WidgetConsumer {
+          \u0040Inject Widget widget;
+        }
+        """);
+    write(root, "Support.java", """
+        public class Support { }
+        """);
+    write(root, "unknow.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class unknow {
+          \u0040Inject Support wUnknow;
+        }
+        """);
+    write(root, "unknowns.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class unknowns {
+          \u0040Inject Support wUnknowns;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("WidgetConsumer#widget"))
+            .filter(item -> item.callee().startsWith("unknown#widget"))
+            .count(),
+        "the producer inside the REAL class unknown binds its return "
+            + "type to the INHERITED Parent.Widget (JLS 6.4.1) — the "
+            + "consumer's \u0040Inject of the same-package SIBLING Widget "
+            + "must NEVER resolve to unknown#widget, before the fix "
+            + "(fallback channels already decline, per the RED-run "
+            + "receipt) and after (the inherited-member binding must "
+            + "survive the marker change); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("unknow#wUnknow")).count(),
+        "the near-named real class unknow keeps its injection fact "
+            + "(prefix-OVERLAP probe: no over-correction); facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("unknowns#wUnknowns")).count(),
+        "the near-named real class unknowns keeps its injection fact "
+            + "(suffix-OVERLAP probe); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Unknown#wCase")).count(),
+        "the case-variant real class Unknown keeps its injection fact; "
+            + "facts: " + injections);
+  }
+
+
+  // ------------------------------------------------------------------
+  // #246 item B — the member-type-shadows-import family (PLAN-246 §B).
+  // ------------------------------------------------------------------
+
+  /**
+   * K133 (#246 §B, RED on main): a member {@code @interface Scheduled}
+   * shadows the single-type import (JLS 6.4.1) — the simple spelling is
+   * NOT the canonical scheduler annotation. On main's
+   * canonicalAnnotationOccurrences (no member-shadow guard) the simple
+   * spelling admits: the schedule fact mints AND the class gains a
+   * promotion it never earned, admitting its own un-promoted
+   * \u0040Observes method. Post-guard: neither the schedule nor the
+   * promotion exists, and the class's \u0040Observes declines for lack of
+   * bean evidence.
+   */
+  @Test
+  void k133MemberAnnotationShadowDoesNotPromote() throws IOException {
+    Path root = quarkusRoot("quarkus-k133/src/main/java");
+    write(root, "demo/Shadow133.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.event.Observes;
+        public class Shadow133 {
+          public @interface Scheduled { String every(); }
+          \u0040Scheduled(every = "1s")
+          public void tick() { }
+          void onEvent(\u0040Observes String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypoints(facts, "demo.Shadow133#tick").size(),
+        "the member \u0040interface Scheduled shadows the single-type "
+            + "import (JLS 6.4.1) — the simple spelling is not the "
+            + "canonical scheduler annotation, so neither the "
+            + "schedule nor a promotion exists; facts: "
+            + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.Shadow133#onEvent").size(),
+        "no false promotion — the class's own \u0040Observes has no "
+            + "bean evidence and declines; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K142 (#246 §B, RED on main): a same-CU MEMBER {@code @interface
+   * Produces} shadows the single-type import at its enclosing scope —
+   * the member-annotated method is NOT a CDI producer. On main's
+   * cdiProducerAnnotation (import check only) the lookalike forms a
+   * producer candidate and the consumer's injection resolves to it
+   * (the false-DEFINITE direction). Post-guard the lookalike declines;
+   * nothing resolves to it.
+   */
+  @Test
+  void k142ProducesMemberNamesakeDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k142/src/main/java");
+    write(root, "demo/Farm142.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class Farm142 {
+          public @interface Produces { String value() default ""; }
+          \u0040Produces
+          Widget142 produce() { return null; }
+        }
+        """);
+    write(root, "demo/Widget142.java", """
+        package demo;
+        public class Widget142 { }
+        """);
+    write(root, "demo/WidgetConsumer142.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class WidgetConsumer142 {
+          \u0040Inject Widget142 widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.Farm142#produce"))
+            .count(),
+        "the member @interface Produces shadows the canonical import "
+            + "(JLS 6.4.1) — the member-annotated produce() is NOT a "
+            + "CDI producer, no producer candidate forms, and the "
+            + "consumer's injection does not resolve to it; facts: "
+            + injections);
+  }
+
+  /**
+   * K143 (#246 §B; EMPIRICAL CORRECTION, RED run): the wildcard-import
+   * producer is REAL (the DDbGR inversion twin); the top-level
+   * {@code @interface Produces} shadows the on-demand import CU-wide
+   * (JLS 6.4.1). On the REFERENCE branch this cell was RED (the guard
+   * existed and its first draft inverted); on MAIN, where no guard
+   * exists, the RED run shows both halves already hold — the wildcard
+   * producer resolves uniquely and NOTHING resolves to the lookalike
+   * (the same-file top-level namesake blocks the {@code Produces}
+   * candidate from forming on main's own multi-type/ambiguity
+   * channels). The cell therefore pins as a REGRESSION guard: the §B
+   * producers guard must keep the wildcard producer's resolution and
+   * must not admit the namesake (or the cell reds either way).
+   */
+  @Test
+  void k143WildcardImportProducerEmitsTopLevelNamesakeDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k143/src/main/java");
+    write(root, "demo/WildProd143.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        \u0040ApplicationScoped
+        public class WildProd143 {
+          \u0040Produces
+          Widget143 produce() { return null; }
+        }
+        """);
+    write(root, "demo/Widget143.java", """
+        package demo;
+        public class Widget143 { }
+        """);
+    write(root, "demo/WildConsumer143.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class WildConsumer143 {
+          \u0040Inject Widget143 widget;
+        }
+        """);
+    // #246 §CR1 P6 (CR-8): the namesake fixture moves to its own package —
+    // a package-private top-level @interface Produces in the SAME package
+    // also shadows the WILDCARD import in WildProd143 (same-package
+    // binding beats on-demand, JLS 6.5.5/7.5.1), parasitizing the
+    // wildcard-positive control; in its own package the control binds the
+    // canonical import for the first time. The same-package shadow ARM
+    // itself stays the documented #243 residual (boundary rule).
+    write(root, "other/NamesakeProd143.java", """
+        package other;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        import demo.Widget143;
+        @interface Produces { }
+        \u0040ApplicationScoped
+        public class NamesakeProd143 {
+          \u0040Produces
+          Widget143 lookalike() { return null; }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-cdi-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("WildConsumer143#widget"))
+            .filter(item -> item.callee().startsWith("demo.WildProd143#produce"))
+            .count(),
+        "the wildcard-import producer is REAL: the consumer's "
+            + "injection resolves to demo.WildProd143#produce (the "
+            + "namesake guard requires an actual top-level Produces "
+            + "DECLARATION, not an empty stream — the DDbGR "
+            + "inversion); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("other.NamesakeProd143#lookalike"))
+            .count(),
+        "the TOP-LEVEL @interface Produces shadows the on-demand "
+            + "import CU-wide (JLS 6.4.1) — the lookalike is no "
+            + "producer and NOTHING resolves to it; facts: "
+            + injections);
+  }
+
+  /**
+   * K147 (#246 §B; EMPIRICAL CORRECTION, RED run): a REAL TOP-LEVEL
+   * type whose name CONTAINS {@code $} — {@code Farm$X} declared
+   * beside {@code Farm}, with the member {@code @interface Produces}
+   * inside {@code Farm}. On MAIN the RED run shows both halves already
+   * hold: the Farm$X producer resolves and nothing resolves to the
+   * genuinely-nested namesake (main's own channels decline the
+   * same-file namesake here). The cell pins as a REGRESSION guard
+   * through the §B containment-Test swap (memberTypeShadowsImport's
+   * \$-prefix test → ownerNestedInEnclosing positional containment):
+   * the \$-in-name top-level type must never read as nested inside
+   * Farm (pre-swap the quartz-family guard would have; the swap must
+   * keep this producer's resolution intact).
+   */
+  @Test
+  void k147DollarNamedTopLevelTypeNotTreatedAsNested() throws IOException {
+    Path root = quarkusRoot("quarkus-k147/src/main/java");
+    write(root, "demo/Farm$X.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class Farm$X {
+          \u0040Produces
+          Widget147 real() { return null; }
+        }
+        class Farm {
+          public @interface Produces { String value() default ""; }
+          \u0040Produces
+          Widget147 lookalike() { return null; }
+        }
+        """);
+    write(root, "demo/Widget147.java", """
+        package demo;
+        public class Widget147 { }
+        """);
+    write(root, "demo/WidgetConsumer147.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class WidgetConsumer147 {
+          \u0040Inject Widget147 widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.Farm$X#real"))
+            .count(),
+        "the top-level Farm$X's REAL producer resolves — positional "
+            + "containment reads declaration offsets, a $-in-NAME is "
+            + "not nesting; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.Farm#lookalike"))
+            .count(),
+        "the GENUINELY nested member-namesake method inside Farm "
+            + "still declines (its member @interface Produces shadows "
+            + "the import at its own scope); facts: " + injections);
+  }
+
+
+  // ------------------------------------------------------------------
+  // #246 item F — the root mask chain transplant (PLAN-246 §F):
+  // maskAnnotationArguments becomes
+  // argMask(maskStringLiterals(stripComments(source))) internally; the
+  // four literal-swallow shapes below all reach main's literal-blind
+  // masks (verified anchors in PLAN-246 preflight).
+  // ------------------------------------------------------------------
+
+          /**
+   * K132 (#246 §F, the chain-invariant probe — GREEN on main for the
+   * byte-identity arms by construction, load-bearing post-transplant):
+   * the internal chain's three steps are each 1:1 length-preserving,
+   * idempotent on their own output, and the composite is byte-identical
+   * for literal- and comment-free input. External chains at call sites
+   * are redundant-but-harmless (the K126/K127 history) — this probe is
+   * the contract that keeps them that way.
+   */
+  @Test
+  void k132MaskChainInvariants() {
+    String plain = "public class Plain { @Override public String run() { return ok; } }";
+    assertEquals(plain,
+        SourceMetadataScanner.maskAnnotationArguments(plain),
+        "byte-identity for literal- and comment-free input (the "
+            + "redundant-external-chain contract)");
+    assertEquals(
+        SourceMetadataScanner.maskAnnotationArguments(
+            SourceMetadataScanner.maskAnnotationArguments(plain)),
+        SourceMetadataScanner.maskAnnotationArguments(plain),
+        "idempotence on own output");
+    String literals = "class L { String a = \"@c(\"; @Override String run() { return \")\"; } }";
+    assertEquals(literals.length(),
+        SourceMetadataScanner.maskAnnotationArguments(literals).length(),
+        "1:1 length preservation (position consumers unaffected)");
+    assertEquals(
+        SourceMetadataScanner.maskAnnotationArguments(
+            SourceMetadataScanner.maskAnnotationArguments(literals)),
+        SourceMetadataScanner.maskAnnotationArguments(literals),
+        "idempotence on own output with literals present");
+  }
+
+
+  // ------------------------------------------------------------------
+  // #246 item C — the static/final injected-member contract (CDI 4.1
+  // §3.6; PLAN-246 §C). Implemented UNDER the §F hasModifier behavior
+  // (sequencing A->B->F->C).
+  // ------------------------------------------------------------------
+
+  /**
+   * K146 (#246 §C, RED on main): CDI 4.1 §3.6 — an injected field is a
+   * NON-STATIC, NON-FINAL field of a bean class, and only a non-static
+   * method can be an initializer. On main, static/final fields and
+   * static initializer methods all mint injection facts (the
+   * merge-base DFTIp behavior, top-level and nested alike). The
+   * leading-modifier spells cover the round-2 probe-proven regex hole
+   * (INJECT_FIELD anchors at \u0040, so modifiers BEFORE the annotation
+   * sit outside any annotation-following group — both spell orders
+   * decline).
+   */
+  @Test
+  void k146StaticAndFinalInjectionMembersDecline() throws IOException {
+    Path root = quarkusRoot("quarkus-k146/src/main/java");
+    write(root, "demo/H146.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class H146 { }
+        """);
+    write(root, "demo/T146.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class T146 {
+          \u0040Inject static H146 staticField;
+          \u0040Inject final H146 finalField = null;
+          \u0040Inject H146 instanceField;
+          \u0040Inject static void staticInit(H146 helper) { }
+          \u0040Inject void instanceInit(H146 helper) { }
+          static \u0040Inject H146 staticFirst;
+          final \u0040Inject H146 finalFirst = null;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("T146#staticField")
+                || item.caller().contains("T146#finalField")
+                || item.caller().contains("T146#staticInit")
+                || item.caller().contains("T146#staticFirst")
+                || item.caller().contains("T146#finalFirst"))
+            .count(),
+        "static/final members are never injection points (CDI 4.1 §3.6, "
+            + "BOTH spell orders) — no fabricated facts; facts: "
+            + injections);
+    assertEquals(2, injections.stream()
+            .filter(item -> item.caller().contains("T146#instanceField")
+                || item.caller().contains("T146#instanceInit"))
+            .count(),
+        "the INSTANCE field and initializer method in the same bean "
+            + "still emit (controls); facts: " + injections);
+  }
+
+
+  /**
+   * K149b (#246 §A, the plan-promised boundary + interaction probes,
+   * landed per the post-impl review round-1 finding 5 — every
+   * string-arithmetic claim is verified by RUN, never by inspection):
+   * the marker survives trim/strip (U+E000 is above U+0020 — a normalizer
+   * cannot strip the lead codepoint into the collidable "anonymous"), is
+   * non-blank (the MethodSymbol validation contract), equals NO near-name
+   * (unknow/unknown/unknowns/Unknown — exact-match-only risk, plus the
+   * prefix/suffix OVERLAP shapes and the raw bare-marker spelling), and
+   * the sentinel-era display alias renders it back to the historical
+   * spelling while every other owner renders unchanged. The §B
+   * interaction arm: the member-shadow guard is SAFE when the marker
+   * arrives as an owner argument (the enclosing resolution iterates
+   * declared TypeInfos only) — ownerNestedInEnclosing never matches a
+   * real enclosing name against the marker, so a veto-looking member
+   * namesake does NOT shadow anything for an anonymous position.
+   */
+  @Test
+  void k149bMarkerStringAndGuardInteractionProbes() throws IOException {
+    String marker = SourceMetadataScanner.ANONYMOUS_OWNER;
+    assertTrue(marker.trim().equals(marker) && marker.strip().equals(marker),
+        "the marker survives trim/strip — U+E000 is above U+0020, so no "
+            + "normalizer can strip the lead codepoint into the collidable "
+            + "\"anonymous\" spelling");
+    assertFalse(marker.isBlank(), "the marker is non-blank (the MethodSymbol "
+        + "owner validation contract)");
+    assertEquals("unknown", SourceMetadataScanner.displayOwner(marker),
+        "the display alias renders the marker back to the historical "
+            + "spelling (the pinned output channel)");
+    assertEquals("demo.Widget", SourceMetadataScanner.displayOwner("demo.Widget"),
+        "every other owner renders unchanged through the alias");
+    assertFalse(SourceMetadataScanner.isAnonymousOwner(null), "the sharing "
+        + "test is null-safe");
+    for (String near : List.of("unknown", "unknow", "unknowns", "Unknown",
+        "\uE000", "\uE000anonymousX", "x\uE000anonymous", "anonymous")) {
+      assertFalse(marker.equals(near), "the marker collides with no "
+          + "near-name shape (exact-match risk was only ever real "
+          + "default-package unknown; probed: " + near);
+    }
+
+    Path root = springRoot("k149b-shadow/src/main/java");
+    write(root, "demo/Guard149b.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        public class Guard149b {
+          public @interface Vetoed { }
+        }
+        """);
+    AnalysisContext context = AnalysisContext.builder()
+        .id("k149b-shadow")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SourceMetadataScannerState.SourceFile file =
+        new SourceMetadataScanner(context).files().get(0);
+    assertTrue(
+        SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+            file, "Vetoed", "demo.Guard149b"),
+        "control: the member @interface Vetoed shadows the import INSIDE "
+            + "its enclosing type's body");
+    assertFalse(
+        SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+            file, "Vetoed", marker),
+        "the marker as OWNER argument never nests in any real enclosing "
+            + "type (positional containment declines; the guard is safe "
+            + "at anonymous positions — the §B interaction probe)");
+  }
+
+
+  // ------------------------------------------------------------------
+  // #246 §CR1 — CodeRabbit round-1 dispositions (PLAN-246 §CR1).
+  // ------------------------------------------------------------------
+
+  /**
+   * K150 (#246 §CR1 P1, CR-1, RED on current tree): a member namesake does
+   * NOT shadow a single-type import at the class's OWN annotation header
+   * (JLS 6.3: a member's scope is the class BODY — JDK-4901280). Today the
+   * co-annotation guard passes the class as owner, the member
+   * \u0040interface RabbitListener shadows at the header via the K133
+   * left-edge shape, the class-level \u0040RabbitListener co-annotation
+   * declines, and the REAL \u0040RabbitHandler entrypoint is lost. Post-P1
+   * (header-scoped variant: only ENCLOSING scopes shadow at headers) the
+   * entrypoint emits. Also carries the nested-HEADER control arm from
+   * k146b's staging (round-2 fold 4).
+   */
+  @Test
+  void k150ClassHeaderShadowDoesNotSuppressCoAnnotation() throws IOException {
+    Path root = springRoot("k150-header-shadow/src/main/java");
+    write(root, "demo/Header150.java", """
+        package demo;
+        import org.springframework.amqp.rabbit.annotation.RabbitHandler;
+        import org.springframework.amqp.rabbit.annotation.RabbitListener;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        \u0040RabbitListener(queues = "orders")
+        public class Header150 {
+          public @interface RabbitListener { String queues() default ""; }
+          \u0040RabbitHandler
+          public void handle(String message) { }
+          \u0040RabbitHandler
+          public void methodLevelNamesake(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        root, List.of(metadata("spring-listener-annotations")));
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().equals("demo.Header150#handle"))
+            .count(),
+        "the class-header @RabbitListener co-annotation binds the IMPORT "
+            + "(a member namesake's scope starts inside the class body, "
+            + "JLS 6.3) — the @RabbitHandler entrypoint EMITS; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K150b (#246 §CR1 P1, CR-2, RED on current tree): the
+   * \u0040EnableJpaRepositories class-header configuration with a same-CU
+   * member namesake — today the header-scoped guard fires with
+   * file.typeName() as owner, the annotation occurrence is dropped, and
+   * the configured repositoryBaseClass is LOST (the downstream
+   * SimpleJpaRepository-DEFINITE selection rides on it). Post-P1 the
+   * configuration survives. Pinned at the scanner surface
+   * (springRepositoryBaseClasses), the direct contract of the CR thread.
+   */
+  @Test
+  void k150bEnableJpaRepositoriesHeaderSurvivesMemberNamesake()
+      throws IOException {
+    Path root = springRoot("k150b-jpa-header/src/main/java");
+    write(root, "demo/Config150.java", """
+        package demo;
+        import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+        import org.springframework.data.repository.CrudRepository;
+        @EnableJpaRepositories(repositoryBaseClass = demo.CustomBase.class)
+        public class Config150 {
+          public @interface EnableJpaRepositories { }
+          interface OrderRepo extends CrudRepository<Object, Long> { }
+        }
+        """);
+    write(root, "demo/CustomBase.java", """
+        package demo;
+        public class CustomBase { }
+        """);
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id("k150b-jpa-header")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("fsi-spring-boot")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    assertTrue(new SourceMetadataScanner(context).springRepositoryBaseClasses()
+            .stream().anyMatch(item -> item.toString().contains("CustomBase")),
+        "the class-header @EnableJpaRepositories binds the import at its "
+            + "own header (the member namesake is out of scope there, "
+            + "JLS 6.3) — the configured base class survives; bases: "
+            + new SourceMetadataScanner(context).springRepositoryBaseClasses());
+  }
+
+  /**
+   * K151 (#246 §CR1 P3, CR-5, RED on current tree): `\b` treats `$` as a
+   * boundary, but `$` IS a Java identifier part — a return type
+   * `T151$static` (nested class `$static`, a legal identifier) false-trips
+   * hasModifier("static") and drops a REAL initializer method. Post-P3
+   * (identifier boundaries) the initializer emits; genuinely-static
+   * initializers keep declining.
+   */
+  @Test
+  void k151DollarAdjacentTypeNameNotAModifier() throws IOException {
+    Path root = quarkusRoot("quarkus-k151/src/main/java");
+    write(root, "demo/H151.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class H151 { }
+        """);
+    write(root, "demo/T151.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class T151 {
+          static class $static { }
+          \u0040Inject H151 helper0;
+          \u0040Inject T151$static crossRead(H151 helper) { return null; }
+          \u0040Inject void instanceInit(H151 helper) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("T151#crossRead"))
+            .count(),
+        "the $-adjacent return type spelling is NOT a modifier — the "
+            + "initializer keeps its injection fact (pre-fix \\bstatic\\b "
+            + "matched inside T151$static and dropped it); facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("T151#helper0"))
+            .count(),
+        "the ordinary instance field control; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("T151#instanceInit"))
+            .count(),
+        "the ordinary initializer control; facts: " + injections);
+  }
+
+  /**
+   * K146b (#246 §CR1 P2, CR-4; shape a RED on current tree, shape b a
+   * REGRESSION PIN per round-2 fold 2): a modifier run BETWEEN two
+   * annotation clusters — `static @Deprecated public @Inject` — escapes
+   * both modifier groups today (the match starts at `public`). The
+   * all-orders shape `public @Deprecated static @Inject final` is a pin
+   * (already declines). Post-P2 (mixed-prefix group) both decline.
+   */
+  @Test
+  void k146bInterleavedModifierOrdersDecline() throws IOException {
+    Path root = quarkusRoot("quarkus-k146b/src/main/java");
+    write(root, "demo/H146.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class H146 { }
+        """);
+    write(root, "demo/T146b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class T146b {
+          static \u0040Deprecated public \u0040Inject H146 aInterleaved;
+          public \u0040Deprecated static \u0040Inject final H146 bAllOrders;
+          \u0040Inject H146 instanceControl;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("T146b#aInterleaved")
+                || item.caller().contains("T146b#bAllOrders"))
+            .count(),
+        "static/final injected fields decline in EVERY modifier order "
+            + "(CDI 4.1 §3.6) — the interleaved cluster run no longer "
+            + "escapes the modifier groups; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("T146b#instanceControl"))
+            .count(),
+        "the ordinary instance field control; facts: " + injections);
+  }
+
+  /**
+   * K152 (#246 §CR1 P8, CR-10, RED on current tree): Spring field-injects
+   * FINAL instance fields (reflection setAccessible; the merge base
+   * emitted those facts) while \u0040Autowired STATIC fields are skipped by
+   * Spring's own contract. The §C decline applied the CDI rule
+   * framework-wide and silently regressed Spring. Post-P8: final declines
+   * only under QUARKUS; Spring final fields keep their facts; static
+   * declines under BOTH frameworks.
+   */
+  @Test
+  void k152SpringFinalFieldKeepsFactStaticDeclines() throws IOException {
+    Path root = springRoot("k152-spring-final/src/main/java");
+    write(root, "demo/S152.java", """
+        package demo;
+        public class S152 { }
+        """);
+    write(root, "demo/App152.java", """
+        package demo;
+        import org.springframework.beans.factory.annotation.Autowired;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class App152 {
+          \u0040Autowired final S152 finalField;
+          \u0040Autowired static S152 staticField;
+          \u0040Autowired S152 instanceField;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        root, List.of(new AnalysisContext.FrameworkMetadata(
+            "spring-bean-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("App152#finalField"))
+            .count(),
+        "Spring INJECTS final instance fields (reflective setter, "
+            + "merge-base parity restored) — the dependency fact stays; "
+            + "facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("App152#staticField"))
+            .count(),
+        "Spring skips @Autowired STATIC fields by its own contract — no "
+            + "fabricated fact; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("App152#instanceField"))
+            .count(),
+        "the ordinary instance field control; facts: " + injections);
+  }
+
+  /**
+   * K153 (#246 §CR1 P9, CR-11, RED on current tree): interface fields are
+   * implicitly public static final (JLS 9.3) — both modifier groups empty,
+   * an \u0040Inject field inside an interface fabricates an injection point
+   * today. Post-P9 the interface-owned member declines; the class's own
+   * instance field emits. Annotation-type members render kind
+   * "interface" (TYPE_DECLARATION's kind group) — covered by the same
+   * check (probed).
+   */
+  @Test
+  void k153InterfaceImplicitModifiersDecline() throws IOException {
+    Path root = quarkusRoot("quarkus-k153/src/main/java");
+    write(root, "demo/H153.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class H153 { }
+        """);
+    write(root, "demo/B153.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class B153 {
+          interface Constants {
+            \u0040Inject H153 value = null;
+          }
+          // #246 §CR1 impl-review fold F5: annotation-type members render
+          // kind "interface" (the TYPE_DECLARATION kind group), so the
+          // single kind check covers them — pinned by arm, not by the
+          // scratch probe alone.
+          @interface Marker153 {
+            \u0040Inject H153 annotationMember = null;
+          }
+          \u0040Inject H153 real;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Constants#value")
+                || item.caller().contains("B153$Constants#value")
+                || item.caller().contains("Marker153#annotationMember")
+                || item.caller().contains("B153$Marker153#annotationMember"))
+            .count(),
+        "interface fields are implicitly public static final (JLS 9.3) "
+            + "— never injection points; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("B153#real"))
+            .count(),
+        "the class's own instance field control; facts: " + injections);
+  }
+
+  /**
+   * K143b (#246 §CR1 P4, CR-6, namesake arm RED on current tree): the
+   * spaced wildcard spelling `import jakarta.enterprise.inject.* ;` —
+   * importsCdiProducer parses it (whitespace-tolerant regex) but the
+   * wildcardCdiImporter substring check misses it, silently DISARMING the
+   * top-level-namesake guard: the lookalike emits today (false DEFINITE:
+   * on-demand &lt; same-CU top-level, JLS 6.4.1/7.5.1). Post-P4 (one
+   * import parser + literal-masked view): the namesake declines, the
+   * spaced wildcard producer alone emits, and an in-literal import string
+   * cannot arm the guard by itself.
+   */
+  @Test
+  void k143bSpacedWildcardImportArmsTheNamesakeGuard() throws IOException {
+    Path root = quarkusRoot("quarkus-k143b/src/main/java");
+    // #246 §CR2 Q4 (CR 4898901362): the namesake fixture moves to its
+    // own package, mirroring the P6 fix for k143 — a package-private
+    // top-level @interface Produces in the SAME package also shadowed
+    // the wildcard import in SpacedProd143b, parasitizing the
+    // positive control. The F1/Q6 filter fixes ride the same batch.
+    write(root, "other/Namesake143b.java", """
+        package other;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.* ;
+        import demo.Widget143b;
+        \u0040ApplicationScoped
+        public class Namesake143b {
+          \u0040Produces
+          Widget143b lookalike() { return null;
+          }
+          String trap = "import jakarta.enterprise.inject.*;";
+        }
+        // The top-level namesake rides AFTER the class so the file's
+        // primary-type extraction picks the CLASS (the first declared
+        // type wins) — with the @interface FIRST the fixture poisons
+        // its own primary-type machinery (typeName becomes the
+        // interface, the class candidate never forms, the pipeline
+        // declines LONG before the guard the cell exists to probe).
+        @interface Produces { }
+        """);
+    write(root, "demo/Widget143b.java", """
+        package demo;
+        public class Widget143b { }
+        """);
+    write(root, "demo/SpacedProd143b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.* ;
+        \u0040ApplicationScoped
+        public class SpacedProd143b {
+          \u0040Produces
+          Widget143b real() { return null; }
+        }
+        """);
+    write(root, "demo/Consumer143b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class Consumer143b {
+          \u0040Inject Widget143b widget;
+        }
+        """);
+
+    // #246 §CR1 (round-1 F3 EMPIRICAL CORRECTION, second half): the
+    // admission is pinned at the CANDIDATE surface, not the resolution
+    // surface — the namesake file is a multi-type CU (the top-level
+    // @interface Produces beside the class), so the javac multi_type_file
+    // abstention already deactivates its candidate at RESOLUTION time
+    // (verified by run: the resolution channel declines on the current
+    // tree for that unrelated reason, masking CR-6's guard-level gap).
+    // cdiProducerAnnotation's admission is the "admits a non-CDI
+    // producer" the CR thread names: the candidate MUST NOT FORM.
+    AnalysisContext candidateContext = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(metadata("quarkus-cdi-annotations"))
+        .build();
+    List<String> candidateIds =
+        new SourceMetadataScanner(candidateContext)
+            .beanCandidates(AnalysisContext.Framework.QUARKUS).stream()
+            .map(candidate -> candidate.candidateId())
+            .toList();
+    assertEquals(0, candidateIds.stream()
+            .filter(id -> id.startsWith("other.Namesake143b#lookalike"))
+            .count(),
+        "the spaced wildcard import STILL ARMS "
+            + "guard — the lookalike candidate never forms (on-demand "
+            + "< same-CU top-level, JLS 6.4.1; the substring check missed "
+            + "the space before ; and silently disarmed the guard — "
+            + "probe receipt: the trap-free CLASS-FIRST fixture forms "
+            + "other.Namesake143b#lookalike() today; an earlier draft's "
+            + "in-literal trap string accidentally ARMED the guard via "
+            + "the no-space spelling inside the literal and masked the "
+            + "RED, and an @interface-first order poisoned the primary-"
+            + "type extraction long before the guard); candidates: "
+            + candidateIds);
+    List<String> controlIds = candidateIds.stream()
+        .filter(id -> id.startsWith("demo.SpacedProd143b#real"))
+        .toList();
+    assertEquals(1, controlIds.size(),
+        "the spaced wildcard import WITHOUT a namesake binds the "
+            + "canonical annotation — the REAL producer candidate "
+            + "forms; candidates: " + candidateIds);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Consumer143b#widget"))
+            .filter(item -> item.callee().startsWith("demo.SpacedProd143b#real"))
+            .count(),
+        "the spaced wildcard import WITHOUT a namesake binds the "
+            + "canonical annotation — the REAL producer resolves; facts: "
+            + injections);
+  }
+
+  /**
+   * K154 (#246 §CR1 P11, CR-13, RED on current tree): a Java 25 compact
+   * file's zerodepth member namesake has no enclosing declared TypeInfo —
+   * the guard skips it and the import binds, fabricating a producer
+   * candidate. Post-P11 the implicit class IS the enclosing scope
+   * (file.typeName(), identity by construction) and the namesake
+   * shadows at any owner inside the implicit class. The control arm
+   * (no-namesake compact producer) keeps its candidate.
+   */
+  @Test
+  void k154ImplicitClassMemberNamesakeShadowsImport() throws IOException {
+    Path root = quarkusRoot("quarkus-k154/src/main/java");
+    // Compact (implicit-class) files carry NO package declaration —
+    // a package-having compact file is not a legal implicitly-declared
+    // class shape (and the scanner rejects it as a no-top-level-type
+    // file), so the whole k154 fixture rides the DEFAULT package.
+    write(root, "Widget154.java", """
+        public class Widget154 { }
+        """);
+    write(root, "Namespace154.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040Produces
+        Widget154 make() { return null; }
+        void main() { }
+        @interface Produces { }
+        """);
+    write(root, "Real154.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040Produces
+        Widget154 real() { return null; }
+        void main() { }
+        """);
+    write(root, "Consumer154.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class Consumer154 {
+          \u0040Inject Widget154 widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 25);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("Namespace154#make"))
+            .count(),
+        "the compact file's member @interface Produces shadows the "
+            + "import inside the implicit class (JLS 6.4.1; the implicit "
+            + "class is the enclosing scope at zero depth) — the "
+            + "lookalike is no CDI producer; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Consumer154#widget"))
+            .filter(item -> item.callee().startsWith("Real154#real"))
+            .count(),
+        "the no-namesake compact producer control keeps resolving; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K155 (#246 §CR1 P12, CR-14, RED on current tree): the anonymous
+   * marker aliases onto a REAL class through Quartz's package-prefix
+   * strip — `"\uE000anonymous".substring("x".length()+1)` renders
+   * `nonymous`, the dotted build yields `x.nonymous`, and the registrar
+   * literal matches the nested anonymous-body Job declarations it never
+   * named. Post-P12 (anonymous-owner decline after typeName) the aliasing
+   * dies; the real x.nonymous job keeps its entrypoint; and no fact or
+   * evidence string carries the raw marker (the k148 hygiene arm).
+   */
+  @Test
+  void k155QuartzAnonymousOwnerDoesNotAliasOntoRealJob() throws IOException {
+    Path root = springRoot("k155-quartz-alias/src/main/java");
+    write(root, "x/nonymous.java", """
+        package x;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class nonymous implements Job {
+          public void execute(JobExecutionContext c) throws JobExecutionException { }
+        }
+        """);
+    write(root, "x/Holder.java", """
+        package x;
+        import org.quartz.Job;
+        import org.quartz.JobExecutionContext;
+        import org.quartz.JobExecutionException;
+        public class Holder {
+          Object value = new Object() {
+            static class Hidden implements Job {
+              public void execute(JobExecutionContext c) throws JobExecutionException { }
+              static class Nested implements Job {
+                public void execute(JobExecutionContext c) throws JobExecutionException { }
+              }
+            }
+          };
+        }
+        """);
+    write(root, "demo/Registrar155.java", """
+        package demo;
+        import org.quartz.JobBuilder;
+        import org.quartz.JobDetail;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        @Configuration
+        public class Registrar155 {
+          \u0040Bean
+          public JobDetail myJobDetail() {
+            return JobBuilder.newJob(x.nonymous.class).build();
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        root, QUARTZ_JOB);
+    List<SemanticCallFacts.Fact> quartz = quartzEntrypoints(facts);
+    assertEquals(1, quartz.stream()
+            .filter(item -> item.callee().equals("x.nonymous#execute"))
+            .count(),
+        "exactly ONE quartz entrypoint for the REAL x.nonymous job — "
+            + "the marker-owned nested declarations do not alias onto "
+            + "it; facts: " + quartz);
+    String marker = String.valueOf((char) 0xE000);
+    assertTrue(quartz.stream().noneMatch(item ->
+                item.callee().contains(marker)
+                    || item.evidence().stream()
+                        .anyMatch(evidence -> evidence.toString().contains(marker)))
+            && facts.frameworkFacts().stream()
+                .noneMatch(item -> item.callee().contains(marker)
+                    || item.caller().contains(marker)),
+        "the raw U+E000 marker never appears in any quartz fact or "
+            + "evidence string; facts: " + quartz);
+  }
+
+
+  /**
+   * K156 (#246 §CR1 P10, CR-3): the generated-facts gate's decline is
+   * VISIBLE — each anonymous-body generated method the bounded model
+   * drops carries a declined-declaration record with its source path and
+   * line (the AGENTS "incomplete scans must be visible" rule; exactly the
+   * records the k148 cell kept out of the FACT set, riding the P10
+   * channel that never touches scan.diagnostics() or certification).
+   * The no-fact half is k148's; the control (declared methods keep their
+   * true-owner facts) is k148's GenCompact#plain arm.
+   */
+  @Test
+  void k156GeneratedAnonymousDeclineIsVisible() throws IOException {
+    Path root = springRoot("k156-generated-visibility/src/main/java");
+    write(root, "App.java", """
+        public class App { }
+        """);
+    Path generatedRoot = root.getParent().resolve("generated-src/main/java");
+    write(generatedRoot, "GenCompact.java", """
+        Object holder = new Runnable() {
+          void hop() { }
+          public void run() { }
+        };
+        void plain() { }
+        """);
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(25)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .generatedSourceRoot("generated-src/main/java", generatedRoot,
+            AnalysisContext.Scope.PRODUCTION, true, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-generated-source-root", "generated_source_root",
+            AnalysisContext.MetadataStatus.OBSERVED, "generated-src/main/java"))
+        .build();
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    List<SemanticCallFacts.Diagnostic> visibility = facts.declinedDeclarations();
+    assertEquals(2, visibility.stream()
+            .filter(item -> item.path().contains("GenCompact.java"))
+            .count(),
+        "each declined generated method carries a record (hop + run — the "
+            + "k148 pair; sort+distinct collapses the gate's duplicate "
+            + "collection passes); records: " + visibility);
+    assertTrue(visibility.stream().anyMatch(item ->
+                item.code().equals("declared_declaration_declined")
+                    && item.detail().contains("line 2")
+                    && item.detail().contains("anonymous body")),
+        "the record names the path, LINE, and reason; records: " + visibility);
+    assertTrue(facts.diagnostics().isEmpty(),
+        "the records never enter the scan-global diagnostics (the isUnique "
+            + "blast radius stays empty); diagnostics: "
+            + facts.diagnostics());
+  }
+
+  /**
+   * K157 (#246 §CR1 P10, CR-12): the classic-main gate's decline is
+   * VISIBLE — an anonymous-class main IS genuinely launchable
+   * (App$1 exits 0), and the bounded model's drop of it carries a
+   * declined-declaration record with path, line, and the coverage note,
+   * while NO main fact mints under the marker. The real top-level main's
+   * control fact stays.
+   */
+  @Test
+  void k157AnonymousMainDeclineIsVisible() throws IOException {
+    Path root = springRoot("k157-main-visibility/src/main/java");
+    write(root, "Holder157.java", """
+        public class Holder157 {
+          Object anonymous = new Object() {
+            public static void main(String[] args) { }
+          };
+        }
+        """);
+    write(root, "Real157.java", """
+        public class Real157 {
+          public static void main(String[] args) { }
+        }
+        """);
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id("spring-production")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("fsi-spring-boot")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().equals("Real157#main"))
+            .count(),
+        "the real top-level main keeps its fact (control); facts: "
+            + facts.frameworkFacts());
+    String marker = String.valueOf((char) 0xE000);
+    assertTrue(facts.frameworkFacts().stream().noneMatch(item ->
+                item.callee().contains(marker) || item.caller().contains(marker)),
+        "no anonymous main mints under the marker (k148's discipline); "
+            + "facts: " + facts.frameworkFacts());
+    List<SemanticCallFacts.Diagnostic> visibility = facts.declinedDeclarations();
+    assertEquals(1, visibility.stream()
+            .filter(item -> item.path().contains("Holder157.java"))
+            .count(),
+        "the declined anonymous main carries exactly one record "
+            + "(the gate runs on the single scan's mainMethods pass); "
+            + "records: " + visibility);
+    assertTrue(visibility.stream().anyMatch(item ->
+                item.detail().contains("line 3")
+                    && item.detail().contains("launchable as Outer$1")),
+        "the record names the path, LINE, and the coverage story; "
+            + "records: " + visibility);
+    assertTrue(facts.diagnostics().isEmpty(),
+        "the record never enters the scan-global diagnostics; diagnostics: "
+            + facts.diagnostics());
+  }
+
+
+  /**
+   * K150c (#246 §CR1 P1, impl-review round-1 fold F2): the header
+   * variant's FIRES half — a member namesake of a PROPER ANCESTOR class
+   * does shadow the import at the nested class's header (JLS 6.3: the
+   * ancestor's body covers the nested class's header). k150 pinned only
+   * the SILENT half (self-member namesake); a conjunct inversion would
+   * keep the whole suite green while re-admitting false canonical
+   * occurrences — this cell closes the open matrix arm. The
+   * nested-in-self shape stays silent (the second conjunct).
+   */
+  @Test
+  void k150cAncestorHeaderShadowStillFires() throws IOException {
+    Path root = springRoot("k150c-ancestor-header/src/main/java");
+    write(root, "demo/Outer150.java", """
+        package demo;
+        import org.springframework.amqp.rabbit.annotation.RabbitHandler;
+        import org.springframework.amqp.rabbit.annotation.RabbitListener;
+        import org.springframework.stereotype.Component;
+        public class Outer150 {
+          public @interface RabbitListener { String queues() default ""; }
+          @Component
+          @RabbitListener(queues = "never")
+          public static class Inner150 {
+            \u0040RabbitHandler
+            public void handle(String message) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        root, List.of(metadata("spring-listener-annotations")));
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().equals("demo.Outer150$Inner150#handle"))
+            .count(),
+        "the ANCESTOR's member @interface RabbitListener is IN SCOPE at "
+            + "the nested class's header (JLS 6.3: Outer150's body covers "
+            + "it) — the co-annotation declines and the @RabbitHandler "
+            + "entrypoint is correctly LOST (the FIRES half; a conjunct "
+            + "inversion re-admitting it is the false-DEFINITE channel "
+            + "this cell closes); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K156b (#246 §CR1 P10, impl-review round-1 fold F3): the
+   * CONSUMER half of the visibility channel — the JSON writer renders
+   * the declinedDeclarations section when non-empty and OMITS the key
+   * when empty (the #108 byte-identity class); the field order matches
+   * the diagnostics mapper. Pinned at the writer, the feature's actual
+   * scan-consumer surface.
+   */
+  @Test
+  void k156bDeclinedDeclarationsWriterSurface() throws IOException {
+    Path root = springRoot("k156b-writer-surface/src/main/java");
+    write(root, "PlainApp.java", """
+        public class PlainApp {
+          public static void main(String[] args) { }
+        }
+        """);
+
+    AnalysisContext controlContext = AnalysisContext.builder()
+        .id("spring-production")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("fsi-spring-boot")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    java.nio.file.Path emptyOut =
+        java.nio.file.Files.createTempFile("k156b-empty", ".json");
+    SemanticCallFactsJsonWriter.write(
+        new JavaAnalysisAdapter().analyze(controlContext, AnalysisGraph.empty()),
+        null, emptyOut);
+    String emptyJson = java.nio.file.Files.readString(emptyOut);
+    assertFalse(emptyJson.contains("declinedDeclarations"),
+        "the section key is ABSENT when the list is empty (the #108 "
+            + "byte-identity class: no output may gain a key); json head: "
+            + emptyJson.substring(0, Math.min(400, emptyJson.length())));
+
+    Path anonRoot = springRoot("k156b-writer-anon/src/main/java");
+    write(anonRoot, "Holder156b.java", """
+        public class Holder156b {
+          Object anonymous = new Object() {
+            public static void main(String[] args) { }
+          };
+        }
+        """);
+    AnalysisContext anonContext = AnalysisContext.builder()
+        .id("spring-production")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("fsi-spring-boot")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", anonRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    java.nio.file.Path anonOut =
+        java.nio.file.Files.createTempFile("k156b-anon", ".json");
+    SemanticCallFactsJsonWriter.write(
+        new JavaAnalysisAdapter().analyze(anonContext, AnalysisGraph.empty()),
+        null, anonOut);
+    String anonJson = java.nio.file.Files.readString(anonOut);
+    assertTrue(anonJson.contains("declinedDeclarations")
+            && anonJson.contains("declared_declaration_declined")
+            && anonJson.contains("Holder156b.java"),
+        "the section RENDERS (code, path, line detail) when "
+            + "non-empty — the scan-consumer surface P10 exists for; "
+            + "json head: " + anonJson.substring(0, Math.min(400, anonJson.length())));
+  }
+
+
+  // ------------------------------------------------------------------
+  // #246 §CR2 — CodeRabbit round-2 dispositions (PLAN-246 §CR2,
+  // round-1 adversarial fold 196723be; Q1 crash first).
+  // ------------------------------------------------------------------
+
+  /**
+   * K159 (#246 §CR2 Q1, CR 4898901346, RED on current tree by NPE):
+   * the in-header-literal shape — `@Note("@Inject H f;")` in the class
+   * annotation block — matches INJECT_FIELD (the matcher reads
+   * structuralSource, which strips comments but NOT literals), and the
+   * match sits BEFORE any type body: innermostType returns null and the
+   * P9 interface gate NPEs, killing injectionPoints() for the whole
+   * file. Post-Q1: the null innermost type declines the garbage match
+   * (a match before any class body is the documented §C in-literal
+   * class — the correct verdict), and the class's REAL members emit.
+   * Fold-F4 receipts: the real control member is REQUIRED (the quoted
+   * CR fixture has none) and the vs-merge-base delta (the in-header-
+   * literal injection was MINTED at merge base through the
+   * containing-empty branch) is recorded in RESOLUTION-246 §CR2.
+   */
+  @Test
+  void k159InHeaderLiteralMatchDoesNotCrash() throws IOException {
+    Path root = quarkusRoot("quarkus-k159/src/main/java");
+    write(root, "demo/Note159.java", """
+        package demo;
+        public @interface Note159 {
+          String value();
+        }
+        """);
+    write(root, "demo/H159.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class H159 { }
+        """);
+    write(root, "demo/Bean159.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        @Note159("@Inject H159 f;")
+        public class Bean159 {
+          \u0040Inject H159 real;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Bean159#real"))
+            .count(),
+        "the class's REAL member keeps its injection fact (the control "
+            + "the CR fixture lacked); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Bean159#f"))
+            .count(),
+        "the IN-HEADER-LITERAL match is declined (a match before any "
+            + "type body is garbage — never an injection point); facts: "
+            + injections);
+  }
+
+  /**
+   * K160 (#246 §CR2 Q2, CR 4898901361; EMPIRICAL RE-DERIVATION, receipted
+   * by run): Java's default \w is ASCII-only, so the §CR1-P3 lookarounds
+   * `[\w$]` miss Unicode identifier parts. A full-pipeline cell is
+   * UNREACHABLE today (probe receipt: the upstream extraction charsets
+   * — METHOD's return type, INJECT_FIELD's type/name, the
+   * TYPE_DECLARATION name groups — are all ASCII-\w-bound, so a
+   * Unicode return type like éstatic is never extracted at all; the
+   * mangled first draft confirmed it — no fact, no gate fired); the
+   * boundary fix is nevertheless real at the SHARED SEAM this cell pins
+   * directly: hasModifier's inputs already carry return-type and header
+   * text from MANY channels (k151's $static reached it through the
+   * ASCII end), and the seam must not misread ANY identifier part.
+   * The \p{javaJavaIdentifierPart} form is pinned on both
+   * directions: é adjacent (and the receipted family ¥, U+0301,
+   * U+00AD, U+200E — all javaIdentifierPart=true), $ adjacent, and
+   * the genuinely-static control still matching.
+   */
+  @Test
+  void k160UnicodeAdjacentTypeNameNotAModifier() {
+    // The identifier-part-adjacent shapes: the modifier keyword is
+    // INSIDE an identifier token — never a modifier.
+    for (String identifier : List.of(
+        "T" + "\u00E9" + "static", "T\u00A5static",
+        "T\u0301static", "T\u00ADstatic", "T\u200Estatic",
+        "T$static")) {
+      String block = "\u0040Inject " + identifier + " init(H helper) { }";
+      assertFalse(SourceMetadataScanner.hasModifier(block, "static"),
+          identifier + ": an identifier-part interior hit is not a "
+              + "modifier (the \u00E9 family, U+00A5/U+0301/U+00AD/"
+              + "U+200E, and $ are all javaIdentifierPart \u2014 the "
+              + "old ASCII [\\w$] lookarounds missed the Unicode arms "
+              + "and false-tripped)");
+      assertFalse(SourceMetadataScanner.hasModifier(block, "final"),
+          "same boundary, other modifier; block: " + block);
+    }
+    // The true-modifier shapes still match on both boundaries
+    // (regression arms of the P3 direction).
+    assertTrue(SourceMetadataScanner.hasModifier(
+        "static \u0040Inject H f;", "static"));
+    assertTrue(SourceMetadataScanner.hasModifier(
+        "\u0040Inject static H f;", "static"));
+    assertTrue(SourceMetadataScanner.hasModifier(
+        "public static void main", "static"));
+    assertFalse(SourceMetadataScanner.hasModifier(
+        "\u0040Inject H f;", "static"),
+        "a clean block with no modifier text does not match");
+  }
+
   private Path springRoot(String relative) {
     return temp.resolve(relative);
   }

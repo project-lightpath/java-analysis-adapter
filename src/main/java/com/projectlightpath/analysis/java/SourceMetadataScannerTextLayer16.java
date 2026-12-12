@@ -53,7 +53,15 @@ static String typeContaining(SourceFile file, int index) {
   /** Computes the containing type for one offset without the per-file memo. */
 static String computeTypeContaining(SourceFile file, int index) {
     if (anonymousTypeContaining(file, index) != null) {
-      return "unknown";
+      // #246 item A: the anonymous range reports the NON-COLLIDABLE
+      // marker (U+E000 is not an identifier character — no real class
+      // binary name can equal it), replacing the bare "unknown" that
+      // collided with a real default-package class named unknown.
+      // Consumers: comparisons fail naturally; bean-model mints
+      // DECLINE the marker; open-world renders go through
+      // displayOwner (the historical "unknown" display stays
+      // byte-identical); isAnonymousOwner is the sharing test.
+      return SourceMetadataScanner.ANONYMOUS_OWNER;
     }
     List<TypeInfo> containing = typeDeclarations(file).stream()
         .filter(type -> type.start() <= index && type.end() >= index)

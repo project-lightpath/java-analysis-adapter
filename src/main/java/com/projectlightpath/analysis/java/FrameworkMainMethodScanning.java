@@ -45,6 +45,22 @@ final class FrameworkMainMethodScanning {
         }
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
+        if (SourceMetadataScanner.isAnonymousOwner(declaringType)) {
+          // #246 item A: an anonymous class never mints under the
+          // bounded model — but it IS genuinely launchable (CR-12’s
+          // probe: App$1 runs and exits 0), so the coverage loss must
+          // be VISIBLE per AGENTS (§CR1 P10): the record carries the
+          // path and line out to the facts’ visibility section (NOT
+          // scan.diagnostics(): the isUnique blast radius). The mint
+          // decline itself stays (k148/k157 pin the no-fact half).
+          // (Pre-§A the colliding owner fabricated a “main” for the
+          // real class of that name — the original defect.)
+          scanner.noteDeclinedDeclaration(file.displayPath(), method.line(),
+              "main method in an anonymous body declined "
+                  + "(launchable as Outer$1 in the JVM, unnameable in "
+                  + "the bounded model)");
+          continue;
+        }
         emitMain(scanner, file, method, declaringType, result);
       }
     }
@@ -492,7 +508,16 @@ final class FrameworkMainMethodScanning {
     if (QUARKUS_RUN_QUALIFIED.matcher(body).find()) {
       return true;
     }
-    if (!scanner.importedTypes("Quarkus", file).contains("io.quarkus.runtime.Quarkus")) {
+    // #246 item B (ENCLOSING-SCOPED, the memberTypeShadowsImport
+    // pattern): a MEMBER type named Quarkus shadows the single-type
+    // import only inside its enclosing type's body (JLS 6.4.1/6.3;
+    // a namesake in a SIBLING type is out of scope at the usage, the
+    // z23c10 rule).
+    String runnerOwner = scanner.typeContaining(
+        file, scanner.declarationStart(file, method.start()));
+    if (!scanner.importedTypes("Quarkus", file).contains("io.quarkus.runtime.Quarkus")
+        || SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+            file, "Quarkus", runnerOwner)) {
       return false;
     }
     return QUARKUS_RUN_SIMPLE.matcher(body).find();

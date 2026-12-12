@@ -67,13 +67,17 @@ public final class JavaAnalysisAdapter {
       }
       AnalysisGraph graph = baseGraphProvider.analyze(graphContext, dependencies);
       SemanticCallFacts facts = enrich(derived, graph, () -> dependencies);
+      // #246 §CR1 P10 (round-2 fold 5a): the re-wrap forwards the
+      // declined-declaration records too — an archive run must not
+      // silently drop them.
       return new SemanticCallFacts(
           context,
           graph,
           facts.providerFacts(),
           facts.frameworkFacts(),
           facts.links(),
-          facts.diagnostics());
+          facts.diagnostics(),
+          facts.declinedDeclarations());
     }
   }
 
@@ -165,9 +169,23 @@ public final class JavaAnalysisAdapter {
     // lazily-cached walk is the run's root-state snapshot. The shared
     // gate (AdapterScanDiagnostics.needsScanner — stated once,
     // implementation review round 1 finding 1) keeps every other shape
-    // scanner-free.
-    SourceMetadataScanner sharedScanner = AdapterScanDiagnostics.needsScanner(context)
-        ? new SourceMetadataScanner(context) : null;
+    // scanner-free. #246 §CR2 Q5 (CR 4898901351): a run whose selected
+    // model is the BoundedFrameworkModel builds its scanner HERE
+    // regardless of the needsScanner verdict — that model would
+    // otherwise construct a PRIVATE scanner (BoundedFrameworkModel's
+    // enrich fallback) whose declined-declaration records never
+    // reach the facts (SOURCE_ARCHIVE and the two-arg BINARY_ARCHIVE
+    // shape; the delta receipted in RESOLUTION-246 §CR2). Memory is
+    // DOWN, not neutral: the shared instance replaces the private
+    // duplicate; the isUnique blast radius is safe (all four
+    // scanDiagnostics sub-producers gate on SOURCE_TREE/SPRING_BOOT
+    // BEFORE consulting a scanner, so no archive run gains
+    // diagnostics — the plan-review round-1 F10 receipt).
+    boolean modelBuildsItsOwnScanner =
+        selectedModel instanceof BoundedFrameworkModel;
+    SourceMetadataScanner sharedScanner =
+        AdapterScanDiagnostics.needsScanner(context) || modelBuildsItsOwnScanner
+            ? new SourceMetadataScanner(context) : null;
     List<SemanticCallFacts.Diagnostic> diagnostics =
         AdapterScanDiagnostics.scanDiagnostics(context, sharedScanner);
     // CodeRabbit CR-1 (PR #241): materialize the shared content
@@ -198,13 +216,18 @@ public final class JavaAnalysisAdapter {
             ? boundedModel.enrich(context, graph, sharedScanner)
             : selectedModel.enrich(context, graph),
         providerFacts);
+    // #246 §CR1 P10: the declined-declaration visibility records join
+    // the facts (null-safe: the scanner-free shapes produce none).
     return new SemanticCallFacts(
         context,
         graph,
         providerFacts,
         frameworkFacts,
         links(providerFacts, frameworkFacts),
-        diagnostics);
+        diagnostics,
+        sharedScanner == null
+            ? List.of()
+            : sharedScanner.declinedDeclarations());
   }
 
 

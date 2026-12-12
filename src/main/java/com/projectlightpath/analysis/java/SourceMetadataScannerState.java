@@ -96,9 +96,32 @@ static final Pattern UNQUALIFIED_PROXY_CALL = Pattern.compile(
 static final Pattern STATIC_PROXY_IMPORT = Pattern.compile(
       "(?m)^\\s*import\\s+static\\s+java\\.lang\\.reflect\\.Proxy\\.(?:newProxyInstance|\\*)\\s*;");
 static final Pattern INJECT_FIELD = Pattern.compile(
-      "(?ms)((?:(?:@[A-Za-z_][\\w.]*(?:\\s*\\([^;{}]*\\))?\\s*)+)"
-          + "(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*"
-          + ")([\\w.$<>?,\\[\\] ]+)\\s+(\\w+)\\s*(?:=[^;]*)?;");
+    // #246 item C + §CR1 P2 + §CR2 Q3 (impl-review F8): the field's
+    // INJECT_FIELD scanner — re-split twice since the original (the
+    // 5-group intermediate was superseded). The CURRENT layout is
+    // FOUR groups: (1) mixed lead (annotations INTERLEAVED with
+    // modifier words), (2) trailing modifiers, (3) type, (4) name;
+    // the terminator is retained.
+    // #246 §CR1 P2 (CR-4) + §CR2 Q3 (CR 4898901356): the MIXED-PREFIX
+    // lead — repeated clusters of (optional modifiers + ONE
+    // annotation), >=1 annotation mandatory (JLS 8.3 permits any
+    // annotation/modifier interleaving). The §CR2 de-nesting removed
+    // the inner annotation-+: one annotation per outer repetition
+    // (adjacent annotations consume two reps) — the nested form was
+    // ambiguous and catastrophic-backtracking-prone (CR's probe:
+    // 840ms vs 9ms at 800 annotations; the plan-review round's:
+    // 146ms vs 0.62ms). Language byte-identical across the 44-shape
+    // probe. DISTINCT capture groups: (1) mixed lead (annotations
+    // INTERLEAVED with modifier words — hasModifier is safe on it:
+    // the §F chain masks annotation arguments and the P3/Q2 boundary
+    // ignores identifier-interior hits), (2) trailing modifiers,
+    // (3) type, (4) name; the terminator is retained (the
+    // annotated-loop-variable shape is a declared pre-existing
+    // non-invariant with the #243 boundary link — the round-1 fold
+    // F7 receipt, never a no-match claim).
+    "(?ms)((?:(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*(?:@[A-Za-z_][\\w.]*(?:\\s*\\([^;{}]*\\))?\\s*))+)"
+        + "((?:(?:public|protected|private|static|final|transient|volatile)\\s+)*)"
+        + "([\\w.$<>?,\\[\\] ]+)\\s+(\\w+)\\s*(?:=[^;]*)?;");
 static final Set<String> NON_QUALIFIER_ANNOTATIONS = Set.of(
       "Inject", "Autowired", "Resource", "Value", "Bean", "Produces", "Observes",
       "Service", "Component", "Repository", "Controller", "RestController", "Configuration",

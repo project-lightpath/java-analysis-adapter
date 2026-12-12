@@ -65,8 +65,8 @@ final class InheritedSuperclassResolution {
       // same compilation unit's top-level types, then the same package's
       // top-level declarations at any position. CodeRabbit rounds on
       // #172/#214.
-      if (QuartzRegistrarSiteScanning.memberTypeShadowsImport(
-          scanner, file, spelling, typeName)
+      if (SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+          file, spelling, typeName)
           || inheritedMemberTypeShadowsImport(
               scanner, file, spelling, typeName)) {
         return Optional.empty();

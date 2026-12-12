@@ -481,10 +481,18 @@ class ScannerExtractionCacheTest {
             + " (unresolvable-abstain, never the literal \"unknown\")");
     assertTrue(SourceMetadataScannerTextLayer13.isLocalType(file, plain),
         "a plain local in an implicit-class method classifies as local");
-    assertEquals("unknown",
-        SourceMetadataScannerTextLayer16.computeTypeContaining(
-            file, hidden.start()),
-        "an offset inside an anonymous body renders unknown");
+    // #246 item A (sanctioned edit, pin-inventory erratum): the raw
+    // anonymous owner is now the NON-COLLIDABLE marker (U+E000 is not
+    // an identifier character); the historical "unknown" spelling
+    // survives only as the DISPLAY alias at render mints
+    // (MethodSymbol.displayName, memberIdentity). The pin's intent
+    // — an anonymous-body offset is classified ANONYMOUS, never a
+    // type name that can resolve — asserts the marker.
+    assertTrue(SourceMetadataScanner.isAnonymousOwner(
+            SourceMetadataScannerTextLayer16.computeTypeContaining(
+                file, hidden.start())),
+        "an offset inside an anonymous body renders the anonymous "
+            + "marker (never a resolvable type name)");
     assertEquals("Synthetic$1Plain",
         SourceMetadataScannerTextLayer16.computeTypeContaining(
             file, typeBodyStart(file, plain)),

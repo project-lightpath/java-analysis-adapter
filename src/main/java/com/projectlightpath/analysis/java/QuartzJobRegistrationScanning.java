@@ -54,6 +54,20 @@ final class QuartzJobRegistrationScanning {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(file)) {
         String typeName = scanner.typeContaining(file, type.start());
+        // #246 §CR1 P12 (CR-14): a class declared INSIDE an anonymous
+        // body reports the anonymous marker as its owner. Left ungated,
+        // jobNameMatches' dotted-form build strips the assumed package
+        // prefix off the marker ("anonymous".substring(pkg+1) ->
+        // e.g. "nonymous") and ALIASES it onto a REAL registrar-named
+        // job (probe-verified arithmetic; the marker also reaches the
+        // entrypoint fact symbol through the computed owner). The
+        // anonymous-owner decline kills the aliasing; the real job and
+        // the open-world display paths are untouched (k155). The
+        // substring(package+1) boundary hazard in jobNameMatches keeps
+        // its guarding comment there.
+        if (SourceMetadataScanner.isAnonymousOwner(typeName)) {
+          continue;
+        }
         SourceMetadataScannerState.MethodInfo entryMethod =
             entryMethod(scanner, file, type, typeName);
         if (entryMethod == null) {
@@ -152,8 +166,8 @@ final class QuartzJobRegistrationScanning {
     // not reach the Spring base class and arm B declines. A qualified
     // spelling is unambiguous.
     if (spelling.indexOf('.') < 0
-        && (QuartzRegistrarSiteScanning.memberTypeShadowsImport(
-                scanner, file, "QuartzJobBean", typeName)
+        && (SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+                file, "QuartzJobBean", typeName)
             || InheritedSuperclassResolution.inheritedMemberTypeShadowsImport(
                 scanner, file, "QuartzJobBean", typeName))) {
       return false;
@@ -211,6 +225,10 @@ final class QuartzJobRegistrationScanning {
    * {@code demo$jobs} package with the unrelated {@code demo.jobs}
    * package and fabricate a root for the unregistered namesake (Z36).
    */
+  // #246 §CR1 P12: the dotted build's substring(packageName.length()+1)
+  // is a BOUNDARY HAZARD for non-package spellings (the anonymous marker
+  // would strip to a colliding suffix) — guarded by the caller's
+  // isAnonymousOwner decline, never by arithmetic here.
   private static boolean jobNameMatches(
       String resolved, String declaredType,
       SourceMetadataScannerState.SourceFile file) {
