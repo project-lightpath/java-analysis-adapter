@@ -37,7 +37,12 @@ all dispositioned before implementation; convergence 0.30 → 0.72 → 0.88
   side rejects both because `present()` is presence-aware and the
   model's manifest⇄replay coupling requires completeness. Stricter than
   upstream in the fail-closed direction — sanctioned by the issue text
-  and pinned by cells X3b/X3c.
+  and pinned by cells X3b/X3c. Message-level sub-case: a gradle build
+  carrying an explicit-NULL replay field rejects here with the
+  non-Maven-tool message (Java decides replay presence by key
+  presence), where upstream rejects the same shape earlier with
+  "build.<field> must not be null" — behavior equivalent (both
+  fail-closed), message-only divergence.
 - **W4 — top-level `sourceRevision` validation mirror**: required
   non-blank ("analysis context sourceRevision is required") and must
   equal `provenance.sourceRevision` ("analysis context sourceRevision
@@ -91,5 +96,13 @@ moves identity into artifact content.
 - Top-level unknown-field acceptance for `application`,
   `fixture.repositoryPath` — but note top-level `sourceRevision` is now
   VALIDATED (W4) though still not bound into the model.
+- RECORDED PRE-EXISTING DIVERGENCE (re-pinned by X6, not changed by
+  this PR): the replay-without-manifest rule behaves differently in its
+  two sub-cases. A maven+complete-replay+no-manifest context is VALID
+  upstream (validateAbsentManifest's tail call accepts it) but fails
+  the adapter load (fail-closed, safe); a maven+no-replay+no-manifest
+  context loads here (X5) but fails upstream's decode. Both directions
+  are VPE-emission-invisible; X6 now freezes the first as expected
+  Java behavior.
 - Adapter attestation-output surface: awaits VPE #34's artifact schema
   (separate cycle when scheduled).
