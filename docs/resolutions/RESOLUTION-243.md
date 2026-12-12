@@ -132,7 +132,55 @@ member-shadows-import family.
 
 ## Item 3 — C7vvL: one-side-correlated override suppression
 
-(pending)
+- RED_243_3 (`b7406e52`): K153 — verified red by run (the base keeps
+  the extra fact; K125 tag-cell control green).
+- GREEN_243_3: the scoped STRICT correlation retry —
+  `JavacMemberCorrelation.correlatedMethodStrict` tolerates ONLY
+  the `multi_type_file` abstention (the strict request threads
+  `correlated` → `correlatedWithIndex`; comment-corrupted,
+  error-typed, member-absent, the bijection and the `windowed`
+  offset identity all unchanged; the `withSilencedEvidence`
+  build-failed conversion keeps the trigger from ever firing on a
+  failed index); `observerSignatureKey` retries through it only on
+  a standard-path `multi_type_file` abstention, and a retry that
+  also abstains falls to the TEXT key (the `\u0001` tag stays as
+  fallback defense). The javadoc's C-p1U mixed-domain paragraph is
+  corrected: the narrowed post-#243 one-side residual covers only
+  the other abstention causes.
+- Controls: K153b (a same-name same-arity member in the child
+  file's OTHER top-level type never disturbs the retry — the group
+  is same-file owner-scoped; the observable pinned); K153c
+  (comment-corrupted parameters keep the child on the TEXT key —
+  the guard fires before the retry, the base KEEPS the extra fact
+  at POSSIBLE: the narrowed residual, never a false DEFINITE).
+- Mutation mv243_3: retry trigger disabled ⇒ red exactly {K153,
+  K153b}; K153c and K125 stay green — the cells pin their own
+  defense.
+- Spike receipts (PLAN-243 §0.3): the design was validated on the
+  PR-242 reference tree first — global removal and scoped retry
+  both fixed the shape with K125 green and the 370-test sweep flip
+  clean.
+- Full gates (this item): java-lint zero new findings; adapter-test
+  320/320 zero failures on the clean tree.
+
+## All four items — status
+
+| Item | Finding | TDD chain | Gates |
+|------|---------|-----------|-------|
+| 4 | C7vvU whitespace-qualified annotation names | RED 938d279d → GREEN b703c99b → mv243_4 → REFACTOR 19409af8 | adapter-test 320/320, java-lint clean |
+| 2 | C7vvC producer-declaring nested beans | RED b54e2976 → GREEN e2a8c001 → mv243_2 | adapter-test 320/320 (clean rerun), java-lint clean |
+| 1 | C7vu- inherited injection sites | RED 2f0e1f8e → GREEN c0354f6c → mv243_1 (mixed-cell receipt corrected) → REFACTOR e4d93bca | adapter-test 320/320, java-lint clean |
+| 3 | C7vvL one-side-correlated override suppression | RED b7406e52 → GREEN (scoped STRICT retry) → mv243_3 | adapter-test 320/320, java-lint clean |
+
+Note: the k146 static/final FIELD defect is a red herring for THIS
+branch — the grafted cell set runs K105–K145; the defect stays #246
+scope (certified pristine baseline on the pre-graft trees, PLAN-243
+§0.3; the item-1 witness-local declaration-window defense keeps the
+new arm from fabricating through it).
+
+Post-implementation adversarial review loop: in progress (receipts
+to this document as rounds close). `make adapter-coverage` runs
+once after the review loop closes.
 
 ## Coverage lane note
 
