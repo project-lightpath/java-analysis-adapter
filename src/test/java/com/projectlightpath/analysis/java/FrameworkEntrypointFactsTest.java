@@ -11963,6 +11963,59 @@ final class FrameworkEntrypointFactsTest {
             + "is static methods only); facts: " + injections);
   }
 
+  /**
+   * K153 (#243 item 3, C7vvL, RED): the one-side-correlated GENUINE
+   * override. The base's key canonicalizes (single-type file, it
+   * correlates); the child's override abstains with
+   * {@code multi_type_file} (an unrelated top-level Helper class in
+   * the child's file — {@code singleTypeFile} counts every indexed
+   * type, nested included) so its key stays TEXT while the base's
+   * is CANONICAL — a GENUINE override then fails to suppress the
+   * inherited observer (the base keeps an EXTRA fact at POSSIBLE,
+   * the K125-recorded mixed-domain residual's other arm). The fix
+   * under RED: a STRICT correlation variant at the observer-key
+   * seam ONLY — tolerates the multi_type_file abstention, keeps
+   * every other abstention guard and the windowed offset identity
+   * — validated by spike on the PR-242 reference tree (PLAN-243
+   * §0.3: the scoped retry fixed this shape AND K125 stayed green
+   * under it, because K125's obscured overload CORRELATES to the
+   * NESTED {@code demo.Child125.java.lang.String} and the keys stay
+   * genuinely different).
+   */
+  @Test
+  void k153OneSideCorrelatedOverrideSuppresses() throws IOException {
+    Path root = quarkusRoot("quarkus-k153/src/main/java");
+    write(root, "demo/Base153.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base153 {
+          void onEvt(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/Child153.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child153 extends Base153 {
+          void onEvt(@Observes String event) { }
+        }
+        class Helper153 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child153#onEvt").size(),
+        "the child's override emits through the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.Base153#onEvt").size(),
+        "the GENUINE override suppresses the inherited observer even "
+            + "though the child's file is a multi-type file (the "
+            + "STRICT retry correlates the abstaining side); facts: "
+            + facts.frameworkFacts());
+  }
+
   // ------------------------------------------------------------------
   // K123/K124/K124b (the two-layer guard and the @Path value mask).
   // ------------------------------------------------------------------
