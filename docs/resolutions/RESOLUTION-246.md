@@ -182,3 +182,44 @@ reverted simultaneously — the item is one transplant) reds exactly
 {K130, K131, K136}; restored 5/5 green. Gates: adapter-test zero failures;
 java-lint PASS (0 new findings; another baseline finding resolved —
 2 cumulative across A-F so far).
+
+## §C — static/final injected-member contract (CDI 4.1 §3.6)
+
+Landed in `b1b413e2` (GREEN; RED at `1a9fb96c` — five fabricated facts on
+main, including both leading-modifier spells).
+
+The `INJECT_FIELD` re-split: DISTINCT capture groups — (1) leading
+modifiers, (2) annotations, (3) trailing modifiers, (4) type, (5) name —
+fixing the KNOWN OPEN DEFECT (modifiers lived INSIDE the reference's
+group(1), making its planned `end(1)->start(2)` slice empty) AND the
+round-2 probe-proven leading-modifier hole (the regex anchors at the
+annotation). The `(?:=[^;]*)?;` terminator retained (a dropped-terminator
+control probe matched a bare `@Inject|H|f` sequence — the round-3 receipt).
+
+**Implementation-loop probe receipts**: the first draft collapsed the
+annotation and modifier parts into one outer capture (3 groups) — caught
+not by the decline assertions but by the instance-field CONTROL losing its
+match; corrected to 5 groups after an isolated regex probe printed the
+actual group values. Two Java regex character-class subtleties: a bare
+`[` inside a class opens a NESTED class union (unclosed-class
+PatternSyntaxException), and the escaped `\[\]` pair must match the
+original byte-for-byte.
+
+**Recorded residuals (probe-proven, #243/seed scope per the boundary rule;
+PLAN-246 §C)**: interleaved annotations on one field
+(`@Inject static @Qual H f;`) capture only the contiguous annotation run —
+the field is silently never scanned, old and new alike; INJECT_FIELD
+matches inside string literals — the LIVE residual is the MODIFIER-FREE
+in-literal spell (`String s = "@Inject H f;"`, the static-spelled variant
+declines via §C's own gate).
+
+**Merge-base convergence note (DFTIp)**: the declines bind at the
+field/method arms in `FrameworkInjectionScanning`, which are
+framework-shared — static/final injected members now decline for EVERY
+owner and BOTH frameworks (top-level and nested), converging the merge-base
+behavior that emitted static-field facts for top-level beans.
+
+**Mutation receipt (worktree restored clean)**: mv-C (both declines
+removed) reds exactly {K146}; restored green.
+Gates: adapter-test zero failures; java-lint PASS (0 new findings, 1 more
+baseline finding resolved — 3 cumulative across A-F).
