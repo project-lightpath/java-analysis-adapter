@@ -11,7 +11,7 @@ archaeology, 18 review rounds) and `docs/resolutions/RESOLUTION-238.md`
 are grafted VERBATIM as the receipt record; THIS file is the seed's own
 plan and owns the graft boundary.
 
-CONFIDENCE: 0.85 after plan-review round 1 (0.82 pre-review; rationale §7).
+CONFIDENCE: 0.87 after plan-review round 2 (0.82 pre-review; rationale §7).
 
 ## 0. Preflight (done, first-hand)
 
@@ -106,11 +106,13 @@ signature rule: every call site reverts to origin/main's
 `cdiProducerAnnotation(file, block)` — reference hunks that only
 supply the owner argument are reverted, in-scope hunks beside them
 keep. Compile closure verified against the full call-site census:
-TextLayer12 (definition), TextLayer13, FrameworkBeanScanning,
-ArcVetoScanning:72, AutoAddScopeTypesScanning:121 (via its
-canonicalMethodAnnotation helper), FrameworkEntrypointScanning:321/:346,
-InheritedObserverScanning:188, ConfigurationLayer:40,
-RepositoryLayer:134.)
+TextLayer12 (definition), TextLayer13, ArcVetoScanning:72,
+AutoAddScopeTypesScanning:121 (via its canonicalMethodAnnotation
+helper), FrameworkEntrypointScanning:321/:346, InheritedObserver
+Scanning:188, ConfigurationLayer:40, RepositoryLayer:134.
+[Round-2 finding 7 correction: FrameworkBeanScanning has NO
+canonicalAnnotationOccurrences call — its reverted call is the 2-arg
+cdiProducerAnnotation at :202.])
 
 | File | Disposition |
 |---|---|
@@ -125,8 +127,8 @@ RepositoryLayer:134.)
 | SourceMetadataScannerConfigurationLayer | KEEP MAIN (owner-arg call only) |
 | SourceMetadataScannerRepositoryLayer | KEEP MAIN (owner-arg call only) |
 | JavacFrameworkQualifierTable | KEEP the javadoc design note only (true on the seed tree; no behavior) |
-| InheritedObserverScanning | KEEP ALL item-1 hunks (S1/S6), with the :188 witness-side scan reverting to the 4-arg occurrences call |
-| FrameworkEntrypointScanning | KEEP item-1 plumbing/witnessedFor/Gate.BEAN (S1), evidence admission (S2), K144 blanket anonymous guard (S1), parameter-position mask chain (S6); REVERT the owner args at :321/:346 |
+| InheritedObserverScanning | KEEP ALL item-1 hunks (S2/S6), with the :188 witness-side scan reverting to the 4-arg occurrences call |
+| FrameworkEntrypointScanning | KEEP evidence admission + K144 blanket anonymous guard (S1 — the item-2 step), item-1 plumbing/witnessedFor/Gate.BEAN (S2), parameter-position mask chain (S6); REVERT the owner args at :321/:346 |
 | AutoAddScopeTypesScanning | KEEP ALL (R3 javadocs, canonicalMethodAnnotation helper minus the owner param, promotion-builder masks, DFTif anonymous skips; S2) |
 | BoundedFrameworkModel | KEEP ALL (member gate + promotions + anonymous probe; S5) |
 | ArcVetoScanning | KEEP the mask-chain javadoc sentence (S0, reworded seed-neutral); REVERT the :72 owner-arg call |
@@ -140,7 +142,16 @@ RepositoryLayer:134.)
 Docs: graft PLAN-238.md/RESOLUTION-238.md verbatim; AGENTS.md +13;
 e2e notes. SHORT receipt comments only; reference comments citing
 "#242 round N" are reworded to cite the cell/issue, never a closed
-PR's round numbers.
+PR's round numbers. PROSE-AUDIT additions (round-2 finding 5): (a)
+the AutoAddScopeTypesScanning canonicalMethodAnnotation javadoc's
+claim that the shared seam "carries" the ENCLOSING-SCOPED
+member-namesake guard is STRUCK — the seed reverts that guard, so
+the seam carries only the C7vu5 mask discipline; (b) the
+componentOrPath comment is STAGED: at step 3 it describes only the
+unified predicate + masked @Path; the scanner-relaxation and
+member-arm sentences land with step 5's hunks; (c) every grafted
+comment's factual claims are re-audited against the seed tree at
+each GREEN (the AGENTS prose-audit mandate).
 
 ## 3. TDD sequence (RED first, gates after every item)
 
@@ -152,15 +163,24 @@ red-first for their RED commits).
 | # | Commit | Hunks grafted (per the §2 ledger) | Cells |
 |---|---|---|---|
 | D0 | docs | graft PLAN-238.md + RESOLUTION-238.md verbatim; this plan; AGENTS +13 | — |
-| 0 | RED_238_S0 → GREEN_238_S0 | **FIRST.** TextLayer07 internal C7vu5 chain + the ArcVeto javadoc sentence | K130 (fabrication-direction), K131/K136 (lost-fact), K132 (probe; ScannerExtractionCacheTest) |
-| 1 | RED_238_S1 → GREEN_238_S1 | The ITEM-1 SUBSET of the validated state: InheritedObserverScanning per-key map + flag-aware canonical key (\u0001 tag) + C7vvH pre-filter + DAgVI ordering (C7vvP follows as REFACTOR); FrameworkEntrypointScanning witnessedFor/Gate.BEAN wiring (4-arg occurrences call) + K144 blanket anonymous guard | K105/K106/K106b, K116/K117/K122b, K144; K125; K122 lands PIN-style (verify-green by run, never a silent flip; ObserverSignatureKeyFlagStateTest lands here) |
-| 2 | RED_238_S2 → GREEN_238_S2 | FES evidence admission; AutoAddScopeTypesScanning javadocs + helper (no owner param) + promotion-builder masks + DFTif anonymous skips; the six-site doc folds + the two e2e notes | K107, K127b (BOTH twins), K127c, K127d, K127e, K145 |
-| 3 | RED_238_S3 → GREEN_238_S3 | FrameworkBeanScanning addTypeCandidate predicate; FrameworkLayer00 proxyTargets predicate; FrameworkInjectionScanning componentOrPath unified + K127h masked @Path | K108–K111, K109b, K109c; sanctioned K58/K60/K61/K87 |
-| 4 | RED_238_S4 → GREEN_238_S4 | FrameworkBeanScanning producer anonymous gate; FrameworkLayer00 generatedMethods gate; TextLayer08 type-use fix (PMD decomposition as its own REFACTOR if forced) | K112, K112b, K114, K129; K113 lands PIN (item 5) |
-| 5 | RED_238_S5 → GREEN_238_S5 | FrameworkInjectionScanning scanner relaxation; BoundedFrameworkModel promotions/member-gate wiring; memberGatewayAllows whole (incl. K128 admission, K134 anonymousPosition, nested @Path arm — correct mask order) | K115, K118, K119 (PIN), K121, K124, K124b, K128, K134 (+ mechanics-fixture adaptation in the RED, the #159 amend-RED convention) |
-| 6 | RED_238_S6 → GREEN_238_S6 | FES parameter-position mask chain (mask(strip(...)), correct order); InheritedObserverScanning witness-side chain (4-arg call); TextLayer12 hasModifier chain | K120, K123, K126, K126b, K127, K127f, K127g, K135 |
-| 7 | REFACTOR | C7vvP declaredSignatureKeys precompute (own commit, FOS-verified under the S1 cells) | — |
-| 8 | EVIDENCE_238 + RESOLUTION-238-seed | gates, mutation receipts, floor | — |
+| 0 | RED_238_S0 → GREEN_238_S0 | **FIRST.** TextLayer07 internal C7vu5 chain + the ArcVeto javadoc sentence | K130 (fabrication-direction), K131/K136 (lost-fact) — RED by run vs main; K132 (probe/pin, green by construction both sides, ScannerExtractionCacheTest) |
+| 1 | RED_238_S1 → GREEN_238_S1 | The ITEM-2 precedented order: item 2 FIRST (the old branch's validated order — GREEN_238_2 2f2290bc landed before GREEN_238_1 b24a3c1b; every item-1 cell was validated against an item-2-armed tree, round-2 finding 1). RED_238_S2-shape: FES evidence admission; AutoAddScopeTypesScanning javadocs + helper (no owner param) + promotion-builder masks + DFTif anonymous skips; six-site doc folds + the two e2e notes | RED by run: K107, K145; probe-verified-at-land (cell reddens between the admission and the guard within GREEN, receipt in the message): K144 + its FES blanket-guard hunk; PIN green-on-arrival, disclosed: K127b (BOTH twins), K127d, K127e (the raw pre-state is more permissive; never plant a broken chain to redden them — round-2 finding 3) |
+| 2 | RED_238_S2 → GREEN_238_S2 | The ITEM-1 witness machinery in its FINAL reference form (C7vvP precompute + C-p1N name filter + C7vvH pre-filter + DAgVI ordering + flag-aware canonical key with \u0001 tag INCLUDED — no C7vvP-less intermediate ever existed on the reference, round-2 finding 2); FES witnessedFor/Gate.BEAN wiring (4-arg occurrences call) | RED by run vs the S1 tree: K105/K106/K106b, K116; PIN green-on-arrival, disclosed: K117, K122, K122b (ObserverSignatureKeyFlagStateTest), K125 (the tag kills the cross-domain collision pre-emptively; verify-green by run, never a silent flip) |
+| 3 | RED_238_S3 → GREEN_238_S3 | FrameworkBeanScanning addTypeCandidate predicate; FrameworkLayer00 proxyTargets predicate; FrameworkInjectionScanning componentOrPath unified + K127h masked @Path (the componentOrPath PROSE is staged to describe only what exists at this step — the S5 relaxation/member-arm sentences land at S5, round-2 finding 5) | RED by run: K108–K111, K109b, K109c, **K127h** (raw file-level hasAnnotation admits the @Wrap(@Path) value); sanctioned K58/K60/K61/K87 (amend-RED, the #159 four-flip precedent) |
+| 4 | RED_238_S4 → GREEN_238_S4 | FrameworkBeanScanning producer anonymous gate; FrameworkLayer00 generatedMethods gate; TextLayer08 type-use fix (PMD decomposition as its own REFACTOR if forced) | RED by run: K112, K112b, K114, K129; PIN: K113 (item-5 package-info characterization — green by design) |
+| 5 | RED_238_S5 → GREEN_238_S5 | FrameworkInjectionScanning scanner relaxation; BoundedFrameworkModel promotions/member-gate wiring; memberGatewayAllows whole (incl. K128 admission, K134 anonymousPosition, nested @Path arm — correct mask order from day one) | RED by run: K115, K118, K121, K128, K134; PIN green-on-arrival, disclosed: K119 (constructor-arm), K124, K124b (the arm lands final-formed; a raw pre-state is more permissive, never planted); mechanics-fixture adaptation lands with the RED, disclosed in the message as a GREEN→RED re-placement novel to the seed (the old branch carried it on the GREEN 769cdf09 — round-2 finding 8) |
+| 6 | RED_238_S6 → GREEN_238_S6 | FES parameter-position mask chain (mask(strip(...)), correct order); InheritedObserverScanning witness-side chain (4-arg call); TextLayer12 hasModifier chain | RED by run: K120, K123, K135; PIN green-on-arrival, disclosed: K126, K126b, K127, K127c (moved here — its variable behavior IS this step's chain, round-2 finding 3), K127f, K127g |
+| 7 | EVIDENCE_238 + RESOLUTION-238-seed | gates, mutation receipts, floor | — |
+
+(REFACTOR step collapsed: C7vvP/C-p1N land inside GREEN_238_S2 in
+final form, round-2 finding 2. Any PMD-forced decomposition stays its
+own REFACTOR commit under green tests.)
+
+EXECUTION NOTE (round-2 finding 9): the §3/FES and FIS diffs are
+single contiguous hunks that INTERLEAVE steps — the graft is
+hand-edited per the ledger, not `git apply`; every step's diff is
+re-verified against the reference tree after landing (expected
+eventual residual vs reference: exactly the §2 REVERT hunks).
 
 Per-item gates: `make adapter-test` zero failures (all three executions),
 `make java-lint` zero findings; `make adapter-coverage` at S6/EVIDENCE
@@ -202,9 +222,17 @@ inside the seed diff get the full process. No merge without the owner.
   (plan-review round 1 verified the exclusion set factually; the seed's
   plan-review and post-impl sweeps re-diff every graft against the
   reference tree — expected residual: exactly the §2 REVERT hunks).
-- Cells whose red/green status vs origin/main was never directly
-  measured (K122 PIN-style, K132 probe) are verified by run at RED
-  time; any that cannot redden are recorded, never silently flipped.
+- Cells whose red/green status was never directly measured against the
+  SEED's intermediate trees are verified by run at their RED time:
+  every cell expected RED is run-red before its GREEN lands (the old
+  receipts were taken against the OLD branch's intermediates, not
+  this sequence's); the enumerated PIN cells (K113, K119, K122b's
+  green class, K125, K132, K127b twins, K127c/d/e/f/g, K124, K124b,
+  K126, K126b, K127, and K144 at its land point) are verified-green
+  by run and disclosed as pins in their commit messages — never
+  flipped silently, and never reddened by planting a broken chain
+  (round-2 finding 3: the raw pre-state is more permissive; a broken
+  intermediate would be a deliberate K130-class fabrication window).
 - The internal-chain landing (step 0) fixes pre-existing sites; this is
   owner-directed (#246-F decision: land here) and declared up front.
 
@@ -231,14 +259,61 @@ inside the seed diff get the full process. No merge without the owner.
   provenance, e2e note-only status, S0 order-cleanliness, and "no
   GREEN depends on an excluded hunk".
 
+- **Round 2** (fresh subagent, READ-ONLY, full factual re-verification
+  of round-1 folds plus cumulative-tree red-first analysis): verdict
+  NEEDS-WORK — 1 CRITICAL, 3 MAJOR, 3 MINOR, 2 NIT; all nine folded.
+  F1 (CRITICAL: K144's control assertion needs item 2's evidence
+  admission; the old branch grafted item 2 BEFORE item 1) ⇒ S1/S2
+  swapped to the old validated order; K144 + its guard moved to S1
+  (item-2 step) as probe-verified-at-land. F2 (MAJOR: a C7vvP-less
+  item-1 intermediate never existed; C-p1N unassigned to any step) ⇒
+  item-1 machinery grafted in FINAL reference form at S2; REFACTOR
+  step collapsed. F3 (MAJOR: ~10 mask-family cells are green-on-
+  arrival pins, misclassified RED; K127c's variable behavior belongs
+  to S6's chain) ⇒ reclassified and enumerated (§3/§5), K127c moved
+  to S6, broken intermediates explicitly banned. F4 (K127h unowned in
+  §3) ⇒ added to S3 (genuinely red there). F5 (grafted javadoc claims
+  #246-B machinery the seed reverts; componentOrPath prose describes
+  unbuilt S5 state at S3) ⇒ §2 prose-audit additions (a)/(b)/(c).
+  F6 (§5 residual sentence + mechanics GREEN→RED re-placement) ⇒
+  §5 rewritten; re-placement disclosed in the S5 commit-message
+  spec. F7 (census label) ⇒ corrected. F9 (interleaved single
+  hunks) ⇒ §3 execution note (hand-edit, re-diff each step).
+  Round-2 verified clean, first-hand: full hunk accounting of all
+  17+4 files, no KEEP depends on a REVERT, K109c/K111 red-then-green
+  through S5, S5 hunk coherence (no fabrication window in any
+  S1–S5 intermediate — every intermediate delta is abstention-
+  direction), excluded fixtures unshared (K133/K142/K143/K146/K147),
+  mv1–mv25 receipt census complete for carried code, and the genuine
+  RED placements now in §3 (K116/K123/K120/K135/K121/K128/K145/
+  K107/K115/K118/K134/K127h all verified reddenable at their steps).
+  factual verification of the graft boundary): verdict NEEDS-WORK —
+  1 CRITICAL, 3 MAJOR, 3 MINOR, 3 NIT; all ten folded. F1 (CRITICAL:
+  the §2 mixed-file list omitted the #246-B ripple closure — 8
+  call-site files + the definition; pure-out files never excluded) ⇒
+  §2 replaced with the per-file/per-hunk KEEP/REVERT ledger and the
+  explicit signature-reversion rule. F2 (MAJOR: whole-file grafts at
+  one step would land later steps' cells green) ⇒ every GREEN names
+  its ledger hunks. F3 (MAJOR: mv14/mv15/mv20 omitted) ⇒ §3.1
+  completeness rule enforced, all three added. F4 (MAJOR: K124b
+  orphaned) ⇒ carried in §1.1/S5 (the nested-@Path order-twin proof
+  cell). F5/F6/F7 (MINOR: K127b twins, K132's host file, mixed-file
+  count) ⇒ §1.1/§2 corrected. F8 (NIT: qualifier-table javadoc is
+  true and guard-free) ⇒ KEPT. F9/F10 (NITs) ⇒ row order, wording.
+  Reviewer-verified with no findings: merge-base, diff sizes, K96
+  renumber headroom, K137–K141 nonexistence, K143 exclusion
+  consistency (the DDbGR wildcard guard lives wholly inside the
+  excluded cdiProducerAnnotation block — no half state), z23c10
+  provenance, e2e note-only status, S0 order-cleanliness, and "no
+  GREEN depends on an excluded hunk".
+
 ## 7. Confidence
 
-**0.85** after plan-review round 1 (pre-review 0.82). Decomposition:
-items 2/3/4 (grafted validated state, bounded surface) ~0.9; item 1
-(canonical-key machinery + flag state, highest interaction surface)
-~0.8; mask-chain step 0 (pre-existing-seam fix by owner direction,
-cleaner than per-site chains) ~0.85; member-gate family (rename:
-per-hunk ledger surgery, now fully specified) ~0.83; docs/graft
-mechanics ~0.95. Residual risk implementation slippage and
-graft-boundary misclassification, both addressed by the §4 loops and
-the re-diff residual check.
+**0.87** after plan-review round 2 (pre-review 0.82, round-1 0.85).
+Decomposition: items 2/3/4 (grafted validated state, bounded surface)
+~0.92; item 1 (final-form graft, old-branch-precedented ordering)
+~0.85; mask-chain step 0 ~0.87; member-gate family (per-hunk ledger
+surgery, now fully specified) ~0.85; docs/graft mechanics ~0.95.
+Residual risk: implementation slippage in the interleaved-hunk hand
+edits and graft-boundary misclassification, both addressed by the §4
+loops and the per-step re-diff residual check.
