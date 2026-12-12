@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
+  /**
  * Issue #84: framework-invoked entrypoint roots (message listeners,
  * scheduled tasks, main methods) for the #71 CVE-reachability answer.
  *
@@ -10579,7 +10579,7 @@ final class FrameworkEntrypointFactsTest {
   // K105-K106b (#238 item 1, R2): the PER-SIGNATURE witness channel.
   // ------------------------------------------------------------------
 
-/**
+  /**
    * K105 (#238 item 1, RED — the abstract arm): an abstract
    * bean-annotated base with TWO `@Observes` methods; the concrete
    * bean subclass overrides only ONE. Per-key: the base's
@@ -10626,7 +10626,7 @@ final class FrameworkEntrypointFactsTest {
             + "facts: " + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K106 (#238 item 1, RED — the vetoed arm): the same partition on
    * the CR-3/F4 vetoed corner; both base arms share the per-key
    * witness, so a wiring defect splitting them reddens a cell.
@@ -10669,7 +10669,7 @@ final class FrameworkEntrypointFactsTest {
             + "facts: " + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K106b (#238 item 1, RED — per-key, multiple children): TWO
    * bean-annotated children, each overriding a DISJOINT one of the
    * two base `@Observes` methods (plan-review round 2 finding 2: a
@@ -10727,7 +10727,7 @@ final class FrameworkEntrypointFactsTest {
   // observer evidence.
   // ------------------------------------------------------------------
 
-/**
+  /**
    * K107 (#238 item 2, R3 closed): an UNSCOPED concrete class with a
    * canonical INSTANCE `@Scheduled` method and its OWN `@Observes`
    * method. SchedulerProcessor's auto-add-scope build step promotes
@@ -10770,7 +10770,7 @@ final class FrameworkEntrypointFactsTest {
   // candidate kind gates at the proxy/candidate/injection scans.
   // ------------------------------------------------------------------
 
-/**
+  /**
    * K108 (#238 item 3, RED): an `@ApplicationScoped` ENUM with an
    * enum-own plain method. ArC never creates the client proxy an
    * enum was annotated for (never a bean candidate — the findBeans
@@ -10800,7 +10800,7 @@ final class FrameworkEntrypointFactsTest {
             + "fact for its members; facts: " + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K109 (#238 item 3, RED): an `@ApplicationScoped` ABSTRACT class
    * with a plain method — the abstract arm of the same
    * candidate-loop rejection at the proxy gate (K60's
@@ -10828,7 +10828,7 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K109b (#238 item 3, RED — the abstract shape at the CANDIDATE
    * gate; plan-review round 1 finding 4): an `@ApplicationScoped`
    * abstract class with a concrete `@ApplicationScoped` consumer
@@ -10869,7 +10869,7 @@ final class FrameworkEntrypointFactsTest {
             + "model match names it; facts: " + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K109c (#238 item 3, RED — the abstract shape at the INJECTION
    * gate; rounds 1 finding 4 + 2 MINOR 2: the field AND the injected
    * method corner): an `@ApplicationScoped` abstract class carrying
@@ -10910,7 +10910,7 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K110 (#238 item 3, RED): the ENUM shape at the candidate gate —
    * an `@ApplicationScoped` enum with a concrete `@ApplicationScoped`
    * consumer whose field injects it. The bounded model's fabricated
@@ -10949,7 +10949,7 @@ final class FrameworkEntrypointFactsTest {
             + "match names it; facts: " + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K111 (#238 item 3, RED — the ENUM shape at the injection gate,
    * the field AND the injected-method corner): an `@ApplicationScoped`
    * enum carrying an `@Inject` field and an `@Inject` setter of its
@@ -10990,7 +10990,7 @@ final class FrameworkEntrypointFactsTest {
   // candidateId, gated by the anonymous range.
   // ------------------------------------------------------------------
 
-/**
+  /**
    * K112 (#238 item 4, RED): a `@Produces` method inside an anonymous
    * class in a bean field initializer + an `@Inject` consumer of the
    * produced type. Today `factOwner` names the top-level class, so
@@ -11035,7 +11035,7 @@ final class FrameworkEntrypointFactsTest {
             + "owner; facts: " + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K112b (#238 item 4, RED; plan-review round 3 finding 2 — the
    * constant-body corner the anonymous-range list provably covers
    * but no cell tested): a `@Produces` method inside an enum
@@ -11084,7 +11084,7 @@ final class FrameworkEntrypointFactsTest {
   // K113 (#238 item 5): the package-info @Vetoed residual PINNED.
   // ------------------------------------------------------------------
 
-/**
+  /**
    * K113 (#238 item 5, PIN — the package-level veto residual,
    * characterized): a `package-info.java` carrying
    * `@jakarta.enterprise.inject.Vetoed` + a scoped concrete class
@@ -11129,7 +11129,7 @@ final class FrameworkEntrypointFactsTest {
   // the domain-tag obscured-overload proof (K125).
   // ------------------------------------------------------------------
 
-/**
+  /**
    * K116 (#238 item 1, owner-sanctioned FLIP to the ArC-true
    * partition under the default flag-on run): the subclass overrides
    * the base observer with a DIFFERENT SPELLING of the same type.
@@ -11165,7 +11165,7 @@ final class FrameworkEntrypointFactsTest {
         }
         """);
 
-    // (#238 record, C-p1k): this cell pins the FLAG-ON partition and
+    // (#238 record round 14, C-p1k): this cell pins the FLAG-ON partition and
     // must not run (let alone fail) when the JVM has explicitly
     // opted out of the index — the opt-out arm is K122's partition
     // and the unconditional canonical canary is K122b (which arms
@@ -11182,7 +11182,7 @@ final class FrameworkEntrypointFactsTest {
             + "facts: " + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K117 (the grafted record round 1, finding 1, PIN — the ArC-faithful
    * half): the subclass declares a same-name GENUINE OVERLOAD with a
    * different parameter type. ArC's key does NOT collide, so the
@@ -11223,7 +11223,7 @@ final class FrameworkEntrypointFactsTest {
             + "facts: " + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K125 (#238 record round 10, CR-D, RED): the package-name
    * obscuring shape — a scoped abstract base whose override lives in
    * a child with nested `static class java { static class lang {
@@ -11285,7 +11285,7 @@ final class FrameworkEntrypointFactsTest {
   // K119), the mint-side mask (K120), the nested @Path resource (K121).
   // ------------------------------------------------------------------
 
-/**
+  /**
    * K115 (the grafted record, finding 2, RED): the file-level bean
    * gate says nothing about a member's DECLARING type — a bean file
    * (`demo.Host`) can nest named non-candidate types (an abstract
@@ -11346,7 +11346,7 @@ final class FrameworkEntrypointFactsTest {
             + "the nested enum");
   }
 
-/**
+  /**
    * K118 (the grafted record follow-up, RED): an abstract
    * `@ApplicationScoped` outer WITHOUT `@Path`, containing an
    * `@ApplicationScoped` static nested class whose `@Inject` field
@@ -11405,7 +11405,7 @@ final class FrameworkEntrypointFactsTest {
             + "not by observation absence); facts: " + injections);
   }
 
-/**
+  /**
    * K119 (the grafted record follow-up, PIN — the constructor arm's
    * documented over-approximation): an abstract `@ApplicationScoped`
    * top-level class with an `@Inject` CONSTRUCTOR over a concrete bean
@@ -11462,7 +11462,7 @@ final class FrameworkEntrypointFactsTest {
             + "never a bean); facts: " + injections);
   }
 
-/**
+  /**
    * K120 (#238 record round 8, F-A, RED): an unscoped class with an
    * instance `@Scheduled` (K107 evidence) carrying a parameter whose
    * `@Observes` is a nested annotation VALUE (`@Carrier(@Observes)`,
@@ -11532,7 +11532,7 @@ final class FrameworkEntrypointFactsTest {
             + real.get(0).evidence().get(0).symbols());
   }
 
-/**
+  /**
    * K121 (#238 record round 8, F-B, RED): a `public static` nested
    * class annotated only with `@Path` (a Quarkus REST resource — a
    * real bean) carrying `@Inject` members of a concrete bean inside an
@@ -11588,7 +11588,7 @@ final class FrameworkEntrypointFactsTest {
   // K123/K124/K124b (the two-layer guard and the @Path value mask).
   // ------------------------------------------------------------------
 
-/**
+  /**
    * K123 (the grafted record, post-impl round 8, finding 1 — the witness-side
    * phantom under the TWO-LAYER guard): an abstract bean-annotated
    * base whose only "@Observes" is a nested annotation VALUE
@@ -11644,7 +11644,7 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K124 (#238 record round 10, CR-C, RED): an unannotated outer
    * with a nested class whose only "resource" annotation is a nested
    * annotation VALUE — `@Wrapper(@Path("/unused"))`. The K121
@@ -11690,7 +11690,7 @@ final class FrameworkEntrypointFactsTest {
             + "non-bean phantom declines; facts: " + injections);
   }
 
-/**
+  /**
    * K124b (#238 record round 11, the comment-shape corner of
    * thread C3F8L): a nested `@Path` resource whose annotation prefix
    * contains a COMMENTED parent — `// @Example(` — before the real
@@ -11741,7 +11741,7 @@ final class FrameworkEntrypointFactsTest {
   // literal-survivor twins, and the type-use anonymous-allocation fix).
   // ------------------------------------------------------------------
 
-/**
+  /**
    * K126 (#238 record round 12, F-6, RED): the parameter-position comment
    * shape. With the mask-before-strip order (the round-11 bug), a
    * commented opening paren before the real `@Observes` pairs with
@@ -11773,11 +11773,11 @@ final class FrameworkEntrypointFactsTest {
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
     assertEquals(1, entrypoints(facts, "demo.Obs126#real").size(),
         "the real @Observes under commented parens still matches — "
-            + "comments stripped BEFORE masking (the seed makes the "
+            + "comments stripped BEFORE masking (the seed fixes the "
             + "round-11 order bug); facts: " + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K126b (#238 record round 12, the C6BFi witness-side
    * follow-up, RED): the inherited-observer WITNESS occurrence scan
    * at `InheritedObserverScanning.observesMethodSignatureKeys` also
@@ -11821,7 +11821,7 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K127 (#238 record round 12, F-7, RED): the block-comment @Path crossing
    * shape on a nested resource — the order-distinguisher K124b could
    * not be. `/* @Example( *\/ @Path("/nested") /* ) *\/` — with the
@@ -11867,7 +11867,7 @@ final class FrameworkEntrypointFactsTest {
             + "injection fact emits; facts: " + injections);
   }
 
-/**
+  /**
    * K127b, ConsumeEvent arm (#238 seed S1, C7vuz's SECOND builder,
    * reworked after the plan review — the fixture needs the canonical
    * `ConsumeEvent` import in the SAME file for the promotion builder
@@ -11915,7 +11915,7 @@ final class FrameworkEntrypointFactsTest {
             + "own observer declines; facts: " + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K127b (#238 record round 13, C7vuz, RED — reworked after the plan
    * review: the fixture needs the canonical `Scheduled` import in
    * the SAME file, and tick's fact never rode the promotion): a
@@ -11976,7 +11976,7 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K127c (#238 record round 13, C7vu5, RED — reworked after the plan
    * review: ONE unbalanced literal is insufficient, because the
    * pseudo-match's delimiter scan ends with NO closing paren and
@@ -12031,7 +12031,7 @@ final class FrameworkEntrypointFactsTest {
             + "after the literal survives; facts: " + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K127d (#238 record round 14, C-p1C, RED): the two-literal quote-state
    * swallow at the ConsumeEvent PROMOTION builder. `@Note127d("@c(")`
    * before a REAL direct `@ConsumeEvent("orders")`, `@End127d(")")`
@@ -12088,7 +12088,7 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K127e (#238 record round 14, C-p1E, RED): the same swallow at the
    * Scheduled promotion builder — `@Note127e("@c(")` /
    * `@Scheduled(every = "1s")` / `@End127e(")")` on the only
@@ -12139,7 +12139,7 @@ final class FrameworkEntrypointFactsTest {
             + "observer emits; facts: " + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K127f (#238 record round 14, C-p1G, RED): the same swallow at the
    * NESTED-@Path arm of memberGatewayAllows — a nested static
    * resource annotated `@Note127f("@c(") @Path(P127f) @End127f(")")`
@@ -12199,7 +12199,7 @@ final class FrameworkEntrypointFactsTest {
             + injections);
   }
 
-/**
+  /**
    * K127g (#238 record round 14, the WITNESS-side sibling of C-p1C/E/G — the
    * changeset's fourth literal-blind mask, weakness-disposition
    * audit, RED): the K126b mint at
@@ -12254,7 +12254,7 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K127h (#238 record round 14, the plan-review gap the adversary found —
    * the FILE-LEVEL @Path disjunct, RED): componentOrPath's
    * `hasAnnotation(file.classAnnotationBlock(), "Path")` is a raw
@@ -12339,7 +12339,7 @@ final class FrameworkEntrypointFactsTest {
   // K128 (#238 seed S5): the promoted-type admission at the member gate.
   // ------------------------------------------------------------------
 
-/**
+  /**
    * K128 (#238 record round 12, F-8, RED): a nested auto-scope-promoted bean
    * inside a `@Path` outer — an unscoped static nested class with an
    * instance `@Scheduled` method (the SchedulerProcessor auto-add-scope
@@ -12399,7 +12399,7 @@ final class FrameworkEntrypointFactsTest {
             + "facts: " + injections);
   }
 
-/**
+  /**
    * K129 (#238 record round 12, F-5, RED): a type-use-annotated anonymous
    * allocation — `new java.lang.@Mark Object() { @Produces ... }`.
    * Java 17 permits the `@` after the dot; `qualifiedIdentifierEnd`
@@ -12469,7 +12469,7 @@ final class FrameworkEntrypointFactsTest {
   // the modifier survivor (K135).
   // ------------------------------------------------------------------
 
-/**
+  /**
    * K130 (#238 record round 18 sweep, RED): the veto-token erasure — the veto
    * seam's argument mask was literal-blind, so a two-literal shape
    * swallowing the real `@jakarta.enterprise.inject.Vetoed` token
@@ -12515,7 +12515,7 @@ final class FrameworkEntrypointFactsTest {
             + "family, the false-DEFINITE direction); facts: " + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K131 (#238 record round 18 sweep, RED): whole-file method erasure —
    * declarationMaskedSource (FileExtracts) ran the literal mask
    * AFTER the argument mask, so a field initializer literal could
@@ -12555,7 +12555,7 @@ final class FrameworkEntrypointFactsTest {
   // promotion-builder skips.
   // ------------------------------------------------------------------
 
-/**
+  /**
    * K134 (#238 record round 15, DAgU0, RED): the `unknown` sentinel
    * collision. A default-package class NAMED unknown with an
    * instance @Scheduled is a REAL promoted bean; anonymous
@@ -12616,7 +12616,7 @@ final class FrameworkEntrypointFactsTest {
             + "fact; facts: " + injections);
   }
 
-/**
+  /**
    * K135 (#238 record round 15, DAgU8, RED): hasModifier masked annotation
    * arguments WITHOUT maskStringLiterals — `@Note("@c(") public
    * static @End(")")` around a nested bean declaration made the
@@ -12676,7 +12676,7 @@ final class FrameworkEntrypointFactsTest {
             + "injection fact emits; facts: " + injections);
   }
 
-/**
+  /**
    * K136 (#238 record round 18 sweep, RED): constructor-site erasure —
    * constructorInfos masks the whole structural source, so a
    * field literal before a constructor could desync the mask and
@@ -12719,7 +12719,7 @@ final class FrameworkEntrypointFactsTest {
             + injections);
   }
 
-/**
+  /**
    * K144 (#238 record round 16, DDbGM, RED): the mint-side sentinel sibling.
    * A default-package class named `unknown` with an instance
    * @Scheduled is promoted into the observer evidence set; an
@@ -12775,7 +12775,7 @@ final class FrameworkEntrypointFactsTest {
             + "Outer144's anonymous body; facts: " + facts.frameworkFacts());
   }
 
-/**
+  /**
    * K145 (#238 record round 17, DFTIf + the plan-review F1 fold, RED): the
    * `unknown` sentinel at its LAST two admissions. A default-package
    * class named unknown with an ANONYMOUS @Scheduled initializer

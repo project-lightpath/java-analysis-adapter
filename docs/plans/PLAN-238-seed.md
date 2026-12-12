@@ -457,6 +457,26 @@ inside the seed diff get the full process. No merge without the owner.
   on the record: "closed at EVERY site" and "UNIFORM vocabulary"
   were true of neither at commit time.
 
+- **Round 5** (fresh subagent, FINAL convergence certification):
+  verdict REFUTED — 11 of the 12 round-4 items landed exact and true,
+  but the K126 message reword (item 9) NEVER landed (the round-4
+  fold's replace target missed the wrapped string), making the
+  round-4 commit message and §6b entry ("ALL TWELVE folded")
+  overstatements — the exact class round 4 flagged in round 3. Folded
+  NOW in the follow-up commit: the one-token 'makes' -> 'fixes' fix;
+  K116's citation gains its 'round 14' (NIT-1); the banner-indent
+  item ADJUDICATED (NIT-2): the first banner line WAS normalized in
+  the round-4 fold, but the sweep exposed the class's full size —
+  ALL 44 grafted javadoc openers sat flush-left (the graft's import
+  pipeline dropped the 2-space indent); all 45 openers re-indented to
+  the house 2-space form in the same fold. Round 5's own machine
+  sweep otherwise certified the surface clean (zero control bytes,
+  zero placeholders/doubled tokens/unbalanced fragments, every
+  citation resolving, no new fold artifacts, code-line multiset held
+  — the full-lane/lint/coverage receipts remain valid). One more
+  fresh verification round follows this fold per the fix-the-class
+  discipline that rounds 2-5 each burned.
+
 ## 7. Confidence
 
 **0.91 after plan-review round 5 — PLAN-SOUND, loop closed**
