@@ -638,7 +638,7 @@ writes the response atomically.
    `config/pmd-production.xml:16-19`).**
 3. `GREEN_244` — the implementation, one commit. Message states: new runtime
    dependencies (7-jar probe surface), no scan-diagnostic blast radius
-   (helper is outside the scan pipeline), decisions D1–D6, F1 rescoping.
+   (helper is outside the scan pipeline), decisions D1–D13, F1 rescoping.
    Gates: `make adapter-test` (zero failures), `make java-lint` (zero
    findings), `make adapter-coverage` (floor met), `make supply-chain-scan`,
    `make license-inventory` + `make license-inventory-write` + committed
@@ -648,7 +648,8 @@ writes the response atomically.
 5. `REVIEW_244_<n>` per adversarial review rounds (fold before EVIDENCE).
 6. `EVIDENCE_244` — gate receipts (adapter-test, java-lint, coverage floor,
    supply-chain, license inventory).
-7. `docs/resolutions/RESOLUTION-244.md` — decisions D1–D6, the F1 open
+7. `docs/resolutions/RESOLUTION-244.md` — decisions D1–D13 (fold ledger per
+   the K6 list), the F1 open
    question for the owner (envelope vs rows+pure-function), residuals (D2
    pinned-runner reintroduction, F6 fail-closed vs reference acceptance, D6
    Go-caller alignment, prefix-overlap replacement residual), boundary with
@@ -822,8 +823,13 @@ the follow-up pass.
   `activeProfileIds`; the request's `properties` map feeds `userProperties`
   (interpolation and activation both replay the recorded invocation). Cells:
   X-model-d `activeByDefault` profile dependency IS resolved (RED today);
-  X-model-e a jdk/property-activated profile does NOT fire given empty
-  request properties.
+  X-model-e per the G1/H4 corrected e-matrix (superseding this bullet's
+  original silent-expectation wording): e1 property-activated profile
+  FIRES off userProperties; e1-negative property profile with empty
+  request properties does NOT fire and NO error is raised;
+  e2 jdk-activated → coded `profile_activation_unsupported`;
+  e3 os-activated → coded (D13 pre-scan); e4 file-activated → coded
+  (D13 pre-scan).
 - **F2 (MAJOR, D9 ModelResolver surface).** `DefaultModelResolver` is
   package-private — adapter code cannot instantiate it. D9 ships a
   hand-written `ModelResolver` implementing all five members
@@ -1022,13 +1028,80 @@ attr-arm/E7/S′/X-model a-e + identity/R10/R10d/X9/fixture-escape.
   is corrected to the G1/H matrix (e1 property fires off userProperties,
   e2 jdk coded, e3 os coded, e4 file coded, e1-negative silent).
 
-Confidence after folding round 3: **0.89** — every finding carried a
-probe receipt and is decided in plan text; the remaining risk is
-execution-only (the D13 pre-scan's lineage traversal and the H1
-exemption edge cells), both fenced by named cells. Fresh round-4
-reviewer audits this fold; the escalation trigger descends from
-round 2: re-opening D9's ARCHITECTURE (model building at all) rather
-than sharpening its cells or policy details is the escalate condition.
+## Round-4 adversarial amendments (folded; fresh reviewer mandated K1–K7; implementation-gate round)
+
+- **K1 (HIGH, H6's F1 bullet edit applied FOR REAL this time).** The F1
+  X-model-e bullet now carries the corrected e-matrix in place. Sweep
+  receipt: every other "corrected in place" claim re-checked against the
+  earlier-round text — D9 policy sentence applied (line-level checked by
+  the round-4 reviewer), E7b split applied in the CR table, the G6
+  history/header edits applied and re-verified this round.
+- **K2 (MEDIUM, X-model-i′ repositioned).** The foreign-URL `central`
+  re-declaration arm is declared in a SEEDED PARENT POM (raw
+  `validateProjectRepositories` shields the project-POM layer with the
+  same code before the builder runs — duplicate coverage, noted not
+  cell-pinned there); the whitelist discrimination cell therefore rides
+  the lineage layer where `DefaultModelBuilder` pushes lineage models
+  through `addRepository` (line 334 receipt) and where the resolver
+  layer's decision actually binds.
+- **K3 (MEDIUM, H2's os mechanism corrected).** `OperatingSystemProfileActivator`
+  reads `systemProperties.getOrDefault("os.name", Os.OS_NAME)` — with the
+  empty-system-props policy os activation decides from the HOST's
+  constants: silent HOST-DEPENDENT activation (deactivates on a macOS
+  host, fires on the Linux CI lane), not the "silently deactivates" the
+  round-3 probe arm observed. Receipt corrected; the D13 pre-scan stands
+  and is now MORE load-bearing.
+- **K4 (MEDIUM, the coded rejection channel).** The custom resolver's
+  `addRepository` rejects by throwing the CODED UNCHECKED
+  `MavenEvidenceFailure` directly — it escapes `configureResolver`'s
+  narrow `InvalidRepositoryException` catch and therefore never enters
+  the `ModelBuildingException` taxonomy; H4's blanket
+  `effective_model_unresolved` wrap and F3/H1's
+  `remote_repository_forbidden` code stay mutually consistent.
+- **K5 (MEDIUM, D13 two-arm pre-scan pinned; end-to-end chain restated).**
+  (a) Raw-POM arm: runs after `validateProjectRepositories`, before the
+  model builder — scans `activation/os` and `activation/file` in the raw
+  project POM. (b) Lineage arm: the pre-scan never fetches anything
+  itself — it rides the custom `ModelResolver`, scanning each fetched
+  lineage POM via the hardened `MavenProjectPoms.readPom` BEFORE the
+  model source is handed to the builder, so no os/file profile in any
+  lineage POM is ever evaluated pre-scan. Full chain (one order of
+  record): readPom-hardened raw POM → F9 `validateProjectRepositories`
+  → pre-scan raw arm → effective-model build (custom ModelResolver:
+  per-fetch hardened read + lineage pre-scan + H1 whitelist
+  addRepository + H4 coded failures) → dependency extraction
+  (type/classifier/exclusions per F5/CR7/CR8) → offline resolution →
+  rows/response (F-3.5 order onward unchanged).
+- **K6 (MINOR, the D5 Ledger list is written, not referenced).** Ledger
+  lines of record (RESOLUTION-244 carries these verbatim): (1) D7
+  unstable-path delimiter/segment hardening; (2) D8 non-canonical
+  spelling rejection; (3) D9 effective-model extraction + CR7/CR8
+  fidelity; (4) CR9 typed-dependency registry-bound admission; (5)
+  coded rejection of unpaired surrogates incl. member names/map keys +
+  write-side guard; (6) H1 super-POM central (id,url) whitelist
+  exemption; (7) G2 settings external-profiles exclusion (boundary
+  cell-pinned); (8) G4 phantom-profile accept-and-echo; (9) D13
+  os/file fail-closed pre-scan family. Stale "decisions D1–D6"
+  references in the commit-sequence/gates text now read D1–D13.
+- **K7 (MINOR, ID hygiene + RED-vs-control ledger extended).** `f′`/`g′`
+  SUPERSEDE F2's `f`/`g`. RED set: W14, W15, W13′, W10′, CR6-cell,
+  E6/E6b(+attr arm), E7, S′, R10, R10d, X9, fixture-escape, e2, e3, e4,
+  d2, d3, i′, f′, g′, the H4 marker-reword arm, X-model a–c,
+  X-model-h (or its pre-agreed ledger exit). Controls (green both sides,
+  never counted as RED evidence): R10b, R10c, S′b, E7b, P7c, X-model-j,
+  X-model-identity, e1; e1-negative is RED-adjacent (pins the silent
+  direction — a revert to loud rejection breaks it).
+
+Confidence after folding round 4: **0.91** — round 4 was a doc-integrity
+and cell-pinning pass; every architectural and policy decision survived
+two fresh adversarial rounds with source-verified receipts, all K items
+are now applied in-file, and no reviewer touched the pinned goldens or
+the surviving wire layers. The loop's exit condition is met subject to
+a fold-application verification pass (K1's own precedent demands it):
+the verification pass checks THIS round's in-place edits landed and
+that no new addressable findings emerged; on a clean verification the
+fold exits the review loop (confidence > 0.90, no new addressable
+findings) and REVIEW_244_3 RED begins.
 
 Review-round history: rounds 1–4 (12 → 9 → 8 → 3 findings) produced
 revs 2–5; implementation, REVIEW_244_1 (implementation review folds
