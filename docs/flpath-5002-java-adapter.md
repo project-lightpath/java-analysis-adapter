@@ -99,6 +99,36 @@ must cover exactly those profiles, and every value must be `"explicit"`.
 lowercase 64-character hexadecimal SHA-256 fingerprint. These fields are
 required even when `activeMavenProfiles` is empty.
 
+## Context digest
+
+The serialized `AnalysisContext` may carry a top-level `contextDigest`:
+the VPE-owned digest over the context's fingerprint inputs (the framing is
+defined on the VPE side; see `vpe-output-contract.md` in the
+vulnerability-prioritization-engine). The adapter's handling is
+validate-tolerate-passthrough:
+
+- **absent** — tolerated; the context loads and the runMetadata output
+  omits the key (legacy output contract unchanged);
+- **present** — must be a nonblank lowercase 64-character SHA-256
+  fingerprint; explicit JSON `null` and near-misses (wrong length, case,
+  alphabet) fail closed at the wire;
+- **passed through** — the validated value is exposed as
+  `AnalysisContext.contextDigest()` and emitted in `runMetadata`
+  directly after `contextId`.
+
+The adapter never derives or fabricates the digest — VPE keys the
+`GraphEvidenceReport` artifact from it, and computing it here would be a
+fabricated provider fact. `runMetadata.contextId` (from
+`AnalysisContext.id()`, which VPE sets from the profile id) remains the
+adapter's own run identity — a different concept from the digest.
+
+The adapter currently tolerates-and-drops three always-emitted producer
+fields because it has no consumer for them yet: top-level `application`,
+`fixture.repositoryPath`, and top-level `sourceRevision` (the required
+`provenance.sourceRevision` is a separate field and is consumed). When the
+VPE contract lands consumers for these fields, their handling must be made
+explicit the same way.
+
 ## Java API versioning
 
 The Maven module is currently `0.1.0-SNAPSHOT` and has no production release.

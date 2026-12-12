@@ -819,6 +819,7 @@ public final class AnalysisContext extends AnalysisContextAccessors {
     FrameworkBindingMetadata frameworkBindingMetadata = FrameworkBindingMetadata.empty();
     Provenance provenance;
     Handoff handoff = Handoff.empty();
+    String contextDigest;
 
     public Builder id(String value) {
       id = value;
@@ -969,6 +970,12 @@ public final class AnalysisContext extends AnalysisContextAccessors {
 
     public Builder handoff(Handoff value) {
       handoff = value;
+      return this;
+    }
+
+    /** Sets the optional VPE-supplied context digest (validated, #245). */
+    public Builder contextDigest(String value) {
+      contextDigest = value;
       return this;
     }
 
