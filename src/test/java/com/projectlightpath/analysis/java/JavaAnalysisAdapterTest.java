@@ -2522,10 +2522,16 @@ class JavaAnalysisAdapterTest {
         package demo;
         import jakarta.inject.Inject;
         import jakarta.ws.rs.Path;
+        // #238 seed S5 (member-level gate, adapted fixture): the nested owners
+        // are Arc bean candidates in their own right (static nested
+        // concrete classes with a bean-defining annotation) — the
+        // annotation-less shape never injects and now declines.
         @Path("/transfers") public class TransferResource {
+          @jakarta.enterprise.context.ApplicationScoped
           static class First {
             @Inject DefaultTransferService service;
           }
+          @jakarta.enterprise.context.ApplicationScoped
           static class Second {
             @Inject DefaultTransferService service;
           }
@@ -2582,7 +2588,11 @@ class JavaAnalysisAdapterTest {
         package demo;
         import jakarta.inject.Inject;
         import jakarta.ws.rs.Path;
+        // #238 seed S5 (member-level gate, adapted fixture): the nested owner
+        // is an Arc bean candidate in its own right — the
+        // annotation-less shape never injects and now declines.
         @Path("/transfers") public class TransferResource {
+          @jakarta.enterprise.context.ApplicationScoped
           static class First {
             @Inject Service service;
           }
@@ -2656,7 +2666,13 @@ class JavaAnalysisAdapterTest {
         import api.Service;
         import jakarta.inject.Inject;
         import jakarta.ws.rs.Path;
+        // #238 seed S5 (member-level gate, adapted fixture): the Ambiguity
+        // under test is the OWNER NAME (two Outer$Nested across
+        // packages), which @ApplicationScoped on the nested owners
+        // does not touch; the annotation-less shape never injects
+        // and now declines.
         @Path("/one") public class Outer {
+          @jakarta.enterprise.context.ApplicationScoped
           static class Nested { @Inject Service service; }
         }
         """);
@@ -2666,6 +2682,7 @@ class JavaAnalysisAdapterTest {
         import jakarta.inject.Inject;
         import jakarta.ws.rs.Path;
         @Path("/two") public class Outer {
+          @jakarta.enterprise.context.ApplicationScoped
           static class Nested { @Inject Service service; }
         }
         """);
