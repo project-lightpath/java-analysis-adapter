@@ -11924,7 +11924,9 @@ final class FrameworkEntrypointFactsTest {
           @Inject static Helper152 staticField;
           @Inject final Helper152 finalField = null;
           @Inject Helper152 instanceField;
+          static @Inject Helper152 staticBeforeAnnotations;
           @Inject final void finalInit(Helper152 helper) { }
+          @Inject static void staticInit(Helper152 helper) { }
         }
         """);
     write(root, "demo/Child152.java", """
@@ -11946,6 +11948,23 @@ final class FrameworkEntrypointFactsTest {
             + "(ArC warns and ignores; the witness-local probe pins "
             + "the defense independently of the #246 seam); facts: "
             + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base152#staticBeforeAnnotations"))
+            .count(),
+        "a STATIC base field with the modifier BEFORE the annotation "
+            + "(JLS 8.3: `static @Inject`) never witnesses — the "
+            + "field match anchors AT the '@', so the defense must "
+            + "read BACK to the declaration boundary, not forward "
+            + "from the offset (review round-1 finding 1); facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base152#staticInit"))
+            .count(),
+        "a STATIC base initializer right after a ';' ending a field "
+            + "declines — the METHOD match anchors at that ';', so a "
+            + "window starting at the anchor is EMPTY and MUST "
+            + "fail-closed, never fail-open (review round-1 "
+            + "finding 2); facts: " + injections);
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("demo.Base152#finalField"))
             .count(),
