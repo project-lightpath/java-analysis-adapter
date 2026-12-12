@@ -10506,6 +10506,390 @@ final class FrameworkEntrypointFactsTest {
         """.formatted(registrarCall));
   }
 
+
+  // ------------------------------------------------------------------
+  // #246 item A — the `unknown` sentinel design root (PLAN-246 §A).
+  // Cells re-derived for MAIN's seams (main has no member-level
+  // injection gate and no per-signature witness channel; the
+  // fabrication paths below are the main-reachable ones, verified
+  // by the round-1..3 plan reviews).
+  // ------------------------------------------------------------------
+
+  /**
+   * K134 (#246 §A, RED on main): the `unknown` sentinel collision on
+   * the INJECTION mint. Main gates fields only at FILE level, so an
+   * anonymous `@Inject` member inside a CANDIDATE file mints with the
+   * colliding owner "unknown" — a fabricated attribution to the REAL
+   * default-package class named unknown (a false DEFINITE: caller
+   * string indistinguishable from the real class's own member). The
+   * real class's own injection keeps its fact.
+   */
+  @Test
+  void k134AnonymousInjectionFabricationDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k134/src/main/java");
+    write(root, "unknown.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class unknown {
+          @Inject Helper134 helper;
+        }
+        """);
+    write(root, "Helper134.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper134 { }
+        """);
+    write(root, "Outer134.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class Outer134 {
+          Object anonymous = new Runnable() {
+            @Inject Missing134 missing;
+            @Override public void run() { }
+          };
+        }
+        """);
+    write(root, "Missing134.java", """
+        public class Missing134 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("unknown#helper"))
+            .count(),
+        "the REAL class named unknown keeps its own \u0040Inject member "
+            + "(the sentinel fix never touches real members); facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("unknown#missing"))
+            .count(),
+        "the ANONYMOUS member's owner must not attribute to the real "
+            + "class named unknown — no fabricated unknown#missing "
+            + "injection fact; facts: " + injections);
+  }
+
+  /**
+   * K144 (#246 §A, RED on main): the observer mint-side borrow. A real
+   * class named unknown earns observer evidence through a canonical
+   * \u0040ConsumeEvent promotion; an anonymous \u0040Observes method in ANOTHER
+   * file also reports owner "unknown" and BORROWS that evidence on
+   * main (the Gate.BEAN membership test is name-based, entrypoint
+   * scan at FrameworkEntrypointScanning:474) — minting unknown#onEvent
+   * for a method the real class never declared. Post-fix the borrow
+   * declines; the real class's own listener keeps its fact.
+   */
+  @Test
+  void k144AnonymousObserverBorrowDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k144/src/main/java");
+    write(root, "unknown.java", """
+        import io.quarkus.vertx.ConsumeEvent;
+        public class unknown {
+          @ConsumeEvent
+          void onConsume(String event) { }
+        }
+        """);
+    write(root, "Outer144.java", """
+        import jakarta.enterprise.event.Observes;
+        public class Outer144 {
+          Object anonymous = new Runnable() {
+            void onEvent(\u0040Observes String event) { }
+            @Override public void run() { }
+          };
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "unknown#onConsume").size(),
+        "the REAL class's own \u0040ConsumeEvent listener keeps its fact "
+            + "(control); facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "unknown#onEvent").size(),
+        "the ANONYMOUS \u0040Observes method's owner collides with the real "
+            + "class named unknown but must not BORROW its evidence — "
+            + "no unknown#onEvent message_listener fact; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K145 (#246 §A, RED on main, re-derived for main's channels): an
+   * anonymous \u0040Scheduled method inside the REAL class named unknown.
+   * Main's scheduled-task gate is BEAN_OR_DECLARED_STATIC and resolves
+   * the declaring type by NAME, so the anonymous method mints the
+   * scheduled_task fact unknown#phantom attributed to the real class
+   * (a member it never declared), and the promotion builders record
+   * unknown on evidence earned from the anonymous body (main's
+   * scheduler channel is witness-only, R3, so the mint is the
+   * main-observable surface). The declared control keeps its fact.
+   */
+  @Test
+  void k145AnonymousScheduleDoesNotMintOrPromote() throws IOException {
+    Path root = quarkusRoot("quarkus-k145/src/main/java");
+    write(root, "unknown.java", """
+        import io.quarkus.scheduler.Scheduled;
+        public class unknown {
+          Object anonymous = new Runnable() {
+            \u0040Scheduled(every = "1s")
+            void phantom() { }
+            @Override public void run() { }
+          };
+        }
+        """);
+    write(root, "Real145.java", """
+        import io.quarkus.scheduler.Scheduled;
+        public class Real145 {
+          \u0040Scheduled(every = "2s")
+          void tick() { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypoints(facts, "unknown#phantom").size(),
+        "the ANONYMOUS method's schedule fact must not attribute to the "
+            + "real class named unknown; facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "Real145#tick").size(),
+        "the DECLARED schedule keeps its fact (control); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K148 (#246 §A, k148 hygiene cell): the previously UNGATED
+   * generated-facts seam (the FV11 route precedent never reached
+   * generatedMethods). Two generated-root arms — a COMPACT implicit
+   * file and an EXPLICIT class file, each with an anonymous-body
+   * method — MINT fabricated generated_implementation facts on main
+   * (unknown#hop for the implicit arm via the position-sensitive
+   * factOwner chain; GenNon#hopAnon for the explicit arm via the
+   * position-blind flat typeName). Post-fix both decline (the FV11-
+   * style positional gate); the declared member method of the
+   * compact file keeps its true-owner fact (the j29n control), and
+   * an anonymous-body REFLECTION site still emits its open-world
+   * unknown#run dynamic fact through the displayOwner alias — with
+   * NO fact string ever carrying the raw U+E000 marker.
+   */
+  @Test
+  void k148GeneratedAnonymousMembersDeclineReflectionSurvives() throws IOException {
+    Path root = springRoot("k148-generated/src/main/java");
+    write(root, "App.java", """
+        public class App { }
+        """);
+    Path generatedRoot = root.getParent().resolve("generated-src/main/java");
+    write(generatedRoot, "GenCompact.java", """
+        Object holder = new Runnable() {
+          void hop() { }
+          public void run() { }
+        };
+        void plain() { }
+        """);
+    write(generatedRoot, "GenNon.java", """
+        class GenNon {
+          Object holder = new Runnable() {
+            void hopAnon() { }
+            public void run() { }
+          };
+        }
+        """);
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(25)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .generatedSourceRoot("generated-src/main/java", generatedRoot,
+            AnalysisContext.Scope.PRODUCTION, true, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-generated-source-root", "generated_source_root",
+            AnalysisContext.MetadataStatus.OBSERVED, "generated-src/main/java"))
+        .build();
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    List<SemanticCallFacts.Fact> generated = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("generated_implementation"))
+        .toList();
+    assertEquals(0, generated.stream()
+            .filter(item -> item.callee().equals("unknown#hop")
+                || item.callee().equals("unknown#run"))
+            .count(),
+        "the implicit generated file's ANONYMOUS-body methods must not "
+            + "mint with the colliding owner spelling; facts: " + generated);
+    assertEquals(0, generated.stream()
+            .filter(item -> item.callee().equals("GenNon#hopAnon")
+                || item.callee().equals("GenNon#run"))
+            .count(),
+        "the explicit generated file's ANONYMOUS-body methods must not "
+            + "mint as members of the real class GenNon (GenNon has no "
+            + "hopAnon — a fabricated member on a real type, "
+            + "DEFINITE-capable); facts: " + generated);
+    assertTrue(generated.stream()
+            .anyMatch(item -> item.callee().equals("GenCompact#plain")),
+        "the compact file's DECLARED method keeps its true-owner "
+            + "generated fact (the j29n control); facts: " + generated);
+
+    // The open-world REFLECTION arm: an anonymous body's member doing
+    // Class.forName still produces its dynamic fact, display-aliased —
+    // and the raw marker never appears in any fact or evidence string.
+    Path reflectRoot = quarkusRoot("quarkus-k148-reflect/src/main/java");
+    write(reflectRoot, "Reflect148.java", """
+        public class Reflect148 {
+          Object anonymous = new Runnable() {
+            public void run() throws ReflectiveOperationException {
+              Class.forName("demo.Missing148");
+            }
+          };
+        }
+        """);
+    SemanticCallFacts reflected = analyze(AnalysisContext.Framework.QUARKUS,
+        reflectRoot, List.of());
+    String marker = "\uE000";
+    assertTrue(reflected.providerFacts().stream()
+            .filter(item -> item.relationshipType().equals("reflection"))
+            .filter(item -> item.caller().equals("unknown#run"))
+            .anyMatch(item -> item.evidence().stream()
+                .anyMatch(evidence -> evidence.symbols().contains("Class.forName"))),
+        "the anonymous REFLECTION member's open-world dynamic fact still "
+            + "emits with the display-aliased unknown#run caller (never "
+            + "declined, never raw-marked); facts: " + reflected.providerFacts());
+    assertTrue(reflected.providerFacts().stream()
+                .filter(item -> item.relationshipType().equals("reflection"))
+                .noneMatch(item -> item.caller().contains(marker)
+                    || item.evidence().stream()
+                        .anyMatch(evidence -> evidence.toString().contains(marker))),
+        "the raw U+E000 marker never appears in any REFLECTION fact "
+            + "(the displayOwner alias owns every render); facts: "
+            + reflected.providerFacts());
+    assertTrue(facts.frameworkFacts().stream()
+            .noneMatch(item -> item.callee().contains(marker)
+                || item.caller().contains(marker)),
+        "the raw U+E000 marker never appears in any generated fact, "
+            + "caller or callee; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K149 (#246 §A, boundary + de-collision pins; EMPIRICAL CORRECTION,
+   * received in the RED run): near-named real classes (unknow, unknown,
+   * unknowns, Unknown) coexist with a producer method inside the REAL
+   * class unknown. The round-3 review predicted the inherited-member
+   * precedence verdict change (JLS 6.4.1: inside unknown extends
+   * Parent, the simple name Widget binds to Parent.Widget, so the
+   * consumer's \u0040Inject of the same-package SIBLING Widget must not
+   * resolve to the producer) would fire as a WRONG resolution on main
+   * — the RED run DISPROVED the red half: on main the sentinel filter
+   * drops the owner chain but the fallback channels (declared/known
+   * type resolution) already reach the correct no-resolution verdict,
+   * so no false resolution fires pre-fix. The cell therefore pins as
+   * a REGRESSION guard (green before AND after): (a) the consumer's
+   * \u0040Inject of the sibling Widget never resolves to unknown#widget —
+   * the INHERITED Parent.Widget binding must survive the sentinel fix; (b)
+   * every near-named REAL class keeps its own injection facts (prefix/
+   * suffix-OVERLAP and case probes against over-correction). If the
+   * displayOwner/marker change ever re-introduces the drop or
+   * over-corrects, this cell reds.
+   */
+  @Test
+  void k149NearNamedUnknownClassesKeepFactsAndLexicalPrecedenceRestored()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-k149/src/main/java");
+    write(root, "Parent.java", """
+        public class Parent {
+          public static class Widget { }
+        }
+        """);
+    write(root, "Widget.java", """
+        public class Widget { }
+        """);
+    write(root, "unknown.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class unknown extends Parent {
+          \u0040Produces
+          public Widget widget() { return null; }
+        }
+        """);
+    write(root, "WidgetConsumer.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class WidgetConsumer {
+          \u0040Inject Widget widget;
+        }
+        """);
+    write(root, "Support.java", """
+        public class Support { }
+        """);
+    write(root, "unknow.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class unknow {
+          \u0040Inject Support wUnknow;
+        }
+        """);
+    write(root, "unknowns.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class unknowns {
+          \u0040Inject Support wUnknowns;
+        }
+        """);
+    write(root, "Unknown.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class Unknown {
+          \u0040Inject Support wCase;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("WidgetConsumer#widget"))
+            .filter(item -> item.callee().startsWith("unknown#widget"))
+            .count(),
+        "the producer inside the REAL class unknown binds its return "
+            + "type to the INHERITED Parent.Widget (JLS 6.4.1) — the "
+            + "consumer's \u0040Inject of the same-package SIBLING Widget "
+            + "must NEVER resolve to unknown#widget, before the fix "
+            + "(fallback channels already decline, per the RED-run "
+            + "receipt) and after (the inherited-member binding must "
+            + "survive the marker change); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("unknow#wUnknow")).count(),
+        "the near-named real class unknow keeps its injection fact "
+            + "(prefix-OVERLAP probe: no over-correction); facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("unknowns#wUnknowns")).count(),
+        "the near-named real class unknowns keeps its injection fact "
+            + "(suffix-OVERLAP probe); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Unknown#wCase")).count(),
+        "the case-variant real class Unknown keeps its injection fact; "
+            + "facts: " + injections);
+  }
+
   private Path springRoot(String relative) {
     return temp.resolve(relative);
   }
