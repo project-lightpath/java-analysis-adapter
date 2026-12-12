@@ -11911,8 +11911,14 @@ final class FrameworkEntrypointFactsTest {
         "the spaced wildcard import STILL ARMS "
             + "guard — the lookalike candidate never forms (on-demand "
             + "< same-CU top-level, JLS 6.4.1; the substring check missed "
-            + "the space before ; and silently disarmed the guard); "
-            + "candidates: " + candidateIds);
+            + "the space before ; and silently disarmed the guard — "
+            + "probe receipt: the trap-free CLASS-FIRST fixture forms "
+            + "demo.Namesake143b#lookalike() today; an earlier draft's "
+            + "in-literal trap string accidentally ARMED the guard via "
+            + "the no-space spelling inside the literal and masked the "
+            + "RED, and an @interface-first order poisoned the primary-"
+            + "type extraction long before the guard); candidates: "
+            + candidateIds);
     List<String> controlIds = candidateIds.stream()
         .filter(id -> id.startsWith("demo.SpacedProd143b#real"))
         .toList();
