@@ -122,7 +122,8 @@ abstract class AnalysisContextLoaderLayer03 extends AnalysisContextLoaderLayer02
         .analysisScope(parseScope(document.analysisScope()))
         .dependencyClasspathRequired(inputs.dependencyClasspathRequired())
         .dependencyCoordinateManifest(inputs.manifest())
-        .provenance(inputs.provenance());
+        .provenance(inputs.provenance())
+        .contextDigest(inputs.contextDigest());
   }
 
   static void addFrameworkMetadata(
