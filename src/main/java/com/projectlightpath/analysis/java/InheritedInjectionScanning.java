@@ -123,19 +123,36 @@ final class InheritedInjectionScanning {
       if (!"field".equals(kind) && !"method".equals(kind)) {
         continue;
       }
-      // Review round-3 finding 1: the LOCAL-VARIABLE phantom — a
-      // legal `@Inject Helper local;` declaration inside a method
-      // body of an eligible base matches INJECT_FIELD (a REAL-code
-      // anchor: the masked-vs-raw probe passes; no static modifier)
-      // and would ride the wholesale field witness. The witness
-      // admits TYPE MEMBERS only: isTypeMemberScope (the
-      // TextLayer13 precedent) requires the point's brace depth to
-      // equal its innermost owning type's body depth. Applied to
-      // FIELD points (method points mint through the methods()
-      // declaration extraction, which cannot mint a local).
-      if ("field".equals(kind)
-          && !SourceMetadataScannerTextLayer13.isTypeMemberScope(
-              point.file(), point.file().source(), point.sourceOffset())) {
+      // Review round-3 finding 1 + round-4 finding 1: the witness
+      // admits TYPE MEMBERS only, for BOTH kinds. FIELDS: a legal
+      // `@Inject Helper local;` local inside a base method body
+      // matches INJECT_FIELD (real-code anchor, no modifiers) and
+      // would ride the wholesale field witness. METHODS: the
+      // round-3 "methods() cannot mint a local" exemption was
+      // under-broad — methods() has NO scope filter, so
+      // (a) an UNEXTRACTED sibling type's method (an unclosed
+      // brace drops the TYPE but not the method) mints under the
+      // containing-empty owner fallback as file.typeName() — the
+      // eligible BASE's name; (b) an anonymous-body method mints
+      // under the "unknown" sentinel. The gate index skips ONE
+      // anchor char when the offset sits on a real boundary: the
+      // METHOD match anchors AT the type body's '{' for
+      // first-in-body methods, whose brace depth AT the anchor is
+      // outer-of-body (a naive offset gate would false-decline
+      // them — the round-4 fix-direction note). isTypeMemberScope
+      // itself reads only typeBodyOpening's header walk (braces
+      // inside annotation args are parenthesized) and the
+      // literal-masked depth index, so passing the raw source here
+      // matches the TextLayer13 precedent callers' behavior; any
+      // divergence is decline-direction (round-4 finding 4
+      // documented-inline).
+      int gateIndex = point.sourceOffset();
+      if (gateIndex < point.file().source().length()
+          && "{};".indexOf(point.file().source().charAt(gateIndex)) >= 0) {
+        gateIndex++;
+      }
+      if (!SourceMetadataScannerTextLayer13.isTypeMemberScope(
+              point.file(), point.file().source(), gateIndex)) {
         continue;
       }
       if (memberStaticOrFinal(point)) {

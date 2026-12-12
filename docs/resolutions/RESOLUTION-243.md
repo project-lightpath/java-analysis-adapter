@@ -275,7 +275,10 @@ ROUND 3 (verdict: findings 1-3 remain → fixed in-PR):
   points must sit at their innermost owning type's body brace
   depth (`isTypeMemberScope`, the TextLayer13 precedent); method
   points are exempt (the methods() declaration extraction cannot
-  mint a local).
+  mint a local). [CORRECTED BY ROUND 4: the exemption was
+  under-broad — methods() has NO scope filter and can mint an
+  unextracted-sibling or anonymous-body method; the gate now
+  covers BOTH kinds, see ROUND 4.]
 - MINOR (finding 2): the text-block phantom arm pinned by no cell
   — added the K149 `fake2` sibling (rides
   `LiteralMasker.consumeTextBlock`, a different method from the
@@ -296,6 +299,49 @@ ROUND 3 (verdict: findings 1-3 remain → fixed in-PR):
   filter); K152's staticInitAfterSemi anchoring trace; the member
   gateway/producer/observer/parser seams re-swept clean; the \n
   -anchor window's safe back-walk through blanked regions.
+
+ROUND 4 (verdict: finding 1 remains → fixed in-PR):
+- BLOCKER (finding 1): the METHOD-KIND phantom via the
+  containing-empty owner fallback — an UNCLOSED sibling type in
+  the base's file is dropped by extractTypeDeclarations (no
+  matching close) but methods() (NO scope filter) still mints its
+  @Inject method, and `computeTypeContaining`'s containing-empty
+  fallback renders the owner as `file.typeName()` — the eligible
+  BASE's name. The round-3 method exemption passed it; the third
+  arm admitted it:
+  `quarkus:injection:demo.Base154#init(Helper154)` FABRICATED
+  (verified red by run: expected 1, was 2, commit 90f84ff4; the
+  real base field still witnesses — K154 pins both halves).
+  FIX: the scope gate now covers BOTH kinds; the METHOD gate
+  index skips one anchor char when the offset sits on a real
+  boundary (the round-4 fix-direction note: the METHOD match
+  anchors AT the type body's `{` for first-in-body methods, and
+  a naive offset gate would false-decline them by the
+  outer-of-body depth at the anchor).
+- MINOR (finding 2): anonymous-body METHOD points and named
+  types declared inside anonymous bodies key the witness map
+  under the `"unknown"` sentinel — the method half closed by the
+  extended gate (declines by depth, mirroring the fact layer's
+  anonymousPosition arm); the SENTINEL half (a named-inside-anon
+  @Vetoed type + a bean child `extends unknown`) requires the
+  #246-routed sentinel class → reply-with-issue-link there.
+- NIT (finding 3): the round-3 prose over-claims corrected in
+  place (memberKeysByOwner's comment rewritten; the §ROUND 3 FIX
+  line annotated).
+- NIT (finding 4): the gate passes the RAW source where the
+  precedent callers pass the literal-masked source — traced
+  harmless (typeBodyOpening's header walk; annotation-arg braces
+  parenthesized; the depth index is masked independently; any
+  divergence decline-direction) and documented inline.
+- Verified-clean (round 4): the R3 repro trace through the gate;
+  the field-half boundary matrix (nested types witnessed, anon
+  fields doubly declined, local-class fields dead-end at
+  cdiBeanDeclared's local decline, lambda/initializer-block
+  locals declined by depth, enum-constant bodies declined);
+  the three defenses conjunctive-independent (K149's fake shape
+  proves the coverage split); K149's pins-strength final pass
+  (the size assertion is a TRUE net over all injection facts);
+  item-2/3/4 fresh re-read clean.
 - MINOR 3: the stale class javadoc (the superseded backward-prefix
   no-op description) updated to the masked declaration window.
 - MINOR 4: the @Path-child evidence omission is now a DOCUMENTED
