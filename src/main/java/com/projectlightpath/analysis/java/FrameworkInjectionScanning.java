@@ -261,22 +261,38 @@ final class FrameworkInjectionScanning {
       List<InjectionPoint> result = new ArrayList<>();
       Matcher matcher = SourceMetadataScanner.INJECT_FIELD.matcher(file.structuralSource());
       while (matcher.find()) {
-        String annotations = matcher.group(2);
+        // #246 §CR1 P2: annotations come from the MIXED lead group (1)
+        // (interleaved with modifier words; annotation occurrence scanning
+        // keys on @-tokens and the §F chain masks arguments — k146's
+        // arms and the 22-shape probe pin the language).
+        String annotations = matcher.group(1);
         if (!scanner.hasInjectionAnnotation(annotations)) {
           continue;
         }
-        // #246 item C (CDI 4.1 §3.6): an injected field is a NON-STATIC,
-        // NON-FINAL field of a bean class. The modifier groups sit on
-        // BOTH sides of the annotation group (the regex anchors at
-        // \u0040, so leading modifiers precede the match's annotations;
-        // JLS 8.3 permits any interleaving) — either side carrying the
-        // modifier declares the member out of the injection surface,
-        // for EVERY owner (top-level and nested alike; the merge-base
-        // DFTIp convergence note, RESOLUTION-246 §C).
+        // #246 item C (CDI 4.1 §3.6) + §CR1 P2/P8: an injected field is
+        // a NON-STATIC, NON-FINAL field of a bean class. The modifier text
+        // sits in the mixed lead (1) and the trailing group (2) — either
+        // side carrying the keyword declares the member out of the
+        // injection surface. §CR1 P8 (CR-10) splits by framework: STATIC
+        // declines under BOTH (Spring's own contract skips @Autowired
+        // static fields); FINAL declines only under QUARKUS — Spring
+        // field-injects final instance fields (reflective setter;
+        // merge-base parity restored), CDI forbids them.
         if (SourceMetadataScanner.hasModifier(matcher.group(1), "static")
-            || SourceMetadataScanner.hasModifier(matcher.group(1), "final")
-            || SourceMetadataScanner.hasModifier(matcher.group(3), "static")
-            || SourceMetadataScanner.hasModifier(matcher.group(3), "final")) {
+            || SourceMetadataScanner.hasModifier(matcher.group(2), "static")
+            || (framework == AnalysisContext.Framework.QUARKUS
+                && (SourceMetadataScanner.hasModifier(matcher.group(1), "final")
+                    || SourceMetadataScanner.hasModifier(matcher.group(2), "final")))) {
+          continue;
+        }
+        // #246 §CR1 P9 (CR-11): an interface-owned field is implicitly
+        // public static final (JLS 9.3) — annotation-type members render
+        // kind "interface" too (the TYPE_DECLARATION kind group), so the
+        // single kind check covers them; enum-constant bodies are already
+        // declined by the §A anonymous gate; records cannot declare
+        // instance fields.
+        if ("interface".equals(SourceMetadataScanner
+                .innermostType(file, matcher.start()).kind())) {
           continue;
         }
         String owner = scanner.typeContaining(file, matcher.start());
@@ -293,22 +309,22 @@ final class FrameworkInjectionScanning {
         Optional<List<String>> families = JavacFrameworkQualifierFamilies
             .injectionQualifiers(
                 file, annotations,
-                javac.memberAnnotations(owner, matcher.group(5), "field", -1)
+                javac.memberAnnotations(owner, matcher.group(4), "field", -1)
                     .orElse(List.of()),
-                matcher.group(5), framework == AnalysisContext.Framework.QUARKUS, false);
+                matcher.group(4), framework == AnalysisContext.Framework.QUARKUS, false);
         List<String> qualifiers = families.orElse(List.of());
         result.add(new InjectionPoint(
             file,
-            List.of(new Parameter(matcher.group(4), matcher.group(5), qualifiers)),
+            List.of(new Parameter(matcher.group(3), matcher.group(4), qualifiers)),
             file.lineAt(matcher.start()),
             matcher.start(),
             owner,
-            matcher.group(5),
+            matcher.group(4),
             "field",
             qualifiers,
             qualifierAbstention(families,
                 JavacAbstentionEvidence.memberIdentity(
-                    owner, matcher.group(5), -1))));
+                    owner, matcher.group(4), -1))));
       }
       return result;
     }

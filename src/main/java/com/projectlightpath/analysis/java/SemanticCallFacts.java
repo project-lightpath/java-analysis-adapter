@@ -554,9 +554,21 @@ public final class SemanticCallFacts {
   private final MergePolicy mergePolicy;
   private final RunMetadata runMetadata;
   private final List<Diagnostic> diagnostics;
+  private final List<Diagnostic> declinedDeclarations;
 
   /** One scan-global diagnostic carried on the facts output. */
   public record Diagnostic(String code, String path, String detail) {}
+
+  /**
+   * #246 §CR1 P10: one DECLINED-DECLARATION visibility record — an
+   * input the bounded model dropped by contract (an anonymous-body
+   * generated method, an anonymous-class main), made visible per
+   * AGENTS ("incomplete scans must be visible"). The declines
+   * themselves stay: these entries NEVER enter {@link #diagnostics()}
+   * (the ServiceLoader isUnique gate consults that list scan-globally
+   * and would downgrade unrelated DEFINITE promotions), never affect
+   * certification, and ride their own conditional JSON section.
+   */
 
   public SemanticCallFacts(
       AnalysisContext context,
@@ -582,6 +594,22 @@ public final class SemanticCallFacts {
       List<Fact> frameworkFacts,
       List<Link> links,
       List<Diagnostic> diagnostics) {
+    this(context, graph, providerFacts, frameworkFacts, links, diagnostics,
+        List.of());
+  }
+
+  /**
+   * #246 §CR1 P10: the full form — the declined-declaration visibility
+   * list rides beside (never inside) the scan-global diagnostics.
+   */
+  public SemanticCallFacts(
+      AnalysisContext context,
+      AnalysisGraph graph,
+      List<Fact> providerFacts,
+      List<Fact> frameworkFacts,
+      List<Link> links,
+      List<Diagnostic> diagnostics,
+      List<Diagnostic> declinedDeclarations) {
     contextId = context.id();
     framework = context.framework();
     this.providerFacts = immutableFacts(providerFacts, FactSet.PROVIDER);
@@ -595,6 +623,18 @@ public final class SemanticCallFacts {
             .thenComparing(Diagnostic::detail))
         .distinct()
         .toList();
+    // #246 §CR1 P10 (round-2 fold 5b): sort+distinct — the two gates
+    // run once per scan each, but generatedMethods() is invoked twice
+    // (BoundedFrameworkModelGeneratedFacts + generatedFactId under its
+    // short-circuit), so identical records must collapse and the
+    // section must be deterministic for the JSON writer.
+    this.declinedDeclarations =
+        (declinedDeclarations == null ? List.<Diagnostic>of() : declinedDeclarations).stream()
+            .sorted(java.util.Comparator.comparing(Diagnostic::code)
+                .thenComparing(Diagnostic::path)
+                .thenComparing(Diagnostic::detail))
+            .distinct()
+            .toList();
     validateLinks();
   }
 
@@ -617,6 +657,15 @@ public final class SemanticCallFacts {
   /** Returns the scan-global diagnostics, sorted by (code, path, detail). */
   public List<Diagnostic> diagnostics() {
     return diagnostics;
+  }
+
+  /**
+   * #246 §CR1 P10: the declined-declaration visibility records —
+   * inputs the bounded model dropped by contract, sorted and distinct;
+   * never a certification input (P10's isUnique blast-radius contract).
+   */
+  public List<Diagnostic> declinedDeclarations() {
+    return declinedDeclarations;
   }
 
   public List<Link> links() {

@@ -131,7 +131,7 @@ abstract class SourceMetadataScannerRepositoryLayer
     if (!canonicalAnnotationOccurrences(
         file, typeContaining(file, declarationStart(file, method.start())),
         method.annotationBlock(), "Query",
-        SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS).isEmpty()) {
+        SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS, false).isEmpty()) {
       return true;
     }
     // A bare @Query spelling can also be canonically supplied by an

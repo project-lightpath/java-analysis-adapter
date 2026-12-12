@@ -160,7 +160,7 @@ static boolean hasInjectionAnnotation(String block) {
 static boolean canonicalAnnotation(
       SourceFile file, String block, String simpleName, String... canonicalNames) {
     return !canonicalAnnotationOccurrences(
-        file, null, block, simpleName, Set.of(canonicalNames)).isEmpty();
+        file, null, block, simpleName, Set.of(canonicalNames), false).isEmpty();
   }
 
   /** Returns only annotation occurrences whose source spelling resolves canonically. */
@@ -171,7 +171,8 @@ static List<AnnotationOccurrence> canonicalSpringAnnotationOccurrences(
         null,
         block,
         simpleName,
-        canonicalSpringAnnotationTypes(simpleName));
+        canonicalSpringAnnotationTypes(simpleName),
+        false);
   }
 
   /** Keeps only real, interceptable Spring method declarations from the bounded method scan. */

@@ -11547,6 +11547,8 @@ final class FrameworkEntrypointFactsTest {
         package demo;
         import org.springframework.amqp.rabbit.annotation.RabbitHandler;
         import org.springframework.amqp.rabbit.annotation.RabbitListener;
+        import org.springframework.stereotype.Component;
+        \u0040Component
         \u0040RabbitListener(queues = "orders")
         public class Header150 {
           public @interface RabbitListener { String queues() default ""; }
@@ -11585,8 +11587,7 @@ final class FrameworkEntrypointFactsTest {
     Path root = springRoot("k150b-jpa-header/src/main/java");
     write(root, "demo/Config150.java", """
         package demo;
-        import org.springframework.data.jpa.repository.config.
-            EnableJpaRepositories;
+        import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
         import org.springframework.data.repository.CrudRepository;
         @EnableJpaRepositories(repositoryBaseClass = demo.CustomBase.class)
         public class Config150 {
@@ -11990,7 +11991,7 @@ final class FrameworkEntrypointFactsTest {
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();
     assertEquals(0, injections.stream()
-            .filter(item -> item.callee().startsWith("demo.Namespace154#make"))
+            .filter(item -> item.callee().startsWith("Namespace154#make"))
             .count(),
         "the compact file's member @interface Produces shadows the "
             + "import inside the implicit class (JLS 6.4.1; the implicit "
@@ -11998,7 +11999,7 @@ final class FrameworkEntrypointFactsTest {
             + "lookalike is no CDI producer; facts: " + injections);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("Consumer154#widget"))
-            .filter(item -> item.callee().startsWith("demo.Real154#real"))
+            .filter(item -> item.callee().startsWith("Real154#real"))
             .count(),
         "the no-namesake compact producer control keeps resolving; "
             + "facts: " + injections);
@@ -12076,6 +12077,139 @@ final class FrameworkEntrypointFactsTest {
                     || item.caller().contains(marker)),
         "the raw U+E000 marker never appears in any quartz fact or "
             + "evidence string; facts: " + quartz);
+  }
+
+
+  /**
+   * K156 (#246 §CR1 P10, CR-3): the generated-facts gate's decline is
+   * VISIBLE — each anonymous-body generated method the bounded model
+   * drops carries a declined-declaration record with its source path and
+   * line (the AGENTS "incomplete scans must be visible" rule; exactly the
+   * records the k148 cell kept out of the FACT set, riding the P10
+   * channel that never touches scan.diagnostics() or certification).
+   * The no-fact half is k148's; the control (declared methods keep their
+   * true-owner facts) is k148's GenCompact#plain arm.
+   */
+  @Test
+  void k156GeneratedAnonymousDeclineIsVisible() throws IOException {
+    Path root = springRoot("k156-generated-visibility/src/main/java");
+    write(root, "App.java", """
+        public class App { }
+        """);
+    Path generatedRoot = root.getParent().resolve("generated-src/main/java");
+    write(generatedRoot, "GenCompact.java", """
+        Object holder = new Runnable() {
+          void hop() { }
+          public void run() { }
+        };
+        void plain() { }
+        """);
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(25)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .generatedSourceRoot("generated-src/main/java", generatedRoot,
+            AnalysisContext.Scope.PRODUCTION, true, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-generated-source-root", "generated_source_root",
+            AnalysisContext.MetadataStatus.OBSERVED, "generated-src/main/java"))
+        .build();
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    List<SemanticCallFacts.Diagnostic> visibility = facts.declinedDeclarations();
+    assertEquals(2, visibility.stream()
+            .filter(item -> item.path().contains("GenCompact.java"))
+            .count(),
+        "each declined generated method carries a record (hop + run — the "
+            + "k148 pair; sort+distinct collapses the gate's duplicate "
+            + "collection passes); records: " + visibility);
+    assertTrue(visibility.stream().anyMatch(item ->
+                item.code().equals("declared_declaration_declined")
+                    && item.detail().contains("line 2")
+                    && item.detail().contains("anonymous body")),
+        "the record names the path, LINE, and reason; records: " + visibility);
+    assertTrue(facts.diagnostics().isEmpty(),
+        "the records never enter the scan-global diagnostics (the isUnique "
+            + "blast radius stays empty); diagnostics: "
+            + facts.diagnostics());
+  }
+
+  /**
+   * K157 (#246 §CR1 P10, CR-12): the classic-main gate's decline is
+   * VISIBLE — an anonymous-class main IS genuinely launchable
+   * (App$1 exits 0), and the bounded model's drop of it carries a
+   * declined-declaration record with path, line, and the coverage note,
+   * while NO main fact mints under the marker. The real top-level main's
+   * control fact stays.
+   */
+  @Test
+  void k157AnonymousMainDeclineIsVisible() throws IOException {
+    Path root = springRoot("k157-main-visibility/src/main/java");
+    write(root, "Holder157.java", """
+        public class Holder157 {
+          Object anonymous = new Object() {
+            public static void main(String[] args) { }
+          };
+        }
+        """);
+    write(root, "Real157.java", """
+        public class Real157 {
+          public static void main(String[] args) { }
+        }
+        """);
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id("spring-production")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("fsi-spring-boot")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().equals("Real157#main"))
+            .count(),
+        "the real top-level main keeps its fact (control); facts: "
+            + facts.frameworkFacts());
+    String marker = String.valueOf((char) 0xE000);
+    assertTrue(facts.frameworkFacts().stream().noneMatch(item ->
+                item.callee().contains(marker) || item.caller().contains(marker)),
+        "no anonymous main mints under the marker (k148's discipline); "
+            + "facts: " + facts.frameworkFacts());
+    List<SemanticCallFacts.Diagnostic> visibility = facts.declinedDeclarations();
+    assertEquals(1, visibility.stream()
+            .filter(item -> item.path().contains("Holder157.java"))
+            .count(),
+        "the declined anonymous main carries exactly one record "
+            + "(the gate runs on the single scan's mainMethods pass); "
+            + "records: " + visibility);
+    assertTrue(visibility.stream().anyMatch(item ->
+                item.detail().contains("line 3")
+                    && item.detail().contains("launchable as Outer$1")),
+        "the record names the path, LINE, and the coverage story; "
+            + "records: " + visibility);
+    assertTrue(facts.diagnostics().isEmpty(),
+        "the record never enters the scan-global diagnostics; diagnostics: "
+            + facts.diagnostics());
   }
 
   private Path springRoot(String relative) {

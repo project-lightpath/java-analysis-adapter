@@ -48,7 +48,7 @@ static boolean hasAnnotation(String block, String name) {
 
 static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
       SourceFile file, String ownerTypeName, String block,
-      String simpleName, Set<String> canonical) {
+      String simpleName, Set<String> canonical, boolean headerScoped) {
     List<AnnotationOccurrence> occurrences = annotationOccurrences(block, simpleName);
     if (occurrences.isEmpty()) {
       return List.of();
@@ -69,9 +69,19 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
     return occurrences.stream()
         .filter(occurrence -> canonical.contains(annotationType(occurrence.source()))
             || annotationType(occurrence.source()).equals(simpleName) && canonicalImport
+                // #246 §CR1 P1 (CR-1/CR-2, JLS 6.3): headerScoped swaps
+                // the shadow scope for occurrences at a CLASS HEADER —
+                // a member namesake's scope (the class BODY) does not yet
+                // cover its own class header (JDK-4901280), so only proper
+                // ANCESTOR scopes shadow there; method-body, parameter-list
+                // and annotation-block occurrences keep the body scope
+                // (the original guard, K133).
                 && (ownerTypeName == null
-                    || !memberTypeShadowsImportFor(
-                        file, simpleName, ownerTypeName)))
+                    || !(headerScoped
+                        ? memberTypeShadowsImportForHeader(
+                            file, simpleName, ownerTypeName)
+                        : memberTypeShadowsImportFor(
+                            file, simpleName, ownerTypeName))))
         .toList();
   }
 
@@ -100,11 +110,56 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
           .max(java.util.Comparator.comparingInt(
               SourceMetadataScannerState.TypeInfo::start))
           .map(outer -> SourceMetadataScanner.typeContaining(file, outer.start()))
-          .orElse(null);
+          .orElseGet(() -> file.implicitClass() ? file.typeName() : null);
+      // #246 §CR1 P11 (CR-13): a zero-depth member of a COMPACT file is
+      // enclosed by its IMPLICITLY declared class — file.typeName() IS
+      // the owner string computeTypeContaining renders for
+      // containing-empty offsets (identity by construction, round-2
+      // fold 7), so the member namesake shadows the import inside the
+      // implicit class's body (javac-probed, JLS 25 6.4.1/7.1.5).
       if (enclosing == null) {
         continue;
       }
       if (ownerNestedInEnclosing(file, ownerTypeName, enclosing)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * #246 §CR1 P1 (CR-1/CR-2, JLS 6.3): the HEADER-scoped form. A member
+   * type's scope is the class BODY — the class's own annotation header
+   * sits OUTSIDE it (JDK-4901280; javac-probed: a self-member namesake at
+   * the class header binds the IMPORT), so at class-header occurrences
+   * only namesakes whose ENCLOSING type is a PROPER ANCESTOR of the class
+   * shadow the import: the self-member (enclosing == the class, or nested
+   * in it) never fires here. Method-body/parameter occurrences keep the
+   * body-scoped {@link #memberTypeShadowsImportFor} (K133).
+   */
+  static boolean memberTypeShadowsImportForHeader(
+      SourceFile file, String simpleName, String ownerTypeName) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (!simpleName.equals(type.name())
+          || SourceMetadataScanner.isLocalType(file, type)) {
+        continue;
+      }
+      String enclosing = SourceMetadataScanner.typeDeclarations(file).stream()
+          .filter(outer -> outer.start() < type.start() && type.start() < outer.end())
+          .max(java.util.Comparator.comparingInt(
+              SourceMetadataScannerState.TypeInfo::start))
+          .map(outer -> SourceMetadataScanner.typeContaining(file, outer.start()))
+          .orElseGet(() -> file.implicitClass() ? file.typeName() : null);
+      // #246 §CR1 P11: an implicit class IS the enclosing scope for
+      // zero-depth members of a compact file (this variant folds it too —
+      // a compact file's "class header" is the implicit class's own body
+      // start, where the member namesake IS in scope).
+      if (enclosing == null) {
+        continue;
+      }
+      if (ownerNestedInEnclosing(file, ownerTypeName, enclosing)
+          && !ownerNestedInEnclosing(file, enclosing, ownerTypeName)) {
         return true;
       }
     }
@@ -169,7 +224,16 @@ static boolean hasModifier(String block, String modifier) {
     // invariants).
     String structural = maskAnnotationArguments(
         maskStringLiterals(stripComments(block == null ? "" : block)));
-    return Pattern.compile("\\b" + Pattern.quote(modifier) + "\\b").matcher(structural).find();
+    // #246 §CR1 P3 (CR-5): a TRUE identifier boundary — \b treats '$' as a
+    // boundary, but '$' IS a Java identifier part (JLS 3.8), so return
+    // types like T$static (a nested class named $static, a legal
+    // identifier) falsely tripped modifier checks and dropped real
+    // members. The lookarounds match the keyword only at genuine token
+    // boundaries; every hasModifier consumer inherits (the 11-channel
+    // enumeration and the restore/remove direction analysis live in
+    // PLAN-246 §CR1 P3; k151 pins).
+    return Pattern.compile("(?<![\\w$])" + Pattern.quote(modifier)
+        + "(?![\\w$])").matcher(structural).find();
   }
 
   /**
@@ -190,9 +254,17 @@ static boolean hasModifier(String block, String modifier) {
    */
   static boolean cdiProducerAnnotation(
       SourceFile file, String ownerTypeName, String block) {
-    boolean wildcardCdiImporter = file.structuralSource().contains(
-            "import jakarta.enterprise.inject.*;")
-        || file.structuralSource().contains("import javax.enterprise.inject.*;");
+    // #246 §CR1 P4 (CR-6): ONE import parser for both decisions —
+    // importsCdiProducer tolerates whitespace before the ';' (its regex
+    // § \s*;); the old substring check disarmed the guard on the spaced
+    // spelling `import jakarta.enterprise.inject.* ;` and admitted a
+    // non-CDI producer (k143b's receipt: the lookalike candidate formed).
+    // The check also reads the literal-masked view — an in-literal import
+    // string ("import ... ;" inside a method body) cannot arm the guard.
+    boolean wildcardCdiImporter = Pattern
+        .compile("(?m)\\bimport\\s+(?:jakarta|javax)\\.enterprise\\.inject\\.\\*\\s*;")
+        .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource())
+        .find();
     boolean topLevelProduces = SourceMetadataScanner.typeDeclarations(file).stream()
         .filter(type -> type.name().equals("Produces"))
         .filter(type -> !SourceMetadataScanner.isLocalType(file, type))

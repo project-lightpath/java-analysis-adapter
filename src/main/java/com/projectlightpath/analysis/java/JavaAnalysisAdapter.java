@@ -67,13 +67,17 @@ public final class JavaAnalysisAdapter {
       }
       AnalysisGraph graph = baseGraphProvider.analyze(graphContext, dependencies);
       SemanticCallFacts facts = enrich(derived, graph, () -> dependencies);
+      // #246 §CR1 P10 (round-2 fold 5a): the re-wrap forwards the
+      // declined-declaration records too — an archive run must not
+      // silently drop them.
       return new SemanticCallFacts(
           context,
           graph,
           facts.providerFacts(),
           facts.frameworkFacts(),
           facts.links(),
-          facts.diagnostics());
+          facts.diagnostics(),
+          facts.declinedDeclarations());
     }
   }
 
@@ -198,13 +202,18 @@ public final class JavaAnalysisAdapter {
             ? boundedModel.enrich(context, graph, sharedScanner)
             : selectedModel.enrich(context, graph),
         providerFacts);
+    // #246 §CR1 P10: the declined-declaration visibility records join
+    // the facts (null-safe: the scanner-free shapes produce none).
     return new SemanticCallFacts(
         context,
         graph,
         providerFacts,
         frameworkFacts,
         links(providerFacts, frameworkFacts),
-        diagnostics);
+        diagnostics,
+        sharedScanner == null
+            ? List.of()
+            : sharedScanner.declinedDeclarations());
   }
 
 

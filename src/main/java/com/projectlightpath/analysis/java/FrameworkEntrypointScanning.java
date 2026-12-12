@@ -315,7 +315,7 @@ final class FrameworkEntrypointScanning {
       List<String> symbols = SourceMetadataScanner
           .canonicalAnnotationOccurrences(file, declaringType, block,
               entry.getKey(),
-              Set.copyOf(entry.getValue().canonicalNames()))
+              Set.copyOf(entry.getValue().canonicalNames()), false)
           .stream()
           .map(SourceMetadataScannerState.AnnotationOccurrence::source)
           .distinct()
@@ -341,7 +341,7 @@ final class FrameworkEntrypointScanning {
     for (ClassCoAnnotation coAnnotation : required) {
       if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
           file, declaringType, classBlock, coAnnotation.simpleName(),
-          Set.copyOf(coAnnotation.canonicalNames())).isEmpty()) {
+          Set.copyOf(coAnnotation.canonicalNames()), true).isEmpty()) {
         return true;
       }
     }

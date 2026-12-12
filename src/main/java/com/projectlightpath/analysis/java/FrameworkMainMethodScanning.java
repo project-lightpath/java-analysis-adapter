@@ -46,11 +46,19 @@ final class FrameworkMainMethodScanning {
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
         if (SourceMetadataScanner.isAnonymousOwner(declaringType)) {
-          // #246 item A: an anonymous class is never a program
-          // entrypoint — a \u0040main-style or classic main-shaped
-          // method in an anonymous body must not mint under the
-          // marker (pre-fix it fabricated a "main" for the real
-          // class named unknown through the colliding owner).
+          // #246 item A: an anonymous class never mints under the
+          // bounded model — but it IS genuinely launchable (CR-12’s
+          // probe: App$1 runs and exits 0), so the coverage loss must
+          // be VISIBLE per AGENTS (§CR1 P10): the record carries the
+          // path and line out to the facts’ visibility section (NOT
+          // scan.diagnostics(): the isUnique blast radius). The mint
+          // decline itself stays (k148/k157 pin the no-fact half).
+          // (Pre-§A the colliding owner fabricated a “main” for the
+          // real class of that name — the original defect.)
+          scanner.noteDeclinedDeclaration(file.displayPath(), method.line(),
+              "main method in an anonymous body declined "
+                  + "(launchable as Outer$1 in the JVM, unnameable in "
+                  + "the bounded model)");
           continue;
         }
         emitMain(scanner, file, method, declaringType, result);
