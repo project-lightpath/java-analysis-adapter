@@ -11136,6 +11136,231 @@ final class FrameworkEntrypointFactsTest {
             + "the import at its own scope); facts: " + injections);
   }
 
+
+  // ------------------------------------------------------------------
+  // #246 item F — the root mask chain transplant (PLAN-246 §F):
+  // maskAnnotationArguments becomes
+  // argMask(maskStringLiterals(stripComments(source))) internally; the
+  // four literal-swallow shapes below all reach main's literal-blind
+  // masks (verified anchors in PLAN-246 preflight).
+  // ------------------------------------------------------------------
+
+  /**
+   * K130 (#246 §F, RED on main): the veto-token erasure — a two-literal
+   * shape swallowing the real \u0040Vetoed token defeats the literal-
+   * blind argument mask, the veto LOST (the false-DEFINITE class: the
+   * veto is the only thing between the class and a bean registration —
+   * its observer would register). With the internal chain the veto
+   * holds and the vetoed class registers nothing.
+   */
+  @Test
+  void k130VetoTokenSwallowedByLiteralsStillVetoes() throws IOException {
+    Path root = quarkusRoot("quarkus-k130/src/main/java");
+    write(root, "demo/A130.java", """
+        package demo;
+        public @interface A130 {
+          String value();
+        }
+        """);
+    write(root, "demo/B130.java", """
+        package demo;
+        public @interface B130 {
+          String value();
+        }
+        """);
+    write(root, "demo/Vetoed130.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        import jakarta.enterprise.inject.Vetoed;
+        \u0040A130("@c(")
+        \u0040Vetoed
+        \u0040B130(")")
+        \u0040ApplicationScoped
+        public class Vetoed130 {
+          void onEvent(\u0040Observes String event) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-observer-annotations")));
+    assertEquals(0, entrypoints(facts, "demo.Vetoed130#onEvent").size(),
+        "the real @Vetoed between the two literals still vetoes — "
+            + "a swallowed veto would let the @ApplicationScoped "
+            + "class's own observer register (the false-DEFINITE "
+            + "direction); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K131 (#246 §F, RED on main): whole-file method erasure — the
+   * declaration mask runs the literal mask AFTER the argument mask, so a
+   * field-initializer literal containing {@code @c(} desyncs the
+   * argument mask through the rest of the file (up to a later
+   * {@code ")"} in a literal) and swallows a REAL method declaration
+   * (fabricated absence — an incomplete-scan defect). RED asserts the
+   * method's scheduled_task fact EXISTS; on main it is swallowed.
+   */
+  @Test
+  void k131WholeFileMethodSwallowedByLiteralsStillEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k131/src/main/java");
+    write(root, "demo/Trap131.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Trap131 {
+          String first = "x @c(";
+          \u0040Scheduled(every = "5s")
+          void tick() { }
+          String last = ")";
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.Trap131#tick").size(),
+        "the real @Scheduled method between the two field initializer "
+            + "literals still emits — the whole-file mask no longer "
+            + "desyncs across the method; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K136 (#246 §F, RED on main): constructor-site erasure — the
+   * constructor extraction feeds on the same declaration masked source,
+   * so a field literal before a constructor desyncs the mask and
+   * swallows the constructor declaration (its \u0040Inject parameters
+   * lost). RED asserts the constructor's injection fact EXISTS.
+   */
+  @Test
+  void k136ConstructorSwallowedByLiteralsStillInjects() throws IOException {
+    Path root = quarkusRoot("quarkus-k136/src/main/java");
+    write(root, "demo/Ctor136.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class Ctor136 {
+          String trap = "x @c(";
+          \u0040Inject
+          Ctor136(H136 helper) { }
+          String close = ")";
+        }
+        """);
+    write(root, "demo/H136.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class H136 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Ctor136#<init>"))
+            .count(),
+        "the constructor between the two field literals keeps its "
+            + "@Inject parameter's injection fact; facts: "
+            + injections);
+  }
+
+  /**
+   * K135 (#246 §F; EMPIRICAL CORRECTION, RED run: GREEN on main — kept
+   * as the regression pin): the hasModifier literal swallow shape
+   * {@code @Note("@c(") public static @End(")")} around a nested bean
+   * declaration. The reference branch saw the quote-state swallow erase
+   * the intervening {@code static} and decline the nested bean; on
+   * MAIN the shape check's source view keeps the modifier recognizable
+   * and the injection fact already emits. The cell pins that the §F
+   * hasModifier chain change (maskStringLiterals interposed) never
+   * re-introduces the swallow: the nested static bean's injection
+   * keeps emitting.
+   */
+  @Test
+  void k135NestedStaticModifierSurvivesStringLiterals() throws IOException {
+    Path root = quarkusRoot("quarkus-k135/src/main/java");
+    write(root, "demo/Note135.java", """
+        package demo;
+        public @interface Note135 {
+          String value();
+        }
+        """);
+    write(root, "demo/End135.java", """
+        package demo;
+        public @interface End135 {
+          String value();
+        }
+        """);
+    write(root, "demo/H135.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class H135 { }
+        """);
+    write(root, "demo/LitOuter135.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class LitOuter135 {
+          \u0040Note135("@c(")
+          public static \u0040End135(")")
+          \u0040ApplicationScoped
+          class Inner {
+            \u0040Inject H135 service;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("LitOuter135$Inner#service"))
+            .count(),
+        "the modifiers between the two literals survive hasModifier "
+            + "(static preserved — the static nested @ApplicationScoped "
+            + "bean's shape check passes and its injection fact emits; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K132 (#246 §F, the chain-invariant probe — GREEN on main for the
+   * byte-identity arms by construction, load-bearing post-transplant):
+   * the internal chain's three steps are each 1:1 length-preserving,
+   * idempotent on their own output, and the composite is byte-identical
+   * for literal- and comment-free input. External chains at call sites
+   * are redundant-but-harmless (the K126/K127 history) — this probe is
+   * the contract that keeps them that way.
+   */
+  @Test
+  void k132MaskChainInvariants() {
+    String plain = "public class Plain { @Override public String run() { return \"ok\"; } }";
+    assertEquals(plain,
+        SourceMetadataScanner.maskAnnotationArguments(plain),
+        "byte-identity for literal- and comment-free input (the "
+            + "redundant-external-chain contract)");
+    assertEquals(
+        SourceMetadataScanner.maskAnnotationArguments(
+            SourceMetadataScanner.maskAnnotationArguments(plain)),
+        SourceMetadataScanner.maskAnnotationArguments(plain),
+        "idempotence on own output");
+    String literals = "class L { String a = \"@c(\"; @Override String run() { return \")\"; } }";
+    assertEquals(literals.length(),
+        SourceMetadataScanner.maskAnnotationArguments(literals).length(),
+        "1:1 length preservation (position consumers unaffected)");
+    assertEquals(
+        SourceMetadataScanner.maskAnnotationArguments(
+            SourceMetadataScanner.maskAnnotationArguments(literals)),
+        SourceMetadataScanner.maskAnnotationArguments(literals),
+        "idempotence on own output with literals present");
+  }
+
   private Path springRoot(String relative) {
     return temp.resolve(relative);
   }
