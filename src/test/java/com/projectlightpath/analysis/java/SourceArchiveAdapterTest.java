@@ -102,8 +102,7 @@ class SourceArchiveAdapterTest {
         .sourceArchive(jar)
         .provenance(AnalysisContext.Provenance.forTesting())
         .build();
-    SemanticCallFacts facts =
-        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(context);
     assertEquals(1, facts.declinedDeclarations().size(),
         "the anonymous-body main's decline record REACHES the archive "
             + "run's output (the adapter-built scanner feeds the P10 "
