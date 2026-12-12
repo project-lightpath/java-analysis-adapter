@@ -690,6 +690,131 @@ wrongly-rejected legitimate input, i.e. the primary bug class, and each is
 closed by a grammar rule plus cells, with Go-oracle probe outputs already
 captured.
 
+# REV 6 — Post-CodeRabbit fold (CR1–CR12)
+
+The PR-level `@coderabbitai full review` (review 6315806464, 2026-12-12)
+returned 12 actionable comments: 3 Major, 9 Minor. Every finding was
+triaged against the worktree and PROBED where reasoning alone could not
+settle it (probe class W13Probe, this worktree, JDK default + pinned
+Jackson 2.23.0; heavy-lane receipt `cbffecf6`). None is a duplicate of an
+earlier round. All 12 are ADOPTED; disposition table and design below.
+
+## Dispositions (all adopted; facts verified, not trusted)
+
+| # | sev | file | finding (verified) | fix |
+|---|-----|------|--------------------|----|
+| CR1 | Minor | EffectivePomCanonicalizer | UNSTABLE_PATH misses `>`-preceded element text (`<directory>/opt/build</directory>`) and single-segment `/opt` | see D7 |
+| CR2 | Minor | EffectivePomCanonicalizer | `admit()` checks one spelling, `read()` follows the NORMALIZED path — a symlinked ancestor makes the fingerprinted file differ from the admitted file | see D8 |
+| CR3 | Minor | MavenEvidenceFields | `List.copyOf` NPEs uncoded on `[null]` (PROBED: NullPointerException, no code) | `array()` rejects null ELEMENTS with `invalid_request_field` before the copy |
+| CR4 | Minor | MavenEvidenceJson | lone surrogates admitted (PROBED: parses OK); UTF-8 byte `3f` makes `"\uD800"` fingerprint-collide with `"?"` | both string branches reject unpaired surrogates with a CODED error naming the field; valid pairs unchanged |
+| CR5 | Minor | MavenEvidenceMain | failed publication leaves `*.tmp-<pid>` sibling (no try/finally, no deleteIfExists) | try/finally `deleteIfExists` on every failure path; cell: response path = directory leaves no tmp |
+| CR6 | Minor | MavenEvidenceSteps | `properties: {}` on a non_maven step bypasses the F-3.4 empty-container check (preimage fork vs omitted) | empty-container check shared by BOTH kinds; absent properties stays valid; cell: non_maven + `properties:{}` → `invalid_generated_step` |
+| CR7 | Major | MavenProjectPoms | dependency `<exclusions>` discarded — jailed-seeded repo then falsely fails `missing_seeded_artifact` | exclusions carried from the effective model into the resolver `Dependency` (1.9.25 `Exclusion`; wildcards preserved) |
+| CR8 | Major | MavenProjectPoms | dependency extraction reads the RAW POM: versions from `dependencyManagement`, parent inheritance, and `${property}` interpolation are silently dropped → false `classpath_coordinate_mismatch` (the wrong-rejection form of the primary bug class) | see D9 |
+| CR9 | Minor | SeededRuntimeResolver | dependency `<type>` dropped (`test-jar` must select classifier `tests` per Maven 3.9.11 artifact handlers) | type resolved through the resolver session's `ArtifactTypeRegistry` (Maven default mappings); explicit classifier overrides; cells both directions |
+| CR10 | Major | MavenEvidenceJsonTest | W13's assertion passes for the WRONG reason: PROBED, the mutated JSON dies in the lexical number-grammar guard (`settingsPath: number tokens must match 0|[1-9][0-9]*, was -e`), not the Go-blankness check; the positive arm leaves nonblank text so neither blankness rule is discriminated | W13 rebuilt: settingsPath JSON value replaced WHOLESALE with NBSP-alone (expect `invalid_request_field` AND message mentions blankness) and with `\u001F`-alone (parses) |
+| CR11 | Minor | MavenEvidenceJsonTest | empty-outputRoots cell masked: `mavenStep` appends a second `outputRoots` so `duplicate_json_key` fires instead of the W10 empty-array check | a raw-step helper builds a step with EXACTLY ONE `outputRoots: []`; assert `invalid_generated_step` |
+| CR12 | Minor | MavenEvidenceRequests | fixture paths interpolated unescaped; a tmpdir containing `"` builds invalid JSON | `jsonEscape` helper applied to every interpolated path (fixture class only); members ordered as before |
+
+## New decisions beyond rev 5 (numbered past D6)
+
+**D7 — unstable-path detection over canonical XML (CR1).** The delimiter
+set gains `>` (element-text position; `"`/`'` attribute positions were
+already covered) and the path requires ≥1 segment (single `/opt`)
+instead of ≥2. False-positive arms probed in cells: self-closing `/>`
+(no segment chars after the delimiter `/`), URLs in attribute/text
+(`http://x` — the `//` is not delimiter-led), and placeholder text. The
+check still runs on the CANONICAL bytes after replacement (D5 ledger:
+beyond-reference hardening — the reference regex had the same `>` gap; a
+`<directory>/opt/build</directory>` cell RED-first proves the gap, the
+new pattern + negative arms hold the line).
+
+**D8 — admit == read (CR2).** `admit()` REJECTS non-canonical spellings
+(`!path.equals(path.normalize())` → `invalid_path`, message naming the
+non-canonical spelling) instead of returning a different path than the
+one checked. Fail-closed direction, reference behavior not applicable
+(the reference runner containerized paths; the ledger records the
+adoption). Cell: `link/../effective.xml` where `link` is a symlinked
+ancestor → `invalid_path`, never a fingerprint of an unadmitted file.
+
+**D9 — effective-model dependency extraction (CR7+CR8, the heavy lift).**
+`MavenEvidenceService` stops extracting dependencies from the raw
+`projectPom`. A `DefaultModelBuilderFactory` `ModelBuilder` builds the
+effective model OFFLINE: `ModelBuildingRequest` with the raw POM as the
+model source, a resolver-backed `ModelResolver` over the seeded
+repository (file transport only — no new remote reach; the
+offline/remote-forbidden rules unchanged), no profile activation beyond
+the request's `activeProfiles`. Extraction reads the effective model's
+dependency list (managed versions injected, parent inheritance and
+property interpolation applied by the builder), carrying `type`,
+`classifier` (explicit override only, else the type's default),
+`scope`, and `exclusions` (wildcards preserved). `validateProjectRepositories`
+still runs over the RAW POM (F9 ordering cell unchanged: a network
+repository is rejected before any model/resolver machinery moves).
+Alternative rejected: reading the separately verified effective POM
+(effectivePomPath) — that file is an INPUT we fingerprint, not a model
+we parsed; reusing it couples evidence verification to dependency
+extraction and drags c14n concerns into resolution.
+
+**Cell matrix for the fold (RED first in the #244 test classes — all
+#244-introduced, never-released; the plan sanctions these edits):**
+W14 (null element, coded), W15 (lone high/low surrogate rejected, valid
+pair accepted, per branch), W13′ (CR10 rewrite), W10′ (CR11 raw-step
+arm), step-cells (CR6 non_maven empty properties), E6 (CR1 RED: `>`
+element-text gap; E6b single-segment `/opt`; E6c `/>` negative;
+E6d URL negative), E7 (CR2 non-canonical spelling; E7b negative:
+canonical spelling with symlinked ancestor still REJECTED as symlink
+where final component is a link), R10 (CR9 `test-jar`→`tests`
+classifier; R10b unclassified default; R10c explicit classifier
+override), S′ (CR7 exclusion: excluded transitive absent from seed →
+resolution succeeds; S′b un-excluded control unchanged), X-model (CR8:
+managed version resolves; X-model-b parent-packaged inheritance;
+X-model-c `${property}` interpolation; each previously RED on the raw
+POM extraction), X9 (CR5: response path = directory → coded error, no
+tmp leftover), fixture-escape (CR12: fixture builder with an escaped
+`"`-bearing path round-trips).
+
+## D5 ledger additions (adopted divergences/corrections, recorded in RESOLUTION-244)
+
+- D7 `>`/single-segment unstable-path hardening (the deleted reference had
+  the same gap — beyond-reference correction).
+- D8 non-canonical spelling rejection (reference N/A).
+- D9 effective-model extraction (+type/exclusions/classifier fidelity)
+  — beyond-reference correction; the reference consumed VPE-prepared POMs
+  that were already effective, the recovered runner ran INSIDE the
+  prepared build. The helper's contract (VPE hands a prepared app) makes
+  the effective model the correct input semantics; D2's reintroduced
+  pinned runner (#245 follow-up) reproduces the reference environment.
+- Coded rejection of unpaired surrogates (reference accepted them into
+  the preimage; fail-closed direction, same family as F6).
+
+## Gates for the fold
+
+`make adapter-test` (zero failures), `make java-lint` (baseline: the two
+#244 GodClass entries are decodable through the collector — fingerprints
+recomputed after the fold and re-baselined with rationale, same reviewed
+precedent), `make adapter-coverage` (85% floor), `make supply-chain-scan`
+(NO new dependencies — maven-model-builder/maven-model already in the
+runtime tree), `make license-inventory` (no THIRD-PARTY drift expected;
+regenerate if the tree shifts).
+
+## Commit sequence for the fold
+
+`REVIEW_244_3` (RED cells verified red for the right reason, then the
+minimal GREEN + fold, gates re-run — same commit shape as REVIEW_244_1/2
+on this never-released branch), `EVIDENCE_244_3` receipts appended,
+RESOLUTION-244 CR-disposition table. Then inline replies on each
+CodeRabbit thread naming the action taken, and `@coderabbitai review` for
+the follow-up pass.
+
+Confidence after triage: **0.91**. All 12 findings verified against this
+tree; 3 probes decided the ambiguous ones (CR3 NPE, CR4 collision, CR10
+wrong-reason); the single heavy item (D9) carries the most residual risk
+(offline effective-model construction in a jailed environment), fenced
+by three model cells and the unchanged offline/remote rules. A fresh
+adversarial reviewer signs off before implementation; escalate if it
+structurally challenges D9 rather than improving it.
+
 Review-round history: round 1 (12 findings, BLOCKER 1) → rev 2; round 2
 (9 findings, 2 MAJOR) → rev 3; round 3 (8 findings, 4 MAJOR, all folded)
 → this rev 4; a fresh round-4 reviewer checks the fold before RED.
