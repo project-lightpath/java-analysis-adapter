@@ -115,17 +115,20 @@ non-build-failed index; every other guard kept):
   retry too.
 - B (the empirical standing-pin sweep): the FULL
   FrameworkEntrypointFactsTest default lane, 370 tests, exactly ONE
-  failure — k146StaticAndFinalInjectionMembersDecline. The k146
-  failure matches #246 checklist item C verbatim ("static METHOD
-  skip verified green; FIELD half OPEN DEFECT: INJECT_FIELD
-  group(1) captures modifiers so the end(1)->start(2) slice is
-  empty") — pre-existing-defect hypothesis pending a pristine-tree
-  baseline run (receipt to be appended; boundary rule: #246 scope,
-  never fixed in this PR). No OBSERVER-path cell reddened under the
-  retry — the sweep's bottom line. Caveat: the default-lane run
-  covers FactsTest only; the sootup/large-archive lanes were not in
-  this sweep (the production standing-pin sweep rides the real
-  gate runs anyway).
+  failure — k146StaticAndFinalInjectionMembersDecline. PRISTINE
+  VERDICT (separate untouched worktree at c0ad6dc3, run 2026-12-11,
+  method-named XML verified): the SAME cell fails identically on
+  the unmodified tree (Tests run 1, Failures 1, same "expected 0,
+  but was 2" on staticField/finalField) — CERTIFIED PRE-EXISTING,
+  the #246 checklist item C defect verbatim (the INJECT_FIELD
+  regex group captures modifiers so the static/final exclusion
+  slice is empty — static METHOD half green, FIELD half open).
+  Boundary rule: #246 scope, reply-with-issue-link only, never
+  fixed in this PR. The scoped retry therefore flipped ZERO cells
+  in the 370-test sweep — the standing-pin sweep's bottom line,
+  empirically clean. Caveat: the default-lane run covers FactsTest
+  only; the sootup/large-archive lanes were not in this sweep (the
+  production standing-pin sweep rides the real gate runs anyway).
 - Item-4 probes (same run): C1 RED 8/9 on today's scan (the
   whitespace-overlap, bare-dot, empty-segment, single-char,
   tab/newline, trailing-dot, and argument shapes all fail today);
@@ -137,10 +140,10 @@ non-build-failed index; every other guard kept):
 
 The scratch tree removed the guard GLOBALLY in round 1 and SCOPED
 in round 2 (empirical probes only); the production design remains
-the observer-key-only retry. Item-3 confidence 0.55 → 0.7 → 0.78
-(scoped retry + sweep clean of observer-path flips; the last
-increments need the k146 pristine verdict and the grafted-tree
-RED/GREEN).
+the observer-key-only retry. Item-3 confidence 0.55 → 0.7 → 0.85
+(scoped retry validated, sweep empirically clean of any flip — the
+one failure is the certified-pre-existing #246 item C defect; the
+last increments need only the grafted-tree RED/GREEN).
 
 ### 0.4 #246 interactions (port, do not re-derive)
 
@@ -329,7 +332,7 @@ models the default mode); (c) @VetoedProducer escapes the
 registration — already handled by the K55/K50 veto discipline.
 Remaining risk: graft wiring only.
 
-### Item 3 — C7vvL: one-side-correlated override suppression (confidence 0.78 post-round-2-spike; see the §0.3 receipts)
+### Item 3 — C7vvL: one-side-correlated override suppression (confidence 0.85 post-sweep; see the §0.3 receipts)
 
 Design: a STRICT correlation variant for the observer key only —
 when the standard `correlatedMethod` abstains with `multi_type_file`
@@ -383,12 +386,12 @@ in the group keep abstaining; (d) opt-out
 (`flpath.java.symbolindex=false`) keeps the whole text residual
 (K122).
 
-Confidence 0.78 post-round-2-spike (was 0.55 paper / 0.70 global
-probe): §0.3's receipts confirm the SCOPED retry fixes C7vvL,
-K125 stays green under it, and the 370-test default-lane sweep
-reddened ZERO observer-path cells. Remaining increments: the k146
-pristine verdict (expected pre-existing, #246 scope) and the
-grafted-tree RED/GREEN.
+Confidence 0.85 post-sweep (0.55 paper → 0.70 global probe → 0.85):
+§0.3's receipts confirm the SCOPED retry fixes C7vvL, K125 stays
+green under it, and the 370-test default-lane sweep flipped ZERO
+cells under the retry — its one failure is the certified
+PRISTINE-PRE-EXISTING k146 / #246 item C defect (reply-with-link
+only). Remaining increment: the grafted-tree RED/GREEN.
 
 ### Item 4 — C7vvU: whitespace-aware qualified annotation names (confidence 0.93 post-probe)
 
