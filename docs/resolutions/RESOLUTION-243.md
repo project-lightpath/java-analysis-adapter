@@ -260,6 +260,42 @@ ROUND 2 (verdict: findings 1-2 remain → fixed in-PR):
   (with the withSilencedEvidence blocking proof);
   qualifiedAnnotationNameEnd's full probe matrix; the
   K147/K148/K148b/K149/K150/K151/K153 fixture pins-strength.
+
+ROUND 3 (verdict: findings 1-3 remain → fixed in-PR):
+- BLOCKER (finding 1): the LOCAL-VARIABLE phantom — a legal
+  `@Inject Helper local;` declaration inside a method body of an
+  eligible base matches INJECT_FIELD, passes the anchor probe
+  (real code), has no static modifier, and rode the wholesale
+  field witness: `quarkus:injection:demo.Base149#local149`
+  FABRICATED (verified red by run: expected 2, was 3 — commit
+  da58d81d). NOT the #246-routed literal-mint root (a different
+  defect class — missing scope discipline); the new arm creates
+  the eligible-base manifestation, in-PR by the R1F1/R2F1 rule.
+  FIX: the type-member SCOPE GATE in memberKeysByOwner — field
+  points must sit at their innermost owning type's body brace
+  depth (`isTypeMemberScope`, the TextLayer13 precedent); method
+  points are exempt (the methods() declaration extraction cannot
+  mint a local).
+- MINOR (finding 2): the text-block phantom arm pinned by no cell
+  — added the K149 `fake2` sibling (rides
+  `LiteralMasker.consumeTextBlock`, a different method from the
+  string path; declined today, reddens if that method ever
+  regresses).
+- NIT (finding 3): the anchor probe's malformed-source false
+  decline (an unterminated literal swallows a later real
+  declaration → the real anchor is masked → lost fact) —
+  documented in memberStaticOrFinal's inline comment (fail-closed
+  direction); the "cheapest complete probe" over-claim corrected.
+- Verified-clean (round 3): the text-block probe path (verified
+  HOLDS: structuralSource's CommentMasker passes text-block
+  content verbatim — the phantom MINTS — but
+  `LiteralMasker.consumeTextBlock` blanks interiors so the probe
+  DECLINES); comment/char-literal impossibility at the mint; the
+  missing brace-depth discipline confirmation; K149's
+  phantom-detection path (via the witness arm, no accidental
+  filter); K152's staticInitAfterSemi anchoring trace; the member
+  gateway/producer/observer/parser seams re-swept clean; the \n
+  -anchor window's safe back-walk through blanked regions.
 - MINOR 3: the stale class javadoc (the superseded backward-prefix
   no-op description) updated to the masked declaration window.
 - MINOR 4: the @Path-child evidence omission is now a DOCUMENTED

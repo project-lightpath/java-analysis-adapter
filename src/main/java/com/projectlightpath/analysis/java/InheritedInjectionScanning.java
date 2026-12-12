@@ -123,6 +123,21 @@ final class InheritedInjectionScanning {
       if (!"field".equals(kind) && !"method".equals(kind)) {
         continue;
       }
+      // Review round-3 finding 1: the LOCAL-VARIABLE phantom — a
+      // legal `@Inject Helper local;` declaration inside a method
+      // body of an eligible base matches INJECT_FIELD (a REAL-code
+      // anchor: the masked-vs-raw probe passes; no static modifier)
+      // and would ride the wholesale field witness. The witness
+      // admits TYPE MEMBERS only: isTypeMemberScope (the
+      // TextLayer13 precedent) requires the point's brace depth to
+      // equal its innermost owning type's body depth. Applied to
+      // FIELD points (method points mint through the methods()
+      // declaration extraction, which cannot mint a local).
+      if ("field".equals(kind)
+          && !SourceMetadataScannerTextLayer13.isTypeMemberScope(
+              point.file(), point.file().source(), point.sourceOffset())) {
+        continue;
+      }
       if (memberStaticOrFinal(point)) {
         continue;
       }
@@ -184,9 +199,15 @@ final class InheritedInjectionScanning {
     // REAL declaration's anchor char is structural code, identical
     // before and after masking; a literal/comment interior char is
     // BLANKED by the chain. Masked-vs-raw at the anchor is the
-    // cheapest complete probe: any masked-away anchor declines
-    // (fail-closed; text-block interiors are blanked the same way
-    // by maskStringLiterals's literal masker).
+    // cheapest LITERAL/COMMENT probe: any masked-away anchor
+    // declines (fail-closed; text-block interiors are blanked the
+    // same way by maskStringLiterals's literal masker). NOT
+    // complete alone: a real-code anchor can still be a LOCAL
+    // VARIABLE declaration (round-3 finding 1) — the type-member
+    // scope gate in memberKeysByOwner closes that class. On
+    // malformed source (an unterminated literal swallowing a later
+    // real declaration) this probe declines a real member — a lost
+    // fact, the documented fail-closed direction.
     if (masked.charAt(point.sourceOffset()) != raw.charAt(point.sourceOffset())) {
       return true;
     }
