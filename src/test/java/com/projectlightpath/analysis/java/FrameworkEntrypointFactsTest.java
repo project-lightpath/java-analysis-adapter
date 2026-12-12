@@ -12523,4 +12523,215 @@ final class FrameworkEntrypointFactsTest {
             + "nested resource's injection fact emits; facts: "
             + injections);
   }
+  /**
+   * K135 (#238 seed S6
+   * arguments WITHOUT maskStringLiterals — `@Note("@c(") public
+   * static @End(")")` around a nested bean declaration made the
+   * two-literal quote-state swallow erase the intervening `static`,
+   * the nested shape checks saw a non-static member class and
+   * declined a REAL nested bean's injection fact. The fix runs the
+   * full C7vu5 chain in hasModifier; the finding's exact shape
+   * keeps its fact, the ordinary-text control stays green.
+   */
+  @Test
+  void k135NestedStaticModifierSurvivesStringLiterals() throws IOException {
+    Path root = quarkusRoot("quarkus-k135/src/main/java");
+    write(root, "demo/Note135.java", """
+        package demo;
+        public @interface Note135 {
+          String value();
+        }
+        """);
+    write(root, "demo/End135.java", """
+        package demo;
+        public @interface End135 {
+          String value();
+        }
+        """);
+    write(root, "demo/H135.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H135 { }
+        """);
+    write(root, "demo/LitOuter135.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class LitOuter135 {
+          @Note135("@c(")
+          public static @End135(")")
+          @ApplicationScoped
+          class Inner {
+            @Inject H135 service;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("LitOuter135$Inner#service"))
+            .count(),
+        "the modifiers between the two literals survive hasModifier "
+            + "(“static” preserved — the static nested "
+            + "@ApplicationScoped bean's shape check passes and its "
+            + "injection fact emits; facts: " + injections);
+  }
+  /**
+   * K123 (#238 seed S6
+   * phantom under the TWO-LAYER guard): an abstract bean-annotated
+   * base whose only "@Observes" is a nested annotation VALUE
+   * (`@Carrier(@Observes)`), plus a concrete bean subclass. The
+   * witness-side mask cannot mint a key for the phantom (the
+   * occurrence scan is F1-masked), and the MINT-side mask already
+   * blocks any phantom emission at the gate-passed method — no
+   * inherited-observer fact fires. The cell PINS the green state
+   * under BOTH guards. #238 seed S6
+   * Wb123 now IMPORTS jakarta.enterprise.event.Observes — the
+   * nested occurrence is canonical in its own file — so the cell
+   * finally pins its depth claim BY RUN: green with BOTH masks in
+   * place, RED when both are removed, and green when only the
+   * witness-side mask is removed (the mint-side guard stays
+   * effective — the corrected, verified form of the earlier
+   * defense-in-depth note).
+   */
+  @Test
+  void k123WitnessSidePhantomUnderTwoLayerGuardPinned() throws IOException {
+    Path root = quarkusRoot("quarkus-k123/src/main/java");
+    write(root, "demo/WCarrier.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        public @interface WCarrier {
+          Observes value();
+        }
+        """);
+    write(root, "demo/Wb123.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Wb123 {
+          void phantom(@WCarrier(@Observes) String event) { }
+        }
+        """);
+    write(root, "demo/Wc123.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Wc123 extends Wb123 {
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .count(),
+        "no entrypoint facts at all — the base's only '@Observes' is "
+            + "a nested annotation VALUE, the witness-side mask "
+            + "cannot mint a key, and the mint-side mask blocks "
+            + "emission; the two-layer guard holds; facts: "
+            + facts.frameworkFacts());
+  }
+  /**
+   * K126b (#238 seed S6
+   * follow-up, RED): the inherited-observer WITNESS occurrence scan
+   * at `InheritedObserverScanning.observesMethodSignatureKeys` also
+   * masks `method.parameters()` — the same stripComments order fix,
+   * now with a regression cell (K126 tested the mint-side direct
+   * bean; this tests the witness-side inherited path). An abstract
+   * bean base with commented parens around its `@Observes` parameter:
+   * without the fix, the mask pairs the commented parens, blanks the
+   * `@Observes`, and suppresses the witness (the base's observer
+   * declines through the child bean); with the fix, comments are
+   * stripped first, the `@Observes` survives, and the witness fires.
+   */
+  @Test
+  void k126bWitnessSideCommentedParensInheritedObserverEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k126b/src/main/java");
+    write(root, "demo/B126b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class B126b {
+          void onBaseEvent(/* @Example( */
+              @Observes String event /* ) */) { }
+        }
+        """);
+    write(root, "demo/C126b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class C126b extends B126b {
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.B126b#onBaseEvent").size(),
+        "the commented-paren @Observes on the BASE still mints the "
+            + "witness (comments stripped before the mask at the "
+            + "INHERIVED-OBSERVER occurrence scan, the witness-side "
+            + "companion to K126's mint-side fix); the base's "
+            + "observer emits through the child bean; facts: "
+            + facts.frameworkFacts());
+  }
+  /**
+   * K127g (#238 seed S6
+   * changeset's fourth literal-blind mask, weakness-disposition
+   * audit, RED): the K126b mint at
+   * `InheritedObserverScanning.observesMethodSignatureKeys` also
+   * masks the BASE's parameter text without maskStringLiterals. A
+   * bean base whose `@Observes` parameter sits between the two
+   * literals loses the witness through the desync and its observer
+   * declines through the child bean; with the interposition the
+   * witness mints. Distinct from K127c, which pins the GATE-side
+   * parameter-position block, not the mint.
+   */
+  @Test
+  void k127gWitnessMintSurvivesStringLiterals() throws IOException {
+    Path root = quarkusRoot("quarkus-c-p1x/src/main/java");
+    write(root, "demo/Note127g.java", """
+        package demo;
+        public @interface Note127g {
+          String value();
+        }
+        """);
+    write(root, "demo/End127g.java", """
+        package demo;
+        public @interface End127g {
+          String value();
+        }
+        """);
+    write(root, "demo/B127g.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class B127g {
+          void onBase(@Note127g("@c(") @Observes String event,
+              @End127g(")") String tail) { }
+        }
+        """);
+    write(root, "demo/C127g.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class C127g extends B127g {
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.B127g#onBase").size(),
+        "the base's real @Observes between the two literals still "
+            + "mints the witness (maskStringLiterals interposed at "
+            + "the witness-side occurrence scan) — the base's "
+            + "observer emits through the child bean; facts: "
+            + facts.frameworkFacts());
+  }
 }
