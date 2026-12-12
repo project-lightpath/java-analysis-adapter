@@ -10572,6 +10572,13 @@ final class FrameworkEntrypointFactsTest {
         "the ANONYMOUS member's owner must not attribute to the real "
             + "class named unknown — no fabricated unknown#missing "
             + "injection fact; facts: " + injections);
+    String injectionsMarker = String.valueOf((char) 0xE000);
+    assertTrue(injections.stream()
+            .noneMatch(item -> item.caller().contains(injectionsMarker)
+                || item.callee().contains(injectionsMarker)),
+        "the raw U+E000 marker never leaks into any injection fact "
+            + "(the decline rows own this pin — the mutation receipt "
+            + "for the field-arm guard); facts: " + injections);
   }
 
   /**

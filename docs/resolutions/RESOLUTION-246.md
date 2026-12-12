@@ -99,5 +99,21 @@ the empirical correction recorded in the cell javadoc — the round-3
 predicted RED direction does not fire on main because the fallback channels
 already decline).
 
-**Mutation receipts**: mv-A (marker → `"unknown"`) and mv-A2 (delete a
-decline row) — to be run in the EVIDENCE commit for this item.
+**Mutation receipts (run in the EVIDENCE session, worktree restored clean)**:
+- Baseline: 5/5 cells green.
+- mv-A (marker → `"unknown"`): reds exactly {K134, K144} — the
+  REAL-CLASS halves of the cells: with a collidable marker the real
+  class `unknown`'s own members are declined by the boundary rows and
+  the control assertions fail (the no-over-correction direction). The
+  plan's predicted third red (K145) did NOT fire because that cell has
+  no real-class-preserving assertion — its fabrication half is pinned
+  by the rows instead (mv-A2/mv-A3 below plus the RED commit at
+  `ca674c2` which caught the fabrication pre-marker on main).
+- mv-A2 (generatedMethods positional gate removed): reds exactly
+  {k148} — the generated row is load-bearing.
+- mv-A3 (injection field-arm decline row disabled): reds exactly
+  {K134} through the cell's marker-hygiene pin (the field arm would
+  mint a marker-keyed garbage fact; the attribution assertion alone
+  passes because the misspelled owner no longer impersonates the real
+  class — the hygiene pin is what owns the row).
+- Restored: 5/5 green; `git diff --stat` empty.
