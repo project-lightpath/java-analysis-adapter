@@ -99,24 +99,8 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
    */
   static boolean memberTypeShadowsImportFor(
       SourceFile file, String simpleName, String ownerTypeName) {
-    for (SourceMetadataScannerState.TypeInfo type
-        : SourceMetadataScanner.typeDeclarations(file)) {
-      if (!simpleName.equals(type.name())
-          || SourceMetadataScanner.isLocalType(file, type)) {
-        continue;
-      }
-      String enclosing = SourceMetadataScanner.typeDeclarations(file).stream()
-          .filter(outer -> outer.start() < type.start() && type.start() < outer.end())
-          .max(java.util.Comparator.comparingInt(
-              SourceMetadataScannerState.TypeInfo::start))
-          .map(outer -> SourceMetadataScanner.typeContaining(file, outer.start()))
-          .orElseGet(() -> file.implicitClass() ? file.typeName() : null);
-      // #246 §CR1 P11 (CR-13): a zero-depth member of a COMPACT file is
-      // enclosed by its IMPLICITLY declared class — file.typeName() IS
-      // the owner string computeTypeContaining renders for
-      // containing-empty offsets (identity by construction, round-2
-      // fold 7), so the member namesake shadows the import inside the
-      // implicit class's body (javac-probed, JLS 25 6.4.1/7.1.5).
+    for (SourceMetadataScannerState.TypeInfo type : namesakeDeclarations(file, simpleName)) {
+      String enclosing = namesakeEnclosingOwner(file, type);
       if (enclosing == null) {
         continue;
       }
@@ -125,6 +109,40 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
       }
     }
     return false;
+  }
+
+  /**
+   * The namesake declarations of one simple name in the file — real
+   * member/local declarations only (the K90 discipline: locals never
+   * shadow an import at these class-level sites). Shared by both
+   * shadow-scope variants (the CPD dedup of §CR1's lint gate).
+   */
+  private static java.util.List<SourceMetadataScannerState.TypeInfo> namesakeDeclarations(
+      SourceFile file, String simpleName) {
+    return SourceMetadataScanner.typeDeclarations(file).stream()
+        .filter(type -> simpleName.equals(type.name())
+            && !SourceMetadataScanner.isLocalType(file, type))
+        .toList();
+  }
+
+  /**
+   * The enclosing owner of one namesake declaration: the innermost
+   * DECLARED outer type's computed owner, or — #246 §CR1 P11
+   * (CR-13) — the IMPLICITLY declared class for a zero-depth member
+   * of a compact file (file.typeName() IS the owner string
+   * computeTypeContaining renders for containing-empty offsets;
+   * identity by construction, round-2 fold 7; javac-probed, JLS 25
+   * 6.4.1/7.1.5), or null for a genuine top-level declaration in an
+   * ordinary file. Shared by both shadow-scope variants.
+   */
+  private static String namesakeEnclosingOwner(
+      SourceFile file, SourceMetadataScannerState.TypeInfo type) {
+    return SourceMetadataScanner.typeDeclarations(file).stream()
+        .filter(outer -> outer.start() < type.start() && type.start() < outer.end())
+        .max(java.util.Comparator.comparingInt(
+            SourceMetadataScannerState.TypeInfo::start))
+        .map(outer -> SourceMetadataScanner.typeContaining(file, outer.start()))
+        .orElseGet(() -> file.implicitClass() ? file.typeName() : null);
   }
 
   /**
@@ -139,25 +157,17 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
    */
   static boolean memberTypeShadowsImportForHeader(
       SourceFile file, String simpleName, String ownerTypeName) {
-    for (SourceMetadataScannerState.TypeInfo type
-        : SourceMetadataScanner.typeDeclarations(file)) {
-      if (!simpleName.equals(type.name())
-          || SourceMetadataScanner.isLocalType(file, type)) {
-        continue;
-      }
-      String enclosing = SourceMetadataScanner.typeDeclarations(file).stream()
-          .filter(outer -> outer.start() < type.start() && type.start() < outer.end())
-          .max(java.util.Comparator.comparingInt(
-              SourceMetadataScannerState.TypeInfo::start))
-          .map(outer -> SourceMetadataScanner.typeContaining(file, outer.start()))
-          .orElseGet(() -> file.implicitClass() ? file.typeName() : null);
-      // #246 §CR1 P11: an implicit class IS the enclosing scope for
-      // zero-depth members of a compact file (this variant folds it too —
-      // a compact file's "class header" is the implicit class's own body
-      // start, where the member namesake IS in scope).
+    for (SourceMetadataScannerState.TypeInfo type : namesakeDeclarations(file, simpleName)) {
+      String enclosing = namesakeEnclosingOwner(file, type);
       if (enclosing == null) {
         continue;
       }
+      // JLS 6.3 (P1): the class's OWN members are out of scope at its
+      // header — fire only when the occurrence's owner sits strictly
+      // inside a PROPER ancestor (the self/nested-in-self shapes fail
+      // the second conjunct). An implicit class folds in via P11: its
+      // zero-depth members are body-scoped for BODY occurrences (the
+      // k149b probe direction), never a proper-ancestor header here.
       if (ownerNestedInEnclosing(file, ownerTypeName, enclosing)
           && !ownerNestedInEnclosing(file, enclosing, ownerTypeName)) {
         return true;
