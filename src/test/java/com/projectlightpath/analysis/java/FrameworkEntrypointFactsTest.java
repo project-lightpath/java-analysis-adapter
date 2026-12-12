@@ -10562,4 +10562,126 @@ final class FrameworkEntrypointFactsTest {
     Files.createDirectories(path.getParent());
     Files.writeString(path, source);
   }
+  /**
+   * K130 (#238 seed, S0, RED): the veto-token erasure — the veto
+   * seam's argument mask was literal-blind, so a two-literal shape
+   * swallowing the real `@jakarta.enterprise.inject.Vetoed` token
+   * LOST the veto (a false-DEFINITE bean fact — the worst class:
+   * the veto is the only thing standing between the class and a
+   * bean registration). With the internal root fix (maskStringLiterals
+   * inside maskAnnotationArguments) the veto holds.
+   */
+  @Test
+  void k130VetoTokenSwallowedByLiteralsStillVetoes() throws IOException {
+    Path root = quarkusRoot("quarkus-k130/src/main/java");
+    write(root, "demo/A130.java", """
+        package demo;
+        public @interface A130 {
+          String value();
+        }
+        """);
+    write(root, "demo/B130.java", """
+        package demo;
+        public @interface B130 {
+          String value();
+        }
+        """);
+    write(root, "demo/Vetoed130.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        import jakarta.enterprise.inject.Vetoed;
+        @A130("@c(")
+        @Vetoed
+        @B130(")")
+        @ApplicationScoped
+        public class Vetoed130 {
+          void onEvent(@Observes String event) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-observer-annotations")));
+    assertEquals(0, entrypoints(facts, "demo.Vetoed130#onEvent").size(),
+        "the real @Vetoed between the two literals still vetoes — "
+            + "a swallowed veto would let the @ApplicationScoped "
+            + "class's own observer register (the K44/K45/K46 "
+            + "family, the false-DEFINITE direction); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K131 (#238 seed, S0, RED): whole-file method erasure —
+   * declarationMaskedSource (FileExtracts) ran the literal mask
+   * AFTER the argument mask, so a field initializer literal could
+   * desync the arg mask through the REST of the file and swallow a
+   * REAL method declaration. With the root fix the file's beans
+   * and their members survive.
+   */
+  @Test
+  void k131WholeFileMethodSwallowedByLiteralsStillEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k131/src/main/java");
+    write(root, "demo/Trap131.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Trap131 {
+          String first = "x @c(";
+          @Scheduled(every = "5s")
+          void tick() { }
+          String last = ")";
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.Trap131#tick").size(),
+        "the real @Scheduled method between the two field "
+            + "initializer literals still emits — the whole-file "
+            + "mask no longer desyncs across the method; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K136 (#238 seed, S0, RED): constructor-site erasure —
+   * constructorInfos masks the whole structural source, so a
+   * field literal before a constructor could desync the mask and
+   * swallow the constructor declaration (its @Inject parameters
+   * lost). With the root fix the constructor's injection points
+   * still materialize.
+   */
+  @Test
+  void k136ConstructorSwallowedByLiteralsStillInjects() throws IOException {
+    Path root = quarkusRoot("quarkus-k136/src/main/java");
+    write(root, "demo/Ctor136.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class Ctor136 {
+          String trap = "x @c(";
+          @Inject
+          Ctor136(H136 helper) { }
+          String close = ")";
+        }
+        """);
+    write(root, "demo/H136.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H136 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Ctor136#<init>"))
+            .count(),
+        "the constructor between the two field literals keeps its "
+            + "@Inject parameter's injection fact; facts: "
+            + injections);
+  }
 }
