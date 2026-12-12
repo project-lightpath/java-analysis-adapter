@@ -225,6 +225,53 @@ final class FrameworkBeanScanning {
           : scanner.springBeanAnnotation(file, method.annotationBlock());
     }
 
+    /**
+     * #243 item 2 (C7vvC): the PRODUCER-EVIDENCE OWNER set for the
+     * injection member gate — the position-resolved owners ({@code
+     * scanner.ownerTypeFor}, the #77 renderer the gate's callers
+     * share) of every INSTANCE {@code @Produces} declaration that
+     * survives the producer walk's anonymous gate. ArC 3.40.1
+     * {@code BeanDeployment.findBeans} registers a producer-declaring
+     * class with NO bean-defining annotation AS {@code @Dependent}
+     * ("Producer method found but %s has no bean defining annotation
+     * - using @Dependent", receipt in PLAN-243 §1 item 2), so such
+     * an owner's {@code @Inject} members are real injections. Keyed
+     * on the DECLARING owner, never the candidateId ({@code
+     * factOwner} names the file-TOP-LEVEL for every non-implicit
+     * file — a candidateId key would admit the outer type's own
+     * members, the r2-review outer-never-admitted defect). Top-level
+     * producers land in the set harmlessly: the gate's top-level arm
+     * returns before the producer arm, so the top-level
+     * producer-declaring half stays DECLINED — a documented
+     * residual, this issue's scope is the NESTED shape. Producers
+     * are NOT inherited (ArC) — the set names declaring types only.
+     * Computed ONCE per model build (the promotionsFor precedent).
+     */
+    static java.util.Set<String> producerEvidenceOwners(
+        SourceMetadataScanner scanner, AnalysisContext.Framework framework) {
+      if (framework != AnalysisContext.Framework.QUARKUS) {
+        return java.util.Set.of();
+      }
+      java.util.Set<String> owners = new java.util.HashSet<>();
+      for (SourceFile file : scanner.files()) {
+        for (MethodInfo method : SourceMetadataScanner.methods(file)) {
+          if (SourceMetadataScannerTextLayer15.anonymousTypeContaining(
+                  file, SourceMetadataScanner.declarationStart(file, method.start()))
+              != null) {
+            continue;
+          }
+          if (method.returnType().isBlank()
+              || SourceMetadataScanner.hasModifier(method.annotationBlock(), "static")) {
+            continue;
+          }
+          if (isProducer(scanner, framework, file, method)) {
+            owners.add(scanner.ownerTypeFor(file, method));
+          }
+        }
+      }
+      return java.util.Set.copyOf(owners);
+    }
+
     private static BeanCandidate producerCandidate(
         SourceMetadataScanner scanner,
         AnalysisContext.Framework framework,

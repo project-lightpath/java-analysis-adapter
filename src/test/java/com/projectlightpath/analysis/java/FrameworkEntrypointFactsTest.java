@@ -11619,6 +11619,10 @@ final class FrameworkEntrypointFactsTest {
         @ApplicationScoped
         public class Helper148 { }
         """);
+    write(root, "demo/Widget148.java", """
+        package demo;
+        public class Widget148 { }
+        """);
     write(root, "demo/RestOuter148.java", """
         package demo;
         import jakarta.enterprise.inject.Produces;
@@ -11627,7 +11631,7 @@ final class FrameworkEntrypointFactsTest {
         @Path("/outer148")
         public class RestOuter148 {
           public static class Factory {
-            @Produces Helper148 make() { return null; }
+            @Produces Widget148 make() { return null; }
             @Inject Helper148 widget;
           }
         }
@@ -11640,13 +11644,72 @@ final class FrameworkEntrypointFactsTest {
         .toList();
     assertEquals(1, injections.size(),
         "the producer-declaring unscoped nested Factory is an ArC "
-            + "@Dependent bean — its injection fact emits; facts: "
+            + "@Dependent bean — its injection fact emits (the "
+            + "produced type Widget148 is a DIFFERENT type from the "
+            + "injected Helper148, so the point resolves to ONE "
+            + "candidate and the cell stays about the gate); facts: "
             + injections);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("demo.RestOuter148$Factory#widget"))
             .count(),
         "the fact names the nested Factory as the injecting owner; "
             + "facts: " + injections);
+  }
+
+  /**
+   * K148b (#243 item 2 control): the producer-evidence arm admits
+   * the DECLARING owner only — a nested sibling WITHOUT a producer
+   * still declines even though its file declares a producer
+   * elsewhere (the set is per-owner; the round-2 review's
+   * outer-never-admitted discipline, applied to the sibling too),
+   * and a STATIC producer never enters the set (the instance-method
+   * requirement — the finding's own wording).
+   */
+  @Test
+  void k148bNonProducerSiblingDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k148b/src/main/java");
+    write(root, "demo/Helper148b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper148b { }
+        """);
+    write(root, "demo/RestOuter148b.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @Path("/outer148b")
+        public class RestOuter148b {
+          public static class Maker {
+            @Produces Helper148b make() { return null; }
+          }
+          public static class Nop {
+            @Inject Helper148b widget;
+          }
+          public static class StaticMaker {
+            @Produces static Helper148b makeStatic() { return null; }
+            @Inject Helper148b staticWidget;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.RestOuter148b$Nop#"))
+            .count(),
+        "the non-producer sibling Nop declines — producer evidence "
+            + "never crosses owners; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.RestOuter148b$StaticMaker#"))
+            .count(),
+        "a STATIC producer never enters the evidence set "
+            + "(instance-method requirement) — StaticMaker's members "
+            + "decline; facts: " + injections);
   }
 
   // ------------------------------------------------------------------

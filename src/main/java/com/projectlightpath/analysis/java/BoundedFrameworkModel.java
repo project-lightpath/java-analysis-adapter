@@ -133,11 +133,18 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           model.framework == AnalysisContext.Framework.QUARKUS
               ? promotionsFor(scanner)
               : java.util.Set.of();
+      // #243 item 2 (C7vvC): the producer-evidence owner set, ONE
+      // pass per model build (the promotionsFor precedent); the
+      // member gate's new nested arm consults it.
+      java.util.Set<String> producerEvidenceOwners =
+          FrameworkBeanScanning.producerEvidenceOwners(
+              scanner, model.framework);
       injectionPoints = injectionPoints.stream()
           .filter(injection -> injection.kind().equals("constructor")
               || FrameworkInjectionScanning.memberGatewayAllows(
                   scanner, model.framework, injection.file(),
                   injection.ownerType(), promotedTypes,
+                  producerEvidenceOwners,
                   SourceMetadataScanner.anonymousTypeContaining(
                       injection.file(),
                       SourceMetadataScanner.declarationStart(

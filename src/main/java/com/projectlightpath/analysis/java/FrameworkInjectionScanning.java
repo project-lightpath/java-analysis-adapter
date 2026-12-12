@@ -179,6 +179,7 @@ final class FrameworkInjectionScanning {
         SourceFile file,
         String owner,
         java.util.Set<String> promotedTypes,
+        java.util.Set<String> producerEvidenceOwners,
         boolean anonymousPosition) {
       if (framework != AnalysisContext.Framework.QUARKUS) {
         return true;
@@ -234,18 +235,34 @@ final class FrameworkInjectionScanning {
       // paren interiors are blanked — a direct @Path("/nested") keeps
       // its name token), and the file-level arm carries the SAME
       // chain (K127h: the file-level twin declines too).
+      //
+      // #243 item 2 (C7vvC): the PRODUCER-EVIDENCE arm — a
+      // shape-eligible nested owner in the producer-evidence set (an
+      // INSTANCE @Produces declarer that survived the anonymous
+      // gate, FrameworkBeanScanning.producerEvidenceOwners) is an
+      // ArC @Dependent bean with real injection sites. The set is
+      // keyed on the DECLARING owner (never candidateId/factOwner —
+      // that names the file-top-level and would admit the OUTER
+      // type's own members, the r2-review outer-never-admitted
+      // defect), and the top-level arm above returns first, so only
+      // NESTED owners reach this arm (the top-level
+      // producer-declaring half stays declined, a documented
+      // residual). ArC receipt: findBeans registers the unscoped
+      // producer declarer AS @Dependent; producers are not
+      // inherited (PLAN-243 §1 item 2).
       return FrameworkEntrypointScanning.isArcBeanClassShape(
               scanner, file, owner)
-          && scanner.hasAnnotation(
-              // comments FIRST, then literals, then the mask (the
-              // full discipline — a two-literal shape no longer
-              // blanks the real @Path; K127/K124b).
-              SourceMetadataScanner.maskAnnotationArguments(
-                  SourceMetadataScanner.maskStringLiterals(
-                      SourceMetadataScanner.stripComments(
-                          FrameworkEntrypointScanning.declaringTypeAnnotationBlock(
-                              scanner, file, owner)))),
-              "Path");
+          && (scanner.hasAnnotation(
+                  // comments FIRST, then literals, then the mask (the
+                  // full discipline — a two-literal shape no longer
+                  // blanks the real @Path; K127/K124b).
+                  SourceMetadataScanner.maskAnnotationArguments(
+                      SourceMetadataScanner.maskStringLiterals(
+                          SourceMetadataScanner.stripComments(
+                              FrameworkEntrypointScanning.declaringTypeAnnotationBlock(
+                                  scanner, file, owner)))),
+                  "Path")
+              || producerEvidenceOwners.contains(owner));
     }
 
     private static List<InjectionPoint> fieldInjectionPoints(
