@@ -607,6 +607,7 @@ class SerializedDependencyCoordinateHandoffTest {
     root.put("frameworkVersion", "3.40.1");
     root.put("javaRelease", 17);
     root.put("repositoryRoot", fixture.repositoryRoot().toString());
+    root.put("sourceRevision", "test-revision");
     root.put("selectedProfile", "production");
     root.put("analysisScope", "production");
     root.put("applicationClasses", fixture.applicationClasses().toString());

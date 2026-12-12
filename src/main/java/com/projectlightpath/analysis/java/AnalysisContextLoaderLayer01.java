@@ -85,13 +85,6 @@ abstract class AnalysisContextLoaderLayer01 extends AnalysisContextLoaderLayer00
     return repositoryRoot.resolve(path);
   }
 
-  static boolean validWildcard(Path path) {
-    String value = path.toString();
-    return path.getFileName() != null
-        && "*".equals(path.getFileName().toString())
-        && value.indexOf('*') == value.lastIndexOf('*');
-  }
-
   /** macOS exposes temporary directories through the trusted /var alias. */
   static boolean isTrustedPrefixAlias(Path path) {
     String value = path.toAbsolutePath().normalize().toString();

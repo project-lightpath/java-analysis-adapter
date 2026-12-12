@@ -431,7 +431,12 @@ class SerializedAnalysisContextContractTest {
       ((ObjectNode) root.get("provenance")).remove("dependencyCoordinateFingerprint");
       root.put("dependencyClasspathRequired", false);
       root.putArray("dependencyClasspath").removeAll();
-      ((ObjectNode) root.get("build")).put("tool", "gradle");
+      ObjectNode emptyBuild = (ObjectNode) root.get("build");
+      emptyBuild.put("tool", "gradle");
+      emptyBuild.remove("activeMavenProfiles");
+      emptyBuild.remove("mavenProfileActivationSources");
+      emptyBuild.remove("mavenInvocationFingerprint");
+      emptyBuild.remove("effectivePomFingerprint");
     });
     IllegalArgumentException presentEmptyError = assertThrows(
         IllegalArgumentException.class, () -> AnalysisContextLoader.load(emptyManifestGradle));

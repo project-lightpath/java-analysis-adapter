@@ -306,6 +306,36 @@ class SourceArchiveInputModeTest {
       root.remove("sourceRoots");
       root.put("inputMode", "BINARY_ARCHIVE");
       root.putArray("dependencyClasspath").add(binary.toString());
+      // #256: a non-empty classpath requires a manifest that covers it.
+      // The jar is in-root (repositoryRoot == temp), so no row
+      // fingerprint is needed; the manifest additionally requires a
+      // Maven build object with complete replay metadata.
+      ObjectNode provenance = (ObjectNode) root.get("provenance");
+      provenance.put("dependencyClasspathOrderFingerprint",
+          "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee");
+      provenance.put("dependencyCoordinateFingerprint",
+          "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+      ObjectNode build = root.putObject("build");
+      build.put("tool", "maven");
+      build.putArray("command").add("mvn").add("package");
+      build.put("artifact", "target/application.jar");
+      build.put("fingerprint", "build-fingerprint");
+      build.putArray("activeMavenProfiles");
+      build.putObject("mavenProfileActivationSources");
+      build.put("mavenInvocationFingerprint",
+          "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc");
+      build.put("effectivePomFingerprint",
+          "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd");
+      ObjectNode manifest = root.putObject("dependencyCoordinateManifest");
+      manifest.put("schemaVersion", "0.2.0");
+      manifest.put("owner", "vulnerability-prioritization-engine/analysiscontext.Coordinator.Prepare");
+      manifest.put("fingerprint",
+          "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+      ObjectNode entry = manifest.putArray("entries").addObject();
+      entry.put("classpathEntry", binary.toString());
+      entry.put("groupId", "com.example");
+      entry.put("artifactId", "loader-binary");
+      entry.put("version", "1.0.0");
     });
 
     AnalysisContext context = AnalysisContextLoader.load(contextFile);
@@ -394,6 +424,7 @@ class SourceArchiveInputModeTest {
     root.put("frameworkVersion", "3.40.1");
     root.put("javaRelease", 17);
     root.put("repositoryRoot", temp.toString());
+    root.put("sourceRevision", "test-revision");
     root.put("selectedProfile", "production");
     root.put("analysisScope", "production");
     root.put("applicationClasses", classes.toString());
