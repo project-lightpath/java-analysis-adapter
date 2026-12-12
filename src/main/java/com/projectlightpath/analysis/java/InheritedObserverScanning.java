@@ -405,7 +405,7 @@ final class InheritedObserverScanning {
               .memberOptional();
       if (correlated.isPresent()) {
         JavacSourceSymbolIndex.MemberInfo member = correlated.orElseThrow();
-        // #238 item 1 (CR-D): the canonical key carries a  a \u0001
+        // #238 item 1 (CR-D): the canonical key carries a \u0001
         // domain tag the text key cannot produce in a compiling
         // archive (U+0001 is not an identifier character and the
         // 6-char \u0001 escape sequence is raw text, outside the

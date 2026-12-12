@@ -11165,7 +11165,7 @@ final class FrameworkEntrypointFactsTest {
         }
         """);
 
-    // #238 seed S2 C-p1k: this cell pins the FLAG-ON partition and
+    // (#238 record, C-p1k): this cell pins the FLAG-ON partition and
     // must not run (let alone fail) when the JVM has explicitly
     // opted out of the index — the opt-out arm is K122's partition
     // and the unconditional canonical canary is K122b (which arms
@@ -11645,7 +11645,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
 /**
-   * K124 (#238 record round 10, CR-C, RED: an unannotated outer
+   * K124 (#238 record round 10, CR-C, RED): an unannotated outer
    * with a nested class whose only "resource" annotation is a nested
    * annotation VALUE — `@Wrapper(@Path("/unused"))`. The K121
    * admission checked `hasAnnotation(block, "Path")` on the RAW
@@ -11692,7 +11692,7 @@ final class FrameworkEntrypointFactsTest {
 
 /**
    * K124b (#238 record round 11, the comment-shape corner of
-   * thread record C3F8L): a nested `@Path` resource whose annotation prefix
+   * thread C3F8L): a nested `@Path` resource whose annotation prefix
    * contains a COMMENTED parent — `// @Example(` — before the real
    * `@Path("/nested")`. Pre-fix, the masker paired the commented
    * opening paren with the commented closing paren (matching
@@ -11778,7 +11778,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
 /**
-   * K126b (#238 record round 12 follow-up, C6BFi, the C6BFi witness-side
+   * K126b (#238 record round 12, the C6BFi witness-side
    * follow-up, RED): the inherited-observer WITNESS occurrence scan
    * at `InheritedObserverScanning.observesMethodSignatureKeys` also
    * masks `method.parameters()` — the same stripComments order fix,
@@ -11916,7 +11916,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
 /**
-   * K127b (#238 record round 13, C7vuz, C7vuz, RED — reworked after the plan
+   * K127b (#238 record round 13, C7vuz, RED — reworked after the plan
    * review: the fixture needs the canonical `Scheduled` import in
    * the SAME file, and tick's fact never rode the promotion): a
    * nested annotation VALUE — `@Wrap127b(@Scheduled(every = "9s"))`
@@ -11977,7 +11977,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
 /**
-   * K127c (#238 record round 13, C7vu5, C7vu5, RED — reworked after the plan
+   * K127c (#238 record round 13, C7vu5, RED — reworked after the plan
    * review: ONE unbalanced literal is insufficient, because the
    * pseudo-match's delimiter scan ends with NO closing paren and
    * masks nothing; it takes a SECOND literal to un-flip the quote
@@ -12255,7 +12255,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
 /**
-   * K127h (#238 record round 14, the plan-review gap, the plan-review gap the adversary found —
+   * K127h (#238 record round 14, the plan-review gap the adversary found —
    * the FILE-LEVEL @Path disjunct, RED): componentOrPath's
    * `hasAnnotation(file.classAnnotationBlock(), "Path")` is a raw
    * maskless lookup. (1) A top-level class whose ONLY "resource"
@@ -12720,7 +12720,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
 /**
-   * K144 (#238 record rounds 16-17, DDbGM + the F1-plan fold, RED): the mint-side sentinel sibling.
+   * K144 (#238 record round 16, DDbGM, RED): the mint-side sentinel sibling.
    * A default-package class named `unknown` with an instance
    * @Scheduled is promoted into the observer evidence set; an
    * ANONYMOUS method in another file also reports owner `unknown`
@@ -12776,7 +12776,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
 /**
-   * K145 (#238 record round 17, DFTIf, RED): the
+   * K145 (#238 record round 17, DFTIf + the plan-review F1 fold, RED): the
    * `unknown` sentinel at its LAST two admissions. A default-package
    * class named unknown with an ANONYMOUS @Scheduled initializer
    * gets a phantom promotion (the anonymous position reports owner

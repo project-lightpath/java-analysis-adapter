@@ -438,6 +438,25 @@ inside the seed diff get the full process. No merge without the owner.
   set is provably identical; behavior-identical under the green
   suite).
 
+- **Round 4** (fresh subagent, READ-ONLY, convergence certification):
+  verdict NEEDS-WORK — zero behavioral defects (fourth consecutive
+  round); the REFACTOR's purity PROVEN (per-cell byte-identical, code
+  line multiset identical), the gate receipts independently recounted
+  (385 arithmetic, e2e 86), and the graft-boundary hunt PASS. The
+  blocker: the round-3 fold's own claims overstated — its
+  vocabulary-conversion machinery reproduced the mangle class at
+  seven sites (one raw U+0001 control byte introduced at IOS:408,
+  K124's paren still unbalanced, doubled C7vuz/C7vu5, duplicated
+  C6BFi/plan-review-gap phrases, a spurious word, one invented
+  non-resolving QGGT citation, one truth-inverting message reword)
+  plus three NIT asymmetries. ALL TWELVE folded in one purely
+  mechanical restore-from-reference fold (code-line multiset
+  verified untouched on both FactsTest and IOS — no gate re-run
+  required per the round's own proof; a compile/focused pass run as
+  insurance). This entry corrects the round-3 entry's overstatements
+  on the record: "closed at EVERY site" and "UNIFORM vocabulary"
+  were true of neither at commit time.
+
 ## 7. Confidence
 
 **0.91 after plan-review round 5 — PLAN-SOUND, loop closed**
