@@ -101,13 +101,46 @@ Failures: 0 — the obscured overload KEEPS both facts exactly as the
 parameter renders the NESTED `demo.Child125.java.lang.String` and
 the two keys are genuinely different. SPIKE VERDICT: the item-3
 design's load-bearing invariant is CONFIRMED empirically — the
-STRICT variant both fixes C7vvL and preserves K125. The scratch
-tree removed the guard GLOBALLY (empirical probe only); the
-production design remains the OBSERVER-KEY-ONLY retry (segmented,
-evidence-triggered) as specified in §1 item 3. Item-3 confidence
-raised from 0.55 to 0.7; the residual risk moved to the SCOPING
-(retry wiring at the seam, the standing-pin sweep), no longer the
-core invariant.
+STRICT variant both fixes C7vvL and preserves K125.
+
+ROUND-2 SPIKE RECEIPT (run 2026-12-11, second scratch worktree at
+c0ad6dc3, the SCOPED production-shape retry — a
+`correlatedMethodStrict` that tolerates multi_type_file, fired from
+`observerSignatureKey` only on a multi_type_file abstention from a
+non-build-failed index; every other guard kept):
+- A1 spike243SScopedRetrySuppressesOverride: Tests run 1, Failures
+  0 — the C7vvL shape suppresses under the SCOPED retry (not just
+  the global-removal probe).
+- A2 k125: Tests run 1, Failures 0 — K125 green under the scoped
+  retry too.
+- B (the empirical standing-pin sweep): the FULL
+  FrameworkEntrypointFactsTest default lane, 370 tests, exactly ONE
+  failure — k146StaticAndFinalInjectionMembersDecline. The k146
+  failure matches #246 checklist item C verbatim ("static METHOD
+  skip verified green; FIELD half OPEN DEFECT: INJECT_FIELD
+  group(1) captures modifiers so the end(1)->start(2) slice is
+  empty") — pre-existing-defect hypothesis pending a pristine-tree
+  baseline run (receipt to be appended; boundary rule: #246 scope,
+  never fixed in this PR). No OBSERVER-path cell reddened under the
+  retry — the sweep's bottom line. Caveat: the default-lane run
+  covers FactsTest only; the sootup/large-archive lanes were not in
+  this sweep (the production standing-pin sweep rides the real
+  gate runs anyway).
+- Item-4 probes (same run): C1 RED 8/9 on today's scan (the
+  whitespace-overlap, bare-dot, empty-segment, single-char,
+  tab/newline, trailing-dot, and argument shapes all fail today);
+  C3 all 9 GREEN after the whitespace-aware segment scan;
+  C4 K129 and C5 K126 regression cells GREEN. Item-4 confidence
+  0.85 → 0.93 — the fix is validated RED/GREEN end-to-end with its
+  regression cells, on the reference tree; production lands the
+  same diff on the grafted tree.
+
+The scratch tree removed the guard GLOBALLY in round 1 and SCOPED
+in round 2 (empirical probes only); the production design remains
+the observer-key-only retry. Item-3 confidence 0.55 → 0.7 → 0.78
+(scoped retry + sweep clean of observer-path flips; the last
+increments need the k146 pristine verdict and the grafted-tree
+RED/GREEN).
 
 ### 0.4 #246 interactions (port, do not re-derive)
 
@@ -130,7 +163,7 @@ core invariant.
 
 ## 1. The four items (design + confidence)
 
-### Item 1 — C7vu-: inherited injection sites (confidence 0.7)
+### Item 1 — C7vu-: inherited injection sites (confidence 0.82 post-receipt)
 
 Shape: `@ApplicationScoped abstract Base` with `@Inject` members; a
 single-level concrete BEAN subclass makes them real (ArC injects
@@ -190,16 +223,43 @@ each cell is probed through the GATE, not assumed excluded earlier):
   child's override emits its own — pinned in cell (a)'s assertions
   (downstream matching depends on the choice).
 
-TDD cells: (a) RED; (b) RED; (c) green pin; (d) receipt + RED→GREEN;
-(e) routing confirmation + pin; no-witness decline; non-candidate
-witness decline (K57); veto decline (K50); one-level bound
-(grandchild does not witness through middle); pairwise with the
-K115 per-member gate cells.
+TDD cells: (a) RED; (b) RED; (c) green pin plus the initial-method
+override-dedup cell (see the ArC receipt below: a child initializer
+with the same MethodOverrideKey overrides the base's — the retained
+inherited initializer must NOT double-emit through the child);
+(d) receipt-backed RED→GREEN; (e) routing confirmation + pin;
+no-witness decline; non-candidate witness decline (K57); veto
+decline (K50); one-level bound (grandchild does not witness through
+middle); pairwise with the K115 per-member gate cells.
 
-Confidence 0.7: the machinery template exists (seed item-1) and the
-ArC receipt class exists (RESOLUTION-159/172 javap receipts for the
-observer analog; the INJECTION analog needs its own receipt —
-first-hand javap or ArC source walk BEFORE the GREEN commit).
+ArC RECEIPT, first-hand (arc-processor 3.40.1 source,
+`Injection.forClassBean`/`getAllInjectionPoints`, cross-checked
+against the local jar's bytecode at
+~/.m2/repository/io/quarkus/arc/arc-processor/3.40.1; fetched from
+the quarkusio/quarkus 3.40.1 tag 2026-12-11): the superclass walk
+is RECURSIVE — `forClassBean(beanClass, info, ...)` follows
+`superName` via `getClassByName(beanDeployment.getBeanArchiveIndex(),
+...)` (index-read, like the #172 observer walk), harvesting
+bottom-up so overridden initializers dedup, performed top-down.
+Cell answers: (b) inherited initializer methods are real, with
+MethodOverrideKey dedup (name+params+returnType+visibility; private
+never overridden; package-private package-scoped) — a child
+initializer overriding the base's suppresses the base's, exactly
+the observer channel's shape; (c) static/final fields and static
+methods are warned and IGNORED — the decline is ArC-verbatim;
+(d) PRIVATE inherited fields are harvested with NO visibility
+check — retained; (e) inherited constructors are NEVER injection
+points (`skipConstructors=true` in the recursion; the single-non-
+noarg-constructor logic runs only at `beanClass.equals(classInfo)`)
+— decline; (f) `InjectionPointInfo.fromField(field, beanClass, ...)`
+carries the BEAN class as the injection point's context, while the
+annotation target is the field itself — matching the base-owner
+fact identity.
+
+Confidence 0.82 post-receipt: the machinery template exists (seed
+item-1), and the ArC receipt above is now FIRST-HAND — walk +
+member-KIND answers all positive for retention. Residual risk
+collapses to the graft wiring only.
 
 ### Item 2 — C7vvC: producer-declaring nested beans (confidence 0.75)
 
@@ -254,7 +314,7 @@ Confidence 0.75: bounded, the evidence channel pattern exists, and
 the owner-domain unification is now pinned on the shared helper;
 risk is in ArC's dependent-bean discovery detail (receipt first).
 
-### Item 3 — C7vvL: one-side-correlated override suppression (confidence 0.7 post-spike; see the §0.3 phase-B receipt)
+### Item 3 — C7vvL: one-side-correlated override suppression (confidence 0.78 post-round-2-spike; see the §0.3 receipts)
 
 Design: a STRICT correlation variant for the observer key only —
 when the standard `correlatedMethod` abstains with `multi_type_file`
@@ -308,15 +368,14 @@ in the group keep abstaining; (d) opt-out
 (`flpath.java.symbolindex=false`) keeps the whole text residual
 (K122).
 
-Confidence 0.7 post-spike (was 0.55; §0.3's phase-B receipt
-confirms empirically that the strict retry fixes C7vvL while K125
-stays green — the \u0001 tag's "no cross-domain collisions" purpose
-survives via correlation's genuine type recording, and the tag
-remains fallback defense when the retry also abstains). Residual
-risk: the scoping/wiring of the observer-key-only retry and the
-standing-pin sweep, not the core invariant.
+Confidence 0.78 post-round-2-spike (was 0.55 paper / 0.70 global
+probe): §0.3's receipts confirm the SCOPED retry fixes C7vvL,
+K125 stays green under it, and the 370-test default-lane sweep
+reddened ZERO observer-path cells. Remaining increments: the k146
+pristine verdict (expected pre-existing, #246 scope) and the
+grafted-tree RED/GREEN.
 
-### Item 4 — C7vvU: whitespace-aware qualified annotation names (confidence 0.85)
+### Item 4 — C7vvU: whitespace-aware qualified annotation names (confidence 0.93 post-probe)
 
 JLS 3.5 permits whitespace around the dot in `@demo . Mark`. The
 seed's `skipInlineTypeUseAnnotations` scans bare identifier/dot
@@ -365,8 +424,11 @@ ordinary-text control; the boundary probes above are asserted in
 the same cell family (or a companion cell for the `@ . Mark`
 verdict change).
 
-Confidence 0.85: small, local, main's own pre-graft
-`qualifiedIdentifierEnd` is the working template.
+Confidence 0.93 post-probe: §0.3's round-2 receipts validate the
+fix RED/GREEN end-to-end on the reference tree — 8/9 probes RED on
+today's scan, 9/9 GREEN after the whitespace-aware segment scan,
+K129/K126 regressions green. Production lands the same diff on the
+grafted tree; the residual is reviewer/lane coverage at gate time.
 
 ## 2. TDD sequence (per item, per AGENTS)
 
