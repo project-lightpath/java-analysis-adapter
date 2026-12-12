@@ -961,3 +961,55 @@ each production item batch; regression pins (k146/k146b/k150*/k151/
 k152/k153/k154/k155/k156/k156b/k157/k148/k133/k142/k143*/k147/z23c*)
 re-verified at the end. Boundary rule as always; inline replies on all
 six after the push.
+
+### §CR2 round-1 reviews fold (12 findings, 1 MAJOR / 7 MINOR / 4 NIT)
+
+Verdict: PLAN-SOUND at 92% (the loop bar met). Folds binding the
+implementation:
+- **F1 MAJOR → Q4**: the move must ALSO fix k143b's own negative filter
+  at FactsTest:11906 (`demo.Namesake143b#` → `other.Namesake143b#`) —
+  otherwise the exact Q6 vacuity ships in k143b. F12: the batch sweeps
+  every `demo.Namesake*` literal in both cells (:11071, :11906, :11913,
+  :11920, :11934).
+- **F2**: the fixture is `Namesake143b` (the `Prod` slip is the k143
+  sibling's name).
+- **F3 → Q5**: the condition `selectedModel instanceof
+  BoundedFrameworkModel` is mode-blind — BINARY_ARCHIVE two-arg runs
+  gain the channel too; the delta is recorded in RESOLUTION-246 §CR2,
+  and the self-contradicting comments (AdapterScanDiagnostics:66-71's
+  dead-allocation rationale; BoundedFrameworkModel:1110-1112) get
+  erratum'd in the GREEN. Receipt (F10): all four scanDiagnostics
+  sub-producers gate on SOURCE_TREE/SPRING_BOOT BEFORE the scanner —
+  no new archive diagnostics, isUnique blast radius safe; memory is
+  down (the shared walk replaces the model's private duplicate);
+  k158's harness is the SourceArchiveAdapterTest helpers, and the
+  assertion keys on note/line (the record's sourcePath derives from
+  the temp extraction root).
+- **F4 → Q1**: k159's fixture adds a REAL `@Inject` control member;
+  RESOLUTION-246 §CR2 records the vs-merge-base delta (the in-header-
+  literal injection was MINTED at merge base via the containing-empty
+  branch — post-Q1 it declines).
+- **F5 → Q2**: the corrupted sentence replaced ("the current tree
+  wrongly declines → RED asserts EMIT"); k160's fixture declares the
+  `éstatic` type (the k151 `$static` precedent).
+- **F6 → Q2 receipts**: é, ¥, U+0301, U+00AD, U+200E all false-trip
+  today and all covered by `\p{javaJavaIdentifierPart}`; `$`/_/digits/
+  ASCII behave identically in both forms; keywords keep matching;
+  U+0000 is also javaIdentifierPart=true but unreachable (mask fills
+  are spaces only) — a declared non-vector; zero non-ASCII-adjacent
+  spellings across src/test.
+- **F7 → Q3 receipts**: 44-shape probe byte-identical (match + group
+  contents); failing-tail timing 146ms→0.62ms at n=800; the
+  `for (@Deprecated int i = 0; ...)` header is NOT a no-match
+  invariant (pre-existing in both forms — the annotated-loop-variable
+  mint shape is recorded as a declared non-invariant with the #243
+  boundary link, never as "headers: no match").
+- **F8**: RESOLUTION-246 §C erratum — the interleaved-annotation
+  residual row is stale on the landed tree (the mixed-lead capture
+  now covers `@Inject static @Qual H f;` and the shape is declined
+  as static, correct); the in-literal mint row stays true.
+- **F9**: gates are PER production item (`make adapter-test` +
+  `make java-lint` each), per AGENTS.
+- **F11**: the GREEN commit notes `computeTypeContaining`'s
+  containing-empty branch left as defensive dead code at the
+  fieldInjectionPoints site.
