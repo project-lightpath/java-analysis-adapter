@@ -1114,6 +1114,12 @@ boundary rule; each predates-or-rides a §A/§B/§C fix):
   @Inject H163 s;` declines; the instanceField control emits; the
   scalar-arg twin declines.
 
-Sequencing: S3 (regex re-probe) → S2 (fallback + k162) → S1 (note
-gating + k161); RED-first per production change; full gates; review
-loop; push; inline replies.
+Sequencing: S3 (regex re-probe + the n=800 stack receipt) → S2
+  (fallback + the topLevelProduces arm + k162) → S1 (isClassicMain gate
+  + k161); RED-first per production change; full gates; review loop;
+  push; inline replies. **R1-F7 regression list (explicit, the CR2
+  convention)**: S3 re-verifies the P2 family (k146/k146b/k151/k152/
+  k153/k159/k160 — the regex changes again); S2 adds k150c + k149b
+  (its marker-owner arm cannot flip — trace-verified, asserted by run);
+  S1 re-verifies k148/k156/k157 (the note gate touches only
+  FMS:48-62).
