@@ -139,6 +139,21 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       java.util.Set<String> producerEvidenceOwners =
           FrameworkBeanScanning.producerEvidenceOwners(
               scanner, model.framework);
+      // #243 item 1 (C7vu-): the inherited-injection witness map,
+      // built from the PRE-FILTER injection-point list (the complete
+      // observations — the scanner's point set stays complete by
+      // design and feeds this channel) — the mirror of the
+      // observer channel's per-signature witness. THIRD admission
+      // arm after the member gate: a witnessed base member admits
+      // even though the abstract/vetoed base itself is not a
+      // candidate kind (ArC Injection.forClassBean harvests the
+      // ancestor's members into the subclass bean; PLAN-243 §1
+      // item 1).
+      java.util.Map<String, java.util.Set<String>> inheritedInjectionWitnesses =
+          model.framework == AnalysisContext.Framework.QUARKUS
+              ? InheritedInjectionScanning.inheritedInjectionWitnesses(
+                  scanner, promotedTypes, injectionPoints)
+              : java.util.Map.of();
       injectionPoints = injectionPoints.stream()
           .filter(injection -> injection.kind().equals("constructor")
               || FrameworkInjectionScanning.memberGatewayAllows(
@@ -148,7 +163,9 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
                   SourceMetadataScanner.anonymousTypeContaining(
                       injection.file(),
                       SourceMetadataScanner.declarationStart(
-                          injection.file(), injection.sourceOffset())) != null))
+                          injection.file(), injection.sourceOffset())) != null)
+              || InheritedInjectionScanning.witnessed(
+                  injection, inheritedInjectionWitnesses))
           .toList();
       Map<String, Integer> injectionParameterCounts = new HashMap<>();
       for (SourceMetadataScannerState.InjectionPoint injection : injectionPoints) {

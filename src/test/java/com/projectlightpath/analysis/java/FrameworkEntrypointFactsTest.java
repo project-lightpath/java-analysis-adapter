@@ -11841,6 +11841,128 @@ final class FrameworkEntrypointFactsTest {
             + injections);
   }
 
+  /**
+   * K151 (#243 item 1 controls): the witness discipline — the SAME
+   * base shape as K149 declines when the child evidence is absent or
+   * non-candidate: (a) NO subclass at all; (b) an ABSTRACT subclass
+   * (never a bean — K57); (c) a VETOED subclass (K50). The
+   * base's members stay declined in all three (fail-closed, the
+   * observer channel's discipline mirrored).
+   */
+  @Test
+  void k151InheritedInjectionWitnessDiscipline() throws IOException {
+    Path root = quarkusRoot("quarkus-k151/src/main/java");
+    write(root, "demo/Helper151.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper151 { }
+        """);
+    write(root, "demo/Lonely151.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Lonely151 {
+          @Inject Helper151 widget;
+        }
+        """);
+    write(root, "demo/AbstractChild151.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class AbstractChild151 extends Lonely151 { }
+        """);
+    write(root, "demo/VetoedChild151.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import jakarta.enterprise.inject.Vetoed;
+        @Vetoed
+        public class VetoedChild151 extends Lonely151 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Lonely151"))
+            .count(),
+        "no bean-evidence child exists (the abstract and vetoed "
+            + "children witness nothing) — the base's members stay "
+            + "declined; facts: " + injections);
+  }
+
+  /**
+   * K152 (#243 item 1 controls, the defense pin): static and final
+   * base FIELDS never witness (ArC getAllInjectionPoints warns and
+   * ignores them; the witness-local DECLARATION-WINDOW hasModifier
+   * probe over the F1-masked header — NOT the #246 item C INJECT
+   * FIELD fix, that seam is reply-with-issue-link scope) while the
+   * SAME base's INSTANCE members witness through the same child. A
+   * FINAL base INITIALIZER still witnesses (ArC ignores static
+   * methods but keeps final ones).
+   */
+  @Test
+  void k152InheritedInjectionStaticFinalDefense() throws IOException {
+    Path root = quarkusRoot("quarkus-k152/src/main/java");
+    write(root, "demo/Helper152.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper152 { }
+        """);
+    write(root, "demo/Base152.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base152 {
+          @Inject static Helper152 staticField;
+          @Inject final Helper152 finalField = null;
+          @Inject Helper152 instanceField;
+          @Inject final void finalInit(Helper152 helper) { }
+        }
+        """);
+    write(root, "demo/Child152.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child152 extends Base152 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base152#staticField"))
+            .count(),
+        "a STATIC base field never witnesses through the child "
+            + "(ArC warns and ignores; the witness-local probe pins "
+            + "the defense independently of the #246 seam); facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base152#finalField"))
+            .count(),
+        "a FINAL base field never witnesses (ArC warns and ignores); "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base152#instanceField"))
+            .count(),
+        "the SAME base's instance field witnesses through the same "
+            + "child; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base152#finalInit"))
+            .count(),
+        "a FINAL base INITIALIZER still witnesses (ArC's ignore set "
+            + "is static methods only); facts: " + injections);
+  }
+
   // ------------------------------------------------------------------
   // K123/K124/K124b (the two-layer guard and the @Path value mask).
   // ------------------------------------------------------------------
