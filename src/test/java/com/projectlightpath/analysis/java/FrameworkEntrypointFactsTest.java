@@ -12445,7 +12445,7 @@ final class FrameworkEntrypointFactsTest {
           // $static precedent) whose prefix character is a Unicode
           // identifier part my former [\\w$] lookarounds missed.
           static class \u00E9static { }
-          \u0040Inject T160 \u00E9static initRead(H160 helper) { return null; }
+          \u0040Inject \u00E9static initRead(H160 helper) { return null; }
           \u0040Inject H160 helper;
         }
         """);
