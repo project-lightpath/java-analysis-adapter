@@ -117,3 +117,42 @@ already decline).
   passes because the misspelled owner no longer impersonates the real
   class — the hygiene pin is what owns the row).
 - Restored: 5/5 green; `git diff --stat` empty.
+
+## §B — member-type-shadows-import family
+
+Landed in `148b38b6` (GREEN; RED at `756c24d3`). The enclosing-scoped
+`memberTypeShadowsImportFor` + positional `ownerNestedInEnclosing` live in
+TextLayer12 as shared statics; `canonicalAnnotationOccurrences` and
+`cdiProducerAnnotation` take the occurrence owner; the quartz helper was
+deleted and its four call sites re-pointed; the FMS Quarkus-runner arm got
+the owner-scoped guard.
+
+**Wrapper-null residual, manifestations enumerated** (PLAN-246 §B): the
+`canonicalAnnotation`/`canonicalSpringAnnotationOccurrences` wrappers pass a
+null owner, so the guard is skipped at `springComponent`
+(`SourceMetadataScannerTextLayer15:278-286` — a member-type
+`Service`/`Component` namesake keeps false-canonical resolution) and the
+Spring `@Bean` check (`FrameworkLayer00:171`, a `Bean` namesake alike) —
+both are #243/seed scope per the boundary rule.
+
+**Empirical corrections vs the plan's predicted partitions** (recorded in
+the cell javadocs): K143 and K147 are GREEN on unguarded main — the
+same-file namesake candidates already decline through main's own
+multi-type/ambiguity channels (on the REFERENCE branch they were RED
+because the guard existed there). They stay as regression pins; the plan's
+predicted mv-B2 partition ({K142,K143,K147-arm2}) narrows to {K142} by the
+same mechanism.
+
+**Mutation receipts (worktree restored clean)**: baseline 5/5 green;
+mv-B1 (canonicalAnnotationOccurrences guard conjunct removed) reds exactly
+{K133}; mv-B2 (cdiProducerAnnotation shadow guard removed) reds exactly
+{K142}; restored 5/5 green. The mv-B3 receipt (containment → `$`-prefix)
+is subsumed: the producer seam never consults the quartz-family containment
+test, so its cell partition on main is empty — the positional swap's
+load-bearing pins are the z23c8/z23c10 quartz shapes (green through the
+swap by run).
+
+**Cells**: K133/K142 (RED on main, GREEN post-guard), K143/K147 (regression
+pins, GREEN both sides), z23c8/z23c10 (quartz boundary regression, GREEN).
+Gates: adapter-test zero failures; java-lint PASS (0 new findings, 1
+baseline finding resolved).
