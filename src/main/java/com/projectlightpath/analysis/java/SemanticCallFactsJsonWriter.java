@@ -87,7 +87,6 @@ public final class SemanticCallFactsJsonWriter {
   private static Map<String, Object> runMetadata(SemanticCallFacts.RunMetadata metadata) {
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("contextId", metadata.contextId());
-    putIfPresent(result, "contextDigest", metadata.contextDigest());
     result.put("framework", metadata.framework());
     result.put("frameworkVersion", metadata.frameworkVersion());
     result.put("fixtureId", metadata.fixtureId());

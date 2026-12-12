@@ -128,6 +128,7 @@ class SerializedDependencyCoordinateHandoffTest {
       ((ArrayNode) manifest.get("entries")).removeAll();
       manifest.remove("fingerprint");
       ((ObjectNode) root.get("provenance")).remove("dependencyCoordinateFingerprint");
+      ((ObjectNode) root.get("provenance")).remove("dependencyClasspathOrderFingerprint");
     });
     AnalysisContext context = AnalysisContextLoader.load(contextFile);
     Path outputFile = temp.resolve("empty-manifest.json");
@@ -476,6 +477,24 @@ class SerializedDependencyCoordinateHandoffTest {
         changedCoordinates.freshnessSnapshot()));
   }
 
+  /**
+   * Objective mapping: FedRAMP/NIST 800-53 SI-10, SOC 2 CC7.2, and OWASP
+   * ASVS V5. Business objective: a present-empty 0.2.0 manifest carrying a
+   * fingerprint is rejected by the fingerprint-must-be-omitted rule — the
+   * original invariant, distinct from the schema pin the legacy literal
+   * cell exercises.
+   */
+  @Test
+  void presentEmptyManifestWithFingerprintFailsClosedOnItsOriginalRule() {
+    assertThrows(IllegalArgumentException.class, () ->
+        new AnalysisContext.DependencyCoordinateManifest(
+            "0.2.0",
+            OWNER,
+            MANIFEST_FINGERPRINT,
+            List.of(),
+            AnalysisContext.DependencyCoordinateManifestPresence.PRESENT_EMPTY));
+  }
+
   @Test
   void programmaticHandoffAndManifestPreservePresenceAndReplayInvariants() {
     assertThrows(IllegalArgumentException.class, () ->
@@ -488,7 +507,7 @@ class SerializedDependencyCoordinateHandoffTest {
 
     assertThrows(IllegalArgumentException.class, () ->
         new AnalysisContext.Handoff(
-            "0.1.0",
+            "0.2.0",
             "profile",
             "1.0.0",
             "profile-digest",
@@ -504,7 +523,7 @@ class SerializedDependencyCoordinateHandoffTest {
 
     assertThrows(IllegalArgumentException.class, () ->
         new AnalysisContext.Handoff(
-            "0.1.0",
+            "0.2.0",
             "profile",
             "1.0.0",
             "profile-digest",
@@ -568,7 +587,8 @@ class SerializedDependencyCoordinateHandoffTest {
   private Path writeContext(
       Fixture fixture, boolean coordinates, Consumer<ObjectNode> mutation) throws IOException {
     ObjectNode root = JSON.createObjectNode();
-    root.put("schemaVersion", "0.1.0");
+    root.put("schemaVersion", "0.2.0");
+    root.put("contextDigest", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
     root.put("id", "serialized-coordinate-fixture");
     root.put("fixtureId", "serialized-coordinate-fixture");
     root.put("framework", "quarkus");
@@ -616,10 +636,11 @@ class SerializedDependencyCoordinateHandoffTest {
       build.putObject("mavenProfileActivationSources").put("production", "explicit");
       build.put("mavenInvocationFingerprint", INVOCATION_FINGERPRINT);
       build.put("effectivePomFingerprint", POM_FINGERPRINT);
+      provenance.put("dependencyClasspathOrderFingerprint", POM_FINGERPRINT);
       provenance.put("dependencyCoordinateFingerprint", MANIFEST_FINGERPRINT);
 
       ObjectNode manifest = root.putObject("dependencyCoordinateManifest");
-      manifest.put("schemaVersion", "0.1.0");
+      manifest.put("schemaVersion", "0.2.0");
       manifest.put("owner", OWNER);
       manifest.put("fingerprint", MANIFEST_FINGERPRINT);
       ObjectNode entry = manifest.putArray("entries").addObject();

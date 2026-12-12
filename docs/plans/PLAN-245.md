@@ -35,7 +35,9 @@ Branch: `issue-245-context-contract` (worktree `../java-analysis-adapter-245`)
   loads, but the field is silently dropped — not read, validated, exposed,
   or emitted. That is an implicit skip of a contract field; this issue
   makes the tolerance explicit.
-- Contract framing (VPE `docs/vpe-output-contract.md`): `GraphEvidenceReport`
+- [SUPERSEDED by the extension plan below: VPE main now defines and
+  emits contextDigest; 0.2.0 is authoritative] Contract framing
+  (VPE `docs/vpe-output-contract.md`): `GraphEvidenceReport`
   is keyed BY `contextDigest`; the digest is defined over nine fingerprint
   inputs (profileDigest, sourceFingerprint, dependencyFingerprint,
   dependencyCoordinateFingerprint, dependencyClasspathOrderFingerprint,
@@ -75,7 +77,9 @@ Branch: `issue-245-context-contract` (worktree `../java-analysis-adapter-245`)
    strict wire check (same split as `dependencyClasspathRequired`:
    wire-level strictness in layers, model-level shape validation on the
    class).
-2. **Loader (raw-node parse only — the manifest precedent)**:
+2. **Loader (raw-node parse only — the manifest precedent)**
+   [SUPERSEDED by extension E1c: absent is now REJECTED with
+   "contextDigest is required"]:
    `Layer06.contextInputs` parses `contextDigest` off the raw root
    JsonNode — the presence-aware source of truth — exactly like
    `dependencyCoordinateManifest`, which has NO `ContextDocument`
@@ -86,7 +90,10 @@ Branch: `issue-245-context-contract` (worktree `../java-analysis-adapter-245`)
    nonblank + `Layer00.validateFingerprint` (lowercase SHA-256). Parsed in
    `Layer06.contextInputs` and passed to the builder via
    `Layer03.baseBuilder`.
-3. **Output passthrough**: `SemanticCallFacts.RunMetadata` gains
+3. **Output passthrough** [SUPERSEDED and REVERSED by extension E1d
+   per the owner's never-re-emit ruling: the RunMetadata field AND the
+   writer emission are REMOVED in GREEN_245_3; do not re-implement
+   emission]: `SemanticCallFacts.RunMetadata` gains
    `contextDigest`; `SemanticCallFactsJsonWriter.runMetadata` emits
    `contextDigest` with `putIfPresent` immediately after `contextId`.
    `RunMetadata` carries a hand-written equals/hashCode/toString — the new
@@ -171,7 +178,11 @@ Branch: `issue-245-context-contract` (worktree `../java-analysis-adapter-245`)
 
 ## TDD sequence (RED → GREEN → REFACTOR → EVIDENCE)
 
-- **RED_245_1** contextDigest loader/model/writer cells
+- **RED_245_1** contextDigest loader/model/writer cells [the
+  emission-related cells are SUPERSEDED/REVERSED by extension E1d; and
+  cell (f)'s "legacy minimal context still loads" claim is ALSO
+  REVERSED — by E1a/E1c via E2 cells S2/D2: a 0.1.0 schema or an
+  absent digest now rejects]
   (`SerializedAnalysisContextContractTest`):
   (a) absent ⇒ loads, `context.contextDigest()` null, output omits the
   key and the runMetadata key sequence is unchanged (contextId first);
@@ -186,7 +197,9 @@ Branch: `issue-245-context-contract` (worktree `../java-analysis-adapter-245`)
   accessor returning null with NO builder/loader/writer wiring (cells
   (b)–(e) remain red, which is the red) — documented in the commit
   message per AGENTS.md.
-- **GREEN_245_1**: design items 1–3, minimal edit list: accessor field +
+- **GREEN_245_1** [the RunMetadata/writer edit is REVERSED by
+  extension E1d in GREEN_245_3]: design items 1–3, minimal edit list:
+  accessor field +
   shape validation (`AnalysisContextAccessors` + Builder setter),
   `ContextInputs` record component, `Layer03.baseBuilder` setter call,
   `Layer06` raw-node parse, `RunMetadata` six-part edit (field, accessor,
@@ -232,10 +245,16 @@ Branch: `issue-245-context-contract` (worktree `../java-analysis-adapter-245`)
 
 ## Blast radius
 
+[SUPERSEDED by the extension plan below: strict 0.2.0 means 0.1.0
+contexts are rejected and VPE-main 0.2.0 contexts are the supported
+wire.]
+
 - No diagnostics added or removed (no certainty downgrade for any scan).
-- Wire compatibility: additive only; a context produced by current VPE main
-  (no contextDigest) loads and writes exactly as before.
-- RunMetadata consumers: additive key, conditional.
+- Wire compatibility (at the time this section was written): additive
+  only; superseded for the 0.2.0 extension.
+- RunMetadata consumers: additive key, conditional — the contextDigest
+  key itself is later REMOVED by the extension per the owner's
+  never-re-emit ruling.
 
 ## Confidence
 
@@ -253,6 +272,185 @@ differently than the documented digest — validation-tolerate-passthrough
 is agnostic to that (the framing lives in VPE), and schemaVersion 0.1.0
 gates the shape. JDK17 bootstrap lanes' runtime is the only environmental
 dependency (pinned by `make`).
+
+## Extension plan — strict VPE 0.2.0 reconciliation in PR #249 (owner decision)
+
+Owner decision (this session, 2026-12-12): extend PR #249 in place. While
+the PR was in review, VPE merged upstream PRs #18 and #28; the live
+contract is now context schemaVersion 0.2.0 + manifest schemaVersion
+0.2.0 with a REQUIRED top-level contextDigest. The owner rulings
+(recorded in PR #251's RESOLUTION-244, ratified by jordigilh) bind this
+extension: VPE owns the contract and computes contextDigest and the
+coordinate/order fingerprints; the Java loader is a pure consumer — load
+and validate, never compute or RE-EMIT; strict 0.2.0 preferred over
+dual-accept. The duplicate #245 preflight's plan (bc768612, now
+incorporated here; its branch and worktree will be deleted) supplies the
+C1-C6 change set, adapted below.
+
+### E1. Production changes (strict, no dual-accept)
+
+- E1a context schema pin: `AnalysisContextLoaderSupport
+  .SUPPORTED_SCHEMA_VERSION` 0.1.0 → 0.2.0 (loader rejects older
+  contexts; VPE's own decode is equally strict — "re-prepare the
+  context").
+- E1b manifest schema pin: `AnalysisContext
+  .DependencyCoordinateManifest.SUPPORTED_SCHEMA_VERSION` 0.1.0 → 0.2.0.
+- E1c contextDigest REQUIRED on the serialized path: absent → explicit
+  "contextDigest is required" (mirrors VPE's `context_digest_missing`);
+  present → nonblank lowercase 64-hex (existing wire check); explicit
+  null/blank/malformed rejected (existing cells stay). The programmatic
+  Builder path keeps the digest OPTIONAL (adapter-internal contexts and
+  e2e fixtures are not VPE emissions).
+- E1d never compute or re-emit (ruling): the adapter does NOT verify the
+  digest against provenance (VPE does, pre-emission), and — REVERSING
+  the earlier passthrough — `SemanticCallFactsJsonWriter` must NOT emit
+  contextDigest; the RunMetadata field/accessor added in GREEN_245_1 is
+  REMOVED (dead surface once emission goes); `AnalysisContext
+  .contextDigest()` accessor + loader remain the consumer surface.
+  runMetadata continues to carry no digest and to key by context.id();
+  VPE keys GraphEvidenceReport by the contextDigest it computed. Scope
+  of the re-emit ban: it applies to `contextDigest` — the
+  GraphEvidenceReport key VPE validates pre-emission; the runMetadata
+  manifest/provenance/replay mirror is the pre-existing, already
+  reviewed passthrough surface the owner did not withdraw. R-cell
+  addition: pin that the serialized handoff.schemaVersion now mirrors
+  0.2.0 in runMetadata (previously 0.1.0; deliberate drift, unpinned
+  today). The earlier docs section and RED/GREEN cells asserting
+  emission are updated to pin NON-emission (output compatibility with
+  the ruling).
+- E1e order-fingerprint coupling (mirror of VPE
+  validateManifestPresence/validateAbsentManifest): manifest
+  PRESENT_NONEMPTY ⇒ provenance dependencyClasspathOrderFingerprint
+  REQUIRED; manifest ABSENT or PRESENT_EMPTY ⇒ it must be NULL
+  (non-empty classpath outside VPE emission is impossible; empty
+  classpath means the fingerprint is absent by contract). Enforced in
+  `DependencyCoordinateManifestValidator`.
+- E1f manifest row strictness (VPE 0.2.0 row identities): row
+  `classpathEntry` must be ABSOLUTE in the JSON (no silent
+  repositoryRoot resolution — explicit error on relative rows); a row
+  OUTSIDE repositoryRoot requires its row `fingerprint` (external
+  identity `external:<digest>`); in-root rows may omit it (repo
+  identity). `classifier` becomes BLANK-TOLERANT at the wire (absent or
+  blank "" → null, mirroring upstream decodeCoordinateRow, which accepts
+  "" with no classifier validation; today Layer05.manifestEntry rejects
+  "" via optionalText→requiredText — the M5 cell needs this fix); the
+  blank tolerance is a CLASSIFIER-SPECIFIC read (new helper or
+  field-scoped call), never a change to `optionalText`, which the
+  entry-fingerprint and provenance fields keep rejecting blanks;
+  the model's optionalValue blank→null normalization then applies.
+  Boundary probe: lexical startsWith prefix-overlap (/repo vs /repo2)
+  stays guarded by the existing per-component startsWith path
+  semantics, verified empirically before GREEN.
+- OUT OF SCOPE (documented tolerances, per the incorporated plan):
+  legacy path-only classpath tolerance (no manifest + non-empty
+  classpath, wildcards only when manifest absent) remains — VPE enforces
+  manifest-required before emission, and the tolerance serves
+  adapter-internal dev contexts and existing cells; removing it exceeds
+  the issue's acceptance and is recorded as a residual follow-up.
+  Top-level unknown-field tolerance remains (it is what accepts the
+  producer's application/fixture.repositoryPath/sourceRevision).
+  FrameworkBindingMetadata 0.1.0, SemanticCallFacts artifact 0.1.0, and
+  AnalysisManifest/attestation 0.1.0 are separate adapter-owned
+  artifacts — untouched.
+
+### E2. Test matrix (RED cells; extend SerializedAnalysisContextContractTest)
+
+- S1 0.2.0 full-contract context loads (canonical fixture, updated).
+- S2 0.1.0 context rejected explicitly; S3 manifest 0.2.0 accepted,
+  0.1.0/9.9.9 rejected explicitly (behavior change pinned).
+- D1 valid digest exposed; D2 ABSENT → "contextDigest is required"
+  (REVERSES the earlier absent-tolerance cell); D3 malformed rejected;
+  D4 schema error precedence pinned.
+- F1–F6 order-fingerprint coupling: PRESENT_NONEMPTY+order-fp loads;
+  +absent rejected; ABSENT/PRESENT_EMPTY with order-fp rejected; legacy
+  absent+absent loads; coordinate-fingerprint mismatch still fires.
+- M1 in-root row without row fingerprint loads; M2 external row with
+  fingerprint loads; M3 external row without fingerprint rejected;
+  M4 relative row rejected (boundary probes: single-char relative,
+  degenerate, exact boundary); M5 classifier "" tolerated (normalized).
+- R1 round trip: canonical fixture → analyze → facts output carries
+  manifest (0.2.0) + replay + fingerprints and does NOT contain a
+  contextDigest key; R2 every issue-named field read on the model;
+  R3 serialized handoff.schemaVersion mirrors 0.2.0 in runMetadata
+  (deliberate drift from the pre-extension 0.1.0; pin it).
+- Reversal cells: the earlier "absent digest tolerated / emitted after
+  contextId" cells are REWRITTEN to the required/non-emitted contract
+  (edits to SerializedAnalysisContextContractTest are sanctioned — it
+  is this PR's own file).
+
+### E3. Sanctioned existing-test fixture edits (GREEN, data only)
+
+Files carrying serialized 0.1.0 context fixtures (anchored by rule,
+not stale line numbers; GREEN locates them by compile/RED failure and
+each literal is re-read before editing; upstream VPE contract
+literals are read via `git show upstream/main:internal/analysiscontext/...`
+in the sibling checkout — its working tree is on a PRE-0.2.0 fork
+branch, NEVER read from the checked-out tree): `AnalysisContextLoaderTest` (the
+serialized context schemaVersion literal only — its
+frameworkBindingMetadata "0.1.0" literal is binding metadata, NOT
+context schema, and stays), `SourceArchiveInputModeTest`,
+`ManualAnalysisAdvisoryTest`, and `SerializedDependencyCoordinate
+HandoffTest` (root schemaVersion + manifest schemaVersion + the
+programmatic Handoff/manifest constructor literals). NO E2eFixtureSupport
+edit exists (reviewer-verified phantom: its only "0.1.0" is binding
+metadata). Each serialized builder gets exactly: schemaVersion → "0.2.0"
+(context and manifest), a valid canonical contextDigest, and — for the
+HandoffTest coordinate fixtures, whose PRESENT_NONEMPTY manifests pair
+with fingerprints — a valid canonical
+provenance.dependencyClasspathOrderFingerprint (E1e makes it REQUIRED;
+without this, every positive load in that file goes red and its
+assertThrows cells would pass for the wrong rule — a masked weakening).
+The mutation-rejection cells must still fire on their ORIGINAL rules:
+the implementer re-runs and confirms each assertThrows error message
+class unchanged. The SAME data-only treatment applies to
+`SerializedAnalysisContextContractTest`'s own `writeContext` helper
+literals (root schemaVersion and manifest schemaVersion → 0.2.0; the
+digest default is already present), with the same message-class
+re-confirmation for its digest-rejection cells. Assertions are NOT weakened; only fixture input data
+moves. The handoff test's PRESENT_EMPTY manifest-construction cell
+DELIBERATELY KEEPS its "0.1.0" manifest literal (it keeps throwing on
+the model schema pin — and the NEW companion cell constructs the same
+PRESENT_EMPTY manifest with 0.2.0 + a fingerprint and pins the original
+fingerprint-must-be-omitted rule). The programmatic Handoff
+constructor literals update to 0.2.0 (Handoff does not validate
+schemaVersion — behavior-neutral either way). The legacy path-only cell
+keeps loading (out-of-scope tolerance pinned by F5-style cells). FrameworkBindingMetadata "0.1.0" literals (JavaAnalysis
+AdapterTest etc.), AnalysisManifestTest, AttestationReverseChainJson
+Writer, and SemanticCallFactsJsonWriter schema constants are NOT context
+schema — untouched.
+
+### E4. Documentation
+
+flpath-5002-java-adapter.md "Context digest" section rewritten:
+0.2.0 pins; required-on-serialized-path; the nine provenance inputs and
+VPE's GraphEvidenceReport keying; the consumer split (format+presence
+only, never compute, never re-emit — analyze does not consume the
+digest); tolerated-and-dropped fields unchanged. The SAME file's
+dependency-handoff section keeps a "supported 0.1.0 shape" example with
+a 0.1.0 manifest — updated to 0.2.0 (else the doc teaches producing a
+context the loader rejects). docs/user-guide.md's hand-produced-context
+field list pins "schemaVersion (0.1.0)" — updated to 0.2.0 with the
+required-contextDigest note. RESOLUTION-245.md gains the extension
+record and the rejected-passthrough ruling reversal.
+
+### E5. TDD sequence
+
+- RED_245_3: all new/reversed failing cells + updated canonical fixture.
+- GREEN_245_3: E1 plus the sanctioned fixture-data edits; gates
+  `make adapter-test` + `make java-lint`.
+- REFACTOR_245_3 only if forced; EVIDENCE_245_3 gate receipts; docs.
+- Delete the duplicate preflight's branch issue-245-loader-contract-
+  fields and worktree (local only; relay-sanctioned cleanup).
+- Reply to CodeRabbit on the PR when the new CI run completes.
+
+Confidence (post plan-review round 1: 6 findings — 2 majors — all
+  dispositioned in this edit): 0.9 — every wire rule is read from upstream
+VPE main source (context.go/profile.go/coordinates.go), the duplicate's
+independently-derived plan corroborates the change set, and the reuse
+surfaces (loader, validator, my contract test) are already read in full.
+Open for review: the RunMetadata-removal reversal (compile impact on
+equals/hashCode/toString and any consumers) and the full-tree sweep for
+other serialized 0.1.0 fixtures (e2e/java25 resources).
 
 ## Disposition plan — CodeRabbit PR-249 review (single unresolved thread)
 
