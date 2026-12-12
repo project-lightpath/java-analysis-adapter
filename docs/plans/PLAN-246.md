@@ -1013,3 +1013,38 @@ implementation:
 - **F11**: the GREEN commit notes `computeTypeContaining`'s
   containing-empty branch left as defensive dead code at the
   fieldInjectionPoints site.
+
+### Post-#248 rebase (2026-12-12, origin/main e0f48d51)
+
+PR #248 merged the seed track into main; this branch rebased on top
+(48 commits, five conflict sites, resolutions recorded here):
+- **AutoAddScopeTypesScanning.rb**: adopted the seed's anonymous gate
+  (`promotableDeclaringType` — a positional probe equivalent to my
+  §A owner-mark check for the promotion builders) and its
+  `canonicalMethodAnnotation` wrapper; re-threaded MY §B owner param
+  through the wrapper (now (file, method, declaringType, name,
+  canonical) — the shadow guard's scope anchor) instead of the raw
+  6-arg canonicalAnnotationOccurrences calls.
+- **FrameworkEntrypointScanning.rb**: adopted the seed's K144
+  positional anonymous gate at the entrypoint loop (equivalent to my
+  §A isAnonymousOwner skip; the marker makes every name-keyed
+  membership test fail anyway, the gate is the loop-level explicit
+  decline).
+- **Layer00.rb (generated)**: adopted the seed's #238-item-4 comment
+  framing for the same FV11-style gate both sides landed.
+- **TextLayer07/TextLayer12.rb (\u00a7F duplicates)**: #248 independently
+  landed the SAME root mask chain as "S0/S6" — kept the seed's prose
+  (identical bodies; my K-cell receipts point at either numbering).
+- **InheritedObserverScanning.rb**: adopted the seed's witness-side
+  mask chain (C6BFi S2 discipline) INSIDE my owner-threaded call —
+  the parameters block keeps the full external chain AND the \u00a7B
+  owner; body scope (headerScoped=false) for method-parameter
+  occurrences.
+Semantic-merge rule applied throughout: where both tracks landed the
+same guard, the SEED's naming stays (main is the trunk); my commits
+re-apply only the deltas main lacks (the marker, the owner/hdrtScoped
+threading, the Q1-Q6 refinements). All post-rebase content claims
+re-verified: the marker, the javaIdentifierPart lookarounds, the
+6-arg canonicalAnnotationOccurrences, the seed's promotableDeclaringTy
+pe, S0 chain, and the declinedDeclarations channel all present on the
+rebased tree.
