@@ -1,0 +1,462 @@
+# PLAN-250 — Annotation-value blindness and simple-name rigor: four probed scanner seams
+
+Issue #250, carved from #246 at the owner's suggestion. Feature base: the
+PR #248 branch tip `4315b6c6` (branch `issue-238-seed-dispositions`, NOT
+merged) — the tree PLAN-248-review §1's HEAD probes describe. Branch:
+`issue-250-seam-blindness`. Baseline comparison rule: `origin/main`
+explicitly, never the local stale `main` pointer.
+
+CONFIDENCE: 0.91 (preflight verified every site in code; probes receipted
+in PLAN-248-review §1 lift directly; residual risk = interaction of the
+shared-helper masking with javac-parity lanes the RED/GREEN receipts will
+surface, and the E-add-3 deferral call for the owner to confirm).
+
+## 0. Preflight facts (each verified in the tree, 2026-12-12)
+
+- `hasInjectionAnnotation` (SourceMetadataScannerTextLayer13.java:153-157)
+  delegates to `hasAnnotation` → `annotationOccurrences`
+  (TextLayer09:21-46), which strips comments and masks STRING literals but
+  NEVER masks ANNOTATION ARGUMENT interiors — `@Carrier(@Inject)` in an
+  argument VALUE matches the `@Inject\b` name regex. Call sites: FIS:53
+  (constructor explicit flag), FIS:56 (constructor per-site annotated),
+  FIS:258 (field), FIS:293 (method). All four share the same blindness
+  class; the issue names field/method, the constructor arms are the same
+  weakness class (AGENTS fix-the-class mandate).
+- The blocks passed to those checks flow RAW to value consumers:
+  field group(1) → `JavacFrameworkQualifierFamilies.injectionQualifiers`
+  (FIS:264-269), method annotationBlock → injectionQualifiers (FIS:309-316)
+  + `injectionParameters` (FIS:302), constructor annotations → qualifiers
+  (FIS:81-90). Any masking must be introduced ONLY inside the marker
+  check, never on the blocks those consumers receive (issue constraint).
+- The FACT path (BoundedFrameworkModel.injectionFacts, :103-157) mints
+  directly from `scanner.injectionPoints` filtered by
+  `memberGatewayAllows` (the BEAN gate). There is NO separate fact-side
+  injection-annotation re-scan (verified by grep: the four FIS call sites
+  are the only `hasInjectionAnnotation` consumers in main). The single
+  marker check is therefore load-bearing for BOTH paths; the RED cells
+  assert end-to-end FACT absence (the `Outer3$Nested#bogus` shape), not
+  just observation absence.
+- `cdiBean` (TextLayer13:146-150) is raw `hasAnnotation` over
+  CDI_SCOPES/Stereotype/Named. Its ONLY callers are
+  `cdiBeanDeclared`'s two arms (FES:592 file-level block, FES:596 nested
+  block); `cdiBeanDeclared` in turn is called only by
+  `isQuarkusBeanCandidateDeclared` (FES:577) and
+  `InheritedObserverScanning:167`, with the #172 base arm deliberately
+  shape/veto-blind (FES javadoc 557-570). A mask applied INSIDE `cdiBean`
+  is one shared policy every call site inherits uniformly — no semantic
+  forking between call sites (issue constraint), and shape/veto-blindness
+  is untouched (masking is orthogonal to shape/veto policy).
+- `maskAnnotationArguments` (TextLayer07:129-160) is 1:1
+  length-preserving, blanks only paren interiors (annotation NAMES
+  survive), and carries the internal stripComments + maskStringLiterals
+  chain — safe to apply inside the two boolean helpers. KNOWN LEAK
+  (pre-existing, false-positive i.e. decline-safe direction, pinned as
+  a boundary in §2/§4 cells): the masker SKIPS malformed annotations
+  (`closing < 0 → continue`, TextLayer07:147-149), so an unclosed
+  `@Carrier(@Inject` stays unmasked and still matches the marker check.
+- NO existing test fixture spells `(@Inject)` or `(@ApplicationScoped)`
+  as an annotation VALUE (grep over src/test: zero hits) — no green cell
+  pins the value-blind behavior; GREEN cannot break existing assertions.
+- `anonymousConstructorOpening` (TextLayer13:125-143):
+  `qualifiedIdentifierEnd` (TextLayer08:20-46) returns AT the `<` after
+  `Outer` in `new Outer<String>.Inner<Integer>(){...}` (its dot-loop only
+  continues on `.`), `skipConstructorTypeArguments` (TextLayer07:170-176)
+  consumes `<String>`, and the final `(`-check fails at the `.` → -1, so
+  extractAnonymousTypes (TextLayer15:139-163) records NO range.
+  Probed controls (PLAN-248-review §1 T6): `Outer()`, `Outer<String>()`,
+  `Outer.Inner()` all record 1 range today and must keep doing so.
+  Consumers of the range list: `anonymousTypeContaining` (unknown-owner
+  attribution), `isLocalType` (TextLayer13:114), the #159 enum-constant
+  bodies, and memberGatewayAllows' anonymousPosition decline (FIS:201).
+
+## 1. Scope decision — E-add-3 DEFERRED behind #246-B (owner-blessed)
+
+E-add-3 (canonical `jakarta.ws.rs.Path`-only resolution for the nested
+@Path arm FIS:237-248 and the file-level @Path disjunct FIS:141-146)
+builds directly on `canonicalAnnotationOccurrences`
+(TextLayer12:49-60) — the exact seam PR #247 item B (still OPEN, merged
+into neither main nor #248) reworks: restoring the 5-arg
+owner/member-shadow guard (`memberTypeShadowsImportFor`, JLS 6.4.1,
+the K133 single-type-import false-DEFINITE window). Evidence for the
+deferral call:
+
+- The canonical-Path policy's hard case is PRECISELY the namesake
+  shadow a user member `@interface Path` casts over the simple-name
+  sites — the K133/K142 family #246-B's guard resolves. Landing E-add-3
+  on the un-guarded 4-arg helper would mint two new consumers whose
+  namesake-shadow semantics #246-B immediately redefines, forcing the
+  twins' rigor to be re-derived under the new guard after the fact
+  (rebase churn + policy divergence risk — the partial-fix class
+  E-add-1/2 already record).
+- The owner pre-blessed the sequencing: "E-add-3 should land after
+  #246-B, not beside it" (session context; #246's scope-split comment
+  issuecomment-7652867061 records the carve-out).
+- PR #247 is open and item B is in flight; #250 landing beside it would
+  put two PRs in review claiming the same seam's semantics.
+
+ACTION: implement items 1, 2, 4 only. Reply on #250's task list item 3
+with the deferral note + #246-B link; the twins' K127h/K121/K81
+Interim rigor-parity cells stay green UNCHANGED (their fixtures do not
+spell the user-@Path namesake — verified class below in §4 controls).
+NOT a silent skip: PLAN-250 §1 (this section) IS the documentation, and
+the PR description carries it.
+
+## 2. Item 1 (E-add-1) — injection-marker value blindness, ONE policy
+
+GREEN change: inside `hasInjectionAnnotation(String block)`
+(TextLayer13:153-157), run the check over
+`maskAnnotationArguments(block)`:
+
+```java
+static boolean hasInjectionAnnotation(String block) {
+  String direct = maskAnnotationArguments(block);
+  return hasAnnotation(direct, "Inject")
+      || hasAnnotation(direct, "Autowired")
+      || hasAnnotation(direct, "Resource");
+}
+```
+
+- ONE shared policy inside the boolean helper — the four FIS call sites
+  (field, method, constructor-explicit, constructor-annotated) inherit
+  identically; no per-arm forking, no call-site duplication.
+- The RAW blocks keep flowing to injectionQualifiers and
+  injectionParameters (no call-site changes there) — the issue's
+  ORIGINAL-block-preservation constraint holds by construction.
+- Fact path inherits (no separate re-scan exists; §0).
+
+RED cells (new, GREEN-ready shape lifted from PLAN-248-review §1 T3 +
+relaxation-window generalization — both populations covered: one cell in
+a plain gate-passing bean (merge-base population), one in the
+#248-relaxed nested-owner window):
+
+- R1a field: `@interface Carrier { Inject value(); }` +
+  `@ApplicationScoped class Bean { @Carrier(@Inject) String bogus; }` →
+  NO quarkus injection fact for `Bean#bogus` (RED: mints today).
+- R1b method: same carrier value on a setter-shaped method → NO fact
+  (RED: mints today).
+- R1c constructor (weakness-class sibling, audited per AGENTS):
+  constructors mint ONLY when `!parameters.isEmpty()` (FIS:76) and are
+  EXEMPT from the member gateway (BoundedFrameworkModel:137) — so every
+  R1c fixture's constructor takes ≥1 PARAMETER, or the cell is
+  green-on-arrival (round-2 finding 1). Quarkus: the sole constructor
+  (with a parameter) carries `@Carrier(@Inject)` → NO fact (RED:
+  selected today). Spring — CORRECTED BY THE RED-PROBE RUN (the original
+  single-constructor decline-then-ADMIT narrative here was WRONG: the
+  carrier-annotated constructor adMITS via the `annotated` disjunct
+  BOTH pre- and post-GREEN, so nothing observable flips): the
+  discriminating shape is a component with TWO constructors (both with
+  parameters), ONE carrying only `@Carrier(@Autowired)` — today
+  `annotated=true` selects it and the fact mints (RED); post-GREEN
+  annotated=false AND explicit=false, the implicit arm needs size==1,
+  so NEITHER selects and the fabricated fact disappears.
+- R1d relaxation-window: the PLAN-248 `Outer3$Nested#bogus` shape
+  (candidate nested in abstract outer) → NO fact (RED: mints on this
+  tree, did not at merge-base).
+- Controls (GREEN from the start, pin no-regression): direct `@Inject`
+  field/method still fires; direct `@Inject` WITH arguments still fires
+  (name token survives the mask — the inverse boundary); `@Named("x")
+  @Inject` field still yields INDIRECT qualifier value "x" from the RAW
+  block (pins the original-preservation constraint end-to-end).
+
+## 3. Item 2 (E-add-2) — cdiBean value blindness, ONE policy
+
+GREEN change: inside `cdiBean(String block)` (TextLayer13:146-150), same
+shape as item 1:
+
+```java
+static boolean cdiBean(String block) {
+  String direct = maskAnnotationArguments(block);
+  return CDI_SCOPES.stream().anyMatch(name -> hasAnnotation(direct, name))
+      || hasAnnotation(direct, "Stereotype")
+      || hasAnnotation(direct, "Named");
+}
+```
+
+- Both `cdiBeanDeclared` arms (FES:592/:596) and both ITS callers
+  (`isQuarkusBeanCandidateDeclared`, `InheritedObserverScanning`) share
+  the identical policy — no call-site forking (issue constraint).
+- Shape/veto-blindness of the #172 base arm is untouched: the mask only
+  distinguishes annotation-VALUE occurrences from DIRECT ones; the
+  local-class filter (FES:595) and Arc shape policy are not on this
+  path.
+
+RED cells (lifted from PLAN-248-review §1 T4 + merge-base population):
+
+- R2a: `@interface Carrier { ApplicationScoped value(); }` +
+  `@Carrier(@ApplicationScoped) class Bean` top-level → NOT a candidate:
+  an `@Inject` member of it declines at the file gate AND the member
+  gateway (RED: admits today; merge-base population).
+- R2b nested (round-3 NIT: re-use the EXACT T4 probe fixture — the
+  nested type's ONLY bean-defining evidence is
+  `@Carrier(@ApplicationScoped)`; an extra DIRECT scope on the nested
+  would keep the fact minting after GREEN and pin nothing): the
+  `Outer4$Nested#real` relaxation-window shape → the resolved-callee
+  injection fact NO LONGER mints (RED: mints on this tree; traced
+  round-3: FIS:223 → FES:572-578 → cdiBeanDeclared:594-597 → cdiBean,
+  after GREEN falls through to the @Path arm FIS:237-248 → false →
+  BFM:137-138 drops the fact).
+- R2c inherited-observer arm (InheritedObserverScanning:167 consumer —
+  inside `isAbstractObservesBeanBase`, IOS:154-168): the fixture's base
+  must satisfy EVERY conjunct the gate requires before consulting
+  `cdiBeanDeclared`, or the cell pins nothing: kind `class` (IOS:159),
+  NOT vetoed (IOS:162-163 returns true for a vetoed base BEFORE the
+  `cdiBeanDeclared` call), `abstract` (IOS:165 `hasModifier(block,
+  "abstract")`), an `@Observes` method on the base, and the base's ONLY
+  bean-defining evidence being `@Carrier(@ApplicationScoped)` → no
+  observer fact (RED: fires today).
+- Controls: direct `@ApplicationScoped`, direct `@Named("custom")`
+  (name survives mask), direct `@Stereotype` all still admit; an
+  `@ApplicationScoped` spelled inside a STRING literal keeps declining
+  (maskStringLiterals already in the internal chain — boundary pin);
+  an UNCLOSED `@Carrier(@ApplicationScoped` argument still admits
+  (the masker skips malformed annotations, TextLayer07:147-149 —
+  §0's recorded leak, deliberately pinned so the fix's fail direction
+  stays visible).
+
+## 4. Item 4 (A-add) — qualified anonymous allocations
+
+GREEN change: rewrite the tail of `anonymousConstructorOpening`
+(TextLayer13:125-143) to iterate segments:
+
+```java
+static int anonymousConstructorOpening(String source, int start) {
+  int position = skipExplicitTypeArguments(source, skipWhitespace(source, start));
+  if (position < 0) return -1;
+  position = skipTypeUseAnnotations(source, position);
+  if (position < 0) return -1;
+  position = qualifiedIdentifierEnd(source, position);
+  while (position >= 0) {
+    // Round-1 review finding 1: the OLD code skipped whitespace here
+    // (TextLayer13:138) — `new Outer ()` is legal and must keep
+    // working. skipWhitespace at the TOP of every iteration covers
+    // whitespace before '(', '<', and '.' alike.
+    position = skipWhitespace(source, position);
+    if (position >= source.length()) return -1;
+    char c = source.charAt(position);
+    if (c == '<') {
+      position = skipConstructorTypeArguments(source, position);
+      if (position < 0 || position >= source.length()) return -1;
+      c = source.charAt(position);
+    }
+    if (c == '(') return position;
+    if (c != '.') return -1;
+    position = segmentAfterDot(source, position + 1);
+    if (position < 0) return -1;
+    while (position < source.length()
+        && Character.isJavaIdentifierPart(source.charAt(position))) {
+      position++;
+    }
+  }
+  return -1;
+}
+```
+
+(skipConstructorTypeArguments internally skips whitespace after `>`;
+  `qualifiedIdentifierEnd`/`segmentAfterDot` handle whitespace around
+  dots; whitespace before '('/'<'/'.' is now handled at the loop head.)
+
+- Controls that already work and MUST keep working (probed receipt):
+  `Outer()`, `Outer<String>()`, `Outer.Inner()` — 1 range each.
+- Newly working: `Outer<String>.Inner<Integer>(){}`, `Outer<String>.Inner()`,
+  `Outer.Inner<Integer>(){}` (the last already worked via the
+  qualifiedIdentifierEnd dot-loop — pin it so the rewrite cannot lose
+  it), `new java.lang.@Mark Outer()` K129 pin (segmentAfterDot handles
+  type-use annotations after dots).
+- Boundary discipline (AGENTS): scratch-probe BEFORE GREEN — empty
+  trailing segment (`Outer<String>.` at EOF), single-char segments,
+  `<`-overlapping eof, unclosed generic (fail-safe -1, no range),
+  `new Outer<>(` (diamond: `<>` consumed as constructor type args —
+  javac-legal for anonymous classes since 9), whitespace between
+  segments AND whitespace BEFORE `(`/`<` (`new Outer () {...}`,
+  `new Outer <String>(){...}`, `new Outer<String>.Inner (){...}` —
+  round-1 finding 1's regression shapes; the first is legal Java and
+  works today via the old TextLayer13:138 skipWhitespace, so it is a
+  CONTROL), and the exact-boundary tail lengths. Fail direction:
+  undetected range preserves today's emission (decline-safe).
+- Cells assert the world AS IT IS (the #246-A note): the new range
+  feeds the anonymousPosition decline and unknown-owner attribution —
+  RED asserts the range list gains the qualified shape (0 → 1 via the
+  extract), GREEN keeps the controls; a fact-level cell asserts the
+  qualified anonymous allocation's BODY positions take anonymous
+  treatment (decline), matching how plain anonymous bodies behave
+  today. #246's own rebase owns the arm-guard deletions.
+
+## 5. TDD / commits / gates
+
+- RED_250_02 (items 1+2 RED cells; GREEN_250_02 = the two helper
+  maskings, one mutation class, one receipt) and RED_250_04 /
+  GREEN_250_04 for item 4 SEPARATELY (round-2 finding 5: item 4 is an
+  unrelated seam — parsing, not annotation masking; the live convention
+  is per-item RED/GREEN, cf. RED_246_A/B/C/F) → probe receipts in
+  commit messages; REFACTOR_250 only if a Green diff wants
+  restructuring (behavior identical). EVIDENCE_250: adapter-test (all
+  three executions, zero failures), java-lint (pinned Temurin 17),
+  adapter-coverage (85% floor, mixed-JVM union); mutation receipts
+  red/green by run, disclosed per the mv10 corrected-run precedent.
+- Both populations re-verified: merge-base population cells (R1a/R1c/
+  R2a) and relaxation-window cells (R1d/R2b) in the same suite.
+- Heavy-slot protocol for every lane run (OpenChamber helper wait →
+  claim ticket, foreground for the whole run).
+- Zero edits to existing tests. PLAN-250/RESOLUTION-250 under docs/;
+  PLAN-238-seed/RESOLUTION-238-seed untouched.
+
+## 6. Review protocol
+
+Adversarial CodeRabbit-style plan-review subagent (Engram-grounded,
+fact-checking every §0-§5 claim against the tree) → fold → loop fresh
+reviewers until no addressable finding and confidence >90% or escalate
+to owner. After implementation: same-style full-tree DIFF review (the
+fixed bug's CLASS re-hunted across every sibling site, every prose
+claim checked against code, fixtures probed for pins-nothing defects),
+looped the same way. Then: PR base `issue-238-seed-dispositions` (our
+feature base; retarget main after #248 merges — stated in the PR
+description), push, `@coderabbitai full review`, disposition with the
+boundary sentence + issue link for pre-existing seams BEYOND the four
+items. NOT merging without the owner's word. Round-1 review NIT 5: the
+PR description carries the E-add-3 sequencing evidence verbatim
+(#246's scope-split comment issuecomment-7652867061 + PR #247 item B's
+open state) so the deferral claim is auditable outside this tree.
+Round-2 finding 6, stacked-base guards: open the PR as a DRAFT
+while #248 is unmerged (a main-based PR is worse: it would show #248's
+stacked commits plus non-compiling intermediate states); when #248
+merges with branch deletion GitHub auto-retargets to main and the diff
+would then contain ALL of #248's foreign commits — so before invoking
+CodeRabbit: rebase onto main, retarget, and push, and only then post
+`@coderabbitai full review`.
+
+## 7. Residual ledger — the raw-marker-predicate class (round-1 review
+finding 3; AGENTS weak-code audit of EVERY manifestation)
+
+The fixed weakness class is "boolean marker predicates over RAW
+`hasAnnotation`/`annotationOccurrences` that match annotation-VALUE
+occurrences." Every sibling site in main /src, enumerated:
+
+| Site | Status |
+|---|---|
+| `hasInjectionAnnotation` (TextLayer13:153) | FIXED here (item 1) |
+| `cdiBean` (TextLayer13:146) | FIXED here (item 2) |
+| FIS @Path arms (FIS:141-146, 237-248) | value-masked already (K127h/K127); the canonical-rigor half is E-add-3 (§1 deferral) |
+| `FrameworkRouteScanning:75,344` (`Path`) | residual — receipted, boundary sentence + issue link, NOT fixed in-PR |
+| `FrameworkBeanScanning:91,186,302-303,409-410` (`Alternative`/`Primary`) | residual — same |
+| `SourceMetadataScannerFrameworkLayer00:195` (raw CDI scope scan) | residual — same |
+| `cdiProducerAnnotation` (TextLayer12:77-83, raw `Produces` marker half) | residual marker half — same; the occurrence SPELLING-reading half (qualified name + import guard — not annotation arguments; round-5 informational note folded) is load-bearing (exempt) |
+| `TextLayer17:27` | residual — same |
+| `JavacFrameworkQualifierFamilies:122-123,131-132` (raw `Named`/`Resource` ENRICHMENT GATES) | residual — raw marker predicates of the same class (round-2 finding 3); manifestation audited: a false-positive gate only re-enriches a bare `Named:`/adds `ResourceDefault:` for entries the already-exempt annotationQualifiers VALUE path produced — a residual, not a new fabrication channel |
+| `TextLayer16:110` `routeAnnotations` Quarkus arms | residual (round-3 finding 1) — a `@Carrier(@GET)` VALUE fabricates ROUTE evidence — **false-DEFINITE direction** (verified round-4: consumed FRS:180, verb defaults at FRS:255-256, class @Path gate masked-input) |
+| `JavacFrameworkConditionValues.conditionName` :94 (raw `Conditional/ConditionalOn*`, via FBS:154-156) | residual (round-3 finding 1, precision round-4) — **false-DEFINITE direction**, but the fabrication route is the DECLINE→textual reguess (JFCV:119-120 declines a VALUE-only spelling that no mirror matches, then FBS:161→FBS:178 `conditionAnnotations(block)` fabricates the evidence string) — a future fix must target BOTH sites (:94 present-check AND the FBS:178 raw collector); masking :94 alone closes nothing |
+
+Outside the "boolean marker predicate" class by definition (stated so
+the enumeration claim's boundary is explicit, round-3/4): the raw
+occurrence-EVIDENCE collectors (`addSymbols` TextLayer11:102-108,
+`conditionAnnotations` TextLayer11:121-131 / TextLayer16 — the FBS:178
+condition reguess named in the conditionName row, `annotationSources`
+TextLayer12:35-43 → TL17 `sourceAnnotations` candidate/proxy
+registration evidence — a `@Carrier(@ApplicationScoped)` VALUE renders
+as `@ApplicationScoped` registration evidence, same blindness,
+collector manifestation), the raw-argument VALUE consumers
+(`annotationArguments` TextLayer12:94-96, `values` TextLayer17:88-96,
+`profileValues` TextLayer18:122-124, `hasTextualArguments`
+JFQF:159-164), the CANONICAL resolver family (TextLayer12:49-60 +
+`canonicalSpringAnnotation` arms — #246-B territory per the scope
+sentence), the MASKED-INPUT callers (FIS:141-146, FIS:237-248 — the
+full stripComments→maskStringLiterals→maskAnnotationArguments chain
+verified in-code, round-4), and the DEAD code: `MethodInfo.hasAnnotation`
+(SourceMetadataScannerState:517-518) and
+`TextLayer19.injectionQualifiers` (:143, whose :149/:156 gates round-4
+finding 1 proved DEAD — zero callers in src/main; FIS's
+injectionQualifiers calls go to JavacFrameworkQualifierFamilies. The
+round-1/2 table rows calling these "EXEMPT deliberate VALUE consumers"
+were a MISCLASSIFICATION — they are dead raw marker gates; if ever
+revived they are residuals, not exemptions. Never deleted in-PR; the
+§6 diff review confirms still-dead.)
+
+SCOPE sentence (round-2 finding 4): this ledger enumerates the RAW
+simple-name marker class only. The SAME value-blindness manifestation
+exists behind the CANONICAL resolver — `canonicalAnnotationOccurrences`
+(TextLayer12:49-60) is built on unmasked `annotationOccurrences` +
+import filtering, so `@Wrap(@Component)` class VALUEs "resolve
+canonically" too (`springComponentAnnotations` TextLayer15:277-287,
+`springController` FrameworkRouteScanning:76-77, the Spring `Primary`
+arms FrameworkBeanScanning:187/412-413, `ArcVetoScanning:71` — whose
+false-VETO direction is fact-LOSING, not decline-safe). The canonical
+seam's resolution policy is exactly #246-B's rework territory (E-add-3
+deferral, §1) — recorded here so the class claim's boundary is
+explicit, NOT fixed or audited cell-by-cell in this PR.
+
+Receipt vehicle: RESOLUTION-250's residual section + the PR
+description's boundary sentences, linking #246's E-family "audit
+rather than sweep" note as the adoption path.
+
+## 8. Disposition log (filled per round)
+
+- **Round 1** (fresh subagent, full-tree fact-check of §0-§5): NEEDS-WORK
+  at 0.78 — 5 findings, all folded: (1) MAJOR the §4 sketch's dropped
+  skipWhitespace regressed `new Outer ()`-class shapes and its note
+  falsely claimed parity — loop-head skipWhitespace added, regression
+  shapes listed as controls; (2) R2c conjuncts spelled out (class kind,
+  non-vetoed, abstract) so the cell cannot be pins-nothing; (3) §7
+  residual ledger added (every raw-marker sibling enumerated); (4) §0
+  unclosed-paren mask-leak recorded + §3 boundary pin; (5) §6
+  auditability rider (PR description carries the E-add-3 sequencing
+  evidence). Confidence after fold: 0.93 — the reviewer verified the
+  core design (mask inside the two boolean helpers; one shared policy;
+  original-block preservation; deferral rebase-churn argument) clean
+  against code, and every defect was plan-local.
+- **RED-probe fold (implementation round, disclosed per the mv10
+  corrected-run precedent and recorded in the RED_250_02 commit)**:
+  three cell defects caught by the RED runs themselves, all corrected:
+  (a) K250d's single-constructor Spring form was GREEN-ON-ARRIVAL (the
+  carrier-annotated constructor admits via the `annotated` disjunct
+  BOTH pre- and post-GREEN) — reshaped to the TWO-constructor
+  discriminating shape (+§2 R1c narrative corrected in place above);
+  (b) K250i's carrier first sat on the METHOD, but cdiBeanDeclared
+  reads the CLASS-level annotation block (FES:592) — moved to the
+  class; now RED; (c) K250f asserted evidence `symbols` for the
+  qualifier; the VALUE renders in the attributes (§2's
+  qualifiers=Named:custom observable), assertion corrected. Also
+  implementation-time (AGENTS PMD rule): the java-lint cognitive-
+  complexity threshold rejected the rewritten anonymousConstructorOpening
+  — the segment walk extracted to a private helper, behavior
+  identical, placement documented in the GREEN_250_04 message.
+- **Round 2** (fresh subagent, full re-trace of the revised §4 sketch +
+  RED-grounding + §7 table): NEEDS-WORK, narrowly — 7 findings, all
+  plan-local, all folded: (1) MAJOR R1c constructors take ≥1 parameter
+  (FIS:76 mint guard + BoundedFrameworkModel:137 gateway exemption;
+  a parameterless fixture would be green-on-arrival — the K127b/K123
+  pins-nothing class); (2) the R1c Spring half's post-GREEN
+  decline→ADMIT flip (explicit=false → the `!explicit && size==1` arm
+  admits) is now a named GREEN expectation, not an unpinned mint;
+  (3) §7 gains the JavacFrameworkQualifierFamilies:122-123/131-132 raw
+  enrichment-gate rows (manifestation audited: residual, not a new
+  fabrication channel); (4) §7 gains the canonical-resolver scope
+  sentence (#246-B territory, incl. ArcVetoScanning's fact-losing
+  false-veto direction); (5) §5 splits RED_250_04/GREEN_250_04 from
+  the items-1+2 pair (per-item convention); (6) §6 gains the
+  stacked-base guards (draft until #248 merges; rebase + retarget +
+  push before CodeRabbit so it never re-reviews foreign commits);
+  (7) IOS:156 → IOS:159 citation fix. Confidence after fold: 0.94.
+- **Round 3** (fresh subagent, closure check — verified all 12 prior
+  folds landed, re-traced K119 (direct @Inject, no values — safe),
+  swept the e2e fixture trees for value-spellings of the masked names
+  (zero hits), traced R2b end-to-end (fact genuinely disappears)):
+  NEEDS-WORK, one addressable MINOR + one informational NIT, both
+  folded: §7 gained the `routeAnnotations` TextLayer16:110 and
+  `conditionName` JavacFrameworkConditionValues:94 residual rows (both
+  FALSE-DEFINITE direction, disclosed) and the out-of-class boundary
+  sentence (evidence collectors; dead MethodInfo.hasAnnotation); R2b
+  now mandates the exact T4 probe fixture. Reviewer confidence 0.92.
+  Confidence after fold: 0.94.
+- **Round 4** (fresh subagent, exhaustive §7 enumeration mandate — all
+  43 grep hits classified (a)-(f)): class-(a) enumeration COMPLETE
+  (no missing live boolean raw-marker site; no undisclosed
+  false-DEFINITE channel) — 3 MINOR row-precision findings, all
+  folded: (1) TextLayer19:149/:156 reclassified from "EXEMPT value
+  consumer" to DEAD raw marker gates (zero callers — FIS's calls go
+  to JavacFrameworkQualifierFamilies; row moved to the dead carve-out);
+  (2) carve-out list completed (annotationSources collector; the raw
+  argument value consumers annotationArguments/values/profileValues);
+  (3) the conditionName row now names the BOTH-sites fabrication route
+  (:94 AND the FBS:178 decline→textual reguess). Reviewer confidence
+  0.86. Confidence after fold: 0.94 — the ledger is complete per the
+  exhaustive classification; reviewer rounds 1-4 converge with no
+  defect in the code-change design.

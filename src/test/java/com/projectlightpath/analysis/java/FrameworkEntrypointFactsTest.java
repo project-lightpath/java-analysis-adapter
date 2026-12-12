@@ -12842,4 +12842,567 @@ final class FrameworkEntrypointFactsTest {
         "the real declared promotion keeps backing its observer "
             + "(control); facts: " + facts.frameworkFacts());
   }
+
+  // ------------------------------------------------------------------
+  // K250 family (issue #250): the annotation-VALUE blindness of the
+  // raw injection-marker and cdiBean predicates — PLAN-250 §2/§3.
+  // ------------------------------------------------------------------
+
+  /**
+   * K250a (E-add-1, field half, RED): a nested annotation VALUE —
+   * `@Carrier250(@Inject)` — is not a direct injection marker. Today
+   * the raw `hasInjectionAnnotation` (TextLayer13:153-157) matches the
+   * `@Inject` token inside the carrier's arguments (annotation-
+   * OCCURRENCE scan strips comments and masks string literals but
+   * never masks annotation-argument interiors), so the field observation
+   * fires and the fact mints for a plain gate-passing bean (the
+   * merge-base population). Post-GREEN: the marker check runs over the
+   * argument-masked block; a DIRECT `@Inject` name token survives the
+   * mask (the control K250e), an argument-interior one does not.
+   */
+  @Test
+  void k250aCarrierInjectValueOnFieldDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k250a/src/main/java");
+    write(root, "demo/Carrier250a.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        public @interface Carrier250a {
+          Inject value();
+        }
+        """);
+    write(root, "demo/Bean250a.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class Bean250a {
+          @Carrier250a(@Inject) String bogus;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Bean250a#bogus")).count(),
+        "the @Carrier250a(@Inject) annotation VALUE is not a direct "
+            + "injection marker — no field injection fact; facts: "
+            + injections);
+  }
+
+  /**
+   * K250b (E-add-1, method half, RED): the setter-shaped twin of
+   * K250a. The method's annotation block carries only the carrier
+   * VALUE; today the raw marker check fires, post-GREEN it declines.
+   */
+  @Test
+  void k250bCarrierInjectValueOnMethodDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k250b/src/main/java");
+    write(root, "demo/Carrier250b.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        public @interface Carrier250b {
+          Inject value();
+        }
+        """);
+    write(root, "demo/Bean250b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class Bean250b {
+          @Carrier250b(@Inject)
+          void setBogus(String value) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Bean250b#setBogus")).count(),
+        "the @Carrier250b(@Inject) annotation VALUE is not a direct "
+            + "injection marker — no method injection fact; facts: "
+            + injections);
+  }
+
+  /**
+   * K250c (E-add-1, constructor half, RED): the constructor arm of the
+   * same weakness class (FIS:53/:56 — plan §2's audited sibling).
+   * Quarkus selects an ANNOTATED constructor; today `@Carrier250c
+   * (@Inject)` counts as annotated and the sole constructor (which
+   * takes a parameter — FIS mints only when parameters are non-empty)
+   * fabricates a constructor-injection fact. Post-GREEN the carrier
+   * VALUE no longer annotates and nothing is selected.
+   */
+  @Test
+  void k250cCarrierInjectValueOnQuarkusConstructorDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k250c/src/main/java");
+    write(root, "demo/Carrier250c.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        public @interface Carrier250c {
+          Inject value();
+        }
+        """);
+    write(root, "demo/Bean250c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class Bean250c {
+          @Carrier250c(@Inject)
+          Bean250c(String bogus) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Bean250c#")).count(),
+        "the Quarkus constructor arm does not select on a carrier "
+            + "VALUE — no constructor injection fact; facts: "
+            + injections);
+  }
+
+  /**
+   * K250d (E-add-1, Spring constructor twin, RED — the CORRECTED
+   * discriminating shape; the plan's original sole-constructor form
+   * was green-on-arrival: the carrier-annotated constructor is
+   * admitted via the `annotated` disjunct BOTH before and after
+   * GREEN, so no observable flips — folded from the RED-probe run):
+   * a Spring component with TWO constructors (both with parameters),
+   * ONE carrying only `@Carrier250d(@Autowired)`. Today the raw
+   * marker fires: the carrier-annotated constructor is `annotated`
+   * and its injection fact mints. Post-GREEN `annotated=false` and
+   * `explicit=false` — the implicit arm needs size==1, so NEITHER
+   * constructor selects and the fabricated fact disappears.
+   */
+  @Test
+  void k250dSpringCarrierValueConstructorDeclines() throws IOException {
+    Path root = springRoot("spring-k250d/src/main/java");
+    write(root, "demo/Carrier250d.java", """
+        package demo;
+        import org.springframework.beans.factory.annotation.Autowired;
+        public @interface Carrier250d {
+          Autowired value();
+        }
+        """);
+    write(root, "demo/Bean250d.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.beans.factory.annotation.Autowired;
+        @Component
+        public class Bean250d {
+          @Carrier250d(@Autowired)
+          Bean250d(String bogus) { }
+          Bean250d(Integer other) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root,
+        SPRING_LISTENER);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Bean250d#")).count(),
+        "the Spring constructor arm does not select on a carrier "
+            + "VALUE — today the raw marker makes the carrier-annotated "
+            + "constructor 'annotated' and it mints; with the masked "
+            + "check neither it (annotated=false) nor the implicit "
+            + "arm (size==2) selects; facts: " + injections);
+  }
+
+  /**
+   * K250e (E-add-1 relaxation window, the PLAN-248 T3 probe shape
+   * `Outer3$Nested#bogus`, RED): a CANDIDATE nested type inside a
+   * NON-candidate abstract outer, whose field's only injection
+   * evidence is the carrier VALUE. The nested candidacy is REAL
+   * (`@ApplicationScoped` direct), so the #248 member gateway admits
+   * the owner; the fabrication is the raw marker check on the value.
+   * Post-GREEN the observation declines — net-new-on-the-relaxation-
+   * window fact gone.
+   */
+  @Test
+  void k250eRelaxationWindowCarrierValueFieldDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k250e/src/main/java");
+    write(root, "demo/Carrier250e.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        public @interface Carrier250e {
+          Inject value();
+        }
+        """);
+    write(root, "demo/Outer250e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        public abstract class Outer250e {
+          @ApplicationScoped
+          public static class Nested250e {
+            @Carrier250e(@Inject) String bogus;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller()
+                .contains("demo.Outer250e$Nested250e#bogus")).count(),
+        "the nested candidate's carrier-VALUE field is not an "
+            + "injection — the raw marker fabricated it on the #248 "
+            + "relaxation window; facts: " + injections);
+  }
+
+  /**
+   * K250f (E-add-1 no-regression control): the direct `@Inject` keeps
+   * firing after the marker check masks annotation arguments — the
+   * annotation NAME token survives the mask, and the RAW block still
+   * reaches the qualifier consumers (the @Named argument value is
+   * read from the raw annotation block, not the masked marker view —
+   * the issue's original-block-preservation constraint, pinned
+   * end-to-end through the qualifier value).
+   */
+  @Test
+  void k250fDirectInjectWithNamedValueStillEmitsQualifier() throws IOException {
+    Path root = quarkusRoot("quarkus-k250f/src/main/java");
+    write(root, "demo/Bean250f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import jakarta.inject.Named;
+        @ApplicationScoped
+        public class Bean250f {
+          @Inject @Named("custom") String service;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Bean250f#service")).count(),
+        "the DIRECT @Inject still fires under the masked marker check "
+            + "(control); facts: " + injections);
+    assertTrue(injections.stream()
+            .anyMatch(item -> item.caller().contains("demo.Bean250f#service")
+                && item.evidence().stream()
+                    .anyMatch(evidence -> "Named:custom"
+                        .equals(evidence.attributes().get("qualifiers")))),
+        "the @Named(\"custom\") qualifier VALUE is still read from the RAW "
+            + "block (original-block preservation, control); facts: "
+            + injections);
+  }
+
+  /**
+   * K250g (E-add-2, file-level half, RED — the PLAN-248 T4 merge-base
+   * population): a top-level class whose ONLY bean-defining evidence
+   * is the `@Carrier250g(@ApplicationScoped)` VALUE. Today the raw
+   * `cdiBean` (TextLayer13:146-150) counts the value occurrence, the
+   * file gate admits, and the member's REAL `@Inject` fact mints.
+   * Post-GREEN the type is not a bean candidate — both the file gate
+   * and the fact-level member gateway decline, and no injection fact
+   * exists for a non-bean's member.
+   */
+  @Test
+  void k250gCarrierScopeValueTopLevelNotABean() throws IOException {
+    Path root = quarkusRoot("quarkus-k250g/src/main/java");
+    write(root, "demo/Carrier250g.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        public @interface Carrier250g {
+          ApplicationScoped value();
+        }
+        """);
+    write(root, "demo/Bean250g.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @Carrier250g(@ApplicationScoped)
+        public class Bean250g {
+          @Inject String real;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Bean250g#real")).count(),
+        "the @Carrier250g(@ApplicationScoped) VALUE is not bean-defining "
+            + "evidence — no top-level candidate, no member injection "
+            + "fact; facts: " + injections);
+  }
+
+  /**
+   * K250h (E-add-2, relaxation window — the PLAN-248 T4 probe shape
+   * `Outer4$Nested#real`, RED): a NESTED type inside a non-candidate
+   * abstract outer whose ONLY bean-defining evidence is the carrier
+   * VALUE, with a REAL `@Inject` member. Today the nested arm admits
+   * through the raw `cdiBeanDeclared` (FIS:223 → FES:572-578 →
+   * cdiBeanDeclared:594-597) and the resolved-callee injection fact
+   * mints. Post-GREEN the nested type is not a candidate, the
+   * fallback @Path arm declines, and the fact-level filter drops it.
+   */
+  @Test
+  void k250hCarrierScopeValueNestedCandidateDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k250h/src/main/java");
+    write(root, "demo/Carrier250h.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        public @interface Carrier250h {
+          ApplicationScoped value();
+        }
+        """);
+    write(root, "demo/Outer250h.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        public abstract class Outer250h {
+          @Carrier250h(@ApplicationScoped)
+          public static class Nested250h {
+            @Inject String real;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller()
+                .contains("demo.Outer250h$Nested250h#real")).count(),
+        "the nested carrier-VALUE type is not a bean candidate — the "
+            + "member gateway declines (T4's relaxation-window fact "
+            + "gone); facts: " + injections);
+  }
+
+  /**
+   * K250i (E-add-2, inherited-observer arm, RED — every IOS:154-168
+   * conjunct spelled: class kind, NOT vetoed (IOS:162-163 returns
+   * true before cdiBeanDeclared), abstract modifier, a canonical
+   * @Observes method, and the base's ONLY bean-defining evidence =
+   * the carrier VALUE — on the CLASS-level block cdiBeanDeclared reads
+   * (file.classAnnotationBlock, FES:592; the first draft put it on the
+   * method and pinned nothing — folded from the RED-probe run)): today `cdiBeanDeclared` (IOS:167 → FES:592)
+   * counts the VALUE, the base witnesses, and the CONCRETE @ApplicationScoped
+   * subclass gains the inherited-observer entrypoint fact. Post-GREEN
+   * the base is not bean-evidenced and the witness declines. The #172
+   * base arm stays shape/veto-BLIND — one shared policy inside
+   * cdiBean, never forked between call sites (issue constraint).
+   */
+  @Test
+  void k250iCarrierScopeValueBaseWitnessesNothing() throws IOException {
+    Path root = quarkusRoot("quarkus-k250i/src/main/java");
+    write(root, "demo/Carrier250i.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        public @interface Carrier250i {
+          ApplicationScoped value();
+        }
+        """);
+    write(root, "demo/Base250i.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @Carrier250i(@ApplicationScoped)
+        public abstract class Base250i {
+          void onEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/Child250i.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child250i extends Base250i {
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    List<SemanticCallFacts.Fact> inherited = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.callee().contains("onEvent"))
+        .toList();
+    assertEquals(0, inherited.size(),
+        "the carrier-VALUE base is not bean-annotated — the abstract "
+            + "arm's cdiBeanDeclared declines and the concrete "
+            + "subclass inherits no observer entrypoint; facts: "
+            + inherited);
+  }
+
+  /**
+   * K250j (E-add-2 no-regression controls, GREEN expected at RED
+   * time too): DIRECT bean-defining annotations still admit under
+   * the masked cdiBean — the annotation NAME token survives
+   * (`@Named("custom")` keeps the type a bean), and an @ApplicationScoped
+   * spelled inside a STRING literal still declines (maskStringLiterals
+   * is already in the internal chain — the boundary pin). The
+   * UNCLOSED `@Carrier(@ApplicationScoped` leak is documented here but
+   * pinned by AnnotationMarkerPolicyTest's DIRECT cells — an e2e
+   * fixture cannot carry an unclosed paren through javac (impl-review
+   * round 1, finding 1).
+   */
+  @Test
+  void k250jDirectScopeControlsUnderMaskedCdiBean() throws IOException {
+    Path root = quarkusRoot("quarkus-k250j/src/main/java");
+    write(root, "demo/NamedBean250j.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        import jakarta.inject.Named;
+        @Named("custom")
+        public class NamedBean250j {
+          @Inject String service;
+        }
+        """);
+    write(root, "demo/StringScope250j.java", """
+        package demo;
+        public class StringScope250j {
+          String note = "@ApplicationScoped";
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.NamedBean250j#service"))
+            .count(),
+        "@Named(\"custom\") stays bean-defining — the name token survives "
+            + "the argument mask (control); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.StringScope250j#"))
+            .count(),
+        "an @ApplicationScoped inside a STRING literal was never "
+            + "bean evidence and stays declined (boundary control); "
+            + "facts: " + injections);
+  }
+  // ------------------------------------------------------------------
+  // K250k (issue #250 A-add, RED): the qualified anonymous allocation
+  // with type arguments on BOTH segments is K129's shape family —
+  // `new Outer250k<String>.Inner250k<Integer>(){ ... }` is legal Java
+  // (verified by javac probe; the `new Outer<String>().Inner` spelling
+  // is NOT) but anonymousConstructorOpening records no range for it:
+  // qualifiedIdentifierEnd returns AT the `<`, one group is consumed,
+  // and the final `(`-check fails at the `.` (PLAN-248-review section 1
+  // T6). The anonymous body's @Produces member is then attributed to
+  // the TOP-LEVEL owner — the position-blind fabrication K129 closed
+  // for the type-use-annotation shape. Post-GREEN the range records
+  // and the producer abstains like every other anonymous body. The
+  // cells assert the world AS IT IS for the range list this analysis
+  // consumes; sibling #246-A owns its own arm-guard rebase.
+  // ------------------------------------------------------------------
+
+  /**
+   * K250k: the qualified-generics anonymous allocation's producer
+   * ABSTAINS once its anonymous range is recorded.
+   */
+  @Test
+  void k250kQualifiedGenericAnonymousProducerDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k250k/src/main/java");
+    write(root, "demo/Outer250k.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        @ApplicationScoped
+        public class Outer250k<T> {
+          class Inner250k<U> { }
+          Object holder = new Outer250k<String>.Inner250k<Integer>() {
+            @Produces Widget250k produce() { return null; }
+          };
+        }
+        """);
+    write(root, "demo/Widget250k.java", """
+        package demo;
+        public class Widget250k { }
+        """);
+    write(root, "demo/WidgetConsumer250k.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class WidgetConsumer250k {
+          @Inject Widget250k widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.Outer250k#produce"))
+            .count(),
+        "the qualified-generics anonymous allocation's producer ABSTAINS "
+            + "— its anonymous range records (the A-add fix) and the "
+            + "@Produces member is never the top-level owner's; facts: "
+            + injections);
+  }
+  /**
+   * K250l (E-add-1, the Resource disjunct discriminator — impl-review
+   * round 1, finding 2: a regression masking only Inject/Autowired
+   * over the direct block would pass K250a-e and keep the third
+   * marker's VALUE blindness; the carrier's value type is a
+   * USER-DEFINED demo.Resource so the simple name is exactly what the
+   * marker matches and the fixture compiles without jakarta.annotation):
+   * a `@Carrier250l(@Resource)` VALUE is not a direct injection
+   * marker. Green under the shipped one-mask policy (all three
+   * disjuncts share one masked block); RED if only the first two
+   * disjuncts ever get masked.
+   */
+  @Test
+  void k250lCarrierResourceValueOnFieldDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k250l/src/main/java");
+    write(root, "demo/Resource.java", """
+        package demo;
+        public @interface Resource { }
+        """);
+    write(root, "demo/Carrier250l.java", """
+        package demo;
+        public @interface Carrier250l {
+          Resource value();
+        }
+        """);
+    write(root, "demo/Bean250l.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Bean250l {
+          @Carrier250l(@Resource) String bogus;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Bean250l#bogus")).count(),
+        "the @Carrier250l(@Resource) annotation VALUE is not a direct "
+            + "injection marker — the Resource disjunct carries the "
+            + "same masked-marker policy as Inject/Autowired; facts: "
+            + injections);
+  }
 }
