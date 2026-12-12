@@ -189,8 +189,9 @@ class XmlC14nTest {
         () -> XmlC14n.canonicalize("<r")).code());
     assertEquals("invalid_xml", assertThrows(MavenEvidenceFailure.class,
         () -> XmlC14n.canonicalize("<r a=\"1><e/></r>")).code());
-    // '>' inside quotes must NOT end the tag region.
-    assertEquals("<r a=\"1 > 0\">t</r>",
+    // '>' inside quotes must NOT end the tag region (and is escaped in the
+    // canonical form, per c14n11-v1).
+    assertEquals("<r a=\"1 &gt; 0\">t</r>",
         new String(XmlC14n.canonicalize("<r a=\"1 > 0\">t</r>"), StandardCharsets.UTF_8));
     assertEquals("<r a=\"it's\" b=\"say &quot;hi&quot;\">t</r>",
         new String(XmlC14n.canonicalize("<r a=\"it's\" b='say \"hi\"'>t</r>"),

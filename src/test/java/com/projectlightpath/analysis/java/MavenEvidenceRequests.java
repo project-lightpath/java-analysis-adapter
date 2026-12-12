@@ -36,6 +36,11 @@ final class MavenEvidenceRequests {
     return validFor(MavenEvidenceTestEnvironment.instance(), entries);
   }
 
+  /** Placeholders filled over the SHARED environment (non-service classes). */
+  static String withFingerprints(String requestJson) throws IOException {
+    return withFingerprintsFor(requestJson, MavenEvidenceTestEnvironment.instance());
+  }
+
   /**
    * A structurally valid request over the given environment (standard
    * fixture POM): one direct-jar occurrence when {@code entries} is empty.
@@ -102,25 +107,62 @@ final class MavenEvidenceRequests {
 
   /**
    * Fill the placeholder fingerprints with the production computed values
-   * over the SHARED environment (the invocation placeholder never enters
-   * its own preimage by design).
+   * over the given environment. Order matters: the effective-POM placeholder
+   * is replaced FIRST and the request RE-PARSED, so the invocation-fingerprint
+   * preimage is computed over the final field values (the invocation
+   * placeholder never enters its own preimage by design).
    */
-  static String withFingerprints(String requestJson) throws IOException {
-    return withFingerprintsFor(requestJson, MavenEvidenceTestEnvironment.instance());
-  }
-
-  /** Fill the placeholder fingerprints for an isolated environment. */
   static String withFingerprintsFor(String requestJson, MavenEvidenceTestEnvironment env)
       throws IOException {
     String effectiveFp = EffectivePomCanonicalizer.fingerprint(
         env.effectivePom(),
         MavenEvidenceTestEnvironment.canonical(env.projectPom()),
         MavenEvidenceTestEnvironment.canonical(env.seededRepository()));
-    MavenEvidenceRequest parsed = MavenEvidenceRequest.parse(requestJson);
-    String invocationFp = MavenInvocationFingerprint.compute(parsed.original());
-    return requestJson
-        .replace("EFFECTIVE_FP_PLACEHOLDER", effectiveFp)
-        .replace("INVOCATION_FP_PLACEHOLDER", invocationFp);
+    String effectiveFilled = requestJson.replace("EFFECTIVE_FP_PLACEHOLDER", effectiveFp);
+    String invocationFp = MavenInvocationFingerprint.compute(
+        MavenEvidenceRequest.parse(effectiveFilled).original());
+    return effectiveFilled.replace("INVOCATION_FP_PLACEHOLDER", invocationFp);
+  }
+
+  /**
+   * The same logical request as {@link #validFor} with the top-level
+   * members in a DIFFERENT order (X6: decode is order-insensitive; the
+   * fingerprint is computed over the canonical form, which re-sorts).
+   */
+  static String validReorderedFor(MavenEvidenceTestEnvironment env, List<String> entries)
+      throws IOException {
+    String workspace = MavenEvidenceTestEnvironment.canonical(env.workspace());
+    String seeded = MavenEvidenceTestEnvironment.canonical(env.seededRepository());
+    List<String> occurrences = entries.isEmpty()
+        ? List.of(MavenEvidenceTestEnvironment.canonical(env.directJar()))
+        : entries;
+    StringBuilder array = new StringBuilder("[\n");
+    for (int index = 0; index < occurrences.size(); index++) {
+      array.append("    {\"classpathEntry\": \"").append(occurrences.get(index))
+          .append("\", \"occurrenceIndex\": ").append(index).append("}");
+      array.append(index + 1 < occurrences.size() ? ",\n" : "\n  ");
+    }
+    array.append("]");
+    return """
+        {
+          "mavenInvocationFingerprint": "INVOCATION_FP_PLACEHOLDER",
+          "seededRepositoryPath": "%s",
+          "remoteRepositories": [],
+          "orderedClasspathOccurrences": %s,
+          "executionPlan": ["validate"],
+          "generatedSteps": [],
+          "properties": {"profile": "prod"},
+          "activeProfiles": ["prod"],
+          "mountMap": [{"id": "ext-0", "containerPath": "/external/0"}],
+          "settingsPath": "%s/settings.xml",
+          "effectivePomFingerprint": "EFFECTIVE_FP_PLACEHOLDER",
+          "helperVersion": "0.1.0",
+          "mavenGoals": ["dependency:build-classpath"],
+          "schemaVersion": "0.1.0",
+          "effectivePomPath": "%s/effective-pom.xml",
+          "projectPom": "%s/pom.xml"
+        }
+        """.formatted(seeded, array.toString(), workspace, workspace, workspace);
   }
 
   /** Decode helper for tests that operate on parsed maps. */

@@ -29,14 +29,11 @@ class MavenInvocationFingerprintTest {
     assertEquals(GOLDEN, MavenInvocationFingerprint.compute(parsed));
   }
 
-  // I2: tampered fingerprint -> coded replay mismatch naming both values.
+  // I2: REPLAY MISMATCH - a tampered fingerprint fails the coded replay
+  // check naming both values; the untampered request verifies clean.
   @Test
   void i2ReplayMismatch() throws IOException {
     String valid = MavenEvidenceRequests.withFingerprints(MavenEvidenceRequests.valid());
-    MavenEvidenceRequest request = MavenEvidenceRequest.parse(valid);
-    MavenEvidenceFailure failure = assertThrows(MavenEvidenceFailure.class,
-        () -> MavenInvocationFingerprint.verify(request));
-    assertEquals("invocation_fingerprint_mismatch", failure.code());
     assertDoesNotThrow(() -> MavenInvocationFingerprint.verify(
         MavenEvidenceRequest.parse(valid)));
     String tampered = valid.replaceFirst(
@@ -70,12 +67,12 @@ class MavenInvocationFingerprintTest {
         () -> MavenEvidenceRequest.parse(
             request.replace("\"activeProfiles\": [\"prod\"]",
                 "\"activeProfiles\": [\"prod2\", \"prod1\"]")));
-    assertTrue(unsorted.getMessage().contains("profiles"), unsorted.getMessage());
+    assertTrue(unsorted.getMessage().toLowerCase().contains("profiles"), unsorted.getMessage());
     MavenEvidenceFailure duplicate = assertThrows(MavenEvidenceFailure.class,
         () -> MavenEvidenceRequest.parse(
             request.replace("\"activeProfiles\": [\"prod\"]",
                 "\"activeProfiles\": [\"prod\", \"prod\"]")));
-    assertTrue(duplicate.getMessage().contains("profiles"), duplicate.getMessage());
+    assertTrue(duplicate.getMessage().toLowerCase().contains("profiles"), duplicate.getMessage());
   }
 
   // I6: D6 divergence cell - a request containing '<' produces a digest

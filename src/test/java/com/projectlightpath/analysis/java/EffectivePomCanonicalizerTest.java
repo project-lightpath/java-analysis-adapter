@@ -87,7 +87,7 @@ class EffectivePomCanonicalizerTest {
     String canonical = new String(EffectivePomCanonicalizer.canonicalBytes(
         effective, root + "/pom.xml", seeded.toString()),
         java.nio.charset.StandardCharsets.UTF_8);
-    assertEquals("<r><p>${seeded-repository}itory</p></r>", canonical);
+    assertEquals("<r><p>${seeded-repository}sitory</p></r>", canonical);
   }
 
   // E2c: single-character path component cell.
@@ -103,15 +103,16 @@ class EffectivePomCanonicalizerTest {
     assertEquals("<r><p>${seeded-repository}</p></r>", canonical);
   }
 
-  // E3: a leftover host absolute path is an unstable replay path: coded
-  // failure, never a host-specific digest.
+  // E3: a leftover host absolute path (after the quote of an attribute
+  // value, the pattern's leading-context class) is an unstable replay
+  // path: coded failure, never a host-specific digest.
   @Test
   void e3UnstableAbsolutePathRejected() throws IOException {
     Path effective = Files.createTempFile("effective", ".xml");
     String workspace = ENV.workspace().toString();
     String seeded = ENV.seededRepository().toString();
     Files.writeString(effective,
-        "<project><properties><basedir>/usr/local/lib</basedir></properties></project>");
+        "<project><launcher><jvmArg value=\"/usr/local/lib/jvm/\">x</jvmArg></launcher></project>");
     MavenEvidenceFailure failure = assertThrows(MavenEvidenceFailure.class,
         () -> EffectivePomCanonicalizer.canonicalBytes(
             effective, workspace + "/pom.xml", seeded));

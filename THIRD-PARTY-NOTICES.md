@@ -7,7 +7,7 @@ Attribution inventory for the runtime dependencies redistributed by this reposit
 ## adapter artifact
 
 
-Lists of 29 third-party dependencies.
+Lists of 46 third-party dependencies.
      (The Apache Software License, Version 2.0) Jackson-annotations (com.fasterxml.jackson.core:jackson-annotations:2.23 - https://github.com/FasterXML/jackson)
      (The Apache Software License, Version 2.0) Jackson-core (com.fasterxml.jackson.core:jackson-core:2.23.0 - https://github.com/FasterXML/jackson-core)
      (The Apache Software License, Version 2.0) jackson-databind (com.fasterxml.jackson.core:jackson-databind:2.23.0 - https://github.com/FasterXML/jackson)
@@ -18,9 +18,26 @@ Lists of 29 third-party dependencies.
      (The Apache Software License, Version 2.0) Guava ListenableFuture only (com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava - https://github.com/google/guava/listenablefuture)
      (Apache License, Version 2.0) J2ObjC Annotations (com.google.j2objc:j2objc-annotations:3.1 - https://github.com/google/j2objc/)
      (Apache-2.0) Apache Commons IO (commons-io:commons-io:2.22.0 - https://commons.apache.org/proper/commons-io/)
+     (The Apache Software License, Version 2.0) javax.inject (javax.inject:javax.inject:1 - http://code.google.com/p/atinject/)
      (Apache-2.0) Apache Commons Lang (org.apache.commons:commons-lang3:3.22.0 - https://commons.apache.org/proper/commons-lang/)
      (Apache-2.0) Apache Commons Text (org.apache.commons:commons-text:1.15.0 - https://commons.apache.org/proper/commons-text)
+     (Apache-2.0) Maven Artifact (org.apache.maven:maven-artifact:3.9.11 - https://maven.apache.org/ref/3.9.11/maven-artifact/)
+     (Apache-2.0) Maven Builder Support (org.apache.maven:maven-builder-support:3.9.11 - https://maven.apache.org/ref/3.9.11/maven-builder-support/)
+     (Apache-2.0) Maven Model (org.apache.maven:maven-model:3.9.11 - https://maven.apache.org/ref/3.9.11/maven-model/)
+     (Apache-2.0) Maven Model Builder (org.apache.maven:maven-model-builder:3.9.11 - https://maven.apache.org/ref/3.9.11/maven-model-builder/)
+     (Apache-2.0) Maven Repository Metadata Model (org.apache.maven:maven-repository-metadata:3.9.11 - https://maven.apache.org/ref/3.9.11/maven-repository-metadata/)
+     (Apache-2.0) Maven Artifact Resolver Provider (org.apache.maven:maven-resolver-provider:3.9.11 - https://maven.apache.org/ref/3.9.11/maven-resolver-provider/)
+     (Apache-2.0) Maven Artifact Resolver API (org.apache.maven.resolver:maven-resolver-api:1.9.25 - https://maven.apache.org/resolver/maven-resolver-api/)
+     (Apache-2.0) Maven Artifact Resolver Connector Basic (org.apache.maven.resolver:maven-resolver-connector-basic:1.9.25 - https://maven.apache.org/resolver/maven-resolver-connector-basic/)
+     (Apache-2.0) Maven Artifact Resolver Implementation (org.apache.maven.resolver:maven-resolver-impl:1.9.25 - https://maven.apache.org/resolver/maven-resolver-impl/)
+     (Apache-2.0) Maven Artifact Resolver Named Locks (org.apache.maven.resolver:maven-resolver-named-locks:1.9.25 - https://maven.apache.org/resolver/maven-resolver-named-locks/)
+     (Apache-2.0) Maven Artifact Resolver SPI (org.apache.maven.resolver:maven-resolver-spi:1.9.25 - https://maven.apache.org/resolver/maven-resolver-spi/)
+     (Apache-2.0) Maven Artifact Resolver Transport File (org.apache.maven.resolver:maven-resolver-transport-file:1.9.25 - https://maven.apache.org/resolver/maven-resolver-transport-file/)
+     (Apache-2.0) Maven Artifact Resolver Utilities (org.apache.maven.resolver:maven-resolver-util:1.9.25 - https://maven.apache.org/resolver/maven-resolver-util/)
      (MIT License) apfloat (org.apfloat:apfloat:1.14.0 - http://www.apfloat.org)
+     (Apache-2.0) Plexus Interpolation API (org.codehaus.plexus:plexus-interpolation:1.28 - https://codehaus-plexus.github.io/plexus-pom/plexus-interpolation/)
+     (Apache-2.0) Plexus Common Utilities (org.codehaus.plexus:plexus-utils:3.6.1 - https://codehaus-plexus.github.io/plexus-utils/)
+     (Eclipse Public License, Version 2.0) org.eclipse.sisu:org.eclipse.sisu.inject (org.eclipse.sisu:org.eclipse.sisu.inject:0.9.0.M4 - https://eclipse.dev/sisu/org.eclipse.sisu.inject/)
      (GNU General Public License) Graph4J (org.graph4j:graph4j:1.0.8 - https://github.com/cfrasinaru/Graph4J)
      (Eclipse Public License (EPL) 2.0) (GNU Lesser General Public License Version 2.1, February 1999) JGraphT - Core (org.jgrapht:jgrapht-core:1.5.3 - http://www.jgrapht.org/jgrapht-core)
      (Apache License, Version 2.0) JHeaps (org.jheaps:jheaps:0.14 - http://www.jheaps.org)

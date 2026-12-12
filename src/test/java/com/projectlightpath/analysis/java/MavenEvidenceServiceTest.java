@@ -141,15 +141,14 @@ class MavenEvidenceServiceTest {
 
   // X6: a request with shuffled key order is accepted - decode is
   // order-insensitive and the fingerprint is computed over the canonical
-  // form.
+  // form (the reordered template contains exactly the same members).
   @Test
   void x6ShuffledKeysAccepted() throws IOException {
     MavenEvidenceTestEnvironment env = MavenEvidenceTestEnvironment.freshWithPom(null);
     MavenEvidenceRequests.writeFixtureEffectivePom(env);
     String requestJson = MavenEvidenceRequests.withFingerprintsFor(
-        MavenEvidenceRequests.validFor(env, List.of()), env);
-    String shuffled = shuffleInvocationToFront(requestJson);
-    assertDoesNotThrow(() -> MavenEvidenceService.resolve(shuffled));
+        MavenEvidenceRequests.validReorderedFor(env, List.of()), env);
+    assertDoesNotThrow(() -> MavenEvidenceService.resolve(requestJson));
   }
 
   // S5/F9 ordering cells: request-remote rejection runs BEFORE the
@@ -194,25 +193,6 @@ class MavenEvidenceServiceTest {
     assertEquals("remote_repository_forbidden",
         assertThrows(MavenEvidenceFailure.class,
             () -> MavenEvidenceService.resolve(remotePomRequest)).code());
-  }
-
-  private static String shuffleInvocationToFront(String requestJson) {
-    String marker = "\"mavenInvocationFingerprint\":";
-    int start = requestJson.indexOf(marker);
-    int valueStart = requestJson.indexOf(':', start) + 1;
-    int valueEnd = endOfValue(requestJson, valueStart);
-    String member = requestJson.substring(start - 2, valueEnd);
-    String without = requestJson.substring(0, start - 2)
-        + requestJson.substring(valueEnd);
-    return without.replace("{\n", "{\n  " + member + ",\n");
-  }
-
-  private static int endOfValue(String json, int valueStart) {
-    int index = valueStart;
-    while (index < json.length() && ",\n}".indexOf(json.charAt(index)) < 0) {
-      index++;
-    }
-    return index;
   }
 
   private static String threeEntryRequest(MavenEvidenceTestEnvironment env)

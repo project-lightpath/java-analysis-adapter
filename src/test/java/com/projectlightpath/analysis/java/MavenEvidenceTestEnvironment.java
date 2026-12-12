@@ -39,6 +39,27 @@ final class MavenEvidenceTestEnvironment {
     return createWithPom(defaultProjectPom());
   }
 
+  private static String defaultEffectivePom(Path workspace, Path seeded) throws IOException {
+    return """
+        <?xml version="1.0" encoding="utf-8"?>
+        <project xmlns="http://maven.apache.org/POM/4.0.0">
+          <modelVersion>4.0.0</modelVersion>
+          <groupId>com.example</groupId>
+          <artifactId>fixture</artifactId>
+          <version>1.0.0</version>
+          <build>
+            <directory>%s/target</directory>
+          </build>
+          <repositories>
+            <repository>
+              <id>seeded</id>
+              <url>file:%s</url>
+            </repository>
+          </repositories>
+        </project>
+        """.formatted(workspace, seeded);
+  }
+
   /** Isolated environment with a caller-supplied project POM (S-cells);
    * blank content selects the standard fixture POM. */
   static MavenEvidenceTestEnvironment freshWithPom(String projectPomContent) {
@@ -74,6 +95,7 @@ final class MavenEvidenceTestEnvironment {
       Path projectPom = workspace.resolve("pom.xml");
       Files.writeString(projectPom, projectPomContent);
       Path effectivePom = workspace.resolve("effective-pom.xml");
+      Files.writeString(effectivePom, defaultEffectivePom(workspace, seeded));
       writeArtifact(seeded, "com.example", "transitive", "1.0.0", "", "<dependencies/>");
       writeArtifact(seeded, "com.example", "direct", "1.0.0", "",
           "<dependencies><dependency><groupId>com.example</groupId><artifactId>transitive</artifactId><version>1.0.0</version></dependency></dependencies>");

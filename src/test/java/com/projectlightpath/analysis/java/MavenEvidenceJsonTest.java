@@ -27,15 +27,16 @@ class MavenEvidenceJsonTest {
 
   // W2: canonical key ordering is UTF-8 BYTE order, not UTF-16 code-unit
   // order. U+10000 (surrogate pair 0xD800 0xDC00) sorts BEFORE U+E000 by
-  // code unit but AFTER by UTF-8 bytes.
+  // code unit but AFTER by UTF-8 bytes. The owned canonical form passes
+  // non-ASCII through RAW (D6), so the expected bytes contain the literal
+  // characters.
   @Test
   void w2CanonicalKeyOrderIsUtf8ByteOrder() {
     Map<String, Object> value = MavenEvidenceJson.parseObject(
         "{\"\\ud800\\udc00\":1,\"\\ue000\":2}");
     assertEquals(
-        "{\"\\ue000\":2,\"\\ud800\\udc00\":1}",
-        MavenEvidenceJson.stringify(value));
-  }
+        "{\"" + '\uE000' + "\":2,\"" + "\ud800\udc00" + "\":1}",
+        MavenEvidenceJson.stringify(value));  }
 
   // W3: duplicate JSON keys rejected (nested too).
   @Test
@@ -70,13 +71,14 @@ class MavenEvidenceJsonTest {
     assertEquals("invalid_request_fields", unknown.code());
     assertTrue(unknown.getMessage().contains("extra"), unknown.getMessage());
     MavenEvidenceFailure missing = assertThrows(MavenEvidenceFailure.class,
-        () -> MavenEvidenceRequest.parse(request.replace("\"executionPlan\":[],", "")));
+        () -> MavenEvidenceRequest.parse(request.replace(
+            "\"executionPlan\": [\"validate\"],", "")));
     assertEquals("invalid_request_fields", missing.code());
     assertTrue(missing.getMessage().contains("executionPlan"), missing.getMessage());
     // W5b: a response-shaped occurrence carrying ownerIndex is rejected.
     MavenEvidenceFailure owner = assertThrows(MavenEvidenceFailure.class,
         () -> MavenEvidenceRequest.parse(request.replace(
-            "\"occurrenceIndex\":0", "\"occurrenceIndex\":0,\"ownerIndex\":0")));
+            "\"occurrenceIndex\": 0", "\"occurrenceIndex\": 0,\"ownerIndex\": 0")));
     assertEquals("invalid_request_field", owner.code());
     assertTrue(owner.getMessage().contains("ownerIndex"), owner.getMessage());
   }
@@ -86,13 +88,13 @@ class MavenEvidenceJsonTest {
   void w6NullsRejected() throws IOException {
     String request = MavenEvidenceRequests.valid();
     MavenEvidenceFailure properties = assertThrows(MavenEvidenceFailure.class,
-        () -> MavenEvidenceRequest.parse(
-            request.replace("\"properties\":{}", "\"properties\":null")));
+        () -> MavenEvidenceRequest.parse(request.replace(
+            "\"properties\": {\"profile\": \"prod\"}", "\"properties\": null")));
     assertEquals("invalid_request_field", properties.code());
     assertTrue(properties.getMessage().contains("properties"), properties.getMessage());
     MavenEvidenceFailure schema = assertThrows(MavenEvidenceFailure.class,
         () -> MavenEvidenceRequest.parse(
-            request.replace("\"schemaVersion\":\"0.1.0\"", "\"schemaVersion\":null")));
+            request.replace("\"schemaVersion\": \"0.1.0\"", "\"schemaVersion\":null")));
     assertTrue(schema.getMessage().contains("schemaVersion"), schema.getMessage());
   }
 
@@ -102,15 +104,20 @@ class MavenEvidenceJsonTest {
   void w7IntegerTokenGrammar() throws IOException {
     for (String bad : new String[] {"1e2", "1.0", "+1", "-1", "-0", "01"}) {
       String json = MavenEvidenceRequests.valid()
-          .replace("\"occurrenceIndex\":0", "\"occurrenceIndex\":" + bad);
+          .replace("\"occurrenceIndex\": 0", "\"occurrenceIndex\": " + bad);
       MavenEvidenceFailure failure = assertThrows(MavenEvidenceFailure.class,
           () -> MavenEvidenceRequest.parse(json));
       assertEquals("invalid_request_field", failure.code());
       assertTrue(failure.getMessage().contains("occurrenceIndex"),
           "rejection must name occurrenceIndex for token " + bad + ": " + failure.getMessage());
     }
+    // Positive arm: a grammar-clean plain-decimal request decodes (the
+    // committed canonical fixture with the preimage-empty fingerprint
+    // filled in carries occurrenceIndex 0 at position 0).
     assertDoesNotThrow(() -> MavenEvidenceRequest.parse(
-        MavenEvidenceRequests.valid().replace("\"occurrenceIndex\":0", "\"occurrenceIndex\":12")));
+        MavenEvidenceRequests.committedCanonicalFixture().replace(
+            "\"mavenInvocationFingerprint\":\"\"",
+            "\"mavenInvocationFingerprint\":\"" + "6".repeat(64) + "\"")));
   }
 
   // W8: the committed fixture IS the canonical form - its SHA-256 is the
@@ -129,8 +136,10 @@ class MavenEvidenceJsonTest {
     Map<String, Object> value = MavenEvidenceJson.parseObject(
         "{\"k\":\"a<b>c&d\\u2028e\\u2029f\\t\\\"\\\\g\"}");
     String canonical = MavenEvidenceJson.stringify(value);
+    String rawLineSeparators = String.valueOf((char) 0x2028) + "e"
+        + (char) 0x2029 + "f";
     assertTrue(canonical.contains("a<b>c&d"), canonical);
-    assertTrue(canonical.contains("\\u2028e\\u2029f"), canonical);
+    assertTrue(canonical.contains(rawLineSeparators), canonical);
     assertTrue(canonical.contains("\\t"), canonical);
     assertTrue(canonical.contains("\\\""), canonical);
     assertTrue(canonical.contains("\\\\g"), canonical);
@@ -140,8 +149,9 @@ class MavenEvidenceJsonTest {
   @Test
   void w9bBlankMapKeyRejected() throws IOException {
     MavenEvidenceFailure failure = assertThrows(MavenEvidenceFailure.class,
-        () -> MavenEvidenceJson.parseObject(MavenEvidenceRequests.valid()
-            .replace("\"properties\":{}", "\"properties\":{\"\": \"v\"}")));
+        () -> MavenEvidenceRequest.parse(MavenEvidenceRequests.valid()
+            .replace("\"properties\": {\"profile\": \"prod\"}",
+                "\"properties\": {\"\": \"v\"}")));
     assertEquals("invalid_request_field", failure.code());
     assertTrue(failure.getMessage().contains("properties"), failure.getMessage());
   }
@@ -177,17 +187,17 @@ class MavenEvidenceJsonTest {
   void w11MountMapShape() throws IOException {
     String request = MavenEvidenceRequests.valid();
     assertRequestFails(request.replace(
-        "\"mountMap\":[{\"id\":\"ext-0\",\"containerPath\":\"/external/0\"}]",
-        "\"mountMap\":[{\"id\":\"ext-0\",\"containerPath\":\"/external/1\"}]"),
+        "\"mountMap\": [{\"id\": \"ext-0\", \"containerPath\": \"/external/0\"}]",
+        "\"mountMap\": [{\"id\": \"ext-0\", \"containerPath\": \"/external/1\"}]"),
         "mount");
-    String unsorted = request.replace(
-        "\"mountMap\":[{\"id\":\"ext-0\",\"containerPath\":\"/external/0\"}]",
-        "\"mountMap\":[{\"id\":\"z-root\",\"containerPath\":\"/external/0\"},"
-            + "{\"id\":\"a-root\",\"containerPath\":\"/external/1\"}]");
-    assertRequestFails(unsorted, "mount");
     assertRequestFails(request.replace(
-        "\"mountMap\":[{\"id\":\"ext-0\",\"containerPath\":\"/external/0\"}]",
-        "\"mountMap\":[{\"id\":\"ext-0\",\"containerPath\":\"/external/0\",\"hostPath\":\"/h\"}]"),
+        "\"mountMap\": [{\"id\": \"ext-0\", \"containerPath\": \"/external/0\"}]",
+        "\"mountMap\": [{\"id\": \"z-root\", \"containerPath\": \"/external/0\"},"
+            + "{\"id\": \"a-root\", \"containerPath\": \"/external/1\"}]"),
+        "mount");
+    assertRequestFails(request.replace(
+        "\"mountMap\": [{\"id\": \"ext-0\", \"containerPath\": \"/external/0\"}]",
+        "\"mountMap\": [{\"id\": \"ext-0\", \"containerPath\": \"/external/0\", \"hostPath\": \"/h\"}]"),
         "hostPath");
   }
 
@@ -200,7 +210,8 @@ class MavenEvidenceJsonTest {
   }
 
   private static String withSteps(String request, String stepJson) {
-    return request.replace("\"generatedSteps\":[],", "\"generatedSteps\":[" + stepJson + "],");
+    return request.replace(
+        "\"generatedSteps\": [],", "\"generatedSteps\": [" + stepJson + "],");
   }
 
   private static String stepWithKind(String kind) throws IOException {

@@ -9,6 +9,11 @@ public final class MavenEvidenceFailure extends RuntimeException {
     this.code = code;
   }
 
+  MavenEvidenceFailure(String code, String message, Throwable cause) {
+    super(message, cause);
+    this.code = code;
+  }
+
   /** Stable wire error code, mirroring the recovered protocol's codes. */
   public String code() {
     return code;

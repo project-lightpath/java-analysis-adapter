@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -19,17 +20,20 @@ class SeededRuntimeResolverTest {
   private static final MavenEvidenceTestEnvironment ENV =
       MavenEvidenceTestEnvironment.instance();
 
-  private static List<SeededRuntimeResolver.Coordinate> defaultCoordinates() {
-    return SeededRuntimeResolver.resolveRuntimeCoordinates(
-        MavenProjectPoms.readPom(ENV.projectPom()), ENV.seededRepository(), List.of());
+  private static List<SeededRuntimeResolver.ResolvedArtifact> defaultArtifacts()
+      throws IOException {
+    return SeededRuntimeResolver.resolveRuntimeArtifacts(
+        MavenProjectPoms.readPom(ENV.projectPom()),
+        Path.of(MavenEvidenceTestEnvironment.canonical(ENV.seededRepository())), List.of());
   }
+
 
   // S1/R1: runtime-scope transitives included; test/provided/system
   // excluded; classifier preserved.
   @Test
-  void s1RuntimeScopeFilter() {
-    List<String> keys = defaultCoordinates().stream()
-        .map(SeededRuntimeResolverTest::key).toList();
+  void s1RuntimeScopeFilter() throws IOException {
+    List<String> keys = defaultArtifacts().stream()
+        .map(artifact -> key(artifact.coordinate())).toList();
     assertTrue(keys.contains("com.example:direct:1.0.0:"), keys.toString());
     assertTrue(keys.contains("com.example:transitive:1.0.0:"), keys.toString());
     assertTrue(keys.contains("com.example:classifier:1.0.0:tests"), keys.toString());
@@ -85,9 +89,10 @@ class SeededRuntimeResolverTest {
         </project>
         """);
     MavenEvidenceFailure failure = assertThrows(MavenEvidenceFailure.class,
-        () -> SeededRuntimeResolver.resolveRuntimeCoordinates(
+        () -> SeededRuntimeResolver.resolveRuntimeArtifacts(
             MavenProjectPoms.readPom(broken.projectPom()),
-            broken.seededRepository(), List.of()));
+            Path.of(MavenEvidenceTestEnvironment.canonical(broken.seededRepository())),
+            List.of()));
     assertEquals("missing_seeded_artifact", failure.code());
   }
 
@@ -148,8 +153,7 @@ class SeededRuntimeResolverTest {
     MavenEvidenceRequest parsed = MavenEvidenceRequest.parse(
         MavenEvidenceRequests.valid(List.of(stray)));
     MavenEvidenceFailure failure = assertThrows(MavenEvidenceFailure.class,
-        () -> MavenEvidenceRows.build(parsed, defaultCoordinates(),
-            ENV.seededRepository()));
+        () -> MavenEvidenceRows.build(parsed, defaultArtifacts()));
     assertEquals("classpath_coordinate_mismatch", failure.code());
   }
 
@@ -173,7 +177,7 @@ class SeededRuntimeResolverTest {
             + "/com/./x.jar")), "self-canonical");
     assertDecodeRejected(MavenEvidenceRequests.valid(List.of(
         MavenEvidenceTestEnvironment.canonical(ENV.seededRepository())
-            + "/a\\b.jar")), "self-canonical");
+            + "/a\\\\b.jar")), "self-canonical");
   }
 
   // R8: occurrence index not position-stable rejected.
@@ -220,8 +224,7 @@ class SeededRuntimeResolverTest {
     }
     MavenEvidenceRequest parsed = MavenEvidenceRequest.parse(
         MavenEvidenceRequests.valid(entries));
-    return MavenEvidenceRows.build(parsed, defaultCoordinates(),
-        ENV.seededRepository());
+    return MavenEvidenceRows.build(parsed, defaultArtifacts());
   }
 
   private static String key(SeededRuntimeResolver.Coordinate coordinate) {
