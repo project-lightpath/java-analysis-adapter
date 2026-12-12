@@ -1060,44 +1060,60 @@ boundary rule; each predates-or-rides a §A/§B/§C fix):
   anonymous body, where the launchability claim is FALSE and no real
   coverage is lost. Fix: gate the NOTE on the launch-protocol shape —
   record it only when the method passes a minimal classic-shape check
-  (\u0040classic: static modifier + the commandLineRunnerParameters/C-STYLE
+  (@classic: static modifier + the commandLineRunnerParameters/C-STYLE
   String[]-shaped parameter list, the same predicates isClassicMain uses);
   non-launch-shaped anonymous mains still decline but record NOTHING
   (nothing real was lost). The decline and the channel both stay
   (reviewer's own constraint). Cell **k161**: launchable-shaped anon main
-  \u2192 one note with the coverage text (k157 regression); `private void
-  main(int)` anon \u2192 declined, ZERO records.
-- **S2 (4901178628, FMS:520/TextLayer12:123-145 \u2014 the P11 fallback's
+  → one note with the coverage text (k157 regression); `private void
+  main(int)` anon → declined, ZERO records.
+- **S2 (4901178628, FMS:520/TextLayer12:123-145 — the P11 fallback's
   scope over-reach)**: in a compact file, a namesake declared INSIDE AN
   ANONYMOUS body (`new Object(){ static class Quarkus {} }`) has no
   declared outer, so my §CR1-P11 fallback assigns the IMPLICIT class as
-  enclosing \u2014 but JLS scoping keeps it inside the anonymous body only;
+  enclosing — but JLS scoping keeps it inside the anonymous body only;
   the runner guard (and cdiProducerAnnotation the same way) then
   wrongly rejects the canonical `Quarkus.run`. Fix: the fallback in
   namesakeEnclosingOwner excludes anonymous-CONTAINED declarations:
   `file.implicitClass() && anonymousTypeContaining(file, type.start())
-  == null` (zero-depth members of compact files stay covered \u2014 the
+  == null` (zero-depth members of compact files stay covered — the
   k154 regression arm; the declared-outer case is already safe: an outer
   inside an anonymous body computes to the MARKER owner, and the guard's
-  positional test fails closed). Cells: **k162** \u2014 the exact CR shape
-  (compact App + anon-contained Quarkus + Quarkus.run in main \u2192 the
+  positional test fails closed). Cells: **k162** — the exact CR shape
+  (compact App + anon-contained Quarkus + Quarkus.run in main → the
   runner fact EMITS again; RED on current tree) + the k154 zero-depth
   twin stays green.
-- **S3 (4901178634, State.java:122 \u2014 the P2 mixed-prefix annotation
+- **S3 (4901178634, State.java:122 — the P2 mixed-prefix annotation
   atom vs BRACED argument)**: `[^;{}]*` cannot span the braces of an
   ARRAY annotation argument, so `static @SuppressWarnings({"unused"})
   @Inject Service value;` breaks the annotation atom and re-loses the
   leading modifier (CR's probe: the field mints; scalar-arg twin
   declines). Pre-existing at merge base; item C incomplete without it.
-  Fix: the annotation-argument subpattern admits ONE brace level:
-  `(?:[^;{}]|\{[^}]*\})*` (semicolons stay excluded \u2014 the terminator's
-  load-bearing constraint; nested brace groups and brace-interior
-  close-braces-in-strings stay a documented residual, #243 link). The
-  44-shape language probe re-runs verbatim + the braced additions.
-  Cell **k163**: `static @SuppressWarnings({"unused"}) @Inject H163 s;`
-  declines; the instanceField control emits; the scalar-arg twin
-  declines.
+  **R1-FOLD (BLOCKER, the plan-review round's probe)**: the first-draft
+  atom `(?:[^;{}]|\{[^}]*\})*` STACK-OVERFLOWS at n=800 arg-bearing
+  annotations on a DEFAULT thread stack (valid pile, the Q1 crash
+  class reborn at the very bar Q3 set) — the probe-verified Curly
+  idiom is THE atom instead:
+  `(?:\s*\([^;{}]*(?:\{[^;{}]*\}[^;{}]*)*\))?` — n=800 clean on
+  all six piles (0.16–467 ms, no SOE), identical to current on all
+  37 non-braced shapes, admits every intended braced shape including
+  multi-group args. The `[^;{}]*` brace interiors keep SEMICOLONS out
+  even inside braces (R1-F2: the first-draft `\{[^}]*\}` admitted
+  `{"a;b"}` and contradicted the plan's own invariant) and fast-fail
+  the unbalanced-brace pile. Residual set (precise, #243 link):
+  nested brace groups (`{{...}}`), close-braces inside brace-interior
+  strings, and semicolons inside brace-interior strings. Receipts:
+  the n=800 stack/timing receipt is MANDATORY (the Q3 precedent),
+  the 44-shape + braced-additions language probe, the in-literal
+  braced shape `@Note({"@Inject H f;"})` (identical-to-current row),
+  and the new-match families the admission opens — `for (@Suppress
+  Warnings({"x"}) int i...)` and `@X({"a"}) FOO, BAR;` (both
+  NO-MATCH→match, scalar-twin-admitted classes, extensions of the
+  F7 non-invariant, enumerated so implementation review does not
+  re-find them). Cell **k163**: `static @SuppressWarnings({"unused"})
+  @Inject H163 s;` declines; the instanceField control emits; the
+  scalar-arg twin declines.
 
-Sequencing: S3 (regex re-probe) \u2192 S2 (fallback + k162) \u2192 S1 (note
+Sequencing: S3 (regex re-probe) → S2 (fallback + k162) → S1 (note
 gating + k161); RED-first per production change; full gates; review
 loop; push; inline replies.
