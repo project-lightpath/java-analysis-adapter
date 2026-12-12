@@ -372,3 +372,24 @@ green in the reviewer's serial spot-run). Folds:
 Round 1's verdict: round-2-required (documentation-only). This appendix
 + the corrections above + the k149b cell constitute the fold; round 2
 re-checks them.
+
+## Post-implementation round 2 (2026-12-12, fresh subagent, verdict: IMPLEMENTATION-SOUND)
+
+Narrow fold re-verification + fresh-eyes final sweep, all green: the
+reviewer re-ran k149b to green under its own heavy-slot ticket, reproduced
+the 1358/1/320 final counts from the on-disk surefire reports (88 XMLs, all
+zero-failure, with the 320/335/1 lane arithmetic cross-checked against the
+@Test census), verified the mv-B3 rewording, the §D disposition, the
+site-table appendix, and the k148 harness disposition against the code,
+and swept the complete 1b338df3..HEAD diff for leftovers and scope creep
+(none; zero debug text; test diffs pure additions except the receipted
+4-line pin edit).
+
+Path note (finding 3, the last immutable-message erratum): EVIDENCE_246_A's
+gate tuple `(1348+1+325)` mis-assigns the item's five new DEFAULT-lane
+cells to the sootup position — the sootup lane is 320 at every point on
+this branch (RED_A's own baseline receipt: 1343+1+320; zero sootup-tagged
+classes touched; final reports 320). The correct tuple is 1348+1+320.
+The reviewer's accepted residual risks are receipted as its findings 1, 4
+(closed by the pre-push full run below), and the documented #243/seed
+residuals (unchanged by design, boundary-ruled).
