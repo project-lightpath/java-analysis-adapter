@@ -418,6 +418,26 @@ inside the seed diff get the full process. No merge without the owner.
   mangled word, materially unambiguous; noted here, commit messages
   are immutable history. All fold changes comments/docs only.
 
+- **Round 3** (fresh subagent, READ-ONLY, full-tree sweep):
+  verdict NEEDS-WORK — zero behavioral defects (third consecutive
+  round); the IOS production audit confirmed the regeneration equals
+  reference-minus-the-:188-owner-arg exactly. F1-F5+F7+F8 (residual
+  hand-splice artifacts: one dangling '14, C-p0f' fragment, one
+  double-article, one unbalanced K124 paren, five citation tokens
+  dropped vs their kept twins, the observerSignatureKey caveat
+  rewritten-not-restored, two awkward splices, one ambiguous
+  post-impl citation) ⇒ ALL sites repaired from the reference with
+  a UNIFORM '#238 record round N, <token>' citation vocabulary
+  (the round's own mandate: token-level, not hand-spliced); the
+  observerSignatureKey NON-compiling-file caveat RESTORED verbatim
+  (seed-vocabulary citations only). F6 (the round-2 F2 claim was
+  overbroad) ⇒ wording corrected above. Fold is comments/docs only.
+  REFACTOR (owner direction, pre-push): the 44 grafted cells
+  reorganized from step-order into FAMILY order with the
+  house-convention section banners (a pure permutation — the cell
+  set is provably identical; behavior-identical under the green
+  suite).
+
 ## 7. Confidence
 
 **0.91 after plan-review round 5 — PLAN-SOUND, loop closed**

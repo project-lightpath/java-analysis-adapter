@@ -108,8 +108,8 @@ final class InheritedObserverScanning {
    * absent or EMPTY entry: {@code Map.get} plus an explicit
    * null/empty check (the pre-C7vvH form was
    * {@code getOrDefault(...).contains(key)} — same verdicts; C7vvH
-   * skips the key computation on the absent/empty path;
-   * 14, C-p0f — the null return IS consulted here). Key format is
+   * skips the key computation on the absent/empty path —
+   * C-p0f: the null return IS consulted here). Key format is
    * the SAME helper the witness uses ({@link #observerSignatureKey}).
    * Package-private for {@link FrameworkEntrypointScanning}.
    */
@@ -373,9 +373,12 @@ final class InheritedObserverScanning {
    * a genuine OVERLOAD stays distinct (K117). An UN-CORRELATED member
    * keeps the text key. The U+0001 domain tag makes a TEXT
    * key never equal a CANONICAL key under the COMPILING-ARCHIVE
-   * contract (the U+0001 character cannot appear in a
-   * compiling archive's type spelling, so a text key can never equal
-   * a canonical key in any archive the scanner accepts). The mixed-domain truth (per the #238 record:
+   * contract (a NON-compiling file's raw \u0001
+   * could theoretically survive parameter-type text and collide — the
+   * false-DECLINE direction, never a false DEFINITE), so there are no
+   * cross-domain collisions in any archive the scanner accepts; the
+   * earlier un-tagged claim in this javadoc predates the tag and is
+   * SUPERSEDED. The mixed-domain truth (per the #238 record:
    * round 14, C-p1U): when only ONE side correlates, a GENUINE
    * override compares across domains, falls OPEN, and the base
    * keeps an EXTRA fact — emitted at POSSIBLE, never a false
@@ -402,7 +405,7 @@ final class InheritedObserverScanning {
               .memberOptional();
       if (correlated.isPresent()) {
         JavacSourceSymbolIndex.MemberInfo member = correlated.orElseThrow();
-        // #238 item 1 (CR-D): the canonical key carries a U+0001 a \u0001
+        // #238 item 1 (CR-D): the canonical key carries a  a \u0001
         // domain tag the text key cannot produce in a compiling
         // archive (U+0001 is not an identifier character and the
         // 6-char \u0001 escape sequence is raw text, outside the

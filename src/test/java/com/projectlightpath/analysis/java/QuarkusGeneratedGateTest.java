@@ -13,7 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The generated-source channel's anonymous-range gate (#238 item 4,
- * the grafted record, Cell-lane finding 3): this cell analyzes a
+ * the grafted record round 3, finding 3): this cell analyzes a
  * context via
  * {@code AnalysisGraph.empty()} — it enriches an empty graph and
  * builds NO SootUp scene, so it lives in this UNtagged class in the
@@ -28,7 +28,7 @@ class QuarkusGeneratedGateTest {
   Path temp;
 
   /**
-   * K114 (#238 post-impl review round 1 finding 4): a method declared
+   * K114 (the grafted record post-impl round 1, finding 4): a method declared
    * inside an anonymous class body in a GENERATED source file. The
    * generated fact channel builds each fact's owner from the
    * file-level factOwner (BoundedFrameworkModelGeneratedFacts), which
