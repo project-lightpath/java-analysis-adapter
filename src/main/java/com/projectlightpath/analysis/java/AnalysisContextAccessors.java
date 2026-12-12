@@ -104,6 +104,15 @@ abstract class AnalysisContextAccessors {
     return generatedSourceRoots;
   }
 
+  /**
+   * #245 RED compile stub: the serialized digest accessor the contract
+   * tests exercise while loader/writer wiring has not landed; returns
+   * null until the GREEN commit stores the parsed value.
+   */
+  public String contextDigest() {
+    return null;
+  }
+
   /** Returns source roots explicitly included in this analysis. */
   public List<AnalysisContext.SourceRoot> includedSourceRoots() {
     List<AnalysisContext.SourceRoot> result = new ArrayList<>();
