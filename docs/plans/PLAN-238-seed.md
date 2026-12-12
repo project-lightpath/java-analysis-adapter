@@ -11,7 +11,7 @@ archaeology, 18 review rounds) and `docs/resolutions/RESOLUTION-238.md`
 are grafted VERBATIM as the receipt record; THIS file is the seed's own
 plan and owns the graft boundary.
 
-CONFIDENCE: 0.90 after plan-review round 4 (0.82 pre-review; rationale §7).
+CONFIDENCE: 0.91 after plan-review round 5 (**PLAN-SOUND**; 0.82 pre-review; rationale §7).
 
 ## 0. Preflight (done, first-hand)
 
@@ -133,7 +133,7 @@ cdiProducerAnnotation at :202.])
 | BoundedFrameworkModel | KEEP ALL (member gate + promotions + anonymous probe; S5) |
 | ArcVetoScanning | KEEP the mask-chain javadoc sentence (S0, reworded seed-neutral); REVERT the :72 owner-arg call |
 | FrameworkLayer00 | KEEP ALL (proxyTargets unified predicate, generatedMethods anonymous gate) |
-| FrameworkEntrypointFactsTest | CARRY K105–K132 (incl. K124b, K127b twins, K127c–h), K134/K135/K136/K144/K145 + sanctioned edits (K58/K60/K61/K87, the three assertion-message/javadoc micro-edits from the renumber). DROP K133/K142/K143/K146/K147 and their fixtures |
+| FrameworkEntrypointFactsTest | CARRY K105–K131 (incl. K124b, K127b twins, K127c–h), K134/K135/K136/K144/K145 + sanctioned edits (K58/K60/K61/K87, the three assertion-message/javadoc micro-edits from the renumber). DROP K133/K142/K143/K146/K147 and their fixtures |
 | JavaAnalysisAdapterTest | KEEP the +17 mechanics-fixture adaptation |
 | ObserverSignatureKeyFlagStateTest (new) | KEEP (K122/K122b) |
 | QuarkusGeneratedGateTest (new) | KEEP (K114, untagged default lane) |
@@ -180,7 +180,9 @@ EXECUTION NOTE (round-2 finding 9): the §3/FES and FIS diffs are
 single contiguous hunks that INTERLEAVE steps — the graft is
 hand-edited per the ledger, not `git apply`; every step's diff is
 re-verified against the reference tree after landing (expected
-eventual residual vs reference: exactly the §2 REVERT hunks).
+eventual residual vs reference: exactly the §2 REVERT hunks plus the
+FactsTest DROP set (K133/K142/K143/K146/K147) and the receipt-
+comment rewordings — all three documented in the §2 table).
 
 Per-item gates: `make adapter-test` zero failures (all three executions),
 `make java-lint` zero findings; `make adapter-coverage` at S6/EVIDENCE
@@ -223,7 +225,8 @@ inside the seed diff get the full process. No merge without the owner.
 - Hunk-execution risk is retired by the §2 per-file/per-hunk ledger
   (plan-review round 1 verified the exclusion set factually; the seed's
   plan-review and post-impl sweeps re-diff every graft against the
-  reference tree — expected residual: exactly the §2 REVERT hunks).
+  reference tree — expected residual: exactly the §2 REVERT hunks
+  plus the FactsTest DROP set and the receipt-comment rewordings).
 - Cells whose red/green status was never directly measured against the
   SEED's intermediate trees are verified by run at their RED time:
   every cell expected RED is run-red before its GREEN lands (the old
@@ -354,10 +357,25 @@ inside the seed diff get the full process. No merge without the owner.
   message_listener scenarios ride Set.of() evidence); AGENTS process
   conformance no drift.
 
+- **Round 5** (fresh subagent, READ-ONLY, convergence certification):
+  verdict **PLAN-SOUND** — 2 NITs, both mechanical, both folded:
+  N1 (§2 FactsTest CARRY range read K105–K132; K132's sole home is
+  ScannerExtractionCacheTest) ⇒ K105–K131. N2 (the "expected
+  residual vs reference" phrase omitted the FactsTest DROP set and
+  the receipt-comment rewordings) ⇒ extended at both sites. Verified
+  clean, first-hand: all round-4 folds landed; machine census §1.1 ==
+  §3 == §5 (46 carried IDs, one owner each); 27-file census closes;
+  the FactsTest physical-graft questions SETTLED (per-step cell
+  graft, per-cell excision of the DROP blocks, headers under the
+  rewording rule, no shared fixtures, no dangling comments);
+  normative behavioral pass — executed plan ≡ reference modulo
+  exactly the #246-B/owner-arg/DFTIp absence, DROP set, rewordings;
+  gates/mutations/protocol executable as written.
+
 ## 7. Confidence
 
-**0.90** after plan-review round 4 (0.82 pre-review, R1 0.85, R2
-0.87, R3 0.89). Decomposition: items 2/3/4 ~0.93; item 1 (final-form
+**0.91 after plan-review round 5 — PLAN-SOUND, loop closed**
+(0.82 pre-review, R1 0.85, R2 0.87, R3 0.89, R4 0.90). Decomposition: items 2/3/4 ~0.93; item 1 (final-form
 graft, old-branch-precedented ordering) ~0.87; mask-chain step 0
 ~0.88; member-gate family ~0.86; docs/graft mechanics ~0.95.
 Residual risk: implementation slippage in the interleaved-hunk hand
