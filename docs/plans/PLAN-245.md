@@ -179,7 +179,10 @@ Branch: `issue-245-context-contract` (worktree `../java-analysis-adapter-245`)
 ## TDD sequence (RED → GREEN → REFACTOR → EVIDENCE)
 
 - **RED_245_1** contextDigest loader/model/writer cells [the
-  emission-related cells are SUPERSEDED/REVERSED by extension E1d]
+  emission-related cells are SUPERSEDED/REVERSED by extension E1d; and
+  cell (f)'s "legacy minimal context still loads" claim is ALSO
+  REVERSED — by E1a/E1c via E2 cells S2/D2: a 0.1.0 schema or an
+  absent digest now rejects]
   (`SerializedAnalysisContextContractTest`):
   (a) absent ⇒ loads, `context.contextDigest()` null, output omits the
   key and the runMetadata key sequence is unchanged (contextId first);
@@ -367,7 +370,9 @@ C1-C6 change set, adapted below.
   degenerate, exact boundary); M5 classifier "" tolerated (normalized).
 - R1 round trip: canonical fixture → analyze → facts output carries
   manifest (0.2.0) + replay + fingerprints and does NOT contain a
-  contextDigest key; R2 every issue-named field read on the model.
+  contextDigest key; R2 every issue-named field read on the model;
+  R3 serialized handoff.schemaVersion mirrors 0.2.0 in runMetadata
+  (deliberate drift from the pre-extension 0.1.0; pin it).
 - Reversal cells: the earlier "absent digest tolerated / emitted after
   contextId" cells are REWRITTEN to the required/non-emitted contract
   (edits to SerializedAnalysisContextContractTest are sanctioned — it
@@ -397,7 +402,11 @@ without this, every positive load in that file goes red and its
 assertThrows cells would pass for the wrong rule — a masked weakening).
 The mutation-rejection cells must still fire on their ORIGINAL rules:
 the implementer re-runs and confirms each assertThrows error message
-class unchanged. Assertions are NOT weakened; only fixture input data
+class unchanged. The SAME data-only treatment applies to
+`SerializedAnalysisContextContractTest`'s own `writeContext` helper
+literals (root schemaVersion and manifest schemaVersion → 0.2.0; the
+digest default is already present), with the same message-class
+re-confirmation for its digest-rejection cells. Assertions are NOT weakened; only fixture input data
 moves. The handoff test's PRESENT_EMPTY manifest-construction cell
 DELIBERATELY KEEPS its "0.1.0" manifest literal (it keeps throwing on
 the model schema pin — and the NEW companion cell constructs the same
