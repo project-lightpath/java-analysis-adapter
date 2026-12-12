@@ -14,7 +14,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -273,6 +276,34 @@ class SerializedAnalysisContextContractTest {
     }
   }
 
+  /**
+   * Objective mapping: FedRAMP/NIST 800-53 SI-10, SOC 2 CC7.2, and OWASP
+   * ASVS V5. Business objective: placeholder substitution must survive
+   * JSON-hostile paths (quote, backslash) and stay a single pass — a
+   * token-shaped literal inside a substituted value is never re-replaced.
+   */
+  @Test
+  void placeholderSubstitutionKeepsJsonHostilePathsValid() throws IOException {
+    try (var stream = getClass().getResourceAsStream(
+        "/serialized/analysis-context-canonical.json")) {
+      if (stream == null) {
+        throw new IllegalStateException("canonical contract fixture is missing");
+      }
+      ObjectNode root = (ObjectNode) JSON.readTree(stream.readAllBytes());
+      String hostile = "adapter\"review\\src@sourceRoot@tail";
+      substitutePlaceholders(root, Map.of(
+          "@repositoryRoot@", hostile,
+          "@sourceRoot@", hostile));
+
+      String document = JSON.writeValueAsString(root);
+      JsonNode reparsed = JSON.readTree(document);
+      assertEquals(hostile, reparsed.path("repositoryRoot").asText());
+      assertEquals(hostile, reparsed.path("fixture").path("repositoryPath").asText());
+      assertEquals(hostile, reparsed.path("sourceRoots").get(0).path("path").asText());
+      assertTrue(reparsed.path("repositoryRoot").asText().contains("@sourceRoot@"));
+    }
+  }
+
   private Path canonicalContext(Consumer<ObjectNode> mutation) throws IOException {
     Path repositoryRoot = temp.resolve("canonical-application");
     Path sourceRoot = repositoryRoot.resolve("src/main/java");
@@ -291,20 +322,75 @@ class SerializedAnalysisContextContractTest {
       if (stream == null) {
         throw new IllegalStateException("canonical contract fixture is missing");
       }
-      String document = new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-      document = document
-          .replace("@repositoryRoot@", repositoryRoot.toString())
-          .replace("@applicationClasses@", applicationClasses.toString())
-          .replace("@sourceRoot@", sourceRoot.toString())
-          .replace("@generatedSourceRoot@", generatedSourceRoot.toString())
-          .replace("@dependencyJar@", dependencyJar.toString());
-      ObjectNode root = (ObjectNode) JSON.readTree(document);
+      ObjectNode root = (ObjectNode) JSON.readTree(stream.readAllBytes());
+      substitutePlaceholders(root, Map.of(
+          "@repositoryRoot@", repositoryRoot.toString(),
+          "@applicationClasses@", applicationClasses.toString(),
+          "@sourceRoot@", sourceRoot.toString(),
+          "@generatedSourceRoot@", generatedSourceRoot.toString(),
+          "@dependencyJar@", dependencyJar.toString()));
       mutation.accept(root);
       Path contextFile = temp.resolve(
           "canonical-context-" + CANONICAL_SEQUENCE.incrementAndGet() + ".json");
       Files.writeString(contextFile, JSON.writeValueAsString(root));
       return contextFile;
     }
+  }
+
+  /**
+   * CodeRabbit PR-249 disposition: substitute through Jackson node APIs so
+   * paths containing JSON-hostile characters are escaped by Jackson itself,
+   * never spliced raw into the document text.
+   */
+  private static void substitutePlaceholders(JsonNode node, Map<String, String> values) {
+    if (node.isObject()) {
+      ObjectNode object = (ObjectNode) node;
+      List<String> names = new ArrayList<>();
+      object.fieldNames().forEachRemaining(names::add);
+      for (String name : names) {
+        JsonNode value = object.get(name);
+        if (value.isTextual()) {
+          object.put(name, substituteTokens(value.textValue(), values));
+        } else {
+          substitutePlaceholders(value, values);
+        }
+      }
+    } else if (node.isArray()) {
+      ArrayNode array = (ArrayNode) node;
+      for (int index = 0; index < array.size(); index++) {
+        JsonNode value = array.get(index);
+        if (value.isTextual()) {
+          array.set(index, JSON.getNodeFactory().textNode(
+              substituteTokens(value.textValue(), values)));
+        } else {
+          substitutePlaceholders(value, values);
+        }
+      }
+    }
+  }
+
+  /**
+   * Single regex pass, tokens alternated longest-first: the matcher never
+   * rescans inserted text, so a token-shaped literal inside a substituted
+   * value cannot be re-replaced and a token that prefixes another cannot
+   * corrupt the longer one.
+   */
+  private static String substituteTokens(String value, Map<String, String> values) {
+    if (values.isEmpty()) {
+      return value;
+    }
+    List<String> tokens = new ArrayList<>(values.keySet());
+    tokens.sort((left, right) -> Integer.compare(right.length(), left.length()));
+    Pattern pattern = Pattern.compile(
+        tokens.stream().map(Pattern::quote).collect(java.util.stream.Collectors.joining("|")));
+    Matcher matcher = pattern.matcher(value);
+    StringBuilder result = new StringBuilder();
+    while (matcher.find()) {
+      matcher.appendReplacement(result,
+          Matcher.quoteReplacement(values.get(matcher.group())));
+    }
+    matcher.appendTail(result);
+    return result.toString();
   }
 
   private JsonNode analyzeAndWrite(AnalysisContext context) throws IOException {

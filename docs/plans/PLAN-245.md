@@ -253,3 +253,59 @@ differently than the documented digest — validation-tolerate-passthrough
 is agnostic to that (the framing lives in VPE), and schemaVersion 0.1.0
 gates the shape. JDK17 bootstrap lanes' runtime is the only environmental
 dependency (pinned by `make`).
+
+## Disposition plan — CodeRabbit PR-249 review (single unresolved thread)
+
+CodeRabbit's full review of PR #249 left exactly one unresolved inline
+thread (Minor / Functional Correctness / quick win), at
+`SerializedAnalysisContextContractTest.canonicalContext`
+(lines 294–301): the fixture's path placeholders are substituted by raw
+string replacement into the JSON text before parsing, so a temp path
+containing `"` or `\` produces invalid JSON and all three canonical cells
+fail before the loader runs — on a path class the loader itself permits.
+
+Triage (Engram attempt + source read): VALID and worth fixing. JUnit's
+`@TempDir` names are safe on default TMPDIRs, but the failure mode does
+not depend on JUnit — any hostile TMPDIR breaks the cells, and the
+harness defines correctness for future fixture growth. Disposition:
+ACCEPT.
+
+### WI-D1 (test-harness only; no production code)
+
+Refactor `canonicalContext` to parse the fixture FIRST and substitute
+through Jackson node APIs:
+
+1. Read the fixture resource bytes → `JSON.readTree` → recursive
+   `substitutePlaceholders(JsonNode, Map<String, String>)` walk that
+   replaces each placeholder token inside text-node values
+   (`ObjectNode.put` / `ArrayNode.set`), so Jackson performs any
+   escaping at write time — then apply the mutation consumer and
+   serialize.
+2. Substitution is a SINGLE regex pass over each text value with tokens
+   alternated LONGEST-FIRST (`Matcher.appendReplacement` never rescans
+   inserted text), so a token-shaped literal inside a substituted value
+   cannot be re-replaced, and a future token that prefixes another
+   cannot corrupt the longer one. Placeholders keep substring semantics
+   within a text value (they are whole values in the fixture today).
+3. New probe cell (AGENTS escape/hostile-character + token-overlap probe
+   class): `placeholderSubstitutionKeepsJsonHostilePathsValid` —
+   substituting a value containing `"`, `\`, AND a token-shaped literal
+   (`@sourceRoot@`) through the same node-API helper, serialize,
+   re-parse, and assert the value survived intact — including the
+   token-shaped literal, pinning both escaping and no double
+   substitution; no loader call (existence checks would reject the fake
+   path — the probe targets JSON validity, not path policy).
+4. The three existing canonical cells keep their assertion content —
+   they now exercise the tree-based path; class re-run 9+1 cells green;
+   the commit message documents the harness-only blast radius (no
+   production surface, no diagnostics, no lane changes).
+
+RED/GREEN note: this is a test-harness hardening disposition, not a
+production behavior change — per the repo's review-disposition
+precedent (commits e3d2d277, 56c4bfab), one disposition commit carries
+the refactor + probe cell + re-run receipt; a degenerate RED on test
+code itself would test the test harness, not behavior.
+
+Confidence: **0.95** (five-line harness change in our own new test
+file; the failure mode and the fix are verified against the code at
+lines 294–301, and the fix is exactly the one CodeRabbit specified).
