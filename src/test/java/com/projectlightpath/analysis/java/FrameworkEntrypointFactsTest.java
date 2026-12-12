@@ -12245,7 +12245,7 @@ final class FrameworkEntrypointFactsTest {
           @Component
           @RabbitListener(queues = "never")
           public static class Inner150 {
-            \u005cu0040RabbitHandler
+            \u0040RabbitHandler
             public void handle(String message) { }
           }
         }
