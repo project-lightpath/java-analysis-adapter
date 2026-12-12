@@ -86,7 +86,49 @@ member-shadows-import family.
 
 ## Item 1 — C7vu-: inherited injection sites
 
-(pending)
+- RED_243_1 (`2f0e1f8e`): K149 (fields, private included) + K150
+  (initializers with the seenMethods dedup) — verified red by run
+  (both 1 test 1 failure; K105 observer-witness control green).
+- GREEN_243_1: `InheritedInjectionScanning` — the inherited-
+  injection witness channel mirroring the observer channel: base
+  eligibility (class ∧ vetoed ∨ abstract ∧ bean-annotated — the
+  observer predicate mirrored); bean-evidence single-level children
+  (merged promotions ∪ the unified candidate predicate; K57/K50
+  discipline pinned by K151; K20 non-circularity); FIELDS witnessed
+  wholesale (private included — the ArC no-visibility-check
+  receipt); INITIALIZERS per-key with text keys name+parameters
+  (the RETURN slot absent BY DESIGN — the point carries no return
+  type; the over-match residual recorded); the child's declared-key
+  set over ALL its methods, annotates or not (the un-annotated
+  override suppresses — K150's receipt shape; nothing replaces it).
+- The static/final defense (K152): witness-LOCAL declaration-window
+  probe — the F1-masked source from the point's declaration start
+  (field matches begin at the `@`; METHOD matches at a leading
+  bracket token, hence the declarationStart normalization for
+  methods) up to the first `{`/`;`, matched through the shared
+  word-boundary hasModifier. NEVER the #246 item C INJECT_FIELD
+  regex fix (reply-with-issue-link scope): a static or final base
+  field declines at the witness even though the seam-wide upstream
+  exclusion defect still fabricates the point itself for bean
+  owners (the K151-era observation; the defect stays #246's).
+  First draft's backward-prefix probe was a silent NO-OP (the
+  window lies AFTER the point's offset) — caught by K152's first
+  draft failing with the modifiers missing from its own fixture;
+  production cage: the declaration-window probe.
+- Controls/regressions: K151 (no child / abstract child / vetoed
+  child — all decline), K152 (static + final fields decline, the
+  same base's instance field and FINAL initializer witness),
+  K105, K148 green by run after every change.
+- Mutation mv243_1: witness lookup emptied ⇒ red exactly {K149,
+  K150, K152-positive-arms} (K152 is a MIXED cell — its negative
+  assertions pass trivially under arm-disable; the POSITIVE arms
+  break: recorded as the corrected receipt expectation), K151
+  pure-decline stays green.
+- REFACTOR_243_1 (`PMD CognitiveComplexity ×2`): memberKeysByOwner +
+  unclaimedMethodKeys extracted; behavior-identical, placement
+  documented.
+- Full gates (this item, after REFACTOR): java-lint zero new
+  findings; adapter-test 320/320 zero failures on the clean tree.
 
 ## Item 3 — C7vvL: one-side-correlated override suppression
 
