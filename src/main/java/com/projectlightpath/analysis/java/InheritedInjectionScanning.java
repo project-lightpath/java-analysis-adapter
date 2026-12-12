@@ -74,20 +74,8 @@ final class InheritedInjectionScanning {
       List<SourceMetadataScannerState.InjectionPoint> injectionPoints) {
     // 1. The injection member keys of EVERY owner (field and method
     // kinds only; constructor points never route the member filter).
-    Map<String, Set<String>> membersByOwner = new HashMap<>();
-    for (SourceMetadataScannerState.InjectionPoint point : injectionPoints) {
-      if (!"field".equals(point.kind()) && !"method".equals(point.kind())) {
-        continue;
-      }
-      if (memberStaticOrFinal(scanner, point)) {
-        continue;
-      }
-      String key = "field".equals(point.kind())
-          ? point.member()
-          : initializerMemberKey(point.member(), point.parameters());
-      membersByOwner.computeIfAbsent(point.ownerType(), ignored -> new HashSet<>())
-          .add(key);
-    }
+    Map<String, Set<String>> membersByOwner =
+        memberKeysByOwner(scanner, injectionPoints);
     // 2. Eligible bases only; witnessed keys per bean-evidence child.
     Map<String, Set<String>> result = new HashMap<>();
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
@@ -119,6 +107,33 @@ final class InheritedInjectionScanning {
   }
 
   /**
+   * The member-key collection pass (step 1 of the witness builder) —
+   * field and method points only, static/final members excluded by
+   * the declaration-window defense, keys computed by kind. PMD
+   * CognitiveComplexity forced the extraction; behavior-identical.
+   */
+  private static Map<String, Set<String>> memberKeysByOwner(
+      SourceMetadataScanner scanner,
+      List<SourceMetadataScannerState.InjectionPoint> injectionPoints) {
+    Map<String, Set<String>> membersByOwner = new HashMap<>();
+    for (SourceMetadataScannerState.InjectionPoint point : injectionPoints) {
+      String kind = point.kind();
+      if (!"field".equals(kind) && !"method".equals(kind)) {
+        continue;
+      }
+      if (memberStaticOrFinal(point)) {
+        continue;
+      }
+      String key = "field".equals(kind)
+          ? point.member()
+          : initializerMemberKey(point.member(), point.parameters());
+      membersByOwner.computeIfAbsent(point.ownerType(), ignored -> new HashSet<>())
+          .add(key);
+    }
+    return membersByOwner;
+  }
+
+  /**
    * True when the injection point's member carries the witness
    * filter's static (any kind) or final (fields only — ArC keeps
    * final initializer methods) modifier. The probe reads the
@@ -141,7 +156,6 @@ final class InheritedInjectionScanning {
    * reply-with-issue-link scope, not fixed here).
    */
   private static boolean memberStaticOrFinal(
-      SourceMetadataScanner scanner,
       SourceMetadataScannerState.InjectionPoint point) {
     int start = "method".equals(point.kind())
         ? SourceMetadataScanner.declarationStart(point.file(), point.sourceOffset())
@@ -223,37 +237,64 @@ final class InheritedInjectionScanning {
       }
     }
     Set<String> baseNames = baseKeyNames(baseMethodKeys);
-    Set<String> witnessed = new HashSet<>();
+    Set<String> witnessedMethodKeys = new HashSet<>();
     boolean fieldWitness = false;
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(file)) {
         String typeName = scanner.typeContaining(file, type.start());
-        if (typeName.equals(baseTypeName)
-            || !InheritedSuperclassResolution.extendedSuperclass(scanner, file, typeName)
-                .map(baseTypeName::equals)
-                .orElse(false)) {
-          continue;
-        }
-        if (!(promotedTypes.contains(typeName)
-            || FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
-                scanner, file, typeName))) {
+        Set<String> unclaimed =
+            unclaimedMethodKeys(scanner, baseTypeName, promotedTypes,
+                baseMethodKeys, baseNames, file, type, typeName);
+        if (unclaimed == null) {
           continue;
         }
         fieldWitness = true;
-        Set<String> declared =
-            declaredInitializerKeys(scanner, file, typeName, baseNames);
-        for (String key : baseMethodKeys) {
-          if (!declared.contains(key)) {
-            witnessed.add(key);
-          }
-        }
+        witnessedMethodKeys.addAll(unclaimed);
       }
     }
+    Set<String> witnessed = new HashSet<>(witnessedMethodKeys);
     if (fieldWitness) {
       witnessed.addAll(baseFieldKeys);
     }
     return Set.copyOf(witnessed);
+  }
+
+  /**
+   * The base's method keys that one single-level extends-clause child
+   * of the base does NOT itself declare in the initializer key
+   * domain — the per-child contribution of the witness loop (PMD
+   * CognitiveComplexity forced the extraction; behavior-identical).
+   * Returns NULL when the type is not a bean-evidence child of the
+   * base (not extending it, same-named, or not bean evidence) —
+   * contributes nothing; an EMPTY set means the child witnesses the
+   * FIELDS but claims every base method key.
+   */
+  private static Set<String> unclaimedMethodKeys(
+      SourceMetadataScanner scanner,
+      String baseTypeName,
+      Set<String> promotedTypes,
+      Set<String> baseMethodKeys,
+      Set<String> baseNames,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type,
+      String typeName) {
+    if (typeName.equals(baseTypeName)
+        || !InheritedSuperclassResolution.extendedSuperclass(scanner, file, typeName)
+            .map(baseTypeName::equals)
+            .orElse(false)) {
+      return null;
+    }
+    if (!(promotedTypes.contains(typeName)
+        || FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
+            scanner, file, typeName))) {
+      return null;
+    }
+    Set<String> declared =
+        declaredInitializerKeys(scanner, file, typeName, baseNames);
+    Set<String> unclaimed = new HashSet<>(baseMethodKeys);
+    unclaimed.removeAll(declared);
+    return unclaimed;
   }
 
   /**
