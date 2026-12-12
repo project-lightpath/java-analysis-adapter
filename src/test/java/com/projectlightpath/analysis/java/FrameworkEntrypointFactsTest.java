@@ -11712,6 +11712,135 @@ final class FrameworkEntrypointFactsTest {
             + "decline; facts: " + injections);
   }
 
+  /**
+   * K149 (#243 item 1, C7vu-, RED): an {@code @ApplicationScoped}
+   * abstract Base's {@code @Inject} FIELD members are real through a
+   * single-level concrete BEAN subclass — ArC 3.40.1
+   * {@code Injection.forClassBean} recurses the superclass chain
+   * ({@code getClassByName(beanArchiveIndex, superName)}) and
+   * harvests the ancestor's {@code @Inject} fields per declaration
+   * with NO visibility check (PRIVATE fields included — the
+   * first-hand receipt in PLAN-243 §1 item 1), so both the private
+   * and the package-private base fields inject through the child
+   * bean. Today the member gate declines every base member (the
+   * abstract base is not a candidate kind). The GREEN shape: an
+   * inherited-INJECTION witness channel mirroring the observer
+   * witness (base carries a bean-defining annotation; a single-level
+   * bean-evidence child witnesses; facts keep the BASE as owner).
+   */
+  @Test
+  void k149InheritedInjectionFieldsWitnessed() throws IOException {
+    Path root = quarkusRoot("quarkus-k149/src/main/java");
+    write(root, "demo/Helper149.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper149 { }
+        """);
+    write(root, "demo/Base149.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base149 {
+          @Inject Helper149 privateField;
+          @Inject Helper149 packageField;
+        }
+        """);
+    write(root, "demo/Child149.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child149 extends Base149 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(2, injections.size(),
+        "both inherited base fields are real injections through the "
+            + "child bean (ArC forClassBean walks superName and "
+            + "harvests fields with NO visibility check — the private "
+            + "receipt); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base149#privateField"))
+            .count(),
+        "the private base field's fact keeps the BASE as owner; "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base149#packageField"))
+            .count(),
+        "the package-private base field's fact keeps the BASE as "
+            + "owner; facts: " + injections);
+  }
+
+  /**
+   * K150 (#243 item 1, C7vu-, RED): inherited INITIALIZER methods
+   * with ArC's bottom-up seenMethods dedup — the base's
+   * {@code @Inject} initializer that the bean child does NOT
+   * declare stays a real injection (the child's forClassBean walk
+   * harvests it top-down); a base initializer whose
+   * name+parameter key the child DECLARES is suppressed EVEN WHEN
+   * the child's override is UN-ANNOTATED (ArC records every child
+   * method into seenMethods before walking up — the first-hand
+   * receipt: "injections are discovered bottom-up to easily skip
+   * overriden methods"; nothing replaces it, the pair emits
+   * nothing). Cells: retained initializer = 1 fact (base owner);
+   * overridden pair = 0 facts.
+   */
+  @Test
+  void k150InheritedInitializerDedup() throws IOException {
+    Path root = quarkusRoot("quarkus-k150/src/main/java");
+    write(root, "demo/Helper150.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper150 { }
+        """);
+    write(root, "demo/Base150.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base150 {
+          @Inject void retained(Helper150 helper) { }
+          @Inject void overridden(Helper150 helper) { }
+        }
+        """);
+    write(root, "demo/Child150.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child150 extends Base150 {
+          void overridden(Helper150 helper) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.size(),
+        "exactly the RETAINED initializer emits (the overridden pair "
+            + "is suppressed by ArC's bottom-up seenMethods even "
+            + "with the child's override UN-ANNOTATED); facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base150#retained"))
+            .count(),
+        "the retained initializer's fact keeps the BASE as owner; "
+            + "facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("overridden"))
+            .count(),
+        "the overridden pair emits NOTHING (no base fact, no child "
+            + "fact — the child's override is un-annotated); facts: "
+            + injections);
+  }
+
   // ------------------------------------------------------------------
   // K123/K124/K124b (the two-layer guard and the @Path value mask).
   // ------------------------------------------------------------------
