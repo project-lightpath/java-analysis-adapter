@@ -11807,6 +11807,72 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K154 (#243 review round-4 finding 1): the METHOD-KIND phantom
+   * via the containing-empty owner fallback — an UNCLOSED sibling
+   * type in the base's file is dropped by
+   * {@code extractTypeDeclarations} (no matching close), but
+   * {@code methods()} still mints its {@code @Inject} method, and
+   * the containing-empty fallback renders the owner as
+   * {@code file.typeName()} — the ELIGIBLE BASE's name. The scope
+   * gate must cover METHOD points too (the round-3 exemption was
+   * under-broad: methods() cannot mint a LOCAL, but it can mint an
+   * unextracted-sibling or anonymous-body method). The fixture is
+   * DELIBERATELY malformed (the unclosed type swallows the rest of
+   * the file — the branch is last) — the bounded model must hold
+   * for non-compiling inputs (the compiling-archive contract:
+   * POSSIBLE facts, decline-safe).
+   */
+  @Test
+  void k154UnclosedSiblingMethodPhantomDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k154/src/main/java");
+    write(root, "demo/Helper154.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper154 { }
+        """);
+    write(root, "demo/Base154.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base154 {
+          @Inject Helper154 widget;
+        }
+        class Second154 {
+          @Inject public void init(Helper154 other) { }
+        """);
+    write(root, "demo/Child154.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child154 extends Base154 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.size(),
+        "the real base field still witnesses through the bean child "
+            + "(the bounded model holds for the malformed file); "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base154#widget"))
+            .count(),
+        "the real field's fact names the base; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base154#init"))
+            .count(),
+        "the METHOD minted from the UNCLOSED sibling type — its "
+            + "owner rendered as the file-primary base name by the "
+            + "containing-empty fallback — never witnesses through "
+            + "the third arm (the scope gate covers method points "
+            + "too); facts: " + injections);
+  }
+
+  /**
    * K150 (#243 item 1, C7vu-, RED): inherited INITIALIZER methods
    * with ArC's bottom-up seenMethods dedup — the base's
    * {@code @Inject} initializer that the bean child does NOT
