@@ -373,3 +373,32 @@ the GREEN fix commit; gates re-run below.
 `make adapter-coverage` runs once after all four items close (the
 floor is a merge-blocking CI regression gate; each item's mandatory
 per-item gates are adapter-test + java-lint, both run above).
+
+ROUND 5 (verdict: ROUND-5-CLEAN — the loop closes):
+- All four R4 fix traces verified (the K154 repro declines at the
+  null-owner guard; first-in-body methods pass by the identical
+  depth expressions; fields never hit the skip; '\n'-anchored
+  methods pass at member depth); fresh-eyes sweep clean — no fifth
+  fabrication vector; the three defenses compose
+  conjunctively-independently (K154's both-halves pin + K149's
+  fake-shape pin prove the coverage split).
+- MINOR (finding 1, folded pre-push): the gate's RAW-source pass
+  could wipe a whole type's inherited facts when a header comment
+  contains a '{' (the raw typeBodyOpening walk stops at the
+  commented brace; uniformly decline-direction, never fabricated,
+  flips no pin) — the gate now passes `literalMaskedSource()`
+  exactly as the precedent callers do (comment-stripped structural
+  base + literal-blanked), and the under-claiming prose clause is
+  corrected.
+- NIT (finding 2, deferred): memberStaticOrFinal's per-point full
+  file masking is O(points × filesize) — a memo would follow the
+  FileExtracts precedent on the next touch; lanes green in budget.
+- #246 restated: the sentinel half stays correctly routed (a
+  named-inside-anon member legitimately passes the scope gate and
+  keys 'unknown'; the full fabrication needs the #246 sentinel
+  class).
+- Cost-effectiveness judgment honored: only MINOR/NIT remained;
+  no behavioral finding. THE ADVERSARIAL LOOP IS CLOSED after five
+  rounds: R1 JLS-8.3 modifiers, R2 string-literal phantom,
+  R3 local-variable phantom, R4 unclosed-sibling method phantom —
+  four fabricators caught, red-verified, fixed, mutation-proven.

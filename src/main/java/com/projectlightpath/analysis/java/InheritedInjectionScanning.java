@@ -140,11 +140,16 @@ final class InheritedInjectionScanning {
       // first-in-body methods, whose brace depth AT the anchor is
       // outer-of-body (a naive offset gate would false-decline
       // them — the round-4 fix-direction note). isTypeMemberScope
-      // itself reads only typeBodyOpening's header walk (braces
-      // inside annotation args are parenthesized) and the
-      // literal-masked depth index, so passing the raw source here
-      // matches the TextLayer13 precedent callers' behavior; any
-      // divergence is decline-direction (round-4 finding 4
+      // itself, when given the LITERAL-MASKED source (the precedent
+      // callers' form, round-5 finding 1: a comment containing '{'
+      // between the class keyword and the body brace would stop the
+      // RAW typeBodyOpening walk at the commented brace and wipe the
+      // WHOLE TYPE's inherited facts — uniformly decline-direction,
+      // never fabricated, but the masked pass removes the vector and
+      // matches the precedent), reads only typeBodyOpening's header
+      // walk plus the literal-masked depth index. The anchor probe
+      // in memberStaticOrFinal keeps the raw-vs-masked comparison
+      // independently (its own masked copy, round-4 finding 4
       // documented-inline).
       int gateIndex = point.sourceOffset();
       if (gateIndex < point.file().source().length()
@@ -152,7 +157,10 @@ final class InheritedInjectionScanning {
         gateIndex++;
       }
       if (!SourceMetadataScannerTextLayer13.isTypeMemberScope(
-              point.file(), point.file().source(), gateIndex)) {
+              point.file(),
+              SourceMetadataScannerFileExtracts.of(point.file())
+                  .literalMaskedSource(),
+              gateIndex)) {
         continue;
       }
       if (memberStaticOrFinal(point)) {
