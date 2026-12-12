@@ -88,9 +88,26 @@ this corpus (item-1's grade pinning has an observed value); and
 surefire 3.6.1 silently runs ZERO tests on a combined
 `Class#method1+method2` filter in this repo — every filtered run
 must be verified as a non-zero test count (phase B is two
-single-method invocations for that reason). PHASE-B (guard
-removed; spike cell expect PASS, K125 expect STILL PASS) is the
-only remaining gate on item 3's confidence update from 0.55.
+single-method invocations for that reason).
+
+PHASE-B RECEIPT (run 2026-12-11, same worktree, the multi_type_file
+guard removed — mark `SPIKE-243L` at JavacMemberCorrelation.java:277
+— and one single-method invocation per cell, each verified by a
+method-named surefire XML record): B1 spike cell Tests run: 1,
+Failures: 0 — the GENUINE override now suppresses the inherited
+observer (base fact count 0 as expected). B2 K125 Tests run: 1,
+Failures: 0 — the obscured overload KEEPS both facts exactly as the
+\u0001 tag guaranteed, because under correlation the child's
+parameter renders the NESTED `demo.Child125.java.lang.String` and
+the two keys are genuinely different. SPIKE VERDICT: the item-3
+design's load-bearing invariant is CONFIRMED empirically — the
+STRICT variant both fixes C7vvL and preserves K125. The scratch
+tree removed the guard GLOBALLY (empirical probe only); the
+production design remains the OBSERVER-KEY-ONLY retry (segmented,
+evidence-triggered) as specified in §1 item 3. Item-3 confidence
+raised from 0.55 to 0.7; the residual risk moved to the SCOPING
+(retry wiring at the seam, the standing-pin sweep), no longer the
+core invariant.
 
 ### 0.4 #246 interactions (port, do not re-derive)
 
@@ -237,7 +254,7 @@ Confidence 0.75: bounded, the evidence channel pattern exists, and
 the owner-domain unification is now pinned on the shared helper;
 risk is in ArC's dependent-bean discovery detail (receipt first).
 
-### Item 3 — C7vvL: one-side-correlated override suppression (confidence 0.55 pre-spike)
+### Item 3 — C7vvL: one-side-correlated override suppression (confidence 0.7 post-spike; see the §0.3 phase-B receipt)
 
 Design: a STRICT correlation variant for the observer key only —
 when the standard `correlatedMethod` abstains with `multi_type_file`
@@ -291,10 +308,13 @@ in the group keep abstaining; (d) opt-out
 (`flpath.java.symbolindex=false`) keeps the whole text residual
 (K122).
 
-Confidence 0.55 pre-spike (hardest; the \u0001 tag's recorded
-purpose is exactly "no cross-domain collisions" — relaxing at the
-seam must not reintroduce the false collision the tag closed).
-Spike receipt updates this number.
+Confidence 0.7 post-spike (was 0.55; §0.3's phase-B receipt
+confirms empirically that the strict retry fixes C7vvL while K125
+stays green — the \u0001 tag's "no cross-domain collisions" purpose
+survives via correlation's genuine type recording, and the tag
+remains fallback defense when the retry also abstains). Residual
+risk: the scoping/wiring of the observer-key-only retry and the
+standing-pin sweep, not the core invariant.
 
 ### Item 4 — C7vvU: whitespace-aware qualified annotation names (confidence 0.85)
 
