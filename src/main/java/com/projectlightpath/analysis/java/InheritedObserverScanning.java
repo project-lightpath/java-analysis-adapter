@@ -379,13 +379,21 @@ final class InheritedObserverScanning {
    * cross-domain collisions in any archive the scanner accepts; the
    * earlier un-tagged claim in this javadoc predates the tag and is
    * SUPERSEDED. The mixed-domain truth (per the #238 record:
-   * round 14, C-p1U): when only ONE side correlates, a GENUINE
-   * override compares across domains, falls OPEN, and the base
-   * keeps an EXTRA fact — emitted at POSSIBLE, never a false
-   * DEFINITE (the same one-side-correlated over-approximation K122
-   * pins for the un-correlated set; the decline-direction root loss
-   * was only half the truth; the tag still protects K125's obscured
-   * overload from the ArC-INCORRECT decline, a false collision).
+   * round 14, C-p1U; CORRECTED by #243 item 3 for the multi_type_file
+    * arm): when only ONE side correlates, a GENUINE override
+    * compares across domains and falls OPEN — the base keeps an
+    * EXTRA fact, emitted at POSSIBLE, never a false DEFINITE (the
+    * same one-side-correlated over-approximation K122 pins for the
+    * un-correlated set). Since #243 item 3 (C7vvL) the
+    * multi_type_file ABSTENTION no longer strands a side in the
+    * TEXT domain: the STRICT retry correlates it (K153), so the
+    * residual now covers only the OTHER abstention causes
+    * (comment-corrupted, error-typed, absent, window-mismatched —
+    * plus a strict retry that also abstains). The tag still
+    * protects K125's obscured overload — under the retry K125's
+    * child CORRELATES to the NESTED demo.Child125.java.lang.String
+    * and the keys stay genuinely different; the tag remains the
+    * fallback when the retry also abstains.
    * The #62 abstention channel never enters `scan.diagnostics()`
    * (JavacMemberCorrelation), so there is no DEFINITE-promotion blast
    * radius. OPT-OUT (`flpath.java.symbolindex=false`) keeps the
@@ -399,12 +407,30 @@ final class InheritedObserverScanning {
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.MethodInfo method) {
     if (JavacSourceSymbolIndex.enabled()) {
-      Optional<JavacSourceSymbolIndex.MemberInfo> correlated =
-          JavacMemberCorrelation.of(scanner)
-              .correlatedMethod(file, scanner.ownerTypeFor(file, method), method)
-              .memberOptional();
-      if (correlated.isPresent()) {
-        JavacSourceSymbolIndex.MemberInfo member = correlated.orElseThrow();
+      JavacMemberCorrelation correlation = JavacMemberCorrelation.of(scanner);
+      JavacCorrelation correlated =
+          correlation.correlatedMethod(file, scanner.ownerTypeFor(file, method), method);
+      // #243 item 3 (C7vvL): the STRICT observer-key retry — fired
+      // ONLY when the standard path abstained with multi_type_file
+      // (a non-build-failed index by construction: withSilencedEvidence
+      // converts build-failed abstentions to EMPTY, so the abstention
+      // code is absent there and the retry cannot fire). The retry
+      // keeps every other abstention guard and the windowed offset
+      // identity (JavacMemberCorrelation.correlatedMethodStrict); a
+      // retry that also abstains hands the member to the TEXT arm —
+      // the K125 fallback defense (the \u0001 tag then holds the
+      // cross-domain line exactly as it did before #243).
+      if (correlated.memberOptional().isEmpty()
+          && correlated.abstentionOptional()
+              .map(evidence -> evidence.code().equals("multi_type_file"))
+              .orElse(false)) {
+        correlated = correlation.correlatedMethodStrict(
+            file, scanner.ownerTypeFor(file, method), method);
+      }
+      Optional<JavacSourceSymbolIndex.MemberInfo> member =
+          correlated.memberOptional();
+      if (member.isPresent()) {
+        JavacSourceSymbolIndex.MemberInfo info = member.orElseThrow();
         // #238 item 1 (CR-D): the canonical key carries a \u0001
         // domain tag the text key cannot produce in a compiling
         // archive (U+0001 is not an identifier character and the
@@ -421,11 +447,11 @@ final class InheritedObserverScanning {
         // tagged section is never empty, so the untagged return
         // slot cannot complete a cross-domain string match).
         StringBuilder key = new StringBuilder(method.name()).append('\u0000');
-        for (String parameter : member.parameterTypes()) {
+        for (String parameter : info.parameterTypes()) {
           key.append('\u0001').append(parameter.replaceAll("\\s+", "")).append(',');
         }
         return key.append('\u0000')
-            .append(member.returnType().replaceAll("\\s+", ""))
+            .append(info.returnType().replaceAll("\\s+", ""))
             .toString();
       }
     }

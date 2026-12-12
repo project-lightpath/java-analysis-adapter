@@ -12016,6 +12016,97 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
+  /**
+   * K153b (#243 item 3 control, hazard (a)): a same-NAME
+   * same-ARITY member in the OTHER top-level type of the child's
+   * file never disturbs the retry — the correlation group is
+   * same-file OWNER-scoped ({@code sameFileOwnerMembers} filters
+   * index.type(owner) to the candidate's own file), so the strict
+   * retry correlates the override undisturbed and the shape behaves
+   * exactly like K153 (the observable is pinned regardless of
+   * mechanism).
+   */
+  @Test
+  void k153bSameNameSiblingInOtherTopLevelTypeUndisturbed() throws IOException {
+    Path root = quarkusRoot("quarkus-k153b/src/main/java");
+    write(root, "demo/Base153b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base153b {
+          void onEvt(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/Child153b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child153b extends Base153b {
+          void onEvt(@Observes String event) { }
+        }
+        class Helper153b {
+          void onEvt(String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child153b#onEvt").size(),
+        "the override emits through the direct arm, undisturbed by "
+            + "the same-name sibling in the other top-level type; "
+            + "facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.Base153b#onEvt").size(),
+        "the owner-scoped strict retry still suppresses the "
+            + "inherited observer; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K153c (#243 item 3 control, hazard (b)): the
+   * {@code comment_corrupted_parameters} guard fires BEFORE the
+   * strict retry can — a comment inside the child override's
+   * parameter list keeps the member on the TEXT key and the
+   * base keeps the EXTRA fact (the one-side-correlated residual,
+   * POSSIBLE-graded, the narrowed post-#243 set the
+   * observerSignatureKey javadoc records). Pinned so the retry's
+   * tolerance can never leak past the comment guard.
+   */
+  @Test
+  void k153cCommentCorruptedParametersStayAbstained() throws IOException {
+    Path root = quarkusRoot("quarkus-k153c/src/main/java");
+    write(root, "demo/Base153c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base153c {
+          void onEvt(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/Child153c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child153c extends Base153c {
+          void onEvt(@Observes /* note */ String event) { }
+        }
+        class Helper153c { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child153c#onEvt").size(),
+        "the child's override still emits through the direct arm; "
+            + "facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Base153c#onEvt").size(),
+        "the comment-corrupted parameters keep the child on the "
+            + "TEXT key — the comment guard fires before the strict "
+            + "retry and the base KEEPS the extra fact (the "
+            + "narrowed one-side-correlated residual, POSSIBLE, "
+            + "never a false DEFINITE); facts: "
+            + facts.frameworkFacts());
+  }
+
   // ------------------------------------------------------------------
   // K123/K124/K124b (the two-layer guard and the @Path value mask).
   // ------------------------------------------------------------------
