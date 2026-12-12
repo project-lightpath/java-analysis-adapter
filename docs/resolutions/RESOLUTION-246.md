@@ -281,3 +281,18 @@ Audit results (recorded; no code change — no LIVE blind path found):
   (post-#165-rounds); the recorded K138 probe there was deleted there per
   its discipline, and no probe is added HERE because the arm's reach is
   pinned by existing committed cells.
+
+## Final gates (pre-PR)
+
+- `make adapter-coverage` (#75 lane): PASS — the mixed-JVM bundle (17-pinned
+  suite + the digest-pinned JDK-25 java25 append, fail-closed guards intact)
+  with all A-F changes in the denominator, `check@coverage-floor` BUILD
+  SUCCESS (BUNDLE LINE COVEREDRATIO >= the 0.85 floor, `ManualAnalysisMain`
+  excluded per #75).
+- `make adapter-test`: zero failures at every item's gate (1348→1352 default
+  lane growth: +k133/k134/k142/k144/k145/k146/k147/k148/k149/k130/k131/
+  k135/k136/k132; +1 large-archive; +325→+327 sootup lane).
+- `make java-lint`: PASS at every item's gate — ZERO new PMD findings
+  introduced by #246 (the one GodClass trip in §D was fixed in-place by the
+  documented placement change before the gate); THREE baseline findings
+  resolved cumulatively across the item gates.
