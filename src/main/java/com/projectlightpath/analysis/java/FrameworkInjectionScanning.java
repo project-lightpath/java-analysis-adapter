@@ -95,9 +95,37 @@ final class FrameworkInjectionScanning {
 
     private static boolean componentOrPath(
         SourceMetadataScanner scanner, AnalysisContext.Framework framework, SourceFile file) {
+      // #238 item 3: the Quarkus disjunct is the unified findBeans
+      // predicate — an @Inject member of a non-candidate kind is never
+      // injected (no bean, no instance). This is the FILE-level gate;
+      // the field/method block below keeps it. The @Path disjunct is
+      // FAITHFUL: the arm admits the @Path-annotated TYPE ITSELF as a
+      // Quarkus REST resource (its own annotation block — implementor
+      // inheritance is no part of the admission rationale; Jakarta
+      // REST 3.1 §3.6 scopes annotation inheritance to METHOD
+      // annotations on superclasses/interfaces); a @Path resource IS
+      // a Quarkus bean, and its @Inject members are real injections.
+      // K127h: the file-level @Path disjunct gets the SAME masked
+      // chain as the nested arm — maskAnnotationArguments(
+      // maskStringLiterals(stripComments(...))) — a nested
+      // @Wrap(@Path("/unused")) VALUE no longer false-admits, and a
+      // two-literal shape does not void the real @Path. The arm stays
+      // member-kind-blind (interfaces CAN syntactically declare
+      // @Inject FIELDS — implicitly public static final, JLS 9.3;
+      // never an injected field under CDI 4.1 §3.6, which requires a
+      // NON-STATIC, NON-FINAL field of a BEAN CLASS — a documented
+      // over-approximation, observed by the kind-blind INJECT_FIELD
+      // scanner and admitted only through these textual arms; default
+      // METHODS are the real member-side surface).
       return framework == AnalysisContext.Framework.QUARKUS
-          ? scanner.cdiBean(file.classAnnotationBlock())
-              || scanner.hasAnnotation(file.classAnnotationBlock(), "Path")
+          ? FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
+              scanner, file, file.typeName())
+              || scanner.hasAnnotation(
+                  SourceMetadataScanner.maskAnnotationArguments(
+                      SourceMetadataScanner.maskStringLiterals(
+                          SourceMetadataScanner.stripComments(
+                              file.classAnnotationBlock()))),
+                  "Path")
           : scanner.springComponent(file);
     }
 
