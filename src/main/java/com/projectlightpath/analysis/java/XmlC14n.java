@@ -78,12 +78,45 @@ final class XmlC14n {
       } else if (child.getNodeType() == Node.TEXT_NODE
           || child.getNodeType() == Node.CDATA_SECTION_NODE) {
         String text = child.getNodeValue().replace("\r\n", "\n").replace('\r', '\n');
-        if (!text.trim().isEmpty()) {
+        // The Go oracle drops whitespace-ONLY text nodes by Go
+        // strings.TrimSpace (UNICODE whitespace: NBSP, U+3000, etc. -
+        // REVIEW_244 finding 1, pinned by golden c14n-ws); non-whitespace
+        // nodes are appended VERBATIM, never trimmed.
+        if (!isGoWhitespace(text)) {
           output.append(escape(text));
         }
       }
     }
     output.append("</").append(element.getLocalName()).append('>');
+  }
+
+  /** True when every character is in Go's strings.TrimSpace set. */
+  private static boolean isGoWhitespace(String text) {
+    if (text.isEmpty()) {
+      return true;
+    }
+    for (int index = 0; index < text.length(); index++) {
+      if (!isGoWhitespace(text.charAt(index))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static boolean isGoWhitespace(char value) {
+    if (value == '\t' || value == '\n' || value == 0x0B || value == 0x0C
+        || value == '\r' || value == ' ') {
+      return true;
+    }
+    return value == 0x00A0
+        || value == 0x1680
+        || (value >= 0x2000 && value <= 0x200A)
+        || value == 0x2028
+        || value == 0x2029
+        || value == 0x202F
+        || value == 0x205F
+        || value == 0x3000
+        || value == 0x0085;
   }
 
   private static List<String[]> renderAttributes(Element element) {
@@ -176,7 +209,12 @@ final class XmlC14n {
         return skipUntil(start + 9, "]]>", "an unterminated CDATA section");
       }
       if (xml.startsWith("<?", start)) {
-        checkEncodingDeclaration(start);
+        // REVIEW_244 finding 2: the encoding check is scoped to a document-
+        // LEADING <?xml declaration only - the Go oracle skips all other
+        // processing-instruction content entirely.
+        if (start == 0 && xml.startsWith("<?xml", start)) {
+          checkEncodingDeclaration(start);
+        }
         return skipUntil(start + 2, "?>", "an unterminated processing instruction");
       }
       return scanTag(start);

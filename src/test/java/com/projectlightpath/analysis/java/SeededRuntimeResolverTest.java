@@ -177,6 +177,12 @@ class SeededRuntimeResolverTest {
             + "/com/./x.jar")), "self-canonical");
     assertDecodeRejected(MavenEvidenceRequests.valid(List.of(
         MavenEvidenceTestEnvironment.canonical(ENV.seededRepository())
+            + "/com/../x.jar")), "self-canonical");
+    assertDecodeRejected(MavenEvidenceRequests.valid(List.of(
+        MavenEvidenceTestEnvironment.canonical(ENV.seededRepository())
+            + "/com/")), "self-canonical");
+    assertDecodeRejected(MavenEvidenceRequests.valid(List.of(
+        MavenEvidenceTestEnvironment.canonical(ENV.seededRepository())
             + "/a\\\\b.jar")), "self-canonical");
   }
 

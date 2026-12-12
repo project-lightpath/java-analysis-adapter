@@ -36,6 +36,11 @@ class XmlC14nTest {
         "cb9686422cca4a3bb19b873af326adc835b380b9a9558fe53f5c7472d862dd43");
     golden("c14n-v4",
         "f6ef6efc720ffa991aa20c18034a412d944ecff229dee0095beb5c090248de47");
+    // C11 (REVIEW_244 finding 1): whitespace-ONLY text nodes drop under Go
+    // strings.TrimSpace - including NBSP and U+3000 - while non-whitespace
+    // text stays VERBATIM (never trimmed).
+    golden("c14n-ws",
+        "abe1f3b62c1a63133d084f4a7bc3d62df74e2e0d962cb0aa837bf824ebf1459f");
   }
 
   private static void golden(String name, String digest) throws IOException {
@@ -163,6 +168,13 @@ class XmlC14nTest {
     for (String xml : accepted) {
       assertDoesNotThrow(() -> XmlC14n.canonicalize(xml), xml);
     }
+    // REVIEW_244 finding 2: a NON-leading processing instruction carrying an
+    // encoding pseudo-attribute is ACCEPTED (the Go oracle skips PI content;
+    // the check is scoped to the document-leading <?xml declaration).
+    assertDoesNotThrow(() -> XmlC14n.canonicalize(
+        "<r><?panel encoding=\"UTF-16\"?><e>t</e></r>"));
+    assertDoesNotThrow(() -> XmlC14n.canonicalize(
+        "<?panel encoding=\"UTF-16\"?><r/>"));
     List<String> rejected = List.of(
         "<?xml version=\"1.0\" encoding=\"UTF8\"?><r/>",
         "<?xml version=\"1.0\" encoding=\"utf8\"?><r/>",

@@ -167,6 +167,7 @@ class MavenEvidenceJsonTest {
     assertRequestFails(mavenStep("\"goal\":\"gen\",\"properties\":{}"), "properties");
     assertRequestFails(nonMavenStep("\"tool\":\"python\",\"argv\":[\"a\"]"), "tool");
     assertRequestFails(nonMavenStep("\"tool\":\"javac\""), "argv");
+    assertRequestFails(nonMavenStep("\"tool\":\"javac\",\"argv\":[]"), "argv");
     assertRequestFails(nonMavenStep("\"tool\":\"javac\",\"goal\":\"gen\",\"argv\":[\"a\"]"), "goal");
     assertRequestFails(mavenStep("\"goal\":\"gen\",\"nope\":1"), "nope");
     assertRequestFails(mavenStep("\"goal\":\"gen\",\"outputRoots\":[]"), "outputRoots");

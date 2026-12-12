@@ -117,10 +117,14 @@ final class MavenEvidenceService {
   /** The computed helper JAR fingerprint, with the classes-dir fallback. */
   static String helperJarFingerprint() {
     try {
-      Path location = Path.of(MavenEvidenceService.class
-          .getProtectionDomain().getCodeSource().getLocation().toURI());
-      if (Files.isRegularFile(location, LinkOption.NOFOLLOW_LINKS)) {
-        return MavenArtifactDigests.sha256File(location);
+      java.security.ProtectionDomain domain =
+          MavenEvidenceService.class.getProtectionDomain();
+      if (domain != null && domain.getCodeSource() != null
+          && domain.getCodeSource().getLocation() != null) {
+        Path location = Path.of(domain.getCodeSource().getLocation().toURI());
+        if (Files.isRegularFile(location, LinkOption.NOFOLLOW_LINKS)) {
+          return MavenArtifactDigests.sha256File(location);
+        }
       }
     } catch (IllegalArgumentException | java.net.URISyntaxException error) {
       return fallback();
