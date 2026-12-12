@@ -4,10 +4,10 @@ Issue: #244. Branch: `issue-244-maven-coordinate-evidence`, based on origin/main
 `1b338df3`. Related-but-separate: #245 (LOADER adopts contract fields) — the
 consumer/loader side is explicitly OUT of scope here; zero edits to
 `AnalysisContextLoader*`, `AnalysisContext` model semantics, or any existing
-test. PLAN-244 revision 2: adversarial plan-review round 1 findings 1–12
-folded (BLOCKER 1, MAJORS 2–6, MINORS 7–11, NIT 12); round-1 verified-sound
-list retained (D2, dep set, D1 divergence direction, D3, W2, occurrence
-semantics, M1/M5, X1–X4, TDD/gates/docs hygiene).
+test. PLAN-244 revision 5: adversarial plan-review rounds 1–4 folded
+(round 1: findings 1–12 incl. BLOCKER 1; round 2: 13–21; round 3: 3.1–3.8;
+round 4 fold-verification: closures 1–3). Round-4 verified-sound list
+retained.
 
 ## Problem and boundary
 
@@ -482,14 +482,19 @@ consequences run in GREEN: `make supply-chain-scan`, `make license-inventory`
   divergence), U+2028/U+2029 raw; **W9b blank map keys rejected
   (properties/step-properties) — carried from the recovered helper's
   `scalarMap` blank-key check (F21)**.
-- **W10 generated steps (F8, extended by F-3.4)**: kind not in
+- **W10 generated steps (F8, extended by F-3.4 and round 4)**: kind not in
   `maven`/`non_maven` rejected; maven step with `argv` or `tool` rejected;
   maven step `goal` must match the GOAL token pattern; maven-step optional
   `properties` scalar-validated AND NON-EMPTY when present (empty optional
   containers rejected — preimage fork vs the omitempty struct reference);
-  non_maven step with `tool` not in `javac`/`jar`/`copy` rejected;
-  non_maven step without `argv`, with an EMPTY `argv`, or with `goal`
-  rejected; unknown step key rejected.
+  **EMPTY `outputRoots` rejected for the same preimage-fork reason (round 4;
+  the round-3 wire probe itself carries `"outputRoots":[]` and the
+  omitempty fork applies identically)**; non_maven step with `tool` not in
+  `javac`/`jar`/`copy` rejected; non_maven step without `argv`, with an
+  EMPTY `argv`, or with `goal` rejected; unknown step key rejected;
+  **`id`/`required` are admitted untyped, exactly as the recovered
+  reference validated none of them (their bytes enter the preimage via
+  stringify either way — round 4 choice)**.
 - **W11 mountMap (F5/I5)**: not sorted by ID byte-wise, or containerPath not
   exactly `/external/<index>` → rejected.
 
@@ -503,8 +508,9 @@ consequences run in GREEN: `make supply-chain-scan`, `make license-inventory`
   values; I3 preimage excludes the fingerprint field (changing ONLY it does
   not change the digest); I4 non-sorted/duplicate profiles rejected; I5
   covered by W11; **I6 D6 divergence cell: a request containing `<` produces
-  a digest DIFFERENT from the Go encoder's (documented divergence fixture,
-  not a golden match)**.
+  a digest DIFFERENT from the Go encoder's — the Go-comparison value is
+  computed INLINE in the test by HTML-escaping the canonical form and
+  hashing it (no committed Go fixture needed; round 4 closure)**.
 
 `XmlC14nTest` (c14n11-v1 port):
 - C1 golden vectors v1–v4 (committed fixtures with the digests above; v4 —
@@ -609,8 +615,8 @@ writes the response atomically.
 
 ## Commit sequence (TDD)
 
-1. `PLAN_244` — this document (documentation commit; revision 3 folds review
-   rounds 1–2).
+1. `PLAN_244` — this document (documentation commit; revision 5 folds review
+   rounds 1–4).
 2. `RED_244` — all test classes above + pom dependency additions
    (behavior-neutral compile inputs; the recovered helper is NOT copied) +
    committed golden fixtures (c14n v1–v4, the F6/F13 TAB/LF rejection
