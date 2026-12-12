@@ -208,4 +208,11 @@ after fold: addressed in this revision; gates re-run below.
 Gate receipts were re-run after the REVIEW_244 fold (adapter-test,
 java-lint, adapter-coverage; supply-chain and license inventory were
 unaffected — the fold touched no dependency or license surface) and are
-recorded in the EVIDENCE commit.
+the receipts of record:
+
+- `make adapter-test` (post-fold): PASS — 3450 tests run, 0 failures.
+- `make java-lint` (post-fold): PASS — zero findings outside the
+  reviewed baseline.
+- `make adapter-coverage` (post-fold): PASS — bundle line coverage
+  **0.9265** (16220/17507 lines) over the 0.85 floor, mixed-JVM 17+25
+  union.
