@@ -348,7 +348,12 @@ boundary-rule links recorded in RESOLUTION-246 §C)**:
 - In-literal mint (`String s = "static @Inject H f;";`): `INJECT_FIELD`
   matches inside string literals (`FrameworkInjectionScanning:108` runs the
   matcher on raw `structuralSource`; §F's mask chains wrap other seams, not
-  this matcher's input) — pre-existing, unchanged.
+  this matcher's input) — pre-existing. ROUND-4 precision: the
+  `static`-spelled example itself DECLINES post-§C via the new modifier
+  gate (leading modifier group captures `static`), so the LIVE residual
+  class is the MODIFIER-FREE in-literal spell (`String s = "@Inject H f;";`)
+  — probe THAT shape when testing the residual; do not misread the
+  static-spelled decline as the class being closed.
 
 **Cells**: K146 (static field / final field / static initializer method
 decline; instance field + instance initializer method EMIT — controls) EXTENDED
