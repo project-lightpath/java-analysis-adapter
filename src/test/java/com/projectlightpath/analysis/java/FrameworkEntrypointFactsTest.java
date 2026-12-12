@@ -11796,4 +11796,193 @@ final class FrameworkEntrypointFactsTest {
             + "(maskStringLiterals interposed — control); facts: "
             + injections);
   }
+  /**
+   * K112 (#238 item 4, RED): a `@Produces` method inside an anonymous
+   * class in a bean field initializer + an `@Inject` consumer of the
+   * produced type. Today `factOwner` names the top-level class, so
+   * the producer candidate (and the consumer's match fact) fabricates
+   * the owner `demo.AnonProducer#produceWidget`; the anonymous owner
+   * (`AnonProducer$1`) is unnameable in the text seam — the candidate
+   * abstains.
+   */
+  @Test
+  void k112AnonymousProducerCandidateAbstains() throws IOException {
+    Path root = quarkusRoot("quarkus-k112/src/main/java");
+    write(root, "demo/AnonProducer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        @ApplicationScoped
+        public class AnonProducer {
+          Object seed = new Object() {
+            @Produces Widget produceWidget() { return null; }
+          };
+        }
+        """);
+    write(root, "demo/Widget.java", "package demo; public class Widget { }\n");
+    write(root, "demo/WidgetConsumer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class WidgetConsumer {
+          @Inject Widget widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("dependency_injection"))
+            .filter(item -> item.callee().startsWith("demo.AnonProducer#produceWidget"))
+            .count(),
+        "the anonymous-class producer's owner is unnameable (Outer$1) "
+            + "— the candidate abstains, no fabricated top-level "
+            + "owner; facts: " + facts.frameworkFacts());
+  }
+  /**
+   * K112b (#238 item 4, RED; plan-review round 3 finding 2 — the
+   * constant-body corner the anonymous-range list provably covers
+   * but no cell tested): a `@Produces` method inside an enum
+   * constant body + an `@Inject` consumer of the produced type.
+   * Today the candidate fabricates `demo.EnumProducer#produceGadget`
+   * (the constant body is javac's anonymous `E$1`, JLS 8.9.1 — a
+   * member the enum does not have); the gate abstains it.
+   */
+  @Test
+  void k112bEnumConstantBodyProducerCandidateAbstains() throws IOException {
+    Path root = quarkusRoot("quarkus-k112b/src/main/java");
+    write(root, "demo/EnumProducer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        @ApplicationScoped
+        public enum EnumProducer {
+          A {
+            @Produces Gadget produceGadget() { return null; }
+          };
+        }
+        """);
+    write(root, "demo/Gadget.java", "package demo; public class Gadget { }\n");
+    write(root, "demo/GadgetConsumer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class GadgetConsumer {
+          @Inject Gadget gadget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("dependency_injection"))
+            .filter(item -> item.callee().startsWith("demo.EnumProducer#produceGadget"))
+            .count(),
+        "the constant-body producer's real owner is the anonymous "
+            + "E$1 (JLS 8.9.1) — the candidate abstains, no "
+            + "fabricated enum owner; facts: " + facts.frameworkFacts());
+  }
+  /**
+   * K129 (#238 seed S4
+   * allocation — `new java.lang.@Mark Object() { @Produces ... }`.
+   * Java 17 permits the `@` after the dot; `qualifiedIdentifierEnd`
+   * previously rejected it (no anonymous range recorded, the
+   * producer's anonymous gate never fired, and the top-level owner
+   * was fabricated as the producer's identity). The fix delegates to
+   * the INLINE type-use skipper — `qualifiedIdentifierEnd` ->
+   * `segmentAfterDot` (the PMD-extracted helper) -> TextLayer08's
+   * OWN `skipInlineTypeUseAnnotations` (C-p08 correction: NOT
+   * TextLayer11's separate `skipTypeUseAnnotations`, which only
+   * TextLayer13 uses) — when the post-dot segment starts with `@`,
+   * preserving the anonymous range.
+   */
+  @Test
+  void k129TypeUseAnnotatedAnonymousDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k129/src/main/java");
+    write(root, "demo/Mark129.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.TYPE_USE)
+        public @interface Mark129 { }
+        """);
+    write(root, "demo/AnonProd129.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        @ApplicationScoped
+        public class AnonProd129 {
+          Object holder = new java.lang.@Mark129 Object() {
+            @Produces Widget129 produce() { return null; }
+          };
+        }
+        """);
+    write(root, "demo/Widget129.java", """
+        package demo;
+        public class Widget129 { }
+        """);
+    write(root, "demo/WidgetConsumer129.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class WidgetConsumer129 {
+          @Inject Widget129 widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.AnonProd129#produce"))
+            .count(),
+        "the type-use-annotated anonymous allocation's producer "
+            + "ABSTAINS — the anonymous range is recorded (the fix "
+            + "delegates the post-dot @ to TextLayer08's inline "
+            + "skipInlineTypeUseAnnotations), "
+            + "no fabricated top-level owner; facts: " + injections);
+  }
+  /**
+   * K113 (#238 item 5, PIN — the package-level veto residual,
+   * characterized): a `package-info.java` carrying
+   * `@jakarta.enterprise.inject.Vetoed` + a scoped concrete class
+   * with `@Observes` in that package. The text seam never models the
+   * package-level veto (ArC 3.40.1 `isVetoed`'s second arm, javap
+   * 3662–3688, FV1/FV2): `SourceMetadataScannerState.isDescriptorSource`
+   * excludes `package-info.java` at selection, so the scanner never
+   * sees the annotation and the observer keeps EMITTING (the
+   * recorded over-approximation; DECLINING it needs
+   * package-declaration modeling, PLAN-238 §2.5). PIN is green by
+   * construction — green today, green under every unrelated change;
+   * the cell makes the residual visible, not silent.
+   */
+  @Test
+  void k113PackageInfoVetoOverApproximationPinned() throws IOException {
+    Path root = quarkusRoot("quarkus-k113/src/main/java");
+    write(root, "demo/package-info.java", """
+        @jakarta.enterprise.inject.Vetoed
+        package demo;
+        """);
+    write(root, "demo/PkgBean.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class PkgBean {
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.PkgBean#onEvent").size(),
+        "the package-info veto is NOT modeled (the descriptor file "
+            + "never enters the scan) — the observer still emits; "
+            + "the over-approximation is pinned visible; facts: "
+            + facts.frameworkFacts());
+  }
 }

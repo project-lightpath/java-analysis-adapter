@@ -195,6 +195,22 @@ final class FrameworkBeanScanning {
         JavacFrameworkAnnotations javac) {
       String block = file.classAnnotationBlock();
       for (MethodInfo method : SourceMetadataScanner.methods(file)) {
+        // #238 item 4: a producer declared inside an anonymous class
+        // (or an enum constant body — the anonymous range list covers
+        // both) has an unnameable binary owner (Outer$1 / E$1); the
+        // file-level factOwner would fabricate the top-level class as
+        // the producer's owner through candidateId when an injection
+        // consumer materializes the fact. The EXACT position gate the
+        // proxy/route sites carry (#159 item 3): inclusive bounds are
+        // load-bearing (the METHOD regex's leading token is [;{}\n], so
+        // the first method inside a body starts AT the opening brace).
+        // Skipping abstains the candidate (and every fact it would
+        // materialize) — the safe direction.
+        if (SourceMetadataScannerTextLayer15.anonymousTypeContaining(
+                file, SourceMetadataScanner.declarationStart(file, method.start()))
+            != null) {
+          continue;
+        }
         if (isProducer(scanner, framework, file, method) && !method.returnType().isBlank()) {
           result.add(producerCandidate(scanner, framework, file, block, method, javac));
         }
