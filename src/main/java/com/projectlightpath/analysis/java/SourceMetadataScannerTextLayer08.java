@@ -73,22 +73,49 @@ abstract class SourceMetadataScannerTextLayer08 extends SourceMetadataScannerTex
    * Skips type-use annotation(s) after the post-dot position —
    * TextLayer08's OWN INLINE skipper (a SEPARATE implementation
    * from TextLayer11's {@code skipTypeUseAnnotations}, used only by
-   * TextLayer13; the two diverge genuinely: this one scans bare
-   * identifier/dot chars while TextLayer11 resolves the annotation
-   * name via {@code qualifiedIdentifierEnd}, whitespace-tolerant
-   * after dots), inlined here because {@code qualifiedIdentifierEnd}
-   * lives in an EARLIER layer and cannot call into TextLayer11.
-   * Returns the start of the following identifier, or -1 when the
-   * annotation is malformed.
+   * TextLayer13; the two diverge genuinely: this one scans the
+   * name in SEGMENTS while TextLayer11 resolves it via
+   * {@code qualifiedIdentifierEnd}), inlined here because
+   * {@code qualifiedIdentifierEnd} lives in an EARLIER layer and
+   * cannot call into TextLayer11. Returns the start of the
+   * following identifier, or -1 when the annotation is malformed.
+   *
+   * <p>#243 item 4 (C7vvU): the name scan is WHITESPACE-AWARE in
+   * the segment-parser style — JLS 3.5 permits whitespace around
+   * the dot of a qualified annotation name ({@code @ demo . Mk}),
+   * so the scan reads one identifier segment at a time and treats
+   * a whitespace-separated dot as a SEGMENT SEPARATOR, never part
+   * of a segment. The first segment must start with an identifier
+   * start (a bare dot after {@code @} — {@code @ . Mark} — is
+   * malformed and declines, pinned by run in PLAN-243 §0.3), and
+   * every post-dot segment must too ({@code @demo . 5} /
+   * {@code @demo .} at EOF decline). {@code segmentAfterDot} itself
+   * is already whitespace-correct; only this name scan changed.
    */
   static int skipInlineTypeUseAnnotations(String source, int position) {
     while (position < source.length() && source.charAt(position) == '@') {
-      int after = position + 1;
-      after = skipWhitespace(source, after);
-      while (after < source.length()
-          && (Character.isJavaIdentifierPart(source.charAt(after))
-              || source.charAt(after) == '.')) {
-        after++;
+      int after = skipWhitespace(source, position + 1);
+      if (after >= source.length()
+          || !Character.isJavaIdentifierStart(source.charAt(after))) {
+        return -1;
+      }
+      after++;
+      while (true) {
+        while (after < source.length()
+            && Character.isJavaIdentifierPart(source.charAt(after))) {
+          after++;
+        }
+        int dot = skipWhitespace(source, after);
+        if (dot >= source.length() || source.charAt(dot) != '.') {
+          after = dot;
+          break;
+        }
+        int next = skipWhitespace(source, dot + 1);
+        if (next >= source.length()
+            || !Character.isJavaIdentifierStart(source.charAt(next))) {
+          return -1;
+        }
+        after = next + 1;
       }
       after = skipWhitespace(source, after);
       if (after < source.length() && source.charAt(after) == '(') {
