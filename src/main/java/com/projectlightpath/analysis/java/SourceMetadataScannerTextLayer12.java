@@ -61,7 +61,15 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
 
   /** Checks a method declaration modifier without reading annotation arguments as modifiers. */
 static boolean hasModifier(String block, String modifier) {
-    String structural = maskAnnotationArguments(stripComments(block == null ? "" : block));
+    // #238 seed S6: maskStringLiterals interposed BETWEEN
+    // stripComments and the argument mask (the single shared modifier
+    // helper — every caller inherits). Behavior-identical here: the
+    // S0 internal chain already guarantees literal-safety — the
+    // interposition is kept for provenance parity with the reference
+    // state (external chains are idempotent-harmless, K132 pins the
+    // invariants).
+    String structural = maskAnnotationArguments(
+        maskStringLiterals(stripComments(block == null ? "" : block)));
     return Pattern.compile("\\b" + Pattern.quote(modifier) + "\\b").matcher(structural).find();
   }
 
