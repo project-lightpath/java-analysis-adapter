@@ -46,7 +46,8 @@ abstract class AnalysisContextLoaderSupport {
       Path applicationClasses,
       boolean dependencyClasspathRequired,
       AnalysisContext.DependencyCoordinateManifest manifest,
-      AnalysisContext.Provenance provenance) {}
+      AnalysisContext.Provenance provenance,
+      String contextDigest) {}
 
   record HandoffValues(
       String schemaVersion,
