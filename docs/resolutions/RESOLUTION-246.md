@@ -456,3 +456,71 @@ NIT/disposition items closed in THIS commit:
 Round-1's review record (verdict round-2-required, six findings F1-F6,
 production-correctness ~93%) and round-2's table live in the two subagent
 transcripts; this appendix is the durable ledger.
+
+## §CR2 — CodeRabbit round 2 on PR #247: the 6-thread disposition
+
+Plan: PLAN-246 §CR2 (plan-review round 1 at 92% — 12 findings folded, the
+F1 MAJOR (k143b's own stale filter) + the full set in commit 196723be).
+
+- **Q1** (CR 4898901346, Major NPE) — the P9 interface gate's `innermostType
+  (file, matcher.start()).kind()` NPE'd on IN-HEADER-LITERAL matches (the
+  `@Note("@Inject H f;")` class-annotation shape: a match BEFORE any type
+  body, innermostType null) killing `injectionPoints()` for the whole file.
+  Fixed: null → decline (the truthful verdict — the §C in-literal class).
+  **Vs-merge-base delta (fold F4)**: the shape MINTED at merge base (the
+  containing-empty branch owners it to file.typeName) — post-Q1 it declines;
+  RESOLUTION §C's in-literal row now covers the IN-BODY shape only. The
+  containing-empty branch is defensive dead code at this site (fold F11).
+  Cell k159 (RED by ERROR: the NPE; green post-fix with the REAL control
+  member the CR fixture lacked).
+- **Q2** (CR 4898901361) — the [\\w$] lookarounds missed Unicode identifier
+  parts (Java's \\w is ASCII-only by default): éstatic-class return types
+  false-tripped `static`. Fixed: BOTH lookarounds use
+  `\\p{javaJavaIdentifierPart}`. **EMPIRICAL CORRECTION (k160 re-derived)**:
+  the full-pipeline shape is UNREACHABLE today — every upstream extraction
+  charset (METHOD return type, INJECT_FIELD type/name, TYPE_DECLARATION
+  names) is ASCII-\\w-bound, so a Unicode return type is never extracted at
+  all (the mangled first draft proved it: no fact, no gate fired); k160 pins
+  the boundary directly at the shared hasModifier seam over the receipted
+  family (é, ¥, U+0301, U+00AD, U+200E + $) with true-modifier controls.
+  U+0000 is javaIdentifierPart=true but unreachable (mask fills are spaces
+  only) — a declared non-vector. Unicode-identifier EXTRACTION stays outside
+  scope (#243 class).
+- **Q3** (CR 4898901356) — the mixed-prefix REGEX's nested annotation-`+`
+  was ambiguous (840ms-vs-9ms-at-800-annotations backtracking class, CR's
+  probe; 146ms-vs-0.62ms in the plan-review probe). Fixed: de-nested — ONE
+  annotation per outer repetition; language byte-identical over the
+  44-shape probe. The ANNOTATED-LOOP-VARIABLE shape (`for (@Deprecated int
+  i = 0; ...)` matches, both forms) is a declared PRE-EXISTING non-invariant
+  with the #243 boundary link (fold F7 — never recorded as a no-match
+  claim). Timing receipt by scratch probe, deleted after (the J29o
+  precedent forbids wall-clock cells).
+- **Q4+Q6** (CR 4898901362 + 4898906503) — the k143b namesake fixture moved
+  to `other/` (mirroring P6: a same-package package-private `@interface
+  Produces` shadowed SpacedProd143b's wildcard import, parasitizing the
+  positive control per the reviewer's javac probe), and BOTH cells'
+  demo.-prefixed assertion filters fixed in the same batch (k143:11906 —
+  the CR-flagged vacuity; k143b plus the F12 message sweep). The
+  namesake's own negative genuinely fires post-fix (verified by run).
+- **Q5** (CR 4898901351) — the adapter now builds the scanner itself whenever
+  the selected model is the BoundedFrameworkModel (the only path that would
+  otherwise construct a PRIVATE scanner whose P10 records never reached the
+  facts): SOURCE_ARCHIVE and the two-arg BINARY_ARCHIVE shape both gain the
+  channel. Memory DOWN (shared replaces private); the isUnique blast radius
+  provably safe (all four scanDiagnostics sub-producers gate on
+  SOURCE_TREE/SPRING_BOOT BEFORE any scanner consult; plan-review F10).
+  Cell k158 in the SourceArchiveAdapterTest harness (keys on note+line; the
+  source path derives from the temp extraction root).
+
+**Gate receipts**: RED by run (k159 ERROR-NPE, k160 wrongly-declined);
+GREEN by run (k158/k159/k160 + the Q3/Q4/Q6 regression batch:
+k146/k146b/k151/k152/k153/k143/k143b — 9-of-9 + k158 standalone); full
+gates post-implementation (adapter-test + java-lint, the lane receipts in
+the EVIDENCE commit).
+
+**§C residual row erratum (fold F8)**: the interleaved-annotation row is
+STALE on the landed tree — the mixed-lead capture covers
+`@Inject static @Qual H f;` (probe: `g1=[@Inject static @Qual ]`,
+declined as static — correct); the row now applies only to shapes the
+charset ordering still hides. The IN-LITERAL mint row stands (the in-body
+literal still matches; the IN-HEADER literal is declined by Q1).
