@@ -156,3 +156,29 @@ swap by run).
 pins, GREEN both sides), z23c8/z23c10 (quartz boundary regression, GREEN).
 Gates: adapter-test zero failures; java-lint PASS (0 new findings, 1
 baseline finding resolved).
+
+## §F — the root mask chain transplant (decided: lands standalone)
+
+Landed in `9e6d533d` (GREEN; RED at `949ac9f0`). The decision rationale: the
+swallowed-`@Vetoed` case (K130) is a REAL false-DEFINITE bean-registration
+class, RED-verified on main — the internal chain lets every remaining blind
+call site inherit the fix at the masker itself, closing the four-round
+site-scoped treadmill the AGENTS full-tree rule now names.
+
+Changes: `maskAnnotationArguments` → internal
+`argMask(maskStringLiterals(stripComments(source)))`; `hasModifier` → the
+interposed-literal chain; `FileExtracts.declarationMaskedSource` → literal
+mask before argument mask. External chains at call sites stay
+(redundant-but-harmless, the K132-probe contract).
+
+**Empirical corrections**: K135 is GREEN on main (its shape check survives
+main's mask through another view) — kept as the regression pin for the
+hasModifier chain swap; the K132 probe's first fixture itself contained a
+literal and was corrected before receipt (the byte-identity arm requires a
+literal- AND comment-free input by definition).
+
+**Mutation receipts (worktree restored clean)**: mv-F (all three chains
+reverted simultaneously — the item is one transplant) reds exactly
+{K130, K131, K136}; restored 5/5 green. Gates: adapter-test zero failures;
+java-lint PASS (0 new findings; another baseline finding resolved —
+2 cumulative across A-F so far).
