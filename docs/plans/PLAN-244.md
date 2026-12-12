@@ -4,8 +4,9 @@ Issue: #244. Branch: `issue-244-maven-coordinate-evidence`, based on origin/main
 `1b338df3`. Related-but-separate: #245 (LOADER adopts contract fields) — the
 consumer/loader side is explicitly OUT of scope here; zero edits to
 `AnalysisContextLoader*`, `AnalysisContext` model semantics, or any existing
-test. PLAN-244 revision 6 (rev 5 + CodeRabbit CR1–CR12 fold, round-1
-amendments F1–F10/D7–D10, round-2 amendments G1–G7/D11–D12).
+test. PLAN-244 revision 6 (rev 5 + CodeRabbit CR1–CR12 fold, with
+adversarial round-1 F1–F10/D7–D10, round-2 G1–G7/D11–D12, round-3
+H1–H6/D13, round-4 K1–K7, and the round-5 verification fold).
 Round-4 verified-sound list
 retained.
 
@@ -616,7 +617,8 @@ writes the response atomically.
 ## Commit sequence (TDD)
 
 1. `PLAN_244` — this document (documentation commit; rev 6 folds review
-   rounds 1–4 plus the post-CodeRabbit fold rounds 1–2).
+   rounds 1–4 plus the post-CodeRabbit fold rounds 1–4 F/G/H/K and the
+   round-5 verification pass).
 2. `RED_244` — all test classes above + pom dependency additions
    (behavior-neutral compile inputs; the recovered helper is NOT copied) +
    committed golden fixtures (c14n v1–v4, the F6/F13 TAB/LF rejection
@@ -765,9 +767,12 @@ W14 (null element, coded), W15 (lone high/low surrogate rejected, valid
 pair accepted, per branch), W13′ (CR10 rewrite), W10′ (CR11 raw-step
 arm), step-cells (CR6 non_maven empty properties), E6 (CR1 RED: `>`
 element-text gap; E6b single-segment `/opt`; E6c `/>` negative;
-E6d URL negative), E7 (CR2 non-canonical spelling; E7b negative:
-canonical spelling with symlinked ancestor still REJECTED as symlink
-where final component is a link), R10 (CR9 `test-jar`→`tests`
+E6d URL negative), E7 (CR2 non-canonical spelling; E7b controls, now two separate
+arms: (b1) final-component symlink on a canonical spelling — still
+REJECTED as a symlink, control asserting the admission contract;
+(b2) ancestor symlink with a regular final component on a canonical
+spelling — FOLLOWED, accepted, the documented G5 residual arm), R10
+(CR9 `test-jar`→`tests`
 classifier; R10b unclassified default; R10c explicit classifier
 override), S′ (CR7 exclusion: excluded transitive absent from seed →
 resolution succeeds; S′b un-excluded control unchanged), X-model (CR8:
@@ -905,11 +910,15 @@ attr-arm/E7/S′/X-model a-e + identity/R10/R10d/X9/fixture-escape.
 ## Round-2 adversarial amendments (folded; fresh reviewer mandated G1–G7)
 
 - **G1 (MAJOR, jdk/os activation policy — D11).** DECISION: system
-  properties stay EMPTY — nothing host-dependent enters model building;
-  a POM carrying a jdk/os-activated profile then fails model building,
-  which wraps to the CODED error `profile_activation_unsupported` (the
-  probe on record: empty system properties + `<jdk>17</jdk>` profile →
-  ModelBuildingException). This is the AGENTS abstention direction:
+  properties stay EMPTY — nothing host-dependent enters model
+  building. JDK-ACTIVATED profiles fail model building and wrap to the
+  CODED error `profile_activation_unsupported` (probe on record: empty
+  system properties + `<jdk>17</jdk>` profile → ModelBuildingException).
+  OS-activated profiles do NOT fail the build: superseded by H2/K3 —
+  the activator falls back to the host's `Os.OS_NAME`, making os
+  activation silent HOST-DEPENDENT activation, handled by the D13
+  pre-scan before this path can be reached. This is the AGENTS abstention
+  direction:
   the helper refuses to guess an environment decision the recorded
   invocation made under an unpinned JVM; the reintroduced pinned runner
   (D2 residual owner) is the future supplier, and VPE can also stop
@@ -978,9 +987,13 @@ attr-arm/E7/S′/X-model a-e + identity/R10/R10d/X9/fixture-escape.
   X-model-i′ a POM-declared `central` id with a foreign URL still rejects
   `remote_repository_forbidden`; X-model-i (parent-declared network repo)
   unchanged. D5 ledger line for the exemption.
-- **H2 (MAJOR, os activation never throws it silently deactivates — D13
-  pre-scan).** Probed: `<os><name>Linux</name></os>` with empty system
-  properties → BUILD-OK, profile dependency ABSENT. DECISION: a
+- **H2 (MAJOR, os activation is silently HOST-DEPENDENT — D13
+  pre-scan; receipt corrected by K3).** Probed on a macOS host:
+  `<os><name>Linux</name></os>` with empty system properties →
+  BUILD-OK, profile dependency ABSENT — but the activator reads
+  `systemProperties.getOrDefault("os.name", Os.OS_NAME)`, so the same
+  profile silently FIRES on a Linux host and injects its dependency:
+  host-dependent row decisions, not a fixed deactivation. DECISION: a
   PRE-SCAN over the raw POM plus every seeded-lineage POM reads
   `activation/os` and rejects `profile_activation_unsupported` BEFORE
   model building — empty-by-policy system properties mean an os decision
@@ -1085,11 +1098,14 @@ attr-arm/E7/S′/X-model a-e + identity/R10/R10d/X9/fixture-escape.
   references in the commit-sequence/gates text now read D1–D13.
 - **K7 (MINOR, ID hygiene + RED-vs-control ledger extended).** `f′`/`g′`
   SUPERSEDE F2's `f`/`g`. RED set: W14, W15, W13′, W10′, CR6-cell,
-  E6/E6b(+attr arm), E7, S′, R10, R10d, X9, fixture-escape, e2, e3, e4,
-  d2, d3, i′, f′, g′, the H4 marker-reword arm, X-model a–c,
-  X-model-h (or its pre-agreed ledger exit). Controls (green both sides,
-  never counted as RED evidence): R10b, R10c, S′b, E7b, P7c, X-model-j,
-  X-model-identity, e1; e1-negative is RED-adjacent (pins the silent
+  E6/E6b/E6c/E6d(+attr arm), E7, S′, R10, R10d, X9, fixture-escape,
+  e2, e3, e4, d, d2, d3, i, i′, f′, g′, the H4 marker-reword arm,
+  X-model a–c, X-model-h (or its pre-agreed ledger exit) — where
+  X-model-d (fires-alone, RED on raw extraction) and X-model-i
+  (parent-declared network repository) are RED cells of their own, not
+  aliases. Controls (green both sides,
+  never counted as RED evidence): R10b, R10c, S′b, E7b1, E7b2, P7c,
+  X-model-j, X-model-identity, e1; e1-negative is RED-adjacent (pins the silent
   direction — a revert to loud rejection breaks it).
 
 Confidence after folding round 4: **0.91** — round 4 was a doc-integrity
@@ -1107,5 +1123,6 @@ Review-round history: rounds 1–4 (12 → 9 → 8 → 3 findings) produced
 revs 2–5; implementation, REVIEW_244_1 (implementation review folds
 1–5) and REVIEW_244_2 (full-tree sweep folds 1–6 + owner ruling)
 followed; REV 6 is the CodeRabbit CR1–CR12 fold, amended by its own
-round-1 (F1–F10, D7–D10) and round-2 (G1–G7, D11–D12) adversarial
-reviews.
+round-1 (F1–F10, D7–D10), round-2 (G1–G7, D11–D12), round-3
+(H1–H6, D13) and round-4 (K1–K7) adversarial reviews, plus the
+round-5 fold-application verification pass.
