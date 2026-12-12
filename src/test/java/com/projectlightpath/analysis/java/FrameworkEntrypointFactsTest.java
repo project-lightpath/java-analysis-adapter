@@ -8576,7 +8576,7 @@ final class FrameworkEntrypointFactsTest {
             + "facts: " + facts.frameworkFacts());
   }
 
-    /**
+  /**
    * K58 (#159 item 3; #238 item 3 sanctioned edit — the single
    * remaining fact the FV7 crash fix kept was the item-3
    * fabrication): enum + `@ApplicationScoped` + enum-own abstract
@@ -8641,7 +8641,7 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
-    /**
+  /**
    * K60 (#159 item 3; #238 item 3 sanctioned edit): the FV7 crash
    * compound — enum + `@ApplicationScoped` + enum-own abstract
    * `name()` + constant-body `@Override name()` + enum-own instance
@@ -8691,7 +8691,7 @@ final class FrameworkEntrypointFactsTest {
             + "constant-body methods");
   }
 
-    /**
+  /**
    * K61 (#159 item 3; #238 item 3 sanctioned edit): enum +
    * `@ApplicationScoped` + enum-own abstract `name()` + TWO constant
    * bodies each `@Override name()` — the SEPARATOR-path collision
@@ -9693,7 +9693,7 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
-    /**
+  /**
    * K87 (P2.14, PIN — CR-3's override interaction, both directions):
    * a concrete vetoed `@ApplicationScoped` base with an `@Observes`
    * method, extended by an `@ApplicationScoped` child that DECLARES
@@ -10795,7 +10795,7 @@ final class FrameworkEntrypointFactsTest {
             + "(control); facts: " + facts.frameworkFacts());
   }
   /**
-   * K120 (#242 CodeRabbit round 8, F-A, RED): an unscoped class with an
+   * K120 (#238 seed S2 review, F-A, RED): an unscoped class with an
    * instance `@Scheduled` (K107 evidence) carrying a parameter whose
    * `@Observes` is a nested annotation VALUE (`@Carrier(@Observes)`,
    * `Carrier.value()` of annotation type `Observes` — javac puts no
@@ -10865,7 +10865,7 @@ final class FrameworkEntrypointFactsTest {
   }
   /**
    * K126 (#238 seed S1, F-6, RED): the parameter-position comment
-   * shape. With the mask-before-strip order (the round-11 bug), a
+   * shape. With the mask-before-strip order (the old order bug), a
    * commented opening paren before the real `@Observes` pairs with
    * the commented close, blanking the real annotation. No `@Path`,
    * no nested beans (fixture orthogonality). The fix:
@@ -10895,7 +10895,7 @@ final class FrameworkEntrypointFactsTest {
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
     assertEquals(1, entrypoints(facts, "demo.Obs126#real").size(),
         "the real @Observes under commented parens still matches — "
-            + "comments stripped BEFORE masking (round 12 fixes the "
+            + "comments stripped BEFORE masking (the seed makes the "
             + "round-11 order bug); facts: " + facts.frameworkFacts());
   }
   /**
@@ -11408,7 +11408,7 @@ final class FrameworkEntrypointFactsTest {
             + "facts: " + facts.frameworkFacts());
     assertEquals(0, entrypoints(facts, "demo.B116#onEvt").size(),
         "the same-erasure respelling COLLIDES through the index's "
-            + "canonical key (the flag-on arm of round 9) — ArC "
+            + "canonical key (the flag-on arm of the canonical key) — ArC "
             + "registers only the child, so the base declines; "
             + "facts: " + facts.frameworkFacts());
   }
@@ -11724,8 +11724,8 @@ final class FrameworkEntrypointFactsTest {
    * annotation is a nested annotation VALUE —
    * `@Wrap127h(@Path("/unused"))` — is admitted today by the raw
    * match and gets a FALSE injection fact (the file-level twin of
-   * K124's nested phantom; the round-10 asymmetry the docs recorded
-   * as "stays raw" — round 15 CLOSES it). (2) The CONTROL: a real
+   * K124's nested phantom; the the file-level/nested asymmetry the docs recorded
+   * as "stays raw" — the seed CLOSES it). (2) The CONTROL: a real
    * top-level `@Path("/top")` under the two-literal shape keeps its
    * injection fact through the new masked chain (the C7vu5
    * discipline at the file-level arm).
@@ -11786,7 +11786,7 @@ final class FrameworkEntrypointFactsTest {
             .count(),
         "the @Wrap127h(@Path(\"/unused\")) VALUE is not a direct @Path "
             + "— the file-level arm now masks annotation arguments, "
-            + "closing the round-10 asymmetry (the nested twin of "
+            + "closing the the file-level/nested asymmetry (the nested twin of "
             + "K124); facts: " + injections);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("RealTop127#service"))
@@ -12107,13 +12107,13 @@ final class FrameworkEntrypointFactsTest {
    * K121 (#238 seed S5
    * class annotated only with `@Path` (a Quarkus REST resource — a
    * real bean) carrying `@Inject` members of a concrete bean inside an
-   * `@ApplicationScoped` outer. Pre-round-7 the file-level `@Path`
-   * disjunct kept these REAL injection facts; round 7's nested-owner
+   * `@ApplicationScoped` outer. Pre-relaxation the file-level `@Path`
+   * disjunct kept these REAL injection facts; the relaxation's nested-owner
    * arm (candidacy only) regressed them. The nested arm now admits
    * shape-passing `@Path` nested declarations (the exclusions stay:
    * abstract/local/vetoed/non-static; the F1-masked hasAnnotation
    * mirrors the file-level arm's masked chain since #238 seed S5
-   * — K127h closed the round-10 top-level asymmetry; the inherited
+   * — K127h closed the the mask landing top-level asymmetry; the inherited
    * F1-family residual, not extended). The K115 nested non-candidate
    * guards are unchanged (no scope, no `@Path` ⇒ still declines).
    */
@@ -12159,7 +12159,7 @@ final class FrameworkEntrypointFactsTest {
    * inside a `@Path` outer — an unscoped static nested class with an
    * instance `@Scheduled` method (the SchedulerProcessor auto-add-scope
    * promotion makes it a real Arc bean). Its `@Inject` members are
-   * real injections the pre-round-7 file gate kept; the promotion-set
+   * real injections the pre-relaxation file gate kept; the promotion-set
    * admission in `memberGatewayAllows` restores them at both positions
    * (top-level and nested — the same evidence, one arm before the
    * split).
@@ -12284,7 +12284,7 @@ final class FrameworkEntrypointFactsTest {
    * over-approximation LOAD-BEARING in the e2e
    * late-loading/cdi-injection: demo.App is unannotated and its
    * `#<init>(Greeter)` fact is required). The field form declines.
-   * PIN is green today and must stay green under round 7 (a future
+   * PIN is green today and must stay green under the relaxation (a future
    * file-level constructor "restoration" would redden the e2e cell —
    * this pin makes the asymmetry deliberate and visible).
    */
@@ -12415,8 +12415,8 @@ final class FrameworkEntrypointFactsTest {
         .toList();
     assertEquals(1, injections.size(),
         "the real @Path('/nested') survives the mask — comments are "
-            + "stripped BEFORE matchingDelimiter runs (CodeRabbit "
-            + "round 11); the nested resource's injection fact "
+            + "stripped BEFORE matchingDelimiter runs "
+            + "(#238 seed S5); the nested resource's injection fact "
             + "emits; facts: " + injections);
   }
   /**
@@ -12460,7 +12460,7 @@ final class FrameworkEntrypointFactsTest {
         .toList();
     assertEquals(1, injections.size(),
         "the block-comment crossing shape: the real @Path survives "
-            + "the mask (comments stripped FIRST — round 12 order "
+            + "the mask (comments stripped FIRST — the #238 seed S5 "
             + "fix at the @Path site); the nested resource's "
             + "injection fact emits; facts: " + injections);
   }

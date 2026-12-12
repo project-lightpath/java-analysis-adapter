@@ -17,8 +17,7 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.api.parallel.Isolated;
 
 /**
- * The signature-key flag-state cells (#238 seed S2
- * PLAN-238 §6b #238 seed S2): the under-match residual of the inherited-
+ * The signature-key flag-state cells (#238 item 1, the owner-directed index-canonical key): the under-match residual of the inherited-
  * observer signature key narrows to the OPT-OUT/UN-CORRELATED set of
  * the javac index (`flpath.java.symbolindex`, default armed since
  * #66). The flag is JVM-global, so these cells cannot live in the
@@ -46,11 +45,11 @@ class ObserverSignatureKeyFlagStateTest {
   }
 
   /**
-   * K122 (#238 seed S2
-   * set): with `flpath.java.symbolindex=false` the key helper falls
-   * back to type TEXT, the same-erasure respelling does NOT collide
-   * textually, the witness stays, and BOTH registrations emit — the
-   * documented under-match, now scoped to the opt-out arm.
+   * K122 (PIN, the OPT-OUT partition; #238 item 1): with
+   * `flpath.java.symbolindex=false` the key helper falls back to type
+   * TEXT, the same-erasure respelling does NOT collide textually,
+   * the witness stays, and BOTH registrations emit — the documented
+   * under-match, now scoped to the opt-out/un-correlated arm.
    */
   @Test
   void k122OptOutRespellingResidualPinned() throws IOException {
@@ -90,11 +89,11 @@ class ObserverSignatureKeyFlagStateTest {
     } finally {
       restore(incoming);
     }
-    // #238 seed S2
-    // the post-cleanup value with the INCOMING value (null/unset
-    // included) — a broken restore fails HERE, in the leaking cell
-    // itself, before K122b can mask the pollution (K122b arms the
-    // flag explicitly, so it cannot see an incoming leak).
+    // The C7vvk leak check: compare the post-cleanup value with the
+    // INCOMING value (null/unset included) — a broken restore fails
+    // HERE, in the leaking cell itself, before K122b can mask the
+    // pollution (K122b arms the flag explicitly, so it cannot see an
+    // incoming leak).
     assertEquals(incoming, System.getProperty("flpath.java.symbolindex"),
         "the restore returns the INCOMING value exactly (unset/"
             + "false/true alike) — the C7vvk leak check; a failure "
@@ -103,12 +102,13 @@ class ObserverSignatureKeyFlagStateTest {
   }
 
   /**
-   * K122b (#238 seed S2
-   * as FactsTest's K116, in this class so the pollution receipt
-   * (order-independent since the C7vvk rework) has a fixed home):
-   * with the default (armed) index the correlated members
-   * canonicalize, the respelling collides, and the base declines
-   * while the child emits — the ArC-true partition.
+   * K122b (the FLAG-ON canary; #238 item 1): as FactsTest's K116, in
+   * this class so the pollution receipt (order-independent since the
+   * C7vvk rework) has a fixed home: with the default (armed) index
+   * the correlated members canonicalize, the respelling collides, and
+   * the base declines while the child emits — the ArC-true partition
+   * (the cell arms the flag explicitly and is the unconditional
+   * canary; K116 in FactsTest is the assumption-gated twin).
    */
   @Test
   void k122bFlagOnRespellingCollidesCanonically() throws IOException {

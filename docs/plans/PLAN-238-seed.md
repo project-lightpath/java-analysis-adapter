@@ -126,7 +126,7 @@ cdiProducerAnnotation at :202.])
 | QuartzRegistrarSiteScanning | KEEP MAIN (pure #246-B containment) |
 | SourceMetadataScannerConfigurationLayer | KEEP MAIN (owner-arg call only) |
 | SourceMetadataScannerRepositoryLayer | KEEP MAIN (owner-arg call only) |
-| JavacFrameworkQualifierTable | KEEP the javadoc design note only (true on the seed tree; no behavior) |
+| JavacFrameworkQualifierTable | KEEP MAIN (post-impl round 1, finding 1: the reference's javadoc design note is #246-B-family PROSE about the member-namesake guard machinery this seed does not carry — DROPPED; the drop is the sixth entry of RESOLUTION-238-seed's named-delta ledger) |
 | InheritedObserverScanning | KEEP ALL item-1 hunks (S2/S6), with the :188 witness-side scan reverting to the 4-arg occurrences call |
 | FrameworkEntrypointScanning | KEEP evidence admission + K144 blanket anonymous guard + parameter-position mask chain (S1 — the item-2 step; the mask lands WITH its enabler, round-3 finding 1), item-1 plumbing/witnessedFor/Gate.BEAN (S2); the :321/:346 owner args REVERT to the 4-arg call |
 | AutoAddScopeTypesScanning | KEEP ALL (R3 javadocs, canonicalMethodAnnotation helper minus the owner param, promotion-builder masks, DFTif anonymous skips; S1) |
@@ -371,6 +371,29 @@ inside the seed diff get the full process. No merge without the owner.
   normative behavioral pass — executed plan ≡ reference modulo
   exactly the #246-B/owner-arg/DFTIp absence, DROP set, rewordings;
   gates/mutations/protocol executable as written.
+
+
+## 6b. Post-implementation review log (owner-directed loops)
+
+- **Round 1** (fresh subagent, READ-ONLY, full-tree sweep,
+  Engram-grounded): verdict NEEDS-WORK — zero BEHAVIORAL defects in
+  the grafted code (the graft-residual audit, pinned-cell census,
+  factOwner/cdiBean/'unknown'/mask-family re-hunts, prose audit,
+  pins-nothing fixture probes, DROP/KEEP census, and the fabrication
+  hunt ALL passed first-hand); 1 MAJOR + 2 MINOR + 2 NIT, all
+  docs/comments. F1 (the JavacFrameworkQualifierTable "KEEP the
+  javadoc note" ledger line was never executed — seed ≡ main there,
+  an UNLISTED residual breaking the closability invariant) ⇒ the
+  note dispositioned DROPPED instead (it is #246-B-family prose
+  about guard machinery the seed does not carry), the §2 ledger
+  amended + RESOLUTION named-delta entry 6. F2 (12 closed-PR
+  round-number references survived in grafted cell
+  javadocs/messages) ⇒ reworded. F3 (the flag-state class's javadocs
+  mechanically mangled by the bulk reword) ⇒ rewritten with the
+  original meaning. F4/F5 (javadoc-opener indent, K130 message
+  shortening, the FBS comment relocation) ⇒ normalized + ledgered
+  (entry 7). Fold: comments/docs only, zero assertion changes;
+  focused re-run 366/366 by run.
 
 ## 7. Confidence
 

@@ -117,6 +117,13 @@ link, never fix in-PR."
 4. The staged componentOrPath prose (S3 form; S5 completes it).
 5. `canonicalMethodAnnotation` (AutoAdd) keeps NO declaringType param
    (#246-B revert ripple).
+6. The `JavacFrameworkQualifierTable` javadoc design note is DROPPED
+   (post-impl round 1: it is #246-B-family prose about guard machinery
+   the seed does not carry; superseding the plan's earlier KEEP).
+7. Cosmetic deltas named by the post-impl round 1: K130's assertion
+   message shortened (content preserved in the javadoc); the
+   FrameworkBeanScanning item-3 comment relocated inside the ternary;
+   the four sanctioned-edit javadocs' `/**` opener normalized.
 
 ## Gates (final code state, all lanes)
 
