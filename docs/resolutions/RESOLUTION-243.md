@@ -49,7 +49,40 @@ member-shadows-import family.
 
 ## Item 2 — C7vvC: producer-declaring nested beans
 
-(in progress — RED next)
+- RED_243_2 (`b54e2976`): K148 — the unscoped static Factory with
+  `@Produces` + `@Inject` inside a `@Path` outer; verified red by
+  run (Noise: the first draft let Helper148 double as produced and
+  injected type, materializing a candidate-pair — the fixture now
+  separates Widget148 (produced) from Helper148 (injected), which
+  is also the honest cell: the gate question must not ride the
+  dual-candidate resolution rule).
+- GREEN_243_2: the producer-evidence arm — `memberGatewayAllows`
+  admits a shape-eligible NESTED owner in the new
+  `FrameworkBeanScanning.producerEvidenceOwners` set (ONE pass per
+  model build; INSTANCE `@Produces` only; the K112 anonymous gate
+  inherited by construction; keyed on the position-resolved
+  `ownerTypeFor` owner — never candidateId/`factOwner`, which names
+  the file-top-level). Verified green by run: K148, K148b, K121,
+  K112 (each 1 test, 0 failures).
+- Controls (K148b): the non-producer sibling Nop declines (evidence
+  never crosses owners); a STATIC producer never enters the set
+  (instance-method requirement).
+- Residuals (documented, decline-safe): the TOP-LEVEL
+  producer-declaring half stays declined (this issue's scope is the
+  nested shape; the top-level arm returns first); ArC strict-mode
+  declines the whole shape (the adapter models the default mode).
+- Mutation receipt mv243_2: producer arm disabled ⇒ K148 red again
+  (1/1), K148b/K121 stay green.
+- Full gates (this item): java-lint zero new findings; adapter-test
+  — first run collapsed with 987 fast `NoClassDefFoundError`s on
+  `JavacSourceSymbolIndex$ErrorCodeRow` (a class present in
+  source) — diagnosed as STALE `target/classes` after a long
+  mixed filtered-run sequence inside one ticket, plus a leaked
+  `JAVA_TOOL_OPTIONS=-Xmx3g` from the script's single-cell runs;
+  CLEAN rerun (`rm -rf target/classes target/test-classes`, no
+  leaked env): 320/320 zero failures, all executions, BUILD
+  SUCCESS. Lesson (recorded): full-gate scripts clean target
+  classes and never export JAVA_TOOL_OPTIONS across make calls.
 
 ## Item 1 — C7vu-: inherited injection sites
 
