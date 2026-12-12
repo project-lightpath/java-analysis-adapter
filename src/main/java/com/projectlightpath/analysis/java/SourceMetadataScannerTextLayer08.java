@@ -120,8 +120,10 @@ abstract class SourceMetadataScannerTextLayer08 extends SourceMetadataScannerTex
    * identifier start ({@code @ . Mark} is malformed and declines),
    * and every post-dot segment must too ({@code @demo . 5} and a
    * trailing dot at EOF decline). Returns the offset AFTER the
-   * name's last segment (whitespace after the name not consumed —
-   * the caller skipWhitespaces), or -1 when the name is malformed.
+   * name's last segment (on the no-dot exit the TRAILING whitespace
+   * IS consumed — the return anchors on the first non-whitespace
+   * character; the caller skipWhitespaces again, idempotent), or -1
+   * when the name is malformed.
    * Extracted from {@code skipInlineTypeUseAnnotations} for the PMD
    * complexity gates; behavior-identical to the inlined form.
    */

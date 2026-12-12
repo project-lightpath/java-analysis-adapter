@@ -59,14 +59,16 @@ final class InheritedInjectionScanning {
    * records it.
    *
    * <p>Static and final base members NEVER witness: the builder
-   * probes each point's declaration prefix DIRECTLY (the text from
-   * the previous {@code {};} boundary to the point's offset through
-   * the K135-disciplined shared {@code hasModifier}, full F1 chain
-   * internal to the helper). This is a WITNESS-LOCAL defense, NOT
-   * the #246 item C INJECT_FIELD regex fix (the seam-wide
-   * static/final field exclusion defect is #246 scope — the
-   * reply-with-issue-link rule); it exists so the new witness arm
-   * cannot fabricate through that pre-existing seam defect.
+   * probes each point's DECLARATION WINDOW over the F1-masked
+   * whole-file source — from the previous ;{} boundary up to the
+   * first terminator, reading BACK past the matcher's anchor so
+   * modifiers BEFORE the annotations (JLS 8.3: static @Inject)
+   * are read too — through the K135-disciplined shared hasModifier.
+   * This is a WITNESS-LOCAL defense, NOT the #246 item C
+   * INJECT_FIELD regex fix (the seam-wide static/final field
+   * exclusion defect is #246 scope — the reply-with-issue-link
+   * rule); it exists so the new witness arm cannot fabricate
+   * through that pre-existing seam defect.
    */
   static Map<String, Set<String>> inheritedInjectionWitnesses(
       SourceMetadataScanner scanner,
@@ -136,46 +138,84 @@ final class InheritedInjectionScanning {
   /**
    * True when the injection point's member carries the witness
    * filter's static (any kind) or final (fields only — ArC keeps
-   * final initializer methods) modifier. The probe reads the
-   * DECLARATION WINDOW — the F1-masked source from the point's
-   * declaration start (the raw matcher offset for fields, whose
-   * INJECT_FIELD match begins at the {@code @}; the
-   * {@code declarationStart} normalization for methods, whose
-   * METHOD match begins at a LEADING {@code ;\{\}\\n} token that
-   * would otherwise make the window empty) up to the first
-   * {@code {} or ;} (the header's end — an array-initializer
-   * {@code = \{...\}} truncation still contains the modifiers,
-   * which precede the {@code =}). The window is masked with the
-   * canonical chain (comments FIRST, then literals, then annotation
-   * arguments) so a two-literal or commented shape cannot fake a
-   * modifier token, and matched through the shared hasModifier
-   * (word-boundary — a field NAMED {@code staticField} is not
-   * {@code static}). A malformed window (no terminator) declines
-   * the witness — fail-closed, decline-safe. NEVER consults the
-   * INJECT_FIELD regex's groups (the #246 item C defect surface —
-   * reply-with-issue-link scope, not fixed here).
+   * final initializer methods) modifier. The probe reads a
+   * DECLARATION WINDOW over the F1-MASKED whole-file source
+   * (length-preserving, offset-aligned): from the PREVIOUS
+   * {@code ;\{\}} boundary of the point's offset (modifiers may
+   * PRECEDE the annotations, JLS 8.3 — {@code static @Inject} — and
+   * both matchers anchor AT the {@code @} / at a leading
+   * {@code [;\{\}\n]} token, so the window must read BACK past the
+   * anchor; review round-1 findings 1-2) up to the first
+   * {@code {} or ;} strictly after the offset (an array-initializer
+   * truncation still contains the modifiers, which precede the
+   * {@code =}). When the offset sits ON a real boundary char — a
+   * METHOD match anchored at {@code ;} or a brace — the window
+   * NEVER extends behind the anchor: the text behind it is the
+   * PREVIOUS member's header, and reading it would fabricate a
+   * decline from the neighbor's modifiers. The masking order is
+   * canonical (comments FIRST,
+   * then literals, then annotation arguments) so a two-literal or
+   * commented shape cannot fake a modifier token or a boundary, and
+   * matching goes through the shared hasModifier (word-boundary — a
+   * field NAMED {@code staticField} is not {@code static}). A
+   * malformed or EMPTY window (no terminator after the anchor)
+   * declines the witness — fail-closed, decline-safe, NEVER
+   * fail-open. NEVER consults the INJECT_FIELD regex's groups (the
+   * #246 item C defect surface — reply-with-issue-link scope, not
+   * fixed here).
    */
   private static boolean memberStaticOrFinal(
       SourceMetadataScannerState.InjectionPoint point) {
-    int start = "method".equals(point.kind())
-        ? SourceMetadataScanner.declarationStart(point.file(), point.sourceOffset())
-        : point.sourceOffset();
-    String suffix = point.file().source().substring(start);
+    // The window walks the F1-MASKED whole-file source (length-
+    // preserving by construction — CommentMasker/LiteralMasker/Masker
+    // all append spaces — so offsets stay aligned): a ';' or '{'
+    // inside a literal, comment, or annotation argument cannot fake
+    // a boundary or a terminator (the typeAnnotationBlock precedent
+    // for masked boundary walks).
     String masked = SourceMetadataScanner.maskAnnotationArguments(
         SourceMetadataScanner.maskStringLiterals(
-            SourceMetadataScanner.stripComments(suffix)));
+            SourceMetadataScanner.stripComments(point.file().source())));
+    // The window starts at the PREVIOUS ;{} boundary of the point's
+    // offset — modifiers may PRECEDE the annotations (JLS 8.3:
+    // `static @Inject Helper f;`), and both the INJECT_FIELD and
+    // METHOD matches anchor AT the '@' / at a leading [;{}\n] token,
+    // so a window starting AT the offset misses them (review
+    // round-1 findings 1-2).
+    int start = point.sourceOffset();
+    if (start < masked.length() && "{};".indexOf(masked.charAt(start)) >= 0) {
+      // The matcher anchored AT a real boundary char (METHOD's
+      // leading [;{}\n] token landing on ';' or '{'/'/'') — the
+      // declaration begins after the anchor and the text BEHIND it
+      // is the PREVIOUS member, never this one's header: walking
+      // back would read the neighbor's modifiers and fabricate a
+      // decline (caught by the K152 rerun: finalInit saw
+      // staticBeforeAnnotations' 'static').
+      start++;
+    } else {
+      while (start > 0 && "{};".indexOf(masked.charAt(start - 1)) < 0) {
+        start--;
+      }
+    }
+    // The window ends at the FIRST '{' or ';' STRICTLY AFTER the
+    // offset — a leading-token anchor char is skipped, and an
+    // array-initializer '{' truncation still contains the header's
+    // modifiers (they precede the '=').
     int end = -1;
-    for (int i = 0; i < masked.length(); i++) {
+    for (int i = point.sourceOffset() + 1; i < masked.length(); i++) {
       char character = masked.charAt(i);
       if (character == '{' || character == ';') {
         end = i;
         break;
       }
     }
-    if (end < 0) {
+    if (end < start || end <= point.sourceOffset()) {
+      // A malformed window (no terminator, or the anchor chews the
+      // whole window) declines the witness — fail-closed,
+      // decline-safe (review round-1 finding 2: the EMPTY window is
+      // malformed and must NEVER fail open).
       return true;
     }
-    String declaration = masked.substring(0, end);
+    String declaration = masked.substring(start, end);
     if (SourceMetadataScanner.hasModifier(declaration, "static")) {
       return true;
     }
@@ -211,7 +251,13 @@ final class InheritedInjectionScanning {
    * {@link InheritedSuperclassResolution}) and that is bean-evidence
    * (the merged auto-add-scope promotions — ConsumeEvent ∪
    * scheduler, the {@code promotionsFor} set — or the unified Arc
-   * bean-candidate predicate). Fields witness WHOLESALE when any
+   * bean-candidate predicate). DOCUMENTED RESIDUAL (review round-1
+   * finding 4, decline-direction): an @Path-annotated child — real
+   * bean by the member gate's K121 arm — is NOT in this evidence
+   * enumeration, mirroring the OBSERVER channel's own enumeration
+   * exactly (the stated mirror invariant); such a child's base
+   * members stay declined: a lost fact, never a fabrication.
+   * Fields witness WHOLESALE when any
    * bean-evidence child exists (ArC dedups no field); a base
    * INITIALIZER key survives per bean child that does not declare
    * the same name+parameters key — the child's declared-key set is
