@@ -12470,6 +12470,76 @@ final class FrameworkEntrypointFactsTest {
             + "no fabricated top-level owner; facts: " + injections);
   }
 
+  /**
+   * K147 (#243 item 4, C7vvU, RED): JLS 3.5 permits WHITESPACE AROUND
+   * THE DOT in a qualified annotation name — `@ demo . Mk147`. The
+   * inline type-use skipper's name scan consumes identifier
+   * characters and dots only, so it stops at the space, the scan
+   * exits at the dot, and the anonymous allocation's range is never
+   * recorded — the producer's anonymous gate never fires and the
+   * top-level owner is fabricated (the K129 degrade, whitespace
+   * flavor). The fix makes the name scan whitespace-aware in the
+   * segment-parser style: whitespace around the dot is a SEGMENT
+   * SEPARATOR, never part of a segment (`segmentAfterDot` itself is
+   * already whitespace-correct — the fix touches only the name scan
+   * in `skipInlineTypeUseAnnotations`). Boundary probes (bare dot
+   * `@ . M` declines, `@A.B` parses identically to `@ A . B`, empty
+   * segment, tabs/newlines, trailing dot, arguments arm) are
+   * receipted in PLAN-243 §0.3 (8/9 RED -> 9/9 GREEN on the
+   * reference tree, K129/K126 regressions green); this cell is the
+   * end-to-end gate shape. The ordinary-text control is K129
+   * itself.
+   */
+  @Test
+  void k147WhitespaceQualifiedAnnotationNameTypeUseDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k147/src/main/java");
+    write(root, "demo/Mk147.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.TYPE_USE)
+        public @interface Mk147 { }
+        """);
+    write(root, "demo/AnonProd147.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        @ApplicationScoped
+        public class AnonProd147 {
+          Object holder = new java.lang.@ demo . Mk147 Object() {
+            @Produces Widget147 produce() { return null; }
+          };
+        }
+        """);
+    write(root, "demo/Widget147.java", """
+        package demo;
+        public class Widget147 { }
+        """);
+    write(root, "demo/WidgetConsumer147.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class WidgetConsumer147 {
+          @Inject Widget147 widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.AnonProd147#produce"))
+            .count(),
+        "the whitespace-qualified type-use annotation's anonymous "
+            + "allocation records its range (JLS 3.5: whitespace "
+            + "around the dot in @ demo . Mk147 is a segment "
+            + "separator), so the producer abstains and no "
+            + "top-level owner is fabricated; facts: " + injections);
+  }
+
   // ------------------------------------------------------------------
   // K130/K131/K135/K136 (#238 seed S0/S6): the internal mask chain —
   // the veto fabrication (K130), the lost-fact shapes (K131/K136),
