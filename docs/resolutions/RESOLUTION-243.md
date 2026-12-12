@@ -200,7 +200,17 @@ ROUND 1 (verdict: IMPLEMENTATION-UNSOUND → fixed in-PR):
   boundary (reading past the anchor: modifiers before annotations
   are in-window) and forward to the first terminator strictly after
   the offset; malformed/empty windows decline (fail-closed),
-  never fail-open. RERUN SUBTLETY (found by the first green run,
+  never fail-open. EVIDENCE-HONESTY CORRECTION (round-2 finding 2):
+  the shipped K152's `staticInit` follows finalInit's `}` BODY
+  brace, so R1 finding-2's `;`-anchored-static shape was pinned by
+  no cell — the RED receipt recorded "both shapes" but JUnit
+  aborted at the first failing assert, so staticInit's assert was
+  never evaluated red (the pre-fix declarationStart window caught
+  it coincidentally). The round-2 pin: `staticInitAfterSemi` is
+  declared DIRECTLY after the `;`-ending field — the true shape;
+  its red-strength is proven by the defense-hard-off mutation
+  (below), since the pre-fix tree cannot be re-run.
+  RERUN SUBTLETY (found by the first green run,
   folded into the same commit): when the point's offset sits ON a
   real boundary char (a METHOD match anchored at the previous
   member's `;`), the backward walk must NOT extend behind the
@@ -208,6 +218,48 @@ ROUND 1 (verdict: IMPLEMENTATION-UNSOUND → fixed in-PR):
   the first run declined `finalInit` by reading
   `staticBeforeAnnotations`' `static`. The anchor-bounded start is
   the production rule.
+
+ROUND 2 (verdict: findings 1-2 remain → fixed in-PR):
+- BLOCKER (finding 1): a POINT MINTED INSIDE A STRING LITERAL —
+  INJECT_FIELD runs over comments-only-masked
+  `structuralSource`, so a literal-spelled `@Inject Helper fake;`
+  (or a text block) PHANTOM-matches into the pre-filter point list
+  the witness consumes. The pre-existing gate declined such points
+  for eligible bases; the NEW third arm admitted them (the
+  static/final window defense checks only modifiers). Verified red
+  by run: `quarkus:injection:demo.Base149#fake(Helper149)`
+  FABRICATED (expected 2, was 3 — commit 3b5c9101). NEC CLASS: the
+  new arm enables a pre-existing regex seam's phantom — same rule
+  as R1 finding 1, in-PR. FIX: the masked-vs-raw ANCHOR probe — a
+  REAL declaration's anchor char is structural code, identical
+  before and after the F1 chain; a literal/comment interior char
+  is blanked. Any masked-away anchor declines the witness
+  (fail-closed). K149's phantom assertion pins it green.
+- MAJOR (finding 2): the evidence-honesty defect above — the true
+  `;`-anchored shape now pinned by `staticInitAfterSemi`, the
+  three false prose sites corrected (the assertion message, this
+  record, and the RED/GREEN commit claims annotated as history).
+- NIT 3: the `'{'/'/'` inline-comment typo — fixed to a brace.
+- NIT 4: the dead `end <= point.sourceOffset()` clause — noted,
+  left (harmless; the fail-closed claim holds for every reachable
+  input, verified by the round-2 reviewer).
+- #246 routing (issue-link only): the ROOT regex defect —
+  INJECT_FIELD (and METHOD) minting phantom points over
+  non-literal-masked `structuralSource` — also fabricates through
+  the CANDIDATE arms for bean owners today (the string-phantom
+  fabrication class predates this PR there); the witness-side
+  masked-anchor probe closes this arm's exposure only. Listed for
+  #246 with the KO-fix precedent (a seam-wide literal-mask fix #
+  246's scope).
+- Verified-clean sections (round 2's fresh-eyes sweep): the R1
+  window mechanics across the seven probe classes (anchor-on-`{`,
+  static-before-annotation methods, comment-masked `static`,
+  annotation-args, array initializers, first-member, worst-case
+  back-reach); witness-map semantics; the @Path-child residual
+  presence; producerEvidenceOwners; correlatedMethodStrict scoping
+  (with the withSilencedEvidence blocking proof);
+  qualifiedAnnotationNameEnd's full probe matrix; the
+  K147/K148/K148b/K149/K150/K151/K153 fixture pins-strength.
 - MINOR 3: the stale class javadoc (the superseded backward-prefix
   no-op description) updated to the masked declaration window.
 - MINOR 4: the @Path-child evidence omission is now a DOCUMENTED

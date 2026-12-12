@@ -11936,6 +11936,7 @@ final class FrameworkEntrypointFactsTest {
           @Inject final Helper152 finalField = null;
           @Inject Helper152 instanceField;
           static @Inject Helper152 staticBeforeAnnotations;
+          @Inject static void staticInitAfterSemi(Helper152 helper) { }
           @Inject final void finalInit(Helper152 helper) { }
           @Inject static void staticInit(Helper152 helper) { }
         }
@@ -11971,11 +11972,20 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("demo.Base152#staticInit"))
             .count(),
-        "a STATIC base initializer right after a ';' ending a field "
-            + "declines — the METHOD match anchors at that ';', so a "
-            + "window starting at the anchor is EMPTY and MUST "
-            + "fail-closed, never fail-open (review round-1 "
-            + "finding 2); facts: " + injections);
+        "a STATIC base initializer declines — the METHOD anchor and "
+            + "the word-boundary modifier check pin the defense; "
+            + "facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base152#staticInitAfterSemi"))
+            .count(),
+        "a STATIC base initializer anchored at the PREVIOUS FIELD'S "
+            + "';' declines — the round-1 finding-2 shape: the "
+            + "window starts at the anchor and reads forward, "
+            + "fail-closed on the empty window, so the ';' anchor "
+            + "can never admit it (the round-2 evidence-honesty pin: "
+            + "the original staticInit sits after finalInit's '}' "
+            + "brace anchor, a different shape); facts: "
+            + injections);
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("demo.Base152#finalField"))
             .count(),

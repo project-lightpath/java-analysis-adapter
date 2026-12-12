@@ -166,6 +166,7 @@ final class InheritedInjectionScanning {
    */
   private static boolean memberStaticOrFinal(
       SourceMetadataScannerState.InjectionPoint point) {
+    String raw = point.file().source();
     // The window walks the F1-MASKED whole-file source (length-
     // preserving by construction — CommentMasker/LiteralMasker/Masker
     // all append spaces — so offsets stay aligned): a ';' or '{'
@@ -174,7 +175,21 @@ final class InheritedInjectionScanning {
     // for masked boundary walks).
     String masked = SourceMetadataScanner.maskAnnotationArguments(
         SourceMetadataScanner.maskStringLiterals(
-            SourceMetadataScanner.stripComments(point.file().source())));
+            SourceMetadataScanner.stripComments(raw)));
+    // Review round-2 finding 1: a point minted INSIDE a string
+    // literal (INJECT_FIELD runs over comments-only-masked
+    // structuralSource, so a literal-spelled "@Inject Helper f;"
+    // matches) is a PHANTOM the pre-existing gate declined for
+    // eligible bases — the new witness arm must not admit it. A
+    // REAL declaration's anchor char is structural code, identical
+    // before and after masking; a literal/comment interior char is
+    // BLANKED by the chain. Masked-vs-raw at the anchor is the
+    // cheapest complete probe: any masked-away anchor declines
+    // (fail-closed; text-block interiors are blanked the same way
+    // by maskStringLiterals's literal masker).
+    if (masked.charAt(point.sourceOffset()) != raw.charAt(point.sourceOffset())) {
+      return true;
+    }
     // The window starts at the PREVIOUS ;{} boundary of the point's
     // offset — modifiers may PRECEDE the annotations (JLS 8.3:
     // `static @Inject Helper f;`), and both the INJECT_FIELD and
@@ -184,7 +199,7 @@ final class InheritedInjectionScanning {
     int start = point.sourceOffset();
     if (start < masked.length() && "{};".indexOf(masked.charAt(start)) >= 0) {
       // The matcher anchored AT a real boundary char (METHOD's
-      // leading [;{}\n] token landing on ';' or '{'/'/'') — the
+      // leading [;{}\n] token landing on ';' or a brace) — the
       // declaration begins after the anchor and the text BEHIND it
       // is the PREVIOUS member, never this one's header: walking
       // back would read the neighbor's modifiers and fabricate a
