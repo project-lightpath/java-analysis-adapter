@@ -8,13 +8,22 @@
 > Round-2 (same model, fresh subagent): 3 MAJOR, 4 MINOR, 1 NIT folded — §C's
 > modifier group must ALSO precede the annotations (regex anchors at `@`, so
 > `static @Inject H f;` mints — empirically probed pre-fold); §A gains the
-> UNGATED generated-facts seam decline row (generatedMethods /
-> BoundedFrameworkModelGeneratedFacts:51-52 direct concat) and a k148
-> implicit-generated arm; lexicalOwnerNames' change documented as a REAL
-> de-collision verdict change (not neutral) with a k149 RED probe;
-> memberIdentity site count corrected to 11 (JavacAnnotationMemberLookup:52
-> added); §D keys go record-shaped; dead-row disposition for
-> sourceLineContains. Full review records land in RESOLUTION-246 §0.
+> generated-facts seam decline row; lexicalOwnerNames' change documented as a
+> REAL de-collision verdict change with a k149 RED probe; memberIdentity
+> site count corrected to 11; §D keys made record-shaped; dead-row
+> disposition for sourceLineContains.
+> Round-3 (same model, fresh subagent): 8 findings folded — §A
+> generated-facts row DECIDED: the FV11-style positional gate (with
+> declarationStart normalization) at generatedMethods() is THE form (the
+> mint-side isAnonymousOwner alternative caught only implicit files, leaving
+> the non-implicit generated+anonymous mint live); k148's generated arms get
+> REAL RED directions (pre-fix they EMIT — the no-marker assertion alone was
+> vacuously green); two §C probe-proven residuals recorded (interleaved
+> annotations silently invisible; in-literal mint) with #243/seed boundary
+> links; §B wrapper-residual manifestations enumerated; citations re-pinned.
+> §C's both-sides re-split itself verified sound by a 22-shape probe
+> (count/end/triple invariance, start monotone earlier, owner shift-safe) —
+> probe deleted after receipt per the K138 discipline.
 
 **Scope**: exactly issue #246's A–F checklist, on origin/main (`1b338df3`),
 branch `issue-246-seam-debt`. This is the parallel-fix track; it deliberately
@@ -150,17 +159,22 @@ promotion builders, `InheritedObserverScanning` witness members,
 `FrameworkMainMethodScanning` main-candidates mint (`:46`/`:50`) + type-chain
 (`:467`, comparison-class, fails safe — round-2 finding 8),
 `BoundedFrameworkModelCandidateMetadata:139`, `FrameworkBeanScanning`
-producer-owner derivations, and — ROUND-2 FINDING 2, the seam that never got
-the family gate — the GENERATED-FACTS seam: `SourceMetadataScannerFrameworkLayer00.
-generatedMethods:220-227` (no anonymous gate, unlike the FV11 route precedent
-at `FrameworkRouteScanning:111-115`) feeding
-`BoundedFrameworkModelGeneratedFacts:51-52,65` which renders owner by DIRECT
-CONCAT (no `MethodSymbol.displayName` alias — the marker would leak into a
-DEFINITE-capable fact). Decline: an `anonymousTypeContaining`-style gate at
-`generatedMethods()` or `isAnonymousOwner(factOwner) → decline` at the mint;
-covers implicit-class (compact-file) generated files with anonymous bodies,
-and the same §A row covers non-producer bean-candidate ownerType derivation
-for implicit files. Plus
+producer-owner derivations, and — the ROUND-2 FINDING 2 seam, DECIDED in
+round 3 — the GENERATED-FACTS seam: **THE CHOSEN FORM is the FV11-style
+POSITIONAL gate at `generatedMethods()`
+(`SourceMetadataScannerFrameworkLayer00:220-231`), carrying FV11's
+`declarationStart` normalization** (`FrameworkRouteScanning:112-115`
+precedent; the seam renders owner by DIRECT CONCAT at
+`BoundedFrameworkModelGeneratedFacts:51-52,65`, no
+`MethodSymbol.displayName` alias — the marker would leak into a
+DEFINITE-capable fact). Round-3 finding 1: the alternative mint-side
+`isAnonymousOwner(factOwner)` form catches only IMPLICIT files — `factOwner`
+(`SourceMetadataScannerReflectionLayer00:171-173`) is position-blind for
+non-implicit files, so a NON-IMPLICIT generated file with an anonymous-body
+member still mints `Gen#run` (a fabricated member name on a real type,
+DEFINITE-capable) under that form. The positional gate declines BOTH shapes
+— a REAL verdict delta for non-implicit generated files beyond the sentinel
+goal, recorded in RESOLUTION-246 §A as part of this row. Plus
 `QuartzRegistrarSiteScanning.typeInDeclaringScope` (`:170-171`,
 comparison-fails-safe — verify, likely no code) and
 `ServiceLoader`/`QuartzJobRegistrationScanning`/route scanning (documented
@@ -202,16 +216,21 @@ round-1-verified to RED)**:
   the real class `unknown` itself. Pre-fix: promotion builders record
   `unknown` AND the scheduled_task mint emits `unknown#phantom`. Post-fix:
   neither; the DECLARED control keeps both.
-- `k148NoMarkerEverEmitted` (hygiene, round-1 finding 2, round-2 finding 7b):
+- `k148NoMarkerEverEmitted` (hygiene; round-1 finding 2, rounds 2-3 hardened):
   a fixture union of the three sentinel cells PLUS an anonymous-body
-  reflection/proxy site PLUS an enum-constant-body member PLUS an
-  IMPLICIT-CLASS GENERATED file with an anonymous-body method (round-2
-  finding 2's arm) — with a documented NO-REACH row for ServiceLoader
-  (Soot-derived call-edge owners, no test arm needed). Asserts: NO
-  fact/evidence/candidate string contains U+E000, AND the anonymous
-  reflection site still emits its `unknown#run`-shaped dynamic fact
-  (open-world preservation), AND the enum-constant-body member's abstention
-  identity still displays `unknown#member(...)`.
+  reflection/proxy site PLUS an enum-constant-body member PLUS TWO
+  generated-file arms — an IMPLICIT-CLASS (compact) generated file and a
+  NON-IMPLICIT generated file, each with an anonymous-body method (round-3
+  finding 2: the arms' RED direction is the DECLINE — pre-fix the generated
+  seam EMITS, `unknown#run`-shaped for the implicit arm, `Gen#run` for the
+  non-implicit arm; the no-marker assertion alone is vacuously green
+  pre-fix; k148 owns the mv-A2 receipt for the generated row) — with a
+  documented NO-REACH row for ServiceLoader (Soot-derived call-edge owners,
+  no test arm needed). Post-fix asserts: NO fact/evidence/candidate string
+  contains U+E000, the anonymous reflection site still emits its
+  `unknown#run`-shaped dynamic fact (open-world preservation), the
+  enum-constant-body member's abstention identity still displays
+  `unknown#member(...)`, and BOTH generated anonymous-body arms decline.
 - Boundary cell `k149MarkerBoundaryProbes` (AGENTS boundary rule): classes
   named `unknow`, `unknown`, `unknowns`, `Unknown` coexisting in one scan
   with an anonymous body — each real class keeps its facts, the anonymous arm
@@ -225,8 +244,9 @@ round-1-verified to RED)**:
   marker-owner probe (§B interaction).
 
 **Mutation receipts**: mv-A (marker→`"unknown"`) reds exactly
-{K134,K144,K145}; mv-A2 (delete a decline-guard row, e.g. the entrypoint arm)
-reds exactly its owning cell — proving each row is load-bearing.
+{K134,K144,K145}; mv-A2 (delete a decline-guard row, e.g. the entrypoint arm
+or the generated-seam gate) reds exactly its owning cell (the generated row's
+owner is k148) — proving each row is load-bearing.
 
 **Interaction with B**: B's guards take owner names as arguments; the marker
 can ARRIVE as an owner argument (e.g. `ArcVetoScanning:83` passes a
@@ -248,15 +268,23 @@ review round with a dedicated probe in k149 (veto guard with a marker owner).
    direction), which handles the K147 `Repo$X`-named-top-level shape.
 2. Re-point `QuartzRegistrarSiteScanning.memberTypeShadowsImport`'s
    containment test to `ownerNestedInEnclosing` (deleting the `$`-prefix
-   string test); its existing callers (receiver arm, arm-B superclass
-   resolution, `ArcVetoScanning`, `QuartzJobRegistrationScanning`,
-   `InheritedSuperclassResolution` — five roles, four call sites) keep
+   string test); its existing callers — four call sites, four roles
+   (round-3 finding 7: the internal receiver arm
+   `QuartzRegistrarSiteScanning:107`, `QuartzJobRegistrationScanning:155`,
+   `ArcVetoScanning:83`, `InheritedSuperclassResolution:68`) keep
    verdicts; z23c8/z23c10 stay green. The K90 local-class discipline
    comments carry over verbatim.
 3. Thread `ownerTypeName` into `canonicalAnnotationOccurrences` (null owner =
    guard SKIPPED, the recorded wrapper residual — `canonicalAnnotation` and
    `canonicalSpringAnnotationOccurrences` wrappers pass null and keep
-   pre-fix behavior); the Quarkus entrypoint/injection call sites pass the
+   pre-fix behavior; ROUND-3 FINDING 6, manifestations enumerated: the
+   residual leaves the K133-class false-DEFINITE live at the NULL-OWNER
+   wrapper call sites — reachably `springComponent`
+   (`SourceMetadataScannerTextLayer15:278-286`: a member-type
+   `Service`/`Component` namesake keeps false-canonical resolution) and the
+   Spring `@Bean` check (`FrameworkLayer00:171`: a `Bean` namesake alike) —
+   each manifestation carries the #243/seed boundary link);
+   the Quarkus entrypoint/injection call sites pass the
    declaration-start-normalized owner. Round-2-verified owner choices:
    `InheritedObserverScanning.observesMethodSignatureKeys` passes `typeName`
    (invariantly equal to each kept method's `typeContaining` — the loop
@@ -272,8 +300,8 @@ review round with a dedicated probe in k149 (veto guard with a marker owner).
    `memberTypeShadowsImportFor(file, "Quarkus", runnerOwner)`.
 
 **Cells (RED on main — main's `canonicalAnnotationOccurrences` has NO
-member-shadow guard (`TextLayer12:60-69`), `cdiProducerAnnotation` none
-(`:83-91`), the quartz containment is the `$`-prefix string test)**: K133
+member-shadow guard (`TextLayer12:49-60`), `cdiProducerAnnotation` none
+(`:69-75`), the quartz containment is the `$`-prefix string test)**: K133
 (member `@interface Scheduled` shadows import → neither schedule nor
 promotion; the class's own `@Observes` declines without promotion evidence),
 K142 (member `@interface Produces` namesake → no producer candidate), K143
@@ -305,8 +333,22 @@ mv-B3 (revert containment to `$`-prefix) reds exactly {K147-arm1}.
    EITHER modifier group (1) or (3) carries `static`/`final` — for EVERY
    owner (top-level baseline convergence with the merge-base DFTIp note,
    recorded in RESOLUTION-246).
-3. `methodInjectionPoints`: port the static-method skip
+2. `methodInjectionPoints`: port the static-method skip
    (`hasModifier(method.annotationBlock(), "static") → continue`).
+
+**Round-3 probe-proven residuals, recorded here so implementation reviews do
+not re-find them (both are PRE-EXISTING on main and match-set-invariant under
+the re-split; both are OUTSIDE item C's letter — #243/seed scope,
+boundary-rule links recorded in RESOLUTION-246 §C)**:
+- Interleaved annotations on one field (`@Inject static @Qual H f;`): the
+  regex captures only the contiguous annotation run after the leading
+  modifiers (`anns=@Qual`), `hasInjectionAnnotation` is false, and the field
+  is silently never scanned — old and new alike. The AGENTS silent-skip
+  visibility rule is satisfied by THIS record, not by a #246 code change.
+- In-literal mint (`String s = "static @Inject H f;";`): `INJECT_FIELD`
+  matches inside string literals (`FrameworkInjectionScanning:108` runs the
+  matcher on raw `structuralSource`; §F's mask chains wrap other seams, not
+  this matcher's input) — pre-existing, unchanged.
 
 **Cells**: K146 (static field / final field / static initializer method
 decline; instance field + instance initializer method EMIT — controls) EXTENDED
@@ -432,17 +474,18 @@ literal-carrying annotations survives `hasModifier`), K132 a/b/c
 
 ## Confidence score
 
-**0.84 (plan-sound after rounds 1-2, pre-run)**. Rounds 1-2 verified the
-RED-on-main derivations for K134/K144/K145, the §B premises (including the
-owner-threading choices at InheritedObserverScanning/AutoAddScopeTypes), the
-§C regex diagnosis (round-2 empirically probed the leading-modifier hole and
-verified no fixture pins a static injected field), the §F anchors, the
-render-channel completeness of the displayOwner alias, and the
-boundary/dependency hygiene. Open risks: (1) the round-2 generated-facts
-decline row and the §C both-sides modifier group each shift their site
-tables — round 3 re-checks them; (2) the lexicalOwnerNames de-collision
-verdict change (round-2 finding 3) is a real behavior delta that the k149
-probe must pin RED-first; (3) item E's audit may open a new front; (4) the D
-timing receipt is host-noise sensitive (order-of-magnitude evidence). Each
-converts to cheap run-verified knowledge by the RED-first methodology before
-its GREEN commit.
+**0.87 (plan-sound after rounds 1-3, pre-run)**. Round 3 verified §C's
+both-sides re-split by a 22-shape probe (count/end/triple invariance,
+start monotone earlier, owner computation shift-safe, zero pinned fixtures
+with leading modifiers), pinned k149's RED construction, re-verified every
+§D citation, confirmed no decline path touches `scan.diagnostics()`
+(no blast-radius messages required), and corrected the generated-facts
+gate decision (FV11-style positional gate at `generatedMethods()` — the
+mint-side form was position-blind for non-implicit files). Round 4 re-checks
+only the round-3 folds (generated-gate form + k148 RED directions + the two
+§C residual rows). Open risks: (1) the generated-seam verdict delta for
+non-implicit generated files is a REAL behavior change whose RED cell must
+fire pre-fix (k148 owns it); (2) item E's audit may open a new front;
+(3) the D timing receipt is host-noise sensitive (order-of-magnitude
+evidence). Each converts to run-verified knowledge by the RED-first
+methodology before its GREEN commit.
