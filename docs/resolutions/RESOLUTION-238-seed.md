@@ -118,8 +118,9 @@ PLAN-SOUND at 0.93).
   #246-B.** The guard is absent by the ledger revert (K133/K142
   excluded); the exploitable shape requires a SINGLE-TYPE import
   (on-demand-import namesakes already abstain — canonicalImport
-  consults explicit imports only, TextLayer06:59-87). reference
-  implementations on issue-242-reference-material.
+  consults explicit imports only, TextLayer06:59-87). The reference
+  implementation of the guard (K133/K142) lives on
+  issue-242-reference-material.
 - **T2 (static/final @Inject fields) → #246-C.** `fieldInjectionPoints`
   has no modifier check by ledger revert; merge-base already emitted
   static-field facts for gate-passing top-level beans (probed); the
