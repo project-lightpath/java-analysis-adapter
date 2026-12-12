@@ -2,6 +2,7 @@ package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -23,11 +24,12 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Serialized contract cells for the current VPE {@code AnalysisContext}
- * handoff, focused on {@code contextDigest} adoption (#245): an absent
- * digest is tolerated, a present digest is validated and passed through,
- * and malformed digests fail closed. The canonical full-contract fixture
- * and round trip live alongside these cells
- * (see PLAN-245.md, CHARACTERIZATION_245_2).
+ * handoff (#245, extended for the strict 0.2.0 migration in #254): the
+ * 0.2.0 schema pins, the REQUIRED {@code contextDigest} (validated,
+ * exposed on the model, NEVER re-emitted), the order-fingerprint
+ * coupling, and the 0.2.0 manifest row identities. The canonical
+ * full-contract fixture and round trip live alongside these cells
+ * (see PLAN-245.md, extension sections E1–E5).
  */
 class SerializedAnalysisContextContractTest {
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -46,96 +48,102 @@ class SerializedAnalysisContextContractTest {
   private static final String ORDER_FINGERPRINT =
       "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
 
-  private static final java.util.concurrent.atomic.AtomicInteger CANONICAL_SEQUENCE =
-      new java.util.concurrent.atomic.AtomicInteger();
-
-  private static final java.util.concurrent.atomic.AtomicInteger CONTEXT_SEQUENCE =
-      new java.util.concurrent.atomic.AtomicInteger();
-
   @TempDir Path temp;
 
   /**
-   * Objective mapping: FedRAMP/NIST 800-53 AU-3 and SI-10, SOC 2 CC7.2,
-   * and OWASP ASVS V5. Business objective: an absent context digest stays
-   * a tolerated legacy state with a byte-stable output contract — the
-   * key set of runMetadata is unchanged (contextId first, no new key).
+   * Objective mapping: FedRAMP/NIST 800-53 AU-3 and CM-8, SOC 2 CC8.1,
+   * and OWASP ASVS V11 (evidence integrity and traceability). Business
+   * objective: the canonical 0.2.0 fixture — every current contract
+   * field, both manifest row identities (in-root without row
+   * fingerprint, external with), and the required contextDigest — binds
+   * every loader-read field to the expected domain value; the empty
+   * classifier is normalized to absence (0.2.0 wire tolerance).
    */
   @Test
-  void absentContextDigestLoadsAndKeepsTheRunMetadataKeySetUnchanged()
-      throws IOException {
-    AnalysisContext context = AnalysisContextLoader.load(
-        writeContext(root -> root.remove("contextDigest")));
-    assertEquals(null, context.contextDigest());
+  void canonicalContractFixtureLoadsAndBindsEveryField() throws IOException {
+    AnalysisContext context = AnalysisContextLoader.load(canonicalContext(ignored -> {}));
 
-    JsonNode runMetadata = analyzeAndWrite(context).path("runMetadata");
-    assertFalse(runMetadata.has("contextDigest"));
-    List<String> keys = new ArrayList<>();
-    runMetadata.fieldNames().forEachRemaining(keys::add);
-    assertEquals("contextId", keys.get(0));
-    assertEquals("framework", keys.get(1));
-  }
-
-  /**
-   * Objective mapping: FedRAMP/NIST 800-53 AU-3, SOC 2 CC8.1, and OWASP
-   * ASVS V11. Business objective: a validated VPE context digest is
-   * exposed on the domain and passed through to runMetadata directly
-   * after contextId, without the adapter deriving or rewriting it.
-   */
-  @Test
-  void validContextDigestIsExposedAndEmittedAfterContextId() throws IOException {
-    AnalysisContext context = AnalysisContextLoader.load(
-        writeContext(root -> root.put("contextDigest", DIGEST)));
-
+    assertEquals("canonical-contract-fixture", context.id());
     assertEquals(DIGEST, context.contextDigest());
-    JsonNode runMetadata = analyzeAndWrite(context).path("runMetadata");
-    assertEquals(DIGEST, runMetadata.path("contextDigest").asText());
-    List<String> keys = new ArrayList<>();
-    runMetadata.fieldNames().forEachRemaining(keys::add);
-    assertEquals(1, keys.indexOf("contextDigest") - keys.indexOf("contextId"));
+    assertEquals("0.2.0", context.handoff().schemaVersion());
+    assertEquals(MANIFEST_FINGERPRINT,
+        context.provenance().dependencyCoordinateFingerprint());
+    assertEquals(ORDER_FINGERPRINT,
+        context.provenance().dependencyClasspathOrderFingerprint());
+    assertEquals(2, context.dependencyClasspath().size());
+    assertEquals(2, context.dependencyCoordinateManifest().entries().size());
+    assertEquals("dependency-api",
+        context.dependencyCoordinateManifest().entries().get(0).artifactId());
+    assertEquals(null,
+        context.dependencyCoordinateManifest().entries().get(0).classifier());
+    assertEquals(ENTRY_FINGERPRINT,
+        context.dependencyCoordinateManifest().entries().get(1).fingerprint());
+    assertEquals(List.of("production"), context.handoff().activeMavenProfiles());
+    assertEquals(INVOCATION_FINGERPRINT, context.handoff().mavenInvocationFingerprint());
+    assertEquals(POM_FINGERPRINT, context.handoff().effectivePomFingerprint());
+    assertEquals("application-properties", context.frameworkMetadata().get(0).id());
+    assertEquals(1, context.generatedSourceRoots().size());
+    assertEquals(List.of("canonical full-contract fixture"), context.handoff().limitations());
   }
 
   /**
-   * Objective mapping: FedRAMP/NIST 800-53 SI-10, SOC 2 CC7.2, and OWASP
-   * ASVS V5. Business objective: an explicit JSON null digest is an
-   * ambiguous context identity and is rejected, never read as absence.
+   * Objective mapping: FedRAMP/NIST 800-53 SI-10 and AU-10, SOC 2
+   * CC7.2, and OWASP ASVS V5 (input validation and designated-producer
+   * authority). Business objective: strict schema reconciliation — only
+   * the authoritative 0.2.0 context and manifest versions load; the
+   * superseded 0.1.0 and unknown versions fail closed explicitly, and
+   * the schema error takes precedence over digest checks.
    */
   @Test
-  void nullContextDigestFailsClosed() throws IOException {
-    Path context = writeContext(root -> root.putNull("contextDigest"));
+  void legacyAndUnknownSchemaVersionsFailClosedStrictly() throws IOException {
+    Path legacyContext = writeContext(
+        root -> root.put("schemaVersion", "0.1.0"));
+    IllegalArgumentException schemaError = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(legacyContext));
+    assertTrue(schemaError.getMessage().contains("unsupported AnalysisContext schemaVersion"));
+    assertFalse(schemaError.getMessage().contains("contextDigest"));
+
+    Path legacyManifest = writeContext(root ->
+        ((ObjectNode) root.path("dependencyCoordinateManifest"))
+            .put("schemaVersion", "0.1.0"));
+    IllegalArgumentException manifestError = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(legacyManifest));
+    assertTrue(
+        manifestError.getMessage().contains("dependency coordinate manifest schemaVersion"));
+
+    Path unknownManifest = writeContext(root ->
+        ((ObjectNode) root.path("dependencyCoordinateManifest"))
+            .put("schemaVersion", "9.9.9"));
+    assertThrows(IllegalArgumentException.class,
+        () -> AnalysisContextLoader.load(unknownManifest));
+  }
+
+  /**
+   * Objective mapping: FedRAMP/NIST 800-53 SI-10, SOC 2 CC7.2, and
+   * OWASP ASVS V5. Business objective: contextDigest is REQUIRED on the
+   * serialized VPE handoff (mirroring the producer's
+   * `context_digest_missing`) — absence is rejected explicitly, never
+   * read as a legacy state.
+   */
+  @Test
+  void absentContextDigestIsRejected() throws IOException {
+    Path context = writeContext(root -> root.remove("contextDigest"));
 
     IllegalArgumentException error = assertThrows(
         IllegalArgumentException.class, () -> AnalysisContextLoader.load(context));
-    assertTrue(error.getMessage().contains("contextDigest"));
+    assertEquals("contextDigest is required", error.getMessage());
   }
 
   /**
-   * Objective mapping: FedRAMP/NIST 800-53 SI-10, SOC 2 CC7.2, and OWASP
-   * ASVS V5. Business objective: a blank digest is not a context
-   * identity and fails closed instead of normalizing to absence.
-   */
-  @Test
-  void blankContextDigestFailsClosed() throws IOException {
-    Path context = writeContext(root -> root.put("contextDigest", ""));
-
-    IllegalArgumentException error = assertThrows(
-        IllegalArgumentException.class, () -> AnalysisContextLoader.load(context));
-    assertTrue(error.getMessage().contains("contextDigest"));
-  }
-
-  /**
-   * Objective mapping: FedRAMP/NIST 800-53 SI-7 and SI-10, SOC 2 CC8.1,
-   * and OWASP ASVS V5. Business objective: only a lowercase 64-hex
-   * SHA-256 is a verifiable context digest; near misses in length, case,
-   * and alphabet are rejected with the explicit fingerprint error.
+   * Objective mapping: FedRAMP/NIST 800-53 SI-7 and SI-10, SOC 2
+   * CC7.2, and OWASP ASVS V5. Business objective: an explicit null,
+   * blank, or malformed contextDigest is an ambiguous or unverifiable
+   * context identity and fails closed with the fingerprint error.
    */
   @Test
   void malformedContextDigestsFailClosed() throws IOException {
-    List<String> malformed = List.of(
-        DIGEST.substring(1),
-        DIGEST + "f",
-        DIGEST.toUpperCase(java.util.Locale.ROOT),
-        "not-a-sha256",
-        "   ");
+    List<String> malformed = List.of(DIGEST.substring(1), DIGEST + "f",
+        DIGEST.toUpperCase(java.util.Locale.ROOT), "not-a-sha256", "   ");
     for (String value : malformed) {
       Path context = writeContext(root -> root.put("contextDigest", value));
       IllegalArgumentException error = assertThrows(
@@ -147,140 +155,161 @@ class SerializedAnalysisContextContractTest {
         assertTrue(error.getMessage().contains("SHA-256"));
       }
     }
+
+    Path nullDigest = writeContext(root -> root.putNull("contextDigest"));
+    IllegalArgumentException nullError = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(nullDigest));
+    assertTrue(nullError.getMessage().contains("contextDigest"));
+    assertFalse(nullError.getMessage().contains("required"));
   }
 
   /**
-   * Objective mapping: FedRAMP/NIST 800-53 CM-3, SOC 2 CC8.1, and OWASP
-   * ASVS V14. Business objective: a minimal legacy context that predates
-   * every new contract field still loads and its output omits
-   * contextDigest — the existing output contract remains compatible.
+   * Objective mapping: FedRAMP/NIST 800-53 AU-3 and SI-10, SOC 2
+   * CC8.1, and OWASP ASVS V11. Business objective: the validated
+   * VPE-computed digest is exposed on the domain but NEVER re-emitted
+   * — the facts output keeps its pre-digest contract (no
+   * runMetadata.contextDigest key; contextId first) and mirrors only
+   * the reviewed passthrough surfaces. VPE keys GraphEvidenceReport by
+   * the digest it computed; the adapter output keeps keying by
+   * context.id().
    */
   @Test
-  void legacyMinimalContextLoadsAndOmitsContextDigest() throws IOException {
-    AnalysisContext context = AnalysisContextLoader.load(
-        writeContext(root -> {
-          root.remove("dependencyCoordinateManifest");
-          root.remove("contextDigest");
-          root.put("dependencyClasspathRequired", false);
-          root.putArray("dependencyClasspath").removeAll();
-          ObjectNode build = (ObjectNode) root.get("build");
-          build.remove("activeMavenProfiles");
-          build.remove("mavenProfileActivationSources");
-          build.remove("mavenInvocationFingerprint");
-          build.remove("effectivePomFingerprint");
-          ObjectNode provenance = (ObjectNode) root.get("provenance");
-          provenance.remove("dependencyCoordinateFingerprint");
-          provenance.remove("dependencyClasspathOrderFingerprint");
-        }));
+  void roundTripNeverReEmitsTheContextDigest() throws IOException {
+    AnalysisContext context = AnalysisContextLoader.load(canonicalContext(ignored -> {}));
+    assertEquals(DIGEST, context.contextDigest());
 
-    assertEquals(null, context.contextDigest());
     JsonNode runMetadata = analyzeAndWrite(context).path("runMetadata");
     assertFalse(runMetadata.has("contextDigest"));
-    assertFalse(runMetadata.has("dependencyCoordinateManifest"));
-  }
-
-  /**
-   * Objective mapping: FedRAMP/NIST 800-53 AU-3 and CM-8, SOC 2 CC8.1,
-   * and OWASP ASVS V11. Business objective: the committed canonical
-   * fixture — every current contract field, including the tolerated-
-   * dropped application/fixture.repositoryPath/sourceRevision — loads
-   * and binds every loader-read field to the expected domain value.
-   * Root fingerprints are lowercase 64-hex as the producer emits them;
-   * they are unvalidated passthrough at the wire (Layer05 stores the
-   * raw value; no fingerprint regex applies). The contextDigest cell is
-   * contract-doc-forward-looking: VPE main cannot yet emit or re-ingest
-   * the field (pending VPE PR #18).
-   */
-  @Test
-  void canonicalContractFixtureLoadsAndBindsEveryField() throws IOException {
-    AnalysisContext context = AnalysisContextLoader.load(canonicalContext(ignored -> {}));
-
-    assertEquals("canonical-contract-fixture", context.id());
-    assertEquals(DIGEST, context.contextDigest());
-    assertEquals(MANIFEST_FINGERPRINT,
-        context.provenance().dependencyCoordinateFingerprint());
-    assertEquals(ORDER_FINGERPRINT,
-        context.provenance().dependencyClasspathOrderFingerprint());
-    assertEquals(1, context.dependencyCoordinateManifest().entries().size());
-    assertEquals(List.of("production"), context.handoff().activeMavenProfiles());
-    assertEquals(INVOCATION_FINGERPRINT, context.handoff().mavenInvocationFingerprint());
-    assertEquals(POM_FINGERPRINT, context.handoff().effectivePomFingerprint());
-    assertEquals("dependency-api",
-        context.dependencyCoordinateManifest().entries().get(0).artifactId());
-    assertEquals("application-properties", context.frameworkMetadata().get(0).id());
-    assertEquals(1, context.dependencyClasspath().size());
-    assertEquals(1, context.generatedSourceRoots().size());
-    assertEquals(List.of("canonical full-contract fixture"), context.handoff().limitations());
-  }
-
-  /**
-   * Objective mapping: FedRAMP/NIST 800-53 AU-3, SOC 2 CC8.1, and OWASP
-   * ASVS V11. Business objective: the full-contract round trip preserves
-   * every loader-read field the writer emits, with the digest directly
-   * after contextId.
-   */
-  @Test
-  void canonicalContractFixtureRoundTripsThroughRunMetadata() throws IOException {
-    AnalysisContext context = AnalysisContextLoader.load(canonicalContext(ignored -> {}));
-    JsonNode runMetadata = analyzeAndWrite(context).path("runMetadata");
-
-    assertEquals("canonical-contract-fixture", runMetadata.path("contextId").asText());
-    assertEquals(DIGEST, runMetadata.path("contextDigest").asText());
-    assertEquals(MANIFEST_FINGERPRINT,
-        runMetadata.path("provenance").path("dependencyCoordinateFingerprint").asText());
+    List<String> keys = new ArrayList<>();
+    runMetadata.fieldNames().forEachRemaining(keys::add);
+    assertEquals("contextId", keys.get(0));
+    assertEquals("0.2.0", runMetadata.path("handoff").path("schemaVersion").asText());
+    assertEquals("0.2.0",
+        runMetadata.path("dependencyCoordinateManifest").path("schemaVersion").asText());
     assertEquals(ORDER_FINGERPRINT,
         runMetadata.path("provenance").path("dependencyClasspathOrderFingerprint").asText());
     assertEquals(MANIFEST_FINGERPRINT,
         runMetadata.path("dependencyCoordinateManifest").path("fingerprint").asText());
-    assertEquals("production",
-        runMetadata.path("handoff").path("activeMavenProfiles").get(0).asText());
-    assertEquals("explicit",
-        runMetadata.path("handoff").path("mavenProfileActivationSources")
-            .path("production").asText());
-    assertEquals(INVOCATION_FINGERPRINT,
-        runMetadata.path("handoff").path("mavenInvocationFingerprint").asText());
-    assertEquals(POM_FINGERPRINT,
-        runMetadata.path("handoff").path("effectivePomFingerprint").asText());
-    List<String> keys = new ArrayList<>();
-    runMetadata.fieldNames().forEachRemaining(keys::add);
-    assertEquals(1, keys.indexOf("contextDigest") - keys.indexOf("contextId"));
   }
 
   /**
-   * Objective mapping: FedRAMP/NIST 800-53 SI-10 and SI-7, SOC 2 CC7.2,
-   * and OWASP ASVS V5. Business objective: mutating each contract field
-   * group in the canonical fixture to an invalid shape fails closed —
-   * the full rejection matrix for fingerprints and manifests. Only the
-   * digest cells cover new behavior; the rest re-assert existing
-   * validation as a fixture-context defense in depth.
+   * Objective mapping: FedRAMP/NIST 800-53 SI-7 and CM-8, SOC 2 CC8.1,
+   * and OWASP ASVS V5. Business objective: the classpath-order
+   * fingerprint coupling mirrors the producer — required when the
+   * classpath is non-empty under a manifest, forbidden when the
+   * classpath is empty, absent for loaded legacy-free contexts.
    */
   @Test
-  void canonicalContractFixtureRejectionsCoverEveryFieldGroup() throws IOException {
-    List<Consumer<ObjectNode>> tampering = List.of(
-        root -> root.putNull("contextDigest"),
-        root -> root.put("contextDigest", "not-a-sha256"),
-        root -> ((ObjectNode) root.path("dependencyCoordinateManifest"))
-            .put("owner", "untrusted"),
-        root -> ((ObjectNode) root.path("dependencyCoordinateManifest"))
-            .remove("fingerprint"),
-        root -> ((ObjectNode) root.path("build").path("mavenProfileActivationSources"))
-            .remove("production"),
-        root -> ((ArrayNode) root.path("build").path("activeMavenProfiles")).add("alpha"),
-        root -> ((ObjectNode) root.get("provenance"))
-            .put("dependencyClasspathOrderFingerprint", "short"));
-    for (Consumer<ObjectNode> mutation : tampering) {
-      Path context = canonicalContext(mutation);
-      assertThrows(IllegalArgumentException.class,
-          () -> AnalysisContextLoader.load(context),
-          "tampering must be rejected: " + mutation);
-    }
+  void orderFingerprintCouplingMirrorsTheProducer() throws IOException {
+    Path missingOrder = writeContext(root ->
+        ((ObjectNode) root.get("provenance")).remove("dependencyClasspathOrderFingerprint"));
+    IllegalArgumentException missingError = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(missingOrder));
+    assertTrue(missingError.getMessage().contains("dependencyClasspathOrderFingerprint"));
+
+    Path orphanOrder = minimizeContext(root -> {});
+    IllegalArgumentException orphanError = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(orphanOrder));
+    assertTrue(orphanError.getMessage().contains("dependencyClasspathOrderFingerprint"));
+
+    Path presentOrderEmptyManifest = writeContext(root -> {
+      ObjectNode manifest = (ObjectNode) root.get("dependencyCoordinateManifest");
+      ((ArrayNode) manifest.get("entries")).removeAll();
+      manifest.remove("fingerprint");
+      ((ObjectNode) root.get("provenance")).remove("dependencyCoordinateFingerprint");
+      root.put("dependencyClasspathRequired", false);
+      root.putArray("dependencyClasspath").removeAll();
+    });
+    IllegalArgumentException emptyError = assertThrows(
+        IllegalArgumentException.class,
+        () -> AnalysisContextLoader.load(presentOrderEmptyManifest));
+    assertTrue(emptyError.getMessage().contains("dependencyClasspathOrderFingerprint"));
+
+    Path legacyFree = minimizeContext(root ->
+        ((ObjectNode) root.get("provenance")).remove("dependencyClasspathOrderFingerprint"));
+    assertNotNull(AnalysisContextLoader.load(legacyFree).contextDigest());
   }
 
   /**
-   * Objective mapping: FedRAMP/NIST 800-53 SI-10, SOC 2 CC7.2, and OWASP
-   * ASVS V5. Business objective: placeholder substitution must survive
-   * JSON-hostile paths (quote, backslash) and stay a single pass — a
-   * token-shaped literal inside a substituted value is never re-replaced.
+   * Objective mapping: FedRAMP/NIST 800-53 SI-10 and CM-8, SOC 2
+   * CC7.2, and OWASP ASVS V5. Business objective: manifest rows carry
+   * the producer's identity rules — classpathEntry must be absolute in
+   * the JSON (no silent repositoryRoot resolution), and a row outside
+   * the repository root requires its own artifact row fingerprint.
+   */
+  @Test
+  void manifestRowIdentityRulesAreStrict() throws IOException {
+    Path relativeRow = writeContext(root ->
+        ((ObjectNode) root.path("dependencyCoordinateManifest").path("entries").get(0))
+            .put("classpathEntry", "relative.jar"));
+    IllegalArgumentException relativeError = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(relativeRow));
+    assertTrue(relativeError.getMessage().contains("absolute"));
+
+    Path externalJar = temp.resolve("canonical-external-1.0.0.jar");
+    Files.createFile(externalJar);
+    Path externalNoFingerprint = writeContext(root -> {
+      ObjectNode entry = (ObjectNode) root.path("dependencyCoordinateManifest")
+          .path("entries").get(0);
+      entry.put("classpathEntry", externalJar.toString());
+      entry.remove("fingerprint");
+      ((ArrayNode) root.get("dependencyClasspath")).set(0,
+          JSON.getNodeFactory().textNode(externalJar.toString()));
+    });
+    IllegalArgumentException externalError = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(externalNoFingerprint));
+    assertTrue(externalError.getMessage().contains("row fingerprint"));
+  }
+
+  /**
+   * Objective mapping: FedRAMP/NIST 800-53 SI-10 and SI-7, SOC 2
+   * CC7.2, and OWASP ASVS V5. Business objective: every tampering
+   * variant of the serialized contract still fails closed on its
+   * ORIGINAL rule — digest null, untrusted manifest owner, missing
+   * manifest fingerprint, incomplete or unsorted replay metadata,
+   * short fingerprints, and coordinate-manifest fingerprint mismatch.
+   */
+  @Test
+  void serialContractTamperingFailsClosedOnItsOriginalRules() throws IOException {
+    assertRejected("contextDigest must not be null",
+        root -> root.putNull("contextDigest"));
+    assertRejected("unsupported dependency coordinate manifest owner",
+        root -> ((ObjectNode) root.path("dependencyCoordinateManifest"))
+            .put("owner", "untrusted"));
+    assertRejected("manifest fingerprint is required",
+        root -> ((ObjectNode) root.path("dependencyCoordinateManifest"))
+            .remove("fingerprint"));
+    assertRejected("must be explicit for production",
+        root -> ((ObjectNode) root.path("build").path("mavenProfileActivationSources"))
+            .remove("production"));
+    assertRejected("must be sorted and unique",
+        root -> ((ArrayNode) root.path("build").path("activeMavenProfiles")).add("alpha"));
+    assertRejected("SHA-256",
+        root -> ((ObjectNode) root.get("provenance"))
+            .put("dependencyClasspathOrderFingerprint", "short"));
+    assertRejected("does not match",
+        root -> ((ObjectNode) root.get("provenance"))
+            .put("dependencyCoordinateFingerprint",
+                "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"));
+  }
+
+  private void assertRejected(String message, Consumer<ObjectNode> mutation)
+      throws IOException {
+    Path context = writeContext(mutation);
+    IllegalArgumentException error = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(context),
+        "tampering must be rejected: " + mutation);
+    assertTrue(error.getMessage().contains(message),
+        "unexpected rejection message: " + error.getMessage());
+  }
+
+  /**
+   * Objective mapping: FedRAMP/NIST 800-53 SI-10, SOC 2 CC7.2, and
+   * OWASP ASVS V5. Business objective: placeholder substitution must
+   * survive JSON-hostile paths (quote, backslash) and stay a single
+   * pass — a token-shaped literal inside a substituted value is never
+   * re-replaced. No loader call: the probe targets JSON validity, not
+   * path policy.
    */
   @Test
   void placeholderSubstitutionKeepsJsonHostilePathsValid() throws IOException {
@@ -304,17 +333,49 @@ class SerializedAnalysisContextContractTest {
     }
   }
 
+
+  private JsonNode analyzeAndWrite(AnalysisContext context) throws IOException {
+    Path outputFile = temp.resolve("serialized-contract-output.json");
+    SemanticCallFactsJsonWriter.write(
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty()), outputFile);
+    return JSON.readTree(Files.readString(outputFile));
+  }
+
+  /**
+   * A minimized 0.2.0 context: no manifest, empty optional classpath,
+   * required digest. Used by the order-fingerprint coupling cells.
+   */
+  private Path minimizeContext(Consumer<ObjectNode> mutation) throws IOException {
+    return writeContext(root -> {
+      root.remove("dependencyCoordinateManifest");
+      root.put("dependencyClasspathRequired", false);
+      root.putArray("dependencyClasspath").removeAll();
+      ObjectNode build = (ObjectNode) root.get("build");
+      build.remove("activeMavenProfiles");
+      build.remove("mavenProfileActivationSources");
+      build.remove("mavenInvocationFingerprint");
+      build.remove("effectivePomFingerprint");
+      ObjectNode provenance = (ObjectNode) root.get("provenance");
+      provenance.remove("dependencyCoordinateFingerprint");
+      mutation.accept(root);
+    });
+  }
+
   private Path canonicalContext(Consumer<ObjectNode> mutation) throws IOException {
     Path repositoryRoot = temp.resolve("canonical-application");
     Path sourceRoot = repositoryRoot.resolve("src/main/java");
     Path generatedSourceRoot = repositoryRoot.resolve("target/generated-sources");
     Path applicationClasses = repositoryRoot.resolve("target/classes");
-    Path dependencyJar = repositoryRoot.resolve("dependency-api-1.0.0-tests.jar");
+    Path dependencyJar = repositoryRoot.resolve("dependency-api-1.0.0.tests.jar");
+    Path externalJar = temp.resolve("canonical-external-1.0.0.jar");
     Files.createDirectories(sourceRoot);
     Files.createDirectories(generatedSourceRoot);
     Files.createDirectories(applicationClasses);
     if (Files.notExists(dependencyJar)) {
       Files.createFile(dependencyJar);
+    }
+    if (Files.notExists(externalJar)) {
+      Files.createFile(externalJar);
     }
 
     try (var stream = getClass().getResourceAsStream(
@@ -328,13 +389,98 @@ class SerializedAnalysisContextContractTest {
           "@applicationClasses@", applicationClasses.toString(),
           "@sourceRoot@", sourceRoot.toString(),
           "@generatedSourceRoot@", generatedSourceRoot.toString(),
-          "@dependencyJar@", dependencyJar.toString()));
+          "@dependencyJar@", dependencyJar.toString(),
+          "@externalJar@", externalJar.toString()));
       mutation.accept(root);
       Path contextFile = temp.resolve(
           "canonical-context-" + CANONICAL_SEQUENCE.incrementAndGet() + ".json");
       Files.writeString(contextFile, JSON.writeValueAsString(root));
       return contextFile;
     }
+  }
+
+  private Path writeContext(Consumer<ObjectNode> mutation) throws IOException {
+    Path repositoryRoot = temp.resolve("application");
+    Path sourceRoot = repositoryRoot.resolve("src/main/java");
+    Path applicationClasses = repositoryRoot.resolve("target/classes");
+    Path dependencyJar = repositoryRoot.resolve("dependency-api-1.0.0.jar");
+    Files.createDirectories(sourceRoot);
+    Files.createDirectories(applicationClasses);
+    if (Files.notExists(dependencyJar)) {
+      Files.createFile(dependencyJar);
+    }
+
+    ObjectNode root = JSON.createObjectNode();
+    root.put("schemaVersion", "0.2.0");
+    root.put("id", "serialized-contract-fixture");
+    root.put("fixtureId", "serialized-contract-fixture");
+    root.put("framework", "quarkus");
+    root.put("frameworkVersion", "3.40.1");
+    root.put("javaRelease", 17);
+    root.put("repositoryRoot", repositoryRoot.toString());
+    root.put("sourceRevision", "test-revision");
+    root.put("selectedProfile", "production");
+    root.put("analysisScope", "production");
+    root.put("applicationClasses", applicationClasses.toString());
+    root.put("dependencyClasspathRequired", true);
+    root.putArray("dependencyClasspath").add(dependencyJar.toString());
+    root.put("contextDigest", DIGEST);
+
+    ObjectNode sourceRootNode = root.putArray("sourceRoots").addObject();
+    sourceRootNode.put("declaredPath", "src/main/java");
+    sourceRootNode.put("path", sourceRoot.toString());
+    sourceRootNode.put("scope", "production");
+    sourceRootNode.put("generated", false);
+    sourceRootNode.put("included", true);
+    sourceRootNode.put("required", true);
+    root.putArray("generatedSourceRoots");
+    root.putArray("frameworkMetadata");
+    root.putArray("limitations");
+
+    ObjectNode build = root.putObject("build");
+    build.put("tool", "maven");
+    build.putArray("command").add("mvn").add("package");
+    build.put("artifact", "target/application.jar");
+    build.put("fingerprint", "build-fingerprint");
+    build.putArray("activeMavenProfiles").add("production");
+    build.putObject("mavenProfileActivationSources").put("production", "explicit");
+    build.put("mavenInvocationFingerprint", INVOCATION_FINGERPRINT);
+    build.put("effectivePomFingerprint", POM_FINGERPRINT);
+
+    ObjectNode provenance = root.putObject("provenance");
+    provenance.put("sourceRepository", "https://example.test/application.git");
+    provenance.put("sourceReference", "test-revision");
+    provenance.put("sourceRevision", "test-revision");
+    provenance.put("sourceFingerprint", "source-fingerprint");
+    provenance.put("generatedSourceFingerprint", "generated-fingerprint");
+    provenance.put("dependencyFingerprint", "dependency-fingerprint");
+    provenance.put("dependencyClasspathOrderFingerprint", ORDER_FINGERPRINT);
+    provenance.put("dependencyCoordinateFingerprint", MANIFEST_FINGERPRINT);
+    provenance.put("buildFingerprint", "build-fingerprint");
+    provenance.put("toolchainFingerprint", "toolchain-fingerprint");
+    provenance.put("analyzerFingerprint", "analyzer-fingerprint");
+    provenance.put("gitRevision", "test-revision");
+    provenance.put("providerRuntime", "test-runtime");
+    provenance.put("profileDigest", "profile-digest");
+    provenance.put("preparedAt", "2026-01-01T00:00:00Z");
+    provenance.putObject("freshness").put("maxAgeSeconds", 86400);
+
+    ObjectNode manifest = root.putObject("dependencyCoordinateManifest");
+    manifest.put("schemaVersion", "0.2.0");
+    manifest.put("owner", OWNER);
+    manifest.put("fingerprint", MANIFEST_FINGERPRINT);
+    ObjectNode entry = manifest.putArray("entries").addObject();
+    entry.put("classpathEntry", dependencyJar.toString());
+    entry.put("groupId", "com.example");
+    entry.put("artifactId", "dependency-api");
+    entry.put("version", "1.0.0");
+    entry.put("fingerprint", ENTRY_FINGERPRINT);
+
+    mutation.accept(root);
+    Path contextFile = temp.resolve(
+        "analysis-context-" + CONTEXT_SEQUENCE.incrementAndGet() + ".json");
+    Files.writeString(contextFile, JSON.writeValueAsString(root));
+    return contextFile;
   }
 
   /**
@@ -393,94 +539,9 @@ class SerializedAnalysisContextContractTest {
     return result.toString();
   }
 
-  private JsonNode analyzeAndWrite(AnalysisContext context) throws IOException {
-    Path outputFile = temp.resolve("serialized-contract-output.json");
-    SemanticCallFactsJsonWriter.write(
-        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty()), outputFile);
-    return JSON.readTree(Files.readString(outputFile));
-  }
+  private static final java.util.concurrent.atomic.AtomicInteger CANONICAL_SEQUENCE =
+      new java.util.concurrent.atomic.AtomicInteger();
 
-  private Path writeContext(Consumer<ObjectNode> mutation) throws IOException {
-    Path repositoryRoot = temp.resolve("application");
-    Path sourceRoot = repositoryRoot.resolve("src/main/java");
-    Path applicationClasses = repositoryRoot.resolve("target/classes");
-    Path dependencyJar = repositoryRoot.resolve("dependency-api-1.0.0.jar");
-    Files.createDirectories(sourceRoot);
-    Files.createDirectories(applicationClasses);
-    if (Files.notExists(dependencyJar)) {
-      Files.createFile(dependencyJar);
-    }
-
-    ObjectNode root = JSON.createObjectNode();
-    root.put("schemaVersion", "0.1.0");
-    root.put("id", "serialized-contract-fixture");
-    root.put("fixtureId", "serialized-contract-fixture");
-    root.put("framework", "quarkus");
-    root.put("frameworkVersion", "3.40.1");
-    root.put("javaRelease", 17);
-    root.put("repositoryRoot", repositoryRoot.toString());
-    root.put("sourceRevision", "test-revision");
-    root.put("selectedProfile", "production");
-    root.put("analysisScope", "production");
-    root.put("applicationClasses", applicationClasses.toString());
-    root.put("dependencyClasspathRequired", true);
-    root.putArray("dependencyClasspath").add(dependencyJar.toString());
-    root.put("contextDigest", DIGEST);
-
-    ObjectNode sourceRootNode = root.putArray("sourceRoots").addObject();
-    sourceRootNode.put("declaredPath", "src/main/java");
-    sourceRootNode.put("path", sourceRoot.toString());
-    sourceRootNode.put("scope", "production");
-    sourceRootNode.put("generated", false);
-    sourceRootNode.put("included", true);
-    sourceRootNode.put("required", true);
-    root.putArray("generatedSourceRoots");
-    root.putArray("frameworkMetadata");
-    root.putArray("limitations");
-
-    ObjectNode build = root.putObject("build");
-    build.put("tool", "maven");
-    build.putArray("command").add("mvn").add("package");
-    build.put("artifact", "target/application.jar");
-    build.put("fingerprint", "build-fingerprint");
-    build.putArray("activeMavenProfiles").add("production");
-    build.putObject("mavenProfileActivationSources").put("production", "explicit");
-    build.put("mavenInvocationFingerprint", INVOCATION_FINGERPRINT);
-    build.put("effectivePomFingerprint", POM_FINGERPRINT);
-
-    ObjectNode provenance = root.putObject("provenance");
-    provenance.put("sourceRepository", "https://example.test/application.git");
-    provenance.put("sourceReference", "test-revision");
-    provenance.put("sourceRevision", "test-revision");
-    provenance.put("sourceFingerprint", "source-fingerprint");
-    provenance.put("generatedSourceFingerprint", "generated-fingerprint");
-    provenance.put("dependencyFingerprint", "dependency-fingerprint");
-    provenance.put("dependencyClasspathOrderFingerprint", ORDER_FINGERPRINT);
-    provenance.put("dependencyCoordinateFingerprint", MANIFEST_FINGERPRINT);
-    provenance.put("buildFingerprint", "build-fingerprint");
-    provenance.put("toolchainFingerprint", "toolchain-fingerprint");
-    provenance.put("analyzerFingerprint", "analyzer-fingerprint");
-    provenance.put("gitRevision", "test-revision");
-    provenance.put("providerRuntime", "test-runtime");
-    provenance.put("profileDigest", "profile-digest");
-    provenance.put("preparedAt", "2026-01-01T00:00:00Z");
-    provenance.putObject("freshness").put("maxAgeSeconds", 86400);
-
-    ObjectNode manifest = root.putObject("dependencyCoordinateManifest");
-    manifest.put("schemaVersion", "0.1.0");
-    manifest.put("owner", OWNER);
-    manifest.put("fingerprint", MANIFEST_FINGERPRINT);
-    ObjectNode entry = manifest.putArray("entries").addObject();
-    entry.put("classpathEntry", dependencyJar.toString());
-    entry.put("groupId", "com.example");
-    entry.put("artifactId", "dependency-api");
-    entry.put("version", "1.0.0");
-    entry.put("fingerprint", ENTRY_FINGERPRINT);
-
-    mutation.accept(root);
-    Path contextFile = temp.resolve(
-        "analysis-context-" + CONTEXT_SEQUENCE.incrementAndGet() + ".json");
-    Files.writeString(contextFile, JSON.writeValueAsString(root));
-    return contextFile;
-  }
+  private static final java.util.concurrent.atomic.AtomicInteger CONTEXT_SEQUENCE =
+      new java.util.concurrent.atomic.AtomicInteger();
 }
