@@ -1,0 +1,112 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "canonical-contract-fixture",
+  "fixtureId": "canonical-contract-fixture",
+  "fixture": {
+    "id": "canonical-contract-fixture",
+    "javaRelease": 17,
+    "repositoryPath": "@repositoryRoot@"
+  },
+  "application": {
+    "id": "application",
+    "name": "application",
+    "repository": "https://example.test/application.git"
+  },
+  "profile": {
+    "id": "production",
+    "version": "1.0.0",
+    "digest": "profile-digest"
+  },
+  "framework": "quarkus",
+  "frameworkVersion": "3.40.1",
+  "javaRelease": 17,
+  "repositoryRoot": "@repositoryRoot@",
+  "sourceRevision": "test-revision",
+  "selectedProfile": "production",
+  "analysisScope": "production",
+  "applicationClasses": "@applicationClasses@",
+  "dependencyClasspathRequired": true,
+  "dependencyClasspath": [
+    "@dependencyJar@"
+  ],
+  "sourceRoots": [
+    {
+      "declaredPath": "src/main/java",
+      "path": "@sourceRoot@",
+      "scope": "production",
+      "generated": false,
+      "included": true,
+      "required": true,
+      "fingerprint": "source-root-fingerprint"
+    }
+  ],
+  "generatedSourceRoots": [
+    {
+      "declaredPath": "target/generated-sources",
+      "path": "@generatedSourceRoot@",
+      "scope": "production",
+      "generated": true,
+      "included": true,
+      "required": false
+    }
+  ],
+  "frameworkMetadata": [
+    {
+      "id": "application-properties",
+      "kind": "application-properties",
+      "status": "observed",
+      "path": "src/main/resources/application.properties"
+    }
+  ],
+  "build": {
+    "tool": "maven",
+    "command": ["mvn", "package"],
+    "artifact": "target/application.jar",
+    "fingerprint": "build-fingerprint",
+    "activeMavenProfiles": ["production"],
+    "mavenProfileActivationSources": {
+      "production": "explicit"
+    },
+    "mavenInvocationFingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "effectivePomFingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "provenance": {
+    "sourceRepository": "https://example.test/application.git",
+    "sourceReference": "test-revision",
+    "sourceRevision": "test-revision",
+    "sourceFingerprint": "source-fingerprint",
+    "generatedSourceFingerprint": "generated-fingerprint",
+    "dependencyFingerprint": "dependency-fingerprint",
+    "dependencyClasspathOrderFingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "dependencyCoordinateFingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "buildFingerprint": "build-fingerprint",
+    "toolchainFingerprint": "toolchain-fingerprint",
+    "analyzerFingerprint": "analyzer-fingerprint",
+    "gitRevision": "test-revision",
+    "providerRuntime": "test-runtime",
+    "profileDigest": "profile-digest",
+    "preparedAt": "2026-01-01T00:00:00Z",
+    "freshness": {
+      "maxAgeSeconds": 86400
+    }
+  },
+  "dependencyCoordinateManifest": {
+    "schemaVersion": "0.1.0",
+    "owner": "vulnerability-prioritization-engine/analysiscontext.Coordinator.Prepare",
+    "fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "entries": [
+      {
+        "classpathEntry": "@dependencyJar@",
+        "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "groupId": "com.example",
+        "artifactId": "dependency-api",
+        "version": "1.0.0",
+        "classifier": "tests"
+      }
+    ]
+  },
+  "limitations": [
+    "canonical full-contract fixture"
+  ],
+  "contextDigest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+}
