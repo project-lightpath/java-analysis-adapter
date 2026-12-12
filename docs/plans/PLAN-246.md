@@ -4,8 +4,17 @@
 > 2026-12-11) folded: 1 BLOCKER, 4 MAJOR, 6 MINOR, 1 NIT. §A redesigned around
 > a three-class boundary model and the trim-safe `\uE000` codepoint; §D got its
 > concurrency spec; sequencing changed to A→B→F→C→D→E; all prose citations
-> corrected. Review record: findings list archived in this section header and
-> RESOLUTION-246 §0.
+> corrected.
+> Round-2 (same model, fresh subagent): 3 MAJOR, 4 MINOR, 1 NIT folded — §C's
+> modifier group must ALSO precede the annotations (regex anchors at `@`, so
+> `static @Inject H f;` mints — empirically probed pre-fold); §A gains the
+> UNGATED generated-facts seam decline row (generatedMethods /
+> BoundedFrameworkModelGeneratedFacts:51-52 direct concat) and a k148
+> implicit-generated arm; lexicalOwnerNames' change documented as a REAL
+> de-collision verdict change (not neutral) with a k149 RED probe;
+> memberIdentity site count corrected to 11 (JavacAnnotationMemberLookup:52
+> added); §D keys go record-shaped; dead-row disposition for
+> sourceLineContains. Full review records land in RESOLUTION-246 §0.
 
 **Scope**: exactly issue #246's A–F checklist, on origin/main (`1b338df3`),
 branch `issue-246-seam-debt`. This is the parallel-fix track; it deliberately
@@ -41,10 +50,12 @@ were re-derived and round-1-verified to fire on main for all three cells).
   `dynamicProxyEvidenceAttributes` (`BoundedFrameworkModelUtilities.java:
   101-107`), `SemanticCallFacts:114-115`;
   (b) javac abstention identities `unknown#member(arity)` via
-  `JavacAbstentionEvidence.memberIdentity:75` (fed at
-  `JavacMemberCorrelation.java:168,272`, `JavacFrameworkMemberLookup.java:56`,
+  `JavacAbstentionEvidence.memberIdentity:75` — 11 call sites (round-2
+  corrected): `JavacMemberCorrelation.java:168,272`,
+  `JavacFrameworkMemberLookup.java:56`,
+  `JavacAnnotationMemberLookup.java:52` (round-2 addition),
   `FrameworkRouteValues.java:122`, `FrameworkBeanScanning.java:326,367`,
-  `FrameworkInjectionScanning.java:78,134,171,265`) into
+  `FrameworkInjectionScanning.java:78,134,171,265` — into
   `javacAbstentionMember`/`javacCallerAbstentionMember` attributes.
   These are open-world observations (UNRESOLVED facts/evidence): they must
   NOT be declined — declining would silently drop a real input (AGENTS
@@ -53,10 +64,15 @@ were re-derived and round-1-verified to fire on main for all three cells).
   `path: unknown` pins exist).
 - Sentinel consumers with string checks on main: `lexicalOwnerNames`
   (TextLayer17:187 `!owner.equals("unknown")` — must become an
-  `isAnonymousOwner` check, round-1 finding 6; both current consumers
-  verified comparison-only and fail-safe for the marker, so the change is
-  provisional-behavior-neutral, pinned by the §A boundary cell), plus the
-  TextLayer15 FV6 enum-constant-body abstention prose.
+  `isAnonymousOwner` check, round-1 finding 6; round-2 finding 3: the change
+  is NOT behavior-neutral — today the filter also drops a REAL default-package
+  class `unknown`, and post-fix that class keeps its owner-local precedence in
+  `lexicalTypeCandidates` (TextLayer21:139-152, owner-local → direct member →
+  inherited member before same-package) — the INTENDED de-collision verdict
+  change, pinned by a k149 RED probe: real `unknown` whose inherited member
+  type namesake wins over a same-package namesake, RED on main in the
+  wrong-resolution direction), plus the TextLayer15 FV6 enum-constant-body
+  abstention prose.
 - Audit denominator (round-1 finding 4, corrected): `typeContaining(`
   occurs 55 times / 22 files on main (≈52 real call sites; 1 comment, 2
   wrapper definitions); `MethodSymbol.owner()` direct readers: 19 uses, to be
@@ -66,8 +82,11 @@ were re-derived and round-1-verified to fire on main for all three cells).
   exist in `FrameworkEntrypointFactsTest.java:5558/5593`) with the
   `$`-prefix containment test the reference's `ownerNestedInEnclosing`
   replaces; main LACKS the `canonicalAnnotationOccurrences`
-  member-shadow guard, the `cdiProducerAnnotation` shadow guard, and the
-  Quarkus-runner owner-scoped guard; `isArcVetoed`'s guard shape is present
+  member-shadow guard (TextLayer12:49-61, main line numbers — round-2
+  finding 6 re-cited), the `cdiProducerAnnotation` shadow guard
+  (TextLayer12:69-77), and the Quarkus-runner owner-scoped guard;
+  `hasModifier` runs `maskAnnotationArguments(stripComments(...))`
+  (TextLayer12:63-67, no literal mask); `isArcVetoed`'s guard shape is present
   but fed by the literal-blind `maskAnnotationArguments` (K130 applies
   through item F).
 - Item C: `INJECT_FIELD` (SourceMetadataScannerState:98-101) — group(1)
@@ -124,14 +143,31 @@ per-arm checks. Abstention/decline is the safe direction per AGENTS.
 emit)**: every site that would render an anonymous owner into a bean-model
 fact, candidate id, promotion entry, or witness key adds
 `isAnonymousOwner(owner) → decline`. Known main-reachable decline mints from
-preflight + round 1: `FrameworkInjectionScanning` field/method/constructor
+preflight + rounds 1-2: `FrameworkInjectionScanning` field/method/constructor
 arms (file-level gate only on main), `FrameworkEntrypointScanning.entrypointMethods`
 mint + `isBeanDeclared`/`cdiBeanDeclared` paths, `AutoAddScopeTypesScanning`
 promotion builders, `InheritedObserverScanning` witness members,
-`FrameworkMainMethodScanning.emitMain` (`:46-50`),
+`FrameworkMainMethodScanning` main-candidates mint (`:46`/`:50`) + type-chain
+(`:467`, comparison-class, fails safe — round-2 finding 8),
 `BoundedFrameworkModelCandidateMetadata:139`, `FrameworkBeanScanning`
-producer-owner derivations, `QuartzRegistrarSiteScanning.typeInDeclaringScope`
-(`:170-171`, comparison-fails-safe — verify, likely no code). Plus
+producer-owner derivations, and — ROUND-2 FINDING 2, the seam that never got
+the family gate — the GENERATED-FACTS seam: `SourceMetadataScannerFrameworkLayer00.
+generatedMethods:220-227` (no anonymous gate, unlike the FV11 route precedent
+at `FrameworkRouteScanning:111-115`) feeding
+`BoundedFrameworkModelGeneratedFacts:51-52,65` which renders owner by DIRECT
+CONCAT (no `MethodSymbol.displayName` alias — the marker would leak into a
+DEFINITE-capable fact). Decline: an `anonymousTypeContaining`-style gate at
+`generatedMethods()` or `isAnonymousOwner(factOwner) → decline` at the mint;
+covers implicit-class (compact-file) generated files with anonymous bodies,
+and the same §A row covers non-producer bean-candidate ownerType derivation
+for implicit files. Plus
+`QuartzRegistrarSiteScanning.typeInDeclaringScope` (`:170-171`,
+comparison-fails-safe — verify, likely no code) and
+`ServiceLoader`/`QuartzJobRegistrationScanning`/route scanning (documented
+NO-REACH rows: route gated by FV11; Quartz iterates declared types only;
+ServiceLoader CallEdge owners are Soot-derived binary names). Disposition the
+DEAD row `SourceMetadataScannerTextLayer06:34 sourceLineContains` (zero
+callers on main, round-2 finding 7b). Plus
 `lexicalOwnerNames` (TextLayer17:187): filter becomes `!isAnonymousOwner(owner)`.
 
 **Boundary class 3 — RENDER mints (open-world observations; keep emitting,
@@ -166,19 +202,27 @@ round-1-verified to RED)**:
   the real class `unknown` itself. Pre-fix: promotion builders record
   `unknown` AND the scheduled_task mint emits `unknown#phantom`. Post-fix:
   neither; the DECLARED control keeps both.
-- `k148NoMarkerEverEmitted` (hygiene, round-1 finding 2): a fixture union of
-  the three sentinel cells PLUS an anonymous-body reflection/proxy site PLUS
-  an enum-constant-body member. Asserts: NO fact/evidence/candidate string
-  contains U+E000, AND the anonymous reflection site still emits its
-  `unknown#run`-shaped dynamic fact (open-world preservation), AND the
-  enum-constant-body member's abstention identity still displays
-  `unknown#member(...)`.
+- `k148NoMarkerEverEmitted` (hygiene, round-1 finding 2, round-2 finding 7b):
+  a fixture union of the three sentinel cells PLUS an anonymous-body
+  reflection/proxy site PLUS an enum-constant-body member PLUS an
+  IMPLICIT-CLASS GENERATED file with an anonymous-body method (round-2
+  finding 2's arm) — with a documented NO-REACH row for ServiceLoader
+  (Soot-derived call-edge owners, no test arm needed). Asserts: NO
+  fact/evidence/candidate string contains U+E000, AND the anonymous
+  reflection site still emits its `unknown#run`-shaped dynamic fact
+  (open-world preservation), AND the enum-constant-body member's abstention
+  identity still displays `unknown#member(...)`.
 - Boundary cell `k149MarkerBoundaryProbes` (AGENTS boundary rule): classes
   named `unknow`, `unknown`, `unknowns`, `Unknown` coexisting in one scan
   with an anonymous body — each real class keeps its facts, the anonymous arm
-  declines; PLUS string-arithmetic probes run-verified: `trim()`, `strip()`,
-  `isBlank()` on the marker; marker vs `"unknown"`, `"\uE000"`,
-  `"\uE000anonymousX"`, `"x\uE000anonymous"` (prefix/suffix OVERLAP shape).
+  declines; PLUS the lexicalOwnerNames de-collision probe (round-2 finding 3):
+  real default-package `unknown` whose INHERITED member type wins over a
+  same-package namesake through `lexicalTypeCandidates` precedence — RED on
+  main in the wrong-resolution direction, GREEN post-fix; PLUS string-
+  arithmetic probes run-verified: `trim()`, `strip()`, `isBlank()` on the
+  marker; marker vs `"unknown"`, `"\uE000"`, `"\uE000anonymousX"`,
+  `"x\uE000anonymous"` (prefix/suffix OVERLAP shape); PLUS the veto-guard
+  marker-owner probe (§B interaction).
 
 **Mutation receipts**: mv-A (marker→`"unknown"`) reds exactly
 {K134,K144,K145}; mv-A2 (delete a decline-guard row, e.g. the entrypoint arm)
@@ -213,9 +257,13 @@ review round with a dedicated probe in k149 (veto guard with a marker owner).
    guard SKIPPED, the recorded wrapper residual — `canonicalAnnotation` and
    `canonicalSpringAnnotationOccurrences` wrappers pass null and keep
    pre-fix behavior); the Quarkus entrypoint/injection call sites pass the
-   declaration-start-normalized owner. Full main caller set (round-1
-   verified): FES, ArcVeto, ConfigurationLayer, RepositoryLayer,
-   AutoAddScopeTypes, InheritedObserver + the two wrappers.
+   declaration-start-normalized owner. Round-2-verified owner choices:
+   `InheritedObserverScanning.observesMethodSignatureKeys` passes `typeName`
+   (invariantly equal to each kept method's `typeContaining` — the loop
+   pre-filters on it); `AutoAddScopeTypesScanning:37/:68` pass their
+   in-scope `declaringType`. Full main caller set (round-1/2 verified): FES,
+   ArcVeto, ConfigurationLayer, RepositoryLayer, AutoAddScopeTypes,
+   InheritedObserver + the two wrappers.
 4. `cdiProducerAnnotation(file, ownerTypeName, block)` shadow guard:
    `memberTypeShadowsImportFor("Produces", ownerTypeName)` OR (wildcard CDI
    importer AND a TOP-LEVEL `Produces` declaration — `anyMatch`, the DDbGR
@@ -239,34 +287,53 @@ mv-B3 (revert containment to `$`-prefix) reds exactly {K147-arm1}.
 
 ## §C — static/final injected-member contract (CDI 4.1 §3.6)
 
-1. `INJECT_FIELD` regex: split group(1) into (1) annotations and (2)
-   modifiers
-   `(?:(?:public|protected|private|static|final|transient|volatile)\s+)*`
-   (type→(3), name→(4); the stray `;` noted in round-1 finding 9e removed).
-   Update the single consumer's group indices. This fixes the KNOWN OPEN
-   DEFECT (modifiers live INSIDE group(1); the reference's `end(1)->start(2)`
-   slice was empty).
-2. `fieldInjectionPoints`: decline when `hasModifier(matcher.group(2),
-   "static"|"final")` — for EVERY owner (top-level baseline convergence with
-   the merge-base DFTIp note, recorded in RESOLUTION-246).
+1. `INJECT_FIELD` regex re-split (round-2 finding 1 folded — the empirically
+   probed hole): the regex anchors at `@`, so modifiers BEFORE the annotation
+   (`static @Inject H f;`, JLS 8.3 permits any interleaving) sit OUTSIDE any
+   annotation-following group and mint today — the probe ran against main's
+   exact pattern and both the old group(1) and the round-1 re-split missed
+   them. The new shape repeats the modifier group on BOTH sides of the
+   mandatory annotation+ group: `(1)=leading modifiers`,
+   `(2)=annotations`, `(3)=trailing modifiers`,
+   `(4)=type`, `(5)=name`, with the trailing
+   `(?:=[^;]*)?;` terminator RETAINED unchanged (round-2 finding 5:
+   it is load-bearing for whole-match invariance — without it, for-loop
+   headers match; "stray `;`" in the round-1 text referred to plan prose
+   only). The annotation+ group stays mandatory, so the match language is
+   unchanged — probe boundary shapes (`public @interface Foo`,
+   `static void foo()`) before commit. `fieldInjectionPoints` declines when
+   EITHER modifier group (1) or (3) carries `static`/`final` — for EVERY
+   owner (top-level baseline convergence with the merge-base DFTIp note,
+   recorded in RESOLUTION-246).
 3. `methodInjectionPoints`: port the static-method skip
    (`hasModifier(method.annotationBlock(), "static") → continue`).
 
-**Cells**: K146 verbatim (static field / final field / static initializer
-method decline; instance field + instance initializer method EMIT —
-controls). Probes: no-modifier field (empty group(2)); multiple modifiers.
-Mutation: mv-C (remove the two declines) reds exactly {K146}.
+**Cells**: K146 (static field / final field / static initializer method
+decline; instance field + instance initializer method EMIT — controls) EXTENDED
+per round-2 finding 1 with the leading-modifier spells: `static @Inject H
+staticFirst;` and `final @Inject H finalFirst = null;` decline in the same
+bean. Probes: no-modifier field (empty leading AND trailing groups);
+`static transient @Inject` (both sides mixed). Mutation: mv-C (remove the two
+declines) reds exactly {K146}.
 
-**Boundary probes**: empty modifiers group, `static transient` chain, `final`
-with initializer `= null;` slicing — scratch probe run before commit.
+**Boundary probes**: empty modifiers groups, leading/trailing/mixed modifier
+chains, `public @interface Foo` and `static void foo()` non-field shapes
+staying unmatched, `final` with initializer `= null;` slicing — scratch probe
+run before commit (the round-2 probe that exposed the leading-modifier hole
+is the precedent; deleted after receipt, per the reference's K138
+discipline).
 
 ## §D — correlation perf: name/kind/arity index (DFTIz)
 
 `sameFileOwnerMembers` streams and copies per correlated method. Fix: build
-the group index ONCE per scan — a map
-`Map<fileIdentity+ownerType, Map<name + '|' + kind + '|' + arity,
-List<MemberInfo>>>` constructed lazily on first use and memoized per
-`JavacSourceSymbolIndex` instance (the scan-scoped identity).
+the group index ONCE per scan — a map keyed by RECORD-SHAPED composite keys
+(round-2 finding 7a: no string `+`-concat keys — a `fileIdentity+ownerType`
+string key is probe-bait for `+`-bearing paths; use a
+`record OwnerKey(Path fileIdentity, String ownerType)` and
+`record GroupKey(String name, String kind, int arity)`), mapping each
+OwnerKey to `Map<GroupKey, List<MemberInfo>>`, constructed lazily on first
+use and memoized per `JavacSourceSymbolIndex` instance (the scan-scoped
+identity).
 **Thread-safety spec (round-1 finding 5)**: the memo is a
 `ConcurrentHashMap` populated via `computeIfAbsent` (JUnit parallel
 scheduling; `JavacSourceSymbolIndex` itself comes from a shared synchronized
@@ -365,17 +432,17 @@ literal-carrying annotations survives `hasModifier`), K132 a/b/c
 
 ## Confidence score
 
-**0.80 (plan-sound after round 1, pre-run)**. Round 1 verified the RED-on-main
-derivations for K134/K144/K145, the §B premises, the §C regex diagnosis, the
-§F anchors, and the boundary/dependency hygiene; its §A redesign (render
-boundary + `\uE000` + site-table gate) closed the BLOCKER and both audit
-MAJORs, and §D's concurrency is now specified. Remaining open risks:
-(1) item C's declination behavior must not break existing Spring
-constructor-injection fixtures (possible legitimate `static`-adjacent
-spellings — the run gates catch it, sanctioned-edit clause covers);
-(2) the §A site table may still find a render/decline-mint site class not
-anticipated (k148's expanded union backstops); (3) item E's audit may open a
-new front (plan round 2+ re-scores); (4) the D timing receipt is host-noise
-sensitive (order-of-magnitude, not percentage, evidence). Each converts to
-cheap run-verified knowledge by the RED-first methodology before its GREEN
-commit.
+**0.84 (plan-sound after rounds 1-2, pre-run)**. Rounds 1-2 verified the
+RED-on-main derivations for K134/K144/K145, the §B premises (including the
+owner-threading choices at InheritedObserverScanning/AutoAddScopeTypes), the
+§C regex diagnosis (round-2 empirically probed the leading-modifier hole and
+verified no fixture pins a static injected field), the §F anchors, the
+render-channel completeness of the displayOwner alias, and the
+boundary/dependency hygiene. Open risks: (1) the round-2 generated-facts
+decline row and the §C both-sides modifier group each shift their site
+tables — round 3 re-checks them; (2) the lexicalOwnerNames de-collision
+verdict change (round-2 finding 3) is a real behavior delta that the k149
+probe must pin RED-first; (3) item E's audit may open a new front; (4) the D
+timing receipt is host-noise sensitive (order-of-magnitude evidence). Each
+converts to cheap run-verified knowledge by the RED-first methodology before
+its GREEN commit.
