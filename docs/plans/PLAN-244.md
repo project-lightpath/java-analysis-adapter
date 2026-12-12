@@ -1,0 +1,695 @@
+# PLAN-244 — Move Java/Maven coordinate evidence into the adapter
+
+Issue: #244. Branch: `issue-244-maven-coordinate-evidence`, based on origin/main
+`1b338df3`. Related-but-separate: #245 (LOADER adopts contract fields) — the
+consumer/loader side is explicitly OUT of scope here; zero edits to
+`AnalysisContextLoader*`, `AnalysisContext` model semantics, or any existing
+test. PLAN-244 revision 5: adversarial plan-review rounds 1–4 folded
+(round 1: findings 1–12 incl. BLOCKER 1; round 2: 13–21; round 3: 3.1–3.8;
+round 4 fold-verification: closures 1–3). Round-4 verified-sound list
+retained.
+
+## Problem and boundary
+
+VPE PR #6 (squash-merged 917018f, 2026-12-12) reduced the Go repository to the
+language-neutral `AnalysisContext` contract. The pinned Maven runner, the Maven
+coordinate resolver protocol, effective-POM canonicalization (XML c14n), and
+Maven invocation/replay parsing were deleted from the Go repository — this
+issue is the sole tracker for producing that evidence in Java. The Java adapter
+must provide a helper surface that VPE prepare can invoke, producing:
+
+- resolved Maven coordinate rows for the runtime classpath,
+- artifact SHA-256 fingerprints,
+- effective-POM canonicalization/fingerprint,
+- Maven invocation fingerprint and active-profile replay metadata,
+- pinned/offline Maven execution (offline resolution; decision D2).
+
+Boundary (issue): no Go code in this repo; VPE calls the helper, it does not
+embed it; the helper produces evidence, VPE emits and validates the
+`AnalysisContext`. Acceptance (owner comment, 2026-12-12T00:36Z): output must
+satisfy `docs/analysis-context-dependency-coordinates.md` on VPE main; concrete
+(non-wildcard) classpath entries; complete replay metadata; a manifest
+fingerprint over the rows; no path-only fallback. Tests must cover success,
+missing artifact, fingerprint mismatch, and replay mismatch. Existing
+manual-analysis behavior stays intact.
+
+**Round-1 BLOCKER resolution (F1) on "manifest fingerprint over the rows":**
+the helper REQUEST carries neither the provenance `dependencyFingerprint`
+(base) nor the context `repositoryRoot` that VPE's `coordinateFingerprint`
+uses as preimage inputs (`vpe-context.go:157,221,445`;
+`vpe-coordinates.go:546-564`), and current VPE main says the adapter "supplies
+coordinate rows plus replay evidence" while VPE "constructs the VPE-owned
+manifest, validates it, and computes its fingerprint" and a bare manifest "is
+not an authoritative emission path and cannot enforce the root-dependent rule".
+Therefore the helper does NOT emit a manifest envelope; it emits the recovered
+protocol's 10-field response (rows + occurrences + replay), which is the shape
+VPE consumes. The manifest-fingerprint ALGORITHM is ported as a pure function
+(base and root explicit parameters) with Go-generated golden vectors, so the
+Java side owns and proves the definition, and a future protocol extension (the
+request gaining base+root fields) can expose it without redesign. If the owner
+instead wants the helper to emit the envelope, the request protocol must gain
+the two preimage fields — surfaced as an OPEN QUESTION on the PR and in
+RESOLUTION-244; the pure-function port makes either answer a small additive
+change.
+
+## Preflight facts (verified 2026-12-12, this worktree)
+
+### Contract state on VPE main (commit afa6151)
+
+1. `docs/analysis-context-dependency-coordinates.md` on VPE **main now specifies
+   manifest schema `0.2.0`** (updated by VPE PR #18 at 12:21Z — twelve hours
+   AFTER the owner comment named `0.1.0`). VPE main code
+   (`internal/analysiscontext/coordinates.go`,
+   `DependencyCoordinateManifestSchemaVersion = "0.2.0"`; `context.go` decode
+   rejects anything else). Row shape is unchanged 0.1.0→0.2.0
+   (`classpathEntry`, `groupId`, `artifactId`, `version`, optional
+   `classifier`, optional `fingerprint`). Because the helper no longer emits
+   any versioned envelope (F1), this discrepancy does NOT block the helper
+   output; it is recorded for #245's owner (the LOADER still pins 0.1.0) —
+   see D4.
+2. Manifest fingerprint definition (VPE `coordinateFingerprint`, ported as a
+   pure function): `FingerprintValues(base, per-row: label, groupId,
+   artifactId, version, classifier, fingerprint)` where `FingerprintValues`
+   writes each string followed by one NUL, `base` = the context's provenance
+   `dependencyFingerprint`, and rows are labeled by identity
+   (`repo:<repo-relative>` for entries under the context repositoryRoot, else
+   `external:<row fingerprint>` — an external row WITHOUT a fingerprint is an
+   error), then stable-sorted by (label, coordinate tuple) byte-wise.
+3. Replay metadata lives in `build`: `activeMavenProfiles` (must be sorted and
+   unique), `mavenProfileActivationSources` (every entry must be `explicit`),
+   `mavenInvocationFingerprint` and `effectivePomFingerprint` (lowercase 64-hex
+   SHA-256). A Maven-tool context requires ALL replay fields present
+   (`validateReplayMetadataPresence`); a non-Maven context must carry none.
+4. Classpath occurrences: duplicate classpath entries are preserved and ordered;
+   rows bind DISTINCT entries only; duplicate row `classpathEntry` values are
+   rejected; wildcard entries are rejected, not expanded.
+5. Current VPE main carries NO caller for the helper: the pinned runner was
+   deleted inside PR #6 before merge. The Java side now OWNS the helper
+   protocol (D5).
+
+### Recovered reference implementations (deleted from the Go repo, recovered
+read-only from VPE PR #6 commits — NOT copied into this repo, mirrored only to
+ignored scratch)
+
+- `tools/maven-coordinate-resolver/**` at fdf7444b (deleted ad18f45b): the Java
+  helper — `Main.java` (1023 lines), 16-field strict request decode, canonical
+  JSON stringify (byte-sorted keys), offline Maven Resolver 1.9.25
+  runtime-classpath resolution from the seeded repository, artifact SHA-256
+  rows with `firstOccurrenceIndex`, occurrence owner-index computation,
+  invocation-fingerprint recompute-and-verify, effective-POM canonicalization
+  + fingerprint verify, request-remote-repository prohibition and
+  POM-declared-repository prohibition (file: under the seeded repo only).
+- `analysiscontext/resolver.go` at ad18f45b (deleted 9370670): helper protocol
+  — request/response schema (both `0.1.0`), helper version `0.1.0`, resolver
+  `1.9.25`, the exact 10-field response (`schemaVersion`, `helperVersion`,
+  `helperJarFingerprint`, `resolverVersion`, `effectivePomFingerprint`,
+  `mavenInvocationFingerprint`, `activeMavenProfiles`,
+  `mavenProfileActivationSources`, `classpathOccurrences`, `rows` — rows carry
+  `firstOccurrenceIndex`), row + occurrence validation, canonical JSON,
+  invocation-fingerprint preimage rule (fingerprint field emptied;
+  activeProfiles sorted byte-wise; mount IDs sorted byte-wise with container
+  paths `/external/<index>`).
+- `analysiscontext/effective_pom.go` + `internal/c14n11/canonical.go` at
+  ad18f45b (deleted 9370670): effective-POM fingerprint = SHA-256 over
+  canonical bytes; c14n11-v1 byte rules (below); unstable-absolute-path
+  rejection after replacement.
+- `analysiscontext/pinned.go` at ad18f45b (deleted 9370670): the Docker pinned
+  runner — Go, out of scope here (decision D2).
+
+### Byte-rule divergences found in preflight/review (each pinned by vectors)
+
+**XML c14n.** The deleted Go `c14n11.Canonicalize` and the deleted Java
+`canonicalElement` are NOT byte-identical in general:
+
+- Go preserves mixed content in document order; the Java DOM walk appends ALL
+  text before ALL child elements.
+- Go re-renders XMLSchema-instance attributes as `xsi:<local>` regardless of
+  the document prefix; Java keeps the document spelling.
+- Go renders NON-XSI namespaced attributes as the bare local name (verified by
+  generated vector: `p:attr="v"` → `attr="v"`).
+- Go rejects any XML directive and non-whitespace text outside the root.
+
+Decision D1: this repo ports the **Go c14n11-v1 semantics** (the stricter,
+order-preserving rules) as the owned byte rule, pins golden vectors, and keeps
+the canonicalizer version `project-lightpath/c14n11-v1` unchanged. Golden
+vectors are generated by RUNNING the recovered Go code (Go 1.26 on this host;
+scratch module outside the tree) so the port is provably bit-equal to the
+deleted reference on the probed constructs. Generated during review round 1
+(scratch, to be committed as fixtures in RED):
+
+- v1 (xsi:schemaLocation rendered `xsi:…` regardless of spelling; attributes
+  byte-sorted; comment dropped; mixed content `text<child></child>after` in
+  document order; CDATA counted as text):
+  `bc6266a18582d693ca8a1189272139a1ab1f6ce42defcd99e9457c5297fac352`
+- v2 (`&#13;` character reference in an attribute value and in text — converges
+  in both implementations): 
+  `cb8c0a59c03091d9e81f3b8e5c13420ea82bec658e2abea84097949f6bcdd1c3`
+- v3 (xmlns declarations dropped; prefixed non-XSI attribute rendered bare;
+  sorted after unprefixed): 
+  `cb9686422cca4a3bb19b873af326adc835b380b9a9558fe53f5c7472d862dd43`
+- v4 (round 2, F15 — the prefix-RENAME path and `xml:*`, neither touched by
+  v1–v3: `foo:schemaLocation` with `foo` bound to the XSI NAMESPACE URI
+  renders `xsi:schemaLocation`; `xml:space` renders bare `space`; sort is by
+  RENDERED name — `plain`, `q`, `space`, `xsi:schemaLocation`):
+  `<r><e plain="v" q="1" space="preserve" xsi:schemaLocation="urn:a loc">t</e></r>`
+  with SHA-256 `f6ef6efc720ffa991aa20c18034a412d944ecff229dee0095beb5c090248de47`.
+  A DOM port that keyed off the document prefix instead of the namespace URI
+  would pass v1–v3 and fail v4 — this vector closes that cell.
+
+**F6 — literal line breaks and TAB in attribute values (review round 1,
+extended by round 2 F13).** XML 1.0 §3.3.3 attribute-value normalization
+converts literal #x9, #xA, #xD to a single space in any conforming Java DOM
+parse; Go's `encoding/xml` does not normalize (which is why the Go code
+re-normalizes CR/CRLF→LF itself). The COMPLETE divergence set between a
+conforming DOM and Go-raw is exactly {TAB, LF, CR} (space is identity on both
+sides). Each construct digests differently under a DOM port — probed by
+Go-generated vectors and handled fail-closed in Java: `XmlC14n` rejects the
+input (coded failure) via a raw-lexical guard — a STATE MACHINE, not a regex
+(round-2 design verdict: states CONTENT / COMMENT / PI / CDATA / TAG with
+independent single/double-quote substates; `>` exits TAG only outside quotes;
+run on the exact string handed to the parser, i.e. AFTER CRLF normalization —
+literal CR has already become LF and is still caught) that rejects literal
+TAB, CR, and LF inside attribute-value quote regions. Character references
+(`&#9;`, `&#13;`, `&#10;`) bypass normalization and converge in both — pinned
+convergent by vector v2 (plus a `&#9;` cell). Go-generated fixture: a literal
+TAB and LF in attribute values — Go canonicalizes it to SHA-256
+`d4e0c230d2ff50a7bf8365fd33754b3a114ae2bb3d6a8e1145ac5bc89faf42f7`; the
+Java port REJECTS it with the coded guard. The Go reference ACCEPTS these
+constructs while this port rejects them: direction of safety is fail-closed
+(AGENTS: no fabricated equivalence); recorded in RESOLUTION-244.
+
+**F16 — duplicate rendered attribute names (round 2).** Go sorts attributes
+with an UNSTABLE sort by rendered name; two attributes collapsing to the same
+rendered name (`p:attr` + `attr`; probed — Go emits
+`<e attr="v" attr="w">t</e>`, malformed canonical XML in an
+implementation-determined order). The port REJECTS duplicate rendered
+attribute names (coded failure, cell C8) rather than mirroring the unstable
+permutation.
+
+**F17 — BOM / encoding declaration (round 2, corrected by round 3 F-3.2).**
+Leading U+FEFF: Go's decoder ACCEPTS the BOM — the rejection comes from the
+canonicalizer's non-whitespace-text-outside-root rule; the Java port rejects
+it at the raw-lexical guard with the same net effect (fix the mechanism
+sentence: it is the one-root/text rule, not the decoder). Encoding
+declaration: probed — Go accepts the case-insensitive token `utf-8` with no
+padding in either quote style (`UTF-8`, `utf-8`, `Utf-8` all canonicalize;
+`probed via the recovered c14ngen`), and REJECTS `UTF8`, `utf8`, padded,
+`UTF-16`, `ISO-8859-1`; Xerces/DOM would accept the `utf8` alias, so the
+lexical guard is load-bearing in BOTH directions and its ACCEPT set is
+exactly the case-insensitive `utf-8` token, no padding. Cell family C9.
+
+**Canonical JSON (F2).** The deleted Go `CanonicalJSON` re-encodes strings via
+`json.Marshal`, which by default HTML-escapes `<`, `>`, `&` and ALWAYS escapes
+U+2028/U+2029; the recovered Java `Json.escapeJson` does neither. The two
+references therefore already disagreed on requests containing those
+characters. Decision D6 (new): this repo pins the **Java/no-escape rule**
+(plain `\"`/`\`/control-char escaping only) as the owned canonical-JSON byte
+rule; U+2028/U+2029 pass through raw; W9/I-cell vectors pin it; RESOLUTION-244
+must tell any future Go caller to use a custom encoder (`SetEscapeHTML(false)`
+is NOT sufficient — U+2028/2029 remain escaped) or the protocol forks.
+
+**F14 — canonical-JSON number rule (round 2, tightened by round 3 F-3.3).**
+The three references diverge on numbers: Go re-emits the verbatim token text
+(`json.Number.String()` — probe: `-0` renders `-0`); the recovered Java
+helper parsed `BigDecimal` and rendered `BigDecimal.toString()` (`"1e2"` →
+`"1E+2"`); Jackson loses token text entirely (Double renders `100.0`). The
+only numeric slot in a legitimate request is `occurrenceIndex`. Pin the
+fail-closed rule: the ACCEPTED token grammar is the canonical nonnegative
+integer form **`0|[1-9][0-9]*`** — reject fraction, exponent, any `+`/`-`
+sign (`-0` included — a position is never negative and `-0` renders `0` under
+`BigInteger.toString()`, a verbatim fork), leading zeros. The accepted set is
+then EXACTLY the tokens whose `BigInteger.toString()` equals their text —
+verbatim round-trip by construction. **F-3.4 (round 3): generated-step empty
+optional containers fork the preimage** — the deleted Go caller marshaled
+typed structs whose `omitempty` drops `"properties":{}`/`"argv":[]`, while
+map-over-decoded-map keeps them (probe digests differ). Decode REJECTS empty
+optional containers in generated steps (fail-closed), and the D5 ledger tells
+future Go callers to build request JSON from generic maps, never the omitempty
+structs.
+
+### Existing adapter state
+
+- `AnalysisContext.DependencyCoordinateManifest` / entries model
+  (`SUPPORTED_SCHEMA_VERSION = "0.1.0"`) and
+  `DependencyCoordinateManifestValidator` are the CONSUMER side (#245's).
+  Sequencing note (F11): this change does not modify the consumer, so the
+  repo keeps decoding 0.1.0 contexts regardless of #244; the 0.1.0→0.2.0
+  envelope bump is #245's call, flagged there.
+- `SerializedDependencyCoordinateHandoffTest` (774 lines) exercises the
+  consumer model; untouched.
+- `ManualAnalysisMain` is the manual CLI; untouched. Acceptance "manual
+  analysis intact" = the full `make adapter-test` suite stays green (it
+  contains `ManualAnalysisAdvisoryTest` etc.).
+- Jackson (`jackson-databind`) is an existing runtime dep; the loader's strict
+  MAPPER pattern (`STRICT_DUPLICATE_DETECTION`, `FAIL_ON_TRAILING_TOKENS`) is
+  the house style for strict decode.
+- Flat single package `com.projectlightpath.analysis.java`; coverage lane
+  excludes only `ManualAnalysisMain.class`; JaCoCo line floor 0.85 bundle-wide.
+
+### Dependency-set probe (run 2026-12-12, repo's pinned Maven 3.9.11)
+
+Runtime deps `maven-resolver-{api,util,impl,connector-basic,transport-file}`
+1.9.25 resolve to exactly **7 jars**: those five plus
+`maven-resolver-spi` and `maven-resolver-named-locks` 1.9.25 and
+`slf4j-api` 1.7.36 (transitive via impl). No HTTP transporter, no embedder,
+no model-builder, no xmlsec. `MavenRepositorySystemUtils` lives in
+`maven-resolver-impl` (verified by the resolved classpath and the recovered
+import). Dropping `maven-resolver-transport-http` is behavior-safe: the
+recovered helper registered the HTTP transporter but the remote list is
+hard-empty and remotes are rejected before any resolver machinery exists.
+
+## Design
+
+### New classes (all in `com.projectlightpath.analysis.java`, PMD-sized)
+
+1. `MavenEvidenceWire` — helper protocol constants: request/response schema
+   `0.1.0`, helper version `0.1.0`, resolver version `1.9.25`, canonicalizer
+   version `project-lightpath/c14n11-v1`, the **16-field** request set (exact
+   match to the recovered protocol — count verified against
+   `Main.java:72-77` and `resolver.go:23-40`), the **10-field** response set
+   and row shape (row adds `firstOccurrenceIndex`), occurrence keys,
+   generated-step rules.
+2. `MavenEvidenceJson` — strict JSON→`Map<String,Object>` decode (Jackson
+   strict mapper with `USE_BIG_INTEGER_FOR_INTS` so plain integer tokens
+   survive as `BigInteger`, plus explicit field-kind validation: strings
+   nonblank, integer occurrence indices exactly per F14's plain-decimal rule,
+   arrays of nonblank strings, scalar-string maps with nonblank keys,
+   no unknown/missing fields, no nulls) and canonical JSON stringify per D6
+   and F14 (byte-sorted object keys via UTF-8 byte comparison;
+   Java-reference escaping — `"`/`\`/control chars only, NO HTML escaping,
+   U+2028/U+2029 raw; integers via `BigInteger.toString()`). Duplicate-key
+   and trailing-token rejection ride the strict mapper.
+3. `MavenInvocationFingerprint` — preimage rule: canonical stringify of the
+   request object with `mavenInvocationFingerprint` forced to `""`; also
+   validates that the request's `activeProfiles` are sorted+unique byte-wise
+   and `mountMap` is sorted by ID with container paths exactly
+   `/external/<index>`. Golden vector generated by running the recovered Go
+   `MavenInvocationFingerprintFor` in the scratch module (request fixture free
+   of `<`,`>`,`&`,U+2028/29 so both encoders agree) — committed fixture; a
+   second vector documents the D6 divergence for a request containing `<`.
+4. `XmlC14n` — c14n11-v1 port over a namespace-aware, secure DocumentBuilder
+   (disallow-doctype-decl, no external entities, XInclude off): local names,
+   xmlns declarations dropped, XSI-namespace attributes rendered
+   `xsi:<local>`, NON-XSI namespaced attributes rendered as bare local names,
+   attributes byte-sorted, CRLF/CR→LF normalization, document-order children
+   (elements + non-whitespace text, CDATA counted as text), one root
+   required, comments/PIs/directives excluded, `& < > "` escaping, plus the
+   F6 fail-closed raw-lexical guard for literal line breaks inside attribute
+   values. Golden vectors v1–v3 (above) committed as fixtures.
+5. `EffectivePomCanonicalizer` — effective-POM → canonical bytes: read,
+   CRLF/CR→LF, replace seeded-repository spelling with `${seeded-repository}`,
+   workspace dir (project POM parent) with `${workspace}`, project POM
+   spelling with `${workspace}/pom.xml` (in that order), then `XmlC14n`; then
+   reject unstable absolute paths (ported pattern
+   `(?:^|[\x20\t\r\n="'(])/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)+`); fingerprint
+   = SHA-256 of the canonical bytes; verify against the request's
+   `effectivePomFingerprint` (mismatch = coded failure). The replacements are
+   plain substring replacement, exactly as both references — but the two
+   references replace DIFFERENT spellings (F18, round 2): `Main.java`
+   replaced RAW request strings, Go replaced `Clean`/`ToSlash`-NORMALIZED
+   spellings. The port follows the GO semantics (normalized, forward-slash
+   spellings), per D1's rule of preferring the stricter reference; recorded
+   in D5's ledger. Prefix-overlap behavior (a seeded path that is a strict
+   prefix of a longer differing path) is PINNED by a boundary cell, not
+   "fixed" (any residual corruption is caught by the unstable-path rejection
+   downstream in the common case and documented as a residual).
+6. `MavenProjectPoms` — secure namespace-aware POM reader; direct +
+   active-profile dependency extraction (scope default `compile`); file-only
+   repository validation for POM-DECLARED repositories (any declared URL must
+   be `file:` under the seeded repository; `http:`/`https:` rejected BEFORE
+   any resolver machinery is constructed).
+7. `SeededRuntimeResolver` — offline Maven Resolver runtime resolution:
+   `session.setOffline(true)`, `ignoreArtifactDescriptorRepositories(true)`,
+   update policy NEVER, checksum policy FAIL, local repository manager over
+   the seeded repository, remote list EMPTY, file transport only; runtime
+   classpath filter (`JavaScopes.RUNTIME`); every unresolved artifact or
+   resolution exception → coded `missing_seeded_artifact` failure (no
+   silent skip). Defensive GAV guards on coordinates entering row building
+   (groupId/artifactId/version/classifier must be nonblank and
+   path-component-safe; an empty groupId path component — e.g. a leading dot —
+   is rejected fail-closed rather than silently resolved to a `//`-joined
+   artifact path; reference trusted resolver output, this guard is a
+   documented additive deviation, F10).
+8. `MavenArtifactDigests` — lowercase-hex SHA-256 of artifact files
+   (NOFOLLOW open, regular-file check).
+9. `MavenEvidenceRows` — occurrence loop with the recovered semantics:
+   position-stable occurrence indices; concrete paths (wildcard → coded
+   failure); **F-3.1 (round 3) spelling rule: decode admits an
+   `orderedClasspathOccurrences[].classpathEntry` only if it is SELF-CANONICAL
+   — `normalize(entry).equals(entry)` (absolute, no `.`/`..`/redundant
+   components, no trailing separator, no backslash on POSIX) — and the
+   response occurrences and rows ECHO THE REQUEST SPELLING VERBATIM;
+   normalization exists only for coordinate lookup and the self-canonical
+   admission check. Response == request by construction, so VPE's
+   string-equality occurrence validation (`validateClasspathOccurrences`)
+   trivially holds, and two distinct spellings can never merge into one row.
+   The reference's `replace('\\','/')` is a Windows artifact — a POSIX entry
+   containing a backslash is a legal filename and is REJECTED by the
+   self-canonical check instead of silently mangled**; missing coordinate →
+   coded `classpath_coordinate_mismatch`; first-occurrence owner tracking
+   (`putIfAbsent`, row created on first sighting with the first index —
+   exactly `Main.java:117-135`); duplicates in the classpath preserved as
+   occurrences but bound by one row; rows byte-sorted by path AFTER the walk;
+   response occurrence list unsorted (classpath order); rows carry
+   `firstOccurrenceIndex`.
+10. `MavenEvidenceService` — orchestration (`resolve(request)`) in the
+    REFERENCE validation order (F9, completed by round 3 F-3.5 — the exact
+    chain, each step coded and fail-closed): decode → REQUEST-remote
+    validation (F5) → invocation-fingerprint verify (replay mismatch) →
+    effective-POM canonicalize + verify (fingerprint mismatch) → read project
+    POM + POM-DECLARED-repository validation (`validateProjectRepositories`,
+    still BEFORE any resolver machinery is constructed — S2's "before
+    construction" pin now has a POSITION in the chain) → offline runtime
+    resolution (missing artifact) → rows/artifact digests → response
+    (10-field set: identity fields echoed, `helperJarFingerprint` COMPUTED,
+    `activeMavenProfiles` echoed, `mavenProfileActivationSources` = every
+    active profile → `"explicit"`, occurrences VERBATIM (F-3.1), rows). All
+    failures are coded, fail-closed exceptions (`MavenEvidenceFailure` with a
+    stable code and message); NOTHING is skipped silently (AGENTS: incomplete
+    scan visibility — the helper fails the whole invocation instead of
+    emitting partial evidence).
+11. `DependencyCoordinateFingerprints` (F1 rescoping) — a PURE static port of
+    VPE's `coordinateFingerprint`: inputs are the base fingerprint
+    (`String`), the rows, and the context root (`Path`), all explicit
+    parameters; identity labels `repo:<relative>` (root-relative, slash
+    separators) / `external:<row fingerprint>`; external rows without a
+    fingerprint rejected; no envelope emission, no I/O. Callers: tests and
+    any future protocol extension. Golden vector generated by a scratch Go
+    run of the recovered VPE algorithm, committed as fixture (already
+    produced: `559eac410c98062f5940b3955165878059e9806eb4306a4b9cc39d42522336c7`
+    for the two-external-row fixture defined in RESOLUTION-244's vector
+    appendix).
+12. `MavenEvidenceMain` — thin CLI (`--request=<path> --response=<path>` in
+    the house `--name=value` form — a deliberate D5 protocol-ownership change
+    from the recovered `--request <path>` form, recorded in RESOLUTION-244),
+    mirroring `ManualAnalysisMain`'s `run()` testable-main pattern (no
+    process-level exit in `run`; atomic response write). No fixed
+    `/out`,`/evidence` admission (decision D3).
+
+### pom.xml
+
+Add the five runtime dependencies from the probe (versions as properties,
+`1.9.25` pinned — RESOLVER_VERSION was pinned on both deleted sides). Gate
+consequences run in GREEN: `make supply-chain-scan`, `make license-inventory`
+(+ `make license-inventory-write`, committed THIRD-PARTY-NOTICES diff).
+
+### Decisions of record (to be restated in RESOLUTION-244)
+
+- **D1 — canonical XML byte rules**: port Go c14n11-v1 semantics; golden
+  vectors v1–v3 prove bit equality; the deleted Java DOM-walk variant
+  (mixed-content reordering, document-spelling xsi attributes) is rejected as
+  weaker.
+- **D2 — "pinned/offline Maven execution"**: satisfied by the helper's
+  OFFLINE resolution contract (offline session, empty remote list,
+  file-transport-only, seeded-repository confinement, checksum FAIL). The
+  DELETED Docker pinned runner is NOT re-implemented: VPE main is
+  contract-only, has no runner to consume one, and the issue marks the item
+  "if still required". Recorded as a residual with the owner.
+- **D3 — path admission**: hardcoded container roots
+  (`/workspace`, `/seeded-repo`, `/out`, `/evidence`) are NOT kept: the
+  pinned container that guaranteed those mounts no longer exists, and
+  hardcoded `/`-roots make the helper untestable on the host lanes. The
+  request keeps container paths as DATA; admission is: absolute, concrete
+  (no `*`), non-symlink wherever the filesystem is inspected.
+- **D4 — manifest schema version**: NOT emitted by the helper (see F1
+  resolution); the 0.1.0 (issue comment) → 0.2.0 (VPE main) envelope movement
+  is #245's consumer-side concern, flagged for the owner there. The row and
+  replay field shapes are identical under both.
+- **D5 — protocol ownership**: the helper protocol (request/response schema
+  `0.1.0`) is now owned by THIS repository. The canonical-JSON,
+  invocation-fingerprint, and c14n byte rules are pinned here by committed
+  vector tests so any future Go caller can align. Recorded protocol changes
+  vs the deleted reference (the reconcile ledger — F19, round 2; every entry
+  is fail-closed): CLI argument form (`--request=<path>` house style, was
+  `--request <path>`); the helper-JAR fingerprint fallback constant renamed
+  to `sha256("java-analysis-adapter-maven-evidence-0.1.0")` (the old constant
+  names the deleted VRE-side artifact); D6 (no-escape canonical JSON);
+  F6/F13 (attribute-value literal TAB/CR/LF rejected — Go accepted); F14
+  (plain-decimal-integer-only numbers — the recovered helper tolerated
+  exponent tokens); F16 (duplicate rendered attribute names rejected);
+  F17 (BOM and non-`utf-8`-token declarations rejected; BOM mechanism =
+  one-root/text rule, not the decoder — corrected F-3.2); F18 (replacement
+  spellings normalized, Go semantics — the recovered helper replaced raw
+  spellings); **F-3.1 (self-canonical classpath spelling admission +
+  verbatim echo — the reference's backslash rewriting and silent merges are
+  gone); F-3.3 (`0|[1-9][0-9]*` integer token grammar — `-0` and signed
+  tokens rejected); F-3.4 (empty optional generated-step containers
+  rejected)**; unstable-absolute-path rejection EXISTS ONLY IN GO — the
+  recovered Java helper lacked it, and the port keeps it (additive here);
+  W11 mountMap shape validation (sorted-by-ID, `/external/<index>`) is
+  ADDITIVE — the recovered helper validated no mountMap elements; R7
+  relative-entry rejection is STRICTER — the recovered helper
+  CWD-absolutized relative entries (practical outcome equivalent: the
+  coordinate lookup then missed), the port rejects them. **Future Go
+  callers must build request JSON from generic maps, never the omitempty
+  structs (F-3.4), and must use a custom no-escape encoder (D6).**
+- **D6 — canonical JSON bytes**: Java/no-escape rule pinned (see divergence
+  section above); future Go callers need a custom encoder.
+
+### Blast radius
+
+- New runtime dependencies change `make supply-chain-scan` and license
+  inventory inputs. Both gates run in GREEN; failures block. Probe shows a
+  7-jar surface.
+- Coverage denominator grows (new classes in the default lane; no SootUp
+  scene constructed by any new test → no `sootup` tag, no 6 GB lane).
+- No existing production class, test, fixture, or diagnostic is modified:
+  consumer/loader surface is #245's. `ManualAnalysisMain` untouched.
+- `ServiceLoaderDescriptorScanner.isUnique` blast radius (AGENTS) is NOT
+  involved: the helper is not part of the adapter scan pipeline and emits no
+  scan diagnostics; it is a separate evidence surface with fail-closed coded
+  errors.
+- The consumer side (0.1.0) is untouched by design (F11): #244's output is
+  rows/replay evidence, not a versioned context envelope.
+
+## TDD cells (RED first; NEW files only; zero edits to existing tests)
+
+`MavenEvidenceJsonTest` (wire):
+- W1 parse→stringify round trip preserves scalars/arrays/maps; W2 canonical
+  key ordering is UTF-8 BYTE order (cell with non-ASCII keys where UTF-16
+  code-unit order differs — kills a `String.compareTo` regression); W3
+  duplicate JSON key rejected; W4 trailing tokens rejected; W5 unknown /
+  missing request fields rejected by name (16-field exact set); **W5b
+  occurrence-object key set is exactly {classpathEntry, occurrenceIndex} — a
+  response-shaped request carrying `ownerIndex` is rejected (F-3.7)**; W6
+  nulls for required fields rejected; **W7 F14/F-3.3 numeric cells:
+  `occurrenceIndex` given `1e2`, `1.0`, `+1`, `-1`, `-0`, `01` each rejected
+  by name; a plain integer round trips verbatim through canonical stringify
+  (`BigInteger.toString()` equals token text by construction)**; W8 pins
+  canonical bytes' SHA-256 (committed fixture); W9 D6 escaping: control
+  chars, `"`/`\`, NO HTML escaping of `<`,`>`,`&` (pins the owned rule — the
+  Go reference's default `json.Marshal` behavior is the documented
+  divergence), U+2028/U+2029 raw; **W9b blank map keys rejected
+  (properties/step-properties) — carried from the recovered helper's
+  `scalarMap` blank-key check (F21)**.
+- **W10 generated steps (F8, extended by F-3.4 and round 4)**: kind not in
+  `maven`/`non_maven` rejected; maven step with `argv` or `tool` rejected;
+  maven step `goal` must match the GOAL token pattern; maven-step optional
+  `properties` scalar-validated AND NON-EMPTY when present (empty optional
+  containers rejected — preimage fork vs the omitempty struct reference);
+  **EMPTY `outputRoots` rejected for the same preimage-fork reason (round 4;
+  the round-3 wire probe itself carries `"outputRoots":[]` and the
+  omitempty fork applies identically)**; non_maven step with `tool` not in
+  `javac`/`jar`/`copy` rejected; non_maven step without `argv`, with an
+  EMPTY `argv`, or with `goal` rejected; unknown step key rejected;
+  **`id`/`required` are admitted untyped, exactly as the recovered
+  reference validated none of them (their bytes enter the preimage via
+  stringify either way — round 4 choice)**.
+- **W11 mountMap (F5/I5)**: not sorted by ID byte-wise, or containerPath not
+  exactly `/external/<index>` → rejected.
+
+`MavenInvocationFingerprintTest`:
+- I1 SUCCESS: canonical request → **Go-reference golden fixture** (generated
+  by running the recovered `MavenInvocationFingerprintFor` in scratch; the
+  fixture and its digest
+  `1a03e7e931bc8dfc6e1756b7279839bc406f345364dbf6d0c687748f9fd9b1ea` are
+  pinned here for tamper evidence, F20);
+- I2 REPLAY MISMATCH: tampered fingerprint → coded failure naming both
+  values; I3 preimage excludes the fingerprint field (changing ONLY it does
+  not change the digest); I4 non-sorted/duplicate profiles rejected; I5
+  covered by W11; **I6 D6 divergence cell: a request containing `<` produces
+  a digest DIFFERENT from the Go encoder's — the Go-comparison value is
+  computed INLINE in the test by HTML-escaping the canonical form and
+  hashing it (no committed Go fixture needed; round 4 closure)**.
+
+`XmlC14nTest` (c14n11-v1 port):
+- C1 golden vectors v1–v4 (committed fixtures with the digests above; v4 —
+  round 2, F15 — pins the XSI-namespace-URI rename and bare `xml:*` rendering
+  that v1–v3 leave untouched);
+  **C1b the F6/F13 attribute-literal-TAB/LF/CR vectors: Go canonicalizes the
+  fixture (committed, digest
+  `d4e0c230d2ff50a7bf8365fd33754b3a114ae2bb3d6a8e1145ac5bc89faf42f7`), the
+  Java port REJECTS it with the coded raw-lexical guard — TAB arm covered**;
+  C2 xmlns declarations omitted; C3 comments/PIs/DOCTYPE excluded or
+  rejected; C4 `&#9;`/`&#13;`/`&#10;` character references converge and
+  literal-CR text normalizes; C5 non-whitespace text outside root rejected;
+  C6 multiple roots/trailing garbage rejected; C7 CDATA counted as text
+  (golden v1); **C8 F16: duplicate rendered attribute names
+  (`p:attr` + `attr`, and an `xml:space` + `space` pair) rejected**;
+  **C9 F-3.2 encoding-declaration family: accept `UTF-8`/`utf-8`/`Utf-8` in
+  either quote style; reject `UTF8`, `utf8`, padded, `UTF-16`, `ISO-8859-1`;
+  leading BOM rejected**;
+  **C10 F-3.6 raw-lexical scanner boundary family (Go oracle outputs
+  captured in round-3 probes; accept unless noted): empty/zero-root document
+  (reject); lone `<` and `<r` at EOF (reject); unterminated attribute quote
+  at EOF (reject); `>` inside quotes `<r a="1 > 0">` (ACCEPT — pins the
+  `>`-exits-TAG-only-outside-quotes rule); quote mixing `a="it's"
+  b='say "hi"'` (accept); comment containing `>` and quotes (accept),
+  unterminated comment (reject); CDATA containing `>`/quotes/`]` (accept),
+  unterminated CDATA (reject); PI containing `>` (accept); TAB in ELEMENT
+  TEXT (ACCEPT — pins that the guard rejects TAB only inside quote regions;
+  a total-TAB-rejecting implementation passes every other vector and breaks
+  real POMs); single-quoted XML declaration (accept)**.
+
+`EffectivePomCanonicalizerTest`:
+- E1 SUCCESS → pinned fingerprint; E2 seeded-repo/workspace/pom replacements
+  applied in order, over NORMALIZED forward-slash spellings (F18 — a request
+  spelling with a trailing slash or doubled separator still matches the
+  cleaned form, Go semantics); E2-occurrence-overlap probe: a path that is
+  both workspace and seeded-repo spelled one way; **E2b F10 prefix-overlap
+  boundary: a seeded-repo path that is a strict prefix of a longer differing
+  path — plain-substring replacement semantics pinned exactly (documented
+  corruption), not normalized away; E2c single-character path component
+  cell**; E3 UNSTABLE PATH: a leftover host absolute path → coded failure;
+  E4 FINGERPRINT MISMATCH: wrong request fingerprint → coded failure; E5
+  CRLF-only effective POM equals LF twin's digest.
+
+`MavenEvidenceRowsTest` (with a small seeded test repository fixture builder
+in-test, port of the recovered `MainTest` harness):
+- R1 SUCCESS: direct + transitive + classifier artifacts resolved,
+  test/provided excluded; R2 rows cover every DISTINCT classpath entry with
+  correct coordinates, 64-hex digests, AND `firstOccurrenceIndex` pointing at
+  the first occurrence; R3 duplicate classpath occurrences preserved in the
+  occurrences list with ownerIndex = first occurrence, one row per distinct
+  entry; R4 MISSING ARTIFACT (`missing_seeded_artifact`); R5 classpath entry
+  not a resolved artifact (`classpath_coordinate_mismatch`); R6 wildcard
+  entry rejected; R7 relative entry rejected; R8 occurrence index not
+  position-stable rejected; **R7b F-3.1 spelling cells: a non-self-canonical
+  entry (`…/./x.jar`, a `..` component, a trailing separator, a POSIX
+  backslash) rejected by name; the response echoes the request spelling
+  VERBATIM (also pinned in X1 and R2)**; **R9 F10: a coordinate with an empty
+  groupId path component (leading-dot groupId) is rejected fail-closed by the
+  defensive GAV guard**.
+
+`SeededRuntimeResolverTest`:
+- S1 runtime-scope transitives included, test/provided/system excluded;
+  S2 offline: a POM declaring an `https:` repository is rejected BEFORE any
+  resolver construction AND AFTER the effective-POM verify (`remote_repository_forbidden`,
+  F-3.5 ordering cell: a POM with an `https:` repository AND a tampered
+  invocation fingerprint reports `invocation_fingerprint_mismatch` first);
+  S3 `file:` repository
+  outside the seeded repository rejected; S4 unresolved artifact → coded
+  failure (no partial row set); **S5 request-declared remote repository
+  cells (F5): blank; `http:`; `https:`; non-`file:` scheme; `file:` escaping
+  the seeded repository — each → `remote_repository_forbidden`, validated
+  BEFORE the invocation fingerprint (reference order, F9 — a multi-defect
+  request with BOTH a forbidden remote and a bad fingerprint reports the
+  remote, pinned).**
+
+`DependencyCoordinateFingerprintsTest` (pure function, F1 rescope):
+- M2 golden vector (Go-generated, digest above): fixture defined INLINE here
+  (F20) — base `1111…1` (64 ones), two rows: (com.example, direct, 1.0.0,
+  empty classifier, fingerprint `2222…2` (64 twos), external label
+  `external:2222…2`) and (com.example, transitive, 1.0.0, empty classifier,
+  fingerprint `3333…3` (64 threes), external label `external:3333…3`) →
+  manifest fingerprint
+  `559eac410c98062f5940b3955165878059e9806eb4306a4b9cc39d42522336c7`;
+  M-label rules: `repo:<relative>` labels use slash-separated root-relative
+  paths; an external row without a fingerprint is rejected; ordering is
+  (label, tuple) byte-wise (cell with rows supplied out of order).
+
+`MavenEvidenceServiceTest` (end-to-end cells demanded by the issue):
+- X1 SUCCESS (full happy path over the seeded fixture: 10-field response with
+  rows + digests + occurrences + `firstOccurrenceIndex` + replay fields,
+  activation sources all `explicit`, `helperJarFingerprint` computed); X2
+  MISSING ARTIFACT → `missing_seeded_artifact`; X3 FINGERPRINT MISMATCH
+  (tampered effective-POM bytes) → `effective_pom_fingerprint_mismatch`; X4
+  REPLAY MISMATCH (tampered invocation fingerprint) →
+  `invocation_fingerprint_mismatch`; X5 unsupported schema/helper version
+  rejected; X6 canonical-JSON request with shuffled keys → accepted (decode
+  is order-insensitive, fingerprint over canonical form).
+
+`MavenEvidenceMainTest`: CLI `--name=value` parsing success/rejection
+(required, unknown, duplicate — #97/#108 house fail-loud pattern), `run()`
+writes the response atomically.
+
+## Commit sequence (TDD)
+
+1. `PLAN_244` — this document (documentation commit; revision 5 folds review
+   rounds 1–4).
+2. `RED_244` — all test classes above + pom dependency additions
+   (behavior-neutral compile inputs; the recovered helper is NOT copied) +
+   committed golden fixtures (c14n v1–v4, the F6/F13 TAB/LF rejection
+   fixture with its Go digest, the Go invocation-fingerprint fixture with
+   digest `1a03e7e9…`, and the M2 fingerprint golden fixture) + minimal
+   compile stubs if needed to satisfy javac, documented in the message.
+   Tests failing red for the right reason. **F21 implementation note (round 2,
+   extended by round 3 F-3.8): the
+   production code is written FRESH in house idioms, not translated from
+   the recovered `Main.java` — no `catch (Exception)` (required PMD rule;
+   the recovered top-level and helper-fingerprint-fallback catches are
+   unportable: use a narrow multi-catch per the `ManualAnalysisMain`
+   pattern, and the fallback catch must contain a return);
+   NO wide request record (the recovered 15-component `Request` record
+   trips `ExcessiveParameterList` min 8 — model the request as the decoded
+   map plus typed accessor methods);
+   no dead recursive walk; the raw-lexical guard decomposed into per-state
+   methods up front (CognitiveComplexity ceiling 20, reportLevel config
+   `config/pmd-production.xml:16-19`).**
+3. `GREEN_244` — the implementation, one commit. Message states: new runtime
+   dependencies (7-jar probe surface), no scan-diagnostic blast radius
+   (helper is outside the scan pipeline), decisions D1–D6, F1 rescoping.
+   Gates: `make adapter-test` (zero failures), `make java-lint` (zero
+   findings), `make adapter-coverage` (floor met), `make supply-chain-scan`,
+   `make license-inventory` + `make license-inventory-write` + committed
+   THIRD-PARTY-NOTICES diff.
+4. `REFACTOR_244` — only if PMD forces placement; behavior-identical; own
+   commit.
+5. `REVIEW_244_<n>` per adversarial review rounds (fold before EVIDENCE).
+6. `EVIDENCE_244` — gate receipts (adapter-test, java-lint, coverage floor,
+   supply-chain, license inventory).
+7. `docs/resolutions/RESOLUTION-244.md` — decisions D1–D6, the F1 open
+   question for the owner (envelope vs rows+pure-function), residuals (D2
+   pinned-runner reintroduction, F6 fail-closed vs reference acceptance, D6
+   Go-caller alignment, prefix-overlap replacement residual), boundary with
+   #245.
+8. Push, open PR against main referencing #244, post `@coderabbitai full
+   review`, monitor pipeline + comments, disposition findings.
+
+## Residuals (record in RESOLUTION-244)
+
+- Pinned Docker runner not re-implemented (D2).
+- F1 open question: owner may want the helper to emit the manifest
+  fingerprint; that requires two new request fields (base + root) — pure
+  function is ready either way.
+- F6: literal line breaks in attribute values are REJECTED here, ACCEPTED by
+  the deleted Go reference (divergent capability, fail-closed direction).
+- D6: future Go callers need a custom canonical-JSON encoder
+  (`SetEscapeHTML(false)` insufficient for U+2028/2029).
+- Plain-substring replacement prefix-overlap (F10) kept as reference
+  behavior, pinned by cell; common-case safety net is the unstable-path
+  rejection.
+- Directory classpath entries: runtime resolution produces JAR artifacts
+  only; the VPE 0.2.0 contract's tree-digest directory rows are supported by
+  the label rules in the pure fingerprint port, but the helper never EMITS
+  directory rows. Recorded, not implemented (no caller need identified).
+
+## Review gates
+
+- Adversarial plan review BEFORE RED — round 1 done (findings 1–12 folded);
+  loop with FRESH reviewers until no new addressable findings.
+- Adversarial full-implementation review AFTER EVIDENCE with a fresh
+  subagent — loop until no new addressable findings.
+- `@coderabbitai full review` on the PR; monitor + disposition.
+
+Confidence: **0.93** (up from 0.92): round 3 found no blocker and no
+architectural defect; its four majors (F-3.1 spelling rule, F-3.2 encoding
+token accept-set, F-3.3 `-0` token, F-3.4 empty-container preimage fork)
+are all fenced now — each previously allowed a fingerprint fork or a
+wrongly-rejected legitimate input, i.e. the primary bug class, and each is
+closed by a grammar rule plus cells, with Go-oracle probe outputs already
+captured.
+
+Review-round history: round 1 (12 findings, BLOCKER 1) → rev 2; round 2
+(9 findings, 2 MAJOR) → rev 3; round 3 (8 findings, 4 MAJOR, all folded)
+→ this rev 4; a fresh round-4 reviewer checks the fold before RED.

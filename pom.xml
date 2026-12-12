@@ -15,6 +15,13 @@
     <sootup.version>4.0.0</sootup.version>
     <jackson.version>2.23.0</jackson.version>
     <junit.version>6.1.3</junit.version>
+    <!-- #244: offline Maven Resolver for the coordinate-evidence helper;
+         resolver pinned to the version both deleted VPE references pinned;
+         the provider wires the Maven POM descriptor/version services
+         (MavenRepositorySystemUtils lives in maven-resolver-provider -
+         corrected in GREEN via decompile evidence). -->
+    <maven.resolver.version>1.9.25</maven.resolver.version>
+    <maven.version>3.9.11</maven.version>
     <test.heap>-Xmx10g</test.heap>
     <pmd.version>7.17.0</pmd.version>
     <!-- Empty by default; coverage runs inject -javaagent here. -->
@@ -46,6 +53,41 @@
       <artifactId>jackson-databind</artifactId>
       <version>${jackson.version}</version>
     </dependency>
+    <!-- #244: minimal Maven Resolver runtime set (probe-verified to resolve
+         to seven jars incl. transitives api/spi/impl/util/connector-basic/
+         transport-file/named-locks + slf4j-api): file transport only - the
+         helper runs offline against the seeded repository and rejects remote
+         repositories before any resolver machinery exists. -->
+    <dependency>
+      <groupId>org.apache.maven.resolver</groupId>
+      <artifactId>maven-resolver-api</artifactId>
+      <version>${maven.resolver.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.maven.resolver</groupId>
+      <artifactId>maven-resolver-util</artifactId>
+      <version>${maven.resolver.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.maven.resolver</groupId>
+      <artifactId>maven-resolver-impl</artifactId>
+      <version>${maven.resolver.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.maven.resolver</groupId>
+      <artifactId>maven-resolver-connector-basic</artifactId>
+      <version>${maven.resolver.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.maven.resolver</groupId>
+      <artifactId>maven-resolver-transport-file</artifactId>
+      <version>${maven.resolver.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.maven</groupId>
+      <artifactId>maven-resolver-provider</artifactId>
+      <version>${maven.version}</version>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
@@ -64,6 +106,15 @@
         <groupId>com.google.guava</groupId>
         <artifactId>guava</artifactId>
         <version>33.8.0-jre</version>
+      </dependency>
+      <!-- Supply-chain remediation (#244): plexus-utils arrives transitively
+           via maven-resolver-provider at 3.6.0, which has CVE-2025-67030
+           (HIGH, directory traversal in extractFileMapped); managed to the
+           3.x fixed release 3.6.1. Dependabot owns this ratchet like guava. -->
+      <dependency>
+        <groupId>org.codehaus.plexus</groupId>
+        <artifactId>plexus-utils</artifactId>
+        <version>3.6.1</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
