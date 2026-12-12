@@ -266,3 +266,74 @@ the receipts of record:
 - `make adapter-coverage` (post-sweep): PASS — bundle line coverage
   **0.9257** (16362/17675 lines) over the 0.85 floor, mixed-JVM 17+25
   union.
+
+## REVIEW_244_3 (CodeRabbit CR1–CR12 fold, interactive session; plan rev 6 after six adversarial/verification rounds)
+
+All 12 actionable CodeRabbit comments (3 Major, 9 Minor) were adopted;
+each disposition, its fix, and its pinning cell live in PLAN-244's REV-6
+sections. Probes of record decided the ambiguous ones: CR3 uncoded NPE
+(probe), CR4 lone-surrogate parse + byte-3f preimage collision (probe),
+CR10 W13 passing for the wrong reason via the lexical number-grammar
+guard (probe, message "was -e"), CR9 unknown-type registry null (probe),
+H1 super-POM central pushed to addRepository on every build (probe),
+root-Dependency exclusions NOT honored by the 1.9.25 collect path while
+a session-level ExclusionDependencySelector IS (probe).
+
+### D5 ledger lines added by the fold (K6 list of record)
+
+1. D7 unstable-path delimiter/segment hardening (`>` element-text +
+   single-segment arms; beyond the deleted reference, which had the same
+   `>` gap).
+2. D8 non-canonical spelling rejection (admit == read; reference N/A).
+3. D9 effective-model dependency extraction (dependencyManagement,
+   inheritance, interpolation, exclusions, types per Maven 3.9.11;
+   replaces the raw extractor — the reference consumed VPE-effective
+   POMs inside the prepared build; D2's reintroduced pinned runner is
+   the environment reproducer).
+4. CR9 typed-dependency registry-bound admission (unknown type coded,
+   never silent degradation to an unclassified jar).
+5. Coded rejection of unpaired surrogates — string values, object member
+   names, map keys, plus the write-side canonical-writer guard (Jackson
+   itself rejects lone-surrogate member names at the tokenizer; the
+   decode-side checks remain defense-in-depth for values).
+6. H1 super-POM central (id,url) whitelist exemption (inert under the
+   file-only/offline session; id-only matching would be spoofable).
+7. G2 settings external-profiles exclusion (boundary cell-pinned;
+   settings-profile replay rides the request's activeProfiles/properties
+   channels or the future pinned runner).
+8. G4 phantom-profile accept-and-echo (replay fidelity: the response
+   attests the recorded command line).
+9. D13 os/file fail-closed pre-scan family (os decides from the HOST's
+   Os.OS_NAME under the empty-system-properties policy; absolute
+   file-activation exists FIRES against the host filesystem — both were
+   probed; jdk fails through the version-pinned
+   "Failed to determine Java version for profile" marker).
+10. CR7 exclusions union-selector: root-Dependency exclusions are not
+    honored by resolver 1.9.25's collect path, so the session-level
+    ExclusionDependencySelector carries the UNION across roots — a
+    bounded cross-root overapproximation whose failure direction is loud
+    (missing_seeded_artifact), never a silent wrong-include.
+11. Supply-chain ratchet: org.ow2.asm:asm managed to 9.11.1 — the
+    explicit maven-model declarations flipped the nearest-wins conflict
+    to asm 9.8 (lacking LimitExceededException that sootup 4.0.0's
+    frontend visitors reference), NoClassDefFoundError-ing the sootup
+    lane at scene load.
+
+### Fixture corrections the fold exposed (never-released #244 cells)
+
+- The env default effective POM now spells workspace/seeded in their
+  real filesystem form — the raw /var spelling silently leaked into the
+  canonical bytes under the old two-segment/no-`>` pattern (CR1's exact
+  bug class, caught by the corrected check fail-closed).
+- X2's POM gained the mandatory modelVersion and direct GAV — it was
+  malformed all along; the raw DOM extractor tolerated it, the
+  effective-model builder correctly requires what every real POM has.
+- W13 rewritten to whole-value replacement; the empty-outputRoots cell
+  rebuilt with a single member; fixture request/path interpolation moved
+  to sentinel replacement + JSON escaping (CR12/F6).
+
+### Gate receipts
+
+Appended after the fold's gate chain (this section) — adapter-test,
+java-lint, adapter-coverage, supply-chain-scan (asm 9.8→9.11.1 and the
+maven-model/builder pins change the SBOM), license-inventory.
