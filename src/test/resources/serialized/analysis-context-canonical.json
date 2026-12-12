@@ -47,7 +47,8 @@
       "scope": "production",
       "generated": true,
       "included": true,
-      "required": false
+      "required": false,
+      "fingerprint": ""
     }
   ],
   "frameworkMetadata": [

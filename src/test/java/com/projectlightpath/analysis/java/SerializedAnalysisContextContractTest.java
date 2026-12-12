@@ -179,9 +179,12 @@ class SerializedAnalysisContextContractTest {
   /**
    * Objective mapping: FedRAMP/NIST 800-53 AU-3 and CM-8, SOC 2 CC8.1,
    * and OWASP ASVS V11. Business objective: the committed canonical
-   * fixture — every current contract field, including the tolerated-
-   * dropped application/fixture.repositoryPath/sourceRevision — loads
+   * fixture — every current contract field (producer-realistic root
+   * fingerprints included), including the tolerated-dropped
+   * application/fixture.repositoryPath/sourceRevision — loads
    * and binds every loader-read field to the expected domain value.
+   * The contextDigest cell is contract-doc-forward-looking: VPE main
+   * cannot yet emit or re-ingest the field (pending VPE PR #18).
    */
   @Test
   void canonicalContractFixtureLoadsAndBindsEveryField() throws IOException {
