@@ -175,25 +175,46 @@ nested @Path arms of `memberGatewayAllows`) declaring an instance
 admit at the member gate via producer-channel evidence (the
 `addProducerCandidates` → candidateId pipeline, already
 position-checked by #242's item-4 anonymous gate). Design: extend
-`memberGatewayAllows`'s evidence inputs with the producer-candidate
-set (same wiring style as `observerBeanEvidence`); a nested owner in
-that set passes the member gate. Keep the K112/K113 anonymous
-abstention intact; producers inside anonymous bodies must keep
-declining. Owner name-form contract (plan-review MINOR-7, pinned):
-the producer candidate's owner identity comes from
-`scanner.factOwner`, which renders member types in the BINARY form
-`Nested$Helper`; `memberGatewayAllows`'s `owner` arrives from the
-caller in the declaring-type spelling — the admission set is built
-in ONE documented form (binary `Nested$Helper`), the caller-side
-lookup maps its owner spelling to that form before the contains
-check, and the RED cell asserts the admission (so a wrong form
-fails loudly at RED, not silently no-op). TDD cells: the C7vvC
-shape RED, anonymous-producer decline (existing K112 regression),
-promoted-owner interplay, non-producer nested decline,
-name-form mismatch control (a nested owner whose producer candidate
-carries a different-spelled owner still admits via the mapping).
+`memberGatewayAllows`'s evidence inputs with a producer-EVIDENCE
+OWNER set (same wiring style as `observerBeanEvidence`). Keep the
+K112/K113 anonymous abstention intact; producers inside anonymous
+bodies must keep declining.
 
-Confidence 0.75: bounded, the evidence channel pattern exists;
+Owner identity contract (plan-review r2 MAJOR-1, re-pinned — NOT
+`factOwner`): the candidateId's owner IS `scanner.factOwner`, which
+for every non-implicit file is the file-TOP-LEVEL type — keying the
+admission set on candidateId would key it on the OUTER `@Path` type
+of the C7vvC shape, which (i) never matches the injection point's
+owner (the NESTED type, derived through `typeContaining` /
+`ownerTypeFor` at the member gate's callers) so the admission
+silently no-ops, and (ii) worse, would open the member gate for the
+outer type's OWN members whenever any nested type in the file
+declares a producer — false admission, the primary bug class,
+breaking the K118/K119 non-candidate-outer discipline. The evidence
+set is therefore built from the POSITION-RESOLVED producer owner —
+`scanner.ownerTypeFor(file, method)` at the `producerCandidate` walk
+(the #77 normalization `producerCandidate` ALREADY uses for its own
+correlation and mirror lookups) — which is the SAME helper and
+spelling domain the member-gate callers use for the injection
+point's owner. The conjunction the gate enforces: nested
+shape-eligibility (the existing nested arms) AND the owner in the
+producer-evidence set; the outer type is NEVER admitted through
+this channel. Both sides of the contains check flow through
+`ownerTypeFor`, so a spelling mismatch cannot arise by construction,
+and the RED cell asserts the admission itself (a wrong keying fails
+loudly at RED, not silently no-op).
+
+TDD cells: the C7vvC shape RED (nested Factory's injection site
+admitted), anonymous-producer decline (existing K112 regression),
+promoted-owner interplay, non-producer nested decline,
+outer-never-admitted control (an injection point on the OUTER
+@Path type itself still declines/abides by its own arms while a
+nested sibling Factory's producer admits only the Factory's
+members), no-evidence nested decline (the same nested shape without
+@Produces).
+
+Confidence 0.75: bounded, the evidence channel pattern exists, and
+the owner-domain unification is now pinned on the shared helper;
 risk is in ArC's dependent-bean discovery detail (receipt first).
 
 ### Item 3 — C7vvL: one-side-correlated override suppression (confidence 0.55 pre-spike)
@@ -233,9 +254,14 @@ prediction is not a clean keep goes into the plan as its own cell.
 
 Hazards to probe in the spike (and in RED/GREEN): (a) same child
 file with the override in one top-level type and a same-name
-same-arity member in the OTHER top-level type — the bijection must
-disambiguate by offset window, else abstain (fail-open to text);
-(b) a multi-type file PLUS a comment-corrupted parameter text —
+same-arity member in the OTHER top-level type — the group is
+OWNER-SCOPED (`sameFileOwnerMembers` filters `index.type(ownerType)`
+to the candidate's own file, so the other top-level type's member
+never enters the group and the bijection is not the mechanism here;
+`windowed` remains the backstop for a textual-owner misderivation).
+The pinned observable: the override correlates undisturbed — probe
+that it does, regardless of mechanism; (b) a multi-type file
+PLUS a comment-corrupted parameter text —
 comment guard fires first, stays abstained; (c) error-typed members
 in the group keep abstaining; (d) opt-out
 (`flpath.java.symbolindex=false`) keeps the whole text residual
@@ -255,9 +281,6 @@ identifier-part ∪ {'.'}), so the post-dot segment parser
 (`segmentAfterDot` → qualifiedIdentifierEnd's segmented form) sees a
 spurious `-1`/misparse and the K129 type-use anonymous gate
 degrades. Fix: make the inline scan whitespace-aware in the same
-style as main's current `qualifiedIdentifierEnd` (skipWhitespace
-between segments; a whitespace-separated dot is a SEGMENT SEPARATOR,
-not an identifier character). Fix: make the inline scan whitespace-aware in the same
 style as main's current `qualifiedIdentifierEnd` (skipWhitespace
 between segments; a whitespace-separated dot is a SEGMENT SEPARATOR,
 not an identifier character). The fix touches ONLY the name scan in
@@ -283,9 +306,15 @@ verdicts, RUN not inspected, in the RED commit's scratch probe):
 - single-char segments (`@a . b`): parse to end-of-name;
 - newlines and tabs (not just spaces) around the dot: parse —
   JLS 3.5 whitespace includes them;
-- trailing dot at EOF (`@demo .`): the name ends at `demo` (a dot
-  with no following segment is NOT part of the name — matches both
-  main's and the segmented version's behavior).
+- trailing dot at EOF (`@demo .`): the CHAIN verdict is `-1` (r2
+  MINOR-2, level pinned: the dot IS consumed as a segment separator,
+  then the segment-start probe finds no identifier — `-1` at
+  qualifiedIdentifierEnd's chain level, exactly as main's
+  `qualifiedIdentifierEnd` and the segmented version both net on a
+  dot with no following segment; the pre-fix inline skipper merely
+  arrives at the same `-1` through segmentAfterDot's
+  identifier-start check). The cell pins `-1`, not
+  "name ends at demo".
 TDD cell: the K129-shape anonymous gate with `@demo . Mark`
 type-use annotation (RED on the grafted state), plus the
 ordinary-text control; the boundary probes above are asserted in
