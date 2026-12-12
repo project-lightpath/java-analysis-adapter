@@ -17,7 +17,7 @@ abstract class SourceMetadataScannerTextLayer08 extends SourceMetadataScannerTex
 
 
 
-static int qualifiedIdentifierEnd(String source, int start) {
+  static int qualifiedIdentifierEnd(String source, int start) {
     int position = start;
     if (position >= source.length() || !Character.isJavaIdentifierStart(source.charAt(position))) {
       return -1;
@@ -31,16 +31,76 @@ static int qualifiedIdentifierEnd(String source, int start) {
       if (dot >= source.length() || source.charAt(dot) != '.') {
         return position;
       }
-      int segmentStart = skipWhitespace(source, dot + 1);
-      if (segmentStart >= source.length()
-          || !Character.isJavaIdentifierStart(source.charAt(segmentStart))) {
+      // #238 seed S4 (K129): a post-dot TYPE-USE annotation
+      // (new java.lang.@Mark Object()) is legal Java and is skipped
+      // before the identifier segment (segmentAfterDot); the returned
+      // end lands on the TYPE NAME, not the annotation name.
+      position = segmentAfterDot(source, dot + 1);
+      if (position < 0) {
         return -1;
       }
-      position = segmentStart + 1;
       while (position < source.length() && Character.isJavaIdentifierPart(source.charAt(position))) {
         position++;
       }
     }
+  }
+
+  /**
+   * Finds the start of the identifier segment after a dot, skipping
+   * whitespace and type-use annotations (#238 seed S4, K129). Returns
+   * the identifier start, or -1 when malformed. Extracted from
+   * qualifiedIdentifierEnd (PMD thresholds; behavior-identical).
+   */
+  static int segmentAfterDot(String source, int afterDot) {
+    int segmentStart = skipWhitespace(source, afterDot);
+    if (segmentStart >= source.length()) {
+      return -1;
+    }
+    if (source.charAt(segmentStart) == '@') {
+      segmentStart = skipInlineTypeUseAnnotations(source, segmentStart);
+      if (segmentStart < 0) {
+        return -1;
+      }
+    }
+    if (segmentStart >= source.length()
+        || !Character.isJavaIdentifierStart(source.charAt(segmentStart))) {
+      return -1;
+    }
+    return segmentStart;
+  }
+
+  /**
+   * Skips type-use annotation(s) after the post-dot position —
+   * TextLayer08's OWN INLINE skipper (a SEPARATE implementation
+   * from TextLayer11's {@code skipTypeUseAnnotations}, used only by
+   * TextLayer13; the two diverge genuinely: this one scans bare
+   * identifier/dot chars while TextLayer11 resolves the annotation
+   * name via {@code qualifiedIdentifierEnd}, whitespace-tolerant
+   * after dots), inlined here because {@code qualifiedIdentifierEnd}
+   * lives in an EARLIER layer and cannot call into TextLayer11.
+   * Returns the start of the following identifier, or -1 when the
+   * annotation is malformed.
+   */
+  static int skipInlineTypeUseAnnotations(String source, int position) {
+    while (position < source.length() && source.charAt(position) == '@') {
+      int after = position + 1;
+      after = skipWhitespace(source, after);
+      while (after < source.length()
+          && (Character.isJavaIdentifierPart(source.charAt(after))
+              || source.charAt(after) == '.')) {
+        after++;
+      }
+      after = skipWhitespace(source, after);
+      if (after < source.length() && source.charAt(after) == '(') {
+        int close = matchingDelimiter(source, after, '(', ')');
+        if (close < 0) {
+          return -1;
+        }
+        after = close + 1;
+      }
+      position = skipWhitespace(source, after);
+    }
+    return position;
   }
 
   /** Finds declared top-level and nested Java types with bounded body ranges. */

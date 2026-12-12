@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -7415,8 +7416,9 @@ final class FrameworkEntrypointFactsTest {
         .filter(f -> f.relationshipType().equals("framework_entrypoint"))
         .filter(f -> f.callee().endsWith("#tick"))
         .toList().isEmpty(),
-        "the inheritedObserverBases channel reaches only the @Observes "
-            + "scan (the scheduled scan passes an empty evidence set); "
+        "the inheritedObserverSignatures channel reaches only the "
+            + "@Observes scan (the scheduled scan passes an empty "
+            + "witness map and evidence set); "
             + "facts: " + scheduledFacts.frameworkFacts());
   }
 
@@ -8575,14 +8577,17 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K58 (#159 item 3, RED — the FV7 crash cell): enum +
-   * `@ApplicationScoped` + enum-own abstract `name()` + a
-   * constant-body `@Override name()`. Today the constant-body override
-   * and the enum's own declaration BOTH attribute to the enum in the
-   * position-blind proxy family and produce duplicate fact IDs
-   * (IllegalArgumentException). After the seam the analysis
-   * completes, the override abstains ("unknown" owner), and the
-   * enum's own method keeps its single proxy fact.
+   * K58 (#159 item 3; #238 item 3 sanctioned edit — the single
+   * remaining fact the FV7 crash fix kept was the item-3
+   * fabrication): enum + `@ApplicationScoped` + enum-own abstract
+   * `name()` + a constant-body `@Override name()`. The
+   * position-blind crash family was closed by #159's anonymous-range
+   * gate; the remaining `quarkus-proxy` fact for the enum's own
+   * declaration is now ALSO gone — an enum is never an Arc bean
+   * candidate (the findBeans candidate loop), so #238's unified gate
+   * at proxyTargets declines the whole file. The analysis still
+   * completes with no duplicate-ID crash (the seam's half of the
+   * cell).
    */
   @Test
   void k58EnumConstantBodyOverrideNoCrash() throws IOException {
@@ -8600,10 +8605,10 @@ final class FrameworkEntrypointFactsTest {
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
-    assertEquals(1, factIdCount(facts, "quarkus-proxy-"),
-        "exactly one proxy fact remains — the enum's own abstract "
-            + "declaration; the constant-body override abstains; "
-            + "facts: " + facts.frameworkFacts());
+    assertEquals(0, factIdCount(facts, "quarkus-proxy-"),
+        "an enum is never an Arc bean candidate (#238 item 3 kind "
+            + "gate) — no proxy fact for ANY member, enum-own or "
+            + "constant-body; facts: " + facts.frameworkFacts());
     assertEquals(0, entrypointFactCount(facts),
         "no entrypoint facts exist in this fixture at all");
   }
@@ -8637,15 +8642,16 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K60 (#159 item 3, RED): the FV7 crash compound — enum +
-   * `@ApplicationScoped` + enum-own abstract `name()` + constant-body
-   * `@Override name()` + enum-own instance `@Scheduled enumTick()` +
-   * constant-body instance `@Scheduled constTick()`. Callee-scoped
-   * proxy assertions (the Quarkus proxy arm selects EVERY
-   * non-constructor method of the cdiBean file, so bare counts are
-   * per-callee): ONE fact for the enum-own scheduled method, ONE for
-   * the abstract supermethod, ZERO for any constant-body callee. The
-   * scheduled side stays declined everywhere (v1 kind gate, K2).
+   * K60 (#159 item 3; #238 item 3 sanctioned edit): the FV7 crash
+   * compound — enum + `@ApplicationScoped` + enum-own abstract
+   * `name()` + constant-body `@Override name()` + enum-own instance
+   * `@Scheduled enumTick()` + constant-body instance `@Scheduled
+   * constTick()`. #159's anonymous-range seam closed the duplicate-ID
+   * crash and #238's item-3 kind gate removes the two remaining
+   * enum-attributed proxy facts (enumTick and the abstract
+   * supermethod) — an enum is never an Arc bean candidate, so NO
+   * proxy fact survives. The scheduled side declines everywhere (v1
+   * kind gate, K2).
    */
   @Test
   void k60EnumConstantBodyCompoundNoCrash() throws IOException {
@@ -8668,17 +8674,17 @@ final class FrameworkEntrypointFactsTest {
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
-    assertEquals(1, facts.frameworkFacts().stream()
+    assertEquals(0, facts.frameworkFacts().stream()
             .filter(item -> item.id().startsWith("quarkus-proxy-")
                 && item.callee().equals("demo.EnumCompound#enumTick"))
             .count(),
-        "the enum-own scheduled method keeps its single proxy fact");
-    assertEquals(1, facts.frameworkFacts().stream()
+        "no proxy fact for the enum-own scheduled method (an enum is "
+            + "never an Arc bean candidate, #238 item 3)");
+    assertEquals(0, facts.frameworkFacts().stream()
             .filter(item -> item.id().startsWith("quarkus-proxy-")
                 && item.callee().equals("demo.EnumCompound#name"))
             .count(),
-        "the enum-own abstract supermethod keeps its single proxy "
-            + "fact");
+        "no proxy fact for the enum-own abstract supermethod");
     assertEquals(0, entrypointFactCount(facts),
         "no entrypoint facts: the kind gate declines the enum-own "
             + "instance @Scheduled and the seam abstains the "
@@ -8686,16 +8692,18 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K61 (#159 item 3, RED): enum + `@ApplicationScoped` + enum-own
-   * abstract `name()` + TWO constant bodies each `@Override name()` —
-   * the SEPARATOR-path collision (the required `;` before the abstract
-   * member terminates the constant list after both bodies). Both
-   * today-colliding overrides abstain, exactly one proxy fact remains.
-   * The TRUE no-sentinel shape — nothing after the last constant body —
-   * is pinned separately by K84 (CodeRabbit round on #226: K61's
-   * original "no trailing `;`" wording was wrong; the fixture's `;` is
-   * load-bearing for the member declaration, so the sentinel path is
-   * what this cell exercises).
+   * K61 (#159 item 3; #238 item 3 sanctioned edit): enum +
+   * `@ApplicationScoped` + enum-own abstract `name()` + TWO constant
+   * bodies each `@Override name()` — the SEPARATOR-path collision
+   * (the required `;` before the abstract member terminates the
+   * constant list after both bodies). #159's seam closed the
+   * duplicate-ID crash; #238 item 3 removes the remaining enum-own
+   * proxy fact (never a bean candidate), so NO proxy fact survives.
+   * The TRUE no-sentinel shape — nothing after the last constant
+   * body — is pinned separately by K84 (CodeRabbit round on #226:
+   * K61's original "no trailing `;`" wording was wrong; the fixture's
+   * `;` is load-bearing for the member declaration, so the sentinel
+   * path is what this cell exercises).
    */
   @Test
   void k61EnumTwoConstantBodiesNoSemicolonNoCrash() throws IOException {
@@ -8716,9 +8724,10 @@ final class FrameworkEntrypointFactsTest {
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
-    assertEquals(1, factIdCount(facts, "quarkus-proxy-"),
-        "both constant-body overrides abstain; the enum's own "
-            + "abstract declaration keeps its single fact; facts: "
+    assertEquals(0, factIdCount(facts, "quarkus-proxy-"),
+        "an enum is never an Arc bean candidate (#238 item 3) — no "
+            + "proxy fact for any member; the analysis still "
+            + "completes with no duplicate-ID crash; facts: "
             + facts.frameworkFacts());
     assertEquals(0, entrypointFactCount(facts),
         "no entrypoint facts exist in this fixture");
@@ -9236,8 +9245,9 @@ final class FrameworkEntrypointFactsTest {
   /**
    * K73 (PIN): TOP-LEVEL abstract `@ApplicationScoped` `@Observes`
    * base + concrete STATIC-NESTED `@ApplicationScoped` subclass — the
-   * base observer EMITS via `inheritedObserverBases` membership, the
-   * evidence-set disjunct that deliberately BYPASSES the candidate
+   * base observer EMITS via the inherited-observer witness channel
+   * (`inheritedObserverSignatures` — the per-signature evidence
+   * disjunct that deliberately BYPASSES the candidate
    * predicate (ArC registers through the subclass bean; the base's
    * own non-candidate shape is irrelevant). Guards a future over-fix
    * shape-gating the base arm. (A NESTED base is unresolvable as a
@@ -9692,12 +9702,14 @@ final class FrameworkEntrypointFactsTest {
    * the un-vetoed child's own registration); the BASE's observer
    * DECLINES (the colliding override excludes the promotion witness
    * by the #172 signature-key rule — K37a/K37b territory — and the
-   * base's own direct arm is veto-gated). The fixture also yields
-   * TWO proxy_dispatch side facts (the base's and the child's
-   * observers through the annotation-driven proxy family — the
-   * recorded P2.6 item-5 residual), so the assertions are
-   * callee-scoped through the entrypoints() filter; a bare
-   * frameworkFacts() count would see three facts.
+   * base's own direct arm is veto-gated). #238 item 3 sanctioned
+   * javadoc-only edit (plan-review round 1 finding 3): the
+   * annotation-driven proxy family previously yielded TWO
+   * proxy_dispatch side facts here (the recorded P2.6 proxy-gate
+   * residual); the unified findBeans-shaped gate now declines the
+   * VETOED base, so only the CHILD's proxy_dispatch side fact
+   * remains — the assertions were already callee-scoped through the
+   * entrypoints() filter and are unchanged.
    */
   @Test
   void k87VetoedBaseCollidingOverridePartition() throws IOException {
@@ -10038,7 +10050,8 @@ final class FrameworkEntrypointFactsTest {
    * K94 (P2.15.1, RED — the F5 × abstract-arm interaction): an
    * ABSTRACT `@ApplicationScoped` base with `@Observes` plus an
    * UNSCOPED child with an instance `@Scheduled`. F5's witness serves
-   * BOTH base arms (the shared concreteSubclassBeanExists), so the
+   * BOTH base arms (the shared per-key witness builder,
+   * `witnessedObserverSignatureKeys`), so the
    * abstract base's observer EMITS; a wiring defect admitting the
    * scheduler set into only the vetoed path reddens this cell.
    */
@@ -10561,5 +10574,2272 @@ final class FrameworkEntrypointFactsTest {
     Path path = root.resolve(relative);
     Files.createDirectories(path.getParent());
     Files.writeString(path, source);
+  }
+    // ------------------------------------------------------------------
+  // K105-K106b (#238 item 1, R2): the PER-SIGNATURE witness channel.
+  // ------------------------------------------------------------------
+
+  /**
+   * K105 (#238 item 1, RED — the abstract arm): an abstract
+   * bean-annotated base with TWO `@Observes` methods; the concrete
+   * bean subclass overrides only ONE. Per-key: the base's
+   * NON-overridden observer still registers through the child bean
+   * (base-attributed); the overridden key does not appear as a base
+   * fact (ArC attributes the re-declared override to the subclass,
+   * which the direct arm emits on its own).
+   */
+  @Test
+  void k105PartialOverrideKeepsNonOverriddenObserver() throws IOException {
+    Path root = quarkusRoot("quarkus-k105/src/main/java");
+    write(root, "demo/Pb96.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Pb96 {
+          void onKept(@Observes String event) { }
+          abstract void onOverridden(@Observes Integer event);
+        }
+        """);
+    write(root, "demo/Pc96.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Pc96 extends Pb96 {
+          @Override
+          void onOverridden(@Observes Integer event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Pb96#onKept").size(),
+        "the NON-overridden base observer still registers through "
+            + "the child bean (per-signature witness); facts: "
+            + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.Pb96#onOverridden").size(),
+        "the colliding key does not appear as a base fact (ArC "
+            + "attributes the override to the subclass); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Pc96#onOverridden").size(),
+        "the child's own override rides the DIRECT observer arm; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K106 (#238 item 1, RED — the vetoed arm): the same partition on
+   * the CR-3/F4 vetoed corner; both base arms share the per-key
+   * witness, so a wiring defect splitting them reddens a cell.
+   */
+  @Test
+  void k106VetoedBasePartialOverrideKeepsNonOverriddenObserver() throws IOException {
+    Path root = quarkusRoot("quarkus-k106/src/main/java");
+    write(root, "demo/Vb97.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Vetoed;
+        import jakarta.enterprise.event.Observes;
+        @Vetoed
+        @ApplicationScoped
+        public class Vb97 {
+          void onKept(@Observes String event) { }
+          void onOverridden(@Observes Integer event) { }
+        }
+        """);
+    write(root, "demo/Vc97.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Vc97 extends Vb97 {
+          @Override
+          void onOverridden(@Observes Integer event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Vb97#onKept").size(),
+        "the vetoed base's NON-overridden observer still registers "
+            + "through the child bean; facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.Vb97#onOverridden").size(),
+        "the colliding key does not appear as a base fact; facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Vc97#onOverridden").size(),
+        "the child's own override rides the DIRECT observer arm; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K106b (#238 item 1, RED — per-key, multiple children): TWO
+   * bean-annotated children, each overriding a DISJOINT one of the
+   * two base `@Observes` methods (plan-review round 2 finding 2: a
+   * fully clean child would not redden — today's type-level witness
+   * survives it). Under per-key, EVERY key is clean in the OTHER
+   * child, so both base observers emit; today every child collides
+   * and the type-level witness is lost entirely.
+   */
+  @Test
+  void k106bDisjointPartialOverridesKeepBothBaseObservers() throws IOException {
+    Path root = quarkusRoot("quarkus-k106b/src/main/java");
+    write(root, "demo/Wb.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Wb {
+          void onKeptBySecond(@Observes String event) { }
+          void onKeptByFirst(@Observes Integer event) { }
+        }
+        """);
+    write(root, "demo/Wc1.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Wc1 extends Wb {
+          @Override
+          void onKeptByFirst(@Observes Integer event) { }
+        }
+        """);
+    write(root, "demo/Wc2.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Wc2 extends Wb {
+          @Override
+          void onKeptBySecond(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Wb#onKeptByFirst").size(),
+        "the key overridden by Wc1 is witnessed through Wc2 "
+            + "(per-key, per-bean registration); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Wb#onKeptBySecond").size(),
+        "the key overridden by Wc2 is witnessed through Wc1; facts: "
+            + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // K107 (#238 item 2, R3 closed): the scheduler promotions join the
+  // observer evidence.
+  // ------------------------------------------------------------------
+
+  /**
+   * K107 (#238 item 2, R3 closed): an UNSCOPED concrete class with a
+   * canonical INSTANCE `@Scheduled` method and its OWN `@Observes`
+   * method. SchedulerProcessor's auto-add-scope build step promotes
+   * the class to a bean (FV5), so the observer registers — the
+   * scheduler set is admitted into the observer evidence channel
+   * (previously ConsumeEvent-only, the bounded #172 channel R3
+   * deliberately left). Today the observer declines (witness-only
+   * boundary); mv3 guards the admission.
+   */
+  @Test
+  void k107SchedulerPromotedClassOwnObserverEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k107/src/main/java");
+    write(root, "demo/Sp98.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.scheduler.Scheduled;
+        public class Sp98 {
+          @Scheduled(every = "7s")
+          public void tick() { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.Sp98#tick").size(),
+        "the unscooped class's instance schedule emits (the "
+            + "auto-add-scope arm, unchanged); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Sp98#onEvent").size(),
+        "the scheduler-promoted class's OWN observer registers — the "
+            + "scheduler set joins the observer evidence channel; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // K108-K111 (incl. K109b/K109c) (#238 item 3): the findBeans-shaped
+  // candidate kind gates at the proxy/candidate/injection scans.
+  // ------------------------------------------------------------------
+
+  /**
+   * K108 (#238 item 3, RED): an `@ApplicationScoped` ENUM with an
+   * enum-own plain method. ArC never creates the client proxy an
+   * enum was annotated for (never a bean candidate — the findBeans
+   * candidate loop); today the proxy family's annotation-driven gate
+   * yields one `quarkus-proxy` fact for the method. K58's enum
+   * fixture is the sanctioned-edit twin of this shape.
+   */
+  @Test
+  void k108EnumProxyFactKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k108/src/main/java");
+    write(root, "demo/EnumProxy.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public enum EnumProxy {
+          ;
+          public void work() { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, factIdCount(facts, "quarkus-proxy-"),
+        "an enum is never an Arc bean candidate — no client proxy "
+            + "fact for its members; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K109 (#238 item 3, RED): an `@ApplicationScoped` ABSTRACT class
+   * with a plain method — the abstract arm of the same
+   * candidate-loop rejection at the proxy gate (K60's
+   * abstract-supermethod assertion is the sanctioned-edit twin).
+   */
+  @Test
+  void k109AbstractProxyFactKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k109/src/main/java");
+    write(root, "demo/AbsProxy.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public abstract class AbsProxy {
+          public void work() { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, factIdCount(facts, "quarkus-proxy-"),
+        "an abstract class is never an Arc bean candidate — no "
+            + "client proxy fact for its members; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K109b (#238 item 3, RED — the abstract shape at the CANDIDATE
+   * gate; plan-review round 1 finding 4): an `@ApplicationScoped`
+   * abstract class with a concrete `@ApplicationScoped` consumer
+   * whose field injects it. Today the candidate gate fabricates a
+   * bounded-model match target for the abstract type; the unified
+   * predicate declines it (an abstract class is never a bean
+   * candidate — injection through a concrete subclass bean is the
+   * recorded #84/#94 root-loss residual, PLAN-238 §2.3).
+   */
+  @Test
+  void k109bAbstractBeanCandidateKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k109b/src/main/java");
+    write(root, "demo/AbsCand.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public abstract class AbsCand {
+          public void work() { }
+        }
+        """);
+    write(root, "demo/AbsConsumer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class AbsConsumer {
+          @Inject AbsCand dep;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("dependency_injection"))
+            .filter(item -> item.callee().startsWith("demo.AbsCand#"))
+            .count(),
+        "no bean candidate exists for an abstract type — no bounded-"
+            + "model match names it; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K109c (#238 item 3, RED — the abstract shape at the INJECTION
+   * gate; rounds 1 finding 4 + 2 MINOR 2: the field AND the injected
+   * method corner): an `@ApplicationScoped` abstract class carrying
+   * an `@Inject` field and an `@Inject` setter of a concrete bean
+   * type. Today `componentOrPath` admits the abstract class's
+   * injection block, so its members fabricate consumption facts; the
+   * unified predicate declines them (the concrete-subclass-bean
+   * injection is the #84/#94 root-loss residual, PLAN-238 §2.3).
+   */
+  @Test
+  void k109cAbstractInjectionPointsKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k109c/src/main/java");
+    write(root, "demo/Helper.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper { }
+        """);
+    write(root, "demo/AbsInj.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class AbsInj {
+          @Inject Helper helper;
+          @Inject void setHelper(Helper helper) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("dependency_injection"))
+            .filter(item -> item.caller().contains("demo.AbsInj#"))
+            .count(),
+        "an abstract class's members are never injected (no bean, no "
+            + "instance) — no consumption facts name them; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K110 (#238 item 3, RED): the ENUM shape at the candidate gate —
+   * an `@ApplicationScoped` enum with a concrete `@ApplicationScoped`
+   * consumer whose field injects it. The bounded model's fabricated
+   * match target today names the enum; enums are never bean
+   * candidates.
+   */
+  @Test
+  void k110EnumBeanCandidateKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k110/src/main/java");
+    write(root, "demo/EnumCand.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public enum EnumCand {
+          ;
+          public void work() { }
+        }
+        """);
+    write(root, "demo/EnumConsumer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class EnumConsumer {
+          @Inject EnumCand dep;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("dependency_injection"))
+            .filter(item -> item.callee().startsWith("demo.EnumCand#"))
+            .count(),
+        "no bean candidate exists for an enum — no bounded-model "
+            + "match names it; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K111 (#238 item 3, RED — the ENUM shape at the injection gate,
+   * the field AND the injected-method corner): an `@ApplicationScoped`
+   * enum carrying an `@Inject` field and an `@Inject` setter of its
+   * own type. Today `componentOrPath` admits the enum's injection
+   * block AND the candidate gate fabricates the enum's own candidate
+   * (the self-typed members make both observable through one
+   * dependency_injection fact each); the unified predicate declines
+   * both gates.
+   */
+  @Test
+  void k111EnumInjectionPointsKindGatedOut() throws IOException {
+    Path root = quarkusRoot("quarkus-k111/src/main/java");
+    write(root, "demo/EnumInj.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public enum EnumInj {
+          ;
+          @Inject EnumInj self;
+          @Inject void setSelf(EnumInj self) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("dependency_injection"))
+            .filter(item -> item.caller().contains("demo.EnumInj#"))
+            .count(),
+        "an enum's members are never injected (never a bean, never "
+            + "an instance) — no consumption facts name them; facts: "
+            + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // K112/K112b (#238 item 4): the producer channel's position-blind
+  // candidateId, gated by the anonymous range.
+  // ------------------------------------------------------------------
+
+  /**
+   * K112 (#238 item 4, RED): a `@Produces` method inside an anonymous
+   * class in a bean field initializer + an `@Inject` consumer of the
+   * produced type. Today `factOwner` names the top-level class, so
+   * the producer candidate (and the consumer's match fact) fabricates
+   * the owner `demo.AnonProducer#produceWidget`; the anonymous owner
+   * (`AnonProducer$1`) is unnameable in the text seam — the candidate
+   * abstains.
+   */
+  @Test
+  void k112AnonymousProducerCandidateAbstains() throws IOException {
+    Path root = quarkusRoot("quarkus-k112/src/main/java");
+    write(root, "demo/AnonProducer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        @ApplicationScoped
+        public class AnonProducer {
+          Object seed = new Object() {
+            @Produces Widget produceWidget() { return null; }
+          };
+        }
+        """);
+    write(root, "demo/Widget.java", "package demo; public class Widget { }\n");
+    write(root, "demo/WidgetConsumer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class WidgetConsumer {
+          @Inject Widget widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("dependency_injection"))
+            .filter(item -> item.callee().startsWith("demo.AnonProducer#produceWidget"))
+            .count(),
+        "the anonymous-class producer's owner is unnameable (Outer$1) "
+            + "— the candidate abstains, no fabricated top-level "
+            + "owner; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K112b (#238 item 4, RED; plan-review round 3 finding 2 — the
+   * constant-body corner the anonymous-range list provably covers
+   * but no cell tested): a `@Produces` method inside an enum
+   * constant body + an `@Inject` consumer of the produced type.
+   * Today the candidate fabricates `demo.EnumProducer#produceGadget`
+   * (the constant body is javac's anonymous `E$1`, JLS 8.9.1 — a
+   * member the enum does not have); the gate abstains it.
+   */
+  @Test
+  void k112bEnumConstantBodyProducerCandidateAbstains() throws IOException {
+    Path root = quarkusRoot("quarkus-k112b/src/main/java");
+    write(root, "demo/EnumProducer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        @ApplicationScoped
+        public enum EnumProducer {
+          A {
+            @Produces Gadget produceGadget() { return null; }
+          };
+        }
+        """);
+    write(root, "demo/Gadget.java", "package demo; public class Gadget { }\n");
+    write(root, "demo/GadgetConsumer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class GadgetConsumer {
+          @Inject Gadget gadget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("dependency_injection"))
+            .filter(item -> item.callee().startsWith("demo.EnumProducer#produceGadget"))
+            .count(),
+        "the constant-body producer's real owner is the anonymous "
+            + "E$1 (JLS 8.9.1) — the candidate abstains, no "
+            + "fabricated enum owner; facts: " + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // K113 (#238 item 5): the package-info @Vetoed residual PINNED.
+  // ------------------------------------------------------------------
+
+  /**
+   * K113 (#238 item 5, PIN — the package-level veto residual,
+   * characterized): a `package-info.java` carrying
+   * `@jakarta.enterprise.inject.Vetoed` + a scoped concrete class
+   * with `@Observes` in that package. The text seam never models the
+   * package-level veto (ArC 3.40.1 `isVetoed`'s second arm, javap
+   * 3662–3688, FV1/FV2): `SourceMetadataScannerState.isDescriptorSource`
+   * excludes `package-info.java` at selection, so the scanner never
+   * sees the annotation and the observer keeps EMITTING (the
+   * recorded over-approximation; DECLINING it needs
+   * package-declaration modeling, PLAN-238 §2.5). PIN is green by
+   * construction — green today, green under every unrelated change;
+   * the cell makes the residual visible, not silent.
+   */
+  @Test
+  void k113PackageInfoVetoOverApproximationPinned() throws IOException {
+    Path root = quarkusRoot("quarkus-k113/src/main/java");
+    write(root, "demo/package-info.java", """
+        @jakarta.enterprise.inject.Vetoed
+        package demo;
+        """);
+    write(root, "demo/PkgBean.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class PkgBean {
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.PkgBean#onEvent").size(),
+        "the package-info veto is NOT modeled (the descriptor file "
+            + "never enters the scan) — the observer still emits; "
+            + "the over-approximation is pinned visible; facts: "
+            + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // K116/K117/K125 (#238 item 1): the canonical-key partition — the
+  // respelling collision (K116), the genuine-overload guard (K117),
+  // the domain-tag obscured-overload proof (K125).
+  // ------------------------------------------------------------------
+
+  /**
+   * K116 (#238 item 1, owner-sanctioned FLIP to the ArC-true
+   * partition under the default flag-on run): the subclass overrides
+   * the base observer with a DIFFERENT SPELLING of the same type.
+   * ArC's MethodSignatureKey uses erased types, so the override
+   * collides and only the child registers — and the javac index is
+   * armed by default (#66), so the key helper canonicalizes both
+   * members through it: `String` and `java.lang.String` render the
+   * same canonical key, the subclass's declaration costs its key,
+   * and the BASE DECLINES. The child's override rides the direct
+   * arm. (The text-seam residual remains for the
+   * opt-out/un-correlated set — K122 pins it.)
+   */
+  @Test
+  void k116RespellingCollidesCanonicallyBaseDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k116/src/main/java");
+    write(root, "demo/B116.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class B116 {
+          void onEvt(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/C116.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class C116 extends B116 {
+          @Override
+          void onEvt(@Observes java.lang.String event) { }
+        }
+        """);
+
+    // (#238 record round 14, C-p1k): this cell pins the FLAG-ON partition and
+    // must not run (let alone fail) when the JVM has explicitly
+    // opted out of the index — the opt-out arm is K122's partition
+    // and the unconditional canonical canary is K122b (which arms
+    // the flag itself). No property toggling in the parallel class.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.C116#onEvt").size(),
+        "the child's own respelled override rides the direct arm; "
+            + "facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.B116#onEvt").size(),
+        "the same-erasure respelling COLLIDES through the index's "
+            + "canonical key (the flag-on arm of the index-canonical key) — ArC "
+            + "registers only the child, so the base declines; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K117 (the grafted record round 1, finding 1, PIN — the ArC-faithful
+   * half): the subclass declares a same-name GENUINE OVERLOAD with a
+   * different parameter type. ArC's key does NOT collide, so the
+   * base's observer still registers through the child bean — the
+   * witness MUST keep the overridden-key discipline only, and both
+   * registrations are real.
+   */
+  @Test
+  void k117OverloadKeepsBothRegistrationsPinned() throws IOException {
+    Path root = quarkusRoot("quarkus-k117/src/main/java");
+    write(root, "demo/B117.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class B117 {
+          void onStr(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/C117.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class C117 extends B117 {
+          void onStr(@Observes Integer event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.B117#onStr").size(),
+        "a genuine overload does NOT collide — the base's observer "
+            + "still registers through the child bean (ArC-faithful; "
+            + "this is WHY K116's shape cannot be tightened); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.C117#onStr").size(),
+        "the child's own overload registers through the direct arm; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K125 (#238 record round 10, CR-D, RED): the package-name
+   * obscuring shape — a scoped abstract base whose override lives in
+   * a child with nested `static class java { static class lang {
+   * static class String {} } }` (compilation-legal, JLS 6.5.2). In
+   * the child's file, `java.lang.String` resolves to the NESTED type
+   * (not the JDK type), so the override is a GENUINE OVERLOAD — but
+   * the child's multi-type file forces JavacMemberCorrelation to
+   * abstain, so its key stays TEXT `java.lang.String` while the base
+   * canonicalizes to CANONICAL `java.lang.String`. Before the domain
+   * tag, `declaresSignature` treated these DIFFERENT types as equal
+   * and killed the base's witness (a REAL root lost). The fix:
+   * canonical keys carry a `\u0001` tag the text path cannot
+   * produce, so a canonical-to-text comparison is never equal.
+   */
+  @Test
+  void k125ObscuredKeyDomainSplitPreservesOverload() throws IOException {
+    Path root = quarkusRoot("quarkus-k125/src/main/java");
+    write(root, "demo/Base125.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base125 {
+          void onEvt(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/Child125.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child125 extends Base125 {
+          void onEvt(@Observes java.lang.String event) { }
+          static class java {
+            static class lang {
+              static class String { }
+            }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child125#onEvt").size(),
+        "the child's GENUINE overload (java.lang.String resolves to "
+            + "the NESTED type, not the JDK String — a genuinely "
+            + "different type) still emits through the direct arm; "
+            + "facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Base125#onEvt").size(),
+        "the base's observer STILL REGISTERS through the child bean — "
+            + "the obscured text key no longer collides with the "
+            + "canonical key across domains (the \\u0001 tag makes "
+            + "canonical-to-text never equal); facts: "
+            + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // K115-K121 (the member gate family): nested-owner eligibility at
+  // the FACT level — declines (K115), complete observation (K118/
+  // K119), the mint-side mask (K120), the nested @Path resource (K121).
+  // ------------------------------------------------------------------
+
+  /**
+   * K115 (the grafted record, finding 2, RED): the file-level bean
+   * gate says nothing about a member's DECLARING type — a bean file
+   * (`demo.Host`) can nest named non-candidate types (an abstract
+   * member class, an enum) whose `@Inject` members the file-level
+   * `componentOrPath` gate admitted today, fabricating consumption
+   * facts for members never instantiated through a bean. The
+   * member-level gate admits a named nested member only when ITS
+   * declaring type is an Arc bean candidate (the unified predicate on
+   * the nested type's own block); top-level members keep the
+   * file-level decision; "unknown" (anonymous range) abstains.
+   */
+  @Test
+  void k115NestedNonCandidateInjectionMembersDecline() throws IOException {
+    Path root = quarkusRoot("quarkus-k115/src/main/java");
+    write(root, "demo/Helper.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper { }
+        """);
+    write(root, "demo/Host.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class Host {
+          @Inject Helper topField;
+          public static abstract class NestedBase {
+            @Inject Helper nestedField;
+            @Inject void setNested(Helper helper) { }
+          }
+          public enum NestedEnum {
+            ;
+            @Inject Helper enumField;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.size(),
+        "only the top-level member's injection point survives — "
+            + "nested non-candidate members never inject; facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Host#topField"))
+            .count(),
+        "the top-level member keeps its injection fact (the file-level "
+            + "decision is unchanged); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("NestedBase")
+                || item.caller().contains("NestedEnum"))
+            .count(),
+        "no consumption facts name the nested abstract member class or "
+            + "the nested enum");
+  }
+
+  /**
+   * K118 (the grafted record follow-up, RED): an abstract
+   * `@ApplicationScoped` outer WITHOUT `@Path`, containing an
+   * `@ApplicationScoped` static nested class whose `@Inject` field
+   * and setter point at a concrete bean. The nested class IS an Arc
+   * bean candidate — its members are really injected and MUST emit.
+   * The outer's OWN top-level `@Inject` member never injects (abstract
+   * classes are never beans) and must decline — enforced by the
+   * member arm's file-level check, not by observation absence.
+   * Baselines: at this cell's RED baseline (the post-S4 tree) the
+   * unified candidate predicate sat at the FILE level, so the whole
+   * file was skipped there (the nested members were missing facts —
+   * the RED half — and the outer's decline was vacuous). At
+   * MERGE-BASE the shape-blind raw cdiBean file gate observed this
+   * file and emitted all three members; the cell's merge-base
+   * discriminator is therefore the outer-decline half (merge-base
+   * fabricates AbsOuter#outerField; the top-level member arm
+   * removes it, mv11's partition). The nested-emit half pins the
+   * relaxation (mv10's partition).
+   */
+  @Test
+  void k118CandidateNestedInNonCandidateOuterEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k118/src/main/java");
+    write(root, "demo/Helper118.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper118 { }
+        """);
+    write(root, "demo/AbsOuter.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class AbsOuter {
+          @Inject Helper118 outerField;
+          @jakarta.enterprise.context.ApplicationScoped
+          public static class Nested {
+            @Inject Helper118 nestedField;
+            @Inject void setNested(Helper118 helper) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(2, injections.size(),
+        "the nested candidate's field and setter members both emit — "
+            + "the file-level gate must not suppress a nested bean's "
+            + "members; facts: " + injections);
+    assertEquals(2, injections.stream()
+            .filter(item -> item.caller().contains("demo.AbsOuter$Nested#"))
+            .count(),
+        "both nested-member facts name the nested candidate; facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.AbsOuter#outerField"))
+            .count(),
+        "the abstract outer's own top-level member never injects — no "
+            + "consumption fact names it (enforced at the member arm, "
+            + "not by observation absence); facts: " + injections);
+  }
+
+  /**
+   * K119 (the grafted record follow-up, PIN — the constructor arm's
+   * documented over-approximation): an abstract `@ApplicationScoped`
+   * top-level class with an `@Inject` CONSTRUCTOR over a concrete bean
+   * AND an `@Inject` field. The constructor arm is `annotated`-only at
+   * BOTH layers (it never consulted the file-level gate, and the fact
+   * layer exempts the constructor kind) — the constructor fact still
+   * EMITS through the annotated-class channel (the pre-existing
+   * over-approximation LOAD-BEARING in the e2e
+   * late-loading/cdi-injection: demo.App is unannotated and its
+   * `#<init>(Greeter)` fact is required). The field form declines.
+   * PIN is green today and must stay green under round 7 (a future
+   * file-level constructor "restoration" would redden the e2e cell —
+   * this pin makes the asymmetry deliberate and visible).
+   */
+  @Test
+  void k119ConstructorArmOverApproximationPinned() throws IOException {
+    Path root = quarkusRoot("quarkus-k119/src/main/java");
+    write(root, "demo/Helper119.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper119 { }
+        """);
+    write(root, "demo/AbsCtor.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class AbsCtor {
+          @Inject Helper119 outerField;
+          @Inject public AbsCtor(Helper119 helper) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.size(),
+        "exactly one fact — the constructor through the annotated-only "
+            + "arm; the field form declines; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.AbsCtor#<init>"))
+            .count(),
+        "the abstract class's @Inject constructor fact still emits "
+            + "(annotated-only arm, the documented over-approximation "
+            + "load-bearing in the cdi-injection e2e); facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.AbsCtor#outerField"))
+            .count(),
+        "the same class's @Inject field form declines (abstract is "
+            + "never a bean); facts: " + injections);
+  }
+
+  /**
+   * K120 (#238 record round 8, F-A, RED): an unscoped class with an
+   * instance `@Scheduled` (K107 evidence) carrying a parameter whose
+   * `@Observes` is a nested annotation VALUE (`@Carrier(@Observes)`,
+   * `Carrier.value()` of annotation type `Observes` — javac puts no
+   * direct `@Observes` on the parameter; the F1/K89 shape). Previously
+   * the bean gate declined the whole class and hid the textual
+   * over-match; the K107 admission exposes the phantom observer. The
+   * parameter-position block is F1-masked before matching (paren
+   * interiors only). The PIN half holds the direct argumented form
+   * (`@Observes(during = TransactionPhase.IN_PROGRESS)`, the Q2
+   * spelling — real member, no `priority` on the harness annotation)
+   * and PINS THE FLATTENED SYMBOL explicitly: the evidence-contract
+   * change (argumented parameter-position occurrences render with
+   * masked arguments) is deliberate, visible, and distinct from Q2's
+   * untouched certainty-level pin (the promotion-path × argumented-form
+   * pair is this cell's new variable).
+   */
+  @Test
+  void k120NestedAnnotationValueObserverDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k120/src/main/java");
+    write(root, "demo/Carrier.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        public @interface Carrier {
+          Observes value();
+        }
+        """);
+    write(root, "demo/Phantom120.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.event.Observes;
+        import jakarta.enterprise.event.TransactionPhase;
+        public class Phantom120 {
+          @Scheduled(every = "2s")
+          void tick() { }
+          void phantom(@Carrier(@Observes) String event) { }
+          void real(@Observes(during = TransactionPhase.IN_PROGRESS) String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.Phantom120#tick").size(),
+        "the scheduler-promoted class's schedule emits (the K107 "
+            + "evidence, unchanged); facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.Phantom120#phantom").size(),
+        "a nested annotation VALUE is not a direct @Observes (javac "
+            + "puts only @Carrier on the parameter; the F1/K89 "
+            + "discipline) — the phantom declines; facts: "
+            + facts.frameworkFacts());
+    List<SemanticCallFacts.Fact> real =
+        entrypoints(facts, "demo.Phantom120#real");
+    assertEquals(1, real.size(),
+        "the DIRECT argumented form still matches (paren interiors "
+            + "masked, name token preserved); facts: "
+            + facts.frameworkFacts());
+    assertTrue(real.get(0).evidence().get(0).symbols().stream()
+            .anyMatch(symbol -> symbol.startsWith("@Observes"))
+            && real.get(0).evidence().get(0).symbols().stream()
+                .noneMatch(symbol -> symbol.contains("during")),
+        "the evidence symbol is FLATTENED under the F1 mask — the "
+            + "documented contract change for parameter-position "
+            + "occurrences (argument interiors render blanked), "
+            + "pinned deliberately here; symbols: "
+            + real.get(0).evidence().get(0).symbols());
+  }
+
+  /**
+   * K121 (#238 record round 8, F-B, RED): a `public static` nested
+   * class annotated only with `@Path` (a Quarkus REST resource — a
+   * real bean) carrying `@Inject` members of a concrete bean inside an
+   * `@ApplicationScoped` outer. Pre-round-7 the file-level `@Path`
+   * disjunct kept these REAL injection facts; the relaxation's nested-owner
+   * arm (candidacy only) regressed them. The nested arm now admits
+   * shape-passing `@Path` nested declarations (the exclusions stay:
+   * abstract/local/vetoed/non-static; the F1-masked hasAnnotation
+   * mirrors the file-level arm's masked chain since the #238 seed S3 mask
+   * — K127h closed the round-10 top-level asymmetry; the inherited
+   * F1-family residual, not extended). The K115 nested non-candidate
+   * guards are unchanged (no scope, no `@Path` ⇒ still declines).
+   */
+  @Test
+  void k121NestedPathResourceInjectionEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k121/src/main/java");
+    write(root, "demo/Helper121.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper121 { }
+        """);
+    write(root, "demo/RestOuter.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @ApplicationScoped
+        public class RestOuter {
+          @Path("/nested")
+          public static class NestedResource {
+            @Inject Helper121 service;
+            @Inject void setService(Helper121 helper) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(2, injections.size(),
+        "the nested @Path resource is a real Quarkus bean — its field "
+            + "and setter injection facts emit; facts: " + injections);
+    assertEquals(2, injections.stream()
+            .filter(item -> item.caller().contains("demo.RestOuter$NestedResource#"))
+            .count(),
+        "both facts name the nested resource; facts: " + injections);
+  }
+
+  // ------------------------------------------------------------------
+  // K123/K124/K124b (the two-layer guard and the @Path value mask).
+  // ------------------------------------------------------------------
+
+  /**
+   * K123 (the grafted record, post-impl round 8, finding 1 — the witness-side
+   * phantom under the TWO-LAYER guard): an abstract bean-annotated
+   * base whose only "@Observes" is a nested annotation VALUE
+   * (`@Carrier(@Observes)`), plus a concrete bean subclass. The
+   * witness-side mask cannot mint a key for the phantom (the
+   * occurrence scan is F1-masked), and the MINT-side mask already
+   * blocks any phantom emission at the gate-passed method — no
+   * inherited-observer fact fires. The cell PINS the green state
+   * under BOTH guards. #238 seed record round 15 (DAgVR) reworks the claim:
+   * Wb123 now IMPORTS jakarta.enterprise.event.Observes — the
+   * nested occurrence is canonical in its own file — so the cell
+   * finally pins its depth claim BY RUN: green with BOTH masks in
+   * place, RED when both are removed, and green when only the
+   * witness-side mask is removed (the mint-side guard stays
+   * effective — the corrected, verified form of the earlier
+   * defense-in-depth note).
+   */
+  @Test
+  void k123WitnessSidePhantomUnderTwoLayerGuardPinned() throws IOException {
+    Path root = quarkusRoot("quarkus-k123/src/main/java");
+    write(root, "demo/WCarrier.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        public @interface WCarrier {
+          Observes value();
+        }
+        """);
+    write(root, "demo/Wb123.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Wb123 {
+          void phantom(@WCarrier(@Observes) String event) { }
+        }
+        """);
+    write(root, "demo/Wc123.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Wc123 extends Wb123 {
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .count(),
+        "no entrypoint facts at all — the base's only '@Observes' is "
+            + "a nested annotation VALUE, the witness-side mask "
+            + "cannot mint a key, and the mint-side mask blocks "
+            + "emission; the two-layer guard holds; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K124 (#238 record round 10, CR-C, RED): an unannotated outer
+   * with a nested class whose only "resource" annotation is a nested
+   * annotation VALUE — `@Wrapper(@Path("/unused"))`. The K121
+   * admission checked `hasAnnotation(block, "Path")` on the RAW
+   * block, which matched the `@Path` inside `@Wrapper`'s parentheses
+   * and produced a false `dependency_injection` fact. The fix masks
+   * annotation arguments before the `@Path` check (the F1/K89/K120
+   * discipline — paren interiors blanked, name tokens preserved, so
+   * a direct `@Path("/nested")` matches while a nested VALUE does
+   * not). The K121 direct-@Path guard stays green by run.
+   */
+  @Test
+  void k124NestedWrapperPathValueDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k124/src/main/java");
+    write(root, "demo/P124.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        public class P124 {
+          public @interface Wrapper {
+            Path value();
+          }
+          @Wrapper(@Path("/unused"))
+          public static class PhantomInner {
+            @Inject H124 service;
+          }
+        }
+        """);
+    write(root, "demo/H124.java", """
+        package demo;
+        public class H124 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.size(),
+        "the @Wrapper(@Path(...)) VALUE is not a direct @Path — the "
+            + "F1 mask blanks its paren interior, the nested "
+            + "non-bean phantom declines; facts: " + injections);
+  }
+
+  /**
+   * K124b (#238 record round 11, the comment-shape corner of
+   * thread C3F8L): a nested `@Path` resource whose annotation prefix
+   * contains a COMMENTED parent — `// @Example(` — before the real
+   * `@Path("/nested")`. Pre-fix, the masker paired the commented
+   * opening paren with the commented closing paren (matching
+   *Delimiter does not ignore comment content) and blanked the real
+   * `@Path` token. With `stripComments` applied before the mask, the
+   * real `@Path` survives and the nested resource's `@Inject` members
+   * emit.
+   */
+  @Test
+  void k124bCommentedParenBeforePathStillEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k124b/src/main/java");
+    write(root, "demo/H124b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H124b { }
+        """);
+    write(root, "demo/Rest124b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @ApplicationScoped
+        public class Rest124b {
+          @Path("/nested") // ) Example(
+          public static class Inner {
+            @Inject H124b service;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.size(),
+        "the real @Path('/nested') survives the mask — comments are "
+            + "stripped BEFORE matchingDelimiter runs "
+            + "(#238 seed S5); the nested resource's injection fact "
+            + "emits; facts: " + injections);
+  }
+
+  // ------------------------------------------------------------------
+  // K126-K129 (the parameter-position/witness-side mask family, the
+  // literal-survivor twins, and the type-use anonymous-allocation fix).
+  // ------------------------------------------------------------------
+
+  /**
+   * K126 (#238 record round 12, F-6, RED): the parameter-position comment
+   * shape. With the mask-before-strip order (the round-11 bug), a
+   * commented opening paren before the real `@Observes` pairs with
+   * the commented close, blanking the real annotation. No `@Path`,
+   * no nested beans (fixture orthogonality). The fix:
+   * `maskAnnotationArguments(stripComments(...))`.
+   */
+  @Test
+  void k126ParameterPositionCommentsPreserved() throws IOException {
+    Path root = quarkusRoot("quarkus-k126/src/main/java");
+    write(root, "demo/Mark126.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        public @interface Mark126 {
+          Mark126 value() default @Mark126;
+        }
+        """);
+    write(root, "demo/Obs126.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Obs126 {
+          void real(/* @Mark126( */
+              @Observes String event /* ) */) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Obs126#real").size(),
+        "the real @Observes under commented parens still matches — "
+            + "comments stripped BEFORE masking (the seed fixes the "
+            + "round-11 order bug); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K126b (#238 record round 12, the C6BFi witness-side
+   * follow-up, RED): the inherited-observer WITNESS occurrence scan
+   * at `InheritedObserverScanning.observesMethodSignatureKeys` also
+   * masks `method.parameters()` — the same stripComments order fix,
+   * now with a regression cell (K126 tested the mint-side direct
+   * bean; this tests the witness-side inherited path). An abstract
+   * bean base with commented parens around its `@Observes` parameter:
+   * without the fix, the mask pairs the commented parens, blanks the
+   * `@Observes`, and suppresses the witness (the base's observer
+   * declines through the child bean); with the fix, comments are
+   * stripped first, the `@Observes` survives, and the witness fires.
+   */
+  @Test
+  void k126bWitnessSideCommentedParensInheritedObserverEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k126b/src/main/java");
+    write(root, "demo/B126b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class B126b {
+          void onBaseEvent(/* @Example( */
+              @Observes String event /* ) */) { }
+        }
+        """);
+    write(root, "demo/C126b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class C126b extends B126b {
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.B126b#onBaseEvent").size(),
+        "the commented-paren @Observes on the BASE still mints the "
+            + "witness (comments stripped before the mask at the "
+            + "INHERIVED-OBSERVER occurrence scan, the witness-side "
+            + "companion to K126's mint-side fix); the base's "
+            + "observer emits through the child bean; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K127 (#238 record round 12, F-7, RED): the block-comment @Path crossing
+   * shape on a nested resource — the order-distinguisher K124b could
+   * not be. `/* @Example( *\/ @Path("/nested") /* ) *\/` — with the
+   * wrong order (mask first), the masker pairs the commented paren
+   * with @Path's real close, swallowing the real annotation. The fix:
+   * `maskAnnotationArguments(stripComments(...))`. Parameters in the
+   * fixture are comment-free (fixture orthogonality).
+   */
+  @Test
+  void k127NestedBlockCommentPathCrossingEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k127/src/main/java");
+    write(root, "demo/H127.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H127 { }
+        """);
+    write(root, "demo/Rest127.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @ApplicationScoped
+        public class Rest127 {
+          /* @Example( */
+          @Path("/nested")
+          /* ) */
+          public static class Inner {
+            @Inject H127 service;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.size(),
+        "the block-comment crossing shape: the real @Path survives "
+            + "the mask (comments stripped FIRST — the #238 seed S5 "
+            + "fix at the @Path site); the nested resource's "
+            + "injection fact emits; facts: " + injections);
+  }
+
+  /**
+   * K127b, ConsumeEvent arm (#238 seed S1, C7vuz's SECOND builder,
+   * reworked after the plan review — the fixture needs the canonical
+   * `ConsumeEvent` import in the SAME file for the promotion builder
+   * to ever match, pre-fix): the same nested-value promotion shape
+   * through the OTHER auto-add-scope builder —
+   * `@Wrap127d(@ConsumeEvent("orders"))` on an unscoped class.
+   * The fix masks annotation arguments at the ConsumeEvent promotion
+   * builder too (`maskAnnotationArguments(stripComments(...))`, the
+   * same F1 discipline), so the nested VALUE does not promote the
+   * class and its own @Observes member declines (the observer's
+   * Gate.BEAN has no evidence). The nested method's consume-event
+   * LISTENER fact is NOT asserted here: the method-position occurrence
+   * arm reads the raw annotation block, the same documented F1-family
+   * residual as the file-level @Path disjunct (K121's note) — this
+   * cell isolates the promotion channel C7vuz fixed.
+   */
+  @Test
+  void k127bConsumeEventNestedValueDoesNotPromoteClass() throws IOException {
+    Path root = quarkusRoot("quarkus-k127d/src/main/java");
+    write(root, "demo/Wrap127d.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public @interface Wrap127d {
+          ConsumeEvent value();
+        }
+        """);
+    write(root, "demo/Sp127d.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        import jakarta.enterprise.event.Observes;
+        public class Sp127d {
+          @Wrap127d(@ConsumeEvent("orders"))
+          public void nested(String message) { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        BOTH_QUARKUS_LISTENER_METADATA);
+    assertEquals(0, entrypoints(facts, "demo.Sp127d#onEvent").size(),
+        "the nested @ConsumeEvent VALUE inside @Wrap127d does not "
+            + "promote the unscoped class (the ConsumeEvent promotion "
+            + "builder masks annotation arguments — the second builder "
+            + "of the C7vuz fix, the same F1 discipline) — the class's "
+            + "own observer declines; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K127b (#238 record round 13, C7vuz, RED — reworked after the plan
+   * review: the fixture needs the canonical `Scheduled` import in
+   * the SAME file, and tick's fact never rode the promotion): a
+   * nested annotation VALUE — `@Wrap127b(@Scheduled(every = "9s"))`
+   * — on an unscoped class. Before the fix, the promotion builders
+   * read the RAW annotation block, so the nested canonical Scheduled
+   * occurrence promoted the class as a bean and its own @Observes
+   * registered (the K107 direction — a fabricated bean fact; the
+   * RED assertion of this cell). The fix applies the F1 mask at both
+   * promotion builders — `maskAnnotationArguments(stripComments(...))`
+   * — so the nested value is masked, no promotion, the observer
+   * declines. The tick SCHEDULE still mints 1 fact: the method-
+   * position occurrence arm reads the raw annotation block and the
+   * shape gate passes the concrete class — the raw method-position
+   * arm itself is the documented F1-family residual (since K127h
+   * closed the file-level @Path arm's raw half), the same residual
+   * the ConsumeEvent companion documents (leaves
+   * unasserted); pinned here deliberately so the cell makes no
+   * false zero claim.
+   */
+  @Test
+  void k127bNestedScheduledValueDoesNotPromoteClass() throws IOException {
+    Path root = quarkusRoot("quarkus-k127b/src/main/java");
+    write(root, "demo/Wrap127b.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public @interface Wrap127b {
+          Scheduled value();
+        }
+        """);
+    write(root, "demo/Sp127b.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.event.Observes;
+        public class Sp127b {
+          @Wrap127b(@Scheduled(every = "9s"))
+          public void tick() { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypoints(facts, "demo.Sp127b#onEvent").size(),
+        "the nested @Scheduled VALUE inside @Wrap127b does not promote "
+            + "the unscoped class (the promotion builders now mask "
+            + "annotation arguments, the same F1 discipline as the "
+            + "observer scan) — the class's own observer declines; "
+            + "facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Sp127b#tick").size(),
+        "the tick schedule still mints through the RAW method-position "
+            + "occurrence arm and the concrete-class shape gate — the "
+            + "F1-family residual, pinned here deliberately (the "
+            + "promotion channel this cell tests is the OBSERVER's "
+            + "bean evidence, not the schedule); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K127c (#238 record round 13, C7vu5, RED — reworked after the plan
+   * review: ONE unbalanced literal is insufficient, because the
+   * pseudo-match's delimiter scan ends with NO closing paren and
+   * masks nothing; it takes a SECOND literal to un-flip the quote
+   * state): the parameter group carries two literal annotations —
+   * `@Note127c("@c(")` before the REAL `@Observes`, and
+   * `@End127c(")")` after it. The argument masker's regex matches
+   * the PSEUDO `@c(` anchored mid-literal; its delimiter scan flips
+   * to quoted state at the first literal's closing quote, and the
+   * second literal's OPENING quote un-flips it, so the `)` INSIDE
+   * `")"` terminates the pseudo-match — the mask region spans the
+   * parameter group THROUGH the real `@Observes`, blanking it
+   * (verified by scratch probe against the real masker classes).
+   * The fix interposes `maskStringLiterals` between stripComments
+   * and maskAnnotationArguments at the parameter-position block:
+   * both literals are blanked before the argument masker runs, the
+   * parens balance, and the entrypoint emits.
+   */
+  @Test
+  void k127cStringLiteralFakeAnnotationDoesNotBlankObserves() throws IOException {
+    Path root = quarkusRoot("quarkus-k127c/src/main/java");
+    write(root, "demo/Note127c.java", """
+        package demo;
+        public @interface Note127c {
+          String value();
+        }
+        """);
+    write(root, "demo/End127c.java", """
+        package demo;
+        public @interface End127c {
+          String value();
+        }
+        """);
+    write(root, "demo/Obs127c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Obs127c {
+          void onEvent(@Note127c("@c(") @Observes String event,
+              @End127c(")") String tail) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Obs127c#onEvent").size(),
+        "a '(' inside a string literal can no longer unbalance the "
+            + "argument masker's delimiter scan into blanking the real "
+            + "@Observes (maskStringLiterals runs "
+            + "between stripComments and maskAnnotationArguments at "
+            + "the parameter-position block) — the real @Observes "
+            + "after the literal survives; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K127d (#238 record round 14, C-p1C, RED): the two-literal quote-state
+   * swallow at the ConsumeEvent PROMOTION builder. `@Note127d("@c(")`
+   * before a REAL direct `@ConsumeEvent("orders")`, `@End127d(")")`
+   * after it, on an unscoped class with an `@Observes` sibling.
+   * Pre-fix, the ed8103b5 promotion chain blanks the direct
+   * @ConsumeEvent through the desync — the promotion is lost and
+   * the sibling observer loses its ONLY bean evidence. The fix
+   * interposes maskStringLiterals (the C7vu5 discipline). The
+   * listener fact on the annotated method itself rides the raw
+   * method-position arm and is asserted green in BOTH states (a
+   * control, not the variable).
+   */
+  @Test
+  void k127dConsumeEventPromotionSurvivesStringLiterals() throws IOException {
+    Path root = quarkusRoot("quarkus-c-p1c/src/main/java");
+    write(root, "demo/Note127d.java", """
+        package demo;
+        public @interface Note127d {
+          String value();
+        }
+        """);
+    write(root, "demo/End127d.java", """
+        package demo;
+        public @interface End127d {
+          String value();
+        }
+        """);
+    write(root, "demo/LitConsume127.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        import jakarta.enterprise.event.Observes;
+        public class LitConsume127 {
+          @Note127d("@c(")
+          @ConsumeEvent("orders")
+          @End127d(")")
+          public void nested(String message) { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        BOTH_QUARKUS_LISTENER_METADATA);
+    assertEquals(1, entrypoints(facts, "demo.LitConsume127#nested").size(),
+        "the real direct @ConsumeEvent listener fact rides the raw "
+            + "method-position arm in both states (control); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.LitConsume127#onEvent").size(),
+        "the direct @ConsumeEvent survives the promotion builder's "
+            + "mask (maskStringLiterals interposed — the literal "
+            + "interiors are blanked BEFORE the argument masker, so "
+            + "the parens balance and the direct token keeps its "
+            + "name) and promotes the class — the sibling observer's "
+            + "only bean evidence is restored; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K127e (#238 record round 14, C-p1E, RED): the same swallow at the
+   * Scheduled promotion builder — `@Note127e("@c(")` /
+   * `@Scheduled(every = "1s")` / `@End127e(")")` on the only
+   * scheduled method of an unscoped class with an `@Observes`
+   * sibling. The schedule fact itself rides the raw position arm
+   * (green in both states); the promotion carries the observer
+   * evidence (K107), which the pre-fix chain lost.
+   */
+  @Test
+  void k127eScheduledPromotionSurvivesStringLiterals() throws IOException {
+    Path root = quarkusRoot("quarkus-c-p1e/src/main/java");
+    write(root, "demo/Note127e.java", """
+        package demo;
+        public @interface Note127e {
+          String value();
+        }
+        """);
+    write(root, "demo/End127e.java", """
+        package demo;
+        public @interface End127e {
+          String value();
+        }
+        """);
+    write(root, "demo/LitSched127.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.event.Observes;
+        public class LitSched127 {
+          @Note127e("@c(")
+          @Scheduled(every = "1s")
+          @End127e(")")
+          public void tick() { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.LitSched127#tick").size(),
+        "the real direct @Scheduled fact rides the raw position arm "
+            + "in both states (control); facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.LitSched127#onEvent").size(),
+        "the direct @Scheduled survives the promotion builder's mask "
+            + "(maskStringLiterals interposed) and the promotion "
+            + "carries the observer evidence (K107) — the sibling "
+            + "observer emits; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K127f (#238 record round 14, C-p1G, RED): the same swallow at the
+   * NESTED-@Path arm of memberGatewayAllows — a nested static
+   * resource annotated `@Note127f("@c(") @Path(P127f) @End127f(")")`
+   * inside an `@ApplicationScoped` outer. Pre-fix, the copy of the
+   * nested-@Path mask blanks the real @Path through the desync and
+   * the resource's `@Inject` member is filtered out. The fix
+   * interposes maskStringLiterals at this arm too.
+   */
+  @Test
+  void k127fNestedPathSurvivesStringLiterals() throws IOException {
+    Path root = quarkusRoot("quarkus-c-p1g/src/main/java");
+    write(root, "demo/Note127f.java", """
+        package demo;
+        public @interface Note127f {
+          String value();
+        }
+        """);
+    write(root, "demo/End127f.java", """
+        package demo;
+        public @interface End127f {
+          String value();
+        }
+        """);
+    write(root, "demo/H127f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H127f { }
+        """);
+    write(root, "demo/LitOuter127.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @ApplicationScoped
+        public class LitOuter127 {
+          static final String P127f = "/nested";
+          @Note127f("@c(")
+          @Path(P127f)
+          @End127f(")")
+          public static class Inner {
+            @Inject H127f service;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.size(),
+        "the real @Path(P127f) survives the nested-@Path arm's mask "
+            + "(maskStringLiterals interposed — the parenless-after-"
+            + "name arg is blanked but the name token stays) — the "
+            + "nested resource's injection fact emits; facts: "
+            + injections);
+  }
+
+  /**
+   * K127g (#238 record round 14, the WITNESS-side sibling of C-p1C/E/G — the
+   * changeset's fourth literal-blind mask, weakness-disposition
+   * audit, RED): the K126b mint at
+   * `InheritedObserverScanning.observesMethodSignatureKeys` also
+   * masks the BASE's parameter text without maskStringLiterals. A
+   * bean base whose `@Observes` parameter sits between the two
+   * literals loses the witness through the desync and its observer
+   * declines through the child bean; with the interposition the
+   * witness mints. Distinct from K127c, which pins the GATE-side
+   * parameter-position block, not the mint.
+   */
+  @Test
+  void k127gWitnessMintSurvivesStringLiterals() throws IOException {
+    Path root = quarkusRoot("quarkus-c-p1x/src/main/java");
+    write(root, "demo/Note127g.java", """
+        package demo;
+        public @interface Note127g {
+          String value();
+        }
+        """);
+    write(root, "demo/End127g.java", """
+        package demo;
+        public @interface End127g {
+          String value();
+        }
+        """);
+    write(root, "demo/B127g.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class B127g {
+          void onBase(@Note127g("@c(") @Observes String event,
+              @End127g(")") String tail) { }
+        }
+        """);
+    write(root, "demo/C127g.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class C127g extends B127g {
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.B127g#onBase").size(),
+        "the base's real @Observes between the two literals still "
+            + "mints the witness (maskStringLiterals interposed at "
+            + "the witness-side occurrence scan) — the base's "
+            + "observer emits through the child bean; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K127h (#238 record round 14, the plan-review gap the adversary found —
+   * the FILE-LEVEL @Path disjunct, RED): componentOrPath's
+   * `hasAnnotation(file.classAnnotationBlock(), "Path")` is a raw
+   * maskless lookup. (1) A top-level class whose ONLY "resource"
+   * annotation is a nested annotation VALUE —
+   * `@Wrap127h(@Path("/unused"))` — is admitted today by the raw
+   * match and gets a FALSE injection fact (the file-level twin of
+   * K124's nested phantom; the round-10 asymmetry the docs recorded
+   * as "stays raw" — the seed CLOSES it). (2) The CONTROL: a real
+   * top-level `@Path("/top")` under the two-literal shape keeps its
+   * injection fact through the new masked chain (the C7vu5
+   * discipline at the file-level arm).
+   */
+  @Test
+  void k127hFilePathValueDeclinesAndRealPathSurvivesLiterals() throws IOException {
+    Path root = quarkusRoot("quarkus-k127h/src/main/java");
+    write(root, "demo/Wrap127h.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        public @interface Wrap127h {
+          Path value();
+        }
+        """);
+    write(root, "demo/Note127h.java", """
+        package demo;
+        public @interface Note127h {
+          String value();
+        }
+        """);
+    write(root, "demo/End127h.java", """
+        package demo;
+        public @interface End127h {
+          String value();
+        }
+        """);
+    write(root, "demo/H127h.java", """
+        package demo;
+        public class H127h { }
+        """);
+    write(root, "demo/PhantomTop127.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        @Wrap127h(@Path("/unused"))
+        public class PhantomTop127 {
+          @Inject H127h service;
+        }
+        """);
+    write(root, "demo/RealTop127.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @Note127h("@c(")
+        @Path("/top")
+        @End127h(")")
+        public class RealTop127 {
+          @Inject H127h service;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("PhantomTop127#service"))
+            .count(),
+        "the @Wrap127h(@Path(\"/unused\")) VALUE is not a direct @Path "
+            + "— the file-level arm now masks annotation arguments, "
+            + "closing the file-level/nested asymmetry (the nested twin of "
+            + "K124); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("RealTop127#service"))
+            .count(),
+        "the real top-level @Path(\"/top\") under the two-literal "
+            + "shape keeps admitting through the masked chain "
+            + "(maskStringLiterals interposed — control); facts: "
+            + injections);
+  }
+
+  // ------------------------------------------------------------------
+  // K128 (#238 seed S5): the promoted-type admission at the member gate.
+  // ------------------------------------------------------------------
+
+  /**
+   * K128 (#238 record round 12, F-8, RED): a nested auto-scope-promoted bean
+   * inside a `@Path` outer — an unscoped static nested class with an
+   * instance `@Scheduled` method (the SchedulerProcessor auto-add-scope
+   * promotion makes it a real Arc bean). Its `@Inject` members are
+   * real injections the pre-round-7 file gate kept; the promotion-set
+   * admission in `memberGatewayAllows` restores them at both positions
+   * (top-level and nested — the same evidence, one arm before the
+   * split).
+   */
+  @Test
+  void k128AutoScopeNestedBeanInjectionEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k128/src/main/java");
+    write(root, "demo/H128.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H128 { }
+        """);
+    write(root, "demo/Rest128.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @Path("/outer")
+        public class Rest128 {
+          @Path("/nested")
+          public static class Inner {
+            @Inject H128 service;
+          }
+          public static class Promoted {
+            @Scheduled(every = "9s")
+            void job() { }
+            @Inject H128 helper;
+          }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Rest128$Inner#"))
+            .count(),
+        "the @Path nested resource's member emits (K121 unchanged); "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Rest128$Promoted#helper"))
+            .count(),
+        "the auto-scope-promoted nested bean's @Inject member emits — "
+            + "the promotion makes it a real Arc bean (the same "
+            + "evidence as the observer channel's K107/K93 witnesses, "
+            + "now admitted at the member arm before the split); "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K129 (#238 record round 12, F-5, RED): a type-use-annotated anonymous
+   * allocation — `new java.lang.@Mark Object() { @Produces ... }`.
+   * Java 17 permits the `@` after the dot; `qualifiedIdentifierEnd`
+   * previously rejected it (no anonymous range recorded, the
+   * producer's anonymous gate never fired, and the top-level owner
+   * was fabricated as the producer's identity). The fix delegates to
+   * the INLINE type-use skipper — `qualifiedIdentifierEnd` ->
+   * `segmentAfterDot` (the PMD-extracted helper) -> TextLayer08's
+   * OWN `skipInlineTypeUseAnnotations` (C-p08 correction: NOT
+   * TextLayer11's separate `skipTypeUseAnnotations`, which only
+   * TextLayer13 uses) — when the post-dot segment starts with `@`,
+   * preserving the anonymous range.
+   */
+  @Test
+  void k129TypeUseAnnotatedAnonymousDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k129/src/main/java");
+    write(root, "demo/Mark129.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.TYPE_USE)
+        public @interface Mark129 { }
+        """);
+    write(root, "demo/AnonProd129.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        @ApplicationScoped
+        public class AnonProd129 {
+          Object holder = new java.lang.@Mark129 Object() {
+            @Produces Widget129 produce() { return null; }
+          };
+        }
+        """);
+    write(root, "demo/Widget129.java", """
+        package demo;
+        public class Widget129 { }
+        """);
+    write(root, "demo/WidgetConsumer129.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class WidgetConsumer129 {
+          @Inject Widget129 widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.AnonProd129#produce"))
+            .count(),
+        "the type-use-annotated anonymous allocation's producer "
+            + "ABSTAINS — the anonymous range is recorded (the fix "
+            + "delegates the post-dot @ to TextLayer08's inline "
+            + "skipInlineTypeUseAnnotations), "
+            + "no fabricated top-level owner; facts: " + injections);
+  }
+
+  // ------------------------------------------------------------------
+  // K130/K131/K135/K136 (#238 seed S0/S6): the internal mask chain —
+  // the veto fabrication (K130), the lost-fact shapes (K131/K136),
+  // the modifier survivor (K135).
+  // ------------------------------------------------------------------
+
+  /**
+   * K130 (#238 record round 18 sweep, RED): the veto-token erasure — the veto
+   * seam's argument mask was literal-blind, so a two-literal shape
+   * swallowing the real `@jakarta.enterprise.inject.Vetoed` token
+   * LOST the veto (a false-DEFINITE bean fact — the worst class:
+   * the veto is the only thing standing between the class and a
+   * bean registration). With the internal root fix (maskStringLiterals
+   * inside maskAnnotationArguments) the veto holds.
+   */
+  @Test
+  void k130VetoTokenSwallowedByLiteralsStillVetoes() throws IOException {
+    Path root = quarkusRoot("quarkus-k130/src/main/java");
+    write(root, "demo/A130.java", """
+        package demo;
+        public @interface A130 {
+          String value();
+        }
+        """);
+    write(root, "demo/B130.java", """
+        package demo;
+        public @interface B130 {
+          String value();
+        }
+        """);
+    write(root, "demo/Vetoed130.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        import jakarta.enterprise.inject.Vetoed;
+        @A130("@c(")
+        @Vetoed
+        @B130(")")
+        @ApplicationScoped
+        public class Vetoed130 {
+          void onEvent(@Observes String event) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-observer-annotations")));
+    assertEquals(0, entrypoints(facts, "demo.Vetoed130#onEvent").size(),
+        "the real @Vetoed between the two literals still vetoes — "
+            + "a swallowed veto would let the @ApplicationScoped "
+            + "class's own observer register (the K44/K45/K46 "
+            + "family, the false-DEFINITE direction); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K131 (#238 record round 18 sweep, RED): whole-file method erasure —
+   * declarationMaskedSource (FileExtracts) ran the literal mask
+   * AFTER the argument mask, so a field initializer literal could
+   * desync the arg mask through the REST of the file and swallow a
+   * REAL method declaration. With the root fix the file's beans
+   * and their members survive.
+   */
+  @Test
+  void k131WholeFileMethodSwallowedByLiteralsStillEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k131/src/main/java");
+    write(root, "demo/Trap131.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Trap131 {
+          String first = "x @c(";
+          @Scheduled(every = "5s")
+          void tick() { }
+          String last = ")";
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.Trap131#tick").size(),
+        "the real @Scheduled method between the two field "
+            + "initializer literals still emits — the whole-file "
+            + "mask no longer desyncs across the method; facts: "
+            + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // K134/K144/K145 (the anonymous-'unknown' design-ins): the member
+  // gate's hoisted decline, the entrypoint blanket guard, the
+  // promotion-builder skips.
+  // ------------------------------------------------------------------
+
+  /**
+   * K134 (#238 record round 15, DAgU0, RED): the `unknown` sentinel
+   * collision. A default-package class NAMED unknown with an
+   * instance @Scheduled is a REAL promoted bean; anonymous
+   * injection positions also report owner "unknown" — pre-fix
+   * the promoted branch admitted the ANONYMOUS member and
+   * fabricated `quarkus:injection:unknown#f(...)`. The fix is the
+   * declaration-start-normalized anonymous probe hoisted to the
+   * top of the Quarkus member gate: the anonymous member declines,
+   * the real class's OWN member stays admitted.
+   */
+  @Test
+  void k134AnonymousUnknownMemberDeclinesRealUnknownStays() throws IOException {
+    Path root = quarkusRoot("quarkus-k134/src/main/java");
+    write(root, "unknown.java", """
+        import io.quarkus.scheduler.Scheduled;
+        public class unknown {
+          @Scheduled(every = "1s")
+          public void tick() { }
+          @jakarta.inject.Inject Helper134 helper;
+        }
+        """);
+    write(root, "Helper134.java", """
+        public class Helper134 { }
+        """);
+    write(root, "Outer134.java", """
+        import jakarta.inject.Inject;
+        public class Outer134 {
+          Object anonymous = new Runnable() {
+            @Inject Missing134 missing;
+            @Override public void run() { }
+          };
+        }
+        """);
+    write(root, "Missing134.java", """
+        public class Missing134 { }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("unknown#helper"))
+            .count(),
+        "the REAL promoted class named unknown keeps its own "
+            + "\u0040Inject member admitted (the anonymous probe is "
+            + "declaration-start-normalized and never touches "
+            + "it); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("unknown#missing"))
+            .count(),
+        "the ANONYMOUS member's owner collides with the real class "
+            + "name but the anonymous-position probe declines it "
+            + "— no fabricated quarkus:injection:unknown#missing "
+            + "fact; facts: " + injections);
+  }
+
+  /**
+   * K135 (#238 record round 15, DAgU8, RED): hasModifier masked annotation
+   * arguments WITHOUT maskStringLiterals — `@Note("@c(") public
+   * static @End(")")` around a nested bean declaration made the
+   * two-literal quote-state swallow erase the intervening `static`,
+   * the nested shape checks saw a non-static member class and
+   * declined a REAL nested bean's injection fact. The fix runs the
+   * full C7vu5 chain in hasModifier; the finding's exact shape
+   * keeps its fact, the ordinary-text control stays green.
+   */
+  @Test
+  void k135NestedStaticModifierSurvivesStringLiterals() throws IOException {
+    Path root = quarkusRoot("quarkus-k135/src/main/java");
+    write(root, "demo/Note135.java", """
+        package demo;
+        public @interface Note135 {
+          String value();
+        }
+        """);
+    write(root, "demo/End135.java", """
+        package demo;
+        public @interface End135 {
+          String value();
+        }
+        """);
+    write(root, "demo/H135.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H135 { }
+        """);
+    write(root, "demo/LitOuter135.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class LitOuter135 {
+          @Note135("@c(")
+          public static @End135(")")
+          @ApplicationScoped
+          class Inner {
+            @Inject H135 service;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("LitOuter135$Inner#service"))
+            .count(),
+        "the modifiers between the two literals survive hasModifier "
+            + "(“static” preserved — the static nested "
+            + "@ApplicationScoped bean's shape check passes and its "
+            + "injection fact emits; facts: " + injections);
+  }
+
+  /**
+   * K136 (#238 record round 18 sweep, RED): constructor-site erasure —
+   * constructorInfos masks the whole structural source, so a
+   * field literal before a constructor could desync the mask and
+   * swallow the constructor declaration (its @Inject parameters
+   * lost). With the root fix the constructor's injection points
+   * still materialize.
+   */
+  @Test
+  void k136ConstructorSwallowedByLiteralsStillInjects() throws IOException {
+    Path root = quarkusRoot("quarkus-k136/src/main/java");
+    write(root, "demo/Ctor136.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class Ctor136 {
+          String trap = "x @c(";
+          @Inject
+          Ctor136(H136 helper) { }
+          String close = ")";
+        }
+        """);
+    write(root, "demo/H136.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H136 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Ctor136#<init>"))
+            .count(),
+        "the constructor between the two field literals keeps its "
+            + "@Inject parameter's injection fact; facts: "
+            + injections);
+  }
+
+  /**
+   * K144 (#238 record round 16, DDbGM, RED): the mint-side sentinel sibling.
+   * A default-package class named `unknown` with an instance
+   * @Scheduled is promoted into the observer evidence set; an
+   * ANONYMOUS method in another file also reports owner `unknown`
+   * — pre-guard the anonymous @Observes BORROWED the real class's
+   * promotion and minted `unknown#onEvent` for a method the real
+   * class does not have. The declaration-start-normalized anonymous
+   * guard at the observer scan declines the borrow; the real
+   * class's OWN observer keeps its fact.
+   */
+  @Test
+  void k144AnonymousObserverDoesNotBorrowUnknownPromotion() throws IOException {
+    Path root = quarkusRoot("quarkus-k144/src/main/java");
+    write(root, "unknown.java", """
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.event.Observes;
+        public class unknown {
+          @Scheduled(every = "1s")
+          public void tick() { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "Outer144.java", """
+        import jakarta.enterprise.event.Observes;
+        public class Outer144 {
+          Object anonymous = new Runnable() {
+            void onEvent(@Observes String event) { }
+            @Override public void run() { }
+          };
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    long real = entrypoints(facts, "unknown#onEvent").stream()
+        .filter(item -> item.evidence().stream()
+            .anyMatch(ev -> ev.path().contains("unknown.java")))
+        .count();
+    long borrowed = entrypoints(facts, "unknown#onEvent").stream()
+        .filter(item -> item.evidence().stream()
+            .anyMatch(ev -> ev.path().contains("Outer144")))
+        .count();
+    assertEquals(1, real,
+        "the REAL promoted class's own @Observes still emits "
+            + "(declaration positions are never anonymous); facts: "
+            + facts.frameworkFacts());
+    assertEquals(0, borrowed,
+        "the ANONYMOUS method's owner string collides with the real "
+            + "class but its DECLARATION POSITION is anonymous \u2014 the "
+            + "guard declines the borrow, no unknown#onEvent from "
+            + "Outer144's anonymous body; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K145 (#238 record round 17, DFTIf + the plan-review F1 fold, RED): the
+   * `unknown` sentinel at its LAST two admissions. A default-package
+   * class named unknown with an ANONYMOUS @Scheduled initializer
+   * gets a phantom promotion (the anonymous position reports owner
+   * `unknown`, the shape check finds the REAL class) and its own
+   * observer emits on evidence the class never earned; the
+   * anonymous method's own schedule fact rides the shape arm with
+   * no promotion involved. Post-fix both decline: the promotion
+   * builders skip anonymous schedule declarations, and the
+   * entrypoint scan skips anonymous positions outright (an
+   * anonymous class is never a bean or a member in any framework's
+   * bounded model). The DECLARED control (a real @Scheduled with
+   * its promotion-backed observer) keeps both facts.
+   */
+  @Test
+  void k145AnonymousSchedulePhantomPromotionDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k145/src/main/java");
+    write(root, "unknown.java", """
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.event.Observes;
+        public class unknown {
+          Object anonymous = new Runnable() {
+            @Scheduled(every = "1s")
+            void phantom() { }
+            @Override public void run() { }
+          };
+          void onEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "Real145.java", """
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.event.Observes;
+        public class Real145 {
+          @Scheduled(every = "2s")
+          void tick() { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypoints(facts, "unknown#onEvent").size(),
+        "the real class's observer gains NOTHING from the phantom "
+            + "anonymous schedule — the promotion is not recorded "
+            + "and no evidence exists; facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "unknown#phantom").size(),
+        "the ANONYMOUS method's own schedule fact declines too "
+            + "(the shape arm resolves `unknown` to the real class; "
+            + "the entrypoint scan's anonymous position guard "
+            + "declines it); facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "Real145#tick").size(),
+        "the DECLARED schedule keeps its fact (control); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "Real145#onEvent").size(),
+        "the real declared promotion keeps backing its observer "
+            + "(control); facts: " + facts.frameworkFacts());
   }
 }

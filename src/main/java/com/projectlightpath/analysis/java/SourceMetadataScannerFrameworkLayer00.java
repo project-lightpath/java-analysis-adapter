@@ -176,8 +176,18 @@ static boolean springBeanAnnotation(SourceFile file, String block) {
     List<ProxyTarget> result = new ArrayList<>();
     for (SourceFile file : files()) {
       String classBlock = file.classAnnotationBlock();
+      // #238 item 3: the Quarkus bean gate is the unified candidate
+      // predicate (#159 Part 2's findBeans candidate-loop model) —
+      // Arc rejects enum/abstract/interface/vetoed/local/non-static-
+      // member kinds BEFORE bean-annotation discovery, so a client
+      // proxy for those kinds never exists. The explicit downcast is
+      // required: the layer's self-reference is not typed to the
+      // final scanner (and the method's signature is test-visible —
+      // JavacProxyTargetMigrationTest — so it does not change).
+      // The Spring arm is untouched (K7b precedent).
       boolean bean = framework == AnalysisContext.Framework.QUARKUS
-          ? cdiBean(classBlock)
+          ? FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
+              (SourceMetadataScanner) this, file, file.typeName())
           : springComponent(file);
       if (!bean) {
         continue;
@@ -224,6 +234,17 @@ static boolean springBeanAnnotation(SourceFile file, String block) {
         continue;
       }
       for (MethodInfo method : methods(file)) {
+        // #238 item 4: a method declared inside an anonymous class
+        // body in a GENERATED file has the same unnameable binary
+        // owner (Top$1) as in hand-written sources — the generated
+        // fact channel builds its owner from the file-level factOwner
+        // and would fabricate the top-level class as the owner. The
+        // EXACT anonymous-range gate the proxy/route/producer sites
+        // carry (#159 item 3 / #238 item 4): skip abstains the member.
+        if (anonymousTypeContaining(
+                file, declarationStart(file, method.start())) != null) {
+          continue;
+        }
         result.add(new GeneratedMethod(file, method));
       }
     }
