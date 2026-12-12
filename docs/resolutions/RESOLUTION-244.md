@@ -109,30 +109,38 @@ consumer/loader side (#245) is untouched.
 - **D6 — canonical JSON bytes**: pinned by the committed fixture (the
   file IS the canonical preimage) and the divergence cell I6.
 
-## The F1 open question — RESOLVED by the owner on the PR
+## The F1 open question — RESOLVED (owner ruling + cross-repo confirmation)
 
 **Ruling** (jordigilh, PR #251): "If this is a specific java action then
 yes, this helper should be doing it; if it's a generic action that the
 parent VPE can do for all languages then it should be moved to the
 parent." The decision criterion is language-specificity.
 
-**Disposition**: computing the manifest fingerprint is a GENERIC action:
-it is a pure, language-neutral computation over the manifest rows
-(`FingerprintValues`: NUL-terminated SHA-256 over the base plus each
-row's label and coordinate tuple; `repo:`/`external:` labels are plain
-path relations). No Java/Maven-specific step feeds it — the
-Java-specific effective-POM canonicalization feeds only the
-`effectivePomFingerprint` replay field, which is already part of the
-helper's replay evidence. Per the ruling and the settled repo boundary
-(VPE owns the shared contract, row schema, fingerprint definitions, and
-validation), the manifest fingerprint **belongs to VPE**, and the
-helper's rows + replay emission (the recovered 10-field response) is the
-correct, already-implemented shape — no protocol change, no request
-fields added. `DependencyCoordinateFingerprints` remains in this
-repository as a golden-pinned pure oracle: its role is to prove the
-emitted rows reproduce VPE's algorithm exactly (M2 golden) and to give
-the Java side the definition to verify against; it performs no emission
-and adds no protocol surface.
+**Cross-repo confirmation** (owner decision relayed from the VPE #12
+session; VPE main is authoritative): the helper keeps emitting the
+10-field rows/occurrences/replay response; it does NOT emit a manifest
+envelope or fingerprint; VPE supplies `dependencyFingerprint` +
+`repositoryRoot`, constructs the manifest, and computes the fingerprint;
+NO helper request extension for those preimage fields is needed. The
+loader side (#245) must reconcile the manifest schema from 0.1.0 to
+VPE main's **0.2.0** (or explicitly accept both). Follow-up tracker:
+`project-lightpath/vulnerability-prioritization-engine#30`.
+
+**Disposition** (both rulings agree, and the implementation already
+matches): computing the manifest fingerprint is a GENERIC action —
+`FingerprintValues`: NUL-terminated SHA-256 over the base plus each
+row's `repo:`/`external:` label and coordinate tuple, all plain string
+and path relations. The only Java-specific computation (effective-POM
+c14n) feeds the `effectivePomFingerprint` replay field, which is already
+part of the helper's response. The manifest fingerprint **belongs to
+VPE**; the helper's rows + replay emission (the recovered 10-field
+response) is the correct, shipped shape. `DependencyCoordinateFingerprints`
+remains in this repository as a golden-pinned pure ORACLE (M2 vector
+`559eac41…`): it proves the emitted rows reproduce VPE's algorithm
+exactly and gives the Java side the definition to verify against; it
+performs no emission and adds no protocol surface. Schema-version D4 is
+closed the same way: the envelope is 0.2.0 per the ruling, and the
+reconciliation is #245's.
 
 ## Residuals
 
