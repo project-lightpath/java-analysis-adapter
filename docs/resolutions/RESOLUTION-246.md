@@ -223,3 +223,61 @@ behavior that emitted static-field facts for top-level beans.
 removed) reds exactly {K146}; restored green.
 Gates: adapter-test zero failures; java-lint PASS (0 new findings, 1 more
 baseline finding resolved — 3 cumulative across A-F).
+
+## §D — correlation perf: the once-per-scan name/kind/arity index (DFTIz)
+
+Landed as a REFACTOR-class change (behavior-identical restructuring under
+green tests; no RED cell by design — PLAN-246 §D): the group index is
+keyed by RECORD composites (`OwnerKey` = absolute-normalized file identity
++ owner type — the R19-1 same-file discipline; `GroupKey` = name + kind +
+arity — precisely the triple the inline stream filtered on). MEMO LIFECYCLE
++ THREAD SAFETY: a static `Collections.synchronizedMap(WeakHashMap<
+JavacSourceSymbolIndex, ...>)` keyed by the index instance (the scan-scoped
+identity from `JavacSourceSymbolIndex.of`'s shared cache — the memo dies
+with its index), holding a `ConcurrentHashMap` populated under
+`computeIfAbsent` (JUnit parallel scheduling). Each group list is built
+ONCE in the pre-refactor `sameFileOwnerMembers` stream order and frozen —
+the error-type pre-count, the unique-owner ambiguity guards, the
+declaration-window discipline, the overload bijection, and the
+build-failure suppression are byte-identical consumers of the same lists.
+
+Perf shape: pre-fix, `correlatedWithIndex` copied the same-file member
+list PER CORRELATED METHOD (the observer-key walk at 1,000+ observers);
+post-fix, one grouped map per (file, owner) per scan, and the group lookup
+is a map get. Verdict equivalence receipts: the correlation-heavy suites
+(516 cells incl. JavacReflectionTargetMigrationTest 45,
+AdvisoryJavacMemberLookupTest 32, JavacAbstentionEvidenceTest 32+2,
+JavacSourceSymbolIndexTest 22, FrameworkEntrypointFactsTest 335) green
+under the index; the full adapter-test lane green (the mv-D-style
+equivalence run — per-call rebuild vs index — is the suite itself).
+
+## §E — remaining literal-blind keyword scans (audit only, as planned)
+
+Audit results (recorded; no code change — no LIVE blind path found):
+- `returnType(String)` (TextLayer12:21): pre-§F this was a
+  literal/comment-sensitive scan (`maskAnnotationArguments(stripComments())`
+  without the literal mask). POST-§F it inherits the full internal chain
+  (`maskStringLiterals` inside `maskAnnotationArguments`) — every caller of
+  the extractor is closed by the item-F transplant; the external
+  `stripComments` is redundant-but-harmless (K132's contract).
+- `topLevelKeywordIndex` (12 call sites): every probed site reads a
+  comment-stripped and literal-masked header view — ConfigurationLayer:73,
+  FragmentLayer:119/138/157, FrameworkLayer00:250, FrameworkLayer01:27/75
+  each apply `maskStringLiterals` explicitly; InheritedSuperclassResolution
+  derives parents from `literalMaskedSource`; `structuralSource` strips
+  comments by construction. The keyword scans see only structural text.
+- The FMS C-STYLE arm (`FrameworkMainMethodScanning:189-192`):
+  **DIVERGENT FROM THE REFERENCE ANALYSIS** — the reference branch's
+  recorded "grammatically unreachable" verdict does NOT hold on main.
+  Empirically pinned live right: `parameters()` (TextLayer19:177) leaves
+  the trailing `[]` on the NAME for `String args[]` (type renders
+  `String`), so `commandLineRunnerParameters` declines the C-style shape
+  and the C_STYLE_STRING_ARRAY arm at :192 is the ONLY admit path for it —
+  `mainShapeVariantsEmit` (FactsTest:695/:707) pins BOTH the plain
+  `public static void main(String args[])` and the annotated
+  `final @SuppressWarnings("x") String args[]` shapes as EMITTING in the
+  green baseline. The arm stays, load-bearing. The reference's
+  unreachability analysis was true only of ITS own seed-changed seam
+  (post-#165-rounds); the recorded K138 probe there was deleted there per
+  its discipline, and no probe is added HERE because the arm's reach is
+  pinned by existing committed cells.
