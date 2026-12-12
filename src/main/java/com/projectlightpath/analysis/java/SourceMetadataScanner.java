@@ -39,6 +39,46 @@ final class SourceMetadataScanner extends SourceMetadataScannerFrameworkSupport 
     super(context);
   }
 
+  /**
+   * Issue #246 item A: the owner value reported for a position inside an
+   * ANONYMOUS class body (replacing the bare {@code "unknown"} string,
+   * which collided with any real default-package class named
+   * {@code unknown}). The marker starts with U+E000 (private use):
+   * NOT a Java identifier character (JLS 3.8, no real class binary
+   * name can contain it — every owner comparison against a real type
+   * name is false by construction), NOT at-or-below U+0020 (a
+   * {@code trim()} the string may pass through cannot strip the lead
+   * codepoint into a new collidable string), and NOT a codepoint this
+   * codebase already uses as a separator (unlike U+0000/U+0001,
+   * which join dynamic-feature identities and key domains).
+   *
+   * <p>Consumed EAGERLY at three boundary classes (PLAN-246 SSA):
+   * comparisons fail naturally (borrowing dies codebase-wide);
+   * bean-model fact mints DECLINE an anonymous owner (never emit
+   * garbage attribution); open-world observation renders go through
+   * {@link #displayOwner(String)} so every pinned {@code unknown#...}
+   * display stays byte-identical. The marker itself never appears in
+   * any fact, evidence, candidate or diagnostic string (k148).
+   */
+  static final String ANONYMOUS_OWNER = "" + (char) 0xE000 + "anonymous";
+
+  /** Issue #246 item A: true when the owner is the anonymous marker. */
+  static boolean isAnonymousOwner(String owner) {
+    return ANONYMOUS_OWNER.equals(owner);
+  }
+
+  /**
+   * Issue #246 item A: the display spelling for an owner rendered into
+   * output (open-world observation channels only — dynamic facts and
+   * javac abstention identities). The anonymous marker renders as the
+   * historical {@code unknown} display; every other owner renders
+   * unchanged. Bean-model mints must DECLINE an anonymous owner, never
+   * render it.
+   */
+  static String displayOwner(String owner) {
+    return isAnonymousOwner(owner) ? "unknown" : owner;
+  }
+
 
   List<Route> routes(AnalysisContext.Framework framework) {
     return FrameworkScanning.routes(this, framework);

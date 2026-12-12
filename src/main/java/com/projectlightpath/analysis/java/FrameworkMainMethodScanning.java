@@ -45,6 +45,14 @@ final class FrameworkMainMethodScanning {
         }
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
+        if (SourceMetadataScanner.isAnonymousOwner(declaringType)) {
+          // #246 item A: an anonymous class is never a program
+          // entrypoint — a \u0040main-style or classic main-shaped
+          // method in an anonymous body must not mint under the
+          // marker (pre-fix it fabricated a "main" for the real
+          // class named unknown through the colliding owner).
+          continue;
+        }
         emitMain(scanner, file, method, declaringType, result);
       }
     }

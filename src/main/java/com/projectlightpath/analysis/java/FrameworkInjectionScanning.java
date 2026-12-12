@@ -62,6 +62,13 @@ final class FrameworkInjectionScanning {
           continue;
         }
         String owner = scanner.typeContaining(file, constructorInfo.start());
+        if (SourceMetadataScanner.isAnonymousOwner(owner)) {
+          // #246 item A: an anonymous class is never a bean — a
+          // constructor in an anonymous body is not an injection
+          // point (also declined by the constructor extractor's own
+          // shape rules; this mark is the mint-side belt).
+          continue;
+        }
         // The unanchored constructor regex also matches void methods spelled
         // like the class: when the textual site count exceeds the index's
         // constructor count, correlating would attribute the wrong member's
@@ -259,6 +266,14 @@ final class FrameworkInjectionScanning {
           continue;
         }
         String owner = scanner.typeContaining(file, matcher.start());
+        if (SourceMetadataScanner.isAnonymousOwner(owner)) {
+          // #246 item A: an anonymous class is never a bean — its
+          // members are not injection points in ANY framework's
+          // bounded model. Pre-fix the colliding "unknown" owner
+          // fabricated attribution to a real class of that name
+          // (K134). Declined, never rendered.
+          continue;
+        }
         // Issue #197 slice 1: the decline is authoritative (fail closed,
         // no textual re-guess); the field arity is unknown (*).
         Optional<List<String>> families = JavacFrameworkQualifierFamilies
@@ -298,6 +313,13 @@ final class FrameworkInjectionScanning {
         // declaring type, not the nested type the raw extraction
         // start anchored on.
         String owner = scanner.ownerTypeFor(file, method);
+        if (SourceMetadataScanner.isAnonymousOwner(owner)) {
+          // #246 item A: an anonymous class is never a bean — an
+          // initializer method in an anonymous body is not an
+          // injection point in any bounded model (the K134 mint
+          // discipline). Declined, never rendered.
+          continue;
+        }
         InjectionSite site = new InjectionSite(file, owner, method.name(), "method");
         ParametersOutcome outcome = injectionParameters(
             scanner, javac, framework, site, method.parameters(), true);

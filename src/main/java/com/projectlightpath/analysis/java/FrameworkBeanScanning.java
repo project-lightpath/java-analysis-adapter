@@ -212,6 +212,23 @@ final class FrameworkBeanScanning {
           continue;
         }
         if (isProducer(scanner, framework, file, method) && !method.returnType().isBlank()) {
+          // #246 item A: the FV11-style positional gate (the route
+          // precedent, FrameworkRouteScanning): a producer candidate
+          // in an ANONYMOUS body is never a bean producer — the
+          // declaration-START-normalized anonymous probe, because a
+          // raw method.start() can anchor inside the anonymous body
+          // itself. Pre-fix: implicit files minted the colliding
+          // unknown#produce candidate (ownerTypeFor chain) and
+          // explicit files fabricated a member candidate on the real
+          // type (the GenNon#hopAnon class — both directions died at
+          // round-3's k148 design); the position is anonymous either
+          // way, so ONE positional gate covers both.
+          if (SourceMetadataScanner.anonymousTypeContaining(
+                  file, SourceMetadataScanner.declarationStart(
+                      file, method.start()))
+              != null) {
+            continue;
+          }
           result.add(producerCandidate(scanner, framework, file, block, method, javac));
         }
       }

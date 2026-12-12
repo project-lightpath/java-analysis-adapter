@@ -10745,7 +10745,7 @@ final class FrameworkEntrypointFactsTest {
     // The open-world REFLECTION arm: an anonymous body's member doing
     // Class.forName still produces its dynamic fact, display-aliased —
     // and the raw marker never appears in any fact or evidence string.
-    Path reflectRoot = quarkusRoot("quarkus-k148-reflect/src/main/java");
+    Path reflectRoot = springRoot("quarkus-k148-reflect/src/main/java");
     write(reflectRoot, "Reflect148.java", """
         public class Reflect148 {
           Object anonymous = new Runnable() {
@@ -10755,8 +10755,7 @@ final class FrameworkEntrypointFactsTest {
           };
         }
         """);
-    SemanticCallFacts reflected = analyze(AnalysisContext.Framework.QUARKUS,
-        reflectRoot, List.of());
+    SemanticCallFacts reflected = analyzeWithDynamicFeatures(reflectRoot, 17);
     String marker = "\uE000";
     assertTrue(reflected.providerFacts().stream()
             .filter(item -> item.relationshipType().equals("reflection"))
