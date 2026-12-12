@@ -343,8 +343,11 @@ boundary-rule links recorded in RESOLUTION-246 §C)**:
 - Interleaved annotations on one field (`@Inject static @Qual H f;`): the
   regex captures only the contiguous annotation run after the leading
   modifiers (`anns=@Qual`), `hasInjectionAnnotation` is false, and the field
-  is silently never scanned — old and new alike. The AGENTS silent-skip
-  visibility rule is satisfied by THIS record, not by a #246 code change.
+  is silently never scanned — old and new alike. The AGENTS runtime
+  visibility requirement is NOT satisfied by #246 (a docs record satisfies
+  reviewers, not scan consumers) and remains DEFERRED to #243 with the
+  boundary link — this paragraph documents the residual for review
+  rounds, never as runtime coverage (§CR1 P7, CR-9).
 - In-literal mint (`String s = "static @Inject H f;";`): `INJECT_FIELD`
   matches inside string literals (`FrameworkInjectionScanning:108` runs the
   matcher on raw `structuralSource`; §F's mask chains wrap other seams, not

@@ -213,10 +213,13 @@ original byte-for-byte.
 **Recorded residuals (probe-proven, #243/seed scope per the boundary rule;
 PLAN-246 §C)**: interleaved annotations on one field
 (`@Inject static @Qual H f;`) capture only the contiguous annotation run —
-the field is silently never scanned, old and new alike; INJECT_FIELD
+the field declparts silently today and old and new alike; INJECT_FIELD
 matches inside string literals — the LIVE residual is the MODIFIER-FREE
 in-literal spell (`String s = "@Inject H f;"`, the static-spelled variant
-declines via §C's own gate).
+declines via §C's own gate). §CR1 P7 (CR-9): the AGENTS runtime
+visibility requirement for these silent declines is NOT satisfied by #246
+and stays DEFERRED to #243 with the boundary link — these records
+document the residuals for reviewers, never as runtime coverage.
 
 **Merge-base convergence note (DFTIp)**: the declines bind at the
 field/method arms in `FrameworkInjectionScanning`, which are
