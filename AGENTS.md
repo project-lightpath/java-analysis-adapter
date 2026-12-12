@@ -217,6 +217,19 @@ green in isolation do not prove their composition.
   `JAVA_TOOL_OPTIONS=-Djunit.jupiter.execution.parallel.enabled=false make
   adapter-test` runs the same suite serially.
 - Zero edits to existing tests unless the plan sanctions one explicitly.
+- Pre-push adversarial reviews are FULL-tree sweeps, not round-
+  verifications. When a review finding is fixed, the pre-push
+  subagent must (a) verify the round's fixes, (b) re-hunt the fixed
+  bug's CLASS across the entire codebase (every sibling site of the
+  same pattern, not just the flagged site or the changeset — the
+  maskStringLiterals family produced findings in four consecutive
+  #242 rounds because fixes stayed site-scoped), (c) audit every
+  prose claim the diff's comments make against the code, and (d)
+  probe test fixtures for pins-nothing defects (a cell whose
+  fixture lacks the canonical import pins nothing — K127b's first
+  draft, then K123, both caught late by CodeRabbit instead of by
+  us).
+
 - If PMD forces a helper placement change, keep behavior identical and
   document the placement in the commit message.
 

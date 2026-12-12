@@ -589,4 +589,48 @@ class ScannerExtractionCacheTest {
     }
     return -1;
   }
+  /**
+   * K132 (#238 seed S0, the class-sweep root fix's probe cell): the
+   * three chain steps inside maskAnnotationArguments are each
+   * 1:1 LENGTH-PRESERVING and IDEMPOTENT on their own output —
+   * the invariants the internal chain relies on to keep the
+   * external caller chains redundant-but-harmless and the position
+   * consumers aligned (AGENTS: never verify invariants by
+   * inspection alone; boundary corpus includes the empty literal,
+   * the single quote, the triple-quote run, the escaped backslash,
+   * and the two canonical two-literal swallow shapes).
+   */
+  @Test
+  void k132MaskChainIdempotenceAndLengthPreservation() {
+    List<String> corpus = List.of(
+        "",
+        "\"",
+        "\"\"\"\"\"\"",
+        "\"a@b(\"",
+        "\\\\",
+        "@A(\"@c(\") public static @B(\")\") class C { void m() {} }",
+        String.join(" ", "/*", "@c(\")", "x", "*/", "@Vetoed", "@B(\")\")", "class", "C", "{}"),
+        "class Plain { void m() {} }",
+        "@Scheduled(every = \"1s\") void tick() { }");
+    for (String input : corpus) {
+      String stripped = JavaSourceText.stripComments(input);
+      String literal = JavaSourceText.maskStringLiterals(input);
+      String masked = SourceMetadataScanner.maskAnnotationArguments(input);
+        assertEquals(input.length(), stripped.length(), "stripComments length: " + input);
+      assertEquals(input.length(), literal.length(), "maskStringLiterals length: " + input);
+      assertEquals(input.length(), masked.length(), "maskAnnotationArguments length: " + input);
+      assertEquals(stripped, JavaSourceText.stripComments(stripped),
+          "stripComments idempotent: " + input);
+      assertEquals(literal, JavaSourceText.maskStringLiterals(literal),
+          "maskStringLiterals idempotent: " + input);
+      assertEquals(masked, SourceMetadataScanner.maskAnnotationArguments(masked),
+          "maskAnnotationArguments idempotent: " + input);
+    }
+    // Byte-identity for literal- and comment-free input: the internal
+    // chain must leave plain text processing EXACTLY as the old
+    // arg-only mask did (golden).
+    String plain = "class Plain { void m() {} }";
+    assertEquals(plain, SourceMetadataScanner.maskAnnotationArguments(plain));
+  }
+
 }

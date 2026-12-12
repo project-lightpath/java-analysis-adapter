@@ -108,26 +108,50 @@ static boolean quotedArgumentIsFirst(String source, int start, int closing) {
   }
 
 
-  /** Masks annotation arguments so method declaration scanning remains bounded. */
+  /**
+   * Masks annotation arguments so method declaration scanning remains bounded.
+   *
+   * <p>#238 seed (S0, the class-sweep root fix): the argument mask is
+   * applied to the LITERAL- AND COMMENT-SAFE form of the source —
+   * argMask(maskStringLiterals(stripComments(source))) — so EVERY
+   * call site inherits the discipline. Before this, a string
+   * literal containing {@code "@c(} could desync the delimiter
+   * quote-state (the pseudo-match pairs with a {@code ")"} in a
+   * SECOND literal) and blank REAL tokens far into the surrounding
+   * text — veto tokens, method and constructor declarations,
+   * modifiers, and classic-main parameter shapes. The three steps
+   * are each 1:1 length-preserving, idempotent on their own
+   * output, and byte-identical for literal- and comment-free input
+   * (pinned by the K132 probe cell) — so external
+   * stripComments/maskStringLiterals chains at the callers are
+   * REDUNDANT-BUT-HARMLESS and stay.
+   */
 static String maskAnnotationArguments(String source) {
-    char[] masked = source.toCharArray();
-    Matcher matcher = Pattern.compile("@[A-Za-z_][\\w.]*").matcher(source);
+    // #238 seed (S0): the internal chain — comments and literal
+    // interiors are neutralized BEFORE the regex/delimiter pass, so
+    // no pseudo-match can form inside a literal or comment (see the
+    // method javadoc). All three steps are 1:1 length-preserving,
+    // so position consumers are unaffected.
+    String prepared =
+        maskStringLiterals(stripComments(source == null ? "" : source));
+    char[] masked = prepared.toCharArray();
+    Matcher matcher = Pattern.compile("@[A-Za-z_][\\w.]*").matcher(prepared);
     while (matcher.find()) {
       int opening = matcher.end();
-      while (opening < source.length() && Character.isWhitespace(source.charAt(opening))) {
+      while (opening < prepared.length() && Character.isWhitespace(prepared.charAt(opening))) {
         opening++;
       }
-      if (opening >= source.length() || source.charAt(opening) != '(') {
+      if (opening >= prepared.length() || prepared.charAt(opening) != '(') {
         continue;
       }
-      int closing = matchingDelimiter(source, opening, '(', ')');
+      int closing = matchingDelimiter(prepared, opening, '(', ')');
       if (closing < 0) {
         continue;
       }
       masked[opening] = ' ';
       masked[closing] = ' ';
       for (int index = opening + 1; index < closing; index++) {
-        if (source.charAt(index) != '\n' && source.charAt(index) != '\r') {
+        if (prepared.charAt(index) != '\n' && prepared.charAt(index) != '\r') {
           masked[index] = ' ';
         }
       }
