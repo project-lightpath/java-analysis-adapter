@@ -37,7 +37,7 @@
       "generated": false,
       "included": true,
       "required": true,
-      "fingerprint": "source-root-fingerprint"
+      "fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
     }
   ],
   "generatedSourceRoots": [
@@ -48,7 +48,7 @@
       "generated": true,
       "included": true,
       "required": false,
-      "fingerprint": ""
+      "fingerprint": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
     }
   ],
   "frameworkMetadata": [
