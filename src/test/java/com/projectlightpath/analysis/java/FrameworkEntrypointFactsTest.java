@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
-  /**
+/**
  * Issue #84: framework-invoked entrypoint roots (message listeners,
  * scheduled tasks, main methods) for the #71 CVE-reachability answer.
  *

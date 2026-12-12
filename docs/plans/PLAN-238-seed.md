@@ -477,6 +477,21 @@ inside the seed diff get the full process. No merge without the owner.
   fresh verification round follows this fold per the fix-the-class
   discipline that rounds 2-5 each burned.
 
+- **Round 6** (fresh subagent, the post-follow-up verification):
+  all THREE round-5 prescriptions landed byte-exact (the K126
+  'fixes' token, K116's 'round 14', and the opener re-indent —
+  count 45, but ONE line too many: the pre-existing class-javadoc
+  opener at FactsTest:20, flush-left since origin/main and in the
+  reference, was improperly normalized; it is now the only indented
+  top-level class-javadoc opener in the tree). Also adjudicated
+  false: round 5's note that the banner indent had landed in the
+  ROUND-4 fold (it had not — a second unlanded round-4 item).
+  Fold at the follow-up commit: line 20 reverted to flush-left,
+  this entry corrects both prose claims, and the round-6 verdict's
+  residual is closed. Everything else certified clean by the
+  round-6 machine sweep (zero control bytes, deliberate unbalanced
+  samples adjudicated, all citations resolving, receipts valid).
+
 ## 7. Confidence
 
 **0.91 after plan-review round 5 — PLAN-SOUND, loop closed**
