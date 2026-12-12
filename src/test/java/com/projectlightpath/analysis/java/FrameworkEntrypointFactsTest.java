@@ -10896,6 +10896,246 @@ final class FrameworkEntrypointFactsTest {
             + "facts: " + injections);
   }
 
+
+  // ------------------------------------------------------------------
+  // #246 item B — the member-type-shadows-import family (PLAN-246 §B).
+  // ------------------------------------------------------------------
+
+  /**
+   * K133 (#246 §B, RED on main): a member {@code @interface Scheduled}
+   * shadows the single-type import (JLS 6.4.1) — the simple spelling is
+   * NOT the canonical scheduler annotation. On main's
+   * canonicalAnnotationOccurrences (no member-shadow guard) the simple
+   * spelling admits: the schedule fact mints AND the class gains a
+   * promotion it never earned, admitting its own un-promoted
+   * \u0040Observes method. Post-guard: neither the schedule nor the
+   * promotion exists, and the class's \u0040Observes declines for lack of
+   * bean evidence.
+   */
+  @Test
+  void k133MemberAnnotationShadowDoesNotPromote() throws IOException {
+    Path root = quarkusRoot("quarkus-k133/src/main/java");
+    write(root, "demo/Shadow133.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.event.Observes;
+        public class Shadow133 {
+          public @interface Scheduled { String every(); }
+          \u0040Scheduled(every = "1s")
+          public void tick() { }
+          void onEvent(\u0040Observes String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypoints(facts, "demo.Shadow133#tick").size(),
+        "the member \u0040interface Scheduled shadows the single-type "
+            + "import (JLS 6.4.1) — the simple spelling is not the "
+            + "canonical scheduler annotation, so neither the "
+            + "schedule nor a promotion exists; facts: "
+            + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.Shadow133#onEvent").size(),
+        "no false promotion — the class's own \u0040Observes has no "
+            + "bean evidence and declines; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K142 (#246 §B, RED on main): a same-CU MEMBER {@code @interface
+   * Produces} shadows the single-type import at its enclosing scope —
+   * the member-annotated method is NOT a CDI producer. On main's
+   * cdiProducerAnnotation (import check only) the lookalike forms a
+   * producer candidate and the consumer's injection resolves to it
+   * (the false-DEFINITE direction). Post-guard the lookalike declines;
+   * nothing resolves to it.
+   */
+  @Test
+  void k142ProducesMemberNamesakeDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k142/src/main/java");
+    write(root, "demo/Farm142.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class Farm142 {
+          public @interface Produces { String value() default ""; }
+          \u0040Produces
+          Widget142 produce() { return null; }
+        }
+        """);
+    write(root, "demo/Widget142.java", """
+        package demo;
+        public class Widget142 { }
+        """);
+    write(root, "demo/WidgetConsumer142.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class WidgetConsumer142 {
+          \u0040Inject Widget142 widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.Farm142#produce"))
+            .count(),
+        "the member @interface Produces shadows the canonical import "
+            + "(JLS 6.4.1) — the member-annotated produce() is NOT a "
+            + "CDI producer, no producer candidate forms, and the "
+            + "consumer's injection does not resolve to it; facts: "
+            + injections);
+  }
+
+  /**
+   * K143 (#246 §B; EMPIRICAL CORRECTION, RED run): the wildcard-import
+   * producer is REAL (the DDbGR inversion twin); the top-level
+   * {@code @interface Produces} shadows the on-demand import CU-wide
+   * (JLS 6.4.1). On the REFERENCE branch this cell was RED (the guard
+   * existed and its first draft inverted); on MAIN, where no guard
+   * exists, the RED run shows both halves already hold — the wildcard
+   * producer resolves uniquely and NOTHING resolves to the lookalike
+   * (the same-file top-level namesake blocks the {@code Produces}
+   * candidate from forming on main's own multi-type/ambiguity
+   * channels). The cell therefore pins as a REGRESSION guard: the §B
+   * producers guard must keep the wildcard producer's resolution and
+   * must not admit the namesake (or the cell reds either way).
+   */
+  @Test
+  void k143WildcardImportProducerEmitsTopLevelNamesakeDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k143/src/main/java");
+    write(root, "demo/WildProd143.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        \u0040ApplicationScoped
+        public class WildProd143 {
+          \u0040Produces
+          Widget143 produce() { return null; }
+        }
+        """);
+    write(root, "demo/Widget143.java", """
+        package demo;
+        public class Widget143 { }
+        """);
+    write(root, "demo/WildConsumer143.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class WildConsumer143 {
+          \u0040Inject Widget143 widget;
+        }
+        """);
+    write(root, "demo/NamesakeProd143.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        @interface Produces { }
+        \u0040ApplicationScoped
+        public class NamesakeProd143 {
+          \u0040Produces
+          Widget143 lookalike() { return null; }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-cdi-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("WildConsumer143#widget"))
+            .filter(item -> item.callee().startsWith("demo.WildProd143#produce"))
+            .count(),
+        "the wildcard-import producer is REAL: the consumer's "
+            + "injection resolves to demo.WildProd143#produce (the "
+            + "namesake guard requires an actual top-level Produces "
+            + "DECLARATION, not an empty stream — the DDbGR "
+            + "inversion); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.NamesakeProd143#lookalike"))
+            .count(),
+        "the TOP-LEVEL @interface Produces shadows the on-demand "
+            + "import CU-wide (JLS 6.4.1) — the lookalike is no "
+            + "producer and NOTHING resolves to it; facts: "
+            + injections);
+  }
+
+  /**
+   * K147 (#246 §B; EMPIRICAL CORRECTION, RED run): a REAL TOP-LEVEL
+   * type whose name CONTAINS {@code $} — {@code Farm$X} declared
+   * beside {@code Farm}, with the member {@code @interface Produces}
+   * inside {@code Farm}. On MAIN the RED run shows both halves already
+   * hold: the Farm$X producer resolves and nothing resolves to the
+   * genuinely-nested namesake (main's own channels decline the
+   * same-file namesake here). The cell pins as a REGRESSION guard
+   * through the §B containment-Test swap (memberTypeShadowsImport's
+   * \$-prefix test → ownerNestedInEnclosing positional containment):
+   * the \$-in-name top-level type must never read as nested inside
+   * Farm (pre-swap the quartz-family guard would have; the swap must
+   * keep this producer's resolution intact).
+   */
+  @Test
+  void k147DollarNamedTopLevelTypeNotTreatedAsNested() throws IOException {
+    Path root = quarkusRoot("quarkus-k147/src/main/java");
+    write(root, "demo/Farm$X.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class Farm$X {
+          \u0040Produces
+          Widget147 real() { return null; }
+        }
+        class Farm {
+          public @interface Produces { String value() default ""; }
+          \u0040Produces
+          Widget147 lookalike() { return null; }
+        }
+        """);
+    write(root, "demo/Widget147.java", """
+        package demo;
+        public class Widget147 { }
+        """);
+    write(root, "demo/WidgetConsumer147.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class WidgetConsumer147 {
+          \u0040Inject Widget147 widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.Farm$X#real"))
+            .count(),
+        "the top-level Farm$X's REAL producer resolves — positional "
+            + "containment reads declaration offsets, a $-in-NAME is "
+            + "not nesting; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.Farm#lookalike"))
+            .count(),
+        "the GENUINELY nested member-namesake method inside Farm "
+            + "still declines (its member @interface Produces shadows "
+            + "the import at its own scope); facts: " + injections);
+  }
+
   private Path springRoot(String relative) {
     return temp.resolve(relative);
   }
