@@ -168,8 +168,8 @@ red-first for their RED commits).
 | 2 | RED_238_S2 → GREEN_238_S2 | The ITEM-1 witness machinery in its FINAL reference form (C7vvP precompute + C-p1N name filter + C7vvH pre-filter + DAgVI ordering + flag-aware canonical key with \u0001 tag INCLUDED — no C7vvP-less intermediate ever existed on the reference, round-2 finding 2); FES witnessedFor/Gate.BEAN wiring (4-arg occurrences call); the three item-1-vocabulary micro-edits (the :7418 assertion message + the K73/K94 javadocs — they describe inheritedObserverSignatures/witnessedObserverSignatureKeys and are FALSE prose before this step, round-3 finding 6) | RED by run vs the S1 tree: K105/K106/K106b, K116; PIN green-on-arrival, disclosed: K117, K122, K122b (ObserverSignatureKeyFlagStateTest), K125 (the tag kills the cross-domain collision pre-emptively; verify-green by run, never a silent flip) |
 | 3 | RED_238_S3 → GREEN_238_S3 | FrameworkBeanScanning addTypeCandidate predicate; FrameworkLayer00 proxyTargets predicate; FrameworkInjectionScanning componentOrPath unified + K127h masked @Path (the componentOrPath PROSE is staged to describe only what exists at this step — the S5 relaxation/member-arm sentences land at S5, round-2 finding 5) | RED by run: K108–K111, K109b, K109c, **K127h** (raw file-level hasAnnotation admits the @Wrap(@Path) value); sanctioned K58/K60/K61/K87 (amend-RED, the #159 four-flip precedent) |
 | 4 | RED_238_S4 → GREEN_238_S4 | FrameworkBeanScanning producer anonymous gate; FrameworkLayer00 generatedMethods gate; TextLayer08 type-use fix (PMD decomposition as its own REFACTOR if forced) | RED by run: K112, K112b, K114, K129; PIN: K113 (item-5 package-info characterization — green by design) |
-| 5 | RED_238_S5 → GREEN_238_S5 | FrameworkInjectionScanning scanner relaxation; BoundedFrameworkModel promotions/member-gate wiring; memberGatewayAllows whole (incl. K128 admission, K134 anonymousPosition, nested @Path arm — correct mask order from day one) | RED by run: K115, K118, K121, K128, K134; PIN green-on-arrival, disclosed (order/literal class, mv19-receipted in scratch — round-4 finding 2): K127, K127f (their chain is this step's nested arm — moved from S6 with their hunk), K119 (constructor-arm), K124, K124b (the arm lands final-formed; a raw pre-state is more permissive, never planted); mechanics-fixture adaptation lands with the RED, disclosed in the message as a GREEN→RED re-placement novel to the seed (the old branch carried it on the GREEN 769cdf09 — round-2 finding 8) |
-| 6 | RED_238_S6 → GREEN_238_S6 | InheritedObserverScanning witness-side chain (4-arg call); TextLayer12 hasModifier chain | RED by run: K135 (main's hasModifier IS the partial chain — the swallow exists on main); PIN green-on-arrival, disclosed: K123 (the mint-side half of its two-layer guard landed at S1, so at S6 the cell is green even with the witness-side mask withheld — the DAgVR three-state matrix; its both-masks-absent red is receipted by a pre-S1 scratch probe, in the commit message), K126b, K127g |
+| 5 | RED_238_S5 → GREEN_238_S5 | FrameworkInjectionScanning scanner relaxation; BoundedFrameworkModel promotions/member-gate wiring; memberGatewayAllows whole (incl. K128 admission, K134 anonymousPosition, nested @Path arm — correct mask order from day one) | [EXECUTION NOTE, post-impl round 2 finding 4: the RED by run was 3 cells — K115/K118/K134; K121/K128 were green-on-arrival at the RED commit (their old-branch reds were intermediate states the seed never builds — their kills are receipted by the mv13/mv20 arm mutations inside GREEN, disclosed in GREEN_238_S5's message); disposed in commit 535fb05d] |
+| 6 | RED_238_S6 → GREEN_238_S6 | InheritedObserverScanning witness-side chain (4-arg call); TextLayer12 hasModifier chain | [EXECUTION NOTE, post-impl round 2 finding 4: NO RED commit exists at this step — the witness-side chain landed at S2 in final form and the hasModifier seam was pre-closed by S0's internal chain, so K123/K126b/K127g/K135 are verified PINS (the K123 two-mask probe reddens on the withholds, not the tree); disposed in commit b9e40412] |
 | 7 | EVIDENCE_238 + RESOLUTION-238-seed | gates, mutation receipts, floor | — |
 
 (REFACTOR step collapsed: C7vvP/C-p1N land inside GREEN_238_S2 in
@@ -199,8 +199,10 @@ mv8 (generated), mv9/mv10/mv11 (member gate family), mv12/mv13
 (masks), mv14 (canonical arm ⇒ {K116, K122b}), mv15 (K122
 finally-restore dropped — the isolated-class leak check; receipt the
 run in ObserverSignatureKeyFlagStateTest precisely), mv16/mv17
-(K124 mask / \u0001 tag), mv18/mv19 (order; mv18 receipts the K126
-chain that now lands at S1, mv19 the K127 nested-arm order at S5),
+(K124 mask / \u0001 tag), mv18/mv19 (order; SUBSUMED — see the
+RESOLUTION's account: the external-chain swaps are idempotent-harmless
+under the internal chain and were verified NOT to redden; the
+family's literal/comment kill is mv24's, receipted at S0),
 mv20 (K128 admission),
 mv22 (K134), mv23 (K135), mv24 (internal chain ⇒
 {K130, K131, K136}). Excluded with their families: mv21 (K133),
@@ -394,6 +396,27 @@ inside the seed diff get the full process. No merge without the owner.
   shortening, the FBS comment relocation) ⇒ normalized + ledgered
   (entry 7). Fold: comments/docs only, zero assertion changes;
   focused re-run 366/366 by run.
+
+- **Round 2** (fresh subagent, READ-ONLY, full-tree sweep):
+  verdict NEEDS-WORK — zero behavioral defects (second consecutive
+  round); all round-1 folds verified landed, every behavioral re-hunt
+  PASS. F1 (MAJOR: the round-1 reword left the wrapped continuation
+  of each replaced citation line orphaned — ~27 sites, several
+  DELETING the clause that states what a cell proves) ⇒ every
+  affected comment/javadoc block RESTORED from the reference via a
+  curated phrase map and per-cell splice (IOS regenerated from the
+  reference + the :188 revert; FactsTest javadocs spliced from the
+  reference; QGGT header restored). F2 (7 closed-PR identifiers
+  survived the F2 census) ⇒ reworded; zero '#242'/round-number
+  tokens remain in grafted content (pre-existing main cells' own
+  provenance text is out of scope by the graft rule). F3 (three
+  fold-introduced "the the") ⇒ fixed. F4 (the S5 3-of-5 RED and the
+  S6 no-RED deviations were disclosed only in commit messages) ⇒
+  EXECUTION NOTE annotations added to §3 rows 5-6; §3.1's mv18/mv19
+  kill-receipt wording aligned with the RESOLUTION's subsumption
+  account. F5 (the EVIDENCE commit's "Splenetic probe" typo) ⇒ a
+  mangled word, materially unambiguous; noted here, commit messages
+  are immutable history. All fold changes comments/docs only.
 
 ## 7. Confidence
 

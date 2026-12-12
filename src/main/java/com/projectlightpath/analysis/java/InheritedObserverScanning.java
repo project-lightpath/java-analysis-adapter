@@ -75,7 +75,7 @@ final class InheritedObserverScanning {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(file)) {
         String typeName = scanner.typeContaining(file, type.start());
-        // #238 seed S2
+        // #238 seed S2 (DAgVI): base eligibility BEFORE the key
         // collection — the per-method canonical correlation walk is
         // wasted on every concrete bean's observers (verdict-
         // identical: the keys are consumed only inside the branch).
@@ -108,7 +108,7 @@ final class InheritedObserverScanning {
    * absent or EMPTY entry: {@code Map.get} plus an explicit
    * null/empty check (the pre-C7vvH form was
    * {@code getOrDefault(...).contains(key)} — same verdicts; C7vvH
-   * skips the key computation on the absent/empty path; #238 seed S2
+   * skips the key computation on the absent/empty path;
    * 14, C-p0f — the null return IS consulted here). Key format is
    * the SAME helper the witness uses ({@link #observerSignatureKey}).
    * Package-private for {@link FrameworkEntrypointScanning}.
@@ -187,12 +187,12 @@ final class InheritedObserverScanning {
       }
       if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
               file,
-              // #238 seed S2
+              // #238 seed S2 (thread C6BFi, the witness-side
               // follow-up): strip comments BEFORE masking — the same
               // order as the mint-side fix (the mask must never see
               // comment content; matchingDelimiter pairs commented
               // parens and can suppress an inherited-observer witness).
-              // #238 seed S2
+              // #238 seed S2: maskStringLiterals interposed (the full
               // C7vu5 discipline — a two-literal shape around the real
               // @Observes no longer suppresses the witness mint,
               // K127g).
@@ -209,7 +209,7 @@ final class InheritedObserverScanning {
   }
 
   /**
-   * #238 seed S2
+   * #238 seed S2 (C-p1N): the base keys' name prefixes — one set
    * per BASE, derived once and shared by every child walk in
    * {@link #witnessedObserverSignatureKeys}. Both key domains start
    * {@code method.name() + '\u0000'} (name equality is implied by
@@ -234,7 +234,7 @@ final class InheritedObserverScanning {
   /**
    * The child's DECLARED signature-key set, precomputed once per
    * child type per witnessed base (the map builder runs one pass per
-   * base; #238 seed S2
+   * base; the #238 seed S2 precompute): the keys of every method the type itself
    * declares — ArC's {@code Methods.isOverridden}-equivalent dedupe
    * domain: name, parameter types, and return type, with visibility
    * and staticness IGNORED (JLS override semantics do NOT apply — a
@@ -244,7 +244,7 @@ final class InheritedObserverScanning {
    * {@code declaresSignature} probe: the set membership test has the
    * same verdict as the per-key scan because a key is declared by
    * the type exactly when some method contained in the type carries
-   * it. #238 seed S2
+   * it. #238 seed S2 (C-p1N): the pass is pre-filtered by NAME —
    * both key domains start {@code method.name() + '\u0000'}, so key
    * equality implies name equality, and a child method whose name
    * is not among the base keys' name prefixes (built once per base,
@@ -310,7 +310,7 @@ final class InheritedObserverScanning {
       Set<String> baseObserverSignatureKeys,
       Set<String> consumeEventAutoAddScopeTypes,
       Set<String> schedulerAutoAddScopeTypes) {
-    // #238 seed S2
+    // #238 seed S2 (C-p1N): one name-prefix set per BASE, shared by
     // every child walk (verdict-preserving — see baseKeyNames).
     Set<String> baseNames = baseKeyNames(baseObserverSignatureKeys);
     Set<String> witnessed = new HashSet<>();
@@ -342,7 +342,7 @@ final class InheritedObserverScanning {
         // subclass that does not declare it). C7vvP: the child's
         // declared-key set is precomputed per type (one
         // observerSignatureKey pass), not re-probed per base key.
-        // #238 seed S2
+        // #238 seed S2 (C-p1N): the child walk is pre-filtered by
         // NAME — both key domains start method.name() + '\u0000', so
         // key equality implies name equality; a child method whose
         // name is not among the base keys' name prefixes can never
@@ -363,7 +363,7 @@ final class InheritedObserverScanning {
   /**
    * The signature key of one method, mirroring ArC's
    * MethodSignatureKey as far as the seam allows. FLAG-AWARE since
-   * #238 seed S2 (the owner's direction): when
+   * #238 item 1 (the owner-directed index-canonical key): when
    * the javac index is armed (default since #66) and the method
    * CORRELATES, the key renders the index's CANONICAL parameter types
    * and return type (the #77/#90 ownerTypeFor normalization the
@@ -371,16 +371,12 @@ final class InheritedObserverScanning {
    * (`String` vs `java.lang.String`) collides exactly as ArC's
    * erased keys do (K116: the base declines, the child emits), while
    * a genuine OVERLOAD stays distinct (K117). An UN-CORRELATED member
-   * keeps the text key. #238 seed S2
+   * keeps the text key. The U+0001 domain tag makes a TEXT
    * key never equal a CANONICAL key under the COMPILING-ARCHIVE
-   * contract (see the tag block below: a NON-compiling file's raw
-   * \u0001 could theoretically survive parameter-type text and
-   * collide — the false-DECLINE direction, never a false DEFINITE),
-   * so there are no cross-domain collisions in every archive the
-   * scanner accepts; the earlier claim in this javadoc ("a text
-   * key can equal a canonical key ... cross-domain collision is
-   * ArC-correct; ... the root-loss direction, never fabrication")
-   * predates the tag and is SUPERSEDED. The mixed-domain truth (#238 seed S2): when only ONE side correlates, a GENUINE
+   * contract (the U+0001 character cannot appear in a
+   * compiling archive's type spelling, so a text key can never equal
+   * a canonical key in any archive the scanner accepts). The mixed-domain truth (per the #238 record:
+   * round 14, C-p1U): when only ONE side correlates, a GENUINE
    * override compares across domains, falls OPEN, and the base
    * keeps an EXTRA fact — emitted at POSSIBLE, never a false
    * DEFINITE (the same one-side-correlated over-approximation K122
@@ -406,7 +402,7 @@ final class InheritedObserverScanning {
               .memberOptional();
       if (correlated.isPresent()) {
         JavacSourceSymbolIndex.MemberInfo member = correlated.orElseThrow();
-        // #238 seed S2: canonical parameter types carry a \u0001
+        // #238 item 1 (CR-D): the canonical key carries a U+0001 a \u0001
         // domain tag the text key cannot produce in a compiling
         // archive (U+0001 is not an identifier character and the
         // 6-char \u0001 escape sequence is raw text, outside the

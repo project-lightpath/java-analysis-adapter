@@ -13,7 +13,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The generated-source channel's anonymous-range gate (#238 item 4,
- * #238 seed S4
+ * the grafted record, Cell-lane finding 3): this cell analyzes a
+ * context via
  * {@code AnalysisGraph.empty()} — it enriches an empty graph and
  * builds NO SootUp scene, so it lives in this UNtagged class in the
  * default lane (the scene-lane convention: mixed classes tag their
