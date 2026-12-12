@@ -18,9 +18,9 @@ origin/main at 1b338df3 — verified by grep on this tree:
 | Item | Target seam | On main? |
 |------|-------------|----------|
 | 1 (C7vu-) | per-signature witness channel (`inheritedObserverSignatures`, `witnessedFor`, `QuarkusGateEvidence`), `memberGatewayAllows` | NO — main has only the #214 type-granular `inheritedObserverBases` witness |
-| 2 (C7vvC) | `memberGatewayAllows` member gate + producer-channel evidence (`addProducerCandidates`) | NO — `memberGatewayAllows` does not exist on main |
-| 3 (C7vvL) | `observerSignatureKey` with the \u0001 domain tag, `JavacMemberCorrelation.multi_type_file` abstention | NO — main's `observerSignatureKey` predates the tag; the tag lives only on the reference branch |
-| 4 (C7vvU) | `skipInlineTypeUseAnnotations` (TextLayer08's own inline type-use skip, behind the PMD-extracted `segmentAfterDot`) | NO — main's `qualifiedIdentifierEnd` is already whitespace-tolerant around the dot; the seed graft REPLACES it with the segmented version, and the segmented version loses tolerance |
+| 2 (C7vvC) | `memberGatewayAllows` member gate + the anonymous gate and member-gate consumer of the producer channel | PARTIAL — main HAS `addProducerCandidates` + the `candidateId` pipeline (`FrameworkBeanScanning.java:184`, `:221`) and `multi_type_file` abstention is load-bearing on main for producer correlation (pinned by `JavacProducerSignatureCapTest`); NOT on main: the anonymous gate (ref `:209-213`) and `memberGatewayAllows` as the consumer |
+| 3 (C7vvL) | `observerSignatureKey` with the \u0001 domain tag and the correlation | PARTIAL — main HAS `observerSignatureKey` (InheritedObserverScanning:170) and `JavacMemberCorrelation` with the `multi_type_file` abstention (`JavacMemberCorrelation.java:279`); NOT on main: the flag-aware canonical rendering, the \u0001 tag, and the observer seam's engagement of the abstention |
+| 4 (C7vvU) | `skipInlineTypeUseAnnotations` (the inline annotation-name scan inside it) | NO — main's `qualifiedIdentifierEnd` is ALREADY whitespace-tolerant around the dot (skipWhitespace at :30 and :34) and the seed's segmented version KEEPS that tolerance (`segmentAfterDot` skips whitespace on both sides of the dot); the whitespace-blind code is ONLY the annotation-name scan in the seed's `skipInlineTypeUseAnnotations` (consumed set = identifier-part ∪ {'.'}, no whitespace between segments) — that is where `@demo . Mark` breaks, and where the fix goes. Do NOT touch `segmentAfterDot` itself. |
 
 The seed session (ses_d9878b553ffek4IGf6shQaPpfg, worktree
 `238-seed-dispositions`, branch `issue-238-seed-dispositions`) is
@@ -41,8 +41,19 @@ compose on top of the grafted state.
 - After the multi_type_file guard, the lookup is already tightly
   bound: `sameFileOwnerMembers` (absolute-normalized path identity +
   owner type), name + kind + arity filter, `error_type_member`
-  abstention, unique-member correlation or the `JavacOverloadBijection`
-  with the `withinDeclarationWindow` offset-window identity check.
+  abstention, unique-member correlation or the `JavacOverloadBijection`.
+  The `withinDeclarationWindow` offset check is NOT a bijection
+  clause: `windowed()` wraps the ENTIRE correlatedWithIndex outcome
+  (unique-member path included), so the strict retry keeps window
+  identity validation on both paths.
+- `withSilencedEvidence`: when `index.buildFailed()`, an abstention
+  is converted to EMPTY (the #25 integrity rule) — that case
+  SUPPRESSES the abstention code, so the strict retry TRIGGERS ONLY
+  on (abstained AND evidence code == multi_type_file AND index
+  build succeeded). The silenced case never retries and falls back
+  to text (tag defense → the K125 one-side-correlated residual,
+  POSSIBLE-graded) — fail-safe, and stated here so the retry's
+  trigger condition is unambiguous.
 - K125 under correlation: the child's `onEvt(java.lang.String)`
   canonicalizes to the NESTED `demo.Child125.java.lang.String` —
   which does NOT equal the base's canonical `java.lang.String`.
@@ -66,14 +77,22 @@ for the preserved-cell check. Receipt lands here when run.
 
 ### 0.4 #246 interactions (port, do not re-derive)
 
-- `maskAnnotationArguments` / `ownerNestedInEnclosing` working
-  internal-chain versions live on branch
-  `issue-242-reference-material` (the round-16/18 sweep state). Port
-  from there; note any #246 checklist item closed by reference in
-  the PR body.
-- Items that may close by reference: none identified at preflight
-  that are not ALREADY part of the seed graft (the mask chains ride
-  the graft). Re-audit after the seed lands.
+- The working internal-chain `maskAnnotationArguments` /
+  `ownerNestedInEnclosing` versions RIDE THE SEED GRAFT (they were
+  part of the PR-242 validated core, rounds 16-18). This PR does NOT
+  re-port them. If — and only if — the graft lands WITHOUT a chain
+  this PR needs, port that one chain from
+  `issue-242-reference-material` (c0ad6dc3), and note it in the
+  commit message as a backport with its origin line.
+- #246 checklist items possibly closed BY REFERENCE through this
+  work: none at preflight; the mask/sentinel items ride the graft
+  (the graft's own PR carries them). The DAgU0 mint-side
+  `unknown`-sentinel siblings (anonymous-body @Observes admitted via
+  `isBeanDeclared` bean-evidence / `witnessedFor` map lookup when a
+  real `unknown` is promoted) carry a production comment saying
+  "#243-class" but are OUTSIDE this issue's four items → they are
+  #246 scope; the PR body says so explicitly so the scope gate does
+  not bounce them back here.
 
 ## 1. The four items (design + confidence)
 
@@ -89,12 +108,59 @@ injection member gate (`memberGatewayAllows`) instead of the
 `InheritedSuperclassResolution` precedent); subclass bean evidence
 per the unified `isQuarkusBeanCandidateDeclared` predicate
 (non-static-member / vetoed subclass witnesses nothing — K57/K50
-discipline); facts at the SAME certainty the witness channel emits
-for observers; decline when no witness. TDD cells: the C7vu- shape
-RED (inherited @Inject retained through bean child), the
-no-witness decline, the non-candidate witness decline, the veto
-decline, one-level bound (grandchild does not witness through
-middle), pairwise with the K115 per-member gate cells.
+discipline); decline when no witness.
+
+Certainty grade (named, plan-review NIT-9): the retained
+inherited-injection fact carries THE SAME GRADE THE GRAFTED
+OBSERVER WITNESS CARRIES — the DIRECT-ARM grade (Gate-verified;
+DEFINITE-equivalent when whole-scan uniqueness holds and
+`scan.diagnostics()` is empty), NOT a special evidence grade. The
+witness arm in the observer seam is a `QuarkusGateEvidence` flag
+through the SAME gateAllows as direct beans (reference
+`FrameworkEntrypointScanning` ~:269-279); the injection analog must
+not invent a different certainty policy. The one-side-correlated
+mixed-key case of item 3 is the only POSSIBLE-graded residual near
+this item, and it stays K125's.
+
+Member-KIND matrix (plan-review MAJOR-2, AGENTS derivation rule —
+the cells come from ArC's injection recipient inventory, not from
+the finding's one example; `BoundedFrameworkModel.java:148` feeds
+the gate BOTH field and method points, and the static/final
+exclusion lives in `fieldInjectionPoints` UPSTREAM of the gate — so
+each cell is probed through the GATE, not assumed excluded earlier):
+- (a) inherited @Inject FIELD member through a bean-subclass
+  witness — the C7vu- RED cell itself;
+- (b) inherited @Inject METHOD member (initializer injection)
+  through the same witness — probed, not assumed: confirm the graft
+  routes method injection points through `memberGatewayAllows` and
+  record the routing in a plan fold;
+- (c) STATIC base member under a bean-subclass witness — injection
+  is the OPPOSITE regime from the observer analog (which had no
+  staticness filter because ArC has none; CDI 4.1 3.6: an injected
+  field is non-static). Disposition: the base's static members
+  decline. If `fieldInjectionPoints` already excludes them, pin the
+  cell green-side anyway (characterization pin, the item-5
+  precedent) so an upstream refactor cannot flip it silently;
+- (d) VISIBILITY: a private `@Inject` base field —
+  receipt-required (ArC member injection walk / CDI 4.1 3.6 allow
+  inherited private-field injection on the same bean instance);
+  the receipt (javap or ArC source walk, the #172 precedent) lands
+  with the GREEN commit, then the cell pins the retained fact;
+- (e) CONSTRUCTOR members: PLAN-238:647 removed the constructor
+  KIND — confirm on the grafted tree that no constructor injection
+  point reaches `memberGatewayAllows`; if one does, disposition it
+  explicitly (decline + record), never assume;
+- (f) FACT IDENTITY: the retained member's fact keeps the BASE as
+  owner (`Base#field`), mirroring the observer analog where the
+  base's inherited observer keeps the base's fact id while the
+  child's override emits its own — pinned in cell (a)'s assertions
+  (downstream matching depends on the choice).
+
+TDD cells: (a) RED; (b) RED; (c) green pin; (d) receipt + RED→GREEN;
+(e) routing confirmation + pin; no-witness decline; non-candidate
+witness decline (K57); veto decline (K50); one-level bound
+(grandchild does not witness through middle); pairwise with the
+K115 per-member gate cells.
 
 Confidence 0.7: the machinery template exists (seed item-1) and the
 ArC receipt class exists (RESOLUTION-159/172 javap receipts for the
@@ -113,9 +179,19 @@ position-checked by #242's item-4 anonymous gate). Design: extend
 set (same wiring style as `observerBeanEvidence`); a nested owner in
 that set passes the member gate. Keep the K112/K113 anonymous
 abstention intact; producers inside anonymous bodies must keep
-declining. TDD cells: the C7vvC shape RED, anonymous-producer
-decline (existing K112 regression), promoted-owner interplay,
-non-producer nested decline.
+declining. Owner name-form contract (plan-review MINOR-7, pinned):
+the producer candidate's owner identity comes from
+`scanner.factOwner`, which renders member types in the BINARY form
+`Nested$Helper`; `memberGatewayAllows`'s `owner` arrives from the
+caller in the declaring-type spelling — the admission set is built
+in ONE documented form (binary `Nested$Helper`), the caller-side
+lookup maps its owner spelling to that form before the contains
+check, and the RED cell asserts the admission (so a wrong form
+fails loudly at RED, not silently no-op). TDD cells: the C7vvC
+shape RED, anonymous-producer decline (existing K112 regression),
+promoted-owner interplay, non-producer nested decline,
+name-form mismatch control (a nested owner whose producer candidate
+carries a different-spelled owner still admits via the mapping).
 
 Confidence 0.75: bounded, the evidence channel pattern exists;
 risk is in ArC's dependent-bean discovery detail (receipt first).
@@ -124,18 +200,36 @@ risk is in ArC's dependent-bean discovery detail (receipt first).
 
 Design: a STRICT correlation variant for the observer key only —
 when the standard `correlatedMethod` abstains with `multi_type_file`
-evidence, retry a strict lookup that REMOVES only that guard and
-keeps `comment_corrupted_parameters`, `error_type_member`,
-`member_absent`, the bijection ambiguity handling, and the
-`withinDeclarationWindow` offset validation. Key invariant
-(§0.2): K125 stays green because correlation preserves the genuine
-type difference; the tag stays as defense-in-depth for the case the
-strict retry ALSO abstains (then the key falls back to text and the
-K125 pin's one-side-correlated residual applies, POSSIBLE-graded).
-Abstention visibility: the strict retry's multi_type_file tolerance
-must NOT suppress the #62 abstention evidence the standard path
-records (the diagnostics channel is untouched — the retry is a
-key-rendering concern, not a scan concern).
+evidence AND the index did not build-fail (the `withSilencedEvidence`
+case suppresses the code and never retries — §0.2), retry a strict
+lookup that REMOVES only that guard and keeps
+`comment_corrupted_parameters`, `error_type_member`, `member_absent`,
+the bijection ambiguity handling, and the `withinDeclarationWindow`
+offset validation (which wraps the WHOLE outcome, unique-member path
+included — §0.2). Key invariant (§0.2): K125 stays green because
+correlation preserves the genuine type difference (the index records
+the obscured parameter as the nested type's qualified name
+`demo.Child125.java.lang.String`); the tag stays as defense-in-depth
+for the case the strict retry ALSO abstains (then the key falls back
+to text and the K125 pin's one-side-correlated residual applies,
+POSSIBLE-graded). Abstention visibility: the strict retry is a
+KEY-RENDERING concern — the #62 abstention evidence per member is
+recorded exactly as today (the retry never suppresses or adds scan
+diagnostics).
+
+PRE-RED standing-pin sweep (plan-review MAJOR-3, the AGENTS
+weakness-disposition rule applied forward): the retry flows through
+the single-sourced `observerSignatureKey`, so it flips keys at ALL
+THREE consumers — the witness-map base keys
+(`observesMethodSignatureKeys`), the child collision set
+(`declaredSignatureKeys`), and the gate lookup
+(`witnessedFor`). Before any RED cell is authored, enumerate every
+observer-path cell in `FrameworkEntrypointFactsTest` whose fixture
+puts a SECOND INDEXED TYPE on the file of a base or child in the key
+path (multi-type file ⇒ today a forced TEXT key), and predict its
+post-retry verdict cell-by-cell. The sweep's table lands in the
+RESOLUTION-243 record before the RED commit; any cell whose
+prediction is not a clean keep goes into the plan as its own cell.
 
 Hazards to probe in the spike (and in RED/GREEN): (a) same child
 file with the override in one top-level type and a same-name
@@ -143,8 +237,9 @@ same-arity member in the OTHER top-level type — the bijection must
 disambiguate by offset window, else abstain (fail-open to text);
 (b) a multi-type file PLUS a comment-corrupted parameter text —
 comment guard fires first, stays abstained; (c) error-typed members
-in the group keep abstaining; (d) opt-out (`flpath.java.symbolindex
-=false`) keeps the whole text residual (K122).
+in the group keep abstaining; (d) opt-out
+(`flpath.java.symbolindex=false`) keeps the whole text residual
+(K122).
 
 Confidence 0.55 pre-spike (hardest; the \u0001 tag's recorded
 purpose is exactly "no cross-domain collisions" — relaxing at the
@@ -162,12 +257,40 @@ spurious `-1`/misparse and the K129 type-use anonymous gate
 degrades. Fix: make the inline scan whitespace-aware in the same
 style as main's current `qualifiedIdentifierEnd` (skipWhitespace
 between segments; a whitespace-separated dot is a SEGMENT SEPARATOR,
-not an identifier character). Boundary probes per AGENTS: empty
-segment after dot, single-char segment, `@ .` (dot immediately after
-@ with whitespace), newlines and tabs around the dot, trailing dot
-at EOF. TDD cell: the K129-shape anonymous gate with `@demo . Mark`
+not an identifier character). Fix: make the inline scan whitespace-aware in the same
+style as main's current `qualifiedIdentifierEnd` (skipWhitespace
+between segments; a whitespace-separated dot is a SEGMENT SEPARATOR,
+not an identifier character). The fix touches ONLY the name scan in
+`skipInlineTypeUseAnnotations` — `segmentAfterDot` itself is already
+whitespace-correct (§0.1 row 4).
+
+Boundary probes per AGENTS (plan-review NIT-8 — pinned expected
+verdicts, RUN not inspected, in the RED commit's scratch probe):
+- `@ . Mark` (dot immediately after @ with whitespace): TODAY
+  parses (the '.' is inside the consumed set and the loop lands on
+  an identifier start) — this is a MALFORMED shape (JLS requires an
+  IdentifierName after `@`); the fix defines it as `-1` (a bare dot
+  is a segment separator with an EMPTY first segment, and
+  `Character.isJavaIdentifierStart('.')` is false), so the cell
+  pins the NEW `-1` verdict explicitly;
+- pure overlap pair: `@A.B` and `@ A . B` must parse IDENTICALLY
+  (same end offset, same name) — the overlap-existence cell;
+- `@demo . Mark(...)` — whitespace name PLUS arguments: the
+  argument-skip arm must still find and skip the parenthesized
+  arguments;
+- empty segment after dot (`@demo . 5`): `-1` (identifier-start
+  fails);
+- single-char segments (`@a . b`): parse to end-of-name;
+- newlines and tabs (not just spaces) around the dot: parse —
+  JLS 3.5 whitespace includes them;
+- trailing dot at EOF (`@demo .`): the name ends at `demo` (a dot
+  with no following segment is NOT part of the name — matches both
+  main's and the segmented version's behavior).
+TDD cell: the K129-shape anonymous gate with `@demo . Mark`
 type-use annotation (RED on the grafted state), plus the
-ordinary-text control.
+ordinary-text control; the boundary probes above are asserted in
+the same cell family (or a companion cell for the `@ . Mark`
+verdict change).
 
 Confidence 0.85: small, local, main's own pre-graft
 `qualifiedIdentifierEnd` is the working template.
