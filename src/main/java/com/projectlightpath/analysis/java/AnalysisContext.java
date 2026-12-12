@@ -145,7 +145,7 @@ public final class AnalysisContext extends AnalysisContextAccessors {
       String fingerprint,
       List<DependencyCoordinateEntry> entries,
       DependencyCoordinateManifestPresence presence) {
-    public static final String SUPPORTED_SCHEMA_VERSION = "0.1.0";
+    public static final String SUPPORTED_SCHEMA_VERSION = "0.2.0";
     public static final String OWNER =
         "vulnerability-prioritization-engine/analysiscontext.Coordinator.Prepare";
 

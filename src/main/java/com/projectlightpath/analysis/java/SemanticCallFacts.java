@@ -378,7 +378,6 @@ public final class SemanticCallFacts {
     private final AnalysisContext.DependencyCoordinateManifest dependencyCoordinateManifest;
     private final List<AnalysisContext.SourceRoot> generatedSourceRoots;
     private final List<AnalysisContext.SourceRoot> sourceRoots;
-    private final String contextDigest;
 
     private RunMetadata(AnalysisContext context, AnalysisGraph graph) {
       contextId = context.id();
@@ -398,7 +397,6 @@ public final class SemanticCallFacts {
       dependencyCoordinateManifest = context.dependencyCoordinateManifest();
       generatedSourceRoots = List.copyOf(context.generatedSourceRoots());
       sourceRoots = List.copyOf(context.sourceRoots());
-      contextDigest = context.contextDigest();
     }
 
     /** Creates run metadata from the immutable context and provider graph inputs. */
@@ -476,11 +474,6 @@ public final class SemanticCallFacts {
       return sourceRoots;
     }
 
-    /** Returns the VPE-supplied context digest; null when absent (#245). */
-    public String contextDigest() {
-      return contextDigest;
-    }
-
     @Override
     public boolean equals(Object value) {
       if (this == value) {
@@ -505,7 +498,6 @@ public final class SemanticCallFacts {
            && Objects.equals(handoff, other.handoff)
            && Objects.equals(dependencyCoordinateManifest, other.dependencyCoordinateManifest)
            && Objects.equals(generatedSourceRoots, other.generatedSourceRoots)
-           && Objects.equals(contextDigest, other.contextDigest)
           && Objects.equals(sourceRoots, other.sourceRoots);
     }
 
@@ -528,7 +520,6 @@ public final class SemanticCallFacts {
            handoff,
            dependencyCoordinateManifest,
            generatedSourceRoots,
-          contextDigest,
           sourceRoots);
     }
 
@@ -550,7 +541,6 @@ public final class SemanticCallFacts {
            + ", handoff=" + handoff
            + ", dependencyCoordinateManifest=" + dependencyCoordinateManifest
           + ", generatedSourceRoots=" + generatedSourceRoots
-          + ", contextDigest=" + contextDigest
           + ", sourceRoots=" + sourceRoots
           + "]";
     }

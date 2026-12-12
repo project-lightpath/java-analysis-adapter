@@ -548,7 +548,8 @@ class ManualAnalysisAdvisoryTest {
   private Path serializedContext(
       Path root, Path sourceRoot, Path testRoot, Path classes) throws IOException {
     com.fasterxml.jackson.databind.node.ObjectNode node = JSON.createObjectNode();
-    node.put("schemaVersion", "0.1.0");
+    node.put("schemaVersion", "0.2.0");
+    node.put("contextDigest", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
     node.put("id", "manual-advisory-c9");
     node.put("fixtureId", "manual-advisory-c9");
     node.put("framework", "quarkus");
