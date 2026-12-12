@@ -743,8 +743,10 @@ ancestor → `invalid_path`, never a fingerprint of an unadmitted file.
 effective model OFFLINE: `ModelBuildingRequest` with the raw POM as the
 model source, a resolver-backed `ModelResolver` over the seeded
 repository (file transport only — no new remote reach; the
-offline/remote-forbidden rules unchanged), no profile activation beyond
-the request's `activeProfiles`. Extraction reads the effective model's
+offline/remote-forbidden rules unchanged), profile policy per
+D10/D11/D13 (explicit ids, request-derived userProperties activation,
+activeByDefault per real-Maven suppression semantics, jdk/os/file
+fail-closed pre-scans). Extraction reads the effective model's
 dependency list (managed versions injected, parent inheritance and
 property interpolation applied by the builder), carrying `type`,
 `classifier` (explicit override only, else the type's default),
@@ -954,13 +956,79 @@ attr-arm/E7/S′/X-model a-e + identity/R10/R10d/X9/fixture-escape.
   profile's dependency resolves AND `activeMavenProfiles` still equals
   the request list with every source `explicit`.
 
-Confidence after folding round 2: **0.88** — the two policy majors are now
-decided with probes on record (both G1 options probed by the reviewer:
-empty-props throw, userProperties fire); what remains is standard
-execution risk on the D9 rewrite, fenced by the model cells and the
-pre-agreed X-model-h ledger exit. Fresh round-3 reviewer audits this fold;
-escalation trigger: it re-opens D9/D10/D11/D12 themselves rather than
-sharpening cells.
+## Round-3 adversarial amendments (folded; fresh reviewer mandated H1–H6, D13)
+
+- **H1 (BLOCKER, super-POM `central` exemption).** Probed: `DefaultModelBuilder`
+  pushes `(id=central, url=https://repo.maven.apache.org/maven2)` into
+  `ModelResolver.addRepository` on EVERY build (no-repository, no-parent
+  POM, MINIMAL level) — F3's rule as written rejects every POM and
+  X-model-identity can never green. DECISION: the custom resolver's
+  `addRepository` whitelists EXACTLY the `(id=central,
+  url=https://repo.maven.apache.org/maven2)` pair (both components — id-only
+  matching cannot be used: a prepared POM can re-declare id `central` with
+  a foreign URL); the whitelisted super-POM repository is INERT by
+  construction (the session's file-only/offline_transport means no request
+  ever reaches it). Cells: X-model-identity greens THROUGH the exemption;
+  X-model-i′ a POM-declared `central` id with a foreign URL still rejects
+  `remote_repository_forbidden`; X-model-i (parent-declared network repo)
+  unchanged. D5 ledger line for the exemption.
+- **H2 (MAJOR, os activation never throws it silently deactivates — D13
+  pre-scan).** Probed: `<os><name>Linux</name></os>` with empty system
+  properties → BUILD-OK, profile dependency ABSENT. DECISION: a
+  PRE-SCAN over the raw POM plus every seeded-lineage POM reads
+  `activation/os` and rejects `profile_activation_unsupported` BEFORE
+  model building — empty-by-policy system properties mean an os decision
+  can never legitimately replay, so silent deactivation (wrong rows) is
+  the unacceptable arm and coded abstention is spent instead. Cell
+  X-model-e3 (os activation → coded).
+- **H3 (MAJOR, `<file>` activation is host/CWD-dependent).** Probed:
+  relative `<exists>` never fires (both present and missing arms);
+  ABSOLUTE `<exists>/etc/hosts</exists>` FIRES and injects its dependency.
+  DECISION: same D13 pre-scan family — `activation/file` anywhere in the
+  lineage rejects `profile_activation_unsupported`; the helper never lets
+  host-filesystem state make a row decision. Cell X-model-e4 (file
+  activation → coded; both exists/missing fixture arms must reach the
+  same code). Lineage POMs for the pre-scan are exactly the ones the
+  custom ModelResolver resolves (recorded as they are fetched; the
+  pre-scan reads them from disk under the same policy).
+- **H4 (MAJOR, error-code taxonomy pinned).** With H2/H3 pre-scanned,
+  the model-building catch path classifies its failures EXPLICITLY:
+  `profile_activation_unresolved`?? no — `profile_activation_unsupported`
+  covers jdk-activation problems DETECTED IN THE BUILT RESULT; the
+  discriminator is the version-pinned problem message marker
+  "Failed to determine Java version for profile" (maven-model-builder
+  3.9.11 is digest-pinned by the pom; the marker is cell-pinned so
+  a version bump that rewords it fails loudly at RED, not silently in
+  production); EVERY other `ModelBuildingException` /
+  `UnresolvableModelException` failure wraps to `effective_model_unresolved`.
+  Cells: X-model-e2 (jdk → profile_activation_unsupported), X-model-f′
+  (parent absent → effective_model_unresolved), X-model-g′ (version-less
+  dependency without management → effective_model_unresolved), plus the
+  marker cell (reword the pinned message → the classification cell goes
+  RED).
+- **H5 (MEDIUM, profile-matrix interaction cells).** Probed real-Maven
+  semantics now pinned pairwise per AGENTS: X-model-d fires-alone stays;
+  d2: activeByDefault profile SUPPRESSED when an explicit sibling id
+  activates (abd dependency absent); d3: the same suppression under a
+  property-activated sibling; P7c arm: explicitly naming the
+  activeByDefault profile's own id keeps IT active; e1-negative: a
+  property profile with empty request properties does NOT fire, NO
+  error (pins the silent direction the G1 rewrite dropped).
+- **H6 (MEDIUM, in-place reconciliation).** The D9 sentence "no profile
+  activation beyond the request's `activeProfiles`" is corrected to
+  "profile policy per D10/D11/D13: explicit ids, request-derived
+  userProperties activation, activeByDefault per real-Maven suppression
+  semantics, jdk/os/file fail-closed pre-scans"; F1's X-model-e bullet
+  is corrected to the G1/H matrix (e1 property fires off userProperties,
+  e2 jdk coded, e3 os coded, e4 file coded, e1-negative silent).
+
+Confidence after folding round 3: **0.89** — every finding carried a
+probe receipt and is decided in plan text; the remaining risk is
+execution-only (the D13 pre-scan's lineage traversal and the H1
+exemption edge cells), both fenced by named cells. Fresh round-4
+reviewer audits this fold; the escalation trigger descends from
+round 2: re-opening D9's ARCHITECTURE (model building at all) rather
+than sharpening its cells or policy details is the escalate condition.
 
 Review-round history: rounds 1–4 (12 → 9 → 8 → 3 findings) produced
 revs 2–5; implementation, REVIEW_244_1 (implementation review folds
