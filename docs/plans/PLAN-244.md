@@ -147,21 +147,50 @@ deleted reference on the probed constructs. Generated during review round 1
 - v3 (xmlns declarations dropped; prefixed non-XSI attribute rendered bare;
   sorted after unprefixed): 
   `cb9686422cca4a3bb19b873af326adc835b380b9a9558fe53f5c7472d862dd43`
+- v4 (round 2, F15 — the prefix-RENAME path and `xml:*`, neither touched by
+  v1–v3: `foo:schemaLocation` with `foo` bound to the XSI NAMESPACE URI
+  renders `xsi:schemaLocation`; `xml:space` renders bare `space`; sort is by
+  RENDERED name — `plain`, `q`, `space`, `xsi:schemaLocation`):
+  `<r><e plain="v" q="1" space="preserve" xsi:schemaLocation="urn:a loc">t</e></r>`
+  with SHA-256 `f6ef6efc720ffa991aa20c18034a412d944ecff229dee0095beb5c090248de47`.
+  A DOM port that keyed off the document prefix instead of the namespace URI
+  would pass v1–v3 and fail v4 — this vector closes that cell.
 
-**F6 — literal line breaks in attribute values (review round 1).** XML 1.0
-§3.3.3 attribute-value normalization converts literal LF to a single space in
-any conforming Java DOM parse; Go's `encoding/xml` does not normalize (which
-is why the Go code re-normalizes CR/CRLF→LF itself). A literal newline in an
-attribute value therefore DIGESTS DIFFERENTLY under a DOM port — the construct
-is probed by a Go-generated vector and handled fail-closed in Java:
-`XmlC14n` rejects the input (coded failure) via a raw-lexical guard (a
-comment/PI/CDATA-aware scanner over the source bytes that rejects literal
-CR/LF inside attribute-value quote regions) rather than silently producing
-non-reference bytes. Character references (`&#13;`, `&#10;`) bypass
-normalization and converge in both — pinned convergent by vector v2. The Go
-reference ACCEPTS the literal-newline construct while this port rejects it:
-direction of safety is fail-closed (AGENTS: no fabricated equivalence);
-recorded in RESOLUTION-244.
+**F6 — literal line breaks and TAB in attribute values (review round 1,
+extended by round 2 F13).** XML 1.0 §3.3.3 attribute-value normalization
+converts literal #x9, #xA, #xD to a single space in any conforming Java DOM
+parse; Go's `encoding/xml` does not normalize (which is why the Go code
+re-normalizes CR/CRLF→LF itself). The COMPLETE divergence set between a
+conforming DOM and Go-raw is exactly {TAB, LF, CR} (space is identity on both
+sides). Each construct digests differently under a DOM port — probed by
+Go-generated vectors and handled fail-closed in Java: `XmlC14n` rejects the
+input (coded failure) via a raw-lexical guard — a STATE MACHINE, not a regex
+(round-2 design verdict: states CONTENT / COMMENT / PI / CDATA / TAG with
+independent single/double-quote substates; `>` exits TAG only outside quotes;
+run on the exact string handed to the parser, i.e. AFTER CRLF normalization —
+literal CR has already become LF and is still caught) that rejects literal
+TAB, CR, and LF inside attribute-value quote regions. Character references
+(`&#9;`, `&#13;`, `&#10;`) bypass normalization and converge in both — pinned
+convergent by vector v2 (plus a `&#9;` cell). Go-generated fixture: a literal
+TAB and LF in attribute values — Go canonicalizes it to SHA-256
+`d4e0c230d2ff50a7bf8365fd33754b3a114ae2bb3d6a8e1145ac5bc89faf42f7`; the
+Java port REJECTS it with the coded guard. The Go reference ACCEPTS these
+constructs while this port rejects them: direction of safety is fail-closed
+(AGENTS: no fabricated equivalence); recorded in RESOLUTION-244.
+
+**F16 — duplicate rendered attribute names (round 2).** Go sorts attributes
+with an UNSTABLE sort by rendered name; two attributes collapsing to the same
+rendered name (`p:attr` + `attr`; probed — Go emits
+`<e attr="v" attr="w">t</e>`, malformed canonical XML in an
+implementation-determined order). The port REJECTS duplicate rendered
+attribute names (coded failure, cell C8) rather than mirroring the unstable
+permutation.
+
+**F17 — BOM / encoding declaration (round 2).** Go's `xml.Decoder` rejects a
+UTF-8 BOM and any non-UTF-8 encoding declaration; Java's DOM silently skips a
+BOM and only fails on genuinely non-UTF-8 bytes. The raw-lexical guard adds
+two lexical rejections matching Go: a leading U+FEFF, and a non-UTF-8
+encoding token in the XML declaration. One cell (C9).
 
 **Canonical JSON (F2).** The deleted Go `CanonicalJSON` re-encodes strings via
 `json.Marshal`, which by default HTML-escapes `<`, `>`, `&` and ALWAYS escapes
@@ -172,6 +201,18 @@ characters. Decision D6 (new): this repo pins the **Java/no-escape rule**
 rule; U+2028/U+2029 pass through raw; W9/I-cell vectors pin it; RESOLUTION-244
 must tell any future Go caller to use a custom encoder (`SetEscapeHTML(false)`
 is NOT sufficient — U+2028/2029 remain escaped) or the protocol forks.
+
+**F14 — canonical-JSON number rule (round 2).** The three references diverge
+on numbers: Go re-emits the verbatim token text (`json.Number.String()`); the
+recovered Java helper parsed `BigDecimal` and rendered
+`BigDecimal.toString()` (`"1e2"` → `"1E+2"`); Jackson loses token text
+entirely (Double renders `100.0`). The only numeric slot in a legitimate
+request is `occurrenceIndex`. Pin the fail-closed rule (stricter than the
+recovered helper's exponent-tolerant scale check, recorded in D5's ledger):
+decode REJECTS any JSON number token that is not a plain decimal integer —
+fraction, exponent, and `+`-sign tokens rejected by name; canonical stringify
+renders numbers via `Integer`/`Long`/`BigInteger` `toString()` only — plain
+decimal, never scientific, never a trailing `.0`.
 
 ### Existing adapter state
 
@@ -216,12 +257,14 @@ hard-empty and remotes are rejected before any resolver machinery exists.
    and row shape (row adds `firstOccurrenceIndex`), occurrence keys,
    generated-step rules.
 2. `MavenEvidenceJson` — strict JSON→`Map<String,Object>` decode (Jackson
-   strict mapper + explicit field-kind validation: strings nonblank, integer
-   occurrence indices exactly (no fraction/overflow), arrays of nonblank
-   strings, scalar-string maps, no unknown/missing fields, no nulls) and
-   canonical JSON stringify per D6 (byte-sorted object keys via UTF-8 byte
-   comparison; Java-reference escaping — `"`/`\`/control chars only, NO HTML
-   escaping, U+2028/U+2029 raw; numbers as originally parsed). Duplicate-key
+   strict mapper with `USE_BIG_INTEGER_FOR_INTS` so plain integer tokens
+   survive as `BigInteger`, plus explicit field-kind validation: strings
+   nonblank, integer occurrence indices exactly per F14's plain-decimal rule,
+   arrays of nonblank strings, scalar-string maps with nonblank keys,
+   no unknown/missing fields, no nulls) and canonical JSON stringify per D6
+   and F14 (byte-sorted object keys via UTF-8 byte comparison;
+   Java-reference escaping — `"`/`\`/control chars only, NO HTML escaping,
+   U+2028/U+2029 raw; integers via `BigInteger.toString()`). Duplicate-key
    and trailing-token rejection ride the strict mapper.
 3. `MavenInvocationFingerprint` — preimage rule: canonical stringify of the
    request object with `mavenInvocationFingerprint` forced to `""`; also
@@ -248,11 +291,15 @@ hard-empty and remotes are rejected before any resolver machinery exists.
    `(?:^|[\x20\t\r\n="'(])/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)+`); fingerprint
    = SHA-256 of the canonical bytes; verify against the request's
    `effectivePomFingerprint` (mismatch = coded failure). The replacements are
-   plain substring replacement, exactly as both references — prefix-overlap
-   behavior (a seeded path that is a strict prefix of a longer differing path)
-   is PINNED by a boundary cell, not "fixed" (any residual corruption is
-   caught by the unstable-path rejection downstream in the common case and
-   documented as a residual).
+   plain substring replacement, exactly as both references — but the two
+   references replace DIFFERENT spellings (F18, round 2): `Main.java`
+   replaced RAW request strings, Go replaced `Clean`/`ToSlash`-NORMALIZED
+   spellings. The port follows the GO semantics (normalized, forward-slash
+   spellings), per D1's rule of preferring the stricter reference; recorded
+   in D5's ledger. Prefix-overlap behavior (a seeded path that is a strict
+   prefix of a longer differing path) is PINNED by a boundary cell, not
+   "fixed" (any residual corruption is caught by the unstable-path rejection
+   downstream in the common case and documented as a residual).
 6. `MavenProjectPoms` — secure namespace-aware POM reader; direct +
    active-profile dependency extraction (scope default `compile`); file-only
    repository validation for POM-DECLARED repositories (any declared URL must
@@ -345,10 +392,23 @@ consequences run in GREEN: `make supply-chain-scan`, `make license-inventory`
   `0.1.0`) is now owned by THIS repository. The canonical-JSON,
   invocation-fingerprint, and c14n byte rules are pinned here by committed
   vector tests so any future Go caller can align. Recorded protocol changes
-  vs the deleted reference: CLI argument form (F12), the helper-JAR
-  fingerprint fallback constant (renamed to names this repo's artifact —
-  `sha256("java-analysis-adapter-maven-evidence-0.1.0")` — the old constant
-  names the deleted VRE-side artifact), D6, F6.
+  vs the deleted reference (the reconcile ledger — F19, round 2; every entry
+  is fail-closed): CLI argument form (`--request=<path>` house style, was
+  `--request <path>`); the helper-JAR fingerprint fallback constant renamed
+  to `sha256("java-analysis-adapter-maven-evidence-0.1.0")` (the old constant
+  names the deleted VRE-side artifact); D6 (no-escape canonical JSON);
+  F6/F13 (attribute-value literal TAB/CR/LF rejected — Go accepted); F14
+  (plain-decimal-integer-only numbers — the recovered helper tolerated
+  exponent tokens); F16 (duplicate rendered attribute names rejected);
+  F17 (BOM and non-UTF-8 declarations rejected); F18 (replacement spellings
+  normalized, Go semantics — the recovered helper replaced raw spellings);
+  unstable-absolute-path rejection EXISTS ONLY IN GO — the recovered Java
+  helper lacked it, and the port keeps it (additive here); W11 mountMap
+  shape validation (sorted-by-ID, `/external/<index>`) is ADDITIVE — the
+  recovered helper validated no mountMap elements; R7 relative-entry
+  rejection is STRICTER — the recovered helper CWD-absolutized relative
+  entries (practical outcome equivalent: the coordinate lookup then missed),
+  the port rejects them.
 - **D6 — canonical JSON bytes**: Java/no-escape rule pinned (see divergence
   section above); future Go callers need a custom encoder.
 
@@ -376,11 +436,15 @@ consequences run in GREEN: `make supply-chain-scan`, `make license-inventory`
   code-unit order differs — kills a `String.compareTo` regression); W3
   duplicate JSON key rejected; W4 trailing tokens rejected; W5 unknown /
   missing request fields rejected by name (16-field exact set); W6 nulls for
-  required fields rejected; W7 integer occurrence index exact-rejected for
-  fractional/overflow; W8 pins canonical bytes' SHA-256 (committed fixture);
-  W9 D6 escaping: control chars, `"`/`\`, NO HTML escaping of `<`,`>`,`&`
-  (pins the owned rule — the Go reference's default `json.Marshal` behavior
-  is the documented divergence), U+2028/U+2029 raw.
+  required fields rejected; **W7 F14 numeric cells: `occurrenceIndex` given
+  `1e2`, `1.0`, `+1`, `1E2` each rejected by name; a plain integer round
+  trips verbatim through canonical stringify as `BigInteger.toString()`**;
+  W8 pins canonical bytes' SHA-256 (committed fixture); W9 D6 escaping:
+  control chars, `"`/`\`, NO HTML escaping of `<`,`>`,`&` (pins the owned
+  rule — the Go reference's default `json.Marshal` behavior is the
+  documented divergence), U+2028/U+2029 raw; **W9b blank map keys rejected
+  (properties/step-properties) — carried from the recovered helper's
+  `scalarMap` blank-key check (F21)**.
 - **W10 generated steps (F8)**: kind not in `maven`/`non_maven` rejected;
   maven step with `argv` or `tool` rejected; maven step `goal` must match the
   GOAL token pattern; maven-step optional `properties` scalar-validated;
@@ -392,7 +456,10 @@ consequences run in GREEN: `make supply-chain-scan`, `make license-inventory`
 
 `MavenInvocationFingerprintTest`:
 - I1 SUCCESS: canonical request → **Go-reference golden fixture** (generated
-  by running the recovered `MavenInvocationFingerprintFor` in scratch);
+  by running the recovered `MavenInvocationFingerprintFor` in scratch; the
+  fixture and its digest
+  `1a03e7e931bc8dfc6e1756b7279839bc406f345364dbf6d0c687748f9fd9b1ea` are
+  pinned here for tamper evidence, F20);
 - I2 REPLAY MISMATCH: tampered fingerprint → coded failure naming both
   values; I3 preimage excludes the fingerprint field (changing ONLY it does
   not change the digest); I4 non-sorted/duplicate profiles rejected; I5
@@ -401,21 +468,29 @@ consequences run in GREEN: `make supply-chain-scan`, `make license-inventory`
   not a golden match)**.
 
 `XmlC14nTest` (c14n11-v1 port):
-- C1 golden vectors v1–v3 (committed fixtures with the digests above);
-  **C1b the F6 attribute-literal-newline vector: Go canonicalizes it (fixture
-  committed), the Java port REJECTS it with the coded raw-lexical guard**;
+- C1 golden vectors v1–v4 (committed fixtures with the digests above; v4 —
+  round 2, F15 — pins the XSI-namespace-URI rename and bare `xml:*` rendering
+  that v1–v3 leave untouched);
+  **C1b the F6/F13 attribute-literal-TAB/LF/CR vectors: Go canonicalizes the
+  fixture (committed, digest
+  `d4e0c230d2ff50a7bf8365fd33754b3a114ae2bb3d6a8e1145ac5bc89faf42f7`), the
+  Java port REJECTS it with the coded raw-lexical guard — TAB arm covered**;
   C2 xmlns declarations omitted; C3 comments/PIs/DOCTYPE excluded or
-  rejected; C4 `&#13;`/`&#10;` character references converge (golden v2) and
+  rejected; C4 `&#9;`/`&#13;`/`&#10;` character references converge and
   literal-CR text normalizes; C5 non-whitespace text outside root rejected;
   C6 multiple roots/trailing garbage rejected; C7 CDATA counted as text
-  (golden v1).
+  (golden v1); **C8 F16: duplicate rendered attribute names
+  (`p:attr` + `attr`, and an `xml:space` + `space` pair) rejected**;
+  **C9 F17: leading BOM rejected; non-UTF-8 encoding declaration rejected**.
 
 `EffectivePomCanonicalizerTest`:
 - E1 SUCCESS → pinned fingerprint; E2 seeded-repo/workspace/pom replacements
-  applied in order (occurrence-overlap probe: a path that is both workspace
-  and seeded-repo spelled one way); **E2b F10 prefix-overlap boundary: a
-  seeded-repo path that is a strict prefix of a longer differing path —
-  plain-substring replacement semantics pinned exactly (documented
+  applied in order, over NORMALIZED forward-slash spellings (F18 — a request
+  spelling with a trailing slash or doubled separator still matches the
+  cleaned form, Go semantics); E2-occurrence-overlap probe: a path that is
+  both workspace and seeded-repo spelled one way; **E2b F10 prefix-overlap
+  boundary: a seeded-repo path that is a strict prefix of a longer differing
+  path — plain-substring replacement semantics pinned exactly (documented
   corruption), not normalized away; E2c single-character path component
   cell**; E3 UNSTABLE PATH: a leftover host absolute path → coded failure;
   E4 FINGERPRINT MISMATCH: wrong request fingerprint → coded failure; E5
@@ -448,11 +523,16 @@ in-test, port of the recovered `MainTest` harness):
   remote, pinned).**
 
 `DependencyCoordinateFingerprintsTest` (pure function, F1 rescope):
-- M2 golden vector (Go-generated, digest above): two external rows + base →
-  manifest fingerprint; M-label rules: `repo:<relative>` labels use
-  slash-separated root-relative paths; an external row without a fingerprint
-  is rejected; ordering is (label, tuple) byte-wise (cell with rows supplied
-  out of order).
+- M2 golden vector (Go-generated, digest above): fixture defined INLINE here
+  (F20) — base `1111…1` (64 ones), two rows: (com.example, direct, 1.0.0,
+  empty classifier, fingerprint `2222…2` (64 twos), external label
+  `external:2222…2`) and (com.example, transitive, 1.0.0, empty classifier,
+  fingerprint `3333…3` (64 threes), external label `external:3333…3`) →
+  manifest fingerprint
+  `559eac410c98062f5940b3955165878059e9806eb4306a4b9cc39d42522336c7`;
+  M-label rules: `repo:<relative>` labels use slash-separated root-relative
+  paths; an external row without a fingerprint is rejected; ordering is
+  (label, tuple) byte-wise (cell with rows supplied out of order).
 
 `MavenEvidenceServiceTest` (end-to-end cells demanded by the issue):
 - X1 SUCCESS (full happy path over the seeded fixture: 10-field response with
@@ -471,13 +551,20 @@ writes the response atomically.
 
 ## Commit sequence (TDD)
 
-1. `PLAN_244` — this document (documentation commit; revision 2 folds review
-   round 1).
+1. `PLAN_244` — this document (documentation commit; revision 3 folds review
+   rounds 1–2).
 2. `RED_244` — all test classes above + pom dependency additions
    (behavior-neutral compile inputs; the recovered helper is NOT copied) +
-   committed golden fixtures (c14n v1–v3 + Go invocation-fingerprint fixture
-   + fingerprint golden) + minimal compile stubs if needed to satisfy javac,
-   documented in the message. Tests failing red for the right reason.
+   committed golden fixtures (c14n v1–v4, the F6/F13 TAB/LF rejection
+   fixture with its Go digest, the Go invocation-fingerprint fixture with
+   digest `1a03e7e9…`, and the M2 fingerprint golden fixture) + minimal
+   compile stubs if needed to satisfy javac, documented in the message.
+   Tests failing red for the right reason. **F21 implementation note: the
+   production code is written FRESH in house idioms, not translated from
+   the recovered `Main.java` — no `catch (Exception)` (required PMD rule),
+   no dead recursive walk, the raw-lexical guard decomposed into per-state
+   methods up front (CognitiveComplexity ceiling 20, reportLevel config
+   `config/pmd-production.xml:16-19`).**
 3. `GREEN_244` — the implementation, one commit. Message states: new runtime
    dependencies (7-jar probe surface), no scan-diagnostic blast radius
    (helper is outside the scan pipeline), decisions D1–D6, F1 rescoping.
@@ -524,9 +611,15 @@ writes the response atomically.
   subagent — loop until no new addressable findings.
 - `@coderabbitai full review` on the PR; monitor + disposition.
 
-Confidence: **0.90** (up from 0.86): the round-1 BLOCKER (uncomputable
-manifest envelope) is removed and every byte-rule divergence now has a
-pinned, vector-backed decision (v1–v3 generated; invocation-fingerprint and
-coordinate-fingerprint goldens produced in scratch). Remaining risk:
-supply-chain gate fallout ([7-jar probe surface is small]) and PMD/coverage
-fit — both gate-caught.
+Confidence: **0.92** (up from 0.90): round 2 found no blocker and its two
+majors (F13 TAB in the guard set, F14 numeric canonicalization) extend the
+same divergence-cell families round 1 opened, now fully closed with
+Go-generated vectors (v4, the TAB/LF fixture, reproduced goldens). The D5
+ledger now reconciles EVERY adopted divergence with the deleted references.
+Remaining risk: supply-chain gate fallout (7-jar probe surface is small) and
+a possible PMD placement round for the scanner class — both gate-caught per
+the commit sequence.
+
+Review-round history: round 1 (12 findings, BLOCKER 1) → rev 2; round 2
+(9 findings, 2 MAJOR) → this rev 3; a fresh round-3 reviewer checks the
+fold before RED.
