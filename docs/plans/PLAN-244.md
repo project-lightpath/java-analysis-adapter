@@ -807,13 +807,99 @@ RESOLUTION-244 CR-disposition table. Then inline replies on each
 CodeRabbit thread naming the action taken, and `@coderabbitai review` for
 the follow-up pass.
 
-Confidence after triage: **0.91**. All 12 findings verified against this
-tree; 3 probes decided the ambiguous ones (CR3 NPE, CR4 collision, CR10
-wrong-reason); the single heavy item (D9) carries the most residual risk
-(offline effective-model construction in a jailed environment), fenced
-by three model cells and the unchanged offline/remote rules. A fresh
-adversarial reviewer signs off before implementation; escalate if it
-structurally challenges D9 rather than improving it.
+## Round-1 adversarial amendments (folded; fresh reviewer mandated F1–F10)
+
+- **F1 (BLOCKER, D9 profile policy reset).** The named machinery cannot be
+  told "ID-only": `DefaultModelBuilderFactory` always runs the profile
+  selector, and `activeByDefault=true` profiles activate whenever no other
+  profile activates in the same POM; jdk/property activators evaluate
+  against request system/user properties. DECISION (D10): adopt REAL-Maven
+  profile semantics — that IS the reference environment (the recovered
+  runner executed inside prepared builds), so it is the fidelity direction,
+  not a divergence to suppress. The request's `activeProfiles` feed
+  `activeProfileIds`; the request's `properties` map feeds `userProperties`
+  (interpolation and activation both replay the recorded invocation). Cells:
+  X-model-d `activeByDefault` profile dependency IS resolved (RED today);
+  X-model-e a jdk/property-activated profile does NOT fire given empty
+  request properties.
+- **F2 (MAJOR, D9 ModelResolver surface).** `DefaultModelResolver` is
+  package-private — adapter code cannot instantiate it. D9 ships a
+  hand-written `ModelResolver` implementing all five members
+  (`resolveModel(String,String,String)`, `resolveModel(Parent)`,
+  `resolveModel(Dependency)` — import-scope BOM path —, `addRepository` ×2,
+  `newCopy()`), reusing the `RepositorySystem`/session that
+  `SeededRuntimeResolver.repositorySystem()`/`session()` build. Every
+  `ModelBuildingException`/`UnresolvableModelException` path wraps to a
+  CODED error. Cells: X-model-f parent absent from the seed → coded;
+  X-model-g version-less dependency without management → coded (never
+  silently dropped, never uncoded); X-model-h import-scope BOM seeded →
+  managed versions applied (probe BOM wiring offline at RED; if import
+  resolution needs machinery beyond the jailed repo, record a D5 ledger
+  exclusion and drop the cell — escalation if it becomes structural).
+- **F3 (MAJOR, D9 jail escape).** Model building reads parents/BOMs from
+  the seed, and `DefaultModelBuilder` feeds inheritance-chain repositories
+  to `ModelResolver.addRepository`. The custom resolver's `addRepository`
+  enforces the same policy as the raw path: only `file:` URLs under the
+  seeded repository; anything else → `remote_repository_forbidden`. Cell
+  X-model-i: parent POM inside the seed declares a network repository →
+  coded rejection during model building.
+- **F4 (MAJOR, CR4 completeness).** Surrogate rejection extends to every
+  string reaching a fingerprint preimage: ONE predicate
+  (`hasUnpairedSurrogate`) applied at decode time to string tokens AND
+  object member names (`parseObjectTree`), and to map keys inside
+  `scalarMap`/step properties; PLUS a write-side fail-closed check in
+  `escapeJson` (the canonical writer aborts on an unpaired surrogate),
+  which closes the response/self-admission side. Cells: `properties` key
+  `"\uD800"` → coded; canonical-writer write of a lone surrogate → coded.
+- **F5 (MEDIUM, CR9).** Unknown `<type>` (registry `get` → null, probed
+  with `bundle`) is a coded rejection, never silent degradation; artifact
+  path derivation uses the type's extension instead of the hardcoded
+  `.jar`, and admitted types are bounded to those in the session's
+  `ArtifactTypeRegistry` (Maven default handlers). Cell: `<type>bundle</type>`
+  → coded (R10d).
+- **F6 (MEDIUM, CR12).** The fixture builders stop using `.formatted` for
+  path slots (a `%`-bearing tmpdir breaks `UnknownFormatConversionException`
+  before escaping matters): text-block templates switch to sentinel
+  replacement for the path slots, `jsonEscape` covers EVERY interpolated
+  value including the raw `StringBuilder.append` occurrence entries. Cell:
+  workspace and seeded paths containing `"` and `%` round-trip through
+  `valid()`.
+- **F7 (MEDIUM, D9 wrong-rejection guard).** The request pins
+  `setValidationLevel(VALIDATION_LEVEL_MINIMAL)` with rationale (STRICT
+  would wrongly reject VPE-prepared minimal POMs the raw extractor accepts:
+  the standard fixture has no `<name>`/`<packaging>`). The hardened
+  `readPom` (doctype/XXE rejection) stays FIRST over the same bytes before
+  the builder's own reader sees them. X-model-identity: rebuild the
+  UNMODIFIED standard fixture's model → byte-identical rows to today's raw
+  extraction (continuity arm, guards the acceptance form of the primary
+  bug class).
+- **F8 (MINOR, D7).** E6b gains an attribute-position arm
+  (`value="/opt"`); CDATA `/opt` is a true positive post-fix (canonical
+  output flattens CDATA to text — `c7CdataIsText`); comments/PIs are
+  stripped (c3), no false positives from them.
+- **F9 (MINOR, prose).** The stale "round 3 … → this rev 4" history
+  paragraph below is corrected: rounds 1–4 made revs 2–5; the
+  implementation + REVIEW_244_1/REVIEW_244_2 (adversarial implementation
+  review; full-tree sweep) followed; REV 6 is this CodeRabbit fold, now
+  amended by its own round-1 adversarial review (F1–F10 here).
+- **F10 (MINOR, gates).** maven-model and maven-model-builder become
+  EXPLICIT direct declarations at 3.9.11 (match maven-resolver-provider;
+  transitive-only reliance was the gap) — no tree change, SBOM/licenses
+  unchanged; the new hand-written `ModelResolver` implementation class
+  must itself survive `make java-lint` with zero NEW findings
+  (complexity/imports/CPD budgeted in RED design: per-resolve-method
+  decomposition).
+
+Pins-nothing audit accepted (F-round dimension d): R10b/R10c/S′b/E7b are
+CONTROLS, not RED arms; the RED set is W14/W15/W13′/W10′/CR6-cell/E6/E6b/
+attr-arm/E7/S′/X-model a-e + identity/R10/R10d/X9/fixture-escape.
+
+Confidence after folding round 1: **0.90** — every finding was factual and
+is now closed in plan text; the two probes the reviewer ran (unknown-type
+null, DefaultModelResolver visibility) are recorded as plan facts. The
+remaining unknown is X-model-h (offline import-scope BOM), with a
+pre-agreed ledger exit that bounds it. A fresh round-2 reviewer audits
+this fold.
 
 Review-round history: round 1 (12 findings, BLOCKER 1) → rev 2; round 2
 (9 findings, 2 MAJOR) → rev 3; round 3 (8 findings, 4 MAJOR, all folded)
