@@ -887,3 +887,77 @@ and RED baselines live in #250):
 Verification will run against BOTH the merge-base population and the
 #248-relaxed tree (the population delta is the #248 interaction; the
 seam is ours). RED baselines lift the receipted fixtures directly.
+
+## §CR2 — CodeRabbit round 2 on PR #247: the 6-thread disposition plan
+
+**Triage** (all verified against current code): the round-2 sweep is
+CONFIRMATORY on the 14 closed threads (6 explicit acks / skip-OK marks)
+and opens 6 new items — 5 fresh findings + 1 latent defect IN MY ROUND-1
+FIXES surfaced by their probes. One is a MAJOR regression-crash. All six
+are in-scope (each rides #246's own round-1 machinery).
+
+- **Q1 (4898901346, MAJOR NPE — a P9 regression)**: the in-literal
+  pre-class shape `@ApplicationScoped @Note("@Inject H f;") class Bean {}`
+  lets INJECT_FIELD match inside the class-header literal (CR-probed).
+  The P9 gate calls `innermostType(file, matcher.start()).kind()` and
+  innermostType returns null for a match BEFORE any type body → NPE →
+  `injectionPoints()` dies for the whole file (Stability Major; the
+  pre-P9 `typeContaining` path handled the region gracefully). Fix:
+  null-check — `innermostType(...) == null → continue` — which is ALSO
+  the truthful verdict (a match before any class body is the documented
+  §C in-literal garbage; the residual keeps its in-body shape only).
+  RED cell k159 (the CR fixture verbatim: the crash reds by ERROR
+  pre-fix; post-fix no injection fact, the class's real arms emit).
+- **Q2 (4898901361, Unicode boundary — a P3 refinement)**: Java's `\\w`
+  is ASCII-only by default, so my `[\\w$]` lookarounds miss Unicode
+  identifier parts — `éstatic` return types false-trip "static" again
+  (the exact class P3 was built to kill). Fix: BOTH lookarounds use
+  `\\p{javaJavaIdentifierPart}` (Unicode by definition, and includes
+  `$` — Character.isJavaIdentifierPart('$')=true). RED cell k160
+  (`@Inject éstatic init(H h)` in a bean: EMITS pre-corrupted-red...
+  current-tree behavior = wrongly declines → RED asserts EMIT).
+- **Q3 (4898901356, nested-quantifier Regex ambiguity — P2 perf)**: the
+  mixed prefix `((?:M*(?:A+))+)` is ambiguous (the inner/outer `+`
+  overlap) — CR's probe: 800-annotation files 840ms vs 9ms at merge
+  base; a pathological-input-day class. Fix: de-nest to
+  `((?:(?:M\\s+)*(?:A\\s*))+)` — ONE annotation per outer repetition
+  (adjacent annotations consume two reps; identical language, provably
+  unambiguous). Receipts: the 22-shape language probe re-run verbatim +
+  all P2-family cells (k146/k146b/k151/k152/k153) green + an
+  EVIDENCE-commit scratch-perbe timing receipt (deleted after; the J29o
+  precedent forbids wall-clock cells).
+- **Q4 (4898901362, k143b same-package parasitism — the P6 twin)**: the
+  k143B namesake fixture ALSO sits in `demo`, so its package-private
+  `@interface Produces` shadows SpacedProd143b's wildcard — the same
+  defect class round-2's earlier fold fixed for k143. Fix: mirror the
+  move — `other/Namesake143b.java`, package `other`,
+  `import demo.Widget143b;`. Post-fix the positive binds the canonical
+  import for real javac too; all k143b assertions stay green
+  (scanner verdicts unchanged by the move — RED-verify by run).
+- **Q5 (4898901351, SOURCE_ARCHIVE declines lost — a P10 gap)**: for
+  SOURCE_ARCHIVE runs `AdapterScanDiagnostics.needsScanner` is false →
+  the adapter passes sharedScanner=null → the BoundedFrameworkModel
+  creates a PRIVATE scanner (BoundedFrameworkModel:1121-1122) whose
+  declined-declaration records never reach the facts. Fix: in the
+  adapter's enrich, when the selected model is the BoundedFrameworkModel
+  (the only path that builds a private scanner anyway), construct the
+  scanner in the ADAPTER and pass it — memory-neutral (the model would
+  create one anyway; sharing beats privacy), behavior-identical for
+  facts, and the records flow through the existing P10 plumbing. RED
+  cell k158 (archive-mode run over a fixture with an anonymous-body main:
+  declinedDeclarations NON-empty in the output — relies on the
+  SourceArchive test harness (SourceArchiveAdapterTest precedent)).
+- **Q6 (4898906503, k143's STALE ASSERTION FILTER — a P6 miss)**: the P6
+  move updated the fixture but not the negative assertion's
+  `startsWith("demo.NamesakeProd143#lookalike")` filter — the class is
+  now `other.NamesakeProd143`, so the filter is vacuous (CR says it
+  plainly: "can pass without checking the moved producer"). Fix: update
+  to `other.NamesakeProd143#lookalike`; verify the negative genuinely
+  fires (mutation: re-adding a namesake candidate reds it).
+
+**Sequencing**: Q1 first (crash), Q2, Q3, then Q4+Q6 (one fixture
+family), then Q5. RED-first per production change; full gates after
+each production item batch; regression pins (k146/k146b/k150*/k151/
+k152/k153/k154/k155/k156/k156b/k157/k148/k133/k142/k143*/k147/z23c*)
+re-verified at the end. Boundary rule as always; inline replies on all
+six after the push.
