@@ -4,9 +4,9 @@ Issue: #244. Branch: `issue-244-maven-coordinate-evidence`, based on origin/main
 `1b338df3`. Related-but-separate: #245 (LOADER adopts contract fields) — the
 consumer/loader side is explicitly OUT of scope here; zero edits to
 `AnalysisContextLoader*`, `AnalysisContext` model semantics, or any existing
-test. PLAN-244 revision 5: adversarial plan-review rounds 1–4 folded
-(round 1: findings 1–12 incl. BLOCKER 1; round 2: 13–21; round 3: 3.1–3.8;
-round 4 fold-verification: closures 1–3). Round-4 verified-sound list
+test. PLAN-244 revision 6 (rev 5 + CodeRabbit CR1–CR12 fold, round-1
+amendments F1–F10/D7–D10, round-2 amendments G1–G7/D11–D12).
+Round-4 verified-sound list
 retained.
 
 ## Problem and boundary
@@ -615,8 +615,8 @@ writes the response atomically.
 
 ## Commit sequence (TDD)
 
-1. `PLAN_244` — this document (documentation commit; revision 5 folds review
-   rounds 1–4).
+1. `PLAN_244` — this document (documentation commit; rev 6 folds review
+   rounds 1–4 plus the post-CodeRabbit fold rounds 1–2).
 2. `RED_244` — all test classes above + pom dependency additions
    (behavior-neutral compile inputs; the recovered helper is NOT copied) +
    committed golden fixtures (c14n v1–v4, the F6/F13 TAB/LF rejection
@@ -894,13 +894,77 @@ Pins-nothing audit accepted (F-round dimension d): R10b/R10c/S′b/E7b are
 CONTROLS, not RED arms; the RED set is W14/W15/W13′/W10′/CR6-cell/E6/E6b/
 attr-arm/E7/S′/X-model a-e + identity/R10/R10d/X9/fixture-escape.
 
-Confidence after folding round 1: **0.90** — every finding was factual and
-is now closed in plan text; the two probes the reviewer ran (unknown-type
-null, DefaultModelResolver visibility) are recorded as plan facts. The
-remaining unknown is X-model-h (offline import-scope BOM), with a
-pre-agreed ledger exit that bounds it. A fresh round-2 reviewer audits
-this fold.
+## Round-2 adversarial amendments (folded; fresh reviewer mandated G1–G7)
 
-Review-round history: round 1 (12 findings, BLOCKER 1) → rev 2; round 2
-(9 findings, 2 MAJOR) → rev 3; round 3 (8 findings, 4 MAJOR, all folded)
-→ this rev 4; a fresh round-4 reviewer checks the fold before RED.
+- **G1 (MAJOR, jdk/os activation policy — D11).** DECISION: system
+  properties stay EMPTY — nothing host-dependent enters model building;
+  a POM carrying a jdk/os-activated profile then fails model building,
+  which wraps to the CODED error `profile_activation_unsupported` (the
+  probe on record: empty system properties + `<jdk>17</jdk>` profile →
+  ModelBuildingException). This is the AGENTS abstention direction:
+  the helper refuses to guess an environment decision the recorded
+  invocation made under an unpinned JVM; the reintroduced pinned runner
+  (D2 residual owner) is the future supplier, and VPE can also stop
+  emitting such profiles in prepared POMs. X-model-e rewritten: (e1)
+  property-activated profile FIRES off request-derived userProperties —
+  greens; (e2) jdk-activated profile → coded `profile_activation_unsupported`.
+  `ModelBuildingResult.getProblems()` severities are not otherwise
+  inspected; a completed build with WARNING problems is accepted (real
+  Maven warns only) — ledgered with G4's rationale.
+- **G2 (MAJOR, settings.xml profiles — D12).** DECISION: LEDGER EXCLUSION
+  with a fenced boundary. External (settings) profiles are NOT injected:
+  maven-settings(-builder) is absent from the runtime tree and adding it
+  widens the supply-chain surface for a cargo that is mostly repositories
+  (already jail-fenced by F3) and properties (conveyable through the
+  request's `properties` map — the protocol already carries the replay
+  channel). A settings-activated dependency list is a wrong-rejection
+  boundary `classpath_coordinate_mismatch` — recorded in the D5 ledger;
+  cell X-model-j pins the accepted side: `activeProfileIds` naming a
+  profile absent from every POM and from external space → build OK, rows
+  unchanged, and the response echoes the id (G4's choice below).
+- **G3 (MEDIUM, F7 rationale false).** The false STRICT-rejects-minimal-POMs
+  claim is dropped (probe on record: the standard fixture builds clean at
+  STRICT). MINIMAL is retained with the true rationale: least-rejection
+  consistent with replay — every validation the raw extractor never
+  performed stays unperformed; STRICT's extra rules are a wrong-rejection
+  vector for prepared-POM shapes we do not enumerate. X-model-identity
+  remains the sole continuity pin.
+- **G4 (MEDIUM, phantom profile ids).** Accepted-and-echoed, per replay
+  fidelity: real Maven warns only, and the response attests the RECORDED
+  invocation's command line, not a re-derivation. Pinned by the X-model-j
+  arm (echo asserted) + D5 ledger line.
+- **G5 (MEDIUM, sibling admit/read paths — weakness-disposition sweep).**
+  Enumerated residual, per AGENTS: the non-symlink admission contract is
+  FINAL-COMPONENT-ONLY everywhere (`admit()`, `readPom`); ancestor
+  symlinks are followed by every read (effective POM, POMs, parents);
+  `validateRemoteRepositories` confines LEXICALLY (`normalize().startsWith`)
+  — a symlink inside the seed pointing outside the seed passes, read
+  stays inside the resolver's jailed root, so the reach is the artifact
+  file the resolver opens; `artifactPath` is test-only. None fabricates
+  evidence (the effective-POM fingerprint is verified against the
+  request's declared expectation). Ledgered as the documented
+  over-approximation; E7b's conflating text fixed (final-component arm
+  and ancestor-follow arm separated).
+- **G6 (MINOR, F9 was itself never applied).** The stale history paragraph
+  and the header revision label are NOW actually edited (see below).
+- **G7 (MINOR, response profile fields under implicit activation).**
+  Pinned: the response's `activeMavenProfiles`/`mavenProfileActivationSources`
+  stay REQUEST-DERIVED; implicit activation (activeByDefault, property
+  activation) affects ROWS only. X-model-d gains the arm: implicit
+  profile's dependency resolves AND `activeMavenProfiles` still equals
+  the request list with every source `explicit`.
+
+Confidence after folding round 2: **0.88** — the two policy majors are now
+decided with probes on record (both G1 options probed by the reviewer:
+empty-props throw, userProperties fire); what remains is standard
+execution risk on the D9 rewrite, fenced by the model cells and the
+pre-agreed X-model-h ledger exit. Fresh round-3 reviewer audits this fold;
+escalation trigger: it re-opens D9/D10/D11/D12 themselves rather than
+sharpening cells.
+
+Review-round history: rounds 1–4 (12 → 9 → 8 → 3 findings) produced
+revs 2–5; implementation, REVIEW_244_1 (implementation review folds
+1–5) and REVIEW_244_2 (full-tree sweep folds 1–6 + owner ruling)
+followed; REV 6 is the CodeRabbit CR1–CR12 fold, amended by its own
+round-1 (F1–F10, D7–D10) and round-2 (G1–G7, D11–D12) adversarial
+reviews.
