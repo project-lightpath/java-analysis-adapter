@@ -402,3 +402,13 @@ ROUND 5 (verdict: ROUND-5-CLEAN — the loop closes):
   rounds: R1 JLS-8.3 modifiers, R2 string-literal phantom,
   R3 local-variable phantom, R4 unclosed-sibling method phantom —
   four fabricators caught, red-verified, fixed, mutation-proven.
+
+## Post-loop receipts
+
+- `make adapter-coverage` (the mixed-JVM 17+25 bundle, the 85% line
+  floor): PASSED — jacoco `check@coverage-floor`: "All coverage
+  checks have been met" (run on the closed-loop tree with the R5
+  fold, 2026-12-12, parallelism 4).
+- Final gate pass on the closed tree: java-lint zero findings;
+  adapter-test 320/320 zero failures (all executions); all 13 item
+  cells green by individual runs.
