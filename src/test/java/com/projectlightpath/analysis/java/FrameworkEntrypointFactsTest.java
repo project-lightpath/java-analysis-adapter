@@ -12343,6 +12343,124 @@ final class FrameworkEntrypointFactsTest {
             + "json head: " + anonJson.substring(0, Math.min(400, anonJson.length())));
   }
 
+
+  // ------------------------------------------------------------------
+  // #246 §CR2 — CodeRabbit round-2 dispositions (PLAN-246 §CR2,
+  // round-1 adversarial fold 196723be; Q1 crash first).
+  // ------------------------------------------------------------------
+
+  /**
+   * K159 (#246 §CR2 Q1, CR 4898901346, RED on current tree by NPE):
+   * the in-header-literal shape — `@Note("@Inject H f;")` in the class
+   * annotation block — matches INJECT_FIELD (the matcher reads
+   * structuralSource, which strips comments but NOT literals), and the
+   * match sits BEFORE any type body: innermostType returns null and the
+   * P9 interface gate NPEs, killing injectionPoints() for the whole
+   * file. Post-Q1: the null innermost type declines the garbage match
+   * (a match before any class body is the documented §C in-literal
+   * class — the correct verdict), and the class's REAL members emit.
+   * Fold-F4 receipts: the real control member is REQUIRED (the quoted
+   * CR fixture has none) and the vs-merge-base delta (the in-header-
+   * literal injection was MINTED at merge base through the
+   * containing-empty branch) is recorded in RESOLUTION-246 §CR2.
+   */
+  @Test
+  void k159InHeaderLiteralMatchDoesNotCrash() throws IOException {
+    Path root = quarkusRoot("quarkus-k159/src/main/java");
+    write(root, "demo/Note159.java", """
+        package demo;
+        public @interface Note159 {
+          String value();
+        }
+        """);
+    write(root, "demo/H159.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class H159 { }
+        """);
+    write(root, "demo/Bean159.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        @Note159("@Inject H159 f;")
+        public class Bean159 {
+          \u0040Inject H159 real;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Bean159#real"))
+            .count(),
+        "the class's REAL member keeps its injection fact (the control "
+            + "the CR fixture lacked); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Bean159#f"))
+            .count(),
+        "the IN-HEADER-LITERAL match is declined (a match before any "
+            + "type body is garbage — never an injection point); facts: "
+            + injections);
+  }
+
+  /**
+   * K160 (#246 §CR2 Q2, CR 4898901361, RED on current tree): Java's
+   * default \w is ASCII-only, so the §CR1-P3 lookarounds `(?<![\w$])`
+   * miss Unicode identifier parts — a return type `\u00E9static` (a legal
+   * class name; the type is declared, the `$static` precedent) false-
+   * trips `static` again and drops a REAL initializer. Post-Q2 the
+   * lookarounds use `\p{javaJavaIdentifierPart}` (Unicode by
+   * definition; `$` and every identifier part covered — \u00E5, U+0301,
+   * U+00AD, U+200E receipted in the plan; U+0000 a declared
+   * non-vector).
+   */
+  @Test
+  void k160UnicodeAdjacentTypeNameNotAModifier() throws IOException {
+    Path root = quarkusRoot("quarkus-k160/src/main/java");
+    write(root, "demo/H160.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class H160 { }
+        """);
+    write(root, "demo/T160.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class T160 {
+          // The \u00E9static return type: a legal Java identifier (the
+          // $static precedent) whose prefix character is a Unicode
+          // identifier part my former [\\w$] lookarounds missed.
+          static class \u00E9static { }
+          \u0040Inject T160 \u00E9static initRead(H160 helper) { return null; }
+          \u0040Inject H160 helper;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("#initRead"))
+            .count(),
+        "the Unicode-adjacent return type is NOT a modifier — the "
+            + "initializer keeps its injection fact (pre-fix the ASCII "
+            + "[\\w$] lookarounds missed \u00E9 and dropped it); facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("T160#helper"))
+            .count(),
+        "the ordinary instance field control; facts: " + injections);
+  }
+
   private Path springRoot(String relative) {
     return temp.resolve(relative);
   }
