@@ -1,0 +1,103 @@
+# RESOLUTION-246 — Pre-existing seam debt surfaced during PR #242's review loop
+
+Status: IN PROGRESS — items land A-first per PLAN-246; this record fills in
+per item as EVIDENCE commits land. Scope and boundary rule as in PLAN-246:
+"Findings outside THIS issue's A-F checklist are #243/seed scope — reply with
+the issue link, never fix in-PR."
+
+## §0 Review-loop records
+
+- PLAN round 1 (enmaas-anthropic/rits/zai-org/glm-5-3#high): 12 findings —
+  1 BLOCKER (the §A render channel), 4 MAJOR, 6 MINOR, 1 NIT. Folded in
+  commit `399a6ad9`.
+- PLAN round 2: 8 findings — 3 MAJOR (§C leading-modifier hole — empirically
+  probed; §A generated-seam mint; lexicalOwnerNames non-neutrality), 4
+  MINOR, 1 NIT. Folded in `67292353`.
+- PLAN round 3: 8 findings — 2 MAJOR (generated-gate form decision; k148
+  vacuous-RED), 3 MINOR (§C residuals), 2 NIT, 1 MINOR citation set. Folded
+  in `75f20915`. §C re-split verified by a 22-shape scratch probe
+  (count/end/triple invariance, start monotone earlier, owner computation
+  shift-safe: the leading-modifier text lies within the same declaration
+  region; `typeContaining` bounds are declaration-inclusive).
+- PLAN round 4 (narrow scope): verified the generated-gate form, k148's two
+  generated arms constructible in the j29n seam, §C residual mechanisms;
+  1 MINOR folded (in-literal example precision: the live residual is the
+  MODIFIER-FREE in-literal spell). Verdict **PLAN-SOUND** (`0b7484d4`).
+
+## §A — the `unknown` sentinel design root
+
+**Design landed**: `SourceMetadataScanner.ANONYMOUS_OWNER`
+(`"" + (char) 0xE000 + "anonymous"` — U+E000 private use, not an identifier
+character, not trim-strippable, not a codepoint used as an in-repo
+separator) + `isAnonymousOwner` + `displayOwner` sharing helpers;
+`computeTypeContaining` returns the marker for anonymous ranges.
+
+**Boundary classes, as landed**:
+
+1. *Comparisons* — no action; every owner comparison against a real type
+   name fails by construction (borrowing dies codebase-wide).
+2. *Decline mints* — explicit `isAnonymousOwner → decline` /
+   FV11-style positional gate rows (below).
+3. *Render mints* — `MethodSymbol.displayName()` and
+   `JavacAbstentionEvidence.memberIdentity` render through
+   `displayOwner`; the pinned `unknown#run` dynamic-fact callers
+   (`JavaAnalysisAdapterTest:6987/7001`) and every abstention identity
+   stay byte-identical.
+
+**Decline-mint site table** (the completed §A audit):
+
+| Site | Form | Cell |
+|---|---|---|
+| `FrameworkInjectionScanning` field arm | `isAnonymousOwner(owner) → continue` | K134 |
+| `FrameworkInjectionScanning` method arm | same, after `ownerTypeFor` | K134 family |
+| `FrameworkInjectionScanning` constructor arm | same | K134 family |
+| `FrameworkEntrypointScanning.entrypointMethods` | `isAnonymousOwner(declaringType) → continue` (before the mechanism match) | K144, K145 |
+| `AutoAddScopeTypesScanning.consumeEventAutoAddScopeTypes` | `isAnonymousOwner(declaringType) → continue` | K145 |
+| `AutoAddScopeTypesScanning.schedulerAutoAddScopeTypes` | same (mirror) | K145 |
+| `FrameworkMainMethodScanning` main-candidates mint `:46ff` | `isAnonymousOwner(declaringType) → continue` | (belt; pre-fix minted only for a real-class unknown collision shape) |
+| `FrameworkBeanScanning.addProducerCandidates` | FV11-style positional gate (declarationStart-normalized `anonymousTypeContaining`) — one gate covers the implicit-arm (ownerTypeFor chain → marker) and the explicit-arm (position-blind flat `file.typeName()` fabricated member) | k148 discipline |
+| `SourceMetadataScannerFrameworkLayer00.generatedMethods` | FV11-style positional gate — the round-3 chosen form; a REAL verdict delta for non-implicit generated files (an anonymous-body member that minted `GenNon#hopAnon` DEFINITE on main now declines) | k148 |
+
+**Comparison-only / no-reach rows** (verified, no action): FMS type-chain
+`:467`; `QuartzRegistrarSiteScanning.typeInDeclaringScope:170-171` and
+`memberTypeShadowsImport` (enumerate declared `TypeInfo`s only — the marker
+can arrive as an owner ARGUMENT (`ArcVetoScanning:83`) and is safe because
+the enclosing resolution never consults anonymous ranges);
+`InheritedObserverScanning` loops (`typeContaining(...).equals(typeName)`
+declines naturally; the witness channel never mints under a marker — the
+type loop reads declared `TypeInfo`s whose local-in-anonymous owners were
+"unknown" pre-fix with identical comparison-only behavior);
+`SourceMetadataScannerTextLayer18:62`;
+lexical-resolution chains (`lexicalOwnerNames` now filtered by
+`isAnonymousOwner` — the K149 empirical correction: pre-fix the fallback
+channels already produced the correct verdict for a real class `unknown`
+inheriting a member type; the cell pins the verdict stays correct);
+`JavacMemberCorrelation` lookups (`index.type(marker)` is empty →
+member_absent abstention, identity rendered through the alias);
+`BoundedFrameworkModelCandidateMetadata:139` (correlation owner argument,
+same-member_absent); `samePackageTypeCandidates`/`directMemberTypeCandidates`
+(marker can never equal a source spelling — U+E000 is not an identifier
+character); ServiceLoader (call-edge owners are Soot-derived binary names);
+`dynamicTarget` (TextLayer12:159-168 — the REFLECTION unknown-target
+channel, independent of `typeContaining`); CallEdge/DynamicFeature/
+SootUpCallGraphExtractor path fields (a different `unknown` domain).
+Bean-candidate class arms are `file.typeName()`-based (never anonymous-
+reachable through the sentinel); producer abstention identities
+(`FrameworkBeanScanning:326/:367`) are `file.typeName()`-based;
+`registeredSpringBeanTypes` resolveReferenceType is comparison-class.
+DEAD ROW: `SourceMetadataScannerTextLayer06:34 sourceLineContains` has zero
+callers on main — no action; flagged for #243/seed hygiene.
+
+**Map-generation**: dynamic-feature digests hash the raw owner
+(`dynamicFeatureIdentity`, `dynamicProxyFactId`) — their VALUES shift for
+anonymous-body features, but no e2e JSON pins those ids (round-2 verified
+against `e2e/dynamic/dynamic-proxy`); the DISPLAY channels are unchanged.
+
+**Cells**: K134/K144/K145 (RED-verified in `ca674c2`), k148 (generated arms
+RED, reflection-survival + no-marker hygiene), K149 (regression pin with
+the empirical correction recorded in the cell javadoc — the round-3
+predicted RED direction does not fire on main because the fallback channels
+already decline).
+
+**Mutation receipts**: mv-A (marker → `"unknown"`) and mv-A2 (delete a
+decline row) — to be run in the EVIDENCE commit for this item.
