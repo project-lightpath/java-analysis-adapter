@@ -303,7 +303,14 @@ inside the seed diff get the full process. No merge without the owner.
   intermediate" sentence above is FALSE — round 3 found the K120
   phantom mint window between the S1 admission and the then-S6
   parameter mask; see the round-3 entry. The rest of the clean list
-  stands.]
+  stands.][PR-#248 CORRECTION, PLAN-248-review A2: the S5 clause of
+  the remainder is ALSO falsified — the relaxation opened a net-new
+  fabrication window vs merge-base through the reverted-seam raw
+  checks (the @Carrier(@Inject) / @Carrier(@ApplicationScoped)
+  windows, empirically probed at PR #248 CodeRabbit threads T3/T4);
+  knowingly shipped with #246 adoption as the closure path. Full
+  receipts: RESOLUTION-238-seed, "PR #248 CodeRabbit round 1
+  dispositions".]
 
 - **Round 3** (fresh subagent, READ-ONLY, convergence round on the
   amended plan): verdict NEEDS-WORK — 1 MAJOR, 3 MINOR, 1 NIT; all

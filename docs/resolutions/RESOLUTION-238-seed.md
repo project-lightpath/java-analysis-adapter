@@ -106,6 +106,62 @@ Boundary (verbatim): "Findings on pre-existing seams or on
 review-loop-added code are #246/#243 scope — reply with the issue
 link, never fix in-PR."
 
+## PR #248 CodeRabbit round 1 dispositions (7 threads; receipts)
+
+All seven verified first-hand against the code (HEAD c97c1aa3) AND
+empirically probed end-to-end against compiled HEAD and compiled
+merge-base classes (outside the tree). Plan of record:
+`docs/plans/PLAN-248-review.md` (two adversarial review rounds,
+PLAN-SOUND at 0.93).
+
+- **T1 (member-shadow bypass on the scheduler promotion path) →
+  #246-B.** The guard is absent by the ledger revert (K133/K142
+  excluded); the exploitable shape requires a SINGLE-TYPE import
+  (on-demand-import namesakes already abstain — canonicalImport
+  consults explicit imports only, TextLayer06:59-87). reference
+  implementations on issue-242-reference-material.
+- **T2 (static/final @Inject fields) → #246-C.** `fieldInjectionPoints`
+  has no modifier check by ledger revert; merge-base already emitted
+  static-field facts for gate-passing top-level beans (probed); the
+  reference field-half carries the KNOWN OPEN DEFECT (#246-C's own
+  record: INJECT_FIELD group(1) captures the modifiers).
+- **T3 (@Carrier(@Inject) as an injection marker) → #246** (the
+  #246-E audit-rather-than-sweep family). Raw `hasInjectionAnnotation`
+  over `structuralSource`, pre-existing at merge-base (probed: same
+  fabrication in gate-passing files); the S5 relaxation widened the
+  reachable population (probed: net-new fact `Outer3$Nested#bogus` on
+  the relaxation window vs merge-base's zero). In-diff masking
+  REJECTED per the recorded rationale (the seam's functions are
+  ledger-reverted #246-C/E property; a lone T3 fix is the partial fix
+  the AGENTS weakness-disposition rule bans, FIS:209-212).
+- **T4 (@Carrier(@ApplicationScoped) as scope evidence) → #246**
+  (same family). Raw `cdiBeanDeclared`→`cdiBean` (TextLayer13:146-150;
+  FES:587-598), verbatim at merge-base for file-level calls; probed
+  net-new on the relaxation window. In-diff masking REJECTED with
+  reasons (cdiBeanDeclared is deliberately shape/veto-blind for the
+  #172 base arm — masking it is scan-global blast radius).
+- **T5 (non-jakarta @Path lookalike admitted by the nested arm) →
+  documented residual.** Simple-name rigor BY DESIGN and BY PARITY
+  with the twin file-level arm (the rigor-parity record:
+  PLAN-238.md round 8, :767-769; the K81-family lookalike policy).
+- **T6 (qualified anonymous allocations `new Outer<String>.Inner<I>()`
+  not range-recorded) → #246-A FAMILY, NEWLY-CAPTURED.** The parser
+  (`anonymousConstructorOpening`, TextLayer13:125-143) is byte-
+  identical at HEAD, merge-base, AND the reference; the shape
+  fabricated identically on merge-base via position-blind factOwner
+  (probed, Host6); the seed's gates strictly narrowed the class.
+  #246's A-F list does not yet name this sub-item — captured here.
+- **T7 (K118 javadoc baseline) → FIXED IN-PR.** The javadoc named no
+  baseline; now it gives both (the post-S4 RED baseline where the
+  unified file gate skipped the file; merge-base where the raw
+  shape-blind gate emitted all three members — the outer-decline
+  half is the merge-base discriminator, mv11's partition). Comment-
+  only; assertions untouched.
+- **Standing-claim correction**: the §6 round-2 "no fabrication
+  window in any S1-S5 intermediate" S5 clause is falsified by the
+  T3/T4 probes (the round-3 correction covered only the S1/K120
+  clause). Corrected in place at the claim's home and recorded here.
+
 ## Deltas vs the reference tree beyond the §2 REVERTs (named ledger)
 
 1. Receipt-comment rewordings ("#242 round N" → seed/cell vocabulary,

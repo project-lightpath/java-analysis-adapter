@@ -11354,10 +11354,17 @@ final class FrameworkEntrypointFactsTest {
    * bean candidate — its members are really injected and MUST emit.
    * The outer's OWN top-level `@Inject` member never injects (abstract
    * classes are never beans) and must decline — enforced by the
-   * member arm's file-level check, not by observation absence. Today
-   * the whole file is skipped at the file gate, so the nested members
-   * are missing facts (the RED half) and the outer's decline is
-   * vacuous (green today, load-bearing under mv11).
+   * member arm's file-level check, not by observation absence.
+   * Baselines: at this cell's RED baseline (the post-S4 tree) the
+   * unified candidate predicate sat at the FILE level, so the whole
+   * file was skipped there (the nested members were missing facts —
+   * the RED half — and the outer's decline was vacuous). At
+   * MERGE-BASE the shape-blind raw cdiBean file gate observed this
+   * file and emitted all three members; the cell's merge-base
+   * discriminator is therefore the outer-decline half (merge-base
+   * fabricates AbsOuter#outerField; the top-level member arm
+   * removes it, mv11's partition). The nested-emit half pins the
+   * relaxation (mv10's partition).
    */
   @Test
   void k118CandidateNestedInNonCandidateOuterEmits() throws IOException {
