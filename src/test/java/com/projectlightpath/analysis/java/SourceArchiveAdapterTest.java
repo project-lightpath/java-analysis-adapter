@@ -87,6 +87,8 @@ class SourceArchiveAdapterTest {
         }
         """);
     Path jar = zipSources(sourceRoot, temp.resolve("k158-sources.jar"));
+    Path classes = temp.resolve("k158-classes");
+    compile(sourceRoot, classes);
     AnalysisContext context = AnalysisContext.builder()
         .id("source-archive-adapter")
         .framework(AnalysisContext.Framework.QUARKUS)
