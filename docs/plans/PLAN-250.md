@@ -138,15 +138,17 @@ a plain gate-passing bean (merge-base population), one in the
   constructors mint ONLY when `!parameters.isEmpty()` (FIS:76) and are
   EXEMPT from the member gateway (BoundedFrameworkModel:137) — so every
   R1c fixture's constructor takes ≥1 PARAMETER, or the cell is
-  green-on-arrival (round-2 finding 1). Quarkus candidate whose sole
-  constructor (with a parameter) carries `@Carrier(@Inject)` → NO fact
-  (RED: selected today); Spring component whose sole constructor (with
-  a parameter) carries `@Carrier(@Inject)` → the paired control's
-  DELIBERATE GREEN expectation: today `explicit=true` (FIS:52-53) so
-  the constructor is NOT admitted via the `!explicit && size==1` arm
-  (FIS:60); after GREEN `explicit=false` → the constructor IS admitted
-  — correct Spring semantics, pinned as a named expectation, not an
-  unpinned mint (round-2 finding 2).
+  green-on-arrival (round-2 finding 1). Quarkus: the sole constructor
+  (with a parameter) carries `@Carrier(@Inject)` → NO fact (RED:
+  selected today). Spring — CORRECTED BY THE RED-PROBE RUN (the original
+  single-constructor decline-then-ADMIT narrative here was WRONG: the
+  carrier-annotated constructor adMITS via the `annotated` disjunct
+  BOTH pre- and post-GREEN, so nothing observable flips): the
+  discriminating shape is a component with TWO constructors (both with
+  parameters), ONE carrying only `@Carrier(@Autowired)` — today
+  `annotated=true` selects it and the fact mints (RED); post-GREEN
+  annotated=false AND explicit=false, the implicit arm needs size==1,
+  so NEITHER selects and the fabricated fact disappears.
 - R1d relaxation-window: the PLAN-248 `Outer3$Nested#bogus` shape
   (candidate nested in abstract outer) → NO fact (RED: mints on this
   tree, did not at merge-base).
@@ -400,6 +402,22 @@ rather than sweep" note as the adoption path.
   core design (mask inside the two boolean helpers; one shared policy;
   original-block preservation; deferral rebase-churn argument) clean
   against code, and every defect was plan-local.
+- **RED-probe fold (implementation round, disclosed per the mv10
+  corrected-run precedent and recorded in the RED_250_02 commit)**:
+  three cell defects caught by the RED runs themselves, all corrected:
+  (a) K250d's single-constructor Spring form was GREEN-ON-ARRIVAL (the
+  carrier-annotated constructor admits via the `annotated` disjunct
+  BOTH pre- and post-GREEN) — reshaped to the TWO-constructor
+  discriminating shape (+§2 R1c narrative corrected in place above);
+  (b) K250i's carrier first sat on the METHOD, but cdiBeanDeclared
+  reads the CLASS-level annotation block (FES:592) — moved to the
+  class; now RED; (c) K250f asserted evidence `symbols` for the
+  qualifier; the VALUE renders in the attributes (§2's
+  qualifiers=Named:custom observable), assertion corrected. Also
+  implementation-time (AGENTS PMD rule): the java-lint cognitive-
+  complexity threshold rejected the rewritten anonymousConstructorOpening
+  — the segment walk extracted to a private helper, behavior
+  identical, placement documented in the GREEN_250_04 message.
 - **Round 2** (fresh subagent, full re-trace of the revised §4 sketch +
   RED-grounding + §7 table): NEEDS-WORK, narrowly — 7 findings, all
   plan-local, all folded: (1) MAJOR R1c constructors take ≥1 parameter
