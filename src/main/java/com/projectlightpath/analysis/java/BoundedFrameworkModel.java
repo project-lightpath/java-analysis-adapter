@@ -114,6 +114,35 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           : "spring-bean-definition-registry";
       List<SourceMetadataScannerState.InjectionPoint> injectionPoints =
           scanner.injectionPoints(model.framework);
+      // #238 seed S5 (the member's bean gate at the FACT level; the
+      // scanner's injection-point observations stay COMPLETE by
+      // design — they feed the javac-parity lanes and the #62
+      // evidence channels): a field/method injection member whose
+      // declaring type is a named NESTED non-candidate (abstract
+      // member class, enum, local class, vetoed — never an Arc bean,
+      // never instantiated) must not materialize a
+      // dependency_injection fact through its encloser's candidacy
+      // (K115); a TOP-LEVEL member's eligibility is the exact
+      // componentOrPath decision enforced at the member arm (K118's
+      // outer-decline half); a PROMOTED type is a real bean at both
+      // positions (K128); an ANONYMOUS position declines (K134's
+      // declaration-start-normalized probe, computed here once per
+      // point). The promotions are computed ONCE here (never per
+      // point — the static builders are full files×methods passes).
+      java.util.Set<String> promotedTypes =
+          model.framework == AnalysisContext.Framework.QUARKUS
+              ? promotionsFor(scanner)
+              : java.util.Set.of();
+      injectionPoints = injectionPoints.stream()
+          .filter(injection -> injection.kind().equals("constructor")
+              || FrameworkInjectionScanning.memberGatewayAllows(
+                  scanner, model.framework, injection.file(),
+                  injection.ownerType(), promotedTypes,
+                  SourceMetadataScanner.anonymousTypeContaining(
+                      injection.file(),
+                      SourceMetadataScanner.declarationStart(
+                          injection.file(), injection.sourceOffset())) != null))
+          .toList();
       Map<String, Integer> injectionParameterCounts = new HashMap<>();
       for (SourceMetadataScannerState.InjectionPoint injection : injectionPoints) {
         injectionParameterCounts.merge(
@@ -125,6 +154,20 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
             injectionParameterCounts, injection));
       }
       return facts;
+    }
+
+    /**
+     * The auto-add-scope promotion sets for the member gate, computed
+     * ONCE per model build (#238 seed S5, K128): a scheduler- or
+     * ConsumeEvent-auto-promoted type is a real Arc bean whose @Inject
+     * members are real injections, top-level or nested alike.
+     */
+    private static java.util.Set<String> promotionsFor(SourceMetadataScanner scanner) {
+      java.util.Set<String> promotedTypes = new java.util.HashSet<>(
+          AutoAddScopeTypesScanning.consumeEventAutoAddScopeTypes(scanner));
+      promotedTypes.addAll(
+          AutoAddScopeTypesScanning.schedulerAutoAddScopeTypes(scanner));
+      return java.util.Set.copyOf(promotedTypes);
     }
 
     private static List<SemanticCallFacts.Fact> injectionFactsForPoint(

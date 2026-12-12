@@ -23,10 +23,24 @@ final class FrameworkInjectionScanning {
       List<InjectionPoint> result = new ArrayList<>();
       for (SourceFile file : scanner.files()) {
         result.addAll(constructorInjectionPoints(scanner, framework, file, javac));
-        if (componentOrPath(scanner, framework, file)) {
-          result.addAll(fieldInjectionPoints(scanner, framework, file, javac));
-          result.addAll(methodInjectionPoints(scanner, framework, file, javac));
+        // #238 seed S5 (K118): for Quarkus the field/method observation
+        // is COMPLETE — the file-level componentOrPath gate
+        // short-circuited the whole block, so a CANDIDATE nested type
+        // inside a NON-candidate outer (an @ApplicationScoped static
+        // nested class in an abstract outer) was never even observed,
+        // losing its real injection facts. Eligibility stays a
+        // FACT-layer concept (memberGatewayAllows, including the
+        // top-level arm); the SPRING path keeps its file-level
+        // springComponent gate, and the constructor arm is
+        // annotated-only and untouched (K119 pins its
+        // over-approximation — it is load-bearing in the e2e
+        // late-loading/cdi-injection expectation).
+        if (framework != AnalysisContext.Framework.QUARKUS
+            && !componentOrPath(scanner, framework, file)) {
+          continue;
         }
+        result.addAll(fieldInjectionPoints(scanner, framework, file, javac));
+        result.addAll(methodInjectionPoints(scanner, framework, file, javac));
       }
       return List.copyOf(result);
     }
@@ -97,26 +111,30 @@ final class FrameworkInjectionScanning {
         SourceMetadataScanner scanner, AnalysisContext.Framework framework, SourceFile file) {
       // #238 item 3: the Quarkus disjunct is the unified findBeans
       // predicate — an @Inject member of a non-candidate kind is never
-      // injected (no bean, no instance). This is the FILE-level gate;
-      // the field/method block below keeps it. The @Path disjunct is
-      // FAITHFUL: the arm admits the @Path-annotated TYPE ITSELF as a
-      // Quarkus REST resource (its own annotation block — implementor
-      // inheritance is no part of the admission rationale; Jakarta
-      // REST 3.1 §3.6 scopes annotation inheritance to METHOD
-      // annotations on superclasses/interfaces); a @Path resource IS
-      // a Quarkus bean, and its @Inject members are real injections.
-      // K127h: the file-level @Path disjunct gets the SAME masked
-      // chain as the nested arm — maskAnnotationArguments(
-      // maskStringLiterals(stripComments(...))) — a nested
-      // @Wrap(@Path("/unused")) VALUE no longer false-admits, and a
-      // two-literal shape does not void the real @Path. The arm stays
-      // member-kind-blind (interfaces CAN syntactically declare
-      // @Inject FIELDS — implicitly public static final, JLS 9.3;
-      // never an injected field under CDI 4.1 §3.6, which requires a
-      // NON-STATIC, NON-FINAL field of a BEAN CLASS — a documented
-      // over-approximation, observed by the kind-blind INJECT_FIELD
-      // scanner and admitted only through these textual arms; default
-      // METHODS are the real member-side surface).
+      // injected (no bean, no instance). Since #238 seed S5 this is
+      // the FILE-level gate serving the SPRING scanner path and the
+      // TOP-LEVEL arm of the fact-level memberGatewayAllows — Quarkus
+      // field/method observation is complete (observations were never
+      // the fabrication; K118). The @Path disjunct is FAITHFUL: the
+      // arm admits the @Path-annotated TYPE ITSELF as a Quarkus REST
+      // resource (its own annotation block — implementor inheritance
+      // is no part of the admission rationale; Jakarta REST 3.1 §3.6
+      // scopes annotation inheritance to METHOD annotations on
+      // superclasses/interfaces); a @Path resource IS a Quarkus bean,
+      // and its @Inject members are real injections. K127h: the
+      // file-level @Path disjunct carries the full masked chain —
+      // maskAnnotationArguments(maskStringLiterals(stripComments()))
+      // — a nested @Wrap(@Path("/unused")) VALUE no longer
+      // false-admits, and a two-literal shape does not void the real
+      // @Path. The arm stays member-kind-blind (interfaces CAN
+      // syntactically declare @Inject FIELDS — implicitly public
+      // static final, JLS 9.3; never an injected field under CDI 4.1
+      // §3.6, which requires a NON-STATIC, NON-FINAL field of a BEAN
+      // CLASS — a documented over-approximation, observed by the
+      // kind-blind INJECT_FIELD scanner and admitted only through
+      // these textual arms; default METHODS are the real member-side
+      // surface — injected through the implementors that inherit them
+      // UN-OVERRIDDEN).
       return framework == AnalysisContext.Framework.QUARKUS
           ? FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
               scanner, file, file.typeName())
@@ -127,6 +145,107 @@ final class FrameworkInjectionScanning {
                               file.classAnnotationBlock()))),
                   "Path")
           : scanner.springComponent(file);
+    }
+
+    /**
+     * The #238 seed S5 member's bean gate, applied at the FACT level
+     * (BoundedFrameworkModel; the scanner's injection-point
+     * observations stay COMPLETE for Quarkus — they feed the
+     * javac-parity lanes and the #62 evidence channels; the
+     * FABRICATION is the bounded-model fact, so the member's bean
+     * gate lives here): for the Quarkus arm, a TOP-LEVEL injection
+     * member's eligibility is decided HERE — the exact file-level
+     * componentOrPath decision (candidacy ∨ @Path), enforced at the
+     * member arm since the scanner's Quarkus file pre-gate was
+     * removed — and a NAMED NESTED owner is admitted only when THAT
+     * type is an Arc bean candidate (the unified predicate against
+     * the nested type's own annotation block; an abstract member
+     * class, an enum, a local class, or a vetoed member nested inside
+     * a bean file is never a bean itself, so its @Inject members
+     * never inject — K115; a candidate nested inside a
+     * NON-candidate outer ADMITS — K118). A PROMOTED type
+     * (scheduler- or ConsumeEvent-auto-promoted, top-level or
+     * nested) is a real Arc bean admitted BEFORE the top-level/nested
+     * split (K128), and an anonymous-range owner resolves to no
+     * declaration and declines (K134). A nested declaration annotated
+     * only with @Path is a Quarkus REST resource — a real bean whose
+     * @Inject members are real injections (K121). The Spring arms are
+     * unchanged. The constructor KIND is exempt at the fact layer
+     * (annotated-only arms; K119).
+     */
+    static boolean memberGatewayAllows(
+        SourceMetadataScanner scanner,
+        AnalysisContext.Framework framework,
+        SourceFile file,
+        String owner,
+        java.util.Set<String> promotedTypes,
+        boolean anonymousPosition) {
+      if (framework != AnalysisContext.Framework.QUARKUS) {
+        return true;
+      }
+      // #238 seed S5 (K134), hoisted above ALL three admission arms:
+      // anonymous injection positions report owner "unknown", which
+      // collides with a REAL default-package class named unknown
+      // (promotion entry, top-level file-typeName equality, nested
+      // name resolution all matched the sentinel and fabricated
+      // quarkus:injection:unknown#... attributions). An anonymous
+      // class is never a bean, so the decline is ArC-faithful; the
+      // probe is DECLARATION-START-NORMALIZED like the owner it
+      // protects (a raw method.start() can anchor on a preceding
+      // anonymous body's closing brace and false-positive a real
+      // member of a real bean). Mint-side siblings (the entrypoint
+      // bean-evidence and witnessedFor lookups admitting an
+      // anonymous-body @Observes when a real unknown is promoted) are
+      // a different pipeline and a recorded #243-class residual, not
+      // silently skipped.
+      if (anonymousPosition) {
+        return false;
+      }
+      // #238 seed S5 (K128): an auto-add-scope PROMOTED type
+      // (scheduler- or ConsumeEvent-auto-promoted, whether top-level
+      // or nested) is a real Arc bean whose @Inject members are real
+      // injections — admitted BEFORE the top-level/nested split (the
+      // same evidence at both positions; a partial fix would be the
+      // AGENTS weakness-disposition violation). The promotions are
+      // computed ONCE per model build (BoundedFrameworkModel), never
+      // here (O(points×files)).
+      if (promotedTypes.contains(owner)) {
+        return true;
+      }
+      if (owner.equals(file.typeName())) {
+        // #238 seed S5 (K118): with the Quarkus file pre-gate
+        // removed, the top-level member's eligibility is enforced
+        // HERE (candidacy ∨ @Path, the exact componentOrPath
+        // decision) instead of trusting the absent pre-gate — K118's
+        // outer-decline half rides this arm, and mv11 proved it.
+        return componentOrPath(scanner, framework, file);
+      }
+      if (FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
+          scanner, file, owner)) {
+        return true;
+      }
+      // #238 seed S5 (K121): a NESTED declaration annotated only
+      // with @Path is a Quarkus REST resource — a real bean whose
+      // @Inject members are real injections the pre-S5 file-level
+      // @Path disjunct kept. The shape exclusions stand
+      // (abstract/local/vetoed/non-static via isArcBeanClassShape);
+      // the block is F1-masked before the hasAnnotation check so a
+      // nested @Wrapper(@Path("/unused")) VALUE does not match (only
+      // paren interiors are blanked — a direct @Path("/nested") keeps
+      // its name token), and the file-level arm carries the SAME
+      // chain (K127h: the file-level twin declines too).
+      return FrameworkEntrypointScanning.isArcBeanClassShape(
+              scanner, file, owner)
+          && scanner.hasAnnotation(
+              // comments FIRST, then literals, then the mask (the
+              // full discipline — a two-literal shape no longer
+              // blanks the real @Path; K127/K124b).
+              SourceMetadataScanner.maskAnnotationArguments(
+                  SourceMetadataScanner.maskStringLiterals(
+                      SourceMetadataScanner.stripComments(
+                          FrameworkEntrypointScanning.declaringTypeAnnotationBlock(
+                              scanner, file, owner)))),
+              "Path");
     }
 
     private static List<InjectionPoint> fieldInjectionPoints(
