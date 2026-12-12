@@ -72,13 +72,16 @@ abstract class AnalysisContextLoaderLayer06 extends AnalysisContextLoaderLayer05
   }
 
   /**
-   * Parses the VPE context digest off the raw root node (#245): absent
-   * stays null, an explicit null is rejected, and a present value must be
-   * a nonblank lowercase SHA-256. The adapter never derives the digest.
+   * Parses the VPE context digest off the raw root node (#245, #254):
+   * required on the serialized 0.2.0 handoff (mirrors the producer's
+   * `context_digest_missing`), an explicit null is rejected, and a
+   * present value must be a nonblank lowercase SHA-256. The adapter
+   * never derives or re-emits the digest — VPE computes and verifies it
+   * against provenance and keys GraphEvidenceReport from it.
    */
   static String contextDigest(JsonNode root) {
     if (!root.has("contextDigest")) {
-      return null;
+      throw new IllegalArgumentException("contextDigest is required");
     }
     JsonNode value = root.get("contextDigest");
     if (value == null || value.isNull()) {

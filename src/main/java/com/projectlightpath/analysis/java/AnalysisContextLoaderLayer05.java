@@ -69,6 +69,10 @@ abstract class AnalysisContextLoaderLayer05 extends AnalysisContextLoaderLayer04
     rejectUnknownFields(entryNode, ENTRY_FIELDS, "dependency coordinate manifest entry");
     String classpathEntry = requiredText(
         entryNode, "classpathEntry", "dependency coordinate classpathEntry");
+    if (parsePath(classpathEntry, "dependency coordinate classpathEntry").isAbsolute() == false) {
+      throw new IllegalArgumentException(
+          "dependency coordinate classpathEntry must be absolute: " + classpathEntry);
+    }
     Path normalized = normalizedPath(
         classpathEntry,
         "dependency coordinate classpathEntry",
@@ -79,13 +83,39 @@ abstract class AnalysisContextLoaderLayer05 extends AnalysisContextLoaderLayer04
       throw new IllegalArgumentException(
           "dependency coordinate classpathEntry is unavailable: " + classpathEntry);
     }
+    String rowFingerprint =
+        optionalText(entryNode, "fingerprint", "dependency coordinate entry fingerprint");
+    if (!normalized.startsWith(repositoryRoot) && rowFingerprint == null) {
+      throw new IllegalArgumentException(
+          "dependency coordinate classpathEntry outside the repository root requires a row "
+              + "fingerprint: " + classpathEntry);
+    }
     return new AnalysisContext.DependencyCoordinateEntry(
         normalized,
-        optionalText(entryNode, "fingerprint", "dependency coordinate entry fingerprint"),
+        rowFingerprint,
         requiredText(entryNode, "groupId", "dependency coordinate groupId"),
         requiredText(entryNode, "artifactId", "dependency coordinate artifactId"),
         requiredText(entryNode, "version", "dependency coordinate version"),
-        optionalText(entryNode, "classifier", "dependency coordinate classifier"));
+        optionalClassifier(entryNode, "classifier"));
+  }
+
+  /**
+   * Reads the optional row classifier blank-tolerantly (VPE 0.2.0 accepts
+   * "" at decode; blank normalizes to absence). Classifier-specific: the
+   * entry fingerprint keeps the strict {@code optionalText} blank
+   * rejection.
+   */
+  static String optionalClassifier(JsonNode entryNode, String field) {
+    if (!entryNode.has(field)) {
+      return null;
+    }
+    JsonNode value = entryNode.get(field);
+    if (value == null || value.isNull() || !value.isTextual()) {
+      throw new IllegalArgumentException(
+          "dependency coordinate " + field + " must be a nonnull string");
+    }
+    String text = value.textValue();
+    return text.isBlank() ? null : text;
   }
 
   static Path dependencyPath(

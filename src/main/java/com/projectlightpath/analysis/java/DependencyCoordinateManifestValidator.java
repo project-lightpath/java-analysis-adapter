@@ -27,6 +27,10 @@ final class DependencyCoordinateManifestValidator {
       throw new IllegalArgumentException(
           "dependencyCoordinateFingerprint requires a dependency coordinate manifest");
     }
+    if (provenance.dependencyClasspathOrderFingerprint() != null) {
+      throw new IllegalArgumentException(
+          "dependencyClasspathOrderFingerprint requires a non-empty dependency classpath");
+    }
   }
 
   private static void validatePresentEmpty(AnalysisContext context) {
@@ -38,6 +42,10 @@ final class DependencyCoordinateManifestValidator {
       throw new IllegalArgumentException(
           "present-empty dependency coordinate manifest must not have a coordinate fingerprint");
     }
+    if (context.provenance().dependencyClasspathOrderFingerprint() != null) {
+      throw new IllegalArgumentException(
+          "dependencyClasspathOrderFingerprint requires a non-empty dependency classpath");
+    }
   }
 
   private static void validatePresentNonEmpty(
@@ -47,6 +55,10 @@ final class DependencyCoordinateManifestValidator {
         DependencyCoordinateManifestValidator::isWildcard)) {
       throw new IllegalArgumentException(
           "non-empty dependency coordinate manifest requires concrete dependency classpath entries");
+    }
+    if (context.provenance().dependencyClasspathOrderFingerprint() == null) {
+      throw new IllegalArgumentException(
+          "non-empty dependency classpath requires dependencyClasspathOrderFingerprint");
     }
     if (!manifest.fingerprint().equals(context.provenance().dependencyCoordinateFingerprint())) {
       throw new IllegalArgumentException(

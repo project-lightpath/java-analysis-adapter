@@ -276,10 +276,10 @@ class SerializedAnalysisContextContractTest {
     assertRejected("unsupported dependency coordinate manifest owner",
         root -> ((ObjectNode) root.path("dependencyCoordinateManifest"))
             .put("owner", "untrusted"));
-    assertRejected("manifest fingerprint is required",
+    assertRejected("manifest fingerprint must be",
         root -> ((ObjectNode) root.path("dependencyCoordinateManifest"))
             .remove("fingerprint"));
-    assertRejected("must be explicit for production",
+    assertRejected("must cover activeMavenProfiles exactly",
         root -> ((ObjectNode) root.path("build").path("mavenProfileActivationSources"))
             .remove("production"));
     assertRejected("must be sorted and unique",

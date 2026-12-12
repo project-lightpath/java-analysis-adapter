@@ -67,3 +67,40 @@ discussion, not smuggled into #245.
   schemaVersion-gated (0.1.0).
 - The three tolerated-and-dropped fields above become explicit contract
   work when VPE defines consumers for them.
+
+## Extension record — strict VPE 0.2.0 migration (#254)
+
+PR #249 landed the 0.1.0-era adoption. VPE then merged upstream PRs #18/#28
+making the live contract 0.2.0 (required `contextDigest`, manifest and
+context schema pins, order-fingerprint coupling, row identity rules);
+per the owner's extend-in-place decision the migration was drafted as the
+reviewed extension plan in `docs/plans/PLAN-245.md` and implemented for
+follow-up issue #254:
+
+- Context and manifest schema pins 0.1.0 → strict 0.2.0; older contexts
+  are rejected explicitly (dual-accept declined per the owner ruling).
+- `contextDigest` REQUIRED on the serialized path ("contextDigest is
+  required", mirroring `context_digest_missing`); explicit null, blank,
+  and malformed values rejected; shape-only validation — the adapter
+  never recomputes the digest from provenance (VPE verifies pre-emission)
+  and, per the binding never-re-emit ruling, **no longer emits it**: the
+  #249 runMetadata passthrough and RunMetadata surface were REMOVED; the
+  facts document carries no `contextDigest` key and VPE keys
+  `GraphEvidenceReport` from the digest it computed.
+- `dependencyClasspathOrderFingerprint` coupling mirrored in
+  `DependencyCoordinateManifestValidator`: required with a non-empty
+  classpath under a manifest, forbidden when the classpath is empty.
+- Manifest row identity rules: `classpathEntry` absolute in the JSON;
+  external rows (outside the repository root) require a row
+  `fingerprint`; in-root rows may omit it; empty `classifier` accepted
+  and normalized (classifier-specific wire tolerance — the entry
+  fingerprint keeps strict blank rejection).
+- Programmatic builder contexts keep the digest optional (not VPE
+  emissions). Data-only fixture updates in the four serialized test
+  builders; the PRESENT_EMPTY 0.1.0 literal cell deliberately keeps
+  pinning the schema rule and a new companion cell pins the original
+  fingerprint-must-be-omitted rule at 0.2.0.
+- Documented tolerances (residual): legacy path-only classpath, top-level
+  unknown-field acceptance for `application`/`fixture.repositoryPath`/
+  top-level `sourceRevision`, FrameworkBindingMetadata/attestation/
+  SemanticCallFacts 0.1.0 schemas (separate adapter-owned artifacts).
