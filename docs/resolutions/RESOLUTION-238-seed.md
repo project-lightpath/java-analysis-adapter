@@ -125,4 +125,10 @@ link, never fix in-PR."
   zero failures.
 - `make java-lint`: PASS — PMD new 0, CPD new 0, pinned Temurin
   17.0.21.1.
-- `make adapter-coverage`: see the EVIDENCE commit (floor 0.85).
+- `make adapter-coverage`: PASS — `check@coverage-floor` met (bundle
+  line covered-ratio ≥ 0.85, excluding ManualAnalysisMain) on the
+  mixed-JVM union: JDK-17 phase 1391/1391 default (4 assumption-gated
+  skips this run) + 1 large-archive + 320 sootup, then the JDK-25
+  java25 phase 14/14 APPENDING to the same exec; both fail-closed
+  guards held (`-Dmaven.main.skip` respected, target/classes digest
+  identical before/after).
