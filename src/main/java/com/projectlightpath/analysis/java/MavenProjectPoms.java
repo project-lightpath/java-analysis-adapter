@@ -140,7 +140,13 @@ final class MavenProjectPoms {
     }
   }
 
-  /** Collapsed-whitespace text of the first child element with the name. */
+  /**
+   * Text of the first child element with the name, with ALL whitespace runs
+   * DELETED (Go-reference parity: the deleted helper used the same
+   * replaceAll("\\s+","") collapse-with-deletion, and internal whitespace is
+   * illegal in every consumed value - GAV/scope/URL text; Java's regex \s is
+   * the ASCII set, which suffices for those surfaces).
+   */
   static String childText(Element parent, String name) {
     for (Node child = parent.getFirstChild(); child != null;
         child = child.getNextSibling()) {

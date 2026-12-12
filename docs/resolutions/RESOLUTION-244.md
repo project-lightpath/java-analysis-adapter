@@ -109,25 +109,30 @@ consumer/loader side (#245) is untouched.
 - **D6 — canonical JSON bytes**: pinned by the committed fixture (the
   file IS the canonical preimage) and the divergence cell I6.
 
-## The F1 open question (owner decision requested)
+## The F1 open question — RESOLVED by the owner on the PR
 
-The helper emits **rows + occurrences + replay metadata** (the recovered
-10-field response) and does NOT emit a manifest envelope or manifest
-fingerprint: VPE main computes the manifest fingerprint from
-`coordinateFingerprint(dependencyFingerprint, rows, repositoryRoot)` — two
-inputs the helper request does not carry — and the current contract says
-VPE "constructs the VPE-owned manifest ... a bare
-`DependencyCoordinateManifest` is not an authoritative emission path".
-The pure-fingerprint port covers the algorithm in Java and is golden-
-pinned, so either answer is a small additive change:
+**Ruling** (jordigilh, PR #251): "If this is a specific java action then
+yes, this helper should be doing it; if it's a generic action that the
+parent VPE can do for all languages then it should be moved to the
+parent." The decision criterion is language-specificity.
 
-- **If the owner wants the helper to EMIT the manifest fingerprint**, the
-  request protocol must gain the two preimage fields (provenance
-  `dependencyFingerprint` + context `repositoryRoot`); the response would
-  gain one field and VPE's future caller computation simplifies.
-- **If rows suffice** (current implementation), nothing changes.
-
-This is flagged on the PR for the owner's ruling.
+**Disposition**: computing the manifest fingerprint is a GENERIC action:
+it is a pure, language-neutral computation over the manifest rows
+(`FingerprintValues`: NUL-terminated SHA-256 over the base plus each
+row's label and coordinate tuple; `repo:`/`external:` labels are plain
+path relations). No Java/Maven-specific step feeds it — the
+Java-specific effective-POM canonicalization feeds only the
+`effectivePomFingerprint` replay field, which is already part of the
+helper's replay evidence. Per the ruling and the settled repo boundary
+(VPE owns the shared contract, row schema, fingerprint definitions, and
+validation), the manifest fingerprint **belongs to VPE**, and the
+helper's rows + replay emission (the recovered 10-field response) is the
+correct, already-implemented shape — no protocol change, no request
+fields added. `DependencyCoordinateFingerprints` remains in this
+repository as a golden-pinned pure oracle: its role is to prove the
+emitted rows reproduce VPE's algorithm exactly (M2 golden) and to give
+the Java side the definition to verify against; it performs no emission
+and adds no protocol surface.
 
 ## Residuals
 
@@ -189,6 +194,43 @@ the plexus-utils pin against NVD, the additive baseline diff, and
 AGENTS compliance (zero pre-existing-file edits). Reviewer confidence
 after fold: addressed in this revision; gates re-run below.
 
+## SWEEP_244 (full-tree sweep per the updated AGENTS review rule)
+
+Six findings, all folded (commit REVIEW_244_2); the sweep also verified the
+round-1 fixes (Unicode set exact vs Go `unicode.IsSpace`; PI scope) and
+audited every prose claim and golden citation:
+
+1. **F1 — uncoded crash class**: malformed JSON ending in an unterminated
+   string literal crashed the lexical grammar guard with a raw
+   `StringIndexOutOfBoundsException`. Fixed: the guard codes it
+   `invalid_json`; cells W12 (trailing quote, mid-document trailing
+   quote, truncated string).
+2. **F2 — uncoded request-path class**: request path fields carrying
+   undecodable spellings (embedded NUL) threw raw `InvalidPathException`
+   at the service API. Fixed: every `Path.of` over a request field goes
+   through the coded `requestPath` helper; cell X8.
+3. **F3 — blankness contract class**: wire-string blankness was Java
+   `isBlank`, but the live VPE consumer blank-checks rows/replay strings
+   with Go `TrimSpace` (Unicode): NBSP-only strings were admitted that
+   the reference consumer rejects, and U+001C-1F values were rejected
+   that it accepts. Fixed: `MavenEvidenceGrammar.isGoBlank` (Go's exact
+   set) is now the single blankness predicate for every wire string
+   field, step member, and coordinate field; cells W13 pin both
+   directions. `XmlC14n`'s text-drop test delegates to the same
+   predicate (one canonical definition).
+4. **F4 — guard-scope class**: the encoding check matched any leading
+   `<?xml…` prefix, falsely rejecting the legal `xml-stylesheet` PI.
+   Fixed: the declaration check requires the W3C boundary form (`<?xml`
+   followed by whitespace or `?`); cells for `xml-stylesheet`, `xmlfoo`,
+   and non-leading PIs.
+5. **F5 — prose**: `childText`'s "collapsed-whitespace" comment replaced
+   by what the code does (all whitespace runs DELETED, ASCII `\s`).
+6. **F6 — pins-nothing fixture**: the env fixture's
+   `<repositories><url>file:SEEDED</url></repositories>` and
+   `<directory>WORKSPACE/target</directory>` elements were deletable
+   with every cell green. Fixed: X1 byte-pins the canonical fixture
+   content (`file:${seeded-repository}`, `${workspace}/target`).
+
 ## Gate receipts (run in GREEN, 2026-12-12, this worktree)
 
 - `make adapter-test`: PASS — zero failures across all surefire
@@ -210,9 +252,9 @@ java-lint, adapter-coverage; supply-chain and license inventory were
 unaffected — the fold touched no dependency or license surface) and are
 the receipts of record:
 
-- `make adapter-test` (post-fold): PASS — 3450 tests run, 0 failures.
-- `make java-lint` (post-fold): PASS — zero findings outside the
+- `make adapter-test` (post-sweep): PASS — 3552 tests run, 0 failures.
+- `make java-lint` (post-sweep): PASS — zero findings outside the
   reviewed baseline.
-- `make adapter-coverage` (post-fold): PASS — bundle line coverage
-  **0.9265** (16220/17507 lines) over the 0.85 floor, mixed-JVM 17+25
+- `make adapter-coverage` (post-sweep): PASS — bundle line coverage
+  **0.9257** (16362/17675 lines) over the 0.85 floor, mixed-JVM 17+25
   union.

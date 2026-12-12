@@ -64,6 +64,19 @@ class MavenEvidenceServiceTest {
     // Effective-POM and invocation fingerprints are echoed.
     assertTrue(((String) response.get("effectivePomFingerprint")).matches("[0-9a-f]{64}"));
     assertTrue(((String) response.get("mavenInvocationFingerprint")).matches("[0-9a-f]{64}"));
+    // SWEEP_244 F6: pin the ENV fixture's canonical effective-POM content so
+    // the <repositories><url>file:SEEDED</url></repositories> and build-dir
+    // elements are load-bearing (without this, both were deletable with
+    // every cell green - a pins-nothing fixture).
+    String canonicalEffective = new String(
+        EffectivePomCanonicalizer.canonicalBytes(env.effectivePom(),
+            MavenEvidenceTestEnvironment.canonical(env.projectPom()),
+            MavenEvidenceTestEnvironment.canonical(env.seededRepository())),
+        java.nio.charset.StandardCharsets.UTF_8);
+    assertTrue(canonicalEffective.contains("file:${seeded-repository}"),
+        canonicalEffective);
+    assertTrue(canonicalEffective.contains("${workspace}/target"),
+        canonicalEffective);
   }
 
   // X2: MISSING ARTIFACT -> missing_seeded_artifact (isolated environment
@@ -193,6 +206,23 @@ class MavenEvidenceServiceTest {
     assertEquals("remote_repository_forbidden",
         assertThrows(MavenEvidenceFailure.class,
             () -> MavenEvidenceService.resolve(remotePomRequest)).code());
+  }
+
+  // X8 (SWEEP_244 F2): a request path field with an undecodable spelling
+  // (embedded NUL) is the coded invalid_path failure - never an uncoded
+  // InvalidPathException at the service API boundary.
+  @Test
+  void x8UndecodableRequestPathIsCoded() throws IOException {
+    MavenEvidenceTestEnvironment env = MavenEvidenceTestEnvironment.freshWithPom(null);
+    MavenEvidenceRequests.writeFixtureEffectivePom(env);
+    String requestJson = MavenEvidenceRequests.withFingerprintsFor(
+        MavenEvidenceRequests.validFor(env, List.of()), env)
+        .replace("\"seededRepositoryPath\": \"",
+            "\"seededRepositoryPath\": \"/repo\\u0000x");
+    MavenEvidenceFailure failure = assertThrows(MavenEvidenceFailure.class,
+        () -> MavenEvidenceService.resolve(requestJson));
+    assertEquals("invalid_path", failure.code());
+    assertTrue(failure.getMessage().contains("seededRepositoryPath"), failure.getMessage());
   }
 
   private static String threeEntryRequest(MavenEvidenceTestEnvironment env)

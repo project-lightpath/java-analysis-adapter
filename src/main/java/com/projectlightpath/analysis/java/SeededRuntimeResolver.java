@@ -48,13 +48,15 @@ final class SeededRuntimeResolver {
    */
   record Coordinate(String groupId, String artifactId, String version, String classifier) {
     Coordinate {
-      if (groupId == null || groupId.isBlank()
-          || artifactId == null || artifactId.isBlank()
-          || version == null || version.isBlank()
+      if (groupId == null || MavenEvidenceGrammar.isGoBlank(groupId)
+          || artifactId == null || MavenEvidenceGrammar.isGoBlank(artifactId)
+          || version == null || MavenEvidenceGrammar.isGoBlank(version)
           || classifier == null) {
         throw new MavenEvidenceFailure("invalid_coordinate",
-            "groupId, artifactId, and version must be nonblank and classifier "
-                + "must be present (empty for none)");
+            "groupId, artifactId, and version must be nonblank (Go TrimSpace "
+                + "blankness: the live VPE consumer blank-checks rows the "
+                + "same way - SWEEP_244 F3) and classifier must be present "
+                + "(empty for none)");
       }
       for (String component : groupId.split("\\.", -1)) {
         if (component.isBlank()) {

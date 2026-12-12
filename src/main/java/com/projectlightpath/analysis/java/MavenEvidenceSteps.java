@@ -91,7 +91,7 @@ final class MavenEvidenceSteps {
           "non_maven generated step argv must be a non-empty array");
     }
     for (Object argument : argv) {
-      if (!(argument instanceof String text) || text.isBlank()) {
+      if (!(argument instanceof String text) || MavenEvidenceGrammar.isGoBlank(text)) {
         throw new MavenEvidenceFailure("invalid_generated_step",
             "non_maven generated step argv must contain nonblank strings");
       }
@@ -109,7 +109,7 @@ final class MavenEvidenceSteps {
           "generated step outputRoots must be a non-empty array");
     }
     for (Object root : roots) {
-      if (!(root instanceof String text) || text.isBlank()) {
+      if (!(root instanceof String text) || MavenEvidenceGrammar.isGoBlank(text)) {
         throw new MavenEvidenceFailure("invalid_generated_step",
             "generated step outputRoots must contain nonblank strings");
       }
@@ -118,7 +118,7 @@ final class MavenEvidenceSteps {
 
   private static String stringMember(Map<String, Object> map, String key) {
     Object value = map.get(key);
-    if (!(value instanceof String text) || text.isBlank()) {
+    if (!(value instanceof String text) || MavenEvidenceGrammar.isGoBlank(text)) {
       throw new MavenEvidenceFailure("invalid_generated_step",
           key + " must be a nonblank string in a generated step");
     }
@@ -133,7 +133,7 @@ final class MavenEvidenceSteps {
     }
     for (Map.Entry<?, ?> entry : input.entrySet()) {
       String entryKey = (String) entry.getKey();
-      if (entryKey == null || entryKey.isBlank()) {
+      if (entryKey == null || MavenEvidenceGrammar.isGoBlank(entryKey)) {
         throw new MavenEvidenceFailure("invalid_generated_step",
             key + " must not contain a blank map key in a generated step");
       }

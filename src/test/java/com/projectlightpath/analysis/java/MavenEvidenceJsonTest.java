@@ -156,8 +156,36 @@ class MavenEvidenceJsonTest {
     assertTrue(failure.getMessage().contains("properties"), failure.getMessage());
   }
 
-  // W10: generated-step shape rules, including the F-3.4 empty-container
-  // preimage fork (empty properties/argv/outputRoots rejected).
+  // W12 (SWEEP_244 F1): malformed JSON ending in an unterminated or
+  // trailing string literal is a CODED invalid_json - never an uncoded
+  // StringIndexOutOfBoundsException from the lexical guards.
+  @Test
+  void w12UnterminatedStringIsCoded() {
+    for (String json : new String[] {"\"", "{\"a\":1 \"", "{\"a\": \"x blah"}) {
+      MavenEvidenceFailure failure = assertThrows(MavenEvidenceFailure.class,
+          () -> MavenEvidenceJson.parseObject(json), json);
+      assertEquals("invalid_json", failure.code(), json);
+    }
+  }
+
+  // W13 (SWEEP_244 F3): wire-string blankness IS the Go TrimSpace set -
+  // NBSP-only is BLANK (Java's isBlank disagrees; the live VPE consumer
+  // TrimSpace-blanks rows the same way), while U+001F is NOT blank (Java
+  // disagrees the other way - its value parses).
+  @Test
+  void w13GoBlanknessSemantics() throws IOException {
+    String nbspOnly = String.valueOf((char) 0x00A0);
+    MavenEvidenceFailure nbsp = assertThrows(MavenEvidenceFailure.class,
+        () -> MavenEvidenceRequest.parse(MavenEvidenceRequests.valid()
+            .replace("\"settingsPath\": \"", "\"settingsPath\": \"" + nbspOnly + "\" x")));
+    assertEquals("invalid_request_field", nbsp.code());
+    assertTrue(nbsp.getMessage().contains("settingsPath"), nbsp.getMessage());
+    assertDoesNotThrow(() -> MavenEvidenceRequest.parse(
+        MavenEvidenceRequests.valid().replace(
+            "\"settingsPath\": \"", "\"settingsPath\": \"\\u001Fx")));
+  }
+
+  // W10: generated-step shape rules, including the F-3.4 empty-container  // preimage fork (empty properties/argv/outputRoots rejected).
   @Test
   void w10GeneratedStepRules() throws IOException {
     assertRequestFails(stepWithKind("other"), "generated step");

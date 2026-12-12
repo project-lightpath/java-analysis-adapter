@@ -28,9 +28,11 @@ final class MavenEvidenceService {
     validateRemoteRepositories(request);
     MavenInvocationFingerprint.verify(request);
     verifyEffectivePomFingerprint(request);
-    Path seededRepository = Path.of(request.seededRepositoryPath())
+    Path seededRepository = requestPath(
+            request.seededRepositoryPath(), "seededRepositoryPath")
         .toAbsolutePath().normalize();
-    Document projectPom = MavenProjectPoms.readPom(Path.of(request.projectPom()));
+    Document projectPom = MavenProjectPoms.readPom(
+        requestPath(request.projectPom(), "projectPom"));
     MavenProjectPoms.validateProjectRepositories(projectPom, seededRepository);
     List<SeededRuntimeResolver.ResolvedArtifact> coordinates =
         SeededRuntimeResolver.resolveRuntimeArtifacts(
@@ -39,13 +41,29 @@ final class MavenEvidenceService {
     return response(request, rows);
   }
 
+  /**
+   * Path of a request field spelling; an undecodable spelling (e.g. an
+   * embedded NUL) is the coded invalid_path failure, never an uncoded
+   * InvalidPathException at the API boundary (SWEEP_244 F2).
+   */
+  private static Path requestPath(String spelling, String field) {
+    try {
+      return Path.of(spelling);
+    } catch (java.nio.file.InvalidPathException error) {
+      throw new MavenEvidenceFailure("invalid_path",
+          field + " is not a valid path: " + spelling, error);
+    }
+  }
+
   /** Parse and resolve a request JSON document. */
   static Map<String, Object> resolve(String requestJson) {
     return resolve(MavenEvidenceRequest.parse(requestJson));
   }
 
   private static void validateRemoteRepositories(MavenEvidenceRequest request) {
-    Path seeded = Path.of(request.seededRepositoryPath()).toAbsolutePath().normalize();
+    Path seeded = requestPath(
+            request.seededRepositoryPath(), "seededRepositoryPath")
+        .toAbsolutePath().normalize();
     for (String remote : request.remoteRepositories()) {
       if (remote.isBlank()) {
         throw new MavenEvidenceFailure("remote_repository_forbidden",
@@ -76,7 +94,7 @@ final class MavenEvidenceService {
   private static void verifyEffectivePomFingerprint(MavenEvidenceRequest request) {
     String expected = request.effectivePomFingerprint();
     String actual = EffectivePomCanonicalizer.fingerprint(
-        Path.of(request.effectivePomPath()),
+        requestPath(request.effectivePomPath(), "effectivePomPath"),
         request.projectPom(),
         request.seededRepositoryPath());
     if (!actual.equals(expected)) {

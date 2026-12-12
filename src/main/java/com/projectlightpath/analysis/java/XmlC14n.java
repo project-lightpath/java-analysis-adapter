@@ -96,27 +96,11 @@ final class XmlC14n {
       return true;
     }
     for (int index = 0; index < text.length(); index++) {
-      if (!isGoWhitespace(text.charAt(index))) {
+      if (!MavenEvidenceGrammar.isGoWhitespace(text.charAt(index))) {
         return false;
       }
     }
     return true;
-  }
-
-  private static boolean isGoWhitespace(char value) {
-    if (value == '\t' || value == '\n' || value == 0x0B || value == 0x0C
-        || value == '\r' || value == ' ') {
-      return true;
-    }
-    return value == 0x00A0
-        || value == 0x1680
-        || (value >= 0x2000 && value <= 0x200A)
-        || value == 0x2028
-        || value == 0x2029
-        || value == 0x202F
-        || value == 0x205F
-        || value == 0x3000
-        || value == 0x0085;
   }
 
   private static List<String[]> renderAttributes(Element element) {
@@ -210,9 +194,12 @@ final class XmlC14n {
       }
       if (xml.startsWith("<?", start)) {
         // REVIEW_244 finding 2: the encoding check is scoped to a document-
-        // LEADING <?xml declaration only - the Go oracle skips all other
-        // processing-instruction content entirely.
-        if (start == 0 && xml.startsWith("<?xml", start)) {
+        // LEADING <?xml DECLARATION only - the Go oracle skips all other
+        // processing-instruction content entirely. SWEEP_244 F4: "declaration"
+        // means the W3C boundary form <?xml followed by whitespace; the legal
+        // xml-stylesheet PI (or any <?xmlfoo PI) stays opaque.
+        if (start == 0 && xml.startsWith("<?xml", start)
+            && isDeclarationBoundary(xml, start)) {
           checkEncodingDeclaration(start);
         }
         return skipUntil(start + 2, "?>", "an unterminated processing instruction");
@@ -277,6 +264,15 @@ final class XmlC14n {
         throw new MavenEvidenceFailure("invalid_xml_encoding",
             "encoding must be the utf-8 token, was " + encoding);
       }
+    }
+
+    /** True when {@code <?xml} at start is followed by the whitespace or
+     * {@code ?} that separates a DECLARATION from a prefixed PI name. */
+    private static boolean isDeclarationBoundary(String xml, int start) {
+      int next = start + 5;
+      return next >= xml.length()
+          || xml.charAt(next) == '?'
+          || Character.isWhitespace(xml.charAt(next));
     }
   }
 }

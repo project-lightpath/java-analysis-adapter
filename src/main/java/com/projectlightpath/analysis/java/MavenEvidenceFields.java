@@ -15,21 +15,23 @@ final class MavenEvidenceFields {
 
   private MavenEvidenceFields() {}
 
-  /** Nonblank string field of a decoded object (fail-closed, by name). */
+  /** Nonblank string field of a decoded object (fail-closed, by name).
+   * Blankness is the GO TrimSpace set (SWEEP_244 F3): the live VPE
+   * consumer blank-checks rows and replay strings with Go semantics. */
   static String string(Map<String, Object> object, String key) {
     Object value = object.get(key);
-    if (!(value instanceof String text) || text.isBlank()) {
+    if (!(value instanceof String text) || MavenEvidenceGrammar.isGoBlank(text)) {
       throw new MavenEvidenceFailure("invalid_request_field",
           key + " must be a nonblank string");
     }
     return text;
   }
 
-  /** List of nonblank strings field (fail-closed, by name). */
+  /** List of nonblank strings field (fail-closed, by name; Go-blankness). */
   static List<String> strings(Map<String, Object> object, String key) {
     List<String> result = new ArrayList<>();
     for (Object value : array(object, key)) {
-      if (!(value instanceof String text) || text.isBlank()) {
+      if (!(value instanceof String text) || MavenEvidenceGrammar.isGoBlank(text)) {
         throw new MavenEvidenceFailure("invalid_request_field",
             key + " must contain nonblank strings");
       }
@@ -48,7 +50,7 @@ final class MavenEvidenceFields {
     Map<String, String> result = new LinkedHashMap<>();
     for (Map.Entry<?, ?> entry : input.entrySet()) {
       String entryKey = (String) entry.getKey();
-      if (entryKey == null || entryKey.isBlank()) {
+      if (entryKey == null || MavenEvidenceGrammar.isGoBlank(entryKey)) {
         throw new MavenEvidenceFailure("invalid_request_field",
             key + " must not contain a blank map key");
       }

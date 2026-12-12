@@ -20,6 +20,43 @@ final class MavenEvidenceGrammar {
     scan.run();
   }
 
+  /**
+   * Go's strings.TrimSpace whitespace set (SWEEP_244 F3): the LIVE VPE
+   * consumer blank-checks manifest rows and replay strings with TrimSpace,
+   * so wire-string blankness on this side must use the same set, not
+   * Character.isWhitespace/isBlank. Two divergences pinned by cells:
+   * NBSP-only (Java non-blank) is BLANK here; U+001C-U+001F (Java blank)
+   * are NOT blank here.
+   */
+  static boolean isGoWhitespace(char value) {
+    if (value == '\t' || value == '\n' || value == 0x0B || value == 0x0C
+        || value == '\r' || value == ' ') {
+      return true;
+    }
+    return value == 0x00A0
+        || value == 0x1680
+        || (value >= 0x2000 && value <= 0x200A)
+        || value == 0x2028
+        || value == 0x2029
+        || value == 0x202F
+        || value == 0x205F
+        || value == 0x3000
+        || value == 0x0085;
+  }
+
+  /** True when the string is empty or every character is Go-blank. */
+  static boolean isGoBlank(String value) {
+    if (value == null || value.isEmpty()) {
+      return true;
+    }
+    for (int index = 0; index < value.length(); index++) {
+      if (!isGoWhitespace(value.charAt(index))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   private static final class Scan {
     private final String json;
     private final java.util.ArrayDeque<String> fieldNameStack = new java.util.ArrayDeque<>();
@@ -59,6 +96,10 @@ final class MavenEvidenceGrammar {
 
     private void scanString() {
       int end = stringEnd(json, position);
+      if (end <= position) {
+        throw new MavenEvidenceFailure("invalid_json",
+            "an unterminated JSON string literal at offset " + position);
+      }
       String text = json.substring(position + 1, end);
       int after = skipWhitespace(json, end + 1);
       if (after < json.length() && json.charAt(after) == ':') {

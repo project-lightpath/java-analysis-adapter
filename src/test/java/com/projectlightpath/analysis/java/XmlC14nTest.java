@@ -168,13 +168,17 @@ class XmlC14nTest {
     for (String xml : accepted) {
       assertDoesNotThrow(() -> XmlC14n.canonicalize(xml), xml);
     }
-    // REVIEW_244 finding 2: a NON-leading processing instruction carrying an
-    // encoding pseudo-attribute is ACCEPTED (the Go oracle skips PI content;
-    // the check is scoped to the document-leading <?xml declaration).
+    // REVIEW_244 finding 2 + SWEEP_244 F4: a NON-leading PI and a leading
+    // xml-STYLE PI (xml-stylesheet / any <?xml-prefixed name) are opaque -
+    // only the leading <?xml DECLARATION form carries the encoding contract.
     assertDoesNotThrow(() -> XmlC14n.canonicalize(
         "<r><?panel encoding=\"UTF-16\"?><e>t</e></r>"));
     assertDoesNotThrow(() -> XmlC14n.canonicalize(
         "<?panel encoding=\"UTF-16\"?><r/>"));
+    assertDoesNotThrow(() -> XmlC14n.canonicalize(
+        "<?xml-stylesheet encoding=\"UTF-16\"?><r/>"));
+    assertDoesNotThrow(() -> XmlC14n.canonicalize(
+        "<?xmlfoo encoding=\"UTF-16\"?><r/>"));
     List<String> rejected = List.of(
         "<?xml version=\"1.0\" encoding=\"UTF8\"?><r/>",
         "<?xml version=\"1.0\" encoding=\"utf8\"?><r/>",
