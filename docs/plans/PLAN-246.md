@@ -848,3 +848,28 @@ before the push. All cells + regression pins (K133, K143 post-P6 move,
 k146, k148, k149, z23c8/z23c10, mainShapeVariants) re-verified green at
 the end. Inline replies on all 14 threads after the push, quoting the
 boundary rule where applicable.
+
+## §E-add/A-add — the three #248-routed sub-items (queued round)
+
+Receipted by the #248 seed session ([issue comment](issue #246 comment
+7652322919), probe fixtures in PLAAN-248-review §1 on branch
+issue-238-seed-dispositions); folded into the issue checklist and owned
+by #246 as the NEXT round on this branch, after the in-flight CR1 loop
+(14 threads) closes:
+
+- **A-add**: qualified anonymous allocations
+  (`new Outer<String>.Inner<Integer>(){...}`) unrecorded in the anonymous
+  range list — `anonymousConstructorOpening`'s `(`/`<` interaction. A
+  root-family fix (the range list feeds every §A positional gate).
+- **E-add-1**: `hasInjectionAnnotation` rawness at the field/method
+  injection arms — a nested `@Carrier(@Inject)` VALUE admits. Fix binds
+  BOTH observation and fact paths; preserve the original block for
+  qualifier-value consumers where a masked block is introduced.
+- **E-add-2**: `cdiBeanDeclared` → raw `cdiBean` counting
+  `@Carrier(@ApplicationScoped)` values as bean evidence. Constraint:
+  `cdiBeanDeclared` stays shape/veto-blind for the #172 base arm — no
+  semantic forking between call sites.
+
+Verification will run against BOTH the merge-base population and the
+#248-relaxed tree (the population delta is the #248 interaction; the
+seam is ours). RED baselines lift the receipted fixtures directly.
