@@ -261,7 +261,7 @@ item-1), and the ArC receipt above is now FIRST-HAND — walk +
 member-KIND answers all positive for retention. Residual risk
 collapses to the graft wiring only.
 
-### Item 2 — C7vvC: producer-declaring nested beans (confidence 0.75)
+### Item 2 — C7vvC: producer-declaring nested beans (confidence 0.85 post-receipt)
 
 Shape: shape-eligible nested owner (the nested Arc bean candidate /
 nested @Path arms of `memberGatewayAllows`) declaring an instance
@@ -310,9 +310,24 @@ nested sibling Factory's producer admits only the Factory's
 members), no-evidence nested decline (the same nested shape without
 @Produces).
 
-Confidence 0.75: bounded, the evidence channel pattern exists, and
-the owner-domain unification is now pinned on the shared helper;
-risk is in ArC's dependent-bean discovery detail (receipt first).
+Confidence 0.75 → 0.85 post-receipt: bounded, the evidence channel
+pattern exists, the owner-domain unification is pinned on the shared
+helper, and the ArC receipt is now FIRST-HAND —
+arc-processor 3.40.1 `BeanDeployment.findBeans` (~:1213-1228): in
+NON-strict mode (the Quarkus default; `strictCompatibility` only
+arms the CDI-Lite-TCK decline) a class declaring an instance
+`@Produces` method with NO bean-defining annotation is added to
+`beanClasses` AS @DEPENDENT ("Producer method found but %s has no
+bean defining annotation - using @Dependent"), and its producers
+are NOT inherited ("non-inherited methods" — a subclass never
+inherits the producer record). Records for the GREEN commit: (a)
+the declaration-side granularity is the DECLARING class (the nested
+Factory — matching the ownerTypeFor-keyed evidence set, never the
+outer type); (b) the strict-mode arm declines the same shape —
+recorded as a residual the adapter deliberately does not model (it
+models the default mode); (c) @VetoedProducer escapes the
+registration — already handled by the K55/K50 veto discipline.
+Remaining risk: graft wiring only.
 
 ### Item 3 — C7vvL: one-side-correlated override suppression (confidence 0.78 post-round-2-spike; see the §0.3 receipts)
 
