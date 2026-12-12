@@ -12280,6 +12280,217 @@ final class FrameworkEntrypointFactsTest {
         "a clean block with no modifier text does not match");
   }
 
+
+  // ------------------------------------------------------------------
+  // #246 §CR3 — CodeRabbit round-3 dispositions (PLAN-246 §CR3, round-1
+  // fold 2ca1c2c9/7b2f2f85).
+  // ------------------------------------------------------------------
+
+  /**
+   * K163 (#246 §CR3 S3, CR 4901178634, RED on current tree): the
+   * mixed-prefix annotation atom cannot span a BRACED array argument —
+   * `static @SuppressWarnings({"unused"}) @Inject H163 s;` breaks the
+   * atom at the braces, the match restarts at `@Inject`, and the leading
+   * modifier is lost again (the mint). The Curly-idiom atom (one brace
+   * level, tight semicolon-free interiors) restores the decline; the
+   * instance-field control and the scalar-arg twin pin the boundary.
+   */
+  @Test
+  void k163BracedArgumentKeepsLeadingModifier() throws IOException {
+    Path root = quarkusRoot("quarkus-k163/src/main/java");
+    write(root, "demo/H163.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class H163 { }
+        """);
+    write(root, "demo/T163.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class T163 {
+          static \u0040SuppressWarnings({"unused"}) \u0040Inject H163 bracedStatic;
+          static \u0040SuppressWarnings("scalar") \u0040Inject H163 scalarStatic;
+          \u0040SuppressWarnings({"unused"}) \u0040Inject H163 bracedInstance;
+          \u0040Inject H163 plainInstance;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("T163#bracedStatic")
+                || item.caller().contains("T163#scalarStatic"))
+            .count(),
+        "the leading modifier survives a BRACED array argument exactly as "
+            + "the scalar twin does (the Curly-idiom atom spans one brace "
+            + "level) — static fields never mint; facts: " + injections);
+    assertEquals(2, injections.stream()
+            .filter(item -> item.caller().contains("T163#bracedInstance")
+                || item.caller().contains("T163#plainInstance"))
+            .count(),
+        "the instance-field controls keep their facts (braced and plain); "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K162 (#246 §CR3 S2, CR 4901178628, RED on current tree): a namesake
+   * declared INSIDE AN ANONYMOUS BODY of a compact file is scoped to the
+   * anonymous body (JLS) — never to the implicit class — so it must not
+   * arm the member-shadow guard at the file root. The CR repro: the
+   * runner-arm guard borrowed the anon-contained `static class Quarkus{}`
+   * and declined the canonical `Quarkus.run`. The twin arm: the same
+   * defect in cdiProducerAnnotation's wildcard top-level arm (an
+   * anon-contained `\u0040interface Produces` counted CU-wide). The
+   * zero-depth member-namesake twins (k154) stay declining.
+   */
+  @Test
+  void k162AnonymousContainedNamesakeOutOfScope() throws IOException {
+    Path root = quarkusRoot("quarkus-k162/src/main/java");
+    // The runner repro (compact App.java, release 25).
+    write(root, "App.java", """
+        import io.quarkus.runtime.Quarkus;
+        Object holder = new Object() {
+          static class Quarkus { }
+        };
+        public static void main(String[] args) {
+          Quarkus.run(args);
+        }
+        """);
+    // The cdiProducerAnnotation twin (compact file, wildcard import).
+    write(root, "demo/Namespace162.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        @Produces
+        Widget162 make() { return null; }
+        void main() { }
+        Object holder = new Object() {
+          class Produces { }
+        };
+        """);
+    write(root, "demo/Widget162.java", """
+        package demo;
+        public class Widget162 { }
+        """);
+    write(root, "demo/NamespaceDepth162.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        @ApplicationScoped
+        @Produces
+        Widget162 depthless() { return null; }
+        void main() { }
+        @interface RealDepth { }
+        """);
+    write(root, "demo/Consumer162.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class Consumer162 {
+          \u0040Inject Widget162 widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 25);
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().equals("App#main"))
+            .count(),
+        "the anon-contained Quarkus namesake is OUT OF SCOPE at the file "
+            + "root — the canonical Quarkus.run runner fact EMITS again "
+            + "(RED on current: the P11 fallback borrowed the namesake); "
+            + "facts: " + facts.frameworkFacts());
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Consumer162#widget"))
+            .filter(item -> item.callee().startsWith("demo.Namespace162#make"))
+            .count(),
+        "the anon-contained member Produces namesake does not shadow the "
+            + "import outside its anonymous body — the real producer "
+            + "resolves (RED on current: the topLevelProduces arm counted "
+            + "it CU-wide); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.NamespaceDepth162#depthless"))
+            .count(),
+        "the ZERO-DEPTH member namesake twin still shadows (the k154 "
+            + "discipline — the fallback change only excludes "
+            + "anonymous-CONTAINED declarations); facts: " + injections);
+  }
+
+  /**
+   * K161 (#246 §CR3 S1, CR 4901178623, RED on current tree): the
+   * launchability coverage note is gated on the FULL classic shape —
+   * `isClassicMain` verbatim (public + static + the String[] parameter
+   * shape + the String resolution). A non-launch-shaped anonymous main
+   * (`private void main(int)`) declines WITHOUT a record: nothing real
+   * was lost, so the "launchable as Outer$1" claim is never made
+   * falsely. Two assertions pin the no-record half (no fact AND an
+   * empty channel — R1-F8).
+   */
+  @Test
+  void k161NoteGatedOnLaunchShape() throws IOException {
+    Path root = springRoot("k161-note-gating/src/main/java");
+    write(root, "Launch161.java", """
+        public class Launch161 {
+          Object anonymous = new Object() {
+            public static void main(String[] args) { }
+          };
+        }
+        """);
+    write(root, "Unshapeable161.java", """
+        public class Unshapeable161 {
+          Object anonymous = new Object() {
+            private void main(int unused) { }
+          };
+        }
+        """);
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id("spring-production")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("fsi-spring-boot")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    assertEquals(1, facts.declinedDeclarations().stream()
+            .filter(item -> item.path().contains("Launch161.java"))
+            .count(),
+        "the FULL-CLASSIC-SHAPE anon main records its launchability "
+            + "coverage note (k157's regression arm); records: "
+            + facts.declinedDeclarations());
+    assertEquals(0, facts.declinedDeclarations().stream()
+            .filter(item -> item.path().contains("Unshapeable161.java"))
+            .count(),
+        "the non-launch-shaped anon main records NOTHING — the "
+            + "launchability claim is gated on isClassicMain; no false "
+            + "coverage story; records: " + facts.declinedDeclarations());
+    String marker = String.valueOf((char) 0xE000);
+    assertTrue(facts.frameworkFacts().stream().noneMatch(item ->
+                item.callee().contains(marker) || item.caller().contains(marker))
+            && facts.frameworkFacts().stream()
+                .noneMatch(item -> "Unshapeable161".contains("#")
+                    && item.callee().contains("main")),
+        "no anonymous main mints a fact in EITHER shape (the decline "
+            + "stays); facts: " + facts.frameworkFacts());
+  }
+
   private Path springRoot(String relative) {
     return temp.resolve(relative);
   }
