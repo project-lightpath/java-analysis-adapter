@@ -146,11 +146,14 @@ same mechanism.
 **Mutation receipts (worktree restored clean)**: baseline 5/5 green;
 mv-B1 (canonicalAnnotationOccurrences guard conjunct removed) reds exactly
 {K133}; mv-B2 (cdiProducerAnnotation shadow guard removed) reds exactly
-{K142}; restored 5/5 green. The mv-B3 receipt (containment → `$`-prefix)
-is subsumed: the producer seam never consults the quartz-family containment
-test, so its cell partition on main is empty — the positional swap's
-load-bearing pins are the z23c8/z23c10 quartz shapes (green through the
-swap by run).
+{K142}; restored 5/5 green. The mv-B3 receipt's partition is PINNED, not
+empty: reverting `ownerNestedInEnclosing` to a `$`-prefix test inside
+`memberTypeShadowsImportFor` would read the top-level `Farm$X` as nested
+inside `Farm` and kill its real producer — the committed K147 cell's
+FIRST arm (Farm$X resolves) is exactly the live pin, and the z23c8/z23c10
+quartz shapes pin the shadow-FIRING direction (both green through the
+swap by run). Post-impl round 1 corrected this paragraph's earlier
+wording.
 
 **Cells**: K133/K142 (RED on main, GREEN post-guard), K143/K147 (regression
 pins, GREEN both sides), z23c8/z23c10 (quartz boundary regression, GREEN).
@@ -180,8 +183,10 @@ literal- AND comment-free input by definition).
 **Mutation receipts (worktree restored clean)**: mv-F (all three chains
 reverted simultaneously — the item is one transplant) reds exactly
 {K130, K131, K136}; restored 5/5 green. Gates: adapter-test zero failures;
-java-lint PASS (0 new findings; another baseline finding resolved —
-2 cumulative across A-F so far).
+java-lint PASS (0 new findings; the resolved-baseline counter reads 1 —
+the SAME single fingerprint §A resolved, re-reported at every subsequent
+gate, NOT an additional resolution — post-impl round 1 receipt
+correction).
 
 ## §C — static/final injected-member contract (CDI 4.1 §3.6)
 
@@ -221,8 +226,9 @@ behavior that emitted static-field facts for top-level beans.
 
 **Mutation receipt (worktree restored clean)**: mv-C (both declines
 removed) reds exactly {K146}; restored green.
-Gates: adapter-test zero failures; java-lint PASS (0 new findings, 1 more
-baseline finding resolved — 3 cumulative across A-F).
+Gates: adapter-test zero failures; java-lint PASS (0 new findings; the
+resolved-baseline counter reads 1 — the same single §A fingerprint, not a
+new resolution).
 
 ## §D — correlation perf: the once-per-scan name/kind/arity index (DFTIz)
 
@@ -289,10 +295,80 @@ Audit results (recorded; no code change — no LIVE blind path found):
   with all A-F changes in the denominator, `check@coverage-floor` BUILD
   SUCCESS (BUNDLE LINE COVEREDRATIO >= the 0.85 floor, `ManualAnalysisMain`
   excluded per #75).
-- `make adapter-test`: zero failures at every item's gate (1348→1352 default
-  lane growth: +k133/k134/k142/k144/k145/k146/k147/k148/k149/k130/k131/
-  k135/k136/k132; +1 large-archive; +325→+327 sootup lane).
+- `make adapter-test`: zero failures at every item's gate. FIFTEEN new
+  cells ride the DEFAULT lane (k130, k131, k132, k133, k134, k135, k136,
+  k142, k143, k144, k145, k146, k147, k148, k149 — all plain `@Test`, none
+  sootup-tagged), plus k149b landed in the post-impl round: the final
+  post-D gate run reports 1358 default-lane tests (baseline 1343 + 15),
+  1 large-archive, 320 sootup — all zero failures; the k149b probe run
+  post-dates that log (1/1 green) and the pre-PR full-gate re-run carries
+  it.
 - `make java-lint`: PASS at every item's gate — ZERO new PMD findings
-  introduced by #246 (the one GodClass trip in §D was fixed in-place by the
-  documented placement change before the gate); THREE baseline findings
-  resolved cumulatively across the item gates.
+  introduced by #246 (the one GodClass trip in §D was fixed in-place by
+  the documented placement change before the gate); EXACTLY ONE baseline
+  finding resolved (the §A chain change: each gate log's
+  `resolved baseline findings: 1` is the SAME fingerprint re-reported,
+  not an additional resolution — post-impl round 1 reconciliation).
+
+## Post-implementation round 1 (2026-12-12, enmaas-anthropic/rits/zai-org/glm-5-3#high)
+
+Verdict: docs-only round — 8 findings, ZERO code defects (all A-F rows
+verified landed; codebase-wide sentinel/shadow/mask/index re-hunt clean;
+the reviewer's OWN probes re-verified the marker boundary claims,
+the §C 24-shape language, and the §F idempotence by run; all 15 cells
+green in the reviewer's serial spot-run). Folds:
+
+- **F1/F2 (counts)**: the Final gates section was restated from the
+  actual gate logs — 15 default-lane cells; 1358/1/320 final counts;
+  EXACTLY ONE baseline finding resolved (the same §A fingerprint
+  re-reported at each gate — the "cumulative" tallies in the §F/§C
+  gate lines were double-counts, corrected in place).
+- **F3**: §B's mv-B3 paragraph reworded — the partition is PINNED by
+  the committed K147 first arm, not empty (the earlier "the producer
+  seam never consults the containment test" wording was factually
+  wrong: cdiProducerAnnotation's guard IS the containment consumer).
+- **F4 (§D timing receipt — DELIBERATE DISPOSITION)**: the walk receipt
+  is dropped, superseded threefold: (a) the algorithmic change is a
+  strict copy-elimination (per-method member-list copy → one grouped
+  map build per (file, owner) + a map get — the identical-list
+  equivalence is what the suites pin); (b) the plan itself recorded the
+  receipt as host-noise-sensitive order-of-magnitude evidence; (c) the
+  post-impl reviewer independently re-verified the equivalence claims
+  by inspection-against-code plus the green 516-cell correlation run.
+  A wall-clock number under a contended CI host would carry less
+  evidentiary value than the receipts we hold.
+- **F5 (the plan-promised probes)**: LANDED as the committed
+  `k149bMarkerStringAndGuardInteractionProbes` cell (FactsTest, green by
+  run): trim/strip survival, non-blank, the near-name collision set
+  (unknow/unknown/unknowns/Unknown, bare marker, prefix/suffix OVERLAP,
+  the "anonymous" spelling), displayOwner alias both directions,
+  isAnonymousOwner null-safety, and the §B interaction probe
+  (memberTypeShadowsImportFor with the MARKER as owner argument:
+  the control shadow fires inside its enclosing type, the marker-owner
+  probe declines — the guard is safe at anonymous positions).
+- **F6 (site-table appendix)**: comparison-class rows accounted for —
+  TextLayer19:73/:106/:119, ReflectionLayer02/03, FrameworkLayer01:59/:102,
+  FragmentLayer:38, RepositoryLayer:41/:97/:119/:132,
+  QuartzJobRegistrationScanning:56/:201, TextLayer18:63/:117/:195, and
+  InheritedSuperclassResolution: all typeContaining consumers in the
+  resolution/candidate-derivation chain, declared-type-driven and
+  fail-closed under the marker (no render, no crash, no extra verdict
+  change) — audited by the round-1 reviewer and by the per-item sweeps.
+- **F7 (the k148 harness correction, now dispositioned)**: the GREEN_A
+  commit's k148 reflection arm switched harnesses (quarkusRoot +
+  analyze(QUARKUS, …, List.of()) → springRoot +
+  analyzeWithDynamicFeatures(…, 17)) — the RED commit's harness could
+  not produce dynamic facts (AnalysisGraph.empty() drives no provider
+  facts in that seam), a latent fixture defect hidden by the RED run
+  aborting at the generated-arms assertion first. The correction was
+  legitimate and necessary; its omission from the GREEN_A commit
+  message's sanctioned-edit list is corrected HERE. Companion nit
+  receipted: the fixture path still reads `quarkus-k148-reflect` while
+  analyzed as SPRING_BOOT (harmless — reflection is open-world and
+  framework-independent; left untouched to keep the probe diff minimal).
+- **F8**: k132's in-GREEN fixture correction was already documented
+  (§F) — recorded for pattern history only.
+
+Round 1's verdict: round-2-required (documentation-only). This appendix
++ the corrections above + the k149b cell constitute the fold; round 2
+re-checks them.

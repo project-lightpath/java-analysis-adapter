@@ -11427,6 +11427,84 @@ final class FrameworkEntrypointFactsTest {
             + "still emit (controls); facts: " + injections);
   }
 
+
+  /**
+   * K149b (#246 §A, the plan-promised boundary + interaction probes,
+   * landed per the post-impl review round-1 finding 5 — every
+   * string-arithmetic claim is verified by RUN, never by inspection):
+   * the marker survives trim/strip (U+E000 is above U+0020 — a normalizer
+   * cannot strip the lead codepoint into the collidable "anonymous"), is
+   * non-blank (the MethodSymbol validation contract), equals NO near-name
+   * (unknow/unknown/unknowns/Unknown — exact-match-only risk, plus the
+   * prefix/suffix OVERLAP shapes and the raw bare-marker spelling), and
+   * the sentinel-era display alias renders it back to the historical
+   * spelling while every other owner renders unchanged. The §B
+   * interaction arm: the member-shadow guard is SAFE when the marker
+   * arrives as an owner argument (the enclosing resolution iterates
+   * declared TypeInfos only) — ownerNestedInEnclosing never matches a
+   * real enclosing name against the marker, so a veto-looking member
+   * namesake does NOT shadow anything for an anonymous position.
+   */
+  @Test
+  void k149bMarkerStringAndGuardInteractionProbes() throws IOException {
+    String marker = SourceMetadataScanner.ANONYMOUS_OWNER;
+    assertTrue(marker.trim().equals(marker) && marker.strip().equals(marker),
+        "the marker survives trim/strip — U+E000 is above U+0020, so no "
+            + "normalizer can strip the lead codepoint into the collidable "
+            + "\"anonymous\" spelling");
+    assertFalse(marker.isBlank(), "the marker is non-blank (the MethodSymbol "
+        + "owner validation contract)");
+    assertEquals("unknown", SourceMetadataScanner.displayOwner(marker),
+        "the display alias renders the marker back to the historical "
+            + "spelling (the pinned output channel)");
+    assertEquals("demo.Widget", SourceMetadataScanner.displayOwner("demo.Widget"),
+        "every other owner renders unchanged through the alias");
+    assertFalse(SourceMetadataScanner.isAnonymousOwner(null), "the sharing "
+        + "test is null-safe");
+    for (String near : List.of("unknown", "unknow", "unknowns", "Unknown",
+        "\uE000", "\uE000anonymousX", "x\uE000anonymous", "anonymous")) {
+      assertFalse(marker.equals(near), "the marker collides with no "
+          + "near-name shape (exact-match risk was only ever real "
+          + "default-package unknown; probed: " + near);
+    }
+
+    Path root = springRoot("k149b-shadow/src/main/java");
+    write(root, "demo/Guard149b.java", """
+        package demo;
+        import jakarta.enterprise.inject.Vetoed;
+        public class Guard149b {
+          public @interface Vetoed { }
+        }
+        """);
+    AnalysisContext context = AnalysisContext.builder()
+        .id("k149b-shadow")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SourceMetadataScannerState.SourceFile file =
+        new SourceMetadataScanner(context).files().get(0);
+    assertTrue(
+        SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+            file, "Vetoed", "demo.Guard149b"),
+        "control: the member @interface Vetoed shadows the import INSIDE "
+            + "its enclosing type's body");
+    assertFalse(
+        SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+            file, "Vetoed", marker),
+        "the marker as OWNER argument never nests in any real enclosing "
+            + "type (positional containment declines; the guard is safe "
+            + "at anonymous positions — the §B interaction probe)");
+  }
+
   private Path springRoot(String relative) {
     return temp.resolve(relative);
   }
