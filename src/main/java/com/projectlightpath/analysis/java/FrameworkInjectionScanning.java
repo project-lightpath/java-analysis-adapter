@@ -291,8 +291,21 @@ final class FrameworkInjectionScanning {
         // single kind check covers them; enum-constant bodies are already
         // declined by the §A anonymous gate; records cannot declare
         // instance fields.
-        if ("interface".equals(SourceMetadataScanner
-                .innermostType(file, matcher.start()).kind())) {
+        SourceMetadataScannerState.TypeInfo innermost =
+            SourceMetadataScanner.innermostType(file, matcher.start());
+        // #246 §CR1 P9 + §CR2 Q1 (CR 4898901346): NULL innermost type
+        // (a match BEFORE any type body — the in-header-literal shape
+        // `@Note("@Inject H f;")` in the class annotation block;
+        // structuralSource strips comments but NOT literals) first
+        // CRASHED the whole injectionPoints() pass. Declined — a match
+        // before any class body is the documented §C in-literal class,
+        // never an injection point. In-body verdicts are unchanged; the
+        // containing-empty branch of the former typeContaining call is
+        // left as defensive dead code at this site (fold F11) and the
+        // vs-merge-base delta (the shape MINTED at merge base) is
+        // recorded in RESOLUTION-246 §CR2.
+        if (innermost == null
+            || "interface".equals(innermost.kind())) {
           continue;
         }
         String owner = scanner.typeContaining(file, matcher.start());

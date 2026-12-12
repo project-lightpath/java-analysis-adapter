@@ -11081,7 +11081,7 @@ final class FrameworkEntrypointFactsTest {
             + "DECLARATION, not an empty stream — the DDbGR "
             + "inversion); facts: " + injections);
     assertEquals(0, injections.stream()
-            .filter(item -> item.callee().startsWith("demo.NamesakeProd143#lookalike"))
+            .filter(item -> item.callee().startsWith("other.NamesakeProd143#lookalike"))
             .count(),
         "the TOP-LEVEL @interface Produces shadows the on-demand "
             + "import CU-wide (JLS 6.4.1) — the lookalike is no "
@@ -11844,14 +11844,21 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k143bSpacedWildcardImportArmsTheNamesakeGuard() throws IOException {
     Path root = quarkusRoot("quarkus-k143b/src/main/java");
-    write(root, "demo/Namesake143b.java", """
-        package demo;
+    // #246 §CR2 Q4 (CR 4898901362): the namesake fixture moves to its
+    // own package, mirroring the P6 fix for k143 — a package-private
+    // top-level @interface Produces in the SAME package also shadowed
+    // the wildcard import in SpacedProd143b, parasitizing the
+    // positive control. The F1/Q6 filter fixes ride the same batch.
+    write(root, "other/Namesake143b.java", """
+        package other;
         import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.enterprise.inject.* ;
+        import demo.Widget143b;
         \u0040ApplicationScoped
         public class Namesake143b {
           \u0040Produces
-          Widget143b lookalike() { return null; }
+          Widget143b lookalike() { return null;
+          }
           String trap = "import jakarta.enterprise.inject.*;";
         }
         // The top-level namesake rides AFTER the class so the file's
@@ -11916,14 +11923,14 @@ final class FrameworkEntrypointFactsTest {
             .map(candidate -> candidate.candidateId())
             .toList();
     assertEquals(0, candidateIds.stream()
-            .filter(id -> id.startsWith("demo.Namesake143b#lookalike"))
+            .filter(id -> id.startsWith("other.Namesake143b#lookalike"))
             .count(),
         "the spaced wildcard import STILL ARMS "
             + "guard — the lookalike candidate never forms (on-demand "
             + "< same-CU top-level, JLS 6.4.1; the substring check missed "
             + "the space before ; and silently disarmed the guard — "
             + "probe receipt: the trap-free CLASS-FIRST fixture forms "
-            + "demo.Namesake143b#lookalike() today; an earlier draft's "
+            + "other.Namesake143b#lookalike() today; an earlier draft's "
             + "in-literal trap string accidentally ARMED the guard via "
             + "the no-space spelling inside the literal and masked the "
             + "RED, and an @interface-first order poisoned the primary-"

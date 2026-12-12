@@ -234,16 +234,21 @@ static boolean hasModifier(String block, String modifier) {
     // invariants).
     String structural = maskAnnotationArguments(
         maskStringLiterals(stripComments(block == null ? "" : block)));
-    // #246 §CR1 P3 (CR-5): a TRUE identifier boundary — \b treats '$' as a
-    // boundary, but '$' IS a Java identifier part (JLS 3.8), so return
-    // types like T$static (a nested class named $static, a legal
-    // identifier) falsely tripped modifier checks and dropped real
-    // members. The lookarounds match the keyword only at genuine token
-    // boundaries; every hasModifier consumer inherits (the 11-channel
-    // enumeration and the restore/remove direction analysis live in
-    // PLAN-246 §CR1 P3; k151 pins).
-    return Pattern.compile("(?<![\\w$])" + Pattern.quote(modifier)
-        + "(?![\\w$])").matcher(structural).find();
+    // #246 §CR1 P3 (CR-5) + §CR2 Q2 (CR 4898901361): a TRUE
+    // identifier boundary — \b treats '$' as a boundary, but '$' IS a
+    // Java identifier part (JLS 3.8), so return types like T$static (a
+    // nested class named $static, a legal identifier) falsely tripped
+    // modifier checks and dropped real members. §CR2 Q2: \w is
+    // ASCII-ONLY by default, so the [\w$] form missed UNICODE
+    // identifier parts — a return type éstatic false-tripped the
+    // same way. The javaIdentifierPart class covers BOTH ($ is
+    // javaIdentifierPart=true; å, U+0301, U+00AD, U+200E receipted
+    // in PLAN-246 §CR2; U+0000 unreachable — mask fills are spaces
+    // only, a declared non-vector). Every hasModifier consumer
+    // inherits; the 11-channel enumeration lives in PLAN-246 §CR1
+    // P3; k151 + k160 pin both directions.
+    return Pattern.compile("(?<!\\p{javaJavaIdentifierPart})" + Pattern.quote(modifier)
+        + "(?!\\p{javaJavaIdentifierPart})").matcher(structural).find();
   }
 
   /**

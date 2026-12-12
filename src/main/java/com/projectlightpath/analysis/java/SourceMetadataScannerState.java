@@ -104,15 +104,24 @@ static final Pattern INJECT_FIELD = Pattern.compile(
     // modifiers, (2) annotations, (3) trailing modifiers, (4) type, (5)
     // name; the trailing (?:=[^;]*)?; terminator is RETAINED (load-bearing
     // for whole-match invariance - without it, for-loop headers match).
-    // #246 §CR1 P2 (CR-4): the MIXED-PREFIX lead — repeated clusters of
-    // (optional modifiers + one annotation), >=1 annotation mandatory
-    // (JLS 8.3 permits any annotation/modifier interleaving). DISTINCT
-    // capture groups: (1) mixed lead (annotations INTERLEAVED with modifier
-    // words — hasModifier is safe on it: the §F chain masks annotation
-    // arguments and the P3 boundary ignores identifier-interior hits),
-    // (2) trailing modifiers, (3) type, (4) name; the terminator is
-    // RETAINED (load-bearing — without it, for-loop headers match).
-    "(?ms)((?:(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*(?:@[A-Za-z_][\\w.]*(?:\\s*\\([^;{}]*\\))?\\s*)+)+)"
+    // #246 §CR1 P2 (CR-4) + §CR2 Q3 (CR 4898901356): the MIXED-PREFIX
+    // lead — repeated clusters of (optional modifiers + ONE
+    // annotation), >=1 annotation mandatory (JLS 8.3 permits any
+    // annotation/modifier interleaving). The §CR2 de-nesting removed
+    // the inner annotation-+: one annotation per outer repetition
+    // (adjacent annotations consume two reps) — the nested form was
+    // ambiguous and catastrophic-backtracking-prone (CR's probe:
+    // 840ms vs 9ms at 800 annotations; the plan-review round's:
+    // 146ms vs 0.62ms). Language byte-identical across the 44-shape
+    // probe. DISTINCT capture groups: (1) mixed lead (annotations
+    // INTERLEAVED with modifier words — hasModifier is safe on it:
+    // the §F chain masks annotation arguments and the P3/Q2 boundary
+    // ignores identifier-interior hits), (2) trailing modifiers,
+    // (3) type, (4) name; the terminator is retained (the
+    // annotated-loop-variable shape is a declared pre-existing
+    // non-invariant with the #243 boundary link — the round-1 fold
+    // F7 receipt, never a no-match claim).
+    "(?ms)((?:(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*(?:@[A-Za-z_][\\w.]*(?:\\s*\\([^;{}]*\\))?\\s*))+)"
         + "((?:(?:public|protected|private|static|final|transient|volatile)\\s+)*)"
         + "([\\w.$<>?,\\[\\] ]+)\\s+(\\w+)\\s*(?:=[^;]*)?;");
 static final Set<String> NON_QUALIFIER_ANNOTATIONS = Set.of(
