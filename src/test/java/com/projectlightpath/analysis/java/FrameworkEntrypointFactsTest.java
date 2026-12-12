@@ -11361,6 +11361,72 @@ final class FrameworkEntrypointFactsTest {
         "idempotence on own output with literals present");
   }
 
+
+  // ------------------------------------------------------------------
+  // #246 item C — the static/final injected-member contract (CDI 4.1
+  // §3.6; PLAN-246 §C). Implemented UNDER the §F hasModifier behavior
+  // (sequencing A->B->F->C).
+  // ------------------------------------------------------------------
+
+  /**
+   * K146 (#246 §C, RED on main): CDI 4.1 §3.6 — an injected field is a
+   * NON-STATIC, NON-FINAL field of a bean class, and only a non-static
+   * method can be an initializer. On main, static/final fields and
+   * static initializer methods all mint injection facts (the
+   * merge-base DFTIp behavior, top-level and nested alike). The
+   * leading-modifier spells cover the round-2 probe-proven regex hole
+   * (INJECT_FIELD anchors at \u0040, so modifiers BEFORE the annotation
+   * sit outside any annotation-following group — both spell orders
+   * decline).
+   */
+  @Test
+  void k146StaticAndFinalInjectionMembersDecline() throws IOException {
+    Path root = quarkusRoot("quarkus-k146/src/main/java");
+    write(root, "demo/H146.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class H146 { }
+        """);
+    write(root, "demo/T146.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class T146 {
+          \u0040Inject static H146 staticField;
+          \u0040Inject final H146 finalField = null;
+          \u0040Inject H146 instanceField;
+          \u0040Inject static void staticInit(H146 helper) { }
+          \u0040Inject void instanceInit(H146 helper) { }
+          static \u0040Inject H146 staticFirst;
+          final \u0040Inject H146 finalFirst = null;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("T146#staticField")
+                || item.caller().contains("T146#finalField")
+                || item.caller().contains("T146#staticInit")
+                || item.caller().contains("T146#staticFirst")
+                || item.caller().contains("T146#finalFirst"))
+            .count(),
+        "static/final members are never injection points (CDI 4.1 §3.6, "
+            + "BOTH spell orders) — no fabricated facts; facts: "
+            + injections);
+    assertEquals(2, injections.stream()
+            .filter(item -> item.caller().contains("T146#instanceField")
+                || item.caller().contains("T146#instanceInit"))
+            .count(),
+        "the INSTANCE field and initializer method in the same bean "
+            + "still emit (controls); facts: " + injections);
+  }
+
   private Path springRoot(String relative) {
     return temp.resolve(relative);
   }
