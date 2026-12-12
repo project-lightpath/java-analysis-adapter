@@ -96,8 +96,14 @@ description.
   that worked pre-fix (incl. K129's `java.lang.@Mark Object()` shape
   and the diamond), 6 missed-shape cells (RED), 7 fail-safe pins
   (-1 both worlds) — the AGENTS boundary rule's empirical probe
-  (empty, single-char, overlap, exact-boundary, whitespace shapes,
-  plus the three-segment A<B>.C<D>.E<F>() pin — impl-review round 1).
+  (empty, single-char, overlap, exact-boundary, whitespace shapes) +
+  plainAnonymousRangeCountControl + the three-segment A<B>.C<D>.E<F>()
+  pin (impl-review round 1) — 9 controls + 6 missed-shape + 7
+  fail-safe + 1 extract control + 1 three-segment pin = 24. ERRATUM
+  (round-2 review): RED_250_04's commit message says "22 boundary
+  cells" but the file landed with 23 @Test methods — the count
+  omitted the extract-level plainAnonymousRangeCountControl; the
+  disposition was always complete in the assertions themselves.
 - `AnnotationMarkerPolicyTest` (new class, 3 direct cells): pins the
   masker's documented unclosed-paren fail-open leak (an e2e fixture
   cannot carry an unclosed paren through javac) and the positive
@@ -181,13 +187,25 @@ MethodInfo.hasAnnotation State:517-518, TextLayer19.injectionQualifiers
   17.0.21.1 (pinned: 17.0.21.1)", "PMD new findings: 0; resolved
   baseline findings: 1", "java lint gate: PASS (no findings outside
   the reviewed baseline)" — repeated after the round-1 fold.
-- `make adapter-coverage` (pinned JDK 17 + JDK 25 union): default
-  1425/1-skip + large-archive 1 + sootup 320 + java25 14, zero
-  failures; the target/classes before/after digest held (no class-id
+- `make adapter-coverage` (pinned JDK 17 + JDK 25 union; run 2026-12-12
+  on the PRE-review-fold tree — the +5 REVIEW_250_01 cells postdate
+  it; direction-safe: added tests cannot lower production-line
+  coverage, and CI's merge-blocking coverage lane re-runs on the final
+  tree — rerun receipt appended below): default 1425/1-skip +
+  large-archive 1 + sootup 320 + java25 14, zero failures; the target/classes before/after digest held (no class-id
   taint); "All coverage checks have been met" (85% line floor,
   ManualAnalysisMain excluded).
-- Mutation receipts: by run — the 16 decline cells were each observed
-  RED before GREEN_250_02/GREEN_250_04 and GREEN after; the round-1
+- `make adapter-coverage` RERUN (2026-12-12, the FINAL tree incl. the
+  REVIEW_250_01 fold): default "Tests run: 1430, Failures: 0, Errors:
+  0, Skipped: 4" (the 4 conditional skips are the same agent-env
+  self-skips disclosed above) + large-archive 1 + sootup 320 + java25
+  14, zero failures; digest guards held; "Analyzed bundle ... 412
+  classes" / "All coverage checks have been met".
+- Mutation receipts: by run — the 15 decline cells were each observed
+  RED before GREEN_250_02/GREEN_250_04 and GREEN after (round-2
+  review's reconciliation: 8 E-add cells K250a/b/c/d/e/g/h/i + 6 A-add
+  missed-shape unit cells + K250k end-to-end = 15; the earlier '16'
+  was an off-by-one receipt slip); the round-1
   discriminator additions are green-on-arrival pins against the named
   weaker-variant mutations (masking 2-of-3 disjuncts; a two-segment
   unroll), each with the regression direction stated in its javadoc.
