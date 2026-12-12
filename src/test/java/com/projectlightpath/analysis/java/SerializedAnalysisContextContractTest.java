@@ -190,6 +190,15 @@ class SerializedAnalysisContextContractTest {
         runMetadata.path("provenance").path("dependencyClasspathOrderFingerprint").asText());
     assertEquals(MANIFEST_FINGERPRINT,
         runMetadata.path("dependencyCoordinateManifest").path("fingerprint").asText());
+    assertEquals("production",
+        runMetadata.path("handoff").path("activeMavenProfiles").get(0).asText());
+    assertEquals("explicit",
+        runMetadata.path("handoff").path("mavenProfileActivationSources")
+            .path("production").asText());
+    assertEquals(INVOCATION_FINGERPRINT,
+        runMetadata.path("handoff").path("mavenInvocationFingerprint").asText());
+    assertEquals(POM_FINGERPRINT,
+        runMetadata.path("handoff").path("effectivePomFingerprint").asText());
   }
 
   /**
@@ -239,12 +248,29 @@ class SerializedAnalysisContextContractTest {
    */
   @Test
   void manifestRowIdentityRulesAreStrict() throws IOException {
-    Path relativeRow = writeContext(root ->
-        ((ObjectNode) root.path("dependencyCoordinateManifest").path("entries").get(0))
-            .put("classpathEntry", "relative.jar"));
-    IllegalArgumentException relativeError = assertThrows(
-        IllegalArgumentException.class, () -> AnalysisContextLoader.load(relativeRow));
-    assertTrue(relativeError.getMessage().contains("absolute"));
+    // AGENTS boundary probes: single-character relative, degenerate
+    // shapes, and the exact absolute/relative boundary (the same path
+    // minus its leading slash — a prefix-overlap variant of absolute).
+    List<String> relativeForms = List.of(
+        "relative.jar",
+        "j",
+        "",
+        ".",
+        "./dependency.jar",
+        repositoryRoot().resolve("dependency-api-1.0.0.jar").toString().substring(1));
+    for (String value : relativeForms) {
+      Path relativeRow = writeContext(root ->
+          ((ObjectNode) root.path("dependencyCoordinateManifest").path("entries").get(0))
+              .put("classpathEntry", value));
+      IllegalArgumentException relativeError = assertThrows(
+          IllegalArgumentException.class, () -> AnalysisContextLoader.load(relativeRow),
+          "relative row must be rejected: " + value);
+      // The empty form fails one rule earlier (nonblank required-text);
+      // every other relative form reaches the absolute-requirement rule.
+      String expected = value.isEmpty() ? "must be a nonblank string" : "absolute";
+      assertTrue(relativeError.getMessage().contains(expected),
+          "unexpected message: " + relativeError.getMessage());
+    }
 
     Path externalJar = temp.resolve("canonical-external-1.0.0.jar");
     Files.createFile(externalJar);
@@ -259,6 +285,29 @@ class SerializedAnalysisContextContractTest {
     IllegalArgumentException externalError = assertThrows(
         IllegalArgumentException.class, () -> AnalysisContextLoader.load(externalNoFingerprint));
     assertTrue(externalError.getMessage().contains("row fingerprint"));
+
+    // Prefix-overlap probe: an entry under a directory whose name merely
+    // EXTENDS the repository root's last component must stay EXTERNAL —
+    // component-based containment, never a raw string prefix match.
+    Path overlapRoot = temp.resolve("application-extension");
+    Files.createDirectories(overlapRoot);
+    Path overlapJar = overlapRoot.resolve("dependency-api-1.0.0.jar");
+    Files.createFile(overlapJar);
+    Path overlapEntry = writeContext(root -> {
+      ObjectNode entry = (ObjectNode) root.path("dependencyCoordinateManifest")
+          .path("entries").get(0);
+      entry.put("classpathEntry", overlapJar.toString());
+      entry.remove("fingerprint");
+      ((ArrayNode) root.get("dependencyClasspath")).set(0,
+          JSON.getNodeFactory().textNode(overlapJar.toString()));
+    });
+    IllegalArgumentException overlapError = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(overlapEntry));
+    assertTrue(overlapError.getMessage().contains("row fingerprint"));
+  }
+
+  private Path repositoryRoot() {
+    return temp.resolve("application");
   }
 
   /**

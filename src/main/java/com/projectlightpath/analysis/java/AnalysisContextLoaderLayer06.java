@@ -31,7 +31,7 @@ abstract class AnalysisContextLoaderLayer06 extends AnalysisContextLoaderLayer05
     rejectUnknownFields(entryNode, ENTRY_FIELDS, "dependency coordinate manifest entry");
     String classpathEntry = requiredText(
         entryNode, "classpathEntry", "dependency coordinate classpathEntry");
-    if (parsePath(classpathEntry, "dependency coordinate classpathEntry").isAbsolute() == false) {
+    if (!parsePath(classpathEntry, "dependency coordinate classpathEntry").isAbsolute()) {
       throw new IllegalArgumentException(
           "dependency coordinate classpathEntry must be absolute: " + classpathEntry);
     }
