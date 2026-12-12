@@ -13255,11 +13255,11 @@ final class FrameworkEntrypointFactsTest {
    * the masked cdiBean — the annotation NAME token survives
    * (`@Named("custom")` keeps the type a bean), and an @ApplicationScoped
    * spelled inside a STRING literal still declines (maskStringLiterals
-   * is already in the internal chain — the boundary pin; an UNCLOSED
-   * `@Carrier250j(@ApplicationScoped` argument still admits — the
-   * masker skips malformed annotations (TextLayer07:147-149), the
-   * documented false-POSITIVE leak, decline-safe direction, pinned
-   * so the fix's fail direction stays visible).
+   * is already in the internal chain — the boundary pin). The
+   * UNCLOSED `@Carrier(@ApplicationScoped` leak is documented here but
+   * pinned by AnnotationMarkerPolicyTest's DIRECT cells — an e2e
+   * fixture cannot carry an unclosed paren through javac (impl-review
+   * round 1, finding 1).
    */
   @Test
   void k250jDirectScopeControlsUnderMaskedCdiBean() throws IOException {
@@ -13357,6 +13357,52 @@ final class FrameworkEntrypointFactsTest {
         "the qualified-generics anonymous allocation's producer ABSTAINS "
             + "— its anonymous range records (the A-add fix) and the "
             + "@Produces member is never the top-level owner's; facts: "
+            + injections);
+  }
+  /**
+   * K250l (E-add-1, the Resource disjunct discriminator — impl-review
+   * round 1, finding 2: a regression masking only Inject/Autowired
+   * over the direct block would pass K250a-e and keep the third
+   * marker's VALUE blindness; the carrier's value type is a
+   * USER-DEFINED demo.Resource so the simple name is exactly what the
+   * marker matches and the fixture compiles without jakarta.annotation):
+   * a `@Carrier250l(@Resource)` VALUE is not a direct injection
+   * marker. Green under the shipped one-mask policy (all three
+   * disjuncts share one masked block); RED if only the first two
+   * disjuncts ever get masked.
+   */
+  @Test
+  void k250lCarrierResourceValueOnFieldDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k250l/src/main/java");
+    write(root, "demo/Resource.java", """
+        package demo;
+        public @interface Resource { }
+        """);
+    write(root, "demo/Carrier250l.java", """
+        package demo;
+        public @interface Carrier250l {
+          Resource value();
+        }
+        """);
+    write(root, "demo/Bean250l.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Bean250l {
+          @Carrier250l(@Resource) String bogus;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Bean250l#bogus")).count(),
+        "the @Carrier250l(@Resource) annotation VALUE is not a direct "
+            + "injection marker — the Resource disjunct carries the "
+            + "same masked-marker policy as Inject/Autowired; facts: "
             + injections);
   }
 }

@@ -139,6 +139,23 @@ final class AnonymousConstructorOpeningTest {
   }
 
   /**
+   * Three qualified segments, each with its own type-argument group
+   * (impl-review round 1, finding 3: the two-segment cells would pass
+   * a rewrite that unrolls exactly two segments; a miss here is
+   * false-DEFINITE — the K250k producer-attribution class persists
+   * — not decline-safe). Verified green against the shipped loop by
+   * the review's own compiled scratch probe; pinned so a future
+   * rewrite cannot lose it.
+   */
+  @Test
+  void threeQualifiedGenericSegmentsRecord() {
+    String source = "A<B>.C<D>.E<F>() { }";
+    assertEquals(source.indexOf('('), opening(source));
+    assertEquals(1, SourceMetadataScannerTextLayer15.extractAnonymousTypes(
+            "class H { Object a = new A<B>.C<D>.E<F>() { }; }").size());
+  }
+
+  /**
    * Extraction level: the missed shape yields ONE anonymous range (0
    * today — the T6 probe receipt), and the plain control stays at one.
    */
