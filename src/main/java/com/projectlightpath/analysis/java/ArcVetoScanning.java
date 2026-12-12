@@ -69,7 +69,7 @@ final class ArcVetoScanning {
     boolean simple = false;
     for (SourceMetadataScannerState.AnnotationOccurrence occurrence
         : SourceMetadataScanner.canonicalAnnotationOccurrences(
-            file, block, "Vetoed", VETOED_CANONICAL_NAMES)) {
+            file, declaringType, block, "Vetoed", VETOED_CANONICAL_NAMES)) {
       if (VETOED_CANONICAL_NAMES.contains(
           SourceMetadataScanner.annotationType(occurrence.source()))) {
         qualified = true;
@@ -81,8 +81,8 @@ final class ArcVetoScanning {
       return true;
     }
     return simple
-        && !QuartzRegistrarSiteScanning.memberTypeShadowsImport(
-            scanner, file, "Vetoed", declaringType)
+        && !SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+            file, "Vetoed", declaringType)
         && !InheritedSuperclassResolution.inheritedMemberTypeShadowsImport(
             scanner, file, "Vetoed", declaringType);
   }

@@ -159,7 +159,8 @@ static boolean hasInjectionAnnotation(String block) {
   /** Recognizes an annotation only when its source spelling resolves canonically. */
 static boolean canonicalAnnotation(
       SourceFile file, String block, String simpleName, String... canonicalNames) {
-    return !canonicalAnnotationOccurrences(file, block, simpleName, Set.of(canonicalNames)).isEmpty();
+    return !canonicalAnnotationOccurrences(
+        file, null, block, simpleName, Set.of(canonicalNames)).isEmpty();
   }
 
   /** Returns only annotation occurrences whose source spelling resolves canonically. */
@@ -167,6 +168,7 @@ static List<AnnotationOccurrence> canonicalSpringAnnotationOccurrences(
       SourceFile file, String block, String simpleName) {
     return canonicalAnnotationOccurrences(
         file,
+        null,
         block,
         simpleName,
         canonicalSpringAnnotationTypes(simpleName));

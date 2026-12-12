@@ -152,8 +152,8 @@ final class QuartzJobRegistrationScanning {
     // not reach the Spring base class and arm B declines. A qualified
     // spelling is unambiguous.
     if (spelling.indexOf('.') < 0
-        && (QuartzRegistrarSiteScanning.memberTypeShadowsImport(
-                scanner, file, "QuartzJobBean", typeName)
+        && (SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+                file, "QuartzJobBean", typeName)
             || InheritedSuperclassResolution.inheritedMemberTypeShadowsImport(
                 scanner, file, "QuartzJobBean", typeName))) {
       return false;
