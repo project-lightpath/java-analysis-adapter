@@ -22,7 +22,7 @@ import java.util.Set;
 abstract class AnalysisContextLoaderSupport {
 
 
-  static final String SUPPORTED_SCHEMA_VERSION = "0.1.0";
+  static final String SUPPORTED_SCHEMA_VERSION = "0.2.0";
 
   protected static final Set<String> MANIFEST_FIELDS = Set.of(
       "schemaVersion", "owner", "entries", "fingerprint");
@@ -46,7 +46,8 @@ abstract class AnalysisContextLoaderSupport {
       Path applicationClasses,
       boolean dependencyClasspathRequired,
       AnalysisContext.DependencyCoordinateManifest manifest,
-      AnalysisContext.Provenance provenance) {}
+      AnalysisContext.Provenance provenance,
+      String contextDigest) {}
 
   record HandoffValues(
       String schemaVersion,

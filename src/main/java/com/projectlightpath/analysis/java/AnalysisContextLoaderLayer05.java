@@ -61,33 +61,6 @@ abstract class AnalysisContextLoaderLayer05 extends AnalysisContextLoaderLayer04
     }
   }
 
-  static AnalysisContext.DependencyCoordinateEntry manifestEntry(
-      JsonNode entryNode, Path repositoryRoot) {
-    if (entryNode == null || entryNode.isNull() || !entryNode.isObject()) {
-      throw new IllegalArgumentException("manifest entry must be a JSON object");
-    }
-    rejectUnknownFields(entryNode, ENTRY_FIELDS, "dependency coordinate manifest entry");
-    String classpathEntry = requiredText(
-        entryNode, "classpathEntry", "dependency coordinate classpathEntry");
-    Path normalized = normalizedPath(
-        classpathEntry,
-        "dependency coordinate classpathEntry",
-        repositoryRoot,
-        true,
-        false);
-    if (!existsNoFollow(normalized)) {
-      throw new IllegalArgumentException(
-          "dependency coordinate classpathEntry is unavailable: " + classpathEntry);
-    }
-    return new AnalysisContext.DependencyCoordinateEntry(
-        normalized,
-        optionalText(entryNode, "fingerprint", "dependency coordinate entry fingerprint"),
-        requiredText(entryNode, "groupId", "dependency coordinate groupId"),
-        requiredText(entryNode, "artifactId", "dependency coordinate artifactId"),
-        requiredText(entryNode, "version", "dependency coordinate version"),
-        optionalText(entryNode, "classifier", "dependency coordinate classifier"));
-  }
-
   static Path dependencyPath(
       String value, Path repositoryRoot, boolean manifestPresent) {
     Path path = normalizedPath(
@@ -130,15 +103,6 @@ abstract class AnalysisContextLoaderLayer05 extends AnalysisContextLoaderLayer04
       throw new IllegalArgumentException("required dependency classpath is empty");
     }
     builder.dependencyClasspath(dependencyClasspath);
-  }
-
-  static List<AnalysisContext.DependencyCoordinateEntry> manifestEntries(
-      JsonNode entriesNode, Path repositoryRoot) {
-    List<AnalysisContext.DependencyCoordinateEntry> entries = new java.util.ArrayList<>();
-    for (JsonNode entryNode : entriesNode) {
-      entries.add(manifestEntry(entryNode, repositoryRoot));
-    }
-    return entries;
   }
 
   static void addRoots(

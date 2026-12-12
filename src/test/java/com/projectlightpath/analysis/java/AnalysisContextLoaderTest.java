@@ -44,7 +44,8 @@ class AnalysisContextLoaderTest {
     Path contextFile = temp.resolve("analysis-context.json");
     Files.writeString(contextFile, """
         {
-          "schemaVersion": "0.1.0",
+          "schemaVersion": "0.2.0",
+          "contextDigest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
           "id": "fsi-spring-boot-production",
           "fixtureId": "fsi-spring-boot",
           "fixture": {"id": "fsi-spring-boot", "javaRelease": 17, "repositoryPath": "%s"},
