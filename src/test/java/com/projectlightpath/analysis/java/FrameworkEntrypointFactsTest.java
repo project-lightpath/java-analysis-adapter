@@ -7416,8 +7416,9 @@ final class FrameworkEntrypointFactsTest {
         .filter(f -> f.relationshipType().equals("framework_entrypoint"))
         .filter(f -> f.callee().endsWith("#tick"))
         .toList().isEmpty(),
-        "the inheritedObserverBases channel reaches only the @Observes "
-            + "scan (the scheduled scan passes an empty evidence set); "
+        "the inheritedObserverSignatures channel reaches only the "
+            + "@Observes scan (the scheduled scan passes an empty "
+            + "witness map and evidence set); "
             + "facts: " + scheduledFacts.frameworkFacts());
   }
 
@@ -9237,8 +9238,9 @@ final class FrameworkEntrypointFactsTest {
   /**
    * K73 (PIN): TOP-LEVEL abstract `@ApplicationScoped` `@Observes`
    * base + concrete STATIC-NESTED `@ApplicationScoped` subclass — the
-   * base observer EMITS via `inheritedObserverBases` membership, the
-   * evidence-set disjunct that deliberately BYPASSES the candidate
+   * base observer EMITS via the inherited-observer witness channel
+   * (`inheritedObserverSignatures` — the per-signature evidence
+   * disjunct that deliberately BYPASSES the candidate
    * predicate (ArC registers through the subclass bean; the base's
    * own non-candidate shape is irrelevant). Guards a future over-fix
    * shape-gating the base arm. (A NESTED base is unresolvable as a
@@ -10039,7 +10041,8 @@ final class FrameworkEntrypointFactsTest {
    * K94 (P2.15.1, RED — the F5 × abstract-arm interaction): an
    * ABSTRACT `@ApplicationScoped` base with `@Observes` plus an
    * UNSCOPED child with an instance `@Scheduled`. F5's witness serves
-   * BOTH base arms (the shared concreteSubclassBeanExists), so the
+   * BOTH base arms (the shared per-key witness builder,
+   * `witnessedObserverSignatureKeys`), so the
    * abstract base's observer EMITS; a wiring defect admitting the
    * scheduler set into only the vetoed path reddens this cell.
    */
@@ -11399,5 +11402,100 @@ final class FrameworkEntrypointFactsTest {
             + "canonical key (the flag-on arm of round 9) — ArC "
             + "registers only the child, so the base declines; "
             + "facts: " + facts.frameworkFacts());
+  }
+  /**
+   * K117 (#238 seed S2 review, finding 1, PIN — the ArC-faithful
+   * half): the subclass declares a same-name GENUINE OVERLOAD with a
+   * different parameter type. ArC's key does NOT collide, so the
+   * base's observer still registers through the child bean — the
+   * witness MUST keep the overridden-key discipline only, and both
+   * registrations are real.
+   */
+  @Test
+  void k117OverloadKeepsBothRegistrationsPinned() throws IOException {
+    Path root = quarkusRoot("quarkus-k117/src/main/java");
+    write(root, "demo/B117.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class B117 {
+          void onStr(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/C117.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class C117 extends B117 {
+          void onStr(@Observes Integer event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.B117#onStr").size(),
+        "a genuine overload does NOT collide — the base's observer "
+            + "still registers through the child bean (ArC-faithful; "
+            + "this is WHY K116's shape cannot be tightened); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.C117#onStr").size(),
+        "the child's own overload registers through the direct arm; "
+            + "facts: " + facts.frameworkFacts());
+  }
+  /**
+   * K125 (#238 seed S2 review 10, CR-D, RED): the package-name
+   * obscuring shape — a scoped abstract base whose override lives in
+   * a child with nested `static class java { static class lang {
+   * static class String {} } }` (compilation-legal, JLS 6.5.2). In
+   * the child's file, `java.lang.String` resolves to the NESTED type
+   * (not the JDK type), so the override is a GENUINE OVERLOAD — but
+   * the child's multi-type file forces JavacMemberCorrelation to
+   * abstain, so its key stays TEXT `java.lang.String` while the base
+   * canonicalizes to CANONICAL `java.lang.String`. Before the domain
+   * tag, `declaresSignature` treated these DIFFERENT types as equal
+   * and killed the base's witness (a REAL root lost). The fix:
+   * canonical keys carry a `\u0001` tag the text path cannot
+   * produce, so a canonical-to-text comparison is never equal.
+   */
+  @Test
+  void k125ObscuredKeyDomainSplitPreservesOverload() throws IOException {
+    Path root = quarkusRoot("quarkus-k125/src/main/java");
+    write(root, "demo/Base125.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base125 {
+          void onEvt(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/Child125.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child125 extends Base125 {
+          void onEvt(@Observes java.lang.String event) { }
+          static class java {
+            static class lang {
+              static class String { }
+            }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child125#onEvt").size(),
+        "the child's GENUINE overload (java.lang.String resolves to "
+            + "the NESTED type, not the JDK String — a genuinely "
+            + "different type) still emits through the direct arm; "
+            + "facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Base125#onEvt").size(),
+        "the base's observer STILL REGISTERS through the child bean — "
+            + "the obscured text key no longer collides with the "
+            + "canonical key across domains (the \\u0001 tag makes "
+            + "canonical-to-text never equal); facts: "
+            + facts.frameworkFacts());
   }
 }
