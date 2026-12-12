@@ -12446,7 +12446,7 @@ final class FrameworkEntrypointFactsTest {
           identifier + ": an identifier-part interior hit is not a "
               + "modifier (the \u00E9 family, U+00A5/U+0301/U+00AD/"
               + "U+200E, and $ are all javaIdentifierPart \u2014 the "
-              + "old ASCII [\w$] lookarounds missed the Unicode arms "
+              + "old ASCII [\\w$] lookarounds missed the Unicode arms "
               + "and false-tripped)");
       assertFalse(SourceMetadataScanner.hasModifier(block, "final"),
           "same boundary, other modifier; block: " + block);
