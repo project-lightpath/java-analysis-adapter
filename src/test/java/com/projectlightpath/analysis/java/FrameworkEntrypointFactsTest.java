@@ -10684,4 +10684,101 @@ final class FrameworkEntrypointFactsTest {
             + "@Inject parameter's injection fact; facts: "
             + injections);
   }
+  /**
+   * K107 (#238 item 2, R3 closed): an UNSCOPED concrete class with a
+   * canonical INSTANCE `@Scheduled` method and its OWN `@Observes`
+   * method. SchedulerProcessor's auto-add-scope build step promotes
+   * the class to a bean (FV5), so the observer registers — the
+   * scheduler set is admitted into the observer evidence channel
+   * (previously ConsumeEvent-only, the bounded #172 channel R3
+   * deliberately left). Today the observer declines (witness-only
+   * boundary); mv3 guards the admission.
+   */
+  @Test
+  void k107SchedulerPromotedClassOwnObserverEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k107/src/main/java");
+    write(root, "demo/Sp98.java", """
+        package demo;
+        import jakarta.enterprise.event.Observes;
+        import io.quarkus.scheduler.Scheduled;
+        public class Sp98 {
+          @Scheduled(every = "7s")
+          public void tick() { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.Sp98#tick").size(),
+        "the unscooped class's instance schedule emits (the "
+            + "auto-add-scope arm, unchanged); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Sp98#onEvent").size(),
+        "the scheduler-promoted class's OWN observer registers — the "
+            + "scheduler set joins the observer evidence channel; "
+            + "facts: " + facts.frameworkFacts());
+  }
+  /**
+   * K145 (#238 seed S1, DFTIf + the plan-review F1 fold, RED): the
+   * `unknown` sentinel at its LAST two admissions. A default-package
+   * class named unknown with an ANONYMOUS @Scheduled initializer
+   * gets a phantom promotion (the anonymous position reports owner
+   * `unknown`, the shape check finds the REAL class) and its own
+   * observer emits on evidence the class never earned; the
+   * anonymous method's own schedule fact rides the shape arm with
+   * no promotion involved. Post-fix both decline: the promotion
+   * builders skip anonymous schedule declarations, and the
+   * entrypoint scan skips anonymous positions outright (an
+   * anonymous class is never a bean or a member in any framework's
+   * bounded model). The DECLARED control (a real @Scheduled with
+   * its promotion-backed observer) keeps both facts.
+   */
+  @Test
+  void k145AnonymousSchedulePhantomPromotionDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k145/src/main/java");
+    write(root, "unknown.java", """
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.event.Observes;
+        public class unknown {
+          Object anonymous = new Runnable() {
+            @Scheduled(every = "1s")
+            void phantom() { }
+            @Override public void run() { }
+          };
+          void onEvent(@Observes String event) { }
+        }
+        """);
+    write(root, "Real145.java", """
+        import io.quarkus.scheduler.Scheduled;
+        import jakarta.enterprise.event.Observes;
+        public class Real145 {
+          @Scheduled(every = "2s")
+          void tick() { }
+          void onEvent(@Observes String event) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-scheduler-annotations"),
+        metadata("quarkus-cdi-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypoints(facts, "unknown#onEvent").size(),
+        "the real class's observer gains NOTHING from the phantom "
+            + "anonymous schedule — the promotion is not recorded "
+            + "and no evidence exists; facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "unknown#phantom").size(),
+        "the ANONYMOUS method's own schedule fact declines too "
+            + "(the shape arm resolves `unknown` to the real class; "
+            + "the entrypoint scan's anonymous position guard "
+            + "declines it); facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "Real145#tick").size(),
+        "the DECLARED schedule keeps its fact (control); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "Real145#onEvent").size(),
+        "the real declared promotion keeps backing its observer "
+            + "(control); facts: " + facts.frameworkFacts());
+  }
 }
