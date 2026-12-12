@@ -59,6 +59,68 @@ class SourceArchiveAdapterTest {
 
   private record Fixture(Path sourcesJar, Path classes) {}
 
+  /**
+   * K158 (#246 §CR2 Q5, CR 4898901351): the declined-declaration
+   * visibility channel reaches SOURCE_ARCHIVE runs. Pre-Q5 the only
+   * scanner on this path was the BoundedFrameworkModel's PRIVATE one
+   * (needsScanner is false for archive input modes) whose
+   * declined-declaration records never reached the facts; the adapter
+   * now builds the scanner itself when the selected model would build
+   * a private duplicate — memory DOWN (the shared instance replaces
+   * the private), the isUnique blast radius safe (scanDiagnostics'
+   * sub-producers gate on SOURCE_TREE/SPRING_BOOT before any scanner
+   * consult, plan-review F10). The anonymous-class main here IS
+   * genuinely launchable (CR-12's probe) — the record carries path,
+   * LINE, and the coverage note in the archive output. Fold F10: the
+   * record's sourcePath derives from the temp extraction root — the
+   * assertion keys on the note and line, not the path bytes.
+   */
+  @org.junit.jupiter.api.Test
+  void k158ArchiveRunsSurfaceDeclinedDeclarations() throws IOException {
+    Path sourceRoot = temp.resolve("k158-src/src/main/java");
+    Files.createDirectories(sourceRoot);
+    Files.writeString(sourceRoot.resolve("Holder158.java"), """
+        public class Holder158 {
+          Object anonymous = new Object() {
+            public static void main(String[] args) { }
+          };
+        }
+        """);
+    Path jar = zipSources(sourceRoot, temp.resolve("k158-sources.jar"));
+    AnalysisContext context = AnalysisContext.builder()
+        .id("source-archive-adapter")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("source-archive-adapter")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("k158-classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .inputMode(AnalysisContext.InputMode.SOURCE_ARCHIVE)
+        .dependencyClasspathRequired(false)
+        .sourceArchive(jar)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    assertEquals(1, facts.declinedDeclarations().size(),
+        "the anonymous-body main's decline record REACHES the archive "
+            + "run's output (the adapter-built scanner feeds the P10 "
+            + "channel; the model's private duplicate is gone); "
+            + "records: " + facts.declinedDeclarations());
+    assertTrue(facts.declinedDeclarations().stream().anyMatch(item ->
+                item.detail().contains("line 3")
+                    && item.detail().contains("anonymous body")),
+        "the record carries the LINE and the coverage note (path bytes "
+            + "derive from the temp extraction root — not asserted); "
+            + "records: " + facts.declinedDeclarations());
+    assertTrue(facts.diagnostics().isEmpty(),
+        "the channel never enters the scan-global diagnostics (the "
+            + "isUnique blast radius); diagnostics: "
+            + facts.diagnostics());
+  }
+
   private Fixture fixture(String jarName) throws IOException {
     Path sourceRoot = temp.resolve("src/main/java");
     Files.createDirectories(sourceRoot.resolve("demo"));
