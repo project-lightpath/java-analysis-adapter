@@ -11800,6 +11800,13 @@ final class FrameworkEntrypointFactsTest {
           interface Constants {
             \u0040Inject H153 value = null;
           }
+          // #246 §CR1 impl-review fold F5: annotation-type members render
+          // kind "interface" (the TYPE_DECLARATION kind group), so the
+          // single kind check covers them — pinned by arm, not by the
+          // scratch probe alone.
+          @interface Marker153 {
+            \u0040Inject H153 annotationMember = null;
+          }
           \u0040Inject H153 real;
         }
         """);
@@ -11811,7 +11818,9 @@ final class FrameworkEntrypointFactsTest {
         .toList();
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Constants#value")
-                || item.caller().contains("B153$Constants#value"))
+                || item.caller().contains("B153$Constants#value")
+                || item.caller().contains("Marker153#annotationMember")
+                || item.caller().contains("B153$Marker153#annotationMember"))
             .count(),
         "interface fields are implicitly public static final (JLS 9.3) "
             + "— never injection points; facts: " + injections);
@@ -12210,6 +12219,128 @@ final class FrameworkEntrypointFactsTest {
     assertTrue(facts.diagnostics().isEmpty(),
         "the record never enters the scan-global diagnostics; diagnostics: "
             + facts.diagnostics());
+  }
+
+
+  /**
+   * K150c (#246 §CR1 P1, impl-review round-1 fold F2): the header
+   * variant's FIRES half — a member namesake of a PROPER ANCESTOR class
+   * does shadow the import at the nested class's header (JLS 6.3: the
+   * ancestor's body covers the nested class's header). k150 pinned only
+   * the SILENT half (self-member namesake); a conjunct inversion would
+   * keep the whole suite green while re-admitting false canonical
+   * occurrences — this cell closes the open matrix arm. The
+   * nested-in-self shape stays silent (the second conjunct).
+   */
+  @Test
+  void k150cAncestorHeaderShadowStillFires() throws IOException {
+    Path root = springRoot("k150c-ancestor-header/src/main/java");
+    write(root, "demo/Outer150.java", """
+        package demo;
+        import org.springframework.amqp.rabbit.annotation.RabbitHandler;
+        import org.springframework.amqp.rabbit.annotation.RabbitListener;
+        import org.springframework.stereotype.Component;
+        public class Outer150 {
+          public @interface RabbitListener { String queues() default ""; }
+          @Component
+          @RabbitListener(queues = "never")
+          public static class Inner150 {
+            \u005cu0040RabbitHandler
+            public void handle(String message) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        root, List.of(metadata("spring-listener-annotations")));
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().equals("demo.Outer150$Inner150#handle"))
+            .count(),
+        "the ANCESTOR's member @interface RabbitListener is IN SCOPE at "
+            + "the nested class's header (JLS 6.3: Outer150's body covers "
+            + "it) — the co-annotation declines and the @RabbitHandler "
+            + "entrypoint is correctly LOST (the FIRES half; a conjunct "
+            + "inversion re-admitting it is the false-DEFINITE channel "
+            + "this cell closes); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K156b (#246 §CR1 P10, impl-review round-1 fold F3): the
+   * CONSUMER half of the visibility channel — the JSON writer renders
+   * the declinedDeclarations section when non-empty and OMITS the key
+   * when empty (the #108 byte-identity class); the field order matches
+   * the diagnostics mapper. Pinned at the writer, the feature's actual
+   * scan-consumer surface.
+   */
+  @Test
+  void k156bDeclinedDeclarationsWriterSurface() throws IOException {
+    Path root = springRoot("k156b-writer-surface/src/main/java");
+    write(root, "PlainApp.java", """
+        public class PlainApp {
+          public static void main(String[] args) { }
+        }
+        """);
+
+    AnalysisContext controlContext = AnalysisContext.builder()
+        .id("spring-production")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("fsi-spring-boot")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    java.nio.file.Path emptyOut =
+        java.nio.file.Files.createTempFile("k156b-empty", ".json");
+    SemanticCallFactsJsonWriter.write(
+        new JavaAnalysisAdapter().analyze(controlContext, AnalysisGraph.empty()),
+        null, emptyOut);
+    String emptyJson = java.nio.file.Files.readString(emptyOut);
+    assertFalse(emptyJson.contains("declinedDeclarations"),
+        "the section key is ABSENT when the list is empty (the #108 "
+            + "byte-identity class: no output may gain a key); json head: "
+            + emptyJson.substring(0, Math.min(400, emptyJson.length())));
+
+    Path anonRoot = springRoot("k156b-writer-anon/src/main/java");
+    write(anonRoot, "Holder156b.java", """
+        public class Holder156b {
+          Object anonymous = new Object() {
+            public static void main(String[] args) { }
+          };
+        }
+        """);
+    AnalysisContext anonContext = AnalysisContext.builder()
+        .id("spring-production")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("fsi-spring-boot")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", anonRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    java.nio.file.Path anonOut =
+        java.nio.file.Files.createTempFile("k156b-anon", ".json");
+    SemanticCallFactsJsonWriter.write(
+        new JavaAnalysisAdapter().analyze(anonContext, AnalysisGraph.empty()),
+        null, anonOut);
+    String anonJson = java.nio.file.Files.readString(anonOut);
+    assertTrue(anonJson.contains("declinedDeclarations")
+            && anonJson.contains("declared_declaration_declined")
+            && anonJson.contains("Holder156b.java"),
+        "the section RENDERS (code, path, line detail) when "
+            + "non-empty — the scan-consumer surface P10 exists for; "
+            + "json head: " + anonJson.substring(0, Math.min(400, anonJson.length())));
   }
 
   private Path springRoot(String relative) {

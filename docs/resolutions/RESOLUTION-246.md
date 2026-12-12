@@ -227,6 +227,15 @@ framework-shared — static/final injected members now decline for EVERY
 owner and BOTH frameworks (top-level and nested), converging the merge-base
 behavior that emitted static-field facts for top-level beans.
 
+**§CR1 P8 ERRATUM (impl-review round 1, finding F1)**: the sentence
+above's "and BOTH frameworks" clause is RETRACTED — §CR1 P8 (CR-10)
+restored Spring parity for `final` instance fields (Spring
+field-injects them reflectively; k152 pins the fact keeping), so the
+final decline is QUARKUS-only (CDI 4.1 §3.6); STATIC still declines
+under both (Spring skips @Autowired static fields by its own
+contract). The convergence claim now covers static under both
+frameworks and final under CDI/Quarkus only.
+
 **Mutation receipt (worktree restored clean)**: mv-C (both declines
 removed) reds exactly {K146}; restored green.
 Gates: adapter-test zero failures; java-lint PASS (0 new findings; the
@@ -353,10 +362,17 @@ green in the reviewer's serial spot-run). Folds:
   TextLayer19:73/:106/:119, ReflectionLayer02/03, FrameworkLayer01:59/:102,
   FragmentLayer:38, RepositoryLayer:41/:97/:119/:132,
   QuartzJobRegistrationScanning:56/:201, TextLayer18:63/:117/:195, and
-  InheritedSuperclassResolution: all typeContaining consumers in the
-  resolution/candidate-derivation chain, declared-type-driven and
-  fail-closed under the marker (no render, no crash, no extra verdict
-  change) — audited by the round-1 reviewer and by the per-item sweeps.
+  InheritedSuperclassResolution:
+  **ERRATUM (§CR1 F4 + impl-review F1: the Quartz row above was
+  FALSE)** — a class declared inside an anonymous body DOES flow to
+  quartzJobEntrypoints under the marker (the anonymous check in
+  computeTypeContaining precedes declared-type containment), through
+  jobNameMatches' prefix-strip into an x.nonymous-class aliasing (the
+  probe-verified arithmetic in §CR1 P12). §CR1 P12 landed the
+  anonymous-owner decline after the typeName computation (k155, incl.
+  the raw-marker hygiene arm); the row's other entries are unaffected.
+  The remaining text is the round-1 disposition as it stood: audited
+  by the round-1 reviewer and the per-item sweeps.
 - **F7 (the k148 harness correction, now dispositioned)**: the GREEN_A
   commit's k148 reflection arm switched harnesses (quarkusRoot +
   analyze(QUARKUS, …, List.of()) → springRoot +
