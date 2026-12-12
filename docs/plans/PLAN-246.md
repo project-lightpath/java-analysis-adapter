@@ -535,6 +535,22 @@ the method-level namesake twin still declines (K133 unchanged, regression
 pin); k150b — the @EnableJpaRepositories configuration fixture (CR-2's
 shape): the configured repositoryBaseClass survives.
 
+**ROUND-1 FOLD (F1): the SAME defect class exists in `isArcVetoed`'s
+simple-spelling arm (ArcVetoScanning:83) at the class-header position** —
+`@Vetoed class X { @interface Vetoed {} }` wrongly declines a REAL veto
+today (self-member namesakes do NOT shadow at the class's own header —
+javac probes p1/p3/p4/p5 bind the import; JDK-4901280 makes this stable
+across JDK majors; the #226 record's "self-member" claim matches only the
+ENCLOSING-member shape, probe p2). This manifestation is PRE-EXISTING
+#226 machinery, NOT one of the 14 threads and NOT a #246 change —
+**boundary-ruled to #243 with this evidence attached** ("Findings outside
+THIS issue's A-F checklist are #243/seed scope — reply with the issue
+link, never fix in-PR"); the #226 record is flagged for a provenance
+erratum the owner can action (a YES there makes the fix a one-line switch
+to the header-scoped helper). #246's cells pin ONLY the two touched
+sites. The enclosing-member half of the veto guard stays UNTOUCHED and
+correct (probe p2).
+
 ### P2 (CR-4 INJECT_FIELD interleaved modifiers) — the mixed-prefix re-split
 
 `static @Deprecated public @Inject Service value;`: the current 5-group
@@ -548,13 +564,25 @@ trailing `(?:<MODS>\s+)*`; type (3), name (4). The static/final decline
 tests hasModifier(1) || hasModifier(2) — GROUP COUNT DROPS BY ONE (was 5
 groups), so the consumer renumbers again; P3's hasModifier boundary fix
 makes hasModifier-on-mixed safe (annotation args masked by the §F chain).
+**ROUND-1 FOLD (F10)**: the renumbering is also a CONTENT change at one
+consumer — the annotations input to `hasInjectionAnnotation`,
+`injectionQualifiers`, and the `memberAnnotations` lookup now comes from
+the MIXED group(1) (interleaved with modifier words), not today's
+pure-annotation group(2); safe by construction (annotation occurrence
+scanning keys on @-tokens; args masked) but enumerated here per §C's
+preflight discipline.
 Match-language probe set (22+ shapes re-run): the whole-match set must
 stay invariant for every previously-matching shape.
 
-Cell: k146b — `static @Deprecated public @Inject H146 a;` and
-`public @Deprecated static @Inject final H146 b;` decline (first RED on
-current tree); ordinary + leading/trailing-only orders stay covered by
-k146.
+Cell: k146b — `static @Deprecated public @Inject H146 a;` declines
+(RED on current tree — probe-verified: the match starts at `public` today
+with static outside every group); `public @Deprecated static @Inject
+final H146 b;` is a REGRESSION PIN, NOT a RED (ROUND-1 FOLD F2: the
+current 5-group form already matches it from `static` with both modifier
+groups populated — the missed class is strictly a modifier run BETWEEN
+two annotation clusters); a nested-header control arm pins that the
+class's own member namesake never fires at its own header via the P1
+variant; ordinary + leading/trailing-only orders stay covered by k146.
 
 ### P3 (CR-5 hasModifier `R$static`) — identifier-boundary fix
 
@@ -571,6 +599,16 @@ crossRead(H151 h) { } }` in a real bean: the initializer fact EMITS (RED on
 current tree — wrongly declined today); control `static @Inject void
 s()` still declines.
 
+**ROUND-1 FOLD (F6), restoration blast radius (the AGENTS
+weakness-disposition rule)**: the boundary change also RESTORES
+wrongly-dropped members in every other hasModifier consumer — the proxy
+eligible-methods filter (`SourceMetadataScanner:284-285`), the
+`springProxyMethod` filter, and the entrypoint static skips — new REAL
+facts may appear in those channels; each is enumerated in the GREEN
+commit and the RESOLUTION entry, and the full-suite gate carries their
+pins (no fixture uses a legal `$`-adjacent keyword spelling: probed
+across src/test).
+
 ### P4 (CR-6 wildcard-import check consistency) — one import parser
 
 `importsCdiProducer` (TextLayer05:20-31) accepts `import
@@ -581,13 +619,21 @@ shape: regex `(?m)\\bimport\\s+(?:jakarta|javax)\\.enterprise\\.inject\\
 .\\*\\s*;` on `literalMaskedSource()` (the same view
 `importsCdiProducer` reads; single-spelling consistency by construction).
 
-Cell: k143b — the spaced wildcard spelling: namesake file declines
-(guard ARMED, potential-RED on current tree where the guard silently
-disarms... verify by run: if the current tree admits the spaced-namesake
-lookalike, the negative assertion reds → RED; else it stays a regression
-pin) and the spaced WILDCARD producer WITHOUT a namesake emits.
+Cell: k143b — the spaced wildcard spelling: the namesake file's
+lookalike DECLINES (RED on current tree — ROUND-1 FOLD F3 resolved the
+hedge by trace: the substring `contains` check misses the spaced spelling
+while `importsCdiProducer` still parses it, so the false-DEFINITE emits
+today); the spaced WILDCARD producer WITHOUT a namesake emits (control);
+and an IN-LITERAL arm pins the `literalMaskedSource()` view switch —
+`String s = "import jakarta.enterprise.inject.*;"` inside a method body
+must NOT arm the guard (the old `structuralSource()` substring could read
+it inside a literal; pinned closed by the view change).
 
 ### P5 (CR-7 test fixture case-collision) — k149's Unknown case probe
+
+**ROUND-1 FOLD (F9)**: this lands FIRST in the round — the collision is
+live on this case-insensitive macOS host (the second write clobbers the
+first TODAY, so every local k149 run is corrupt; CI/Linux masks it).
 
 On case-insensitive filesystems `Unknown.java` overwrites `unknown.java`.
 Fix: declare the case-variant as a SECOND top-level (non-public) type
@@ -645,8 +691,14 @@ Fix: after the owner computation in fieldInjectionPoints, resolve the
 innermost declared type at matcher.start() (`innermostType(file, index)`
 follows the FV11 discipline) and decline when kind == "interface" — for
 BOTH frameworks (no container injects interface fields implied here);
-annotation-type (@interface) members are implicitly static too — include
-kind == "@interface"? PROBE FIRST: whether the METHOD regex/typeDeclarations represent @interface as kind "interface" or "@interface"; the decline covers what the probe shows.
+annotation-type (@interface) members are implicitly static too — the
+probe outcome is READ-OFF (ROUND-1 FOLD F8): `TYPE_DECLARATION`'s kind
+group is restricted to class|interface|record|enum
+(SourceMetadataScannerState:19-20), so `@interface Foo` renders kind
+"interface" and the single kind check covers annotation types (their
+fields are implicitly public static final — correct); enums' constant
+bodies are already declined by the §A anonymous gate; records cannot
+declare instance fields. The probe still runs per the boundary rule.
 
 Cell: k153 — `@ApplicationScoped class Bean { interface Constants
 { @Inject H146 value = null; } @Inject H146 real; }`: the interface member
@@ -675,6 +727,16 @@ Cells: k156 (generated anonymous member: no generated fact — k148 held —
 PLUS a decline record with the path+line); k157 (anonymous main: no main
 fact PLUS the record; the real top-level main's control fact stays).
 
+**ROUND-1 FOLD (F5), three implementation requirements**: (a) the
+SOURCE-ARCHIVE re-wrap at `JavaAnalysisAdapter:70-76` constructs a fresh
+SemanticCallFacts forwarding only `facts.diagnostics()` — the new list
+MUST be forwarded there too or archive runs silently drop the records;
+(b) determinism: sort+distinct at construction, exactly like the
+diagnostics channel (SemanticCallFacts:592-597), or the JSON section is
+unordered; (c) the writer renders the section ONLY when non-empty (the
+neighboring `diagnostics` renders unconditionally, writer:66 — a #108
+byte-identity class would break on the unconditional form).
+
 ### P11 (CR-13 implicit-class member namesake) — item B completion on compact files
 
 In a Java 25 compact file, a zero-depth `@interface Produces` has no
@@ -683,13 +745,16 @@ import binds → a false producer candidate (CR-13's shape; pre-existing,
 but squarely item B's letter: "JLS 6.4.1"). Fix: in
 memberTypeShadowsImportFor, when a namesake has NO enclosing declared
 type AND `file.implicitClass()`, the implicit class IS the enclosing
-scope — enclosing := (package-qualified) `file` implicit root name (probe
-the exact owner spelling via the computeTypeContaining implicit branch:
-`packageName + '.' + simpleTypeName` / bare simple name, matching how
-implicit members render — the k154 cell pins it empirically); the
-containment test then fires for any owner inside the implicit class.
-Genuine top-level declarations in ORDINARY files stay excluded (the
-implicitClass() conjunct is the discriminator).
+scope — **enclosing := `file.typeName()`** (ROUND-1 FOLD F7: implicit
+files are constrained to `!hasPackage` (TextLayer07:74-78), so typeName ==
+simpleTypeName, and computeTypeContaining returns exactly that string for
+containing-empty offsets (TextLayer16:70-71) — identity by construction,
+no hand-built package spelling); the containment test then fires for any
+owner inside the implicit class. Genuine top-level declarations in
+ORDINARY files stay excluded (the implicitClass() conjunct is the
+discriminator). k154 gets a control arm for occurrences inside an
+implicit MEMBER type (the fail-closed prefix path is the only entry
+there) — pinned by run.
 
 Cell: k154 — a compact-file fixture (javaRelease 25): the member-namesake
 @Produces method declines (RED on current tree); a no-namesake compact
@@ -710,12 +775,27 @@ The real x.nonymous job and the open-world display paths unchanged.
 Cell: k155 — the CR shape verbatim (package x: hall-class nonymous
 implements Job + the anonymous Holder/Hidden/Nested nesting + a registrar
 `JobBuilder.newJob(x.nonymous.class)`): exactly ONE quartz entrypoint
-(x.nonymous#execute), the marker-owned alias does not appear (RED on
-current tree).
+(x.nonymous#execute); the marker-owned alias does not appear (RED on
+current tree — the alias arithmetic is probe-verified:
+`"\uE000anonymous".substring("x".length()+1)` → `nonymous`, dotted build
+→ `x.nonymous`, match); AND a k148-style hygiene assertion that NO
+fact/evidence string carries the raw marker.
+
+**ROUND-1 FOLD (F4): RESOLUTION-246 §A's Quartz NO-REACH row is FALSE**
+— a class declared inside an anonymous body flows to
+`quartzJobEntrypoints` with the marker owner (the anonymous check in
+`computeTypeContaining` fires BEFORE declared-type containment), even
+into the entrypoint fact symbol. An erratum lands with the fix. The
+`jobNameMatches` `substring(packageName.length()+1)` boundary hazard gets
+a comment, guarded by the decline.
 
 ### Sequencing and gates
 
-Implementation order: P3 (hasModifier boundary — P2 depends on it) → P2
+Implementation order: P5 first (k149's local-evidence repair) → P3
+(hasModifier boundary — the k146b/k151 REDs must pin under the FINAL
+helper; ROUND-1 FOLD F11 notes the §F arg-masking is P3-independent and
+no qualified annotation name can contain the keyword `static`, so the
+real ordering reason is pin-finality, not a functional dependency) → P2
 (regex re-split + renumber) → P9 (interface decline; same consumer) →
 P8 (framework-split final) → P1 (header scope) → P4 (import parser) →
 P11 (implicit-class namesake) → P12 (quartz decline) → P10 (visibility
