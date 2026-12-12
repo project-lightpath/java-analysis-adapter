@@ -528,9 +528,16 @@ boolean parameter on the shared helper avoids signature churn:
 `canonicalAnnotationOccurrences(file, owner, block, name, canonical,
 headerScoped)` — single call-site set, all updated).
 
-Cells: k150 — a Spring class-header co-annotation (e.g. @EnableScheduling /
-listener family with a class-level co-annotation) with a same-CU member
-namesake interface: the class-header fact EMITS (RED on current tree);
+Cells: k150 — **harness pinned (round-2 fold 1): the RabbitHandler family
+— class-header @RabbitListener + member @RabbitHandler with a same-CU
+member @interface RabbitListener namesake, under
+metadata("spring-listener-annotations")** (the E1b precedent at
+FactsTest:3622; @EnableScheduling is NOT in the mechanism table —
+coAnnotationsSatisfied returns EARLY on required.isEmpty(), so a cell
+built on it would never read the header and stays vacuous — round-2
+caught this): the @RabbitHandler entrypoint EMITS (RED on current tree —
+the self-member namesake fires at the header today via the K133
+left-edge shape, the co-annotation declines, the entrypoint is lost);
 the method-level namesake twin still declines (K133 unchanged, regression
 pin); k150b — the @EnableJpaRepositories configuration fixture (CR-2's
 shape): the configured repositoryBaseClass survives.
@@ -546,10 +553,15 @@ ENCLOSING-member shape, probe p2). This manifestation is PRE-EXISTING
 **boundary-ruled to #243 with this evidence attached** ("Findings outside
 THIS issue's A-F checklist are #243/seed scope — reply with the issue
 link, never fix in-PR"); the #226 record is flagged for a provenance
-erratum the owner can action (a YES there makes the fix a one-line switch
-to the header-scoped helper). #246's cells pin ONLY the two touched
-sites. The enclosing-member half of the veto guard stays UNTOUCHED and
-correct (probe p2).
+erratum the owner can action. **ROUND-2 FOLD 3: the deferred #243 fix
+must cover BOTH arms** — the simple arm's member helper (a one-line
+switch to the header-scoped variant) AND the inherited arm
+(`inheritedMemberTypeShadowsImport`, ArcVetoScanning:85-86: an INHERITED
+member's scope is also the class BODY, not the class header, so the
+inherited arm wrongly declines a real header veto for superclass-member
+namesakes too — a member-only switch leaves that half broken). #246's
+cells pin ONLY the two touched sites. The enclosing-member half of the
+veto guard stays UNTOUCHED and correct (probe p2).
 
 ### P2 (CR-4 INJECT_FIELD interleaved modifiers) — the mixed-prefix re-split
 
@@ -565,12 +577,13 @@ tests hasModifier(1) || hasModifier(2) — GROUP COUNT DROPS BY ONE (was 5
 groups), so the consumer renumbers again; P3's hasModifier boundary fix
 makes hasModifier-on-mixed safe (annotation args masked by the §F chain).
 **ROUND-1 FOLD (F10)**: the renumbering is also a CONTENT change at one
-consumer — the annotations input to `hasInjectionAnnotation`,
-`injectionQualifiers`, and the `memberAnnotations` lookup now comes from
-the MIXED group(1) (interleaved with modifier words), not today's
-pure-annotation group(2); safe by construction (annotation occurrence
-scanning keys on @-tokens; args masked) but enumerated here per §C's
-preflight discipline.
+consumer — the annotations INPUT to `hasInjectionAnnotation` and
+`injectionQualifiers` now comes from the MIXED group(1) (interleaved
+with modifier words), not today's pure-annotation group(2), while the
+`memberAnnotations` lookup KEY is the renumbered name group (round-2
+fold 5c decouples the two changes); safe by construction (annotation
+occurrence scanning keys on @-tokens; args masked) but enumerated here
+per §C's preflight discipline.
 Match-language probe set (22+ shapes re-run): the whole-match set must
 stay invariant for every previously-matching shape.
 
@@ -580,9 +593,10 @@ with static outside every group); `public @Deprecated static @Inject
 final H146 b;` is a REGRESSION PIN, NOT a RED (ROUND-1 FOLD F2: the
 current 5-group form already matches it from `static` with both modifier
 groups populated — the missed class is strictly a modifier run BETWEEN
-two annotation clusters); a nested-header control arm pins that the
-class's own member namesake never fires at its own header via the P1
-variant; ordinary + leading/trailing-only orders stay covered by k146.
+two annotation clusters); the nested-header control arm (class's own member namesake never fires
+at its own header) is STAGED INTO k150/P1's cell (round-2 fold 4: P2
+lands before P1, so the P1-variant arm cannot be red-verified at P2's
+RED time; it rides k150 and the end-of-round re-verification); ordinary + leading/trailing-only orders stay covered by k146.
 
 ### P3 (CR-5 hasModifier `R$static`) — identifier-boundary fix
 
@@ -599,15 +613,28 @@ crossRead(H151 h) { } }` in a real bean: the initializer fact EMITS (RED on
 current tree — wrongly declined today); control `static @Inject void
 s()` still declines.
 
-**ROUND-1 FOLD (F6), restoration blast radius (the AGENTS
-weakness-disposition rule)**: the boundary change also RESTORES
-wrongly-dropped members in every other hasModifier consumer — the proxy
-eligible-methods filter (`SourceMetadataScanner:284-285`), the
-`springProxyMethod` filter, and the entrypoint static skips — new REAL
-facts may appear in those channels; each is enumerated in the GREEN
-commit and the RESOLUTION entry, and the full-suite gate carries their
-pins (no fixture uses a legal `$`-adjacent keyword spelling: probed
-across src/test).
+**ROUND-1 FOLD (F6) + ROUND-2 FOLD 2 (complete enumeration + direction
+correction, the AGENTS every-caller rule)**: the complete hasModifier
+consumer set is — the proxy eligible-methods filter
+(SourceMetadataScanner:284-285), springProxyMethod (TextLayer13), the
+entrypoint static skips (FES entrypointMethods), the QUARKUS
+scheduled-static arm (AutoAddScopeTypes:93-94), the Arc abstract gate
+(FES:403-404), the Arc nested-static evidence (FES:417-418), the Quartz
+abstract gate (QuartzJobRegistration:94-95), the Quartz nested-static
+evidence (:238-239), the superclass accessibility arms
+(InheritedSuperclassResolution:266-270), the inherited-observer abstract
+gate (InheritedObserverScanning:104-105), and the classic-main
+public/static REQUIRE gates (FrameworkMainMethodScanning:177-178).
+DIRECTION: the change RESTORES wrongly-dropped members in
+decline-direction channels (proxy/springProxy/entrypoint-static/
+scheduled-static/nested-evidence arms may gain REAL facts) and REMOVES
+fabricated accepts in REQUIRE-direction consumers (the classic-main
+gate — a pre-fix \bstatic\b hit inside a $-adjacent spelling would
+falsely ACCEPT; the name/void prefilter makes that vector
+near-unreachable, recorded). Risk probed: zero $-adjacent keyword
+spellings across all of src/test (both sides of every tested modifier)
+— no pinned test flips either direction; the full-suite gate carries
+the channels' pins.
 
 ### P4 (CR-6 wildcard-import check consistency) — one import parser
 
@@ -791,6 +818,17 @@ a comment, guarded by the decline.
 
 ### Sequencing and gates
 
+**ROUND-2 FOLD 5a: P10's plumbing made explicit** — a scan-scoped
+mutable list on the SCANNER (mirroring the diagnostics channel),
+appended at the two gate continues with {displayPath, lineAt(offset),
+gate-note}; the enrich/construct step passes it into the full
+SemanticCallFacts; the re-wrap forwards it (F5a); sort+distinct at
+construction (F5b — REQUIRED anyway because generatedMethods() runs
+twice per scan, BoundedFrameworkModelGeneratedFacts:39 +
+BoundedFrameworkModelIdentity:170, and an appending list
+double-records; identical records collapse under distinct); the
+test-visible convenience constructors default the component empty.
+
 Implementation order: P5 first (k149's local-evidence repair) → P3
 (hasModifier boundary — the k146b/k151 REDs must pin under the FINAL
 helper; ROUND-1 FOLD F11 notes the §F arg-masking is P3-independent and
@@ -799,7 +837,8 @@ real ordering reason is pin-finality, not a functional dependency) → P2
 (regex re-split + renumber) → P9 (interface decline; same consumer) →
 P8 (framework-split final) → P1 (header scope) → P4 (import parser) →
 P11 (implicit-class namesake) → P12 (quartz decline) → P10 (visibility
-channel) → P5/P6/P7 (test/doc fixes). RED-first per production change
+channel) → P6/P7 (test/doc fixes; round-2 fold 5b corrected the tail —
+P5 already landed first). RED-first per production change
 (each cell verified red-by-run before its GREEN); gates after each
 production item (`make adapter-test`, `make java-lint`); coverage lane
 before the push. All cells + regression pins (K133, K143 post-P6 move,
