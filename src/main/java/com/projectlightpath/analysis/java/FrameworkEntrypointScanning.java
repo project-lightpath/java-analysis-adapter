@@ -173,16 +173,17 @@ final class FrameworkEntrypointScanning {
     // below keeps declining that shape (a non-static @Scheduled on an
     // abstract class fails the Quarkus build), so the union is formed
     // HERE, never inside the shared gate predicates.
-    Set<String> observerBeanEvidence = new HashSet<>(autoAddScopeTypes);
-    // P2.15 F5: SchedulerProcessor's auto-add-scope promotions are a
-    // THIRD local-evidence kind for the WITNESS only — never in the
-    // observer evidence channel (R3: the channel stays ConsumeEvent-
-    // only, bounded). The mirror reuses the mechanism map's canonical
-    // names (no literal re-spelling) and takes INSTANCE methods only:
-    // the raw-index STATIC branch schedules methods on non-bean
-    // classes (FV5) and is not bean evidence.
     Set<String> schedulerAutoAddScopeTypes =
         AutoAddScopeTypesScanning.schedulerAutoAddScopeTypes(scanner);
+    // #238 item 2 (R3 closed): the SchedulerProcessor auto-add-scope
+    // promotions are BOTH the #172 witness kind AND type-level
+    // observer evidence in this @Observes scan — a promoted class is
+    // a bean, so its OWN @Observes method registers (K107). The
+    // mirror's instance-only filter stays load-bearing (FV5, K93b).
+    // The @Scheduled scan below still passes Set.of(): the base's own
+    // @Scheduled discipline is unchanged (K17 green by run).
+    Set<String> observerBeanEvidence = new HashSet<>(autoAddScopeTypes);
+    observerBeanEvidence.addAll(schedulerAutoAddScopeTypes);
     observerBeanEvidence.addAll(
         InheritedObserverScanning.inheritedObserverBases(
             scanner, autoAddScopeTypes, schedulerAutoAddScopeTypes));
@@ -226,13 +227,43 @@ final class FrameworkEntrypointScanning {
           : SourceMetadataScanner.methods(file)) {
         String declaringType = scanner.typeContaining(
             file, SourceMetadataScanner.declarationStart(file, method.start()));
+        // #238 seed S1 (K144): an ANONYMOUS declaration position's
+        // owner string is the `unknown` sentinel, colliding with a
+        // REAL same-file class named `unknown` — and an anonymous
+        // class is never a bean or a member in ANY framework's
+        // bounded model, so NOTHING mints at an anonymous position
+        // (every framework, every gate; a shape arm letting an
+        // anonymous @Scheduled/@Observes resolve `unknown` to the
+        // real class is the same name-keyed borrow). The probe is
+        // DECLARATION-START-NORMALIZED like the owner it protects;
+        // declared positions are never anonymous, so real members
+        // are untouched (K144/K145).
+        if (SourceMetadataScanner.anonymousTypeContaining(
+                file,
+                SourceMetadataScanner.declarationStart(file, method.start())) != null) {
+          continue;
+        }
         boolean staticMethod = SourceMetadataScanner.hasModifier(
             method.annotationBlock(), "static");
         if (!gateAllows(scanner, framework, gate, file, declaringType,
             registeredBeanTypes, staticMethod, quarkusBeanEvidenceTypes)) {
           continue;
         }
-        String block = parameterPosition ? method.parameters() : method.annotationBlock();
+        // #238 seed S1: the parameter-position block is F1-masked to
+        // exclude nested annotation VALUES — maskAnnotationArguments
+        // (maskStringLiterals (stripComments (...))), comments first
+        // (the delimiter matcher must never see comment content),
+        // then literals, then the argument mask. Direct argumented
+        // forms still match (name token preserved); the newly
+        // admitted scheduler-promoted classes cannot mint phantom
+        // nested-value observers (K120); evidence symbols render
+        // with masked arguments (the documented contract change).
+        String block = parameterPosition
+            ? SourceMetadataScanner.maskAnnotationArguments(
+                SourceMetadataScanner.maskStringLiterals(
+                    SourceMetadataScanner.stripComments(
+                        method.parameters())))
+            : method.annotationBlock();
         addMatchingMechanisms(scanner, file, method, declaringType, annotations,
             block, kind, result);
       }
