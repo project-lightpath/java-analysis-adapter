@@ -11745,6 +11745,7 @@ final class FrameworkEntrypointFactsTest {
         public abstract class Base149 {
           @Inject Helper149 privateField;
           @Inject Helper149 packageField;
+          Object doc = "snippet: @Inject Helper149 fake;";
         }
         """);
     write(root, "demo/Child149.java", """
@@ -11774,6 +11775,16 @@ final class FrameworkEntrypointFactsTest {
             .count(),
         "the package-private base field's fact keeps the BASE as "
             + "owner; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base149#fake"))
+            .count(),
+        "a POINT minted INSIDE a string literal — the INJECT_FIELD "
+            + "regex runs over comments-only-masked structuralSource, "
+            + "so a literal-spelled '@Inject Helper149 fake;' "
+            + "PHANTOM matches — never witnesses through the third "
+            + "arm (review round-2 finding 1: the real-member "
+            + "anchors survive the F1 mask, a literal interior "
+            + "does not); facts: " + injections);
   }
 
   /**
