@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -11206,5 +11207,197 @@ final class FrameworkEntrypointFactsTest {
             + "class but its DECLARATION POSITION is anonymous \u2014 the "
             + "guard declines the borrow, no unknown#onEvent from "
             + "Outer144's anonymous body; facts: " + facts.frameworkFacts());
+  }
+  /**
+   * K105 (#238 item 1, RED — the abstract arm): an abstract
+   * bean-annotated base with TWO `@Observes` methods; the concrete
+   * bean subclass overrides only ONE. Per-key: the base's
+   * NON-overridden observer still registers through the child bean
+   * (base-attributed); the overridden key does not appear as a base
+   * fact (ArC attributes the re-declared override to the subclass,
+   * which the direct arm emits on its own).
+   */
+  @Test
+  void k105PartialOverrideKeepsNonOverriddenObserver() throws IOException {
+    Path root = quarkusRoot("quarkus-k105/src/main/java");
+    write(root, "demo/Pb96.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Pb96 {
+          void onKept(@Observes String event) { }
+          abstract void onOverridden(@Observes Integer event);
+        }
+        """);
+    write(root, "demo/Pc96.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Pc96 extends Pb96 {
+          @Override
+          void onOverridden(@Observes Integer event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Pb96#onKept").size(),
+        "the NON-overridden base observer still registers through "
+            + "the child bean (per-signature witness); facts: "
+            + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.Pb96#onOverridden").size(),
+        "the colliding key does not appear as a base fact (ArC "
+            + "attributes the override to the subclass); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Pc96#onOverridden").size(),
+        "the child's own override rides the DIRECT observer arm; "
+            + "facts: " + facts.frameworkFacts());
+  }
+  /**
+   * K106 (#238 item 1, RED — the vetoed arm): the same partition on
+   * the CR-3/F4 vetoed corner; both base arms share the per-key
+   * witness, so a wiring defect splitting them reddens a cell.
+   */
+  @Test
+  void k106VetoedBasePartialOverrideKeepsNonOverriddenObserver() throws IOException {
+    Path root = quarkusRoot("quarkus-k106/src/main/java");
+    write(root, "demo/Vb97.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Vetoed;
+        import jakarta.enterprise.event.Observes;
+        @Vetoed
+        @ApplicationScoped
+        public class Vb97 {
+          void onKept(@Observes String event) { }
+          void onOverridden(@Observes Integer event) { }
+        }
+        """);
+    write(root, "demo/Vc97.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Vc97 extends Vb97 {
+          @Override
+          void onOverridden(@Observes Integer event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Vb97#onKept").size(),
+        "the vetoed base's NON-overridden observer still registers "
+            + "through the child bean; facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.Vb97#onOverridden").size(),
+        "the colliding key does not appear as a base fact; facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Vc97#onOverridden").size(),
+        "the child's own override rides the DIRECT observer arm; "
+            + "facts: " + facts.frameworkFacts());
+  }
+  /**
+   * K106b (#238 item 1, RED — per-key, multiple children): TWO
+   * bean-annotated children, each overriding a DISJOINT one of the
+   * two base `@Observes` methods (plan-review round 2 finding 2: a
+   * fully clean child would not redden — today's type-level witness
+   * survives it). Under per-key, EVERY key is clean in the OTHER
+   * child, so both base observers emit; today every child collides
+   * and the type-level witness is lost entirely.
+   */
+  @Test
+  void k106bDisjointPartialOverridesKeepBothBaseObservers() throws IOException {
+    Path root = quarkusRoot("quarkus-k106b/src/main/java");
+    write(root, "demo/Wb.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Wb {
+          void onKeptBySecond(@Observes String event) { }
+          void onKeptByFirst(@Observes Integer event) { }
+        }
+        """);
+    write(root, "demo/Wc1.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Wc1 extends Wb {
+          @Override
+          void onKeptByFirst(@Observes Integer event) { }
+        }
+        """);
+    write(root, "demo/Wc2.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Wc2 extends Wb {
+          @Override
+          void onKeptBySecond(@Observes String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Wb#onKeptByFirst").size(),
+        "the key overridden by Wc1 is witnessed through Wc2 "
+            + "(per-key, per-bean registration); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Wb#onKeptBySecond").size(),
+        "the key overridden by Wc2 is witnessed through Wc1; facts: "
+            + facts.frameworkFacts());
+  }
+  /**
+   * K116 (#238 seed S2 review 9, owner-sanctioned FLIP to the ArC-true
+   * partition under the default flag-on run): the subclass overrides
+   * the base observer with a DIFFERENT SPELLING of the same type.
+   * ArC's MethodSignatureKey uses erased types, so the override
+   * collides and only the child registers — and the javac index is
+   * armed by default (#66), so the key helper canonicalizes both
+   * members through it: `String` and `java.lang.String` render the
+   * same canonical key, the subclass's declaration costs its key,
+   * and the BASE DECLINES. The child's override rides the direct
+   * arm. (The text-seam residual remains for the
+   * opt-out/un-correlated set — K122 pins it.)
+   */
+  @Test
+  void k116RespellingCollidesCanonicallyBaseDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k116/src/main/java");
+    write(root, "demo/B116.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class B116 {
+          void onEvt(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/C116.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class C116 extends B116 {
+          @Override
+          void onEvt(@Observes java.lang.String event) { }
+        }
+        """);
+
+    // #238 seed S2 review 14 (C-p1k): this cell pins the FLAG-ON partition and
+    // must not run (let alone fail) when the JVM has explicitly
+    // opted out of the index — the opt-out arm is K122's partition
+    // and the unconditional canonical canary is K122b (which arms
+    // the flag itself). No property toggling in the parallel class.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.C116#onEvt").size(),
+        "the child's own respelled override rides the direct arm; "
+            + "facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.B116#onEvt").size(),
+        "the same-erasure respelling COLLIDES through the index's "
+            + "canonical key (the flag-on arm of round 9) — ArC "
+            + "registers only the child, so the base declines; "
+            + "facts: " + facts.frameworkFacts());
   }
 }
