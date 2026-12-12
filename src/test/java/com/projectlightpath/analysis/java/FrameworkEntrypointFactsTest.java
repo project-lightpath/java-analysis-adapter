@@ -13297,4 +13297,66 @@ final class FrameworkEntrypointFactsTest {
             + "bean evidence and stays declined (boundary control); "
             + "facts: " + injections);
   }
+  // ------------------------------------------------------------------
+  // K250k (issue #250 A-add, RED): the qualified anonymous allocation
+  // with type arguments on BOTH segments is K129's shape family —
+  // `new Outer250k<String>.Inner250k<Integer>(){ ... }` is legal Java
+  // (verified by javac probe; the `new Outer<String>().Inner` spelling
+  // is NOT) but anonymousConstructorOpening records no range for it:
+  // qualifiedIdentifierEnd returns AT the `<`, one group is consumed,
+  // and the final `(`-check fails at the `.` (PLAN-248-review section 1
+  // T6). The anonymous body's @Produces member is then attributed to
+  // the TOP-LEVEL owner — the position-blind fabrication K129 closed
+  // for the type-use-annotation shape. Post-GREEN the range records
+  // and the producer abstains like every other anonymous body. The
+  // cells assert the world AS IT IS for the range list this analysis
+  // consumes; sibling #246-A owns its own arm-guard rebase.
+  // ------------------------------------------------------------------
+
+  /**
+   * K250k: the qualified-generics anonymous allocation's producer
+   * ABSTAINS once its anonymous range is recorded.
+   */
+  @Test
+  void k250kQualifiedGenericAnonymousProducerDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k250k/src/main/java");
+    write(root, "demo/Outer250k.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        @ApplicationScoped
+        public class Outer250k<T> {
+          class Inner250k<U> { }
+          Object holder = new Outer250k<String>.Inner250k<Integer>() {
+            @Produces Widget250k produce() { return null; }
+          };
+        }
+        """);
+    write(root, "demo/Widget250k.java", """
+        package demo;
+        public class Widget250k { }
+        """);
+    write(root, "demo/WidgetConsumer250k.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class WidgetConsumer250k {
+          @Inject Widget250k widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.Outer250k#produce"))
+            .count(),
+        "the qualified-generics anonymous allocation's producer ABSTAINS "
+            + "— its anonymous range records (the A-add fix) and the "
+            + "@Produces member is never the top-level owner's; facts: "
+            + injections);
+  }
 }
