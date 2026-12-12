@@ -12428,8 +12428,8 @@ final class FrameworkEntrypointFactsTest {
    * directly: hasModifier's inputs already carry return-type and header
    * text from MANY channels (k151's $static reached it through the
    * ASCII end), and the seam must not misread ANY identifier part.
-   * The ؜p{javaJavaIdentifierPart} form is pinned on both
-   * directions: å adjacent (and the receipted family ¥, U+0301,
+   * The \p{javaJavaIdentifierPart} form is pinned on both
+   * directions: é adjacent (and the receipted family ¥, U+0301,
    * U+00AD, U+200E — all javaIdentifierPart=true), $ adjacent, and
    * the genuinely-static control still matching.
    */

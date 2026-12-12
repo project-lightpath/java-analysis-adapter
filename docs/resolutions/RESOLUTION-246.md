@@ -476,11 +476,17 @@ F1 MAJOR (k143b's own stale filter) + the full set in commit 196723be).
 - **Q2** (CR 4898901361) — the [\\w$] lookarounds missed Unicode identifier
   parts (Java's \\w is ASCII-only by default): éstatic-class return types
   false-tripped `static`. Fixed: BOTH lookarounds use
-  `\\p{javaJavaIdentifierPart}`. **EMPIRICAL CORRECTION (k160 re-derived)**:
-  the full-pipeline shape is UNREACHABLE today — every upstream extraction
-  charset (METHOD return type, INJECT_FIELD type/name, TYPE_DECLARATION
-  names) is ASCII-\\w-bound, so a Unicode return type is never extracted at
-  all (the mangled first draft proved it: no fact, no gate fired); k160 pins
+  `\\p{javaJavaIdentifierPart}`. **EMPIRICAL CORRECTION (k160 re-derived; impl-review round-1 finding 4
+  CORRECTED the mechanism leg)**: the full-pipeline shape is UNREACHABLE
+  today — the per-channel trace: METHOD's return-type charset and
+  INJECT_FIELD's type/name groups ARE ASCII-\w-bound (a Unicode return
+  type is never extracted — the mangled first draft's red was NO-FACT,
+  not a boundary decline; the earlier leg claiming TYPE_DECLARATION is
+  ASCII-bound is FALSE — its name groups are Unicode-aware ((?U) +
+  \p{javaJavaIdentifierPart}) — and irrelevant: type names never reach
+  hasModifier's inputs, typeAnnotationBlock returns only the pre-keyword
+  prefix); for #243's widen-extraction record: the REAL gates are
+  METHOD's return type and INJECT_FIELD's groups; k160 pinsk160 pins
   the boundary directly at the shared hasModifier seam over the receipted
   family (é, ¥, U+0301, U+00AD, U+200E + $) with true-modifier controls.
   U+0000 is javaIdentifierPart=true but unreachable (mask fills are spaces
@@ -512,7 +518,11 @@ F1 MAJOR (k143b's own stale filter) + the full set in commit 196723be).
   Cell k158 in the SourceArchiveAdapterTest harness (keys on note+line; the
   source path derives from the temp extraction root).
 
-**Gate receipts**: RED by run (k159 ERROR-NPE, k160 wrongly-declined);
+**Gate receipts**: RED by run: k159 (ERROR-NPE); the k160 FIRST DRAFT's red
+  was NO-FACT (the ASCII-extraction un-reach — falsifying the RED commit's
+  stated 'wrongly declines' expectation, recorded above); the re-derived
+  cell pins the boundary directly and the regex probes false-tripped
+  pre-fix;
 GREEN by run (k158/k159/k160 + the Q3/Q4/Q6 regression batch:
 k146/k146b/k151/k152/k153/k143/k143b — 9-of-9 + k158 standalone); full
 gates post-implementation (adapter-test + java-lint, the lane receipts in
@@ -524,3 +534,72 @@ STALE on the landed tree — the mixed-lead capture covers
 declined as static — correct); the row now applies only to shapes the
 charset ordering still hides. The IN-LITERAL mint row stands (the in-body
 literal still matches; the IN-HEADER literal is declined by Q1).
+
+## §CR2 implementation-review round 1 — IMPLEMENTATION-SOUND (93%), dispositions
+
+The fresh-subagent round (mandated model) re-ran BOTH gates itself from
+scratch (adapter-test 1375/1/320 zero failures; java-lint PASS under the
+digest-pinned Temurin 17.0.21.1, PMD/CPD 0 new), traced the full Q5 blast
+radius (diagnostics + facts byte-identical on every shape; memory
+down-or-equal on every path), re-probed Q3's de-nesting byte-identity over
+26 shapes, per-channel-traced Q2's un-reach, and re-hunted the NPE/regex/
+boundary classes clean. Its 2 MAJOR + 5 MINOR + 1 NIT dispositions:
+
+- **F1 (MAJOR, Q5 RED-first breach — DEVIATION RECORDED)**: k158 was born
+  in the GREEN commit and used the two-arg entry that REJECTS
+  SOURCE_ARCHIVE (repaired in d10e1e28/8b83f2af). The pre-fix red was
+  never observed by run at GREEN time. **Scratch RED-verify RE-RUN for
+  this fold** (receipt: cr2-redverify.log, script deleted): against the
+  pre-Q5 production tree (530a4e36 -- src/main, backup-restore cycle)
+  the current cell reds with `declinedDeclarations: [] expected: <1> but
+  was: <0>` (the private-scanner loss of the records — exactly the
+  finding's shape), and green on restore (1/1, sootup lane). The
+  deviation class (RED cells land WITH the GREEN rather than before) is
+  recorded for the process ledger; the k160 re-derivation's RED history
+  is the same class (its first draft's red was NO-FACT — the ASCII
+  un-reach — which the re-derivation itself disclosed).
+- **F2 (MAJOR, missing EVIDENCE/gates receipts)**: this section IS the
+  EVIDENCE record — the reviewer's from-scratch gate runs (above) + the
+  working session's per-item runs (the GREEN cell batches receipted in
+  the commit bodies; k158's clean-green just now: 1/1 sootup lane) + the
+  Q5 red-verify (F1). F9's per-item gate discipline was followed in the
+  working session for the Q1-Q4+Q6 batch (9-of-9 + the migration suites)
+  and Q5 (k158 standalone + full lanes); the per-lane full runs are the
+  reviewer's receipts.
+- **F3 (MINOR)**: the two stale comments LANDED in this fold commit —
+  AdapterScanDiagnostics ("other modes read no scanner / dead-allocation"
+  superseded — the scanner is ALIVE on Bounded-model archive runs) and
+  ProviderFactNormalizer (null-scanner is now the non-Bounded custom
+  model only).
+- **F4 (MINOR, the k160 un-reach receipt's FALSE LEG — corrected)**:
+  TYPE_DECLARATION's name groups are Unicode-aware ((?U) +
+  \p{javaJavaIdentifierPart}); the real ASCII gates are METHOD's return
+  type and INJECT_FIELD's groups. RESOLUTION §CR2 corrected (the
+  per-channel trace); the tree javadoc fixed in this fold. For #243's
+  widen-extraction work: re-widening TYPE_DECLARATION would re-widen an
+  already-Unicode pattern and MISS the real gates.
+- **F5 (MINOR)**: k158 tagged @Tag("sootup") + the EXTRACTION_LOCK its
+  siblings take (AGENTS #206 — the archive analyze path builds a SootUp
+  scene; the shared 6GB/parallelism-2 budget, not the default lane's).
+- **F6 (MINOR, mojibake)**: the ONE tree instance (FactsTest:12418's
+  U+061C bidi control in k160's javadoc) fixed; the \u00E5/\u00E9 family
+  spelling aligned to \u00E9 (the cell probes \u00E9). The commit-message
+  mojibake (c55d0875/7edfcbcf/2a8c7f1b's `\u061C` artifacts — a zsh
+  heredoc escape-eating pattern, record-only: commit messages are
+  immutable) is receipted as a follow-up to the GREEN_A mojibake class:
+  STOP USING \u escapes in commit messages.
+- **F7 (MINOR, RESOLUTION internal inconsistencies)**: corrected — the
+  §CR2 RED receipts re-worded (k160's first-draft red was NO-FACT);
+  the §C residual rows re-verified on the landed tree (the interleaved
+  REACHABLE row now pins the mixed-lead capture — `@Inject static @Qual
+  H f;` declines as static, correct; the row applies only to the charset
+  ordering's hidden shapes) — the reader of §C no longer reads the false
+  claim.
+- **F8 (NIT)**: the stale 5-group comment above INJECT_FIELD replaced
+  with the current 4-group layout note.
+- **OBSERVATIONS (record-only)**: (9) the INJECT_FIELD lead's
+  java.util.regex recursion depth is unchanged by Q3 (SOE on
+  failing-tail annotation piles at ~1600-3200/default stacks,
+  pre-existing, loud-fail — #243 with the seam family; Q3's latency fix
+  reproduced: 9.27s → 3.9ms at n=3200); (10) the lint baseline
+  drift-down (resolved: 1) is owner floor-raise material, not blocking.

@@ -75,8 +75,13 @@ class SourceArchiveAdapterTest {
    * record's sourcePath derives from the temp extraction root — the
    * assertion keys on the note and line, not the path bytes.
    */
+  @org.junit.jupiter.api.Tag("sootup")
   @org.junit.jupiter.api.Test
   void k158ArchiveRunsSurfaceDeclinedDeclarations() throws IOException {
+    // #246 §CR2 AGENTS #206: the cell builds a SootUp scene (the
+    // archive analyze path) — sootup lane + the EXTRACTION_LOCK its
+    // siblings take (impl-review CR2 round-1 finding 5).
+    synchronized (EXTRACTION_LOCK) {
     Path sourceRoot = temp.resolve("k158-src/src/main/java");
     Files.createDirectories(sourceRoot);
     Files.writeString(sourceRoot.resolve("Holder158.java"), """
@@ -120,6 +125,7 @@ class SourceArchiveAdapterTest {
         "the channel never enters the scan-global diagnostics (the "
             + "isUnique blast radius); diagnostics: "
             + facts.diagnostics());
+    }
   }
 
   private Fixture fixture(String jarName) throws IOException {

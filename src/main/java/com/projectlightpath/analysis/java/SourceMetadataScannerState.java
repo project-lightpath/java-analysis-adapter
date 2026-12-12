@@ -96,14 +96,12 @@ static final Pattern UNQUALIFIED_PROXY_CALL = Pattern.compile(
 static final Pattern STATIC_PROXY_IMPORT = Pattern.compile(
       "(?m)^\\s*import\\s+static\\s+java\\.lang\\.reflect\\.Proxy\\.(?:newProxyInstance|\\*)\\s*;");
 static final Pattern INJECT_FIELD = Pattern.compile(
-    // #246 item C: the modifier group is repeated on BOTH sides of the
-    // mandatory annotation+ group - the regex anchors at \u0040, so
-    // modifiers BEFORE the annotation (static \u0040Inject, JLS 8.3 permits
-    // any interleaving) sit outside any annotation-following group (the
-    // round-2 probe-proven hole). DISTINCT capture groups: (1) leading
-    // modifiers, (2) annotations, (3) trailing modifiers, (4) type, (5)
-    // name; the trailing (?:=[^;]*)?; terminator is RETAINED (load-bearing
-    // for whole-match invariance - without it, for-loop headers match).
+    // #246 item C + §CR1 P2 + §CR2 Q3 (impl-review F8): the field's
+    // INJECT_FIELD scanner — re-split twice since the original (the
+    // 5-group intermediate was superseded). The CURRENT layout is
+    // FOUR groups: (1) mixed lead (annotations INTERLEAVED with
+    // modifier words), (2) trailing modifiers, (3) type, (4) name;
+    // the terminator is retained.
     // #246 §CR1 P2 (CR-4) + §CR2 Q3 (CR 4898901356): the MIXED-PREFIX
     // lead — repeated clusters of (optional modifiers + ONE
     // annotation), >=1 annotation mandatory (JLS 8.3 permits any
