@@ -11591,6 +11591,64 @@ final class FrameworkEntrypointFactsTest {
         "both facts name the nested resource; facts: " + injections);
   }
 
+  /**
+   * K148 (#243 item 2, C7vvC, RED): a shape-eligible nested owner
+   * declaring an instance {@code @Produces} method is a dependent
+   * bean with real injection sites — ArC 3.40.1
+   * {@code BeanDeployment.findBeans} registers a class whose method
+   * carries {@code @Produces} and has NO bean-defining annotation
+   * AS {@code @Dependent} ("Producer method found but %s has no
+   * bean defining annotation - using @Dependent", receipt in
+   * PLAN-243 §1 item 2), so the unscoped static Factory inside a
+   * {@code @Path} outer has real {@code @Inject} members. Today the
+   * member gate's nested arms admit it no way (no scope annotation
+   * ⇒ not a candidate; no {@code @Path} ⇒ not a nested resource) —
+   * the fact declines. The GREEN shape under RED: an extra nested
+   * arm admitting owners in a PRODUCER-EVIDENCE set (keyed on the
+   * position-resolved owner at the producer walk — the outer type
+   * is never admitted through this channel, the r2 review's
+   * outer-never-admitted pin; the K112 anonymous skip and the
+   * instance-method requirement ride the walk).
+   */
+  @Test
+  void k148ProducerDeclaringNestedOwnerInjectionEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k148/src/main/java");
+    write(root, "demo/Helper148.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper148 { }
+        """);
+    write(root, "demo/RestOuter148.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @Path("/outer148")
+        public class RestOuter148 {
+          public static class Factory {
+            @Produces Helper148 make() { return null; }
+            @Inject Helper148 widget;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.size(),
+        "the producer-declaring unscoped nested Factory is an ArC "
+            + "@Dependent bean — its injection fact emits; facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.RestOuter148$Factory#widget"))
+            .count(),
+        "the fact names the nested Factory as the injecting owner; "
+            + "facts: " + injections);
+  }
+
   // ------------------------------------------------------------------
   // K123/K124/K124b (the two-layer guard and the @Path value mask).
   // ------------------------------------------------------------------
