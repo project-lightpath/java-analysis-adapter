@@ -412,3 +412,47 @@ classes touched; final reports 320). The correct tuple is 1348+1+320.
 The reviewer's accepted residual risks are receipted as its findings 1, 4
 (closed by the pre-push full run below), and the documented #243/seed
 residuals (unchanged by design, boundary-ruled).
+
+## §CR1 implementation-review round 2 — IMPLEMENTATION-SOUND (confidence ~93%)
+
+The loop closed at round 2 (round 1 review at f1d8000d's parent, round 2 at
+HEAD ea8a637e/68c5c8ee, each a FRESH subagent on the mandated model; the
+reviewer's own heavy-slot run held the fold cells green). Production code
+was verified round-1 at ~93% correct with zero behavioral defects; round 2
+confirmed the six folds (two RESOLUTION errata, k150c, k156b, k153 arm,
+disclosure) and swept the final diff clean of scope creep. Four
+NIT/disposition items closed in THIS commit:
+
+- **F6 pointer erratum**: the round-1 fold commit (f1d8000d) claimed the
+  prose nits + the stale `typeInDeclaringScope` javadoc were "noted in the
+  resolution appendix" — no such note existed. The appendix note is THIS
+  entry; the stale javadoc ("yield `"unknown"`", pre-#246 wording) is now
+  fixed in-code (comment-only, the behavioral conclusion unchanged), and
+  the mojibake round 2 found in cdiProducerAnnotation's comment (`§ \s*;`
+  — garbled `\s*;`) is repaired. Commit-message prose nits recorded for
+  pattern history: 89f02ad6's subject carries a literal section-escape;
+  the REFACTOR message wraps "namesakeEnclos/ingOwner" mid-word; the
+  RED message spells "aInterleade" for the cell field `aInterleaved`.
+- **F4 disclosure relocated into the resolution record** (the k7-erratum
+  precedent — RESOLUTION-158.md:53 — records GREEN-time test corrections
+  here, not only in commit messages): k150b's RED-time fixture had a
+  BROKEN two-line import (the decline fired from the missing import, so
+  the RED receipt's cause attribution was unfounded); k154's lookalike
+  arm used a vacuous `demo.`-prefixed callee filter on a DEFAULT-PACKAGE
+  fixture (the RED fired only via the control arm). Both were repaired
+  in GREEN (89f02ad6/68c5c8ee) and the repaired cells carry in-fixture
+  probe receipts.
+- **a238f11b mislabel**: labeled `GREEN_246_CR1_P7` but is docs-only —
+  docs commits are ordinary commits per AGENTS and the GREEN_ prefix
+  belongs to code+tests. Erratum: read it as the docs-only P7 retraction
+  commit; the actual GREEN_246_CR1 is 89f02ad6.
+- **Process notes receipted**: the fold pair f1d8000d+68c5c8ee is one
+  unit (the \u0040 escape repair made f1d8000d alone non-compiling);
+  the round-2 spot-run overwrote `target/surefire-reports` with the
+  three fold cells — the committed 1372/1/320 full-gate receipt is the
+  pre-spot-run fold-state run (`gates-fold.log`); a full re-run rides
+  the pre-push gates.
+
+Round-1's review record (verdict round-2-required, six findings F1-F6,
+production-correctness ~93%) and round-2's table live in the two subagent
+transcripts; this appendix is the durable ledger.

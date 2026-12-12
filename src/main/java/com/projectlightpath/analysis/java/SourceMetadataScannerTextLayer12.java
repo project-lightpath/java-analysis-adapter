@@ -265,8 +265,8 @@ static boolean hasModifier(String block, String modifier) {
   static boolean cdiProducerAnnotation(
       SourceFile file, String ownerTypeName, String block) {
     // #246 §CR1 P4 (CR-6): ONE import parser for both decisions —
-    // importsCdiProducer tolerates whitespace before the ';' (its regex
-    // § \s*;); the old substring check disarmed the guard on the spaced
+    // importsCdiProducer tolerates whitespace before the ';' (its
+    // own `\s*;` tail); the old substring check disarmed the guard on the spaced
     // spelling `import jakarta.enterprise.inject.* ;` and admitted a
     // non-CDI producer (k143b's receipt: the lookalike candidate formed).
     // The check also reads the literal-masked view — an in-literal import

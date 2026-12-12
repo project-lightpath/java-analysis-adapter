@@ -161,8 +161,9 @@ final class QuartzRegistrarSiteScanning {
    * True when the occurrence's innermost containing type is the @Bean
    * method's declaring type or one of its `$`-ancestors — the scopes the
    * composite binding primitive can walk. Anonymous bodies yield
-   * {@code "unknown"} and local-class bodies yield
-   * {@code pkg.Config$1Local}-style names, both outside — declined.
+   * the non-collidable anonymous marker (#246 item A) and local-class
+   * bodies yield {@code pkg.Config$1Local}-style names, both outside —
+   * declined (the pre-#246 {@code "unknown"} spelling is superseded).
    * The ancestor branch is defensive, not load-bearing (any in-body
    * occurrence is at the declaring type or deeper).
    */
