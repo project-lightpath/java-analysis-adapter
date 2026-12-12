@@ -71,9 +71,26 @@ Worktree `/private/var/folders/.../T/opencode/spike-243-c7vvl`
 (detached at c0ad6dc3, reference branch — not for merge, scratch
 only): cell `spike243LOneSideCorrelatedOverrideSuppresses` (the
 C7vvL shape exactly) + a one-guard removal of the multi_type_file
-abstention at the observer-key seam. RED first (the extra base fact
-on the unmodified reference tree), then patched, then K125 re-run
-for the preserved-cell check. Receipt lands here when run.
+abstention at the observer-key seam.
+
+PHASE-A RECEIPT (run 2026-12-11, pinned JDK 17.0.21.1 + maven
+3.9.11, unmodified c0ad6dc3): the cell went RED exactly as the
+finding describes — the child's override emits its own
+`demo.Child243L#onEvt` framework_entrypoint (certainty=POSSIBLE),
+the base KEEPS the extra `demo.Base243L#onEvt`
+framework_entrypoint (expected 0, was 1 — the suppression failure),
+and the child's quarkus-proxy fact carries
+`javacAbstention=multi_type_file` in its evidence attributes
+(the abstention visibly propagates into the fact stream, and #62
+per-member evidence is present pre-retry). Byproduct receipts:
+the observer family's witnessed/direct facts grade POSSIBLE in
+this corpus (item-1's grade pinning has an observed value); and
+surefire 3.6.1 silently runs ZERO tests on a combined
+`Class#method1+method2` filter in this repo — every filtered run
+must be verified as a non-zero test count (phase B is two
+single-method invocations for that reason). PHASE-B (guard
+removed; spike cell expect PASS, K125 expect STILL PASS) is the
+only remaining gate on item 3's confidence update from 0.55.
 
 ### 0.4 #246 interactions (port, do not re-derive)
 
@@ -199,8 +216,11 @@ spelling domain the member-gate callers use for the injection
 point's owner. The conjunction the gate enforces: nested
 shape-eligibility (the existing nested arms) AND the owner in the
 producer-evidence set; the outer type is NEVER admitted through
-this channel. Both sides of the contains check flow through
-`ownerTypeFor`, so a spelling mismatch cannot arise by construction,
+this channel. Both sides of the contains check render owner names
+through the single `typeContaining` renderer — method injection
+points via `ownerTypeFor` (= `typeContaining ∘ declarationStart`),
+field points via `typeContaining` directly (r3 NIT-1, ref
+:290/:335) — so a spelling mismatch cannot arise by construction,
 and the RED cell asserts the admission itself (a wrong keying fails
 loudly at RED, not silently no-op).
 
@@ -234,9 +254,13 @@ the obscured parameter as the nested type's qualified name
 for the case the strict retry ALSO abstains (then the key falls back
 to text and the K125 pin's one-side-correlated residual applies,
 POSSIBLE-graded). Abstention visibility: the strict retry is a
-KEY-RENDERING concern — the #62 abstention evidence per member is
-recorded exactly as today (the retry never suppresses or adds scan
-diagnostics).
+KEY-RENDERING concern — the #62 abstention evidence is recorded
+exactly as today for every member that STILL abstains (r3 NIT-3: a
+member that correlates under the retry no longer carries the
+multi_type_file abstention, by design — correlation replaces
+abstention, and the standing-pin sweep covers each such cell's
+grade movement); the retry never suppresses or adds scan
+diagnostics.
 
 PRE-RED standing-pin sweep (plan-review MAJOR-3, the AGENTS
 weakness-disposition rule applied forward): the retry flows through
