@@ -67,7 +67,26 @@ abstract class AnalysisContextLoaderLayer06 extends AnalysisContextLoaderLayer05
         applicationClasses,
         classpathRequired,
         manifest,
-        provenance(document.provenance(), documentNode));
+        provenance(document.provenance(), documentNode),
+        contextDigest(documentNode));
+  }
+
+  /**
+   * Parses the VPE context digest off the raw root node (#245): absent
+   * stays null, an explicit null is rejected, and a present value must be
+   * a nonblank lowercase SHA-256. The adapter never derives the digest.
+   */
+  static String contextDigest(JsonNode root) {
+    if (!root.has("contextDigest")) {
+      return null;
+    }
+    JsonNode value = root.get("contextDigest");
+    if (value == null || value.isNull()) {
+      throw new IllegalArgumentException("contextDigest must not be null");
+    }
+    String digest = requiredText(root, "contextDigest", "contextDigest");
+    validateFingerprint(digest, "contextDigest");
+    return digest;
   }
 
   /** Converts the validated JSON handoff document into an immutable context. */

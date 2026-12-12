@@ -27,6 +27,7 @@ abstract class AnalysisContextAccessors {
   final AnalysisContext.FrameworkBindingMetadata frameworkBindingMetadata;
   final AnalysisContext.Provenance provenance;
   final AnalysisContext.Handoff handoff;
+  final String contextDigest;
 
   AnalysisContextAccessors(AnalysisContext.Builder builder) {
     id = AnalysisContext.requireValue(builder.id, "context id");
@@ -58,6 +59,8 @@ abstract class AnalysisContextAccessors {
         builder.frameworkBindingMetadata, "framework binding metadata");
     provenance = java.util.Objects.requireNonNull(builder.provenance, "provenance");
     handoff = java.util.Objects.requireNonNull(builder.handoff, "handoff");
+    contextDigest = AnalysisContext.optionalFingerprint(
+        builder.contextDigest, "contextDigest");
   }
 
   public String id() {
@@ -105,12 +108,13 @@ abstract class AnalysisContextAccessors {
   }
 
   /**
-   * #245 RED compile stub: the serialized digest accessor the contract
-   * tests exercise while loader/writer wiring has not landed; returns
-   * null until the GREEN commit stores the parsed value.
+   * #245: the VPE-supplied context digest, validated at the wire and
+   * passed through — the adapter never derives it (VPE keys
+   * GraphEvidenceReport from the context; see PLAN-245.md).
+   * Null when the serialized context omits it.
    */
   public String contextDigest() {
-    return null;
+    return contextDigest;
   }
 
   /** Returns source roots explicitly included in this analysis. */

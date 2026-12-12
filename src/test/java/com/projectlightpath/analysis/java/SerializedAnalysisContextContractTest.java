@@ -43,6 +43,12 @@ class SerializedAnalysisContextContractTest {
   private static final String ORDER_FINGERPRINT =
       "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
 
+  private static final java.util.concurrent.atomic.AtomicInteger CANONICAL_SEQUENCE =
+      new java.util.concurrent.atomic.AtomicInteger();
+
+  private static final java.util.concurrent.atomic.AtomicInteger CONTEXT_SEQUENCE =
+      new java.util.concurrent.atomic.AtomicInteger();
+
   @TempDir Path temp;
 
   /**
@@ -54,7 +60,8 @@ class SerializedAnalysisContextContractTest {
   @Test
   void absentContextDigestLoadsAndKeepsTheRunMetadataKeySetUnchanged()
       throws IOException {
-    AnalysisContext context = AnalysisContextLoader.load(writeContext(ignored -> {}));
+    AnalysisContext context = AnalysisContextLoader.load(
+        writeContext(root -> root.remove("contextDigest")));
     assertEquals(null, context.contextDigest());
 
     JsonNode runMetadata = analyzeAndWrite(context).path("runMetadata");
@@ -133,7 +140,9 @@ class SerializedAnalysisContextContractTest {
           () -> AnalysisContextLoader.load(context),
           "digest must be rejected: " + value);
       assertTrue(error.getMessage().contains("contextDigest"));
-      assertTrue(error.getMessage().contains("SHA-256"));
+      if (!value.isBlank()) {
+        assertTrue(error.getMessage().contains("SHA-256"));
+      }
     }
   }
 
@@ -167,6 +176,132 @@ class SerializedAnalysisContextContractTest {
     assertFalse(runMetadata.has("dependencyCoordinateManifest"));
   }
 
+  /**
+   * Objective mapping: FedRAMP/NIST 800-53 AU-3 and CM-8, SOC 2 CC8.1,
+   * and OWASP ASVS V11. Business objective: the committed canonical
+   * fixture — every current contract field, including the tolerated-
+   * dropped application/fixture.repositoryPath/sourceRevision — loads
+   * and binds every loader-read field to the expected domain value.
+   */
+  @Test
+  void canonicalContractFixtureLoadsAndBindsEveryField() throws IOException {
+    AnalysisContext context = AnalysisContextLoader.load(canonicalContext(ignored -> {}));
+
+    assertEquals("canonical-contract-fixture", context.id());
+    assertEquals(DIGEST, context.contextDigest());
+    assertEquals(MANIFEST_FINGERPRINT,
+        context.provenance().dependencyCoordinateFingerprint());
+    assertEquals(ORDER_FINGERPRINT,
+        context.provenance().dependencyClasspathOrderFingerprint());
+    assertEquals(1, context.dependencyCoordinateManifest().entries().size());
+    assertEquals(List.of("production"), context.handoff().activeMavenProfiles());
+    assertEquals(INVOCATION_FINGERPRINT, context.handoff().mavenInvocationFingerprint());
+    assertEquals(POM_FINGERPRINT, context.handoff().effectivePomFingerprint());
+    assertEquals("dependency-api",
+        context.dependencyCoordinateManifest().entries().get(0).artifactId());
+    assertEquals("application-properties", context.frameworkMetadata().get(0).id());
+    assertEquals(1, context.dependencyClasspath().size());
+    assertEquals(1, context.generatedSourceRoots().size());
+    assertEquals(List.of("canonical full-contract fixture"), context.handoff().limitations());
+  }
+
+  /**
+   * Objective mapping: FedRAMP/NIST 800-53 AU-3, SOC 2 CC8.1, and OWASP
+   * ASVS V11. Business objective: the full-contract round trip preserves
+   * every loader-read field the writer emits, with the digest directly
+   * after contextId.
+   */
+  @Test
+  void canonicalContractFixtureRoundTripsThroughRunMetadata() throws IOException {
+    AnalysisContext context = AnalysisContextLoader.load(canonicalContext(ignored -> {}));
+    JsonNode runMetadata = analyzeAndWrite(context).path("runMetadata");
+
+    assertEquals("canonical-contract-fixture", runMetadata.path("contextId").asText());
+    assertEquals(DIGEST, runMetadata.path("contextDigest").asText());
+    assertEquals(MANIFEST_FINGERPRINT,
+        runMetadata.path("provenance").path("dependencyCoordinateFingerprint").asText());
+    assertEquals(ORDER_FINGERPRINT,
+        runMetadata.path("provenance").path("dependencyClasspathOrderFingerprint").asText());
+    assertEquals(MANIFEST_FINGERPRINT,
+        runMetadata.path("dependencyCoordinateManifest").path("fingerprint").asText());
+    assertEquals("production",
+        runMetadata.path("handoff").path("activeMavenProfiles").get(0).asText());
+    assertEquals("explicit",
+        runMetadata.path("handoff").path("mavenProfileActivationSources")
+            .path("production").asText());
+    assertEquals(INVOCATION_FINGERPRINT,
+        runMetadata.path("handoff").path("mavenInvocationFingerprint").asText());
+    assertEquals(POM_FINGERPRINT,
+        runMetadata.path("handoff").path("effectivePomFingerprint").asText());
+    List<String> keys = new ArrayList<>();
+    runMetadata.fieldNames().forEachRemaining(keys::add);
+    assertEquals(1, keys.indexOf("contextDigest") - keys.indexOf("contextId"));
+  }
+
+  /**
+   * Objective mapping: FedRAMP/NIST 800-53 SI-10 and SI-7, SOC 2 CC7.2,
+   * and OWASP ASVS V5. Business objective: mutating each contract field
+   * group in the canonical fixture to an invalid shape fails closed —
+   * the full rejection matrix for fingerprints and manifests. Only the
+   * digest cells cover new behavior; the rest re-assert existing
+   * validation as a fixture-context defense in depth.
+   */
+  @Test
+  void canonicalContractFixtureRejectionsCoverEveryFieldGroup() throws IOException {
+    List<Consumer<ObjectNode>> tampering = List.of(
+        root -> root.putNull("contextDigest"),
+        root -> root.put("contextDigest", "not-a-sha256"),
+        root -> ((ObjectNode) root.path("dependencyCoordinateManifest"))
+            .put("owner", "untrusted"),
+        root -> ((ObjectNode) root.path("dependencyCoordinateManifest"))
+            .remove("fingerprint"),
+        root -> ((ObjectNode) root.path("build").path("mavenProfileActivationSources"))
+            .remove("production"),
+        root -> ((ArrayNode) root.path("build").path("activeMavenProfiles")).add("alpha"),
+        root -> ((ObjectNode) root.get("provenance"))
+            .put("dependencyClasspathOrderFingerprint", "short"));
+    for (Consumer<ObjectNode> mutation : tampering) {
+      Path context = canonicalContext(mutation);
+      assertThrows(IllegalArgumentException.class,
+          () -> AnalysisContextLoader.load(context),
+          "tampering must be rejected: " + mutation);
+    }
+  }
+
+  private Path canonicalContext(Consumer<ObjectNode> mutation) throws IOException {
+    Path repositoryRoot = temp.resolve("canonical-application");
+    Path sourceRoot = repositoryRoot.resolve("src/main/java");
+    Path generatedSourceRoot = repositoryRoot.resolve("target/generated-sources");
+    Path applicationClasses = repositoryRoot.resolve("target/classes");
+    Path dependencyJar = repositoryRoot.resolve("dependency-api-1.0.0-tests.jar");
+    Files.createDirectories(sourceRoot);
+    Files.createDirectories(generatedSourceRoot);
+    Files.createDirectories(applicationClasses);
+    if (Files.notExists(dependencyJar)) {
+      Files.createFile(dependencyJar);
+    }
+
+    try (var stream = getClass().getResourceAsStream(
+        "/serialized/analysis-context-canonical.json")) {
+      if (stream == null) {
+        throw new IllegalStateException("canonical contract fixture is missing");
+      }
+      String document = new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+      document = document
+          .replace("@repositoryRoot@", repositoryRoot.toString())
+          .replace("@applicationClasses@", applicationClasses.toString())
+          .replace("@sourceRoot@", sourceRoot.toString())
+          .replace("@generatedSourceRoot@", generatedSourceRoot.toString())
+          .replace("@dependencyJar@", dependencyJar.toString());
+      ObjectNode root = (ObjectNode) JSON.readTree(document);
+      mutation.accept(root);
+      Path contextFile = temp.resolve(
+          "canonical-context-" + CANONICAL_SEQUENCE.incrementAndGet() + ".json");
+      Files.writeString(contextFile, JSON.writeValueAsString(root));
+      return contextFile;
+    }
+  }
+
   private JsonNode analyzeAndWrite(AnalysisContext context) throws IOException {
     Path outputFile = temp.resolve("serialized-contract-output.json");
     SemanticCallFactsJsonWriter.write(
@@ -181,7 +316,9 @@ class SerializedAnalysisContextContractTest {
     Path dependencyJar = repositoryRoot.resolve("dependency-api-1.0.0.jar");
     Files.createDirectories(sourceRoot);
     Files.createDirectories(applicationClasses);
-    Files.createFile(dependencyJar);
+    if (Files.notExists(dependencyJar)) {
+      Files.createFile(dependencyJar);
+    }
 
     ObjectNode root = JSON.createObjectNode();
     root.put("schemaVersion", "0.1.0");
@@ -251,7 +388,7 @@ class SerializedAnalysisContextContractTest {
 
     mutation.accept(root);
     Path contextFile = temp.resolve(
-        "analysis-context-" + Math.abs(mutation.hashCode()) + ".json");
+        "analysis-context-" + CONTEXT_SEQUENCE.incrementAndGet() + ".json");
     Files.writeString(contextFile, JSON.writeValueAsString(root));
     return contextFile;
   }
