@@ -144,16 +144,37 @@ static int anonymousConstructorOpening(String source, int start) {
 
   /** Recognizes CDI scopes, stereotypes, and named beans. */
 static boolean cdiBean(String block) {
-    return CDI_SCOPES.stream().anyMatch(name -> hasAnnotation(block, name))
-        || hasAnnotation(block, "Stereotype")
-        || hasAnnotation(block, "Named");
+    // Issue #250 E-add-2: the DIRECT-annotation policy — argument
+    // interiors are blanked (1:1 length-preserving; annotation NAME
+    // tokens survive) so a nested `@Carrier(@ApplicationScoped)` VALUE
+    // is never bean-defining evidence. ONE shared policy inside the
+    // boolean helper: every call site (cdiBeanDeclared's both arms —
+    // file and nested blocks) inherits identically; the #172 base
+    // arm's shape/veto-blindness is untouched (the mask distinguishes
+    // VALUE from DIRECT occurrences only).
+    String direct = SourceMetadataScanner.maskAnnotationArguments(block);
+    return CDI_SCOPES.stream().anyMatch(name -> hasAnnotation(direct, name))
+        || hasAnnotation(direct, "Stereotype")
+        || hasAnnotation(direct, "Named");
   }
 
   /** Recognizes common CDI and Spring injection annotations. */
 static boolean hasInjectionAnnotation(String block) {
-    return hasAnnotation(block, "Inject")
-        || hasAnnotation(block, "Autowired")
-        || hasAnnotation(block, "Resource");
+    // Issue #250 E-add-1: the DIRECT-marker policy — same masking
+    // shape as cdiBean. A nested `@Carrier(@Inject)` VALUE no longer
+    // marks a field, method, or constructor; a DIRECT `@Inject` name
+    // token survives (its own arguments blank, the name kept). The
+    // four FrameworkInjectionScanning call sites (constructor
+    // explicit, constructor annotated, field, method — the audited
+    // weakness-class set) share this one policy; the RAW blocks keep
+    // flowing to JavacFrameworkQualifierFamilies and
+    // injectionParameters (the issue's original-block-preservation
+    // constraint holds by construction: the mask never leaves this
+    // helper).
+    String direct = SourceMetadataScanner.maskAnnotationArguments(block);
+    return hasAnnotation(direct, "Inject")
+        || hasAnnotation(direct, "Autowired")
+        || hasAnnotation(direct, "Resource");
   }
 
   /** Recognizes an annotation only when its source spelling resolves canonically. */
