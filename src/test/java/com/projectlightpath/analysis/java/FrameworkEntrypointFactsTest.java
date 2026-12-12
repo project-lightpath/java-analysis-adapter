@@ -12416,56 +12416,52 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K160 (#246 §CR2 Q2, CR 4898901361, RED on current tree): Java's
-   * default \w is ASCII-only, so the §CR1-P3 lookarounds `(?<![\w$])`
-   * miss Unicode identifier parts — a return type `\u00E9static` (a legal
-   * class name; the type is declared, the `$static` precedent) false-
-   * trips `static` again and drops a REAL initializer. Post-Q2 the
-   * lookarounds use `\p{javaJavaIdentifierPart}` (Unicode by
-   * definition; `$` and every identifier part covered — \u00E5, U+0301,
-   * U+00AD, U+200E receipted in the plan; U+0000 a declared
-   * non-vector).
+   * K160 (#246 §CR2 Q2, CR 4898901361; EMPIRICAL RE-DERIVATION, receipted
+   * by run): Java's default \w is ASCII-only, so the §CR1-P3 lookarounds
+   * `[\w$]` miss Unicode identifier parts. A full-pipeline cell is
+   * UNREACHABLE today (probe receipt: the upstream extraction charsets
+   * — METHOD's return type, INJECT_FIELD's type/name, the
+   * TYPE_DECLARATION name groups — are all ASCII-\w-bound, so a
+   * Unicode return type like éstatic is never extracted at all; the
+   * mangled first draft confirmed it — no fact, no gate fired); the
+   * boundary fix is nevertheless real at the SHARED SEAM this cell pins
+   * directly: hasModifier's inputs already carry return-type and header
+   * text from MANY channels (k151's $static reached it through the
+   * ASCII end), and the seam must not misread ANY identifier part.
+   * The ؜p{javaJavaIdentifierPart} form is pinned on both
+   * directions: å adjacent (and the receipted family ¥, U+0301,
+   * U+00AD, U+200E — all javaIdentifierPart=true), $ adjacent, and
+   * the genuinely-static control still matching.
    */
   @Test
-  void k160UnicodeAdjacentTypeNameNotAModifier() throws IOException {
-    Path root = quarkusRoot("quarkus-k160/src/main/java");
-    write(root, "demo/H160.java", """
-        package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
-        \u0040ApplicationScoped
-        public class H160 { }
-        """);
-    write(root, "demo/T160.java", """
-        package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.inject.Inject;
-        \u0040ApplicationScoped
-        public class T160 {
-          // The \u00E9static return type: a legal Java identifier (the
-          // $static precedent) whose prefix character is a Unicode
-          // identifier part my former [\\w$] lookarounds missed.
-          static class \u00E9static { }
-          \u0040Inject \u00E9static initRead(H160 helper) { return null; }
-          \u0040Inject H160 helper;
-        }
-        """);
-
-    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
-        List.of(metadata("quarkus-cdi-annotations")));
-    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
-        .filter(item -> item.relationshipType().equals("dependency_injection"))
-        .toList();
-    assertEquals(1, injections.stream()
-            .filter(item -> item.caller().contains("#initRead"))
-            .count(),
-        "the Unicode-adjacent return type is NOT a modifier — the "
-            + "initializer keeps its injection fact (pre-fix the ASCII "
-            + "[\\w$] lookarounds missed \u00E9 and dropped it); facts: "
-            + injections);
-    assertEquals(1, injections.stream()
-            .filter(item -> item.caller().contains("T160#helper"))
-            .count(),
-        "the ordinary instance field control; facts: " + injections);
+  void k160UnicodeAdjacentTypeNameNotAModifier() {
+    // The identifier-part-adjacent shapes: the modifier keyword is
+    // INSIDE an identifier token — never a modifier.
+    for (String identifier : List.of(
+        "T" + "\u00E9" + "static", "T\u00A5static",
+        "T\u0301static", "T\u00ADstatic", "T\u200Estatic",
+        "T$static")) {
+      String block = "\u0040Inject " + identifier + " init(H helper) { }";
+      assertFalse(SourceMetadataScanner.hasModifier(block, "static"),
+          identifier + ": an identifier-part interior hit is not a "
+              + "modifier (the \u00E9 family, U+00A5/U+0301/U+00AD/"
+              + "U+200E, and $ are all javaIdentifierPart \u2014 the "
+              + "old ASCII [\w$] lookarounds missed the Unicode arms "
+              + "and false-tripped)");
+      assertFalse(SourceMetadataScanner.hasModifier(block, "final"),
+          "same boundary, other modifier; block: " + block);
+    }
+    // The true-modifier shapes still match on both boundaries
+    // (regression arms of the P3 direction).
+    assertTrue(SourceMetadataScanner.hasModifier(
+        "static \u0040Inject H f;", "static"));
+    assertTrue(SourceMetadataScanner.hasModifier(
+        "\u0040Inject static H f;", "static"));
+    assertTrue(SourceMetadataScanner.hasModifier(
+        "public static void main", "static"));
+    assertFalse(SourceMetadataScanner.hasModifier(
+        "\u0040Inject H f;", "static"),
+        "a clean block with no modifier text does not match");
   }
 
   private Path springRoot(String relative) {
