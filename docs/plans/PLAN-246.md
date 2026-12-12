@@ -849,13 +849,17 @@ k146, k148, k149, z23c8/z23c10, mainShapeVariants) re-verified green at
 the end. Inline replies on all 14 threads after the push, quoting the
 boundary rule where applicable.
 
-## §E-add/A-add — the three #248-routed sub-items (queued round)
+## §248-routed sub-items — CARVED OUT to #250 (no longer a #246 round)
 
-Receipted by the #248 seed session ([issue comment](issue #246 comment
-7652322919), probe fixtures in PLAAN-248-review §1 on branch
-issue-238-seed-dispositions); folded into the issue checklist and owned
-by #246 as the NEXT round on this branch, after the in-flight CR1 loop
-(14 threads) closes:
+Receipted by the #248 seed session (issue #246 comments 7652322919 and
+7652480667; probe fixtures in PLAN-248-review §1 on branch
+issue-238-seed-dispositions). **SCOPE DECISION (the owner's suggestion,
+accepted by the #246 session 2026-12-12): all four are CARVED OUT to
+[#250](https://github.com/project-lightpath/java-analysis-adapter/issues/250)**
+— a dedicated seams-family issue — keeping #246 on its A-F track. #246's
+checklist was stripped back to A–F with a split note; the text below is
+retained as the historical triage record ONLY (the tasks, constraints,
+and RED baselines live in #250):
 
 - **A-add**: qualified anonymous allocations
   (`new Outer<String>.Inner<Integer>(){...}`) unrecorded in the anonymous
