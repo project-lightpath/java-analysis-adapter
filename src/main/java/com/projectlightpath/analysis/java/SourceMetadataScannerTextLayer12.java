@@ -149,7 +149,16 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
     return enclosing.start() <= owner.start() && owner.start() < enclosing.end();
   }
 
-  /** Checks a method declaration modifier without reading annotation arguments as modifiers. */
+  /**
+   * Checks a method declaration modifier without reading annotation arguments as
+   * modifiers. #246 item F: the full C7vu5 chain — maskStringLiterals
+   * interposed BETWEEN stripComments and maskAnnotationArguments (the
+   * single shared modifier helper, every caller inherits). A two-literal
+   * quote-state swallow could otherwise erase a REAL modifier between
+   * the literals; literals inside annotation arguments were already
+   * blanked by the argument mask, so the interposition can only restore
+   * erased modifiers, never unmask new ones (K135).
+   */
 static boolean hasModifier(String block, String modifier) {
     // #238 seed S6: maskStringLiterals interposed BETWEEN
     // stripComments and the argument mask (the single shared modifier

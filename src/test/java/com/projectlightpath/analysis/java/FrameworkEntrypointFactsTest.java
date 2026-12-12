@@ -11340,7 +11340,7 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k132MaskChainInvariants() {
-    String plain = "public class Plain { @Override public String run() { return \"ok\"; } }";
+    String plain = "public class Plain { @Override public String run() { return ok; } }";
     assertEquals(plain,
         SourceMetadataScanner.maskAnnotationArguments(plain),
         "byte-identity for literal- and comment-free input (the "
