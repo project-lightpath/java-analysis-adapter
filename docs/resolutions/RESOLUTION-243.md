@@ -178,9 +178,61 @@ scope (certified pristine baseline on the pre-graft trees, PLAN-243
 §0.3; the item-1 witness-local declaration-window defense keeps the
 new arm from fabricating through it).
 
-Post-implementation adversarial review loop: in progress (receipts
-to this document as rounds close). `make adapter-coverage` runs
-once after the review loop closes.
+Post-implementation adversarial review loop:
+
+ROUND 1 (verdict: IMPLEMENTATION-UNSOUND → fixed in-PR):
+- BLOCKER (finding 1): JLS 8.3 modifiers BEFORE the annotation
+  (`static @Inject Helper f;`) escape the window defense — the
+  INJECT_FIELD match anchors at the `@`, so the forward window
+  never reads the leading modifier; K152's new
+  `staticBeforeAnnotations` shape FABRICATED (verified red by run:
+  expected 0, was 1 — commit 68346b2e).
+- MAJOR (finding 2): a `;`-anchored METHOD point yields an EMPTY
+  window on the suffix scan — fail-open, not the claimed
+  fail-closed (the reviewer's unreconciled caveat about an upstream
+  method-static decline: none exists — methodInjectionPoints mints
+  static @Inject methods; the witness-local probe was the only
+  guard). Pinned by K152's `staticInit` (`@Inject static` after a
+  field's `;`).
+- Both fixed (ONE commit): the window now walks the F1-MASKED
+  whole-file source (length-preserving, offset-aligned — the
+  typeAnnotationBlock precedent) BACKWARD to the previous `;{}`
+  boundary (reading past the anchor: modifiers before annotations
+  are in-window) and forward to the first terminator strictly after
+  the offset; malformed/empty windows decline (fail-closed),
+  never fail-open. RERUN SUBTLETY (found by the first green run,
+  folded into the same commit): when the point's offset sits ON a
+  real boundary char (a METHOD match anchored at the previous
+  member's `;`), the backward walk must NOT extend behind the
+  anchor — the text behind it is the PREVIOUS member's header, and
+  the first run declined `finalInit` by reading
+  `staticBeforeAnnotations`' `static`. The anchor-bounded start is
+  the production rule.
+- MINOR 3: the stale class javadoc (the superseded backward-prefix
+  no-op description) updated to the masked declaration window.
+- MINOR 4: the @Path-child evidence omission is now a DOCUMENTED
+  residual on the child-evidence enumeration (decline-direction, a
+  lost fact — mirroring the observer channel's own enumeration, the
+  stated mirror invariant).
+- NIT 5: qualifiedAnnotationNameEnd's whitespace-consumption
+  javadoc corrected (trailing whitespace IS consumed on the no-dot
+  exit; caller re-skip idempotent).
+- #246 listings (issue-link only, per the boundary rule): the
+  constructor-kind bypass for eligible bases (ArC never treats
+  INHERITED constructors as injection points — a PRE-EXISTING
+  seed-arm question); the item-4 sibling scanners with the same
+  JLS 3.5 whitespace class (TextLayer06.typeParameterAnnotationEnd,
+  JavacAnnotationAccess.maximalAsciiNameEnd/repairTriggered — both
+  decline-direction); k146/item-C seam, sentinel siblings, mask
+  residue, member-shadows-import, multi-level inheritance.
+- Verified-sound sections (items 2, 3, 4 and the witness plumbing,
+  the mask-discipline audit, the TDD receipt honesty audit, the
+  fixture pins-nothing audit) — carried into RESOLUTION-243 as the
+  round-1 record; standing-pin sweep corroborated (the only
+  multi-type-file @Observes fixtures are the new K153 family).
+
+Receipts for round 1's fix: see the commit pair 68346b2e (RED) +
+the GREEN fix commit; gates re-run below.
 
 ## Coverage lane note
 
