@@ -261,8 +261,22 @@ final class FrameworkInjectionScanning {
       List<InjectionPoint> result = new ArrayList<>();
       Matcher matcher = SourceMetadataScanner.INJECT_FIELD.matcher(file.structuralSource());
       while (matcher.find()) {
-        String annotations = matcher.group(1);
+        String annotations = matcher.group(2);
         if (!scanner.hasInjectionAnnotation(annotations)) {
+          continue;
+        }
+        // #246 item C (CDI 4.1 §3.6): an injected field is a NON-STATIC,
+        // NON-FINAL field of a bean class. The modifier groups sit on
+        // BOTH sides of the annotation group (the regex anchors at
+        // \u0040, so leading modifiers precede the match's annotations;
+        // JLS 8.3 permits any interleaving) — either side carrying the
+        // modifier declares the member out of the injection surface,
+        // for EVERY owner (top-level and nested alike; the merge-base
+        // DFTIp convergence note, RESOLUTION-246 §C).
+        if (SourceMetadataScanner.hasModifier(matcher.group(1), "static")
+            || SourceMetadataScanner.hasModifier(matcher.group(1), "final")
+            || SourceMetadataScanner.hasModifier(matcher.group(3), "static")
+            || SourceMetadataScanner.hasModifier(matcher.group(3), "final")) {
           continue;
         }
         String owner = scanner.typeContaining(file, matcher.start());
@@ -279,22 +293,22 @@ final class FrameworkInjectionScanning {
         Optional<List<String>> families = JavacFrameworkQualifierFamilies
             .injectionQualifiers(
                 file, annotations,
-                javac.memberAnnotations(owner, matcher.group(3), "field", -1)
+                javac.memberAnnotations(owner, matcher.group(5), "field", -1)
                     .orElse(List.of()),
-                matcher.group(3), framework == AnalysisContext.Framework.QUARKUS, false);
+                matcher.group(5), framework == AnalysisContext.Framework.QUARKUS, false);
         List<String> qualifiers = families.orElse(List.of());
         result.add(new InjectionPoint(
             file,
-            List.of(new Parameter(matcher.group(2), matcher.group(3), qualifiers)),
+            List.of(new Parameter(matcher.group(4), matcher.group(5), qualifiers)),
             file.lineAt(matcher.start()),
             matcher.start(),
             owner,
-            matcher.group(3),
+            matcher.group(5),
             "field",
             qualifiers,
             qualifierAbstention(families,
                 JavacAbstentionEvidence.memberIdentity(
-                    owner, matcher.group(3), -1))));
+                    owner, matcher.group(5), -1))));
       }
       return result;
     }
@@ -306,6 +320,12 @@ final class FrameworkInjectionScanning {
       for (MethodInfo method : SourceMetadataScanner.methods(file)) {
         if (method.name().equals(file.simpleTypeName())
             || !scanner.hasInjectionAnnotation(method.annotationBlock())) {
+          continue;
+        }
+        // #246 item C (CDI 4.1 §3.6): only a NON-STATIC method can be an
+        // initializer — the probe is the same helper the promotion
+        // builders use.
+        if (SourceMetadataScanner.hasModifier(method.annotationBlock(), "static")) {
           continue;
         }
         // The owner keeps the #77/#90 declarationStart normalization:

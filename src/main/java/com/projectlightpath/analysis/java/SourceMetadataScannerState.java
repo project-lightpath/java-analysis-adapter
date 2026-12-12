@@ -96,9 +96,18 @@ static final Pattern UNQUALIFIED_PROXY_CALL = Pattern.compile(
 static final Pattern STATIC_PROXY_IMPORT = Pattern.compile(
       "(?m)^\\s*import\\s+static\\s+java\\.lang\\.reflect\\.Proxy\\.(?:newProxyInstance|\\*)\\s*;");
 static final Pattern INJECT_FIELD = Pattern.compile(
-      "(?ms)((?:(?:@[A-Za-z_][\\w.]*(?:\\s*\\([^;{}]*\\))?\\s*)+)"
-          + "(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*"
-          + ")([\\w.$<>?,\\[\\] ]+)\\s+(\\w+)\\s*(?:=[^;]*)?;");
+    // #246 item C: the modifier group is repeated on BOTH sides of the
+    // mandatory annotation+ group - the regex anchors at \u0040, so
+    // modifiers BEFORE the annotation (static \u0040Inject, JLS 8.3 permits
+    // any interleaving) sit outside any annotation-following group (the
+    // round-2 probe-proven hole). DISTINCT capture groups: (1) leading
+    // modifiers, (2) annotations, (3) trailing modifiers, (4) type, (5)
+    // name; the trailing (?:=[^;]*)?; terminator is RETAINED (load-bearing
+    // for whole-match invariance - without it, for-loop headers match).
+    "(?ms)((?:(?:public|protected|private|static|final|transient|volatile)\\s+)*)"
+        + "((?:(?:@[A-Za-z_][\\w.]*(?:\\s*\\([^;{}]*\\))?\\s*)+))"
+        + "((?:(?:public|protected|private|static|final|transient|volatile)\\s+)*)"
+        + "([\\w.$<>?,\\[\\] ]+)\\s+(\\w+)\\s*(?:=[^;]*)?;");
 static final Set<String> NON_QUALIFIER_ANNOTATIONS = Set.of(
       "Inject", "Autowired", "Resource", "Value", "Bean", "Produces", "Observes",
       "Service", "Component", "Repository", "Controller", "RestController", "Configuration",
