@@ -122,7 +122,23 @@ static boolean isLocalType(SourceFile file, TypeInfo type) {
         && braceDepthAt(file, type.start()) > braceDepthAt(file, opening + 1);
   }
 
-static int anonymousConstructorOpening(String source, int start) {
+  /**
+   * Finds the constructor opening parenthesis of an anonymous-class
+   * allocation, walking dot-separated type segments. Issue #250 A-add
+   * (PR #248 review thread T6): qualified segments may each carry
+   * their own type-argument group — `new Outer<String>.Inner<Integer>()
+   * {...}` is legal Java (JLS 15.9, the ClassOrInterfaceType qualifier
+   * form) but the pre-fix single skip consumed one group and failed at
+   * the `.`. The loop (extracted to
+   * {@link #constructorOpeningAfterIdentifier} — the java-lint lane's
+   * cognitive-complexity threshold forced the placement, behavior
+   * identical) skips the group after each segment, then either returns
+   * at the `(`, continues across a `.`, or fails safe. The loop-head
+   * whitespace skip preserves the legal whitespace shapes (`new Outer
+   * ()`, `Outer <String>()`; round-1 plan review finding 1). Returns
+   * the index of the `(`, or -1 when malformed.
+   */
+  static int anonymousConstructorOpening(String source, int start) {
     int position = skipExplicitTypeArguments(source, skipWhitespace(source, start));
     if (position < 0) {
       return -1;
@@ -131,15 +147,50 @@ static int anonymousConstructorOpening(String source, int start) {
     if (position < 0) {
       return -1;
     }
-    position = qualifiedIdentifierEnd(source, position);
+    return constructorOpeningAfterIdentifier(source, qualifiedIdentifierEnd(source, position));
+  }
+
+  /**
+   * Walks the dot-separated qualified segments after the first
+   * identifier: skip the optional type-argument group, then return at
+   * the constructor opening parenthesis, continue across a dot, or
+   * fail safe. Returns the index of the `(`, or -1 when malformed.
+   */
+  private static int constructorOpeningAfterIdentifier(String source, int position) {
+    while (position >= 0) {
+      position = skipWhitespace(source, position);
+      if (position >= source.length()) {
+        return -1;
+      }
+      char delimiter = source.charAt(position);
+      if (delimiter == '<') {
+        position = skipConstructorTypeArguments(source, position);
+        if (position < 0 || position >= source.length()) {
+          return -1;
+        }
+        delimiter = source.charAt(position);
+      }
+      if (delimiter == '(') {
+        return position;
+      }
+      if (delimiter != '.') {
+        return -1;
+      }
+      position = segmentIdentifierEnd(source, segmentAfterDot(source, position + 1));
+    }
+    return -1;
+  }
+
+  /** Consumes one identifier segment from its start to the next non-part character. */
+  private static int segmentIdentifierEnd(String source, int position) {
     if (position < 0) {
       return -1;
     }
-    position = skipWhitespace(source, position);
-    position = skipConstructorTypeArguments(source, position);
-    return position >= 0 && position < source.length() && source.charAt(position) == '('
-        ? position
-        : -1;
+    while (position < source.length()
+        && Character.isJavaIdentifierPart(source.charAt(position))) {
+      position++;
+    }
+    return position;
   }
 
   /** Recognizes CDI scopes, stereotypes, and named beans. */
