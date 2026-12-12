@@ -869,6 +869,16 @@ by #246 as the NEXT round on this branch, after the in-flight CR1 loop
   `@Carrier(@ApplicationScoped)` values as bean evidence. Constraint:
   `cdiBeanDeclared` stays shape/veto-blind for the #172 base arm — no
   semantic forking between call sites.
+- **E-add-3** (follow-up from the same session, [comment
+  7652480667]): the simple-name `@Path` rigor, BOTH twins — the
+  nested-resource arm (`hasAnnotation(maskedBlock, "Path")`, FIS) and
+  the file-level disjunct admit a user-defined same-package
+  `@Path("/x")` as REST evidence. One seam-wide canonical-resolution
+  policy change covers both (jakarta.ws.rs.Path-only identity across
+  ALL simple-name sites); per-arm divergence would fork the twins'
+  rigor (the same partial-fix class as E-add-1/2). PLAN-238 round 8
+  recorded the deliberate parity (the K81 family); PLAN-248-review §1
+  T5 carries the probe receipts.
 
 Verification will run against BOTH the merge-base population and the
 #248-relaxed tree (the population delta is the #248 interaction; the
