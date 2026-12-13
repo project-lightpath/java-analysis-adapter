@@ -136,7 +136,7 @@
            conflict winner was 9.8 via sisu declaration order once the
            maven-model dependencies landed - SootUp's visitors reference
            LimitExceededException (present in the 9.11.x core, absent in
-           9.8), so the downgrade NoClassDefFoundErrods the sootup lane at
+           9.8), so the downgrade NoClassDefFoundErrors the sootup lane at
            scene load. Managed to the 9.11.1 the rest of sootup's ASM
            family already resolves. -->
       <dependency>

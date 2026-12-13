@@ -369,3 +369,23 @@ extend the list above:
     builder's consumption all operate on the same STRICT-decoded text
     (malformed UTF-8 is a coded invalid_pom, never a silently
     U+FFFD-mutated preimage — R2-F2).
+
+### Gate receipts of record (REVIEW_244_3, final tree, 2026-12-12)
+
+- `make adapter-test`: PASS — the full suite, zero failures across the
+  default, large-archive, sootup, and java25 surefire executions.
+- `make java-lint`: PASS — zero findings outside the reviewed baseline
+  (MavenEvidenceJson and MavenProjectPoms GodClass entries re-baselined
+  with recomputed fingerprints; the strict-decode refactor's WMC shift
+  recomputed again at round 3).
+- `make adapter-coverage`: PASS — all bundle coverage checks met
+  (0.85 floor), mixed-JVM 17+25 union.
+- `make supply-chain-scan`: PASS — asm managed to 9.11.1 (the 9.8
+  conflict winner NoClassDefFoundErrored the SootUp scene loader);
+  maven-model/maven-model-builder declared explicitly at 3.9.11.
+- `make license-inventory`: PASS — THIRD-PARTY-NOTICES.md current.
+
+Review-loop receipts: adversarial implementation rounds 1 (R-F1..R-F10),
+2 (R2-F1..R2-F5), 3 (R3-F1) — all folded with pinning cells; round 4
+verification pass CLEAN at 0.90 confidence (its execution residual is
+covered by the gate receipts above).
