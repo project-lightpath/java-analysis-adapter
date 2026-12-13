@@ -603,3 +603,41 @@ boundary classes clean. Its 2 MAJOR + 5 MINOR + 1 NIT dispositions:
   pre-existing, loud-fail — #243 with the seam family; Q3's latency fix
   reproduced: 9.27s → 3.9ms at n=3200); (10) the lint baseline
   drift-down (resolved: 1) is owner floor-raise material, not blocking.
+
+## §CR3 implementation-review round 1 — 95% production-sound, round-2 test/docs folds
+
+The reviewer's own gate tie re-reproduced 1421/1/321 zero failures +
+lint PASS; the S3 atom byte-verified against the plan, probed over 23
+shapes + the n=800 piles (its independent worst-case FAIL-pile
+construction: 182-210ms bounded, no SOE; the first-draft atom's SOE
+independently reproduced — the BLOCKER claim vindicated); the S2 arms
+trace-identical to the isLocalType predicate; S1's isClassicMain call
+site verified side-effect-free (no javac-authority consult in the anon
+branch). The commit-ledger repair verified tree-preserving (all four
+reword-rebases tree-hash-identical).
+
+Folds (this commit + its docs entries):
+- **F1 MAJOR**: the k162 WILDCARD twin — the R1-F4 production change
+  was reversion-blind (all existing wildcard cells lack anonymous
+  bodies; the k162 twin's single-type import made the arm inert).
+  The twin (namespaceWildcard163, its own scan) is now the only cell
+  that reds on a topLevelProduces-filter revert.
+- **F2**: k161's dead conjunct (string-literal test) — replaced with
+  a live callee predicate.
+- **F3/F4/F5 (ledger errata, immutable messages recorded here)**:
+  27c9efe1's "Fixture repair" bullet omits the zero-depth-twin
+  rework that made the k154-discipline assertion non-vacuous
+  (@interface RealDepth → @interface Produces, @ApplicationScoped
+  dropped); e7b1f7a7's RED narrative overclaimed (the twins never
+  executed at RED — JUnit stops at the first assert — and the
+  package-decl fixture state made two of the three claims vacuous);
+  16a7400a/e7b1f7a7's subjects carry literal \u00a7 escapes (the
+  heredoc class again — messages immutable, recorded).
+- **F6 (receipt clarification)**: the n=800 FAIL-pile numbers are
+  pile-shape-dependent; the load-bearing claims (VALID 0-4ms, no
+  SOE, first-draft SOE) all reproduce.
+- **Out-of-scope re-hunts (#243, boundary-ruled)**: INITIALIZER_FIELD
+  carries the pre-S3 atom (braced initializer fields escape
+  capture); the S3 residual set re-opens the static-shed via
+  {"a;b"}-in-brace with a later @Inject; braced reflection
+  arguments decline (safe direction, audit candidate).
