@@ -245,19 +245,24 @@ final class FrameworkInjectionScanning {
       // chain (K127h: the file-level twin declines too).
       //
       // #243 item 2 (C7vvC): the PRODUCER-EVIDENCE arm — a
-      // shape-eligible nested owner in the producer-evidence set (an
+      // shape-eligible owner in the producer-evidence set (an
       // INSTANCE @Produces declarer that survived the anonymous
       // gate, FrameworkBeanScanning.producerEvidenceOwners) is an
       // ArC @Dependent bean with real injection sites. The set is
       // keyed on the DECLARING owner (never candidateId/factOwner —
       // that names the file-top-level and would admit the OUTER
       // type's own members, the r2-review outer-never-admitted
-      // defect), and the top-level arm above returns first, so only
-      // NESTED owners reach this arm (the top-level
-      // producer-declaring half stays declined, a documented
-      // residual). ArC receipt: findBeans registers the unscoped
-      // producer declarer AS @Dependent; producers are not
-      // inherited (PLAN-243 §1 item 2).
+      // defect). REACHABILITY (K176's receipt, implementation-
+      // review round-1 finding 4): the members of the FILE'S OWN
+      // top-level typeName return at the top-level arm above, so
+      // the owners that reach this arm are NESTED owners AND
+      // second-or-later TOP-LEVEL types of a multi-type file
+      // (owner != file.typeName() — K176's post-outer Factory
+      // admits here; the FILE-TYPE-NAME producer-declaring half
+      // stays declined, the residual as originally worded). ArC
+      // receipt: findBeans registers the unscoped producer declarer
+      // AS @Dependent; producers are not inherited (PLAN-243 §1
+      // item 2).
       // CodeRabbit round-1 CR-3 + CR2 §6 (4905615057): the arm
       // carries the witness point defenses (witnessDefensesDecline,
       // the LAZY supplier — pure predicate, verdict-identical to the

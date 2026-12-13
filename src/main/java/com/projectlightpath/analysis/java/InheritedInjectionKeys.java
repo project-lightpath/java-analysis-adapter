@@ -111,6 +111,20 @@ final class InheritedInjectionKeys {
    * window, so a nested {@code @Wrap(@Inject)} VALUE never counts
    * as a direct occurrence (the #250 mint-level closure pins the
    * mint half; this gate pins both NEW arms).
+   *
+   * <p>DOCUMENTED RESIDUAL (#246-route, the implementation-review
+   * round-1 finding 3 — decline-direction, the same seam family
+   * the @Observes base-eligibility gate already manifests): a
+   * genuine jakarta {@code @Inject} spelled plainly under an
+   * ON-DEMAND import ({@code import jakarta.inject.*;}) declines
+   * here — canonicalAnnotationOccurrences' simple-spelling arm
+   * admits via explicit single-type imports only (importedTypes
+   * has no wildcard arm), while the mint still admits the point
+   * (the brand-blind regex), so the NEW arms lose the inherited
+   * fact. The wildcard-import seam is pre-existing
+   * (#246 item B's family — cdiProducerAnnotation grew its own
+   * explicit wildcard arm, TextLayer12:291-294); widening the
+   * shared helper is #246 scope, never in-PR.
    */
   private static boolean directCanonicalInjectAbsent(
       SourceMetadataScannerState.InjectionPoint point) {
@@ -621,12 +635,14 @@ final class InheritedInjectionKeys {
    * leg).</li>
    * <li>Proven identity + a token-compatible canonical sibling →
    * CLAIMED (suppressed — leg 2).</li>
-   * <li>Any same-METADATA-arity sibling with an un-proved (text)
-   * identity → ABSTENTION — abstention DOMINATES rules-declines and
-   * unequals within one child (the sibling-aggregation rule; an
-   * arity-differing sibling can never be an override and does not
-   * cap; a proven-unequal canonical sibling is a genuine overload
-   * and does not cap).</li>
+   * <li>Any SAME-NAME sibling with an un-proved (text) identity and
+   * the same METADATA arity → ABSTENTION — abstention DOMINATES
+   * rules-declines and unequals within one child (the
+   * sibling-aggregation rule, scoped to ONE name per §2: a
+   * different name's text sibling never demotes this member — K184
+   * pins the scope; an arity-differing sibling can never be an
+   * override and does not cap; a proven-unequal canonical sibling
+   * is a genuine overload and does not cap).</li>
    * <li>Otherwise → CERTAIN: absence with a base-canonical identity
    * (leg 4, ArC's most certain case), the proven rules-declines
    * (leg 3), or all-proven-unequal overloads.</li>
@@ -649,12 +665,26 @@ final class InheritedInjectionKeys {
       return null;
     }
     for (Map.Entry<String, Integer> sibling : declared.entrySet()) {
+      // Implementation-review round-1 finding 1: the sibling-
+      // aggregation rule scopes the cap to ONE NAME (PLAN-243-CR2
+      // §2: "within ONE child, over the same-name child key set") —
+      // the declared map is prefiltered by ALL the base's names, so
+      // an unrelated name's text sibling must never demote this
+      // member's retention (the pre-fix leak flipped leg-4 absences
+      // and leg-3 rules-declines to ABSTENTION; K184 pins it).
       if (!identityProved(identityOfKey(sibling.getKey()))
-          && sibling.getValue() == baseMember.arity()) {
+          && sibling.getValue() == baseMember.arity()
+          && sibling.getKey().startsWith(namePrefixOfKey(baseKey) + '\u0000')) {
         return false;
       }
     }
     return true;
+  }
+
+  /** The name section of a built key — the prefix before the first NUL. */
+  private static String namePrefixOfKey(String key) {
+    int delimiter = key.indexOf('\u0000');
+    return delimiter < 0 ? key : key.substring(0, delimiter);
   }
 
   /**
