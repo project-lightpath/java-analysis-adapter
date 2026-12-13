@@ -2,6 +2,7 @@ package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -81,5 +82,30 @@ class MavenEvidenceMainTest {
             new String[] {"--request=" + requestPath, "--response=" + responsePath}));
     assertEquals("invocation_fingerprint_mismatch", failure.code());
     assertEquals("", Files.readString(responsePath, StandardCharsets.UTF_8));
+  }
+
+  // X9 (CR5): a FAILED publication (the response path names a directory, so
+  // the move fails) leaves NO tmp sibling behind - the old write left a
+  // *.tmp-<pid> file holding the full response bytes beside it. The scan
+  // runs in a DEDICATED directory (R-F8): the shared system tmpdir belongs
+  // to every concurrently running test in the parallel JUnit lane.
+  @Test
+  void runFailedPublicationLeavesNoTmpSibling() throws IOException {
+    MavenEvidenceTestEnvironment env = MavenEvidenceTestEnvironment.freshWithPom(null);
+    MavenEvidenceRequests.writeFixtureEffectivePom(env);
+    Path isolated = Files.createTempDirectory("x9-response-");
+    Path requestPath = Files.createFile(isolated.resolve("request.json"));
+    Path responseDirectory = Files.createDirectories(isolated.resolve("response-dir"));
+    String requestJson = MavenEvidenceRequests.withFingerprintsFor(
+        MavenEvidenceRequests.validFor(env, List.of()), env);
+    Files.writeString(requestPath, requestJson, StandardCharsets.UTF_8);
+    assertThrows(IOException.class, () -> MavenEvidenceMain.run(
+        new String[] {"--request=" + requestPath, "--response=" + responseDirectory}));
+    try (var leftovers = Files.list(isolated)) {
+      for (Path leftover : leftovers.toList()) {
+        assertFalse(leftover.getFileName().toString().contains(".tmp-"),
+            "no tmp sibling may survive a failed publication: " + leftover);
+      }
+    }
   }
 }

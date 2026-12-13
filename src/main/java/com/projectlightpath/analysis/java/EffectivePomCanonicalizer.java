@@ -15,9 +15,17 @@ import java.util.regex.Pattern;
  */
 final class EffectivePomCanonicalizer {
 
-  /** Host-absolute paths a disposable container would rewrite underneath us. */
+  /**
+   * Host-absolute paths a disposable container would rewrite underneath us.
+   * The delimiter set covers attribute and text positions (CR1/D7 - `>`
+   * pins element text like {@code <directory>/opt/build</directory>}; the
+   * path needs at least ONE segment, so single-segment {@code /opt} is
+   * caught too). `>` + `/` of closing tags is safe: `&lt;` is deliberately
+   * NOT a delimiter, so {@code </project>} never matches; {@code />} never
+   * supplies segment characters after the delimiter slash.
+   */
   private static final Pattern UNSTABLE_PATH = Pattern.compile(
-      "(?:^|[\\x20\\t\\r\\n=\"'(])/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)+");
+      "(?:^|[\\x20\\t\\r\\n=\"'(>])/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*");
 
   private EffectivePomCanonicalizer() {}
 
@@ -62,7 +70,15 @@ final class EffectivePomCanonicalizer {
       throw new MavenEvidenceFailure("invalid_path",
           label + " must be a regular non-symlink file: " + path);
     }
-    return path.normalize();
+    // D8/CR2: admission must approve EXACTLY the spelling that is read - a
+    // normalize() step can change the file a symlinked ancestor points to,
+    // so non-canonical spellings are rejected instead of repaired.
+    if (!path.equals(path.normalize())) {
+      throw new MavenEvidenceFailure("invalid_path",
+          label + " path must be a canonical spelling (no . or .. components, "
+              + "no duplicate separators): " + path);
+    }
+    return path;
   }
 
   private static String read(Path path) {

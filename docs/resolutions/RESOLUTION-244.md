@@ -337,3 +337,35 @@ a session-level ExclusionDependencySelector IS (probe).
 Appended after the fold's gate chain (this section) — adapter-test,
 java-lint, adapter-coverage, supply-chain-scan (asm 9.8→9.11.1 and the
 maven-model/builder pins change the SBOM), license-inventory.
+
+### REVIEW_244_3 review-loop addenda (implementation-review rounds 1-2)
+
+The fold's implementation went through its own adversarial loop (fresh
+subagents per round). Round 1 findings R-F1..R-F10, round 2 findings
+R2-F1..R2-F5 — all folded. Ledger items of record that supersede or
+extend the list above:
+
+12. Lineage model sources are STRING sources of the hardened bytes by
+    POLICY (R-F1, probed): FileModelSource implements ModelSource2, and
+    DefaultModelBuilder 3.9.11's readParentLocally consumes a
+    host-filesystem <relativePath> relative to the current POM BEFORE
+    consulting the ModelResolver — a jail, hardened-reader, and D13
+    pre-scan bypass. A non-ModelSource2 source forces every lineage
+    parent through the jailed fetch (decoy-parent cell
+    xModelRelativePathHostDecoyNeverConsumed pins it end-to-end).
+    DO NOT "simplify" lineage sources back to FileModelSource.
+13. The exclusion session selector COMPOSES with the default chain
+    (R-F2, probed) — AndDependencySelector(Scope("test","provided"),
+    Optional, Exclusion(roots)) mirroring MavenRepositorySystemUtils.
+    newSession()'s exact composition; a REPLACING selector silently
+    re-resolves optional/scope-pruned transitives the recorded classpath
+    never contained and produces false missing_seeded_artifact (the
+    compose cell exclusionSelectorComposesWithOptionalPruning pins it).
+14. jdk-activation classification rides TWO version-pinned markers for
+    defense-in-depth; only arm 1 (empty-system-properties) is
+    cell-pinned by the e2 message assertion; arm 2 (invalid-range) is
+    unreachable under the D11 policy and not cell-pinned.
+15. One physical read per POM (R-F3): admission, policy checks, and the
+    builder's consumption all operate on the same STRICT-decoded text
+    (malformed UTF-8 is a coded invalid_pom, never a silently
+    U+FFFD-mutated preimage — R2-F2).

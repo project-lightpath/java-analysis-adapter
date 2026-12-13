@@ -9,9 +9,12 @@ import org.apache.maven.repository.internal.MavenRepositorySystemUtils;
 import org.eclipse.aether.DefaultRepositorySystemSession;
 import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.artifact.Artifact;
+import org.eclipse.aether.artifact.ArtifactType;
+import org.eclipse.aether.artifact.ArtifactTypeRegistry;
 import org.eclipse.aether.artifact.DefaultArtifact;
 import org.eclipse.aether.collection.CollectRequest;
 import org.eclipse.aether.graph.Dependency;
+import org.eclipse.aether.graph.Exclusion;
 import org.eclipse.aether.graph.DependencyFilter;
 import org.eclipse.aether.impl.DefaultServiceLocator;
 import org.eclipse.aether.repository.LocalRepository;
@@ -26,7 +29,6 @@ import org.eclipse.aether.transport.file.FileTransporterFactory;
 import org.eclipse.aether.util.artifact.JavaScopes;
 import org.eclipse.aether.util.filter.DependencyFilterUtils;
 import org.eclipse.aether.connector.basic.BasicRepositoryConnectorFactory;
-import org.w3c.dom.Document;
 
 /**
  * Offline Maven Resolver runtime-classpath resolution over the seeded
@@ -77,22 +79,49 @@ final class SeededRuntimeResolver {
 
   private SeededRuntimeResolver() {}
 
-  /** Resolve the runtime classpath artifacts for the project POM. */
+  /** Resolve the runtime classpath artifacts for the effective-model
+   * dependency list (PLAN-244 D9/CR9/F5). */
   static List<ResolvedArtifact> resolveRuntimeArtifacts(
-      Document projectPom, Path repository, List<String> activeProfiles) {
-    List<MavenProjectPoms.MavenDependency> dependencies =
-        MavenProjectPoms.directDependencies(projectPom, activeProfiles);
+      List<MavenProjectPoms.MavenDependency> dependencies, Path repository) {
     if (dependencies.isEmpty()) {
       return List.of();
     }
     RepositorySystem system = repositorySystem();
     DefaultRepositorySystemSession session = session(system, repository);
+    ArtifactTypeRegistry registry = session.getArtifactTypeRegistry();
     List<Dependency> roots = new ArrayList<>();
+    List<Exclusion> rootExclusions = new ArrayList<>();
     for (MavenProjectPoms.MavenDependency dependency : dependencies) {
-      Artifact artifact = new DefaultArtifact(
-          dependency.groupId(), dependency.artifactId(),
-          dependency.classifier(), "jar", dependency.version());
-      roots.add(new Dependency(artifact, dependency.scope()));
+      ArtifactType type = artifactType(registry, dependency);
+      // Dependency is an immutable with-style class (final; every setter
+      // returns a NEW instance) - the returned object is the one that
+      // carries the exclusions.
+      List<Exclusion> exclusions = exclusionsOf(dependency);
+      Dependency root = new Dependency(
+          artifactOf(dependency, type), dependency.scope()).setExclusions(exclusions);
+      roots.add(root);
+      rootExclusions.addAll(exclusions);
+    }
+    // CR7 (probed): root Dependency exclusions are NOT honored by the
+    // 1.9.25 collect path; a session-level ExclusionDependencySelector IS.
+    // REVIEW_244_3 R-F2 (probed): replacing the session's DEFAULT selector
+    // silently reverts scope/optional pruning and then RESOLVES optional
+    // transitives the recorded classpath never contained - so the new
+    // selector COMPOSES with the default chain's exact members
+    // (ScopeDependencySelector("test","provided") + OptionalDependencySelector
+    // are what MavenRepositorySystemUtils.newSession() installs) plus the
+    // root-exclusion filter. The union across roots overapplies exclusions
+    // ACROSS sibling roots - a bounded, loud direction (a wrongly-excluded
+    // artifact surfaces as missing_seeded_artifact, never a silent
+    // wrong-include), recorded in the D5 ledger.
+    if (!rootExclusions.isEmpty()) {
+      session.setDependencySelector(
+          new org.eclipse.aether.util.graph.selector.AndDependencySelector(
+              new org.eclipse.aether.util.graph.selector.ScopeDependencySelector(
+                  "test", "provided"),
+              new org.eclipse.aether.util.graph.selector.OptionalDependencySelector(),
+              new org.eclipse.aether.util.graph.selector.ExclusionDependencySelector(
+                  rootExclusions)));
     }
     CollectRequest collect = new CollectRequest(roots, List.of(), List.of());
     DependencyRequest request = new DependencyRequest(collect,
@@ -125,6 +154,45 @@ final class SeededRuntimeResolver {
           artifact.getFile().toPath().toAbsolutePath().normalize()));
     }
     return List.copyOf(byArtifactPath.values());
+  }
+
+  /** The resolver session's artifact type for the dependency - unknown
+   * types are a coded rejection, never silent degradation (F5/CR9). */
+  private static ArtifactType artifactType(
+      ArtifactTypeRegistry registry, MavenProjectPoms.MavenDependency dependency) {
+    ArtifactType type = registry.get(dependency.type());
+    if (type == null) {
+      throw new MavenEvidenceFailure("invalid_project_dependency",
+          "dependency type is not an allowed artifact type: "
+              + dependency.groupId() + ":" + dependency.artifactId() + ":"
+              + dependency.type());
+    }
+    return type;
+  }
+
+  /** The resolver artifact for one effective-model dependency: the explicit
+   * classifier overrides the type's default; the extension rides the type
+   * (CR9). */
+  private static Artifact artifactOf(
+      MavenProjectPoms.MavenDependency dependency, ArtifactType type) {
+    String classifier = !dependency.classifier().isEmpty()
+        ? dependency.classifier()
+        : (type.getClassifier() == null ? "" : type.getClassifier());
+    return new DefaultArtifact(
+        dependency.groupId(), dependency.artifactId(), classifier,
+        type.getExtension(), dependency.version(), null, type);
+  }
+
+  /** Resolver exclusions for one effective-model dependency (wildcards for
+   * extension/classifier; CR7). */
+  private static List<Exclusion> exclusionsOf(
+      MavenProjectPoms.MavenDependency dependency) {
+    List<Exclusion> exclusions = new ArrayList<>();
+    for (MavenProjectPoms.Exclusion exclusion : dependency.exclusions()) {
+      exclusions.add(new Exclusion(
+          exclusion.groupId(), exclusion.artifactId(), "*", "*"));
+    }
+    return exclusions;
   }
 
   /** The seeded-repository layout path of a coordinate's artifact. */

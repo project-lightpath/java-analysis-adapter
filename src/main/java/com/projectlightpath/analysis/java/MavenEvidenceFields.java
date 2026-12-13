@@ -63,12 +63,19 @@ final class MavenEvidenceFields {
     return result;
   }
 
-  /** Array field as an immutable list (fail-closed, by name). */
+  /** Array field as an immutable list (fail-closed, by name; a null
+   * ELEMENT is a coded rejection, never List.copyOf's uncoded NPE - CR3). */
   static List<Object> array(Map<String, Object> object, String key) {
     Object candidate = object.get(key);
     if (!(candidate instanceof List<?> list)) {
       throw new MavenEvidenceFailure("invalid_request_field",
           key + " must be an array");
+    }
+    for (Object element : list) {
+      if (element == null) {
+        throw new MavenEvidenceFailure("invalid_request_field",
+            key + " must not contain a null element");
+      }
     }
     return List.copyOf(list);
   }

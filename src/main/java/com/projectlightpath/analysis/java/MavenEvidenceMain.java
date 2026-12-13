@@ -91,13 +91,19 @@ public final class MavenEvidenceMain {
     }
     Path temporary = output.resolveSibling(
         output.getFileName() + ".tmp-" + ProcessHandle.current().pid());
-    Files.write(temporary, bytes, StandardOpenOption.CREATE,
-        StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
     try {
-      Files.move(temporary, output, StandardCopyOption.ATOMIC_MOVE,
-          StandardCopyOption.REPLACE_EXISTING);
-    } catch (AtomicMoveNotSupportedException unsupported) {
-      Files.move(temporary, output, StandardCopyOption.REPLACE_EXISTING);
+      Files.write(temporary, bytes, StandardOpenOption.CREATE,
+          StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+      try {
+        Files.move(temporary, output, StandardCopyOption.ATOMIC_MOVE,
+            StandardCopyOption.REPLACE_EXISTING);
+      } catch (AtomicMoveNotSupportedException unsupported) {
+        Files.move(temporary, output, StandardCopyOption.REPLACE_EXISTING);
+      }
+    } finally {
+      // CR5: a failed publication leaves no tmp sibling behind - the bytes
+      // may be a full or partial response, either looks publishable on disk.
+      Files.deleteIfExists(temporary);
     }
   }
 }

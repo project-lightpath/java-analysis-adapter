@@ -88,6 +88,20 @@
       <artifactId>maven-resolver-provider</artifactId>
       <version>${maven.version}</version>
     </dependency>
+    <!-- Explicit declarations of the effective-model machinery the helper
+         compiles against (PLAN-244 F10/K6): both were already on the
+         runtime tree transitively via maven-resolver-provider; declaring
+         them direct pins the compile surface without changing the SBOM. -->
+    <dependency>
+      <groupId>org.apache.maven</groupId>
+      <artifactId>maven-model</artifactId>
+      <version>${maven.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.maven</groupId>
+      <artifactId>maven-model-builder</artifactId>
+      <version>${maven.version}</version>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
@@ -115,6 +129,20 @@
         <groupId>org.codehaus.plexus</groupId>
         <artifactId>plexus-utils</artifactId>
         <version>3.6.1</version>
+      </dependency>
+      <!-- REVIEW_244_3 (supply-chain ratchet): sootup.java.bytecode.frontend
+           4.0.0 is compiled against the ASM 9.11.x family (asm-util, -tree,
+           -analysis, -commons all resolve 9.11.1), but the asm CORE
+           conflict winner was 9.8 via sisu declaration order once the
+           maven-model dependencies landed - SootUp's visitors reference
+           LimitExceededException (present in the 9.11.x core, absent in
+           9.8), so the downgrade NoClassDefFoundErrods the sootup lane at
+           scene load. Managed to the 9.11.1 the rest of sootup's ASM
+           family already resolves. -->
+      <dependency>
+        <groupId>org.ow2.asm</groupId>
+        <artifactId>asm</artifactId>
+        <version>9.11.1</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

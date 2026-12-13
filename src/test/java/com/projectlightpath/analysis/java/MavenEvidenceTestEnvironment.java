@@ -40,6 +40,13 @@ final class MavenEvidenceTestEnvironment {
   }
 
   private static String defaultEffectivePom(Path workspace, Path seeded) throws IOException {
+    // REVIEW_244_3 (D7 exposure): spell the workspace and seeded paths in
+    // their REAL filesystem form, as a VPE prepare would - a raw /var
+    // spelling silently leaked into the canonical bytes under the old
+    // two-segment/no-`>` pattern, and the corrected unstable-path check
+    // now (correctly) rejects such mismatches fail-closed.
+    String realWorkspace = workspace.toRealPath().toString();
+    String realSeeded = seeded.toRealPath().toString();
     return """
         <?xml version="1.0" encoding="utf-8"?>
         <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -57,7 +64,7 @@ final class MavenEvidenceTestEnvironment {
             </repository>
           </repositories>
         </project>
-        """.formatted(workspace, seeded);
+        """.formatted(realWorkspace, realSeeded);
   }
 
   /** Isolated environment with a caller-supplied project POM (S-cells);
@@ -67,6 +74,106 @@ final class MavenEvidenceTestEnvironment {
         projectPomContent == null || projectPomContent.isBlank()
             ? defaultProjectPom()
             : projectPomContent);
+  }
+
+  /**
+   * Isolated environment in a CALLER-NAMED workspace directory (the
+   * fixture-escape cell needs a workspace whose spelling contains quote
+   * and percent characters - CR12/F6); blank content selects the standard
+   * fixture POM.
+   */
+  static MavenEvidenceTestEnvironment freshIn(
+      Path workspaceDirectory, String projectPomContent) {
+    return createIn(workspaceDirectory,
+        projectPomContent == null || projectPomContent.isBlank()
+            ? defaultProjectPom()
+            : projectPomContent);
+  }
+
+  private static MavenEvidenceTestEnvironment createIn(
+      Path workspaceDirectory, String projectPomContent) {
+    try {
+      if (workspaceDirectory == null || !workspaceDirectory.isAbsolute()) {
+        throw new IllegalArgumentException(
+            "fixture workspace must be an absolute directory: " + workspaceDirectory);
+      }
+      Path root = workspaceDirectory.toAbsolutePath().normalize().getParent();
+      Path workspace = Files.createDirectories(workspaceDirectory);
+      Path seeded = Files.createDirectories(root.resolve("seeded-repo"));
+      Path projectPom = workspace.resolve("pom.xml");
+      Files.writeString(projectPom, projectPomContent);
+      Path effectivePom = workspace.resolve("effective-pom.xml");
+      Files.writeString(effectivePom, defaultEffectivePom(workspace, seeded));
+      seedStandardArtifacts(seeded);
+      return new MavenEvidenceTestEnvironment(root, workspace, seeded, projectPom, effectivePom);
+    } catch (IOException error) {
+      throw new IllegalStateException("cannot create the maven evidence test environment", error);
+    }
+  }
+
+  private static MavenEvidenceTestEnvironment createWithPom(String projectPomContent) {
+    try {
+      Path root = Files.createTempDirectory("maven-evidence-");
+      return createIn(root.resolve("workspace"), projectPomContent);
+    } catch (IOException error) {
+      throw new IllegalStateException("cannot create the maven evidence test environment", error);
+    }
+  }
+
+  private static void seedStandardArtifacts(Path seeded) {
+    try {
+      seedArtifact(seeded, "com.example", "transitive", "1.0.0", "", "<dependencies/>");
+      seedArtifact(seeded, "com.example", "direct", "1.0.0", "",
+          "<dependencies><dependency><groupId>com.example</groupId><artifactId>transitive</artifactId><version>1.0.0</version></dependency></dependencies>");
+      seedArtifact(seeded, "com.example", "classifier", "1.0.0", "tests", "<dependencies/>");
+      seedArtifact(seeded, "com.example", "test-only", "1.0.0", "", "<dependencies/>");
+      seedArtifact(seeded, "com.example", "provided-only", "1.0.0", "", "<dependencies/>");
+    } catch (IOException error) {
+      throw new IllegalStateException("cannot seed the maven evidence test repository", error);
+    }
+  }
+
+  /** Seed one jar+POM artifact into a repository (REVIEW_244_3: package
+   * visibility for the effective-model cells that seed parents, BOMs,
+   * typed artifacts, and exclusion scenarios). */
+  static void seedArtifact(
+      Path repository, String group, String artifact, String version,
+      String classifier, String dependencies) throws IOException {
+    Path directory = repository;
+    for (String segment : group.split("\\.")) {
+      directory = directory.resolve(segment);
+    }
+    directory = directory.resolve(artifact).resolve(version);
+    Files.createDirectories(directory);
+    String base = artifact + "-" + version + (classifier.isEmpty() ? "" : "-" + classifier);
+    Files.write(directory.resolve(base + ".jar"), new byte[] {0x50, 0x4b, 0x03, 0x04});
+    Files.writeString(directory.resolve(artifact + "-" + version + ".pom"), """
+        <project xmlns="http://maven.apache.org/POM/4.0.0">
+          <modelVersion>4.0.0</modelVersion>
+          <groupId>%s</groupId><artifactId>%s</artifactId><version>%s</version>
+          %s
+        </project>
+        """.formatted(group, artifact, version, dependencies));
+  }
+
+  /** Seed one POM-only artifact (parents and BOMs carry no jar); the extra
+   * body is inserted verbatim before the closing project tag. */
+  static void seedPom(
+      Path repository, String group, String artifact, String version, String extra)
+      throws IOException {
+    Path directory = repository;
+    for (String segment : group.split("\\.")) {
+      directory = directory.resolve(segment);
+    }
+    directory = directory.resolve(artifact).resolve(version);
+    Files.createDirectories(directory);
+    Files.writeString(directory.resolve(artifact + "-" + version + ".pom"), """
+        <project xmlns="http://maven.apache.org/POM/4.0.0">
+          <modelVersion>4.0.0</modelVersion>
+          <groupId>%s</groupId><artifactId>%s</artifactId><version>%s</version>
+          %s
+        </project>
+        """.formatted(group, artifact, version, extra));
   }
 
   private static String defaultProjectPom() {
@@ -85,47 +192,6 @@ final class MavenEvidenceTestEnvironment {
           </dependencies>
         </project>
         """;
-  }
-
-  private static MavenEvidenceTestEnvironment createWithPom(String projectPomContent) {
-    try {
-      Path root = Files.createTempDirectory("maven-evidence-");
-      Path workspace = Files.createDirectories(root.resolve("workspace"));
-      Path seeded = Files.createDirectories(root.resolve("seeded-repo"));
-      Path projectPom = workspace.resolve("pom.xml");
-      Files.writeString(projectPom, projectPomContent);
-      Path effectivePom = workspace.resolve("effective-pom.xml");
-      Files.writeString(effectivePom, defaultEffectivePom(workspace, seeded));
-      writeArtifact(seeded, "com.example", "transitive", "1.0.0", "", "<dependencies/>");
-      writeArtifact(seeded, "com.example", "direct", "1.0.0", "",
-          "<dependencies><dependency><groupId>com.example</groupId><artifactId>transitive</artifactId><version>1.0.0</version></dependency></dependencies>");
-      writeArtifact(seeded, "com.example", "classifier", "1.0.0", "tests", "<dependencies/>");
-      writeArtifact(seeded, "com.example", "test-only", "1.0.0", "", "<dependencies/>");
-      writeArtifact(seeded, "com.example", "provided-only", "1.0.0", "", "<dependencies/>");
-      return new MavenEvidenceTestEnvironment(root, workspace, seeded, projectPom, effectivePom);
-    } catch (IOException error) {
-      throw new IllegalStateException("cannot create the maven evidence test environment", error);
-    }
-  }
-
-  private static void writeArtifact(
-      Path repository, String group, String artifact, String version,
-      String classifier, String dependencies) throws IOException {
-    Path directory = repository;
-    for (String segment : group.split("\\.")) {
-      directory = directory.resolve(segment);
-    }
-    directory = directory.resolve(artifact).resolve(version);
-    Files.createDirectories(directory);
-    String base = artifact + "-" + version + (classifier.isEmpty() ? "" : "-" + classifier);
-    Files.write(directory.resolve(base + ".jar"), new byte[] {0x50, 0x4b, 0x03, 0x04});
-    Files.writeString(directory.resolve(artifact + "-" + version + ".pom"), """
-        <project xmlns="http://maven.apache.org/POM/4.0.0">
-          <modelVersion>4.0.0</modelVersion>
-          <groupId>%s</groupId><artifactId>%s</artifactId><version>%s</version>
-          %s
-        </project>
-        """.formatted(group, artifact, version, dependencies));
   }
 
   /** The effective-POM document for the fixture (written by the caller). */

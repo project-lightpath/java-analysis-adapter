@@ -13,8 +13,13 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "04c714a9a980e92c2b6aa682941455237cb8314f0a264c46f62f3e7d803236f6",
-        "rationale": "#244 MavenEvidenceJson: the GodClass metric fires on this all-static JSON codec solely through its degenerate TCC term (static methods share no instance state, TCC 0.735%); the class was split per REFACTOR_244 (Grammar/Fields extracted, WMC 139 to 88) and the remaining parse+canonical-writer pair is the smallest cohesive unit - a JSON codec halved further would be artificial shards."
+        "fingerprint": "0d67f4b69e26f6450fd69c0124b8da61f210e9223ae2964f48998be86cb9e56a",
+        "rationale": "#244 MavenEvidenceJson: the GodClass metric fires on this all-static JSON codec solely through its degenerate TCC term (static methods share no instance state, TCC 0.654%); the codec was split per REFACTOR_244 (Grammar/Fields extracted) and hardened by REVIEW_244_3 (the F4 surrogate guard lives in the grammar, string-token decoding behind two sentinel branches); the remaining parse+canonical-writer pair is the smallest cohesive unit - a JSON codec halved further would be artificial shards."
+      },
+      {
+        "classification": "config-noise",
+        "fingerprint": "3e4eb5718eea4164e8dc00ed0a095fd81dfcef6d725ec7a03d588f5ca6af8786",
+        "rationale": "#244 MavenProjectPoms: the GodClass metric fires on this all-static POM policy helper solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%). REVIEW_244_3 replaced the raw dependency extractor with model-based extraction, leaving records + the hardened reader + the D13 pre-scan + repository policy - one policy surface over one input document, not separable state machines as it was under the FLPATH-5124 reader."
       },
       {
         "classification": "maintainability",

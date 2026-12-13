@@ -44,6 +44,34 @@ final class MavenEvidenceGrammar {
         || value == 0x0085;
   }
 
+  /** The string contains a surrogate that has no pairing partner (F4). */
+  static boolean hasUnpairedSurrogate(String value) {
+    if (value == null) {
+      return false;
+    }
+    boolean pendingHigh = false;
+    for (int index = 0; index < value.length(); index++) {
+      char current = value.charAt(index);
+      if (Character.isHighSurrogate(current)) {
+        if (pendingHigh) {
+          return true;
+        }
+        pendingHigh = true;
+      } else if (Character.isLowSurrogate(current)) {
+        if (!pendingHigh) {
+          return true;
+        }
+        pendingHigh = false;
+      } else {
+        if (pendingHigh) {
+          return true;
+        }
+        pendingHigh = false;
+      }
+    }
+    return pendingHigh;
+  }
+
   /** True when the string is empty or every character is Go-blank. */
   static boolean isGoBlank(String value) {
     if (value == null || value.isEmpty()) {

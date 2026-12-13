@@ -95,6 +95,10 @@ final class MavenEvidenceJson {
         throw new MavenEvidenceFailure("invalid_json", "expected a JSON object member");
       }
       String key = parser.currentName();
+      if (MavenEvidenceGrammar.hasUnpairedSurrogate(key)) {
+        throw new MavenEvidenceFailure("invalid_request_field",
+            "JSON object member name contains an unpaired surrogate");
+      }
       if (!seen.add(key)) {
         throw new MavenEvidenceFailure("duplicate_json_key",
             "duplicate JSON object key " + key);
@@ -114,7 +118,7 @@ final class MavenEvidenceJson {
           key + ": invalid JSON value - " + error.getMessage(), error);
     }
     return switch (token) {
-      case VALUE_STRING -> parser.getText();
+      case VALUE_STRING -> stringToken(parser, key);
       case VALUE_NUMBER_INT -> integerToken(parser);
       case VALUE_TRUE -> Boolean.TRUE;
       case VALUE_FALSE -> Boolean.FALSE;
@@ -126,6 +130,21 @@ final class MavenEvidenceJson {
       default -> throw new MavenEvidenceFailure("invalid_json",
           key + ": unexpected JSON token");
     };
+  }
+
+  /**
+   * A decoded string token: a lone surrogate is a coded rejection, not a
+   * silent '?' byte in the fingerprint preimage (F4: UTF-8 encoding turns
+   * an unpaired surrogate into byte 3f, colliding with a literal '?').
+   */
+  private static String stringToken(JsonParser parser, String context)
+      throws IOException {
+    String text = parser.getText();
+    if (MavenEvidenceGrammar.hasUnpairedSurrogate(text)) {
+      throw new MavenEvidenceFailure("invalid_request_field",
+          context + ": string contains an unpaired surrogate");
+    }
+    return text;
   }
 
   private static BigInteger integerToken(JsonParser parser) throws IOException {
@@ -158,7 +177,7 @@ final class MavenEvidenceJson {
       throws IOException {
     switch (token) {
       case VALUE_STRING:
-        return parser.getText();
+        return stringToken(parser, where);
       case VALUE_NUMBER_INT:
         return integerToken(parser);
       case VALUE_TRUE:
@@ -246,6 +265,13 @@ final class MavenEvidenceJson {
    * raw (the deleted Go encoder escaped both - the documented divergence).
    */
   private static String escapeJson(String value) {
+    if (MavenEvidenceGrammar.hasUnpairedSurrogate(value)) {
+      // REVIEW_244_3 R-F7: the RESPONSE side of the F4 preimage collision
+      // gets its own code so a seeded-source string can never masquerade
+      // as a request defect in the diagnostic.
+      throw new MavenEvidenceFailure("invalid_response_value",
+          "the canonical JSON writer refuses an unpaired surrogate");
+    }
     StringBuilder output = new StringBuilder(value.length());
     for (int index = 0; index < value.length(); index++) {
       char current = value.charAt(index);

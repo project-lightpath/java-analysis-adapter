@@ -9,7 +9,6 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.w3c.dom.Document;
 
 /**
  * The helper orchestration (#244): decode -> request-remote validation ->
@@ -31,12 +30,15 @@ final class MavenEvidenceService {
     Path seededRepository = requestPath(
             request.seededRepositoryPath(), "seededRepositoryPath")
         .toAbsolutePath().normalize();
-    Document projectPom = MavenProjectPoms.readPom(
-        requestPath(request.projectPom(), "projectPom"));
-    MavenProjectPoms.validateProjectRepositories(projectPom, seededRepository);
+    // K5 chain: the raw POM read, repository policy, D13 pre-scan, and the
+    // effective-model build all happen INSIDE extractDependencies, in that
+    // order; resolution consumes typed/excluded effective-model deps.
+    List<MavenProjectPoms.MavenDependency> dependencies =
+        SeededEffectiveModel.extractDependencies(
+            requestPath(request.projectPom(), "projectPom"),
+            seededRepository, request.activeProfiles(), request.properties());
     List<SeededRuntimeResolver.ResolvedArtifact> coordinates =
-        SeededRuntimeResolver.resolveRuntimeArtifacts(
-            projectPom, seededRepository, request.activeProfiles());
+        SeededRuntimeResolver.resolveRuntimeArtifacts(dependencies, seededRepository);
     MavenEvidenceRows.Result rows = MavenEvidenceRows.build(request, coordinates);
     return response(request, rows);
   }

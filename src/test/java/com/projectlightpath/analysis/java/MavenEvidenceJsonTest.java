@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -168,21 +171,72 @@ class MavenEvidenceJsonTest {
     }
   }
 
-  // W13 (SWEEP_244 F3): wire-string blankness IS the Go TrimSpace set -
-  // NBSP-only is BLANK (Java's isBlank disagrees; the live VPE consumer
-  // TrimSpace-blanks rows the same way), while U+001F is NOT blank (Java
-  // disagrees the other way - its value parses).
+  // W13 (SWEEP_244 F3, rewritten REVIEW_244_3/CR10): wire-string blankness IS
+  // the Go TrimSpace set. The NEGATIVE arm now replaces the COMPLETE
+  // settingsPath value - the old prefix insertion died in the lexical
+  // number-grammar guard with a misleading "was -e" message (probed), so the
+  // assertion passed for the wrong reason; the message must now name the
+  // nonblankness rule itself. NBSP-only is BLANK (Go) - Java's isBlank
+  // disagrees; the POSITIVE arm is \u001F ALONE (Java-blank, Go-nonblank),
+  // which discriminates both blankness rules.
   @Test
   void w13GoBlanknessSemantics() throws IOException {
     String nbspOnly = String.valueOf((char) 0x00A0);
     MavenEvidenceFailure nbsp = assertThrows(MavenEvidenceFailure.class,
-        () -> MavenEvidenceRequest.parse(MavenEvidenceRequests.valid()
-            .replace("\"settingsPath\": \"", "\"settingsPath\": \"" + nbspOnly + "\" x")));
+        () -> MavenEvidenceRequest.parse(MavenEvidenceRequests.withSettingsValue(
+            MavenEvidenceRequests.valid(), nbspOnly)));
     assertEquals("invalid_request_field", nbsp.code());
     assertTrue(nbsp.getMessage().contains("settingsPath"), nbsp.getMessage());
+    assertTrue(nbsp.getMessage().contains("nonblank"), nbsp.getMessage());
+    // POSITIVE arm: the RAW \u001F escape so the DECODED value is the
+    // control character itself (REVIEW_244_3 R2-F1: an escaped backslash
+    // here produced a 6-char literal that is nonblank under BOTH rules and
+    // pinned nothing). U+001F is Java-blank but Go-NONBLANK: only the Go
+    // rule admits it, so the arm discriminates both directions.
+    assertDoesNotThrow(() -> MavenEvidenceRequest.parse(
+        MavenEvidenceRequests.withRawSettingsValue(
+            MavenEvidenceRequests.valid(), "\\u001F")));
+  }
+
+  // W14 (CR3): a null ARRAY ELEMENT is a coded rejection naming the field -
+  // never List.copyOf's uncoded NullPointerException at the API boundary.
+  @Test
+  void w14NullArrayElementCoded() throws IOException {
+    assertRequestFails(MavenEvidenceRequests.valid().replace(
+        "\"activeProfiles\": [\"prod\"]", "\"activeProfiles\": [null]"),
+        "activeProfiles");
+    assertRequestFails(MavenEvidenceRequests.valid().replace(
+        "\"executionPlan\": [\"validate\"]", "\"executionPlan\": [null]"),
+        "executionPlan");
+  }
+
+  // W15 (F4/CR4): an unpaired surrogate never reaches a fingerprint
+  // preimage - both decode branches and object MEMBER NAMES reject it
+  // coded (UTF-8 turns a lone surrogate into byte 3f, colliding with a
+  // literal '?'), valid pairs pass, and the canonical writer refuses one
+  // on the response side.
+  @Test
+  void w15UnpairedSurrogatesRejected() throws IOException {
+    assertRequestFails(MavenEvidenceRequests.valid().replace(
+        "\"settingsPath\": \"", "\"settingsPath\": \"\\uD800"),
+        "surrogate");
+    assertRequestFails(MavenEvidenceRequests.valid().replace(
+        "\"settingsPath\": \"", "\"settingsPath\": \"\\uDC00"),
+        "surrogate");
     assertDoesNotThrow(() -> MavenEvidenceRequest.parse(
         MavenEvidenceRequests.valid().replace(
-            "\"settingsPath\": \"", "\"settingsPath\": \"\\u001Fx")));
+            "\"settingsPath\": \"", "\"settingsPath\": \"\\uD83D\\uDE00")));
+    assertRequestFails(MavenEvidenceRequests.valid().replace(
+        "\"properties\": {\"profile\": \"prod\"}",
+        "\"properties\": {\"\\uD800\": \"prod\"}"),
+        "surrogate");
+    assertRequestFails(MavenEvidenceRequests.valid().replace(
+        "\"properties\": {\"profile\": \"prod\"}",
+        "\"properties\": {\"profile\": \"prod\", \"\\uD800\": \"x\"}"),
+        "surrogate");
+    MavenEvidenceFailure writeSide = assertThrows(MavenEvidenceFailure.class,
+        () -> MavenEvidenceJson.stringify(java.util.Map.of("k", "\uD800")));
+    assertTrue(writeSide.getMessage().contains("surrogate"), writeSide.getMessage());
   }
 
   // W10: generated-step shape rules, including the F-3.4 empty-container  // preimage fork (empty properties/argv/outputRoots rejected).
@@ -198,7 +252,23 @@ class MavenEvidenceJsonTest {
     assertRequestFails(nonMavenStep("\"tool\":\"javac\",\"argv\":[]"), "argv");
     assertRequestFails(nonMavenStep("\"tool\":\"javac\",\"goal\":\"gen\",\"argv\":[\"a\"]"), "goal");
     assertRequestFails(mavenStep("\"goal\":\"gen\",\"nope\":1"), "nope");
-    assertRequestFails(mavenStep("\"goal\":\"gen\",\"outputRoots\":[]"), "outputRoots");
+    // W10' (CR11): an empty outputRoots with EXACTLY ONE member of that
+    // name - the mavenStep helper appends its own outputRoots member, so
+    // the old cell died on duplicate_json_key first and pinned nothing
+    // about the empty-array check. This arm asserts the step validator
+    // code itself.
+    MavenEvidenceFailure empty = assertThrows(MavenEvidenceFailure.class,
+        () -> MavenEvidenceRequest.parse(withSteps(MavenEvidenceRequests.valid(),
+            "{\"id\":\"g\",\"kind\":\"non_maven\",\"tool\":\"javac\","
+                + "\"argv\":[\"a\"],\"outputRoots\":[],\"required\":true}")));
+    assertEquals("invalid_generated_step", empty.code());
+    assertTrue(empty.getMessage().contains("outputRoots"), empty.getMessage());
+    // CR6: an empty properties container is a preimage fork on BOTH kinds -
+    // the non_maven arm used to bypass the check; absent stays valid.
+    assertRequestFails(withSteps(MavenEvidenceRequests.valid(),
+        "{\"id\":\"g\",\"kind\":\"non_maven\",\"tool\":\"javac\",\"argv\":[\"a\"],"
+            + "\"properties\":{},\"outputRoots\":[\"o\"],\"required\":true}"),
+        "properties");
     // Sound shapes accepted (id/required admitted untyped, round 4).
     assertDoesNotThrow(() -> MavenEvidenceRequest.parse(
         withSteps(MavenEvidenceRequests.valid(),
@@ -228,6 +298,29 @@ class MavenEvidenceJsonTest {
         "\"mountMap\": [{\"id\": \"ext-0\", \"containerPath\": \"/external/0\"}]",
         "\"mountMap\": [{\"id\": \"ext-0\", \"containerPath\": \"/external/0\", \"hostPath\": \"/h\"}]"),
         "hostPath");
+  }
+
+  // CR12/F6: every interpolated fixture value is JSON-escaped and path
+  // slots use sentinel replacement - a workspace spelling containing quote
+  // and percent characters must round-trip through the builder and the
+  // decoder intact.
+  @Test
+  void fixtureEscapeRoundTrip() throws IOException {
+    Path tricky = Files.createTempDirectory("me-escape-");
+    Path workspace = Files.createDirectories(
+        tricky.resolve("q\"uote %pct").resolve("nested"));
+    MavenEvidenceTestEnvironment env =
+        MavenEvidenceTestEnvironment.freshIn(workspace, null);
+    String weird = workspace + "/lib/we\"ird %5.jar";
+    String json = MavenEvidenceRequests.validFor(env, List.of(weird));
+    // The entry is escaped into the JSON, not corrupted away.
+    assertTrue(json.contains("we\\\"ird %5.jar"), json);
+    assertEquals(1, json.split("classpathEntry", -1).length - 1, json);
+    Map<String, Object> decoded = MavenEvidenceRequests.parseMap(json);
+    // And the decoder gives the EXACT original spelling back.
+    assertEquals(weird, ((List<?>) decoded.get("orderedClasspathOccurrences"))
+        .stream().map(Map.class::cast)
+        .map(map -> map.get("classpathEntry")).findFirst().orElseThrow());
   }
 
   private static void assertRequestFails(String json, String expectedInMessage)

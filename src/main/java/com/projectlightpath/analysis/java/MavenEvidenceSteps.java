@@ -42,6 +42,7 @@ final class MavenEvidenceSteps {
         throw new MavenEvidenceFailure("invalid_generated_step",
             "generated step kind is not allowlisted: " + kind);
       }
+      validatePropertiesContainer(step);
       validateOutputRoots(step);
     }
   }
@@ -65,14 +66,23 @@ final class MavenEvidenceSteps {
       throw new MavenEvidenceFailure("invalid_generated_step",
           "maven generated step goal does not match the goal token pattern: " + goal);
     }
-    if (step.containsKey("properties")) {
-      Object candidate = step.get("properties");
-      if (!(candidate instanceof Map<?, ?> input) || input.isEmpty()) {
-        throw new MavenEvidenceFailure("invalid_generated_step",
-            "maven generated step properties must not be an empty container");
-      }
-      scalarMapMember(step, "properties");
+  }
+
+  /**
+   * The F-3.4 empty-container check covers BOTH kinds (CR6): a present-but-
+   * empty properties object is a fingerprint preimage fork vs the omitted
+   * member on either kind; a step with no properties stays valid.
+   */
+  private static void validatePropertiesContainer(Map<String, Object> step) {
+    if (!step.containsKey("properties")) {
+      return;
     }
+    Object candidate = step.get("properties");
+    if (!(candidate instanceof Map<?, ?> input) || input.isEmpty()) {
+      throw new MavenEvidenceFailure("invalid_generated_step",
+          "generated step properties must not be an empty container");
+    }
+    scalarMapMember(step, "properties");
   }
 
   private static void validateNonMavenStep(Map<String, Object> step) {

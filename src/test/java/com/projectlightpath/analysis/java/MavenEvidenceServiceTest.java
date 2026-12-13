@@ -80,12 +80,20 @@ class MavenEvidenceServiceTest {
   }
 
   // X2: MISSING ARTIFACT -> missing_seeded_artifact (isolated environment
-  // whose POM depends on an absent artifact).
+  // whose POM depends on an absent artifact). REVIEW_244_3 fixture notes:
+  // the POM gained the mandatory <modelVersion>4.0.0</modelVersion> and
+  // the direct GAV coordinates - it was malformed all along (the raw DOM
+  // extractor tolerated it; the effective-model builder correctly requires
+  // what every real POM carries directly or through a parent).
   @Test
   void x2MissingArtifact() throws IOException {
     MavenEvidenceTestEnvironment broken = MavenEvidenceTestEnvironment.freshWithPom("""
         <?xml version="1.0" encoding="UTF-8"?>
         <project xmlns="http://maven.apache.org/POM/4.0.0">
+          <modelVersion>4.0.0</modelVersion>
+          <groupId>com.example</groupId>
+          <artifactId>fixture</artifactId>
+          <version>1.0.0</version>
           <dependencies>
             <dependency><groupId>com.example</groupId><artifactId>absent</artifactId><version>1.0.0</version><scope>runtime</scope></dependency>
           </dependencies>

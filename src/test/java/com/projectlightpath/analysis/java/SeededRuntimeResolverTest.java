@@ -22,9 +22,13 @@ class SeededRuntimeResolverTest {
 
   private static List<SeededRuntimeResolver.ResolvedArtifact> defaultArtifacts()
       throws IOException {
+    Path seeded = Path.of(MavenEvidenceTestEnvironment.canonical(ENV.seededRepository()));
+    // REVIEW_244_3 (D9): resolution consumes the effective-model dependency
+    // list; the raw extractor is gone.
     return SeededRuntimeResolver.resolveRuntimeArtifacts(
-        MavenProjectPoms.readPom(ENV.projectPom()),
-        Path.of(MavenEvidenceTestEnvironment.canonical(ENV.seededRepository())), List.of());
+        SeededEffectiveModel.extractDependencies(
+            ENV.projectPom(), seeded, List.of(), java.util.Map.of()),
+        seeded);
   }
 
 
@@ -90,9 +94,9 @@ class SeededRuntimeResolverTest {
         """);
     MavenEvidenceFailure failure = assertThrows(MavenEvidenceFailure.class,
         () -> SeededRuntimeResolver.resolveRuntimeArtifacts(
-            MavenProjectPoms.readPom(broken.projectPom()),
-            Path.of(MavenEvidenceTestEnvironment.canonical(broken.seededRepository())),
-            List.of()));
+            List.of(new MavenProjectPoms.MavenDependency(
+                "com.example", "absent", "1.0.0", "", "jar", "runtime", List.of())),
+            Path.of(MavenEvidenceTestEnvironment.canonical(broken.seededRepository()))));
     assertEquals("missing_seeded_artifact", failure.code());
   }
 
