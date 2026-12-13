@@ -1,6 +1,6 @@
 # PLAN-243-CR3 — Round-6 production queue
 
-STATUS: REV 3 — closure round 2's findings folded (5: the §1.5(e) same-CU top-level conjunct regained, the §1.4(b)/§1.5 shadow predicates shared across BOTH import arms, the stale §4 bullets struck, the K188 illustrative token corrected, the control sentences added); verdict pending the third closure pass. Prior folds — REV 2: the adversarial plan-review loop's findings folded (8 findings: the §1.2 and §1.5 BLOCKERS redesigned, §1.4's class sweep closed with three manifestations, §1.3's receipts + K189 constraints named, §1.5's cast form, the §1.2 sibling sweep's observer manifestation receipted, §1.7's pin scope settled, the finding->item map enumerated); verdict pending the closure pass.
+STATUS: REV 4 — round 3's folds (the K191 top-level pin, the M8-M14 seven-cell mutation accounting, the typos); verdict pending round 4. Prior — REV 3: closure round 2's findings folded (5: the §1.5(e) same-CU top-level conjunct regained, the §1.4(b)/§1.5 shadow predicates shared across BOTH import arms, the stale §4 bullets struck, the K188 illustrative token corrected, the control sentences added); verdict pending the third closure pass. Prior folds — REV 2: the adversarial plan-review loop's findings folded (8 findings: the §1.2 and §1.5 BLOCKERS redesigned, §1.4's class sweep closed with three manifestations, §1.3's receipts + K189 constraints named, §1.5's cast form, the §1.2 sibling sweep's observer manifestation receipted, §1.7's pin scope settled, the finding->item map enumerated); verdict pending the closure pass.
 
 Head at triage: 1db84eba (merge of main #260). The eleven round-6
 findings triaged against the CLOSED PLAN-243-CR2 contract (six-round
@@ -72,11 +72,11 @@ the plan-review's harness requirement): a canonical single-type
 bean base `init(Helper188 h)`; the child file is MULTI-TYPE
 (`class Side188 {}`) declaring `public void init(Child188 this,
 Helper188 h)` — javac sees the receiver-free descriptor, ArC
-suppRESSES the base initializer, but the child's correlation
+suppresses the base initializer, but the child's correlation
 abstains (multi-type) → pre-fix: base canonical identity proved +
 unequal text child + arity 2≠1 skips the cap → retention CERTAIN →
 DEFINITE on the binding-row harness (the FALSE DEFINITE); post-fix:
-the child-side drop renders the child TEXT key receiving-free —
+the child-side drop renders the child TEXT key receiver-free —
 WAIT: post-fix the child key DROPS the receiver → the text key
 `init\u0000Helper188,\u0000` (the child method is public — the
 EMPTY visibility token, InheritedInjectionKeys:398-402) vs the
@@ -163,7 +163,7 @@ FIX — gate-LOCAL, in `directCanonicalInjectAbsent` (InheritedInjectionKeys:129
 (d) NO same-package top-level type named Inject in ANOTHER compilation unit (JLS 6.5.5: same-package beats on-demand — the `samePackageTypeName` helper, InheritedSuperclassResolution:103-125, the K38 walk), and
 (e) NO in-file member type named Inject in the owner's proper-ancestor chain (the existing memberTypeShadowsImportFor guard — kept from the R5 design), AND NO same-CU TOP-LEVEL type named Inject (REV 3, the closure review's finding 1: JLS 6.4.1 — a same-CU top-level namesake beats the on-demand import CU-WIDE, and memberTypeShadowsImportFor deliberately SKIPS top-level namesakes [namesakeEnclosingOwner returns null -> continue, TextLayer12:102-143], so neither (d) nor the old (e) covered it — the repo's precedent is cdiProducerAnnotation's dedicated topLevelProduces arm [the CU-wide wildcard shadow, TextLayer12:295-309]; clause (e) regains the TOP-LEVEL conjunct, the REV-1 clause-(c) arm the REV-2 fold silently dropped).
 SCANNER THREADING BUDGET (the plan-review's finding): clauses (b) and (d) need a SourceMetadataScanner; witnessPointDefensesDecline is deliberately scanner-less (the CR2-superseded note) — the fix THREADS the scanner: the witness map builder and the witnessedAdmission lookup pass the scanner they already hold; BoundedFrameworkModel's filter lambda constructs the supplier with the scanner in scope; memberGatewayAllows' supplier parameter carries it in the closure. The signature work is real and named here.
-RED cell K191: a scoped abstract bean base importing `jakarta.inject.*` with plain @Inject fields, witnessed through a bean child — pre-fix the facts are LOST (empty), post-fix they admit. CONTROLS: the member-@interface-Inject shadow still declines ((e)'s pin); an inherited member Inject declines ((b)'s pin, the K190-class arm); a same-package foreign Inject declines ((d)); the @other.Inject K179 pins stay.
+RED cell K191: a scoped abstract bean base importing `jakarta.inject.*` with plain @Inject fields, witnessed through a bean child — pre-fix the facts are LOST (empty), post-fix they admit. CONTROLS: the member-@interface-Inject shadow still declines ((e)'s pin); an inherited member Inject declines ((b)'s pin, the K190-class arm); a same-package foreign Inject declines ((d)); a same-CU TOP-LEVEL type named Inject in the multi-type base file declines ((e)'s TOP-LEVEL conjunct's pin — the round-3 review's finding: the conjunct was unpinned, a kill mutation reds nothing); the @other.Inject K179 pins stay.
 RECEIPT SCOPE (the plan-review's finding): the R5 residual paragraph is REPLACED, but its @Observes HALF REMAINS (the same seam family the @Observes base-eligibility gate manifests — THAT half's resolution is #246/follow-up scope, retained verbatim in the replacement paragraph).
 
 ### 1.6 The twin guard's CHILD-side mirror (4906532066, Minor
@@ -252,11 +252,11 @@ scope via this round's explicit finding (round-2 NEC precedent).
 ## 3. Sequence
 
 1. RED batch: K187-K192 (§1.1-1.6) + the K155-shape pin (§1.7) —
-   veriy each red by run; fixture fixes (§1.8-1.10) ride the batch.
-2. GREEN per fix with mutations M8-M13 (each reds exactly its cell).
+   verify each red by run; fixture fixes (§1.8-1.10) ride the batch.
+2. GREEN per fix with mutations M8-M14, the seven-cell accounting (the round-3 review's finding: six slots for seven cells was unfulfillable): M8 kill the producer-evidence shape gate -> K187 reds; M9 kill the receiver drop -> K188 reds (the RED cell's pre-fix state IS the mutation state + the control's regression pin: site (iii)'s kill reds the control); M10 kill the cap reorder -> K186 + K189 red; M11a kill the evidence-walk inherited-member conjunct -> K190 reds; M11b kill the observer inherited-member conjunct -> K190b reds; M12 kill the wildcard leg's clauses -> K191 reds; M13 kill the twin-guard mirror -> K192 reds; M14 the §1.7 pin's own consistent-regression probe (the owner-filter kill — the cell's defense direction). Each mutation reds exactly its named cell(s), each reverted.
 3. Gates: adapter-test (zero failures, all executions) + java-lint
    (zero findings); the K186-lane lesson: run the full
-   adapter-coverage lane too (the --release discipline.
+   adapter-coverage lane too (the --release discipline).
 4. EVIDENCE append + push.
 5. Inline receipts on all round-6 threads + the @coderabbitai full
    review re-request + the PR watch. Loop until the bot resolves.
