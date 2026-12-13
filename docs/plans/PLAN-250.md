@@ -600,3 +600,98 @@ adapter-coverage at evidence time). Then a fresh adversarial
 implementation-review of the delta (plus alignment against this plan),
 loop the same way. Commit, push, reply inline on
 discussion_r4901749612 with the fix receipt, resolve.
+
+## 10. CodeRabbit round 2 on PR #252 — whitespace in qualified annotation names (plan addendum 2, 2026-12-13)
+
+Thread (Minor, Functional Correctness, anchored TextLayer07:153 — the
+widened name pattern), triaged with facts before acceptance:
+
+- INDEPENDENTLY VERIFIED (own probe, pinned Temurin 17.0.21.1, not the
+  reviewer's): all four claimed spellings COMPILE —
+  `@ demo . Carrier(@Scope)`, `@demo . Carrier(@Scope)`,
+  `@ demo.Carrier(@Scope)`, and the tight `@demo.Carrier(@Scope)`.
+  JLS 3.5 makes `@` a token (whitespace after it legal) and JLS 3.8/6.5
+  qualified names may carry whitespace around their dots. The route
+  holds: `SourceFile.classAnnotationBlock()` (State:487-489) preserves
+  the raw spelling and the file-level `cdiBeanDeclared` arm (FES:591-592)
+  hands it to cdiBean.
+- MECHANISM: the current pattern
+  `@\p{javaJavaIdentifierStart}[\p{javaJavaIdentifierPart}.]*` matches
+  only up to the FIRST whitespace (`@demo` in the probe shapes); the
+  post-match paren scan then sees `.`/`Carrier`, not `(`, so the mask
+  loop CONTINUES and the argument interior survives — the same
+  E-add-1/2 value-blindness for whitespace-qualified carrier spellings.
+  In-diff for this PR (the fix's completeness class).
+
+### 10.1 The fix (GREEN, one shared site again)
+
+Widen the ONE pattern in the shared masker (TextLayer07, the
+:152-152-3 token) to
+
+`@\s*\p{javaJavaIdentifierStart}[\p{javaJavaIdentifierPart}]*(?:\s*\.\s*[\p{javaJavaIdentifierPart}.]*)*`
+
+- `@\s*` covers whitespace after the `@`; the `(?:\s*\.\s*[...])*`
+  group covers whitespace around qualified-name dots. STRICT SUPERSET
+  of the current pattern (proof sketch: with every `\s*` empty the two
+  coincide — the group's `[\p{javaJavaIdentifierPart}.]*` reproduces the
+  old tail including interior/trailing dots like `a..b`, `a.`; every
+  divergence is whitespace-in-join positions, pure masking GAINS).
+- Whitespace INSIDE a simple name is deliberately NOT covered (`@Fo o`
+  is two tokens in JLS 3.5 — javac parses `@Fo` + a separate `o`) —
+  advertising it would let `@Foo o(args)` extend a "name" over a real
+  method call and argue for masking unrelated argument interiors; the
+  probe matrix pins that `@Fo o(...)` shapes do not mask (the wsd cells
+  stay open both worlds where applicable).
+- `@\s*` swallows at most token separation: in compilable source a
+  bare `@` followed by whitespace-then-identifier IS an
+  annotation/annotation-use (any other bare `@` is uncompilable), and
+  the masker's inputs are compilable-source-derived slices. The
+  malformed-annotation skip (closing < 0 → continue) is untouched:
+  the unclosed-argument leak pin extends to the whitespace spelling AND
+  STAYS OPEN (pre-fix behavior, decline-safe direction).
+- 1:1 length-preserving, internal stripComments/maskStringLiterals chain
+  unchanged, RAW blocks still raw for the value consumers — all
+  constraints of section 2/3 carry over.
+
+### 10.2 RED cells (K250n + unit additions)
+
+- `AnnotationMarkerPolicyTest` wsd cells: cdiBean("@ demo .
+  Carrier(@ApplicationScoped)") FALSE (RED today: admits);
+  cdiBean("@demo . Carrier(@Named)") FALSE (token-side-of-dot
+  variant); hasInjectionAnnotation("@ demo . Carrier250n(@Inject)")
+  FALSE; the unclosed leak pin, ws-qualified variant
+  ("@ demo . Carrier(@ApplicationScoped" — the malformed-annotation skip
+  STILL ADMITS both worlds); control: a ws-qualified name with NO
+  arguments cannot fool the paren scan anyway (no-arg shapes are
+  no-ops).
+- `FrameworkEntrypointFactsTest` K250n (e2e): package demo's carrier
+  spelled `@ demo . Carrier250n(@ApplicationScoped)` on a top-level
+  class with a REAL @Inject member — 0 facts expected (RED today: the
+  file gate admits and Bean250n#real's fact mints). The fixture
+  compiles (probe receipt); the analyze route is the same UTF-8-safe
+  path as K250m.
+
+### 10.3 Family audit — whitespace-qualified-name joins
+
+The same class (regexes joining qualified names/imports WITHOUT
+whitespace tolerance) extends beyond the masker; all pre-existing,
+decline-direction (they MISS evidence, never fabricate), receipted to
+the residual ledger, never fixed in-PR: the occurrence scanner's
+qualified-target prefix (TextLayer09:26), the IMPORT patterns
+(TL06:79/:90 — `import demo . Carrier;` is legal JLS 7.5 and currently
+invisible to canonical import resolution — the deepest of the family),
+the constructor/method/declaration annotation arms (State:23, TL11:31,
+TL15:23, FIS:440, ReflectionLayer02/03), the qualifier textual capture
+(JFQF:34), profile/value name captures (TL18:134). The masker fix is
+the only one required by the finding (it closes the FALSE-DEFINITE
+direction).
+
+### 10.4 Review protocol
+
+Same loop as section 9: adversarial plan review of THIS section (fact
+checks: the strict-superset sketch, the `@Fo o` non-coverage argument,
+the family dispositions, RED-ness vs the shipped tree), fold to
+zero findings and confidence >90% or escalate; implement RED_250_04 ->
+GREEN_250_04 -> full gates; fresh adversarial implementation review of
+the delta (alignment + probes), loop to IMPL-SOUND >90%; commit, push,
+reply inline on the thread with the receipt, resolve.
