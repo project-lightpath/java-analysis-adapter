@@ -147,3 +147,50 @@ at IMPLEMENTATION-SOUND 94:
   exit 0 BUILD SUCCESS; make java-lint exit 0, "PMD new findings:
   0; resolved baseline findings: 2".
 
+## The CodeRabbit round-5 follow-ups (post-push)
+
+The bot's round-5 pass on the receipt batch resolved four threads
+and left three follow-ups; all are closed (commits 0a7b4440 RED /
+325044a9 GREEN):
+
+- Thread 4904313834's follow-up (the ladder-ordering interaction):
+  the witness-arm POSSIBLE cap sat BEFORE the #211
+  producer-signature UNRESOLVED cap in certainty() — a point where
+  BOTH applied (K186: a witnessed-by-abstention base point whose
+  producer's signature-row selection rests on a javac-disprovable
+  textual descriptor, the D14-2 mechanism) returned POSSIBLE and
+  silently skipped the UNRESOLVED. K186 red-verified on the
+  pre-fix tree (fact dump carried the full trigger set), the GREEN
+  reorder placed the witness cap after EVERY UNRESOLVED-grade cap,
+  K186 green at UNRESOLVED. The sibling interaction — the
+  PRE-EXISTING PR-#200 activeTypeMatchDeclined POSSIBLE cap before
+  the same UNRESOLVED caps — is the identical ordering class on a
+  pre-existing seam: routed to #246 per the boundary rule, noted
+  in the cap's javadoc, never re-ordered in-PR.
+- Thread 4905615063's refusal (the text-twin identity safeguard):
+  dispositioned as the DOCUMENTED RESIDUAL the guard's javadoc
+  already carries — an intra-CU member/local namesake (the K125
+  mechanism) can rebind a same-spelled parameter while the child's
+  correlation abstains, and the twin then over-suppresses a
+  genuine observer. Over-suppression is a LOST FACT, the
+  decline-safe direction per AGENTS ("abstention is always the
+  safe direction" — never a false DEFINITE); the residual's
+  boundary: contrived, every pinned obscuring cell cross-file, any
+  identity-safeguard widening is #246/follow-up scope. Cited in
+  the thread reply.
+- Thread 4904627078's qualification (K175 checks the overall
+  result): the focused anonymous-position lookup cell added to
+  InheritedInjectionWitnessLookupTest — a hand-built point inside
+  an anonymous body against a map DELIBERATELY holding a
+  marker-owner entry still declines at witnessedAdmission (the
+  scope gate), pinning the defense-in-depth layer below the two
+  upstream rejections that make the case unreachable e2e.
+
+Gates after the round-5 changes: make adapter-test exit 0 BUILD
+SUCCESS (all executions); make java-lint exit 0, "PMD new
+findings: 0".
+
+Also on the PR: the body gained "Resolves #243" (the Linked Issues
+pre-merge check), and the full review was re-requested.
+
+
