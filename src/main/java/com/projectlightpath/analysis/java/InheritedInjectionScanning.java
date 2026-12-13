@@ -139,28 +139,8 @@ final class InheritedInjectionScanning {
       // METHOD match anchors AT the type body's '{' for
       // first-in-body methods, whose brace depth AT the anchor is
       // outer-of-body (a naive offset gate would false-decline
-      // them — the round-4 fix-direction note). isTypeMemberScope
-      // itself, when given the LITERAL-MASKED source (the precedent
-      // callers' form, round-5 finding 1: a comment containing '{'
-      // between the class keyword and the body brace would stop the
-      // RAW typeBodyOpening walk at the commented brace and wipe the
-      // WHOLE TYPE's inherited facts — uniformly decline-direction,
-      // never fabricated, but the masked pass removes the vector and
-      // matches the precedent), reads only typeBodyOpening's header
-      // walk plus the literal-masked depth index. The anchor probe
-      // in memberStaticOrFinal keeps the raw-vs-masked comparison
-      // independently (its own masked copy, round-4 finding 4
-      // documented-inline).
-      int gateIndex = point.sourceOffset();
-      if (gateIndex < point.file().source().length()
-          && "{};".indexOf(point.file().source().charAt(gateIndex)) >= 0) {
-        gateIndex++;
-      }
-      if (!SourceMetadataScannerTextLayer13.isTypeMemberScope(
-              point.file(),
-              SourceMetadataScannerFileExtracts.of(point.file())
-                  .literalMaskedSource(),
-              gateIndex)) {
+      // them — the round-4 fix-direction note).
+      if (witnessPointDefensesDecline(point)) {
         continue;
       }
       if (memberStaticOrFinal(point)) {
@@ -483,6 +463,15 @@ final class InheritedInjectionScanning {
   static boolean witnessed(
       SourceMetadataScannerState.InjectionPoint point,
       Map<String, Set<String>> witnesses) {
+    // CodeRabbit round-1 CR-6: the LOOKUP re-runs the three
+    // defenses — a literal-twin observation sharing the real
+    // member's NAME would otherwise mint through this lookup (the
+    // builder declined the twin point, but the map holds the
+    // name); the real point passes the defenses at both stages,
+    // harmlessly.
+    if (witnessPointDefensesDecline(point)) {
+      return false;
+    }
     Set<String> witnessed = witnesses.get(point.ownerType());
     if (witnessed == null || witnessed.isEmpty()) {
       return false;
@@ -495,6 +484,53 @@ final class InheritedInjectionScanning {
           initializerMemberKey(point.member(), point.parameters()));
     }
     return false;
+  }
+
+  /**
+   * True when the point fails ANY of the three witness-local
+   * defenses — the type-member scope gate (the anchor-skip index:
+   * a METHOD match anchored AT a boundary char gates at +1), the
+   * masked-vs-raw literal-anchor probe, or the static/final
+   * boundary window. SINGLE-SOURCED for three consumers (the
+   * reviewer rounds' composition): the witness builder's member
+   * collection, the producer-evidence branch of the member gate
+   * (CodeRabbit round-1 CR-3: the branch must not admit a static
+   * or phantom member the candidate arms would fabricate through
+   * the #246 seam), and the witness LOOKUP (CR-6: a literal-twin
+   * observation with the same member NAME as a real witnessed
+   * field must not mint through the lookup — the builder declined
+   * it, the lookup re-runs the same defenses).
+   */
+  static boolean witnessPointDefensesDecline(
+      SourceMetadataScannerState.InjectionPoint point) {
+    return !isTypeMemberPosition(point) || memberStaticOrFinal(point);
+  }
+
+  /**
+   * The type-member scope gate at the anchor-skip index: a point
+   * whose offset sits ON a real boundary char (a METHOD match
+   * anchored at the previous member's ';' or the type body's '{')
+   * gates one char past the anchor — the depth at the anchor is
+   * outer-of-body for first-in-body methods. The gate reads the
+   * LITERAL-MASKED source (the precedent callers' form, review
+   * round-5 finding 1: a header comment containing '{' would stop
+   * the RAW typeBodyOpening walk at the commented brace and wipe
+   * the whole type's inherited facts — uniformly decline-direction,
+   * but the masked pass removes the vector and matches the
+   * precedent).
+   */
+  private static boolean isTypeMemberPosition(
+      SourceMetadataScannerState.InjectionPoint point) {
+    String source = point.file().source();
+    int gateIndex = point.sourceOffset();
+    if (gateIndex < source.length()
+        && "{};".indexOf(source.charAt(gateIndex)) >= 0) {
+      gateIndex++;
+    }
+    return SourceMetadataScannerTextLayer13.isTypeMemberScope(
+        point.file(),
+        SourceMetadataScannerFileExtracts.of(point.file()).literalMaskedSource(),
+        gateIndex);
   }
 
   private InheritedInjectionScanning() {}

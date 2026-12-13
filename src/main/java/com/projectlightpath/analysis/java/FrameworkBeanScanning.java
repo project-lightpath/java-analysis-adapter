@@ -260,16 +260,72 @@ final class FrameworkBeanScanning {
               != null) {
             continue;
           }
+          // CodeRabbit round-1 CR-1: the anonymous-range gate misses
+          // GENERIC-QUALIFIED allocations — `new G<String>.I<Integer>()
+          // { @Produces ... }` (the parser skips the type arguments,
+          // sees a following dot, records no range) — so the walk
+          // ALSO requires a named TYPE-MEMBER position before
+          // recording the owner (isTypeMemberScope at the
+          // anchor-skip index, the InheritedInjectionScanning gate's
+          // mirror; K156).
+          if (!isTypeMemberProducerPosition(file, method)) {
+            continue;
+          }
           if (method.returnType().isBlank()
               || SourceMetadataScanner.hasModifier(method.annotationBlock(), "static")) {
             continue;
           }
-          if (isProducer(scanner, framework, file, method)) {
+          if (isProducerOnMaskedAnnotationBlock(scanner, framework, file, method)) {
             owners.add(scanner.ownerTypeFor(file, method));
           }
         }
       }
       return java.util.Set.copyOf(owners);
+    }
+
+    /**
+     * The producer walk's type-member position gate (CodeRabbit
+     * round-1 CR-1): the evidence owner is recorded only when the
+     * producer declaration sits at its innermost owning type's body
+     * brace depth — the anchor-skip index mirrors the witness
+     * channel's gate (a METHOD match anchored at the type body's
+     * '{' gates one char past the anchor). Reads the literal-masked
+     * source, the TextLayer13 precedent.
+     */
+    private static boolean isTypeMemberProducerPosition(
+        SourceFile file, MethodInfo method) {
+      String source = file.source();
+      int gateIndex = method.start();
+      if (gateIndex < source.length()
+          && "{};".indexOf(source.charAt(gateIndex)) >= 0) {
+        gateIndex++;
+      }
+      return SourceMetadataScannerTextLayer13.isTypeMemberScope(
+          file, SourceMetadataScannerFileExtracts.of(file).literalMaskedSource(),
+          gateIndex);
+    }
+
+    /**
+     * The producer-evidence check with annotation ARGUMENTS masked
+     * (CodeRabbit round-1 CR-2): {@code @Wrap(@Produces.class)} —
+     * a nested annotation VALUE must not count as a producer
+     * declaration; the occurrence scan sees the nested value when
+     * the block carries raw argument interiors. The F1 chain (the
+     * full K-series discipline) blanks paren interiors, so the
+     * direct {@code @Produces} keeps its name token while the
+     * nested VALUE is blanked. The candidate-walk's own isProducer
+     * keeps its PRE-EXISTING behavior (that overmatch is the #246
+     * seam's — reply-with-issue-link scope).
+     */
+    private static boolean isProducerOnMaskedAnnotationBlock(
+        SourceMetadataScanner scanner, AnalysisContext.Framework framework,
+        SourceFile file, MethodInfo method) {
+      String maskedBlock = SourceMetadataScanner.maskAnnotationArguments(
+          SourceMetadataScanner.maskStringLiterals(
+              SourceMetadataScanner.stripComments(method.annotationBlock())));
+      return framework == AnalysisContext.Framework.QUARKUS
+          ? scanner.cdiProducerAnnotation(file, maskedBlock)
+          : scanner.springBeanAnnotation(file, maskedBlock);
     }
 
     private static BeanCandidate producerCandidate(

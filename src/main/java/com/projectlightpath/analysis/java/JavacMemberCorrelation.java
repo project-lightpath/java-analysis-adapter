@@ -157,7 +157,37 @@ final class JavacMemberCorrelation {
       SourceMetadataScannerState.MethodInfo method) {
     return correlated(
         file, ownerType, method,
-        SourceMetadataScanner.methods(file), "method", method.name(), true);
+        ownerScopedMethods(file, ownerType), "method", method.name(), true);
+  }
+
+  /**
+   * CodeRabbit round-1 CR-7 (on PR #253, cell K155 — a REGRESSION):
+   * the STRICT retry's textual-declaration list, filtered to the
+   * OWNER's own members. The bijection filters textual siblings by
+   * name and arity but NOT by owner — a one-file base+child where
+   * the child carries the override plus an extra TEXTUAL overload
+   * would compare three cross-owner siblings against two indexed
+   * members, abstain, keep the TEXT key, and RETAIN the extra
+   * inherited observer where the pre-retry text-to-text keys
+   * suppressed it. The owner filter restores the bijection's
+   * intended owner-scoped domain (the index-side group was already
+   * same-file owner-scoped; the STANDARD correlatedMethod keeps its
+   * pre-existing list — its behavior is the documented rounds'
+   * baseline, not a regression).
+   */
+  private List<SourceMetadataScannerState.MethodInfo> ownerScopedMethods(
+      SourceMetadataScannerState.SourceFile file,
+      String ownerType) {
+    List<SourceMetadataScannerState.MethodInfo> owners = new ArrayList<>();
+    for (SourceMetadataScannerState.MethodInfo candidate
+        : SourceMetadataScanner.methods(file)) {
+      if (scanner.typeContaining(
+              file, SourceMetadataScanner.declarationStart(file, candidate.start()))
+          .equals(ownerType)) {
+        owners.add(candidate);
+      }
+    }
+    return owners;
   }
 
   /**

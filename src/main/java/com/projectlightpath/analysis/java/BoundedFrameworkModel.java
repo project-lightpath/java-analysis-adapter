@@ -160,6 +160,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
                   scanner, model.framework, injection.file(),
                   injection.ownerType(), promotedTypes,
                   producerEvidenceOwners,
+                  InheritedInjectionScanning.witnessPointDefensesDecline(
+                      injection),
                   SourceMetadataScanner.anonymousTypeContaining(
                       injection.file(),
                       SourceMetadataScanner.declarationStart(
