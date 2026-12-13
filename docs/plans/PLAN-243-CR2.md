@@ -246,3 +246,124 @@ InheritedInjectionKeys must accept the SourceMetadataScanner
 from its three consumers (the utility is scanner-less). The
 §2 "producer arm needs NO cap" sentence refers to KEY/CLAIM
 identity only — §5.4's marker defense applies to both arms.
+
+## 6. Round-4 folds (the bot's fourth pass, on the 168d47d0 merge
+lineage — the #247 merge of the #246 A-F seam-debt track;
+all seven threads in-scope, each with its TDD receipt)
+
+MERGE BASELINE: the owner's merge of main (168d47d0) brought
+#247's seam rework INTO this branch mid-flight. Consequences
+folded throughout: (a) cell numbers K165/K166/K167 are TAKEN
+by #247 cells (k165AtomCannotSpanEmptyMethodBody,
+k166StringAwareFieldScanner, k167BoundedArgumentAlternation) —
+the fix cells renumber to K178 (fix 1), K180 (fix 2), K181
+(fix1xfix2 composed), K182 (fix 3), K179 (§5.4 marker), with
+K168-K176 kept as the plan names them (all free); (b) #247
+shipped the owner-scoped canonicalAnnotationOccurrences(file,
+ownerTypeName, block, simpleName, canonical, headerScoped) and
+the scanner-less memberTypeShadowsImportFor(file, simpleName,
+ownerTypeName) — fix 1's canonical gate uses them directly
+(the §5.4 shadow discipline is INSIDE the helper; the pre-merge
+note about threading a scanner through InheritedInjectionKeys
+is SUPERSEDED — witnessPointDefensesDecline keeps its
+point-only signature); (c) the anonymous owner marker is now
+NON-COLLIDABLE (#246 item A) — K175 pins the witness arm's
+decline directly (a real eligible base named `unknown` stays
+admitted through the witness; an anonymous-body same-name
+member never mints a second fact) instead of relying on the
+dead 'unknown' collision; (d) the INJECT_FIELD re-split keeps
+the trailing initializer terminator, which does NOT touch the
+witness window's own end scan — fix 2 is still live.
+
+1. **4905615059 (CRITICAL, compile gate)**:
+   isProducerOnMaskedAnnotationBlock's two-arg
+   cdiProducerAnnotation call (written against the pre-#247
+   signature) no longer compiles against #247's
+   (SourceFile, String ownerTypeName, String block) overload.
+   FIX: pass scanner.ownerTypeFor(file, method) — the
+   owner-aware call at the candidate walk's isProducer shows
+   the pattern. This one-liner ALSO delivers bot 4904313839's
+   substance: the owner-scoped overload embeds
+   memberTypeShadowsImportFor(file, "Produces", ownerTypeName)
+   (the #246 item B discipline), so the producer-EVIDENCE walk
+   now honors the member shadow — fix 3 collapses INTO this
+   fix and K182 becomes its pin cell (Outer declares member
+   @interface Produces; the nested Factory's simple-@Produces
+   method leaves the evidence set; the fully-qualified
+   Qualified control admits). RED receipt: the CI compile
+   failure the bot cites (adapter, java25, ServiceLoader,
+   coverage lanes all blocked — verified broken at 168d47d0,
+   compile-green with the fix by run); GREEN: K182 + full
+   gates.
+2. **4905615057 (perf)**: the defense remasks the WHOLE FILE
+   per point (maskedDeclarationWindow builds the 3-pass chain
+   inline, per point, at the map builder, the gate, and the
+   lookup — quadratic on field count). FIX (REFACTOR-class,
+   behavior-identical, under green tests): the window reads
+   SourceMetadataScannerFileExtracts.of(file)
+   .declarationMaskedSource() — the per-file CACHED lazy chain
+   (structuralSource -> literals -> args, the SAME order the
+   window chain pins; verify structuralSource == stripComments
+   (raw) before landing; K132's invariants hold); and
+   memberGatewayAllows' witnessDefensesDecline becomes a
+   BooleanSupplier invoked ONLY inside the producer conjunct,
+   ordered AFTER the cheap producerEvidenceOwners.contains
+   (owner) test — BoundedFrameworkModel never evaluates the
+   defense for Spring, constructor kinds, or gate-early-arm
+   point shapes.
+3. **4905615058 (lambda-final in the initializer)**: within
+   fix 2's family — '@Inject Helper h = build((final String s)
+   -> s);' must WITNESS (K180 gains this arm: today the window
+   reads through the initializer and hasModifier sees the
+   lambda's final — the failure is a LOST FACT, the decline-
+   unsafe direction); the '=' cap ends the field window
+   before the initializer. Control '@Inject final Helper h;'
+   still declines.
+4. **4905615063 (observer, base-only canonicalization)**: with
+   the scoped abstract Base AND its scoped Child in ONE file
+   (multi_type_file), Base's onEvt(@Observes String) retries
+   through the strict path to CANONICAL while the comment-
+   corrupted child override stays TEXT (comment_corrupted_
+   parameters never triggers the multi_type_file retry) — the
+   pre-#243 text-text suppression breaks and the base gains an
+   EXTRA POSSIBLE fact. GUARD: same-file text-twin suppression
+   — when the base key is canonical and the child declares the
+   base method's TEXT twin (identical param text in the SAME
+   compilation unit ⇒ identical JLS 6.4.1 name bindings), the
+   base key is suppressed. NEVER cross-file (the bot's own
+   warning: a same-spelled parameter can resolve to a
+   different type in another CU — the K163 hazard). K153c is
+   UNAFFECTED (its child lives in a different file than its
+   base — the documented residual keeps its extra fact). Cell
+   K183 (RED): Base183.java with both owners; the child
+   override carries @Observes + the comment; assert 0 base
+   facts, 1 child fact.
+5. **4905615071 (K155 fixture validity)**: Both155.java
+   declares public abstract class Base155 — the filename
+   mismatch pollutes the overload-collision cell with a javac
+   error. FIXTURE FIX: name the fixture Base155.java, keep
+   Child155 in the same file (both owners take the multi-type
+   path by construction), fix the single-type wording in the
+   assertion message. (Sanctioned fixture edit, the K149
+   precedent.)
+6. **4905615075 (K159 pins nothing at the lookup)**: the
+   string-twin point is never minted (the #247 string-aware
+   field scanner masks literal contents before the matcher),
+   so the lookup-defense claim is unpinned — removing the
+   defense would leave every K159 assertion green. FIX: keep
+   the end-to-end assertion AND add a FOCUSED lookup cell
+   (unit-level, same package): hand-build the literal-offset
+   InjectionPoint and the witness map for the same
+   owner+member, assert the lookup declines the literal-offset
+   point while the real-offset point admits — the CR-6
+   defense pinned at the seam it guards.
+7. **4905615078 (K151 veto not load-bearing)**:
+   VetoedChild151 has no bean-defining annotation, so its
+   rejection survives removal of the veto check. FIXTURE FIX:
+   add @ApplicationScoped so @Vetoed is the ONLY rejection
+   reason (kill the veto check and the cell goes red — the
+   mutation the fixture owes).
+
+The round-4 inline receipts join the §4 reply map (thread IDs
+4905615057/58/59/63/71/75/78 — plus the digest's eighth r4
+thread if a distinct one appears on the PR at reply time).
