@@ -1,6 +1,6 @@
 # PLAN-243-CR2 — The bot's round-2 production queue
 
-Head `ad9700cf`. Scope: the four remaining CodeRabbit round-2
+Triage head `ad9700cf`; this plan revs with the branch HEAD (currently 0603bf0b+). Scope: the four remaining CodeRabbit round-2
 production findings + the Major's investigation + the internal
 round-2 pinning cells. Full triage lives in the Engram record
 (tag issue-243/continuation-plan) and RESOLUTION-243 § CodeRabbit
@@ -43,40 +43,58 @@ this issue introduced), so the R1F1 NEC rule makes them IN-PR.
    ArC @Dependent receipt — an unscoped producer-declaring child
    IS a bean that harvests). Cell K168: producer-backed Child
    extends abstract Base with `@Inject` field — the inherited
-   fact emits; the non-producer control still declines.
+   fact emits; the control child — also non-promoted and non-candidate-declared — still declines.
 
-## 2. The Major (4904313834): pre-committed disposition (revised per the plan review)
+## 2. The Major (4904313834): pre-committed disposition (rev 3 — the claim-state carrier)
 
-The ladder is ARM-BLIND (the InjectionPoint carries no witness/
-producer marker; the certainty function caps qualifier/profile/
-shape/metadata/producer abstentions but nothing keyed on witness
-retention), so a witness-retained point structurally CAN reach
-exactCandidateSelection at DEFINITE — "every observed = POSSIBLE"
-is corpus-coincidence, not a property. The plan review's
-correction is ACCEPTED as the pre-committed criterion:
+THE CARRIER (the plan-review round-2's required mechanism, one
+mechanism for the whole partition): the claim-state is computed
+WHERE BOTH SIDES ARE VISIBLE — `unclaimedMethodKeys`/
+`claimedByChild` — and carried PER-KEY through the map value:
+witnessed-CERTAIN vs witnessed-BY-ABSTENTION sets, plus the
+never-claimed-by-ABSENCE classification. `witnessed()` reads the
+boolean off the per-key classification (never off the point's own
+key — the round-2 reviewer proved that shortcut SHIPS the exact
+false-DEFINITE on the canonical-base/text-child shape: a
+text-identity child of a canonical base can never claim, the key
+retains, the point's key reads "proved," and the retention rides
+the ladder un-capped, with NO existing green cell pinning the
+injection channel's one-side shape).
 
-- The **retention-on-un-proven-claim** shape (the K163/K153c
-  text-identity abstention: `identityProved` false → never
-  claims → the base key stays witnessed) retains a base ArC may
-  in fact suppress. This is the fabrication surface, NOT the
-  proven-non-claim shape the first draft centered. THE CAP:
-  any witness-retained point whose retention rested on an
-  un-proven claim ABSTENTION caps at POSSIBLE — pre-committed,
-  non-negotiable.
-- The **claimed** shape (a proven identity claimed per the token
-  rules) is suppressed — no fact, nothing to cap.
-- The **proven NON-claim** (the claim RULES declined a proven
-  identity: private, package-scoped, wrong visibility) = ArC not
-  overridden = the retention is ArC-correct and rides the ladder
-  like a direct fact.
-- IMPLEMENTATION: arm provenance must be threaded through the
-  filter into the certainty request (the observer channel's
-  `QuarkusGateEvidence` flag precedent, PLAN-243:188-190; the
-  named-grade decision's "Gate-verified" qualifier requires it —
-  the cap is consistent with the item-1 decision, not an
-  exception). The investigation still locates exactCandidateSelection
-  empirically to confirm reachability, but the cap lands
-  regardless: un-proven retentions never promote past POSSIBLE.
+THE PARTITION (four legs, complete):
+1. Retention resting on an un-proven claim ABSTENTION (either
+   side text) → cap POSSIBLE.
+2. Proven identity CLAIMED per the token rules → suppressed; no
+   fact, nothing to cap.
+3. Proven identity, claim RULES declined (private,
+   package-scoped, wrong-visibility) → ArC not overridden →
+   rides the ladder as a direct fact.
+4. ABSENCE retention — the child declares no same-name key at
+   all — C7vu-'s own canonical shape, ArC's most certain case →
+   rides the ladder. (The rev-2 partition omitted this leg; the
+   round-2 review's correction.)
+
+MULTI-WITNESS RULE: a key rides the ladder iff AT LEAST ONE
+child's retention was CERTAIN (absence or proven non-claim);
+abstention-only contributions cap at POSSIBLE.
+
+THREADING: the filter evaluates the three arms ONCE into a local
+envelope (point + witness-claim-state), threading the boolean
+through `InjectionParameterRequest` → `CertaintyRequest` exactly
+like `activeTypeMatchDeclined` (the in-function precedent) — the
+`InjectionPoint` record is untouched (complete-by-design).
+Re-evaluating `witnessed()` downstream is behaviorally identical
+but doubles the defense/correlation work — do not.
+
+RED PINS for the cap: the base-text shape (K163-family) AND the
+canonical-base/text-child cell (the shortcut-catcher the round-2
+review mandates — without it the cheap implementation passes all
+existing cells while shipping the false DEFINITE).
+
+The producer arm needs NO cap (proof-by-construction: admissions
+are direct observations of the owner's own declaration — the
+@Dependent receipt; no identity or claim decision anywhere), so
+the cap's arm-scope is the witness arm alone.
 
 ## Fixes 1–4 spec corrections (folded per the plan review)
 
@@ -114,7 +132,7 @@ package-private initializers).
 
 ## 4. Gates + reply map
 
-All fixes: adapter-test zero failures, java-lint zero new.
+All fixes: adapter-test zero failures across all executions, `make java-lint` ZERO FINDINGS (the AGENTS wording).
 Inline replies on the five bot threads with receipts (the two
 quick-wins already posted); the Major's reply carries the
 investigation result.
