@@ -12532,6 +12532,179 @@ final class FrameworkEntrypointFactsTest {
             + "stays); facts: " + facts.frameworkFacts());
   }
 
+
+  /**
+   * K164 (#246 §CR4 U1, CR 4901957378, RED on current tree): the S1
+   * launchability note's String-shadow gate must be anonymous-scope-
+   * aware (JLS 6.3 — a member type of an anonymous class is in scope
+   * only within that body). Arms: (1) the CR repro — a `class String`
+   * in a SIBLING anonymous body must NOT shadow the classic main →
+   * ONE note (RED today: the helper resolves the sibling String's
+   * enclosing to the named type and the note is skipped); (2) the
+   * nested-anon discriminator (R4-F1) — a String in INNER anon `C`
+   * with the main in outer `A`'s body outside `C` does not shadow →
+   * ONE note; (3) the own-anon-body twins BOTH orders (R4-F2 — the
+   * over-filtering tripwire: position-independent member scope) →
+   * mint declined AND ZERO notes; (4) the negative `private void
+   * main(int)` twin → ZERO notes. No anonymous main mints a fact in
+   * any shape (the decline stays).
+   */
+  @Test
+  void k164SiblingAnonymousStringOutOfScope() throws IOException {
+    Path root = springRoot("k164-anon-scope/src/main/java");
+    write(root, "Sibling164.java", """
+        public class Sibling164 {
+          Object first = new Object() { class String { } };
+          Object second = new Object() {
+            public static void main(String[] args) { }
+          };
+        }
+        """);
+    write(root, "Nested164.java", """
+        public class Nested164 {
+          Object outer = new Object() {
+            Object inner = new Object() { class String { } };
+            public static void main(String[] args) { }
+          };
+        }
+        """);
+    write(root, "OwnBody164.java", """
+        public class OwnBody164 {
+          Object before = new Object() {
+            class String { }
+            public static void main(String[] args) { }
+          };
+          Object after = new Object() {
+            public static void main(String[] args) { }
+            class String { }
+          };
+        }
+        """);
+    write(root, "Unshapeable164.java", """
+        public class Unshapeable164 {
+          Object anonymous = new Object() {
+            private void main(int unused) { }
+          };
+        }
+        """);
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id("spring-production")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("fsi-spring-boot")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    assertEquals(1, facts.declinedDeclarations().stream()
+            .filter(item -> item.path().contains("Sibling164.java"))
+            .count(),
+        "the sibling-anon String is OUT OF SCOPE (JLS 6.3) — the classic "
+            + "anon main keeps its launchability note (RED today: the "
+            + "helper borrowed the sibling String); records: "
+            + facts.declinedDeclarations());
+    assertEquals(1, facts.declinedDeclarations().stream()
+            .filter(item -> item.path().contains("Nested164.java"))
+            .count(),
+        "the INNER-anon String (C inside A, main in A's body outside C) "
+            + "is out of scope — the innermost-range discriminator "
+            + "(R4-F1); records: " + facts.declinedDeclarations());
+    assertEquals(0, facts.declinedDeclarations().stream()
+            .filter(item -> item.path().contains("OwnBody164.java"))
+            .count(),
+        "the OWN-anon-body String twin shadows in BOTH orders (member "
+            + "scope is position-independent — the over-filtering "
+            + "tripwire, R4-F2); records: " + facts.declinedDeclarations());
+    assertEquals(0, facts.declinedDeclarations().stream()
+            .filter(item -> item.path().contains("Unshapeable164.java"))
+            .count(),
+        "the non-launch-shaped anon main records nothing (k161's "
+            + "negative, unchanged); records: " + facts.declinedDeclarations());
+    String marker = String.valueOf((char) 0xE000);
+    assertTrue(facts.frameworkFacts().stream().noneMatch(item ->
+            item.callee().contains(marker) || item.caller().contains(marker)),
+        "no anonymous main mints a fact in ANY shape (the decline "
+            + "stays); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K165 (#246 §CR4 U2, CR 4901957379, RED on current tree): the
+   * annotation-argument atom must not span an EMPTY method body. With
+   * `@SuppressWarnings({}) static void helper() {}` before `@Inject()
+   * H field;`, the current interior `[^;{}]*` (which admits `)` and
+   * newlines) backtracks the arg closure to the LATER `)` of
+   * `@Inject()`, eating the method's empty body `{}` as one brace
+   * group; group 1 then contains the helper's `static` and the VALID
+   * instance field is declined. The paren-free interior (R4-F9) closes
+   * args at the first `)` outside braces: the field MINTS. Arms: the
+   * empty-array repro, the scalar-string twin, the plain-@Inject
+   * control (unreachable today: no `)` to hijack), the static decline
+   * control (unchanged).
+   */
+  @Test
+  void k165AtomCannotSpanEmptyMethodBody() throws IOException {
+    Path root = quarkusRoot("quarkus-k165/src/main/java");
+    write(root, "demo/H165.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H165 { }
+        """);
+    write(root, "demo/T165.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class T165 {
+          @SuppressWarnings({})
+          static void braceHelper() { }
+          @Inject() H165 braceField;
+          @SuppressWarnings("")
+          static void scalarHelper() { }
+          @Inject() H165 scalarField;
+          @Inject H165 plainField;
+          static @Inject H165 staticField;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("T165#braceField"))
+            .count(),
+        "the empty-array repro: the atom closes at the annotation's own "
+            + "parens (paren-free exterior), the helper's static is NOT "
+            + "attributed, the field MINTS (RED today: the atom spanned "
+            + "the empty body and re-anchored at @Inject()); facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("T165#scalarField"))
+            .count(),
+        "the scalar-string twin spans identically today and must MINT "
+            + "after the fix; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("T165#plainField"))
+            .count(),
+        "the plain-@Inject control (no parens to hijack) mints today "
+            + "and after; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("T165#staticField"))
+            .count(),
+        "the explicit static control still declines (the leading-"
+            + "modifier discipline, k146/k163); facts: " + injections);
+  }
+
   private Path springRoot(String relative) {
     return temp.resolve(relative);
   }
