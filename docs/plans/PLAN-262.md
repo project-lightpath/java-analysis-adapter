@@ -1,4 +1,18 @@
-# PLAN-262 — Route-lane REST annotation identity (Quarkus verbs + @Path value arms) + entry-surface declared coverage
+# PLAN-262 — Registry pilot: route-lane REST annotation identity (Quarkus verbs + @Path value arms) + machine-checkable entry-surface coverage
+
+**AMENDMENT (owner direction 2026-12-14, issuecomment-7682764177,
+folded into this issue — no restart):** the architecture moves from
+per-family scanners to a REGISTRY-BASED design over the existing
+canonicalAnnotationOccurrences binding engine. Track 1's route lane is
+the PILOT for three declarative registries; Track 2's deliverable
+becomes the machine-checkable registry + out-of-coverage ledger. This
+plan was re-planned per the amendment's own scope note (the pre-
+amendment design — direct scanner-site edits, bespoke cells only — is
+superseded; §1.0 records what changed). The injection-markers finding
+(issuecomment-7682242120) STAYS in the audit matrix — the registry is
+the vehicle, not a scope cut. Round-1/2 review findings (mirror
+identity, gate masking, owner hoists) carry over — the registry
+absorbs them as engine-level invariants.
 
 Issue #262, carved from the #259 close-out (PR #260, RESOLUTION-259's
 sibling-site ledger — this plan CLOSES the sibling-site entries that
@@ -7,16 +21,26 @@ document named). Branch: `issue-262-entry-surface`, based on origin/main
 `git rev-list --count HEAD..origin/main` = 0, 2026-12-13). Baseline
 rule: `origin/main` explicitly, never the local stale `main` pointer.
 
-CONFIDENCE: 0.90 pre-review. Every site in §0 was read in THIS tree
-today (line numbers are this tree's). Residual risk: (a) the exact
-assertion mechanics of route-fact cells (consumes/produces attribute
-shape) will be settled by the first RED run against real fixtures;
-(b) the FES inherited-mechanism probe in §4.2 is a CODE-READ probe, not
-an empirical cell — recorded as such, with the empirical cell deferred
-to the mechanism-lane follow-up the coverage doc links; (c) the
-Consumes/Produces extension of the identity sweep (§1 R-group) is my
-reading of the charter's "ALL the REST annotation-identity sites of
-the route lane" — the plan-review loop rules on this scope call.
+CONFIDENCE: 0.88 pre-review, post-amendment (re-planned per the
+owner's fold directive). Every site in §0 was read in THIS tree
+(line numbers are this tree's); round-1's full receipt-check passed
+on the pre-amendment design and the folds carry over. NEW residual
+risk introduced by the amendment: (a) the generated-cell vehicle
+(@TestFactory over rows × axes, ~75-90 in-JVM compilation fixtures)
+is new machinery at this scale — the RED run measures the lane
+budget and §2.1's batching fold governs; (b) the row schema's
+exact shape (which fields the pilot's adapters actually consume vs
+which are declared-but-inert) is a design judgment the plan-review
+loop rules on; (c) the FES inherited-mechanism probe in §4.1 is a
+CODE-READ probe, not an empirical cell — recorded as such, with the
+empirical cell deferred to the mechanism-lane follow-up; (d) the
+Consumes/Produces extension of the identity sweep is my reading of
+the charter's "ALL the REST annotation-identity sites of the route
+lane" (round 1 CONCURRED — the ruling is recorded here); (e) the
+round-2 review of the pre-amendment plan was superseded mid-flight
+by this amendment — its findings on implementable mechanics are
+folded where still applicable, and the loop RESTARTS on the amended
+plan (the amendment's own process direction).
 
 ## 0. Preflight facts (each verified in the tree, 2026-12-13)
 
@@ -150,181 +174,176 @@ the route lane" — the plan-review loop rules on this scope call.
   live in `FrameworkEntrypointFactsTest` (fact-level
   `/dependency_injection` assertions, the K121/K259 shape).
 
-## 1. The GREEN change — one seam-wide policy per family
+## 1. The GREEN change — the registry pilot (one engine, rows, generated trust)
 
-### 1R. Route lane: `QUARKUS_REST_ANNOTATION_TYPES` + two shared helpers
+### 1.0 What the amendment changes (and what it does not)
 
-In `SourceMetadataScannerState`, beside `SPRING_ROUTE_ANNOTATION_TYPES`
-(:202):
+- **The engine is already generic** — `canonicalAnnotationOccurrences`
+  (TL12:49-86) with the header/body-scoped guard, the maskers, the
+  javac mirror arms. An embryonic annotation-mechanism registry EXISTS
+  (`FrameworkEntrypointScanning.AnnotationMechanism` + `Gate` +
+  `ClassCoAnnotation`, FES:39-180: Spring listeners, Scheduled,
+  Observes, ConsumeEvent — canonicalNames + co-annotations, consumed
+  by `addMatchingMechanisms`). The pilot GENERALIZES this shape; the
+  FES registries themselves stay untouched (the amendment's migration
+  discipline: families migrate opportunistically; a follow-up
+  boundary records the unification).
+- **The Quarkus REST family and the three injection markers become
+  ROWS** in a new `AnnotationSurfaceRegistry` (production schema);
+  the scanner sites consult rows instead of hardcoded names/sets. The
+  Spring route arm, the FES registries, and `cdiBean` are untouched
+  (documented over-approximation stands).
+- **Cells are GENERATED from each row (MANDATORY trust mechanism)**:
+  the JLS matrix is identical per row — only the canonical set and
+  the surface harness vary. Vehicle: `@TestFactory` (the established
+  dynamic-test pattern, E2eScenarioSuiteTest:42; junit-jupiter
+  aggregate carries jupiter-params). No family can skip a matrix cell
+  structurally — adding a row generates its full matrix.
+- **The registry + out-of-coverage ledger IS Track 2's deliverable**:
+  every surface is a ROW or an explicit LEDGER ENTRY (machine-check:
+  a consistency test over both). The prose doc
+  (§4) becomes the human rendering that cites rows/ledger entries.
+- **SPI super-type rows and registration call-site rows**: schema
+  defined, EMPTY in the pilot; servlets/websockets/gRPC/
+  MessageListener/RouterFunction and Quartz-registrar/ServiceLoader/
+  Router-DSL are DECLARED ledger entries with direction-of-failure —
+  follow-up ROWS, never new scanners, if the pilot proves the shape.
+- **Value extraction stays generic** (javac mirror arms as-is) with
+  the M-group set identity; per-row rationale lives IN the row
+  schema (the javadoc-rigor preservation rule — every row carries
+  its issue/plan/precedent citation).
+
+### 1.1 The registry schema (production, src/main)
 
 ```java
-// Canonical jakarta/javax.ws.rs identity for the REST route lane —
-// the ONLY sets the Quarkus arm admits (#262, the K81 lookalike
-// family, route edition; #259's seam-wide, never-per-arm discipline).
-// Path + the verb family + the media pair (all the route lane's
-// REST annotation-identity sites; the javac mirror stays authoritative
-// for VALUES when armed).
-static final Map<String, List<String>> QUARKUS_REST_ANNOTATION_TYPES = Map.of(
-    "Path", List.of("jakarta.ws.rs.Path", "javax.ws.rs.Path"),
-    "GET", List.of("jakarta.ws.rs.GET", "javax.ws.rs.GET"),
-    "POST", List.of("jakarta.ws.rs.POST", "javax.ws.rs.POST"),
-    "PUT", List.of("jakarta.ws.rs.PUT", "javax.ws.rs.PUT"),
-    "PATCH", List.of("jakarta.ws.rs.PATCH", "javax.ws.rs.PATCH"),
-    "DELETE", List.of("jakarta.ws.rs.DELETE", "javax.ws.rs.DELETE"),
-    "HEAD", List.of("jakarta.ws.rs.HEAD", "javax.ws.rs.HEAD"),
-    "OPTIONS", List.of("jakarta.ws.rs.OPTIONS", "javax.ws.rs.OPTIONS"),
-    "Consumes", List.of("jakarta.ws.rs.Consumes", "javax.ws.rs.Consumes"),
-    "Produces", List.of("jakarta.ws.rs.Produces", "javax.ws.rs.Produces"));
+/** One declarative annotation-surface row (#262 registry pilot). */
+record AnnotationSurfaceRow(
+    String simpleName,               // "Path", "GET", "Inject", ...
+    List<String> canonicalFqns,      // jakarta + javax spellings
+    OccurrenceScope scope,           // CLASS_HEADER | METHOD_BLOCK | PARAMETER
+    SurfaceKind kind,                // the engine adapter + cell harness selector
+    Gate gate,                       // bean ∨ declared (the FES Gate enum shape)
+    List<ClassCoAnnotation> coAnnotations, // reuse of the FES record shape
+    Certainty ceiling,               // e.g. POSSIBLE (routes, BFMRF:53-55)
+    String rationale) {}             // the javadoc-preservation rule
 ```
 
-In `SourceMetadataScannerTextLayer04`, beside
-`canonicalSpringAnnotationTypes` (:86): a `canonicalQuarkusRestTypes(
-simpleName)` resolver — the literal sibling, one shared map.
+`SurfaceKind` (pilot): `ROUTE_CLASS_GATE`, `ROUTE_VERB`,
+`ROUTE_VALUE` (Path value arms), `ROUTE_MEDIA` (Consumes/Produces),
+`INJECTION_MARKER` (field/method/constructor blocks — METHOD_BLOCK
+scope, body-scoped guard). The route lane's rows: Path, GET, POST,
+PUT, PATCH, DELETE, HEAD, OPTIONS, Consumes, Produces (the §1R
+canonical sets verbatim); the injection rows: Inject, Autowired,
+Resource. `SpiSuperTypeRow` (frameworkBaseFqn → mechanism + member
+selector) and `RegistrationCallSiteRow` (receiverType + methodPattern
+→ bound member) are declared as records with EMPTY pilot contents and
+the ledger entries below.
 
-Two shared route-seam helpers (placed in the route responsibility
-layer, the FRS/TL16 seam — one policy, all sites):
+### 1.2 The engine adapters (one policy, all sites — the round-1/2 folds as invariants)
 
-1. `canonicalRestRouteAnnotation(file, owner, block, simpleName,
-   headerScoped)` — admission/presence: guarded
-   `canonicalAnnotationOccurrences` non-empty over the canonical set
-   for `simpleName`. ONE call shape; every gate site passes its owner
-   and scope form:
-   - `frs:75` class gate: `owner = file.typeName()`, `headerScoped =
-     true` (the #259 twin+K259d precedent: class-header occurrences).
-   - `frs:344` method-level `@Path`: `owner = scanner.ownerTypeFor(
-     file, method)` (the same owner the mirror lookup uses, FRS:176),
-     `headerScoped = false` (method-annotation-block occurrences, the
-     FES addMatchingMechanisms / K133 body form).
-   - `routeAnnotations` verb gate (TL16): `owner` threaded from the
-     FRS:180 call site (the method's `ownerTypeFor` value),
-     `headerScoped = false`.
-2. `canonicalRestValueOccurrences(file, owner, block, simpleName,
-   headerScoped)` — VALUE extraction for the fallback arms: the guarded
-   canonical occurrences (each occurrence carries its `arguments`
-   text, TextLayer09:41-43), so a lookalike occurrence's arguments are
-   never extracted. Callers: FRV:75 (class paths; header form, owner
-   `file.typeName()`), FRS:276-278 (method paths; body form, owner
-   `ownerTypeFor`), FRV mediaValues' two QUARKUS textual fallbacks
-   (class block header form; method block body form). The
-   literal-extraction semantics of the underlying helpers are
-   preserved VERBATIM per-occurrence (round-1 review finding 3):
-   `pathValues` keeps its all-or-nothing decline on non-literal
-   values (TextLayer16:149-160); the media arms keep the
-   per-occurrence union with skip-blank and raw non-literal fallback
-   (TextLayer14:20-44) plus the `MediaType` constant map
-   (TextLayer08:195-204) — `@Consumes(MediaType.APPLICATION_JSON)`
-   keeps answering exactly as today.
+Three front-ends over the existing engine, one per adapter class:
 
-**M-group (round-1 review finding 1) — canonical mirror identity for
-the value arms.** `JavacFrameworkAnnotationValues.uniqueMirror` gains
-a set-parameterized overload
-`uniqueMirror(mirrors, simpleName, Set<String> canonicalSet)`: a
-mirror is adopted only when its fully-qualified annotation name is in
-the set (the value semantics otherwise identical — the mirror stays
-AUTHORITATIVE for values once it is canonically the REST annotation;
-a `demo.Path` mirror is not, and is no longer adopted). The QUARKUS
-value arms — `pathValuesOutcome` (FRS:274-276, FRV:70-72) and the two
-media `valuesOutcome` arms (FRV:171-174) — pass the
-`QUARKUS_REST_ANNOTATION_TYPES` entry for their name; the SPRING arms
-(FRS:282-284, FRV:79-91, already canonical=true) are re-pointed at
-their sets with behavior-identity (the existing Spring-hardcoded
-filter at JavacFrameworkAnnotationValues:344-346 generalizes into the
-overload; no Spring behavior change). Verified behavior-neutral for
-existing green cells: unresolved jakarta/javax mirrors are value-less
-so `mirrorCovers` already failed for them (fallback governs, unchanged);
-stubbed lanes answer from canonical mirrors (unchanged); only the
-lookalike-mirror adoption changes, and it is the fabrication channel
-this PR exists to close.
+1. `surfaceDeclared(row, file, owner, rawBlock)` — PRESENCE semantics:
+   ALWAYS `maskAnnotationArguments` first (the G-group becomes a
+   structural invariant of the adapter, not a per-site choice — the
+   #259 twin discipline), then the guarded
+   `canonicalAnnotationOccurrences` with `headerScoped` derived from
+   `row.scope()`. Consumed by: `frs:75` (ROUTE_CLASS_GATE),
+   `frs:344` (ROUTE_VALUE presence), the verb gate (ROUTE_VERB),
+   the injection call sites (INJECTION_MARKER; `hasInjectionAnnotation`
+   stays the shared mask primitive — its leak pin remains
+   load-bearing, AnnotationMarkerPolicyTest untouched).
+2. `surfaceValueOccurrences(row, file, owner, rawBlock)` — VALUE
+   semantics: the guarded canonical occurrences over the RAW block
+   (arguments preserved), extraction reusing the underlying helpers
+   VERBATIM (pathValues all-or-nothing, media per-occurrence union +
+   MediaType map — round-1 finding 3). Consumed by: FRV:75 class
+   paths, FRS:276-278 method paths, FRV:170-178 media fallbacks.
+   The VALUE-nested residual (matrix row 10) is ledgered with the
+   K262q loud PIN cell.
+3. `surfaceMirror(mirrors, row)` — MIRROR identity: the
+   set-parameterized `uniqueMirror` overload (round-1 finding 1);
+   `pathValuesOutcome` (FRS:274-276, FRV:70-72) and both media
+   `valuesOutcome` arms (FRV:171-174) pass the row's canonical set;
+   the Spring arms re-point at their sets with behavior-identity
+   (JavacFrameworkAnnotationValues:344-346 generalizes; no Spring
+   behavior change).
 
-**G-group (round-1 review finding 2) — the K127h mask at the three
-PRESENCE gates.** `frs:75` (class gate) and `frs:344` (method
-`quarkusExplicitPath`) receive `maskAnnotationArguments(<raw block>)`
-— the exact #259 twin discipline (the mask is ADDED, the canonical
-check runs over the masked block, so a `@Wrap(@Path("/unused"))`
-VALUE occurrence no longer fires the gate); the verb gate
-(FRS:180 → `routeAnnotations`) receives the masked method block the
-same way. Symbol rendering is DELIBERATELY NOT masked —
-`routeSymbols` keeps the RAW blocks so existing symbol assertions
-(`@Path("/transfers")` at JavaAnalysisAdapterTest:164) stay green
-zero-edit (zero-edit discipline overrides the FES masked-symbol
-contract here; the divergence is a one-line boundary note in
-RESOLUTION-262). The VALUE-extraction arms cannot take the mask
-(arguments would blank) — that residual is ledgered in §3 with the
-K262q loud PIN cell.
+### 1.3 Route lane rewiring (Quarkus arm only)
 
-`routeSymbols`' QUARKUS arms (TL16:174-181) switch to the canonical
-occurrences' sources for `Path`/`Consumes`/`Produces`/the admitted verb
-(owner threaded from the FRS:387 call site: class `file.typeName()`
-header form, method `ownerTypeFor` body form) — the SPRING arms are
-already canonical (`addCanonicalSymbols`), untouched.
-
-Facade threading (signatures that gain an owner parameter, all
-single-caller): `scanner.routeAnnotations(...)` →
-`routeAnnotations(file, owner, block, framework)`;
-`scanner.routeSymbols(...)` gains the method owner; the
-`RouteAnnotationRequest`/`RouteMethodRequest` records gain the computed
-owner field (PMD ExcessiveParameterList: grouped in the record, the
-existing pattern at FRS:19-28). `fixedHttpMethod`, `httpMethods`,
+The §-sites consult the adapters: `frs:75` (class gate, header form,
+owner `file.typeName()`), `frs:344` + `frs:276-278` (method block,
+body form, owner `ownerTypeFor(file, method)` — the same value the
+mirror lookup uses), the verb gate at `frs:180`
+(`routeAnnotations(file, owner, maskedBlock, framework)`), the FRV
+value fallbacks, and `routeSymbols`' QUARKUS arms (TL16:174-181 —
+canonical occurrences' sources; symbol rendering NOT masked, the
+zero-edit boundary note stands). Facade threading: owners threaded as
+in the pre-amendment design (single-caller signatures; the
+`RouteAnnotationRequest`/`RouteMethodRequest` records gain the owner
+field, the FRS:19-28 pattern). `fixedHttpMethod`/`httpMethods`/
 `intersectHttpMethods` untouched (derived from the admitted name).
+Spring arms untouched.
 
-**Mirror VALUES authority statement (revised per finding 1):** the
+### 1.4 Injection-marker rewiring (the comment-finding cell)
+
+The four call sites (IMS:63, IMS:150, FIS:53, FIS:56) consult
+`surfaceDeclared` over the three INJECTION_MARKER rows with the
+behavior-neutral owner hoists (round-1 finding 4: field
+`typeContaining(file, matcher.start())` hoisted from IMS:110; method
+`ownerTypeFor` from IMS:163; the FIS:52-53 `anyMatch` goes per-item
+with `typeContaining(file, item.start())`; the FIS:56 owner hoisted
+from :64; PMD placement note per AGENTS). No fifth call site exists
+(grep receipt). The helper `canonicalInjectionAnnotationDeclared`
+collapses into the adapter consult (same body).
+
+### 1.5 The pilot rows (canonical set content, carried by the registry)
+
+The ten route rows and three injection rows carry exactly these
+canonical sets (the pre-amendment `QUARKUS_REST_ANNOTATION_TYPES` /
+`INJECTION_MARKER_ANNOTATION_TYPES` content, now row data — one
+shared declaration, per-row rationale strings citing #262, the K81
+family, and the relevant precedent):
+
+- `Path` → `jakarta.ws.rs.Path`, `javax.ws.rs.Path` —
+  ROUTE_CLASS_GATE (class gate, header form) AND ROUTE_VALUE
+  (method block + class block value arms, body/header forms
+  respectively; `frs:344` presence consults the value row);
+- `GET`/`POST`/`PUT`/`PATCH`/`DELETE`/`HEAD`/`OPTIONS` → the
+  jakarta.ws.rs + javax.ws.rs spelling of each — ROUTE_VERB
+  (method block, body form);
+- `Consumes`/`Produces` → both ws.rs spellings — ROUTE_MEDIA
+  (class block header form + method block body form);
+- `Inject` → `jakarta.inject.Inject`, `javax.inject.Inject`;
+  `Autowired` → `org.springframework.beans.factory.annotation.Autowired`;
+  `Resource` → `jakarta.annotation.Resource`, `javax.annotation.Resource`
+  — INJECTION_MARKER (field/method/constructor blocks, body form; the
+  E-add-1 mask primitive stays load-bearing in
+  `hasInjectionAnnotation`, its AnnotationMarkerPolicyTest leak pin
+  intact).
+
+Gate/co-annotation/ceiling fields for the pilot rows: route rows
+carry the route lane's existing gate semantics (class @Path required
+for Quarkus routes, `methodPathsAllowed:356`) and the POSSIBLE
+ceiling (BFMRF:53-55); injection rows carry the injection seam's
+existing gates (bean-gated per call site) and its existing certainty
+ladder. The pilot does NOT re-express working gate logic as data —
+the rows supply IDENTITY (sets + scope + kind); the scanner retains
+its flow-control (migration discipline: existing scanners stay;
+rows are consulted, not substituted).
+
+**Mirror VALUES authority statement (round-1 finding 1):** the
 mirror arms keep values authority, now with canonical SET identity
-(the M-group). The canonical policy applies to gates, fallback
-identity, and mirror identity alike — "mirror untouched" was the
-round-1 draft's error; the only mirror change is WHICH mirror is
-adopted, never what it answers.
+(the `surfaceMirror` adapter). The canonical policy applies to
+gates, fallback identity, and mirror identity alike — the only
+mirror change is WHICH mirror is adopted, never what it answers.
 
-### 1I. Injection markers: one helper, four call sites (the comment-finding cell)
-
-In `SourceMetadataScannerState`, a dedicated map (reuse of literals,
-not of `SPRING_BEAN_ANNOTATION_TYPES` — a different seam's policy
-object must not be forked by reference):
-
-```java
-// #262 (issue comment): canonical identity for the injection markers —
-// the natural sets. The mask policy (E-add-1) stays in
-// hasInjectionAnnotation; this set is the IDENTITY layer added beside it.
-static final Map<String, List<String>> INJECTION_MARKER_ANNOTATION_TYPES = Map.of(
-    "Inject", List.of("jakarta.inject.Inject", "javax.inject.Inject"),
-    "Autowired", List.of(
-        "org.springframework.beans.factory.annotation.Autowired"),
-    "Resource", List.of("jakarta.annotation.Resource", "javax.annotation.Resource"));
-```
-
-One shared helper, TL13, beside the unchanged mask primitive:
-
-```java
-/** True when the (masked) block declares a REAL @Inject/@Autowired/@Resource
- *  that binds canonically for {@code owner}'s scope (the #259 discipline:
- *  the E-add-1 mask stays load-bearing — the canonical check is ADDED). */
-static boolean canonicalInjectionAnnotationDeclared(
-    SourceFile file, String owner, String block) { ... }
-```
-
-Body: first the shared mask primitive (`hasInjectionAnnotation(block)`
-— keeps the K120/E-add-1 semantics and its documented leak pin
-load-bearing), then, per marker name, the guarded
-`canonicalAnnotationOccurrences(file, owner, maskedBlock, name, set,
-false)` (all four sites are member/body occurrences — field, method,
-constructor blocks — the K133 body-scoped form; the member-namesake
-guard applies, the JDK-4901280 header form does not arise in this
-seam).
-
-The FOUR call sites (IMS:63, IMS:150, FIS:53, FIS:56) switch to the
-helper; the owner hoists (finding 4, all behavior-neutral — the owner
-computations have no side effects and no ordering coupling):
-- field (IMS:63): hoist `owner = scanner.typeContaining(file,
-  matcher.start())` (today at :110) before the canonical helper call;
-- method (IMS:150): hoist the `ownerTypeFor(file, method)`
-  normalization (today at :163);
-- constructor explicit-arm (FIS:52-53): the `anyMatch` becomes
-  per-item with `typeContaining(file, item.start())`
-  (PMD note: the lambda hoist is behavior-identical; if PMD requires
-  helper placement, keep behavior identical and document the
-  placement in the commit message, per AGENTS);
-- per-constructor `annotated` (FIS:56): hoist the owner from :64.
-
-No fifth call site exists (grep receipt).
+**Zero-edit boundary note (round-1 finding 2):** symbol rendering is
+DELIBERATELY NOT masked — `routeSymbols` keeps the RAW blocks so
+existing symbol assertions (`@Path("/transfers")` at
+JavaAnalysisAdapterTest:164) stay green zero-edit; the divergence
+from the FES masked-symbol contract is a boundary note in
+RESOLUTION-262.
 
 ## 2. Equivalence-class matrix (JLS 6.5/6.4.1/6.3 — the #259 matrix, this seam's sites)
 
@@ -339,17 +358,17 @@ constructor-body occurrences), not a re-derivation of row semantics:
 | # | Binding form | javac binds | Route result | Injection result |
 |---|---|---|---|---|
 | 1 | On-demand import (`import jakarta.ws.rs.*;`) | package member | DECLINE | DECLINE — family-wide helper behavior (§3) |
-| 2 | Same-package lookalike, no import (`demo.Path`/`demo.Inject`/`demo.GET`) | the lookalike | DECLINE — K262a (class), K262b (method), K262c (verb), K262j (Inject), K262o (Autowired) |  |
-| 3 | Same-CU/nested lookalike (member `@interface Path` in the OWNER's own body), WITH canonical import, method-block occurrence | the MEMBER (shadows the import in the enclosing body, JLS 6.4.1/6.3; K133) | DECLINE at method blocks — K262f | DECLINE — K262k |
-| 4 | Canonical single-type import, no namesake | the canonical type | ADMIT — K262g (javax spellings), K262l/K262n/K262pResource (markers) |  |
-| 5 | Canonical import + member namesake, CLASS-HEADER occurrence (namesake's enclosing = the admitted type itself) | the IMPORT (JDK-4901280: body scope does not cover the own header; headerScoped=true) | ADMIT — K262h | n/a (no header sites in the injection seam) |
-| 5b | Canonical import + member namesake in a SIBLING top-level type (class-header occurrence at another type's header) | the IMPORT (sibling body out of scope, z23c10) | ADMIT — K262i | n/a (same-file sibling is in scope for a BODY occurrence's owner chain only if it encloses — a sibling never does; covered structurally by the shared guard) |
-| 6 | Qualified spelling (`@jakarta.ws.rs.Path(...)`, `@jakarta.inject.Inject(...)`) | the named type | ADMIT, mixed-occurrence value cell K262e | ADMIT — K262m |
+| 2 | Same-package lookalike, no import (`demo.Path`/`demo.Inject`/`demo.GET`) | the lookalike | DECLINE — the lookalike-decline axis, per row |  |
+| 3 | Same-CU/nested lookalike (member `@interface Path` in the OWNER's own body), WITH canonical import, method-block occurrence | the MEMBER (shadows the import in the enclosing body, JLS 6.4.1/6.3; K133) | DECLINE at method blocks — the namesake-shadow axis, per row | same axis on the marker rows |
+| 4 | Canonical single-type import, no namesake | the canonical type | ADMIT — the canonical-admit and javax-admit axes, per row |  |
+| 5 | Canonical import + member namesake, CLASS-HEADER occurrence (namesake's enclosing = the admitted type itself) | the IMPORT (JDK-4901280: body scope does not cover the own header; headerScoped=true) | ADMIT — the header-scope-pin axis, per CLASS_HEADER-scope row | n/a (no header sites in the injection seam) |
+| 5b | Canonical import + member namesake in a SIBLING top-level type (class-header occurrence at another type's header) | the IMPORT (sibling body out of scope, z23c10) | ADMIT — the sibling-namesake axis, per CLASS_HEADER-scope row | n/a (a sibling never encloses a body occurrence's owner; covered structurally by the shared guard) |
+| 6 | Qualified spelling (`@jakarta.ws.rs.Path(...)`, `@jakarta.inject.Inject(...)`) | the named type | ADMIT — the qualified-admit axis; the mixed-occurrence value axis for value rows | ADMIT — the qualified-admit axis, per marker row |
 | 7 | Method-local namesake + import | the import (locals out of scope at headers/blocks, K90) | covered by the guard's own family receipt — no cell | same |
 | 8 | Whitespace-qualified spelling (`@jakarta . ws . rs . Path`) | the named type | NO occurrence at all (TextLayer09:26 regex is tight) — DECLINE; §3 residual | same |
-| 9 | VALUE-nested occurrence (`@Wrap(@Path("/x"))` with canonical import) at a PRESENCE gate | the nested annotation is `@Wrap`'s VALUE, never a binding of `Path` | DECLINE after the G-group mask (the K127h discipline, #259) — cell K262r | outside this seam (injection gates already mask, E-add-1) |
-| 10 | VALUE-nested occurrence in a VALUE-extraction arm (mirror disarmed, fallback armed) | as above | ADMIT-direction residual (raw arguments required for extraction; `AnnotationOccurrence` carries no positions) — loud PIN cell K262q, ledgered §3, follow-up issue |  |
-| 11 | Lookalike mirror on the javac index (M-group) | javac binds the lookalike type | DECLINE after the set-parameterized `uniqueMirror` (a `demo.Path` mirror is never adopted; a canonical REST mirror stays VALUES-authoritative) — closed jointly with rows 2/3 by K262b/d/f | n/a (the injection seam's mirrors are qualifier-correlated, #197) |
+| 9 | VALUE-nested occurrence (`@Wrap(@Path("/x"))` with canonical import) at a PRESENCE gate | the nested annotation is `@Wrap`'s VALUE, never a binding of `Path` | DECLINE after the adapter mask (the K127h discipline, #259) — the nested-value-gate axis, per gate row | outside this seam (injection gates already mask, E-add-1) |
+| 10 | VALUE-nested occurrence in a VALUE-extraction arm (mirror disarmed, fallback armed) | as above | ADMIT-direction residual (raw arguments required for extraction; `AnnotationOccurrence` carries no positions) — the leak-pin axis, per value row, ledgered §3 + follow-up issue |  |
+| 11 | Lookalike mirror on the javac index (M-group) | javac binds the lookalike type | DECLINE after the set-parameterized `uniqueMirror` (a `demo.Path` mirror is never adopted; a canonical REST mirror stays VALUES-authoritative) — closed jointly with rows 2/3 by the lookalike-decline axis on the value rows | n/a (the injection seam's mirrors are qualifier-correlated, #197) |
 
 Pairwise interactions probed: lookalike × gate-vs-value site (K262a vs
 K262b), lookalike × verb family (K262c), lookalike × media values
@@ -359,125 +378,102 @@ guard at the two route site forms), marker axis Inject/Autowired/
 Resource (j/k/l/n/o + the Resource PIN), site form × shadow
 (member-namesake at a method block for route AND injection — f/k).
 
-### 2.1 Cells (all NEW; route cells in JavaAnalysisAdapterTest,
-injection cells in FrameworkEntrypointFactsTest — the K121/K127h
-assertion shape; ZERO edits to existing tests; route cells on the
-QUARKUS arm unless noted)
+### 2.1 Cells — GENERATED from each row (the mandatory trust mechanism), plus bespoke seam cells
 
-- **K262a (RED)** class-gate lookalike: `demo/Path.java` lookalike,
-  class `@Path("/x")` (no ws.rs import) + `@GET` method → 0 routes
-  (RED: one GET route mints today through the `:75` gate → the
-  `:118-122` selection → `routesForMethod:180`'s verb arm →
-  `routeVariants:374-393`; closes under GREEN via the class gate AND
-  the `methodPathsAllowed` end-gate at `:356`, `request.quarkusClassPath()`
-  false).
-- **K262b (RED)** method-values lookalike: class
-  `@jakarta.ws.rs.Path("/r")` (real, imported), method lookalike
-  `@Path("/m")` (no import) + real `@GET` → route path is `/r`, NOT
-  `/r/m` (RED today through BOTH channels: the lookalike yields a
-  value-bearing MIRROR that `uniqueMirror(..., false)` adopts at
-  FRS:274-278, and the textual fallback independently extracts `/m`
-  when the mirror is disarmed; GREEN closes both — M-group +
-  canonical fallback).
-- **K262c (RED)** verb lookalike: `demo/GET.java` lookalike, real
-  class `@Path` import, method `@GET` (lookalike) only → 0 routes
-  (RED: the verb gate admits today).
-- **K262d (RED)** media lookalike: real route (imported
-  `@Path`/`@GET`), method block lookalike `@Consumes("text/csv")` →
-  consumes attributes carry no fabricated media value (RED today
-  through the same dual channel — lookalike mirror adoption at
-  FRV:171-174 and the `mediaValues` fallback; GREEN closes both, and
-  the real `@Consumes(MediaType.APPLICATION_JSON)` positive shape in
-  the same fixture keeps answering, pinning the finding-3 semantics).
-- **K262e (RED)** mixed-occurrence class paths: class header carries
-  qualified real `@jakarta.ws.rs.Path("/a")` AND lookalike
-  `@Path("/b")` → class paths `["/a"]` only (RED: `["/a","/b"]`
-  today; pins that VALUE extraction filters per-occurrence, not just
-  gate presence).
-- **K262f (RED)** member-namesake shadows the import at the METHOD
-  block (route, row 3): class imports `jakarta.ws.rs.Path`, declares
-  member `@interface Path`, method `@Path("/m") @GET` → method path
-  declines → route path is the class path (RED today: the in-file
-  namesake resolves on the javac index too, so the mirror channel
-  AND the fallback both yield `/m`; GREEN closes both).
-- **K262g (PIN)** javax spellings: `import javax.ws.rs.Path;`
-  `javax.ws.rs.GET` → routes as today (pins the javax half of every
-  set; the route lane has no javax control today).
-- **K262h (PIN)** self-member namesake at the CLASS header (row 5,
-  JDK-4901280): class imports `jakarta.ws.rs.Path`, declares member
-  `@interface Path`, header `@Path("/x")` → class gate ADMITS (pins
-  headerScoped=true at THIS seam's class gate — the K259d analog).
-- **K262i (PIN)** sibling-top-level namesake (row 5b, z23c10): two
-  top-level types in one CU; the sibling declares the namesake; the
-  admitted type's header `@Path` → ADMIT (pins the header guard's
-  proper-ancestor boundary at this seam).
-- **K262j (RED)** injection lookalike (the issue comment's cell):
-  `demo/Inject.java` lookalike, canonical `@ApplicationScoped` bean,
-  field `@Inject H h;` → 0 injection facts (RED: 1 mints today).
-- **K262k (RED)** injection member-namesake shadow (row 3): bean
-  imports `jakarta.inject.Inject`, declares member
-  `@interface Inject`, field `@Inject H h;` → 0 facts (RED: 1 today).
-- **K262l (PIN)** `javax.inject.Inject` spelling on a bean → facts as
-  today (pins the javax half of the Inject set).
-- **K262m (PIN)** qualified `@jakarta.inject.Inject` (no import) →
-  facts as today (K259f analog).
-- **K262n (PIN)** Spring `@Autowired` with the canonical
-  `org.springframework...Autowired` import → facts as today (positive
-  control; protects against set-typos in the Autowired entry).
-- **K262o (RED)** Spring `@Autowired` lookalike (`demo` @interface) on
-  an admitted Spring component → 0 facts (RED: mints today; the
-  Autowired-set decline direction).
-- **K262p (PIN)** `javax.annotation.Resource` on a Spring bean →
-  facts as today (the Resource set; javax half has no in-seam control
-  today).
-- **K262q (PIN-residual, row 10)** the VALUE-extraction leak pin:
-  real class `@jakarta.ws.rs.Path("/a")` (direct, imported) AND
-  `@Wrap(@Path("/b"))` in the same header (canonical import in force)
-  → class paths are `["/a", "/b"]` today AND after GREEN (the
-  extraction needs raw arguments; `AnnotationOccurrence` carries no
-  positions — the masked-block alignment redesign is the follow-up
-  issue). Asserting the leak PRESENT makes the residual loud: if
-  extraction ever learns to skip nested values, this cell fails and
-  forces the ledger update (the AnnotationMarkerPolicyTest fail-open
-  pin precedent). Gate-side twin is K262r.
-- **K262r (RED, row 9)** the G-group gate mask: `@Wrap(@Path("/x"))`
-  VALUE at the CLASS gate (no direct `@Path`), `@GET` method → 0
-  routes (RED: the raw-occurrence class gate arms today; GREEN
-  masks the gate and the route dies). Companion shapes in the same
-  cell: a method block whose `@Path("/m")` occurrence is only a
-  nested VALUE (`@Wrap(@Path("/m"))`) on a real-rooted class → route
-  path is the bare class path, not `/r/m`; and `@Wrap(@GET)` on a
-  rootless method leaves 0 routes (the verb gate masked).
+`GeneratedAnnotationSurfaceMatrixTest` (new test class, `@TestFactory`
+— the E2eScenarioSuiteTest:42 precedent; junit-jupiter aggregate
+carries jupiter-params): for EVERY AnnotationSurfaceRow × EVERY
+applicable axis below, one named dynamic test whose fixture is
+generated from the row's data (simpleName, canonicalFqns, scope,
+kind) and a per-kind harness template. The JLS matrix is IDENTICAL
+per row — only the canonical set and harness vary. Adding a row
+generates its full matrix structurally; no family can skip a cell.
 
-Track 2 pin-the-miss cells (green before AND after; boundary-pinning,
-§4):
+**Axes** (applicability per SurfaceKind in parentheses):
+1. lookalike-decline (all rows): `demo/{Name}.java` same-package
+   lookalike + the harness usage with NO canonical import → the row's
+   observable declines (0 routes / bare route path / no media value /
+   0 injection facts). RED today; GREEN closes it. For the value rows
+   the RED mint flows through BOTH channels (lookalike mirror
+   adoption + textual fallback — round-1 finding 1); for gate rows
+   through the raw-occurrence gate; for the verb row through the verb
+   gate; the class-gate row ALSO closes via the `:356` end-gate.
+2. canonical-admit (all rows): the jakarta import harness → today's
+   behavior preserved (positive control; protects against set typos).
+3. javax-admit (rows whose set carries a javax spelling): the javax
+   import harness → today's behavior preserved.
+4. qualified-admit (all rows): the qualified spelling
+   (`@jakarta.ws.rs.Path(...)` / `@jakarta.inject.Inject(...)`, no
+   import) → admits (the K81 shadow-proof precedent; the
+   JavaAnalysisAdapterTest:3003 shape).
+5. namesake-shadow-decline (all rows): canonical import + member
+   `@interface {Name}` in the occurrence's enclosing body → the
+   body-scoped guard declines (matrix row 3; the K133 form at
+   METHOD_BLOCK rows; the header form is exercised by axis 6).
+6. header-scope-pin + sibling-namesake (CLASS_HEADER-scope rows —
+   the Path class gate): self-member namesake at its own header
+   ADMITS (JDK-4901280, matrix row 5); a sibling top-level type's
+   namesake does NOT shadow (z23c10, row 5b). PIN cells — green
+   before AND after; they pin the headerScoped=true choice at this
+   seam (the K259d/K259h analogs).
+7. nested-value-gate-decline (gate rows: ROUTE_CLASS_GATE,
+   ROUTE_VERB, ROUTE_VALUE's :344 presence): `@Wrap(@{Name}("..."))`
+   VALUE at the gate → declines (matrix row 9; the adapter's
+   always-mask invariant). RED today (raw gates fire), GREEN closes.
+8. mixed-occurrence-values (value rows: Path, Consumes, Produces):
+   a block holding BOTH a qualified real occurrence AND a lookalike
+   simple occurrence → only the canonical occurrence's values
+   extract (per-occurrence filtering, matrix row 6). RED today.
+9. leak-pin (value rows): `@Wrap(@{Name}("/leak"))` under a canonical
+   import beside a direct real occurrence → the leaked value is
+   PRESENT before AND after (matrix row 10; the fail-open pin
+   precedent — if extraction ever learns to skip nested values, the
+   axis fails and forces the ledger update).
 
-- **K262m1 (PIN-miss)** Quarkus inherited handler: `Base` (own
-  `@Path("/base")` + `@GET` handler) + `Sub @Path("/sub") extends
-  Base` → ONLY `Base`'s own routes exist; `Sub` mounts no inherited
-  handler routes — asserted WITH the boundary comment + issue link
-  (FKLPATH-style pin; §4.1).
-- **K262m2 (PIN-miss)** Spring inherited handler: `Base` is itself
-  `@RestController` with its own `@GetMapping("/base")` handler;
-  `Sub` is `@RestController @RequestMapping("/sub") extends Base` →
-  `Base`'s own route IS emitted (the pin's positive half — the split
-  is real, not vacuous), and `Sub` mounts NO inherited handler routes
-  (the `:116-121` own-methods filter; the pin's negative half with
-  the boundary comment + issue link).
-- **K262m3 (PIN-miss)** nested-resource route miss: top-level class
-  declares a nested `static` resource class with `@Path` + `@GET` → 0
-  routes for the nested type (pins the `:118-120` nested half of the
-  same filter; cross-references the existing inline pin at
-  JavaAnalysisAdapterTest:2828, which asserts the same absence
-  without the boundary comment — this cell adds the declared-coverage
-  link, it does not duplicate coverage).
+**Harnesses** (per SurfaceKind, reusing the existing test machinery
+— the `quarkusRoot(...)` fixture builders and fact-assertion helpers
+of JavaAnalysisAdapterTest/FrameworkEntrypointFactsTest):
+- ROUTE_CLASS_GATE (Path class gate): route-existence + path
+  assertions;
+- ROUTE_VERB: route httpMethod assertions;
+- ROUTE_VALUE (Path method/block values + the :344 presence):
+  route-path assertions;
+- ROUTE_MEDIA (Consumes/Produces): route consumes/produces attribute
+  assertions (the real `@Consumes(MediaType.APPLICATION_JSON)`
+  positive shape rides axis 2 — the finding-3 semantics pin);
+- INJECTION_MARKER: `/dependency_injection` fact assertions (the
+  K121/K259 shape).
 
-RED commit = K262a/b/c/d/e/f/r + j/k/o (+ all PIN cells present, green
-pre-change; K262q asserts the leak and is green before AND after);
-the RED run is the empirical probe of every RED claim
-(targeted `-Dtest` first, full gates at GREEN). The pin-the-miss cells
-K262m1-3 land with the Track 2 documentation commit (they pin today's
-behavior and stay green throughout).
+**RED discipline under the amendment (tests define the contract):**
+the RED commit carries the generator + the row SPECS declared in
+test code (the same data the production registry will carry); every
+applicable dynamic cell must fail or pass exactly as the axis
+predicts (the RED run is the empirical probe of every prediction).
+The GREEN commit lands the production `AnnotationSurfaceRegistry`
+with the same rows, rewires §1.3/§1.4's sites to the adapters, and
+the generator then reads the production rows (the test-side specs
+collapse into the production declaration — one source of truth; the
+RED receipt lives in the commit message).
+
+**Budget note:** 13 rows × 5-9 applicable axes ≈ 75-90 small
+in-JVM-compilation fixtures — comparable to the existing suite's
+scale (1602 tests). If the RED run shows the lane budget exploding,
+the per-row axes may batch into one dynamic test per row × axis
+GROUP with multiple assertions (still generated, still named per
+row × axis) — a measured, documented fold, not a scope cut.
+
+**Bespoke cells that stay** (they pin seam facts outside the
+per-row matrix):
+- K262m1 (Quarkus inherited-handler miss), K262m2 (Spring inherited
+  handler, `Base` itself `@RestController @GetMapping` so the split
+  is not vacuous), K262m3 (nested-resource miss, cross-referencing
+  the existing inline pin at JavaAnalysisAdapterTest:2828) — green
+  before and after; boundary comments + issue links; they pin
+  route-selection coverage, not identity (§4.2).
+- The ledger consistency test (§4.1): every entry in the
+  out-of-coverage ledger is well-formed (name, direction-of-failure,
+  residual status, issue link), and the three pin-the-miss cells'
+  boundary comments cite their ledger entries.
 
 ## 3. Boundary / residual ledger (decline-direction unless noted; never fixed in-PR)
 
@@ -535,63 +531,81 @@ behavior and stay green throughout).
   name-classification)**: unchanged, a name-classification list, not
   an admission (the RESOLUTION-259 sibling-site precedent).
 
-## 4. Track 2 — the declared-coverage document
+## 4. Track 2 — the machine-checkable coverage declaration (registry + ledger)
 
-### 4.1 The deliverable
+### 4.1 The deliverable (amended form)
 
-`docs/entry-surface-coverage.md`: one row per entry-surface class the
-adapter models, each with DIRECTION-OF-FAILURE (fabrication vs
-false-silence), coverage status, and residual receipts:
-
-1. **HTTP routes, Spring** — identity canonical (State:202-209 +
-   canonicalSpringAnnotation gates; #259-era). Coverage:
-   top-level type's OWN methods only (`:118-120`) — inherited
-   handlers and nested-type handlers MISSED (false-silence;
-   K262m2/m3 pins; follow-up candidate). Anonymous members declined
-   by design (FV11, binary-owner-unnameable receipt). Values:
-   javac-mirror-authoritative, fallback canonical since #246-era
-   Spring maps.
-2. **HTTP routes, Quarkus** — identity canonical AFTER this PR
-   (Track 1). Coverage: same `:118-120` boundary (K262m1 pin;
-   inherited handler miss = the issue's headline false-silence
-   entry), same FV11 design decline. Values: mirror-authoritative;
-   fallback identity canonical after this PR.
-3. **Mechanism entrypoints** (FES registry: ConsumeEvent, Scheduled,
-   Observes, Quartz and listener mechanisms as the registry holds
-   them) — identity canonical per `AnnotationMechanism.canonicalNames`
-   (+ the #246-B guarded path where owner is in hand — CR-1/#248 T1's
-   single-type-import window receipt). Inheritance: @Observes has the
-   per-signature inherited witness channel
-   (`InheritedObserverScanning`, the #238/K144 receipts);
-   ConsumeEvent/Scheduled pass EMPTY witness maps (FES:199-200/:217) —
-   CODE-READ probe: a base-declared @ConsumeEvent/@Scheduled method is
-   scanned in the base's own file under the base's own gate; a
-   non-bean base with a bean subclass is NOT covered — recorded as a
-   declared false-silence residual with the empirical cell deferred to
-   the mechanism-lane follow-up.
-4. **Main methods** (`FrameworkMainMethodScanning`) — enumerated with
-   its gates; no identity exposure (no framework annotation).
-5. **The shared canonical-family residuals** (§3) one row each, both
-   directions marked.
-
-The document states the consumer contract at the top: every
-entry-surface class is either COVERED (a seam + a cell), or DECLARED
-(name, direction, boundary sentence, issue link) — the
+The registry IS the coverage declaration: every surface is a ROW
+(covered, ceiling declared, rationale cited) or an explicit
+OUT-OF-COVERAGE LEDGER ENTRY (machine-checkable). The ledger is a
+production-visible declaration (part of the registry class, its
+`OutOfCoverageEntry` records: surface name, direction-of-failure,
+residual status, issue link, rationale), asserted well-formed by the
+ledger consistency test (§2.1 bespoke cells). The prose rendering
+`docs/entry-surface-coverage.md` cites rows and ledger entries and
+carries the consumer contract at the top: every entry-surface class
+is either COVERED (row + generated matrix) or DECLARED (ledger entry
+with name, direction, boundary sentence, issue link) — the
 "incomplete scans must be visible" rule applied to surface coverage.
+
+Pilot ROWS: the ten Quarkus REST route rows + the three
+injection-marker rows (§1.5). Pilot LEDGER ENTRIES (schema live,
+rows deferred — follow-up ROWS, never new scanners, per the
+amendment):
+
+1. **SPI super-type surfaces** (registry b, empty in pilot):
+   `extends HttpServlet` / servlets, websockets, gRPC service bases,
+   `MessageListener` impls, `RouterFunction` beans,
+   `@ApplicationPath` route-prefix handling — false-silence
+   direction, NOT covered today (annotation-less surfaces).
+2. **Registration call-sites** (registry c, empty in pilot): Quartz
+   registrar, `ServiceLoader`, Router DSL — false-silence direction,
+   not covered today.
+3. **Route selection coverage** (both route frameworks):
+   top-level type's OWN methods only (`:118-120`) — inherited
+   handler methods and nested-type handler methods MISSED
+   (false-silence; K262m1/m2/m3 pins; follow-up candidate rows or a
+   selection rule change, owner's call at review). Anonymous members
+   declined by design (FV11, binary-owner-unnameable receipt).
+4. **Spring route identity** — covered, NOT yet rows (the existing
+   canonicalSpringAnnotation seam, #259-era; opportunistic
+   migration to rows is a follow-up — the amendment's migration
+   discipline; the boundary is one ledger entry).
+5. **Mechanism entrypoints** (FES registries — covered, NOT yet rows
+   in the new schema): identity canonical per
+   `AnnotationMechanism.canonicalNames` (+ the #246-B guarded path
+   where owner is in hand — CR-1/#248 T1's single-type-import
+   window receipt). Inheritance: @Observes has the per-signature
+   inherited witness channel (`InheritedObserverScanning`, the
+   #238/K144 receipts); ConsumeEvent/Scheduled pass EMPTY witness
+   maps (FES:199-200/:217) — CODE-READ probe: a base-declared
+   @ConsumeEvent/@Scheduled method is scanned in the base's own file
+   under the base's own gate; a non-bean base with a bean subclass
+   is NOT covered — declared false-silence residual, the empirical
+   cell deferred to the mechanism-lane follow-up.
+6. **Main methods** (`FrameworkMainMethodScanning`) — covered by its
+   seam, no identity exposure (no framework annotation); one ledger
+   entry for completeness.
+7. **The shared canonical-family residuals** (§3) — one entry each,
+   both directions marked.
+8. **The VALUE-nested extraction residual** (§3, matrix row 10) and
+   the un-unified FES `AnnotationMechanism` schema (§1.0 boundary) —
+   explicit entries with follow-up issue links.
 
 ### 4.2 The pin-the-miss cells
 
-K262m1/m2/m3 (above) — green pins with boundary comments + issue
-links, so the declared misses FAIL loudly if ever "fixed" silently
-(the doc and the cells move together).
+K262m1/m2/m3 (§2.1) — green pins with boundary comments + ledger
+citations, so the declared misses FAIL loudly if ever "fixed"
+silently (the ledger, the doc, and the cells move together; the
+consistency test cross-checks the citations).
 
 ### 4.3 The FLPATH-5124 dependency call
 
 Track 1's guard reuse does NOT depend on FLPATH-5124 (same-file guard
 is merged); Track 2's shadow matrix row (cross-file inherited
 namesake) is exactly FLPATH-5124's recorded residual scope — the
-coverage doc's row links the issue and does not duplicate its matrix.
-No sequencing block: Track 2 DECLARES (does not fix) that residual.
+ledger entry links the issue and does not duplicate its matrix. No
+sequencing block: Track 2 DECLARES (does not fix) that residual.
 
 ## 5. TDD protocol and gates
 
@@ -600,18 +614,23 @@ No sequencing block: Track 2 DECLARES (does not fix) that residual.
   Engram-grounded), full fact-check of every §0 row and every cell
   against the tree; loop fresh reviewers until zero addressable
   findings and confidence >90%, else escalate.
-- **COVER_262_01**: Track 2 first (documentation-only + the three
-  pin-the-miss cells, which must be green on the UNCHANGED tree —
-  their RED would mean a miss pin is wrong): the coverage doc, the
-  cells, receipts in the commit message.
-- **RED_262_01**: the Track 1 cells (a/b/c/d/e/f/r/j/k/o MUST fail,
-  receipt; g/h/i/l/m/n/p + K262q + all controls MUST pass). Cells-only,
-  zero production edits.
-- **GREEN_262_01**: the §1 change only. Gates AFTER (heavy-slot
-  protocol — wait helper FIRST, claim within 2 minutes, lane in the
-  foreground of that shell for its whole lifetime): `make
-  adapter-test` (zero failures), `make java-lint` (zero findings,
-  digest-pinned Temurin 17).
+- **COVER_262_01**: Track 2's ledger + consistency test + the three
+  pin-the-miss cells first (green on the UNCHANGED tree — their RED
+  would mean a miss pin is wrong): the ledger entries, the coverage
+  doc, the cells, receipts in the commit message.
+- **RED_262_01**: the generator + test-declared row specs (tests
+  only, zero production edits); every applicable axis-cell fails or
+  passes exactly as §2.1 predicts (the RED run is the empirical
+  probe; receipt in the commit message; the lane-budget note in §2.1
+  governs any batching fold).
+- **GREEN_262_01**: the production registry (§1.1) + the three
+  adapters (§1.2) + the site rewiring (§1.3/§1.4), the generator
+  reading production rows. Gates AFTER (heavy-slot protocol — wait
+  helper FIRST, claim within 2 minutes, lane in the foreground of
+  that shell for its whole lifetime): `make adapter-test` (zero
+  failures), `make java-lint` (zero findings, digest-pinned Temurin
+  17; PMD headroom on the new registry class and the grown FRS/TL16
+  checked against config/java-lint-baseline.json).
 - **REVIEW**: fresh adversarial implementation review of the full
   diff (plan-alignment, probe receipts, FULL-TREE re-hunt of the
   simple-name route-identity + injection-marker class — every
