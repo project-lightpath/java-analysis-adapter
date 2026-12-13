@@ -12672,7 +12672,10 @@ final class FrameworkEntrypointFactsTest {
           @Inject() H165 scalarField;
           @Inject H165 plainField;
           static @Inject H165 staticField;
+          @Foo(role = @Role("x")) @Inject H165 nestedField;
         }
+        @interface Foo { Role role(); }
+        @interface Role { String value(); }
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
@@ -12703,6 +12706,16 @@ final class FrameworkEntrypointFactsTest {
             .count(),
         "the explicit static control still declines (the leading-"
             + "modifier discipline, k146/k163); facts: " + injections);
+    // Impl-review round-1 F3: the nested-annotation-args admission
+    // pinned in-family (the escaped-quote mirror-parity cell is the
+    // cross-family pin). The one-paren-level group keeps @Foo in
+    // group 1 and the field MINTS instead of vanishing.
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("T165#nestedField"))
+            .count(),
+        "nested annotation args (@Foo(role = @Role(\"x\"))) stay in "
+            + "group 1 — the field MINTS, not vanishes (the gate-caught "
+            + "correction's family pin); facts: " + injections);
   }
 
   private Path springRoot(String relative) {

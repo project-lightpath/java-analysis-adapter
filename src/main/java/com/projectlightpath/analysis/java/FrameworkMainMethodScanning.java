@@ -410,7 +410,7 @@ final class FrameworkMainMethodScanning {
   private static final Pattern SINGLE_STATIC_IMPORT_STRING =
       Pattern.compile("(?m)^\\s*import\\s+static\\s+[\\w.]+\\.String\\s*;");
 
-    /**
+      /**
    * #246 §CR4 U1 (CR 4901957378): a member type of an anonymous class
    * is in scope ONLY within that anonymous body (JLS 6.3). The shadow
    * chains above hold only NAMED declared types — anonymous bodies are
@@ -447,7 +447,7 @@ final class FrameworkMainMethodScanning {
         && !(anon.start() <= method.start() && method.start() <= anon.end());
   }
 
-/**
+  /**
    * True when a type named {@code String} is in scope at the method's
    * declaration site (JLS 6.3/6.4.1): a type whose body encloses the
    * declaration; a MEMBER type of any enclosing type (in scope throughout

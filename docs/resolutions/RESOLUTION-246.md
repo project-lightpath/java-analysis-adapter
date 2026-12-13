@@ -653,3 +653,89 @@ revert-probe-PROVEN this round; the dead-conjunct sweep found exactly
 the one k161 instance; PMD/CPD blind to the twin; the on-disk FactsTest
 surefire XMLs were degraded by round-2 single-cell runs (receipt still
 recomputable: 1027 non-FactsTest + 394 @Test = 1421).
+
+## §CR4 — CodeRabbit round 4 (review 6317193531): U1 + U2 implemented and reviewed
+
+Round 4 = 2 inline threads + the Linked-Issues pre-merge check. Plan
+(PLAN-246 §CR4 + R4-F1..F10 folds, PLAN-SOUND 92%) → RED 16b02fe6 →
+GREEN 3da52bd1 → impl-review round 1 verdict **IMPLEMENTATION-SOUND 92%**
+(fresh mandated-model subagent; atom re-probed on the production
+pattern; span-reintroduction attacks failed; U1 traced on all four k164
+arms; ledger + receipts re-verified from the gate logs).
+
+### What landed
+- **U1 (4901957378)**: stringShadowedAtDeclarationSite gains the
+  anonymous-scope filter (innermost containing range via
+  anonymousTypeContaining — R4-F1's nested-anon discriminator
+  load-bearing; own-body shadows in both orders — R4-F2's tripwire
+  arm). Cell k164 (four arms), RED receipt: zero records for the
+  CR sibling shape.
+- **U2 (4901957379)**: the INJECT_FIELD arg atom — paren-free
+  interiors outside bounded groups, PLUS one nesting level each of
+  parens/braces interleaved. Cell k165 (repro, scalar twin, plain
+  control, static control) + five-way P2-family + escaped-quote
+  re-verify. n=800 receipts on the FINAL atom: valid 3ms / braced 1ms /
+  nested-paren pile 4ms / failing tails 3ms / empty-brace-method 5ms
+  800/800 — no SOE, linear shape kept.
+- **PMD-forced placement** (documented per AGENTS): the complexity
+  ceiling (cyclomatic 15 / cognitive 21>20 after the inline filter)
+  forced the behavior-identical extractions
+  anonymousScopeExcludesCandidate + stringCandidateShadows.
+
+### The gate-caught correction (the round's honest headline)
+The plan-review round judged nested-paren args a SAFE args-skip
+residual (R4-F6/F8 wording). The FIRST GREEN draft implemented exactly
+that — and the full gate run **caught it**: `escapedQuoteInRendered
+ValueKeepsMirrorParity` ERRORED (gates-cr4.log:5354/5373, 1433/0/1,
+NoSuchElement — no injection point for the field), because
+args-skip leaves the unparseable annotation's `(` blocking the type
+position with NO restart behind a LAST-place nested-arg annotation —
+whole-field VANISH, not annotation-bare mint. The reviewer's F8 probe
+receipt ("drops @X exactly") was miscalibrated; the plan's residual
+wording was FALSIFIED by the round's own gate. The landed fix admits
+one nesting level (the S3 one-brace-level decision mirrored), probe-
+verified byte-identical restoration. **Erratum for PLAN-246 §CR4's
+"args-skip safe direction" sentence — recorded here, the plan text
+stands as history.**
+
+### Impl-review round-1 folds (this commit)
+- **F1 MAJOR: the corrected vanish boundary** (was understated as
+  "LAST before the type"): the field VANISHES whenever EVERY injection
+  annotation precedes the FIRST unparseable one (probed counter-
+  example: `@Inject @Resource(name = "a)b") @Bar(1) H f;` — the OLD
+  atom minted, the new one vanishes mid-sequence); bare-mint recovery
+  needs an injection annotation at-or-after the LAST unparseable one.
+  Same unqualified caveat for 2-deep nesting and brace-in-paren (both
+  probed NO-MATCH). New residual registered: `)` inside a NESTED arg
+  string — NO accidental recovery (probed; cancels the reviewer's
+  on-paper guess). The State.java comment carries the corrected
+  wording; any FIX is #243 scope.
+- **F2 MAJOR**: this section is the required plan erratum + residual
+  boundary fold.
+- **F3 MINOR**: k165 gains the in-family nested-args arm
+  (@Foo(role = @Role("x")) @Inject H165 nestedField mints) — green by
+  run; the escaped-quote cell stays as the cross-family pin.
+- **F4 NIT**: "ONE bounded paren group" → "one NESTING LEVEL" (the *
+  repetition admits any count of one-level groups — probed
+  @B(a = @C(1), b = @D(2)) matches).
+- **F5 NIT**: the PMD-splice javadoc indent artifacts repaired.
+
+### U3 (Linked-Issues pre-merge check) — owner-facing, recorded
+The #246 item-C letter (final decline, all frameworks) is superseded
+by the §CR1-P8 disposition (RESOLUTION-246 §C erratum :230-237 —
+final declines QUARKUS-only; Spring final instance fields keep their
+facts; k152 pins it; javac-probed Spring CAN reflectively inject
+non-static final fields). Path (2) of the check taken: PR-description
+citation + an owner-amendment request posted on #246. No code change.
+
+### Out-of-scope re-hunts (boundary rule: "Findings outside THIS
+issue's A-F checklist are #243/seed scope — reply with the issue link,
+never fix in-PR.")
+- INITIALIZER_FIELD: its arg interior cannot span a method body (no
+  brace group) and already parses nested args via backtracking —
+  correctly untouched; its thinner nested-args test coverage is a
+  #243 note.
+- Reflection-layer `[^;{}]*$` patterns are $-anchored single-
+  expression scans — the span class cannot apply.
+- The corrected residual set of THIS round (vanish-class unparseable
+  args) lives with the #243 link.

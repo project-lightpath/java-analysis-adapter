@@ -124,16 +124,23 @@ static final Pattern INJECT_FIELD = Pattern.compile(
     // could backtrack-close at a LATER ')' (e.g. the next field's
     // @Inject()), eating an empty method body {} as one brace group
     // and attributing the helper's 'static' to the field. The
-    // alternation now admits ONE bounded paren group (nested
-    // annotation args — @Foo(role = @Role("x")), the in-repo
-    // escaped-quote mirror-parity cell) and ONE brace level
-    // interleaved; semicolons stay excluded everywhere (the
-    // terminator's load-bearing constraint). Residuals (documented,
-    // #243 link, RESOLUTION-246 §CR4): ')' inside scalar strings
-    // (field-vanish when the unparseable annotation is the LAST
-    // before the type — no restart exists behind it; NOT a safe-
-    // direction wave-off when it loses a Spring-observed field),
-    // paren-in-paren nesting 2+ deep, brace-inside-paren.
+    // alternation now admits one NESTING LEVEL each of parens/braces
+    // (nested annotation args — @Foo(role = @Role("x")), the in-repo
+    // escaped-quote mirror-parity cell; the * repetition admits any
+    // COUNT of one-level groups, interleaved), semicolons stay
+    // excluded everywhere (the terminator's load-bearing constraint).
+    // Residuals (documented, #243 link, RESOLUTION-246 §CR4, the
+    // impl-review round-1 corrected boundary): any UNPARSEABLE args
+    // (a ')' inside a scalar or nested string, paren nesting 2+ deep,
+    // a brace inside a paren) take the args-skip path — the
+    // annotation drops OUT of group 1, and the FIELD VANISHES
+    // whenever every injection annotation precedes the FIRST
+    // unparseable one (no restart exists behind it — probed:
+    // @Inject @Resource(name = "a)b") @Bar(1) H f; loses a Spring-
+    // observed field mid-sequence); the bare-mint recovery half needs
+    // an injection annotation at-or-after the LAST unparseable one.
+    // Fail-closed, NOT a safe-direction wave-off; any fix is #243
+    // scope.
     "(?ms)((?:(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*(?:@[A-Za-z_][\\w.]*(?:\\s*\\([^;{}()]*(?:(?:\\([^;{}()]*\\)|\\{[^;{}]*\\})[^;{}()]*)*\\))?\\s*))+)"
         + "((?:(?:public|protected|private|static|final|transient|volatile)\\s+)*)"
         + "([\\w.$<>?,\\[\\] ]+)\\s+(\\w+)\\s*(?:=[^;]*)?;");
