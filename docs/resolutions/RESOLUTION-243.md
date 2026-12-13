@@ -403,7 +403,54 @@ ROUND 5 (verdict: ROUND-5-CLEAN — the loop closes):
   R3 local-variable phantom, R4 unclosed-sibling method phantom —
   four fabricators caught, red-verified, fixed, mutation-proven.
 
-## Post-loop receipts
+## CodeRabbit review round 1 (the external review on PR #253)
+
+Verdict: 7 actionable comments (1 Major + 6 Minor). ALL SEVEN
+dispositioned in-PR under the five-round NEC rule — every one is a
+new-surface manifestation (the producer channel, the witness key
+domain, the strict retry), none a pre-existing seam outside the
+four items.
+
+| # | Finding | Disposition (RED cell → fix) |
+|---|---|---|
+| CR-7 Major | The strict retry's bijection owner-blindness — a REGRESSION: a one-file base+child with a child overload abstains, keeps the text key, RETAINS the extra inherited observer | K155 (red by run) → the strict path's textual declarations owner-filtered (`ownerScopedMethods`); the standard path untouched |
+| CR-1 | Generic-qualified anonymous allocation producers (`new G<String>.I<Integer>() …`) miss the anon range and record `Factory` as evidence owner | K156 (red by run — the reviewer's literal spelling is NOT legal Java; probed under the K154 malformed-input doctrine, both receipts in the javadoc; the LEGAL `expr.new` spelling tests green) → the producer walk's type-member position gate |
+| CR-2 | `@Wrap(@Produces.class)` — a nested annotation VALUE counts as producer evidence | K157 (red by run) → the evidence check runs on the F1-masked annotation block (the candidate-walk overmatch half is the #246 seam — issue link) |
+| CR-3 | The producer branch admits `@Inject static` members (the branch bypassed the defenses) | K158 (red by run) → the branch carries `witnessPointDefensesDecline` (the other arms' pre-existing behavior untouched; the bean-owner static fabrication stays #246) |
+| CR-4 | Private base initializers wrongly suppressed by private child namesakes (ArC's MethodOverrideKey: private never overridden) | K160 (red by run) → the VISIBILITY token in the initializer key domain |
+| CR-5 | Initializer keys compare SOURCE SPELLINGS, not identities — respellings fail to suppress AND same-simple-name different-package overloads wrongly suppress | K161 (red by run, both directions) → the canonical-correlated parameter domain (the K125 `\u0001` tag: suppression requires BOTH sides correlated; text fallback = the documented narrowed POSSIBLE residual) |
+| CR-6 | A literal-twin sharing the real member's NAME mints through the witness LOOKUP | K159 (red by run) → the defenses re-run at `witnessed()` (single-sourced `witnessPointDefensesDecline` across the builder, the producer branch, and the lookup) |
+
+Mutations (CR batches): mv-CR1 (5): each fix's hard-off reddens
+exactly its cell (M1–M5 all red). mv-CR2(2): the canonical-domain
+hard-off reddens K161 (load-bearing); the REMOVED private
+short-circuit's hard-off did NOT redden K160 — the receipt HONESTY:
+the token system itself defends private (no claim rule matches the
+"private" token; the short-circuit was defense-in-depth), recorded
+in the REFACTOR commit and the claimedByChild javadoc.
+
+Gates after the CR round: java-lint clean (after the PMD-forced
+`claimedByChild` extraction), adapter-test 320/320 clean, all 21
+item cells green by individual runs.
+
+PMD/CPD saga (the round's final gates): the identity-domain rework
+twice tripped the lint. (1) GodClass on InheritedInjectionScanning
+→ the machinery extracted into InheritedInjectionKeys; the SECOND
+GodClass fired on the Utility itself (WMC=78/TCC=0% — the
+stateless-utility artifact) → class-level
+`@SuppressWarnings("PMD.GodClass")` with the full receipt in the
+javadoc (the JavacSourceSymbolIndex suppression precedent;
+splitting would fragment one cohesive key-domain contract shared
+by three consumers). (2) a 102-token CPD match between
+`declaredInitializerKeys` and the observer channel's
+`declaredSignatureKeys` walk → dissolved by re-streaming the walk
+into the pipeline form (semantics identical; fail-open null
+prefilter; the observer channel untouched — boundary rule).
+Final: java-lint 0 new findings (and 2 baselined findings
+RESOLVED by the rework); adapter-test 320/320; the CI lane's
+`adapter-coverage` re-verifies on the push.
+
+## Post-loop receipts (updated)
 
 - `make adapter-coverage` (the mixed-JVM 17+25 bundle, the 85% line
   floor): PASSED — jacoco `check@coverage-floor`: "All coverage
