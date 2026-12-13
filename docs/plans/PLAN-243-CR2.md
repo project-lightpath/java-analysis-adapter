@@ -191,9 +191,7 @@ package-private initializers).
 ## 4. Gates + reply map
 
 All fixes: adapter-test zero failures across all executions, `make java-lint` ZERO FINDINGS (the AGENTS wording).
-Inline replies on the five bot threads with receipts (the two
-quick-wins already posted); the Major's reply carries the
-investigation result.
+Inline replies on ALL NINE open bot threads with receipts (round-2's five + round-3's four; the two quick-wins already carry theirs); the Major's reply carries the investigation result. NAH — see the §5 footer for the definitive list.
 
 ## 5. Round-3 additions (the bot's third pass, folded per the triage)
 
@@ -230,3 +228,21 @@ CLOSE-IT) applies to the restored content — the host history
 preserves the accident verbatim (git show e71e9c97) and this
 receipt names it; the e71e..17d8 lineage carried the gutted
 7-line (+§5) file between the two commits.
+
+CHAPTER CLOSE (the round-6 restoration gap, re-added): the
+implementation order covers EVERY pin named in this document —
+§2's four pins + K169-K171 + §5's four items (the K149 private
+fixture fix; the post-outer producer-nesting pin; the
+witness-arm anonymous-parity pin; the canonical marker-identity
+cells) — then fixes 1-4 (the §5.4 marker gate folded into fix
+1) + the §2 cap + the threading, each mutation + gates. The
+receipts on push go to every open thread INLINE. §5.4's
+implementation notes (the round-6 verification): the canonical
+gate is WINDOW-IMPLEMENTABLE — the InjectionPoint carries
+file+ownerType, so canonicalAnnotationOccurrences accepts the
+masked window directly, and memberTypeShadowsImport takes
+point.ownerType; the only threading detail is that
+InheritedInjectionKeys must accept the SourceMetadataScanner
+from its three consumers (the utility is scanner-less). The
+§2 "producer arm needs NO cap" sentence refers to KEY/CLAIM
+identity only — §5.4's marker defense applies to both arms.
