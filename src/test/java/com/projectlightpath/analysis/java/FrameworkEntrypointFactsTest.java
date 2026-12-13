@@ -16183,6 +16183,124 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K186 (#243 CodeRabbit round-5 on thread 4904313834 — the
+   * ladder-ordering interaction): the witness-arm POSSIBLE cap and
+   * the #211 producer-signature UNRESOLVED cap can BOTH apply to one
+   * witnessed base point (a producer-backed injection whose retention
+   * is witnessed-by-abstention). The pre-fix certainty() returned
+   * POSSIBLE at the witness cap BEFORE the producer-signature check —
+   * silently skipping the stronger UNRESOLVED. The interaction cell:
+   * one base point whose candidate is a PRODUCER whose
+   * signature-row match rests on a textual descriptor the
+   * correlation DECLINED (the D14-2 mechanism — a member-type-
+   * shadowed String parameter in a multi-type file), witnessed
+   * through a bean child with a same-name same-arity TEXT sibling
+   * (the K172 classification). Expected: UNRESOLVED preserves
+   * (the UNRESOLVED-grade cap dominates the POSSIBLE-grade cap).
+   */
+  @Test
+  void k186WitnessCapAndProducerSignatureInteraction() throws IOException {
+    Path project = quarkusRoot("quarkus-k186");
+    Path sourceRoot = project.resolve("src/main/java");
+    Path classes = Files.createDirectories(project.resolve("classes"));
+    Path external = Files.createDirectories(project.resolve("external-src"));
+    write(external, "demo/StringBase.java",
+        "package demo; public class StringBase { public class String { } }\n");
+    org.junit.jupiter.api.Assertions.assertEquals(0,
+        javax.tools.ToolProvider.getSystemJavaCompiler().run(
+            null, null, null, "--release", "21", "-d", classes.toString(),
+            external.resolve("demo/StringBase.java").toString()),
+        "classpath dependency compile failed");
+    write(sourceRoot, "demo/Shared.java", """
+        package demo;
+        public class Shared { }
+        """);
+    write(sourceRoot, "demo/Base186.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base186 {
+          @Inject void init(Shared shared) { }
+        }
+        """);
+    write(sourceRoot, "demo/Child186.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child186 extends Base186 {
+          public void init(String value) { }
+        }
+        class Side186 { }
+        """);
+    write(sourceRoot, "demo/Config186.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        public class Config186 extends StringBase {
+          @Produces public Shared make(String s) { return null; }
+          public Shared make(java.lang.String s) { return null; }
+          class Helper { }
+        }
+        """);
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(project.getParent())
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspath(List.of(classes))
+        .dependencyClasspathRequired(false)
+        .frameworkBindingMetadata(new AnalysisContext.FrameworkBindingMetadata(
+            "0.1.0",
+            // The row's producerSignature describes the TEXTUAL
+            // rendering of the member-shadowed make(String s) — the
+            // correlation DECLINES (multi_type_file: class Helper),
+            // so the row match rests on a javac-disprovable
+            // descriptor (the D14-2 mechanism).
+            List.of(new AnalysisContext.BindingCandidateMetadata(
+                "makeRow", "demo.Shared", List.of(), List.of(), "producer",
+                "demo.Config186", "make",
+                "(Ljava/lang/String;)Ldemo/Shared;",
+                List.of(), List.of(), Boolean.TRUE, false, false, null, null)),
+            List.of(new AnalysisContext.ResolvedBindingMetadata(
+                "binding186", "demo.Base186", "init", "Shared", 0,
+                List.of(), "makeRow", Boolean.TRUE, true,
+                "selected producer row", null, null)),
+            List.of()))
+        .frameworkMetadata(metadata("quarkus-cdi-annotations"))
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+
+    SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    List<SemanticCallFacts.Fact> baseInit = injections.stream()
+        .filter(item -> item.caller().contains("demo.Base186#init"))
+        .toList();
+    assertEquals(1, baseInit.size(),
+        "the base initializer is witnessed through the bean child "
+            + "(the child's same-name same-arity TEXT sibling gives the "
+            + "retention its BY-ABSTENTION classification); facts: "
+            + injections);
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, baseInit.get(0).certainty(),
+        "the INTERACTION: the witness-arm cap (POSSIBLE) and the #211 "
+            + "producer-signature cap (UNRESOLVED) BOTH apply — the "
+            + "stronger UNRESOLVED must win (an exact selection whose "
+            + "row match rests on a javac-disprovable textual "
+            + "descriptor is never provable, whatever the witness "
+            + "classification; the pre-fix tree returned POSSIBLE at "
+            + "the witness cap first and skipped the UNRESOLVED); "
+            + "facts: " + injections);
+  }
+
+  /**
    * K150 (#243 item 1, C7vu-, RED): inherited INITIALIZER methods
    * with ArC's bottom-up seenMethods dedup — the base's
    * {@code @Inject} initializer that the bean child does NOT
