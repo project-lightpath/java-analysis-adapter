@@ -121,3 +121,11 @@ Jakarta REST routes is a follow-up family candidate, not in-PR.
   GREEN_259_01 commit messages; the plan loop's four adversarial
   rounds and the implementation review (IMPL-SOUND 0.92, two folds in
   REVIEW_259_01) are recorded in PLAN-259 and above.
+- Receipt precision (final-round note): REVIEW_259_01's comment edit is
+  a zero CLASS-IDENTITY delta (JaCoCo class-ids exclude
+  LineNumberTables, so the coverage receipt rides soundly; the
+  line-number bytes do shift). The PMD baseline
+  (config/java-lint-baseline.json) carries 25 entries vs the 23
+  enforced at this tree — two fingerprints resolved on the tree before
+  this branch (current ⊆ baseline is the PASS semantics; no baseline
+  edit in this diff).
