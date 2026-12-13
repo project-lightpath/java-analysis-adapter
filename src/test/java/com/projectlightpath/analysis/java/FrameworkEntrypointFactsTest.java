@@ -13456,4 +13456,48 @@ final class FrameworkEntrypointFactsTest {
             + "blank a Unicode-named carrier's arguments; facts: "
             + injections);
   }
+
+  /**
+   * K250n (CodeRabbit round 2 on PR #252 — E-add-2 completeness for
+   * whitespace-qualified carrier names): `@ demo . Carrier250n
+   * (@ApplicationScoped)` COMPILES (JLS 3.5 token separation + JLS 6.5
+   * qualified-name joins; own javac probe under the pinned Temurin
+   * 17.0.21.1) but the masker's pattern matches only up to the first
+   * whitespace, so the argument interior survives the mask and cdiBean
+   * counts the nested VALUE TODAY — the file-level gate admits and
+   * Bean250n#real's REAL @Inject fact mints. Post-GREEN the ws-tolerant
+   * bounded pattern blanks the interior and this cell flips.
+   */
+  @Test
+  void k250nWsQualifiedCarrierScopeValueTopLevelNotABean() throws IOException {
+    Path root = quarkusRoot("quarkus-k250n/src/main/java");
+    write(root, "demo/Carrier250n.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        public @interface Carrier250n {
+          ApplicationScoped value();
+        }
+        """);
+    write(root, "demo/Bean250n.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ demo . Carrier250n(@ApplicationScoped)
+        public class Bean250n {
+          @Inject String real;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Bean250n#real")).count(),
+        "the ws-qualified @demo . Carrier250n(@ApplicationScoped) VALUE is not "
+            + "bean-defining evidence — the widened, bounded mask blanks "
+            + "the whitespace-qualified carrier's arguments; facts: "
+            + injections);
+  }
 }
