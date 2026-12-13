@@ -45,18 +45,64 @@ this issue introduced), so the R1F1 NEC rule makes them IN-PR.
    extends abstract Base with `@Inject` field — the inherited
    fact emits; the non-producer control still declines.
 
-## 2. The Major (4904313834): investigate, then disposition
+## 2. The Major (4904313834): pre-committed disposition (revised per the plan review)
 
-Locate the DEFINITE promotion path (exactCandidateSelection /
-DynamicCertaintyPolicy) empirically. Disposition per the ArC
-receipts: an UNCLAIMED override = not overridden per
-MethodOverrideKey (the K164 rule set) = the injection happens =
-the retained fact is ArC-correct and rides the ladder like every
-direct-scan fact (the item-1 plan's named-grade decision). IF a
-reachable path marks a witness-retained point DEFINITE on
-non-unique evidence, that is in-PR and gets a cap (the
-witness-retained points cap at the arms' gate grade). The
-corpus's every observed injection fact = POSSIBLE.
+The ladder is ARM-BLIND (the InjectionPoint carries no witness/
+producer marker; the certainty function caps qualifier/profile/
+shape/metadata/producer abstentions but nothing keyed on witness
+retention), so a witness-retained point structurally CAN reach
+exactCandidateSelection at DEFINITE — "every observed = POSSIBLE"
+is corpus-coincidence, not a property. The plan review's
+correction is ACCEPTED as the pre-committed criterion:
+
+- The **retention-on-un-proven-claim** shape (the K163/K153c
+  text-identity abstention: `identityProved` false → never
+  claims → the base key stays witnessed) retains a base ArC may
+  in fact suppress. This is the fabrication surface, NOT the
+  proven-non-claim shape the first draft centered. THE CAP:
+  any witness-retained point whose retention rested on an
+  un-proven claim ABSTENTION caps at POSSIBLE — pre-committed,
+  non-negotiable.
+- The **claimed** shape (a proven identity claimed per the token
+  rules) is suppressed — no fact, nothing to cap.
+- The **proven NON-claim** (the claim RULES declined a proven
+  identity: private, package-scoped, wrong visibility) = ArC not
+  overridden = the retention is ArC-correct and rides the ladder
+  like a direct fact.
+- IMPLEMENTATION: arm provenance must be threaded through the
+  filter into the certainty request (the observer channel's
+  `QuarkusGateEvidence` flag precedent, PLAN-243:188-190; the
+  named-grade decision's "Gate-verified" qualifier requires it —
+  the cap is consistent with the item-1 decision, not an
+  exception). The investigation still locates exactCandidateSelection
+  empirically to confirm reachability, but the cap lands
+  regardless: un-proven retentions never promote past POSSIBLE.
+
+## Fixes 1–4 spec corrections (folded per the plan review)
+
+- **Fix 1**: the guard matches an `@Inject` occurrence (qualified-prefix
+  tolerant, the TextLayer09 pattern), anchored at the `@` token —
+  NOT a bare `\bInject\b` word (a type named `Inject` would
+  false-pass). Brand disjunction recorded: upstream mint accepts
+  `Inject|Autowired|Resource`; the new defense requires `@Inject` —
+  ArC-correct, no green cell pins a non-`@Inject` point through
+  the new arms (the sweep argument lands in the RED commit).
+- **Fix 1 × Fix 2 pairwise**: the composed shape cell
+  `@Wrap(@Inject) Helper h = Defaults.$static;` added (the
+  `=`-capped window still runs the direct-token probe; pinned).
+- **Fix 4**: the owner-keying parity contract stated — the
+  witness loop's `typeName` and the producer set's
+  `ownerTypeFor(...)` keyings must be compared for the nested
+  child shapes in K168 (a divergence silently no-ops,
+  decline-direction; the cell must pin the parity).
+- **§4 gates**: `make java-lint` ZERO FINDINGS (the AGENTS
+  wording), not "zero new".
+- K169 gains the child's-own-fact control (the K164 pattern).
+- Line 18's parenthetical reworded: the RAW mint reads group 1
+  unmasked — the nested value reaches the presence check because
+  NO mask exists there; the args-mask exists only in the defense
+  window (which is why the defense must add the direct-token
+  requirement).
 
 ## 3. Pinning cells (internal round-2 debts)
 
