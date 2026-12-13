@@ -57,23 +57,74 @@ import java.util.Set;
 @SuppressWarnings("PMD.GodClass")
 final class InheritedInjectionKeys {
 
+  /** The canonical spellings for the direct-@Inject gate (CR2 fix 1). */
+  private static final java.util.Set<String> CANONICAL_INJECT_ANNOTATIONS =
+      java.util.Set.of("jakarta.inject.Inject");
+
   /**
-   * True when the point fails ANY of the three witness-local
+   * True when the point fails ANY of the four witness-local
    * defenses — the type-member scope gate (the anchor-skip index:
    * a METHOD match anchored AT a boundary char gates at +1), the
-   * masked-vs-raw literal-anchor probe, or the static/final
-   * boundary window. SINGLE-SOURCED for three consumers (the
-   * reviewer rounds' composition): the witness builder's member
+   * masked-vs-raw literal-anchor probe, the static/final boundary
+   * window, or the canonical direct-@Inject gate (CR2 fix 1 +
+   * §5.4). SINGLE-SOURCED for three consumers (the reviewer
+   * rounds' composition): the witness builder's member
    * collection, the producer-evidence branch of the member gate
    * (CodeRabbit round-1 CR-3: the branch must not admit a static
    * or phantom member the candidate arms would fabricate through
    * the #246 seam), and the witness LOOKUP (CR-6: a literal-twin
    * observation with the same member NAME as a real witnessed
    * field must not mint through the lookup).
+   *
+   * <p>BRAND DISJUNCTION (recorded, CR2 §1 fixes-spec): the upstream
+   * MINT accepts Inject|Autowired|Resource; this defense requires a
+   * canonical {@code jakarta.inject.Inject} occurrence. No green cell
+   * pins a non-@Inject point through the NEW arms (this is the
+   * defense's arm-scope argument); the defense gates ONLY the
+   * producer conjunct of the member gate, the witness map building,
+   * and the witness lookup — the member gate's other arms keep
+   * their pre-existing behavior.
    */
   static boolean witnessPointDefensesDecline(
       SourceMetadataScannerState.InjectionPoint point) {
-    return !isTypeMemberPosition(point) || memberStaticOrFinal(point);
+    return !isTypeMemberPosition(point)
+        || memberStaticOrFinal(point)
+        || directCanonicalInjectAbsent(point);
+  }
+
+  /**
+   * The CANONICAL direct-@Inject gate (CR2 fix 1 + §5.4, bots
+   * 4904313845 + 4904627074): the args-masked declaration window
+   * must carry an @-anchored, qualified-prefix-tolerant
+   * {@code @Inject} occurrence whose IDENTITY is canonical — the
+   * WRAPP-brand-blind mint regex admits a same-simple-named
+   * QUALIFIED spelling ({@code @demo.Inject}), and such a point is
+   * not a jakarta {@code @Inject} declaration; it must never admit
+   * through the NEW arms. The gate rides the #246 item B
+   * owner-scoped helper: a bare type NAME Inject (TextLayer09's
+   * regex anchors at the '@', so a plain word never matches) is
+   * filtered by the canonical set, and a MEMBER type named Inject
+   * shadowing the single-type import inside the owner's enclosing
+   * body is rejected by the helper's shadow discipline
+   * (memberTypeShadowsImportFor, JLS 6.4.1) — the §5.4 seam shared
+   * with fix 3's class. Annotation ARGS are already blanked in the
+   * window, so a nested {@code @Wrap(@Inject)} VALUE never counts
+   * as a direct occurrence (the #250 mint-level closure pins the
+   * mint half; this gate pins both NEW arms).
+   */
+  private static boolean directCanonicalInjectAbsent(
+      SourceMetadataScannerState.InjectionPoint point) {
+    String window = maskedDeclarationWindow(point);
+    if (window == null || window.isEmpty()) {
+      // Consistent with the static/final defense: a NULL window is
+      // the literal-anchor decline and an EMPTY one a malformed
+      // window — both fail-closed, never a silent pass.
+      return true;
+    }
+    return SourceMetadataScannerTextLayer12.canonicalAnnotationOccurrences(
+            point.file(), point.ownerType(), window, "Inject",
+            CANONICAL_INJECT_ANNOTATIONS, false)
+        .isEmpty();
   }
 
   /**
@@ -147,8 +198,10 @@ final class InheritedInjectionKeys {
    * char past the anchor — the text BEHIND it is the PREVIOUS
    * member, never this one's header), up to the first '{' or ';'
    * strictly after the offset (an array-initializer truncation
-   * still contains the header's modifiers). The masking is
-   * canonical (comments FIRST, then literals, then annotation
+   * still contains the header's modifiers), and for FIELD points
+   * up to the FIRST UNMASKED '=' after the offset (the
+   * initializer tail — never header text; the #243 CR2 fix 2
+   * receipt). The masking is canonical (comments FIRST, then literals, then annotation
    * arguments) so a two-literal or commented shape can fake neither
    * a modifier token nor a boundary.
    */
@@ -172,6 +225,21 @@ final class InheritedInjectionKeys {
     int end = -1;
     for (int i = point.sourceOffset() + 1; i < masked.length(); i++) {
       char character = masked.charAt(i);
+      // #243 CR2 fix 2 (bots 4904313851 + 4905615058): a FIELD's
+      // window caps at the first unmasked '=' — the initializer is
+      // never part of the declaration header, and reading through
+      // it feeds the modifier probe tokens the header does not
+      // carry (the lambda-parameter 'final' of 4905615058 — a LOST
+      // fact, the decline-unsafe direction; and the pre-#247
+      // 'Defaults.$static' of 4904313851, now also defended by the
+      // javaIdentifierPart boundary). Annotation ARGS are already
+      // blanked by the chain, so an in-args '=' never trips the
+      // cap; METHOD windows keep the '{'/';' terminators (an
+      // initializer-equals cannot occur in a method header).
+      if ("field".equals(point.kind()) && character == '=') {
+        end = i;
+        break;
+      }
       if (character == '{' || character == ';') {
         end = i;
         break;
@@ -359,17 +427,44 @@ final class InheritedInjectionKeys {
   // ------------------------------------------------------------------
 
   /**
+   * One base member key with its METADATA arity (the point's own
+   * {@code parameters().size()} for methods; -1 for fields — fields
+   * never flow the claim machinery). CR2 §2's ARITY PRE-COMMIT:
+   * arity is METADATA ONLY, NEVER key-text comma counting (the
+   * generic text section renders one parameter with two commas — a
+   * comma-counting arity would fabricate an arity-mismatch, skip the
+   * abstention cap, and ship the DEFINITE ArC suppresses; cell K174).
+   */
+  record DeclaredMemberKey(String key, int arity) {}
+
+  /**
+   * One WITNESSED member key with its per-key claim-state
+   * classification (CR2 §2, bot 4904313834): CERTAIN (witnessed-
+   * certain — the retention rests on a PROVEN classification: an
+   * ABSENCE with a base-canonical identity, a proven rules-decline,
+   * a proven-unequal overload, or a private base token that never
+   * overrides) vs BY-ABSTENTION (the retention rests on an
+   * UN-PROVEN claim abstention — either side text, or a same-arity
+   * text sibling that can never be provably unequal; the
+   * sibling-aggregation rule). The classification is computed WHERE
+   * BOTH SIDES ARE VISIBLE (unclaimedMethodKeys/claimedByChild) and
+   * read downstream off THIS value — never re-derived from the
+   * point's own key (the round-2 reviewer's shortcut-catcher, K172).
+   */
+  record WitnessedMember(String key, boolean certain) {}
+
+  /**
    * The member-key collection pass (step 1 of the witness builder) —
    * field and method points only, the shared
    * {@link #witnessPointDefensesDecline} defenses applied (the scope
-   * gate, the literal-anchor probe, and the static/final window —
-   * the five adversarial-review rounds' composition), keys computed
-   * by kind.
+   * gate, the literal-anchor probe, the static/final window, and the
+   * canonical direct-@Inject gate — the adversarial-review rounds'
+   * composition), keys computed by kind with the METADATA arity.
    */
-  static Map<String, Set<String>> memberKeysByOwner(
+  static Map<String, Set<DeclaredMemberKey>> memberKeysByOwner(
       SourceMetadataScanner scanner,
       List<SourceMetadataScannerState.InjectionPoint> injectionPoints) {
-    Map<String, Set<String>> membersByOwner = new HashMap<>();
+    Map<String, Set<DeclaredMemberKey>> membersByOwner = new HashMap<>();
     for (SourceMetadataScannerState.InjectionPoint point : injectionPoints) {
       String kind = point.kind();
       if (!"field".equals(kind) && !"method".equals(kind)) {
@@ -378,14 +473,16 @@ final class InheritedInjectionKeys {
       if (witnessPointDefensesDecline(point)) {
         continue;
       }
-      String key = "field".equals(kind)
-          ? point.member()
-          : initializerMemberKey(
-              scanner, point.file(), point.ownerType(), point.member(),
-              point.sourceOffset(), point.parameters(),
-              pointVisibilityToken(point));
+      DeclaredMemberKey memberKey = "field".equals(kind)
+          ? new DeclaredMemberKey(point.member(), -1)
+          : new DeclaredMemberKey(
+              initializerMemberKey(
+                  scanner, point.file(), point.ownerType(), point.member(),
+                  point.sourceOffset(), point.parameters(),
+                  pointVisibilityToken(point)),
+              point.parameters().size());
       membersByOwner.computeIfAbsent(point.ownerType(), ignored -> new HashSet<>())
-          .add(key);
+          .add(memberKey);
     }
     return membersByOwner;
   }
@@ -410,19 +507,29 @@ final class InheritedInjectionKeys {
   }
 
   /**
-   * The base's method keys that one single-level extends-clause child
+   * The base method keys that one single-level extends-clause child
    * of the base does NOT itself claim in the initializer key
    * domain — the per-child contribution of the witness loop.
    * Returns NULL when the type is not a bean-evidence child of the
    * base (not extending it, same-named, or not bean evidence) —
-   * contributes nothing; an EMPTY set means the child witnesses the
-   * FIELDS but claims every base method key.
+   * contributes nothing. The VALUE of each unclaimed key is its
+   * PER-KEY CLAIM-STATE classification (CR2 §2, bot 4904313834):
+   * TRUE = witnessed-CERTAIN (the retention is proven: private base
+   * token, or base-canonical identity with an absence/rules-decline/
+   * proven-unequal sibling set), FALSE = witnessed-BY-ABSTENTION
+   * (the retention rests on an un-proven claim abstention: either
+   * side text, or a same-METADATA-arity text sibling that can never
+   * be provably unequal — the sibling-aggregation rule, abstention
+   * dominating rules-declines within one child). A CLAIMED key is
+   * absent from the result entirely (suppressed — no fact, nothing
+   * to cap).
    */
-  static Set<String> unclaimedMethodKeys(
+  static Map<String, Boolean> unclaimedMethodKeys(
       SourceMetadataScanner scanner,
       String baseTypeName,
       Set<String> promotedTypes,
-      Set<String> baseMethodKeys,
+      Set<String> producerEvidenceOwners,
+      List<DeclaredMemberKey> baseMethodKeys,
       Set<String> baseNames,
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo type,
@@ -435,18 +542,83 @@ final class InheritedInjectionKeys {
     }
     if (!(promotedTypes.contains(typeName)
         || FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
-            scanner, file, typeName))) {
+            scanner, file, typeName)
+        // CR2 fix 4 (bot 4904313855): an unscoped producer-declaring
+        // child is an ArC @Dependent bean (the findBeans "no bean
+        // defining annotation - using @Dependent" receipt,
+        // PLAN-243 §1 item 2) — its forClassBean walk harvests the
+        // base's @Inject members exactly like a candidate child's
+        // (the witness is still PER-KEY: only base members the
+        // child does not claim). The set is keyed on the DECLARING
+        // owner — the same ownerTypeFor keying whose parity the
+        // K168 cell pins.
+        || producerEvidenceOwners.contains(typeName))) {
       return null;
     }
-    Set<String> declared =
+    Map<String, Integer> declared =
         declaredInitializerKeys(scanner, file, typeName, baseNames);
-    Set<String> unclaimed = new HashSet<>();
-    for (String baseKey : baseMethodKeys) {
-      if (!claimedByChild(baseKey, declared, baseTypeName, typeName)) {
-        unclaimed.add(baseKey);
+    Map<String, Boolean> unclaimed = new HashMap<>();
+    for (DeclaredMemberKey baseMember : baseMethodKeys) {
+      Boolean certain = classifyRetention(baseMember, declared, baseTypeName, typeName);
+      if (certain != null) {
+        unclaimed.put(baseMember.key(), certain);
       }
     }
     return unclaimed;
+  }
+
+  /**
+   * The PER-KEY CLAIM-STATE classification (CR2 §2's four-leg
+   * partition + the sibling-aggregation rule), computed where BOTH
+   * sides are visible. Returns NULL for a CLAIMED key (suppressed);
+   * TRUE for retention-CERTAIN; FALSE for retention-by-ABSTENTION.
+   * Order (verdict-identical to any claim-first ordering — a text
+   * or private base can never claim):
+   * <ol>
+   * <li>PRIVATE base token → CERTAIN (ArC's isOverriden returns
+   * false for private regardless of identity — the round-3
+   * finding-4 winner RIDE; identity is irrelevant when private
+   * never overrides).</li>
+   * <li>Un-proved base identity (either side text) → ABSTENTION —
+   * the leg-1 cap, INCLUDING a base-TEXT key retained by absence
+   * (the plan's base-canonical-only caveat on the absence
+   * leg).</li>
+   * <li>Proven identity + a token-compatible canonical sibling →
+   * CLAIMED (suppressed — leg 2).</li>
+   * <li>Any same-METADATA-arity sibling with an un-proved (text)
+   * identity → ABSTENTION — abstention DOMINATES rules-declines and
+   * unequals within one child (the sibling-aggregation rule; an
+   * arity-differing sibling can never be an override and does not
+   * cap; a proven-unequal canonical sibling is a genuine overload
+   * and does not cap).</li>
+   * <li>Otherwise → CERTAIN: absence with a base-canonical identity
+   * (leg 4, ArC's most certain case), the proven rules-declines
+   * (leg 3), or all-proven-unequal overloads.</li>
+   * </ol>
+   */
+  private static Boolean classifyRetention(
+      DeclaredMemberKey baseMember,
+      Map<String, Integer> declared,
+      String baseTypeName,
+      String childTypeName) {
+    String baseKey = baseMember.key();
+    if ("private".equals(tokenOfKey(baseKey))) {
+      return true;
+    }
+    String baseIdentity = identityOfKey(baseKey);
+    if (!identityProved(baseIdentity)) {
+      return false;
+    }
+    if (claimedByChild(baseKey, declared.keySet(), baseTypeName, childTypeName)) {
+      return null;
+    }
+    for (Map.Entry<String, Integer> sibling : declared.entrySet()) {
+      if (!identityProved(identityOfKey(sibling.getKey()))
+          && sibling.getValue() == baseMember.arity()) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /**
@@ -504,27 +676,64 @@ final class InheritedInjectionKeys {
   }
 
   /**
+   * The union of two witnessed-member sets with CERTAIN-DOMINANCE on
+   * equal keys (CR2 §2's multi-witness rule, active in BOTH
+   * union-merge sites — across children within one base visit and
+   * across the same-named base occurrences' map merges): a key
+   * rides the ladder CERTAIN iff AT LEAST ONE contributing child's
+   * retention was CERTAIN; abstention-only contributions read
+   * BY-ABSTENTION.
+   */
+  static Set<WitnessedMember> unionWitnessed(
+      Set<WitnessedMember> first, Set<WitnessedMember> second) {
+    Map<String, Boolean> byKey = new HashMap<>();
+    for (WitnessedMember member : first) {
+      byKey.merge(member.key(), member.certain(), Boolean::logicalOr);
+    }
+    for (WitnessedMember member : second) {
+      byKey.merge(member.key(), member.certain(), Boolean::logicalOr);
+    }
+    Set<WitnessedMember> union = new HashSet<>();
+    for (Map.Entry<String, Boolean> entry : byKey.entrySet()) {
+      union.add(new WitnessedMember(entry.getKey(), entry.getValue()));
+    }
+    return union;
+  }
+
+  /**
    * Every method key the type itself declares in the initializer
    * key domain — the IDENTITY domain (canonical correlation with
    * the \u0001 tag, text fallback) plus the VISIBILITY token — over
    * ALL declared methods (annotated or not, the ArC seenMethods
-   * semantics), name-prefiltered by the base keys' names.
+   * semantics), name-prefiltered by the base keys' names — each
+   * keyed with its METADATA arity (the parameter count, never
+   * key-text comma counting).
    */
-  private static Set<String> declaredInitializerKeys(
+  private static Map<String, Integer> declaredInitializerKeys(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String typeName,
       Set<String> baseNames) {
-    return SourceMetadataScanner.methods(file).stream()
-        .filter(method -> baseNames == null || baseNames.contains(method.name()))
-        .filter(method -> scanner.typeContaining(
-                file, SourceMetadataScanner.declarationStart(file, method.start()))
-            .equals(typeName))
-        .map(method -> initializerMemberKey(
-            scanner, file, typeName, method.name(), method.start(),
-            SourceMetadataScanner.parameters(file, method.parameters()),
-            methodVisibilityToken(method.annotationBlock())))
-        .collect(java.util.stream.Collectors.toSet());
+    Map<String, Integer> declared = new HashMap<>();
+    for (SourceMetadataScannerState.MethodInfo method
+        : SourceMetadataScanner.methods(file)) {
+      if (baseNames != null && !baseNames.contains(method.name())) {
+        continue;
+      }
+      if (!scanner.typeContaining(
+              file, SourceMetadataScanner.declarationStart(file, method.start()))
+          .equals(typeName)) {
+        continue;
+      }
+      java.util.List<SourceMetadataScannerState.Parameter> parameters =
+          SourceMetadataScanner.parameters(file, method.parameters());
+      declared.put(
+          initializerMemberKey(
+              scanner, file, typeName, method.name(), method.start(),
+              parameters, methodVisibilityToken(method.annotationBlock())),
+          parameters.size());
+    }
+    return declared;
   }
 
   private InheritedInjectionKeys() {}

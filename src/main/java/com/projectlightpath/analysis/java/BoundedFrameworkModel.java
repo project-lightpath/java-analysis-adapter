@@ -44,7 +44,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         SourceMetadataScannerState.InjectionPoint injection,
         SourceMetadataScannerState.Parameter parameter,
         int parameterIndex,
-        boolean uniqueInjectionSite) {}
+        boolean uniqueInjectionSite,
+        boolean witnessRetentionAbstention) {}
 
     private record BindingSelectionRequest(
         BoundedFrameworkModel model,
@@ -72,7 +73,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         List<AnalysisContext.ResolvedBindingMetadata> selectedRows,
         Optional<String> requestedShape,
         TypeShapeAuthority typeShape,
-        boolean activeTypeMatchDeclined) {}
+        boolean activeTypeMatchDeclined,
+        boolean witnessRetentionAbstention) {}
 
     /**
      * The shape-authority visibility carrier (issue #210, PLAN-210
@@ -149,25 +151,53 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // candidate kind (ArC Injection.forClassBean harvests the
       // ancestor's members into the subclass bean; PLAN-243 §1
       // item 1).
-      java.util.Map<String, java.util.Set<String>> inheritedInjectionWitnesses =
+      java.util.Map<String, java.util.Set<InheritedInjectionKeys.WitnessedMember>>
+          inheritedInjectionWitnesses =
           model.framework == AnalysisContext.Framework.QUARKUS
               ? InheritedInjectionScanning.inheritedInjectionWitnesses(
-                  scanner, promotedTypes, injectionPoints)
+                  scanner, promotedTypes, producerEvidenceOwners, injectionPoints)
               : java.util.Map.of();
+      // CR2 §2 (bot 4904313834): the local certainty envelope —
+      // the filter evaluates BOTH arms ONCE per point and records
+      // the witness arm's per-key classification (the gate-admitted
+      // points carry NO cap and pass their GATE grade; the cap's
+      // arm-scope is the witness arm alone). The point's key never
+      // re-enters — downstream the boolean threads the request
+      // records (the InjectionPoint record itself is untouched,
+      // complete-by-design); re-evaluating the admission downstream
+      // would double the defense/correlation work.
+      Map<SourceMetadataScannerState.InjectionPoint, Boolean>
+          witnessRetentionAbstention = new HashMap<>();
       injectionPoints = injectionPoints.stream()
-          .filter(injection -> injection.kind().equals("constructor")
-              || FrameworkInjectionScanning.memberGatewayAllows(
-                  scanner, model.framework, injection.file(),
-                  injection.ownerType(), promotedTypes,
-                  producerEvidenceOwners,
-                  InheritedInjectionKeys.witnessPointDefensesDecline(
-                      injection),
-                  SourceMetadataScanner.anonymousTypeContaining(
-                      injection.file(),
-                      SourceMetadataScanner.declarationStart(
-                          injection.file(), injection.sourceOffset())) != null)
-              || InheritedInjectionScanning.witnessed(
-                  scanner, injection, inheritedInjectionWitnesses))
+          .filter(injection -> {
+            if (injection.kind().equals("constructor")) {
+              return true;
+            }
+            if (FrameworkInjectionScanning.memberGatewayAllows(
+                scanner, model.framework, injection.file(),
+                injection.ownerType(), promotedTypes,
+                producerEvidenceOwners,
+                InheritedInjectionKeys.witnessPointDefensesDecline(injection),
+                SourceMetadataScanner.anonymousTypeContaining(
+                    injection.file(),
+                    SourceMetadataScanner.declarationStart(
+                        injection.file(), injection.sourceOffset())) != null)) {
+              return true;
+            }
+            InheritedInjectionScanning.WitnessedAdmission admission =
+                InheritedInjectionScanning.witnessedAdmission(
+                    scanner, injection, inheritedInjectionWitnesses);
+            if (admission
+                == InheritedInjectionScanning.WitnessedAdmission.NOT_WITNESSED) {
+              return false;
+            }
+            witnessRetentionAbstention.put(
+                injection,
+                admission
+                    == InheritedInjectionScanning.WitnessedAdmission
+                        .WITNESSED_BY_ABSTENTION);
+            return true;
+          })
           .toList();
       Map<String, Integer> injectionParameterCounts = new HashMap<>();
       for (SourceMetadataScannerState.InjectionPoint injection : injectionPoints) {
@@ -177,7 +207,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       for (SourceMetadataScannerState.InjectionPoint injection : injectionPoints) {
         facts.addAll(injectionFactsForPoint(
             model, context, scanner, candidates, sourceMetadata, registryMetadata,
-            injectionParameterCounts, injection));
+            injectionParameterCounts, injection,
+            witnessRetentionAbstention.getOrDefault(injection, false)));
       }
       return facts;
     }
@@ -204,7 +235,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         String sourceMetadata,
         String registryMetadata,
         Map<String, Integer> injectionParameterCounts,
-        SourceMetadataScannerState.InjectionPoint injection) {
+        SourceMetadataScannerState.InjectionPoint injection,
+        boolean witnessRetentionAbstention) {
       boolean uniqueInjectionSite = injectionParameterCounts.getOrDefault(
           injection.ownerType(), 0) == 1;
       List<SemanticCallFacts.Fact> facts = new ArrayList<>();
@@ -222,7 +254,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
             injection,
             parameter,
             parameterIndex,
-            uniqueInjectionSite)));
+            uniqueInjectionSite,
+            witnessRetentionAbstention)));
       }
       return facts;
     }
@@ -239,6 +272,11 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       SourceMetadataScannerState.Parameter parameter = request.parameter();
       int parameterIndex = request.parameterIndex();
       boolean uniqueInjectionSite = request.uniqueInjectionSite();
+      // CR2 §2 (bot 4904313834): the witness arm's per-key claim
+      // state, threaded through the request records from the
+      // filter's one-time envelope evaluation (never re-derived
+      // downstream; the InjectionPoint record is untouched).
+      boolean witnessRetentionAbstention = request.witnessRetentionAbstention();
       // Issue #61: the requested side's index shape, computed ONCE per
       // parameter through the seam (empty on every decline, including
       // flag-off — the textual ladder then answers exactly as before).
@@ -369,7 +407,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           selectedRows,
           requestedShape,
           typeShape,
-          activeTypeMatchDeclined));
+          activeTypeMatchDeclined,
+          witnessRetentionAbstention));
       return selectedFacts(new SelectedFactsRequest(
           model,
           context,
@@ -524,6 +563,26 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // candidate's own answer is clean, only competitor uniqueness is
       // unproven, which POSSIBLE expresses exactly.
       if (request.activeTypeMatchDeclined()) {
+        return SemanticCallFacts.Certainty.POSSIBLE;
+      }
+      // CR2 §2 (bot 4904313834, the Major): the WITNESS-ARM
+      // CERTAINTY CAP. A witnessed retained base point whose
+      // retention rests on an UN-PROVEN claim abstention (either
+      // side text, or a same-arity text sibling that can never be
+      // provably unequal — the per-key classification threaded from
+      // the filter's envelope) describes an injection whose
+      // override identity could not be established: the fact stays
+      // (the decline-safe extra-fact direction — an UNCLAIMED
+      // override means NOT overridden per ArC and the injection
+      // HAPPENS), but it can never ride the ladder's DEFINITE arm.
+      // CERTAIN-classified retentions (absence with a base-canonical
+      // identity, proven rules-declines, proven-unequal overloads,
+      // private base tokens) ride the ladder untouched. Arm-scope:
+      // the cap applies ONLY to points the WITNESS arm admitted —
+      // gate-admitted points carry false here and pass their gate
+      // grade; the producer arm carries no identity decision at all
+      // (proof-by-construction admissions).
+      if (request.witnessRetentionAbstention()) {
         return SemanticCallFacts.Certainty.POSSIBLE;
       }
       // Issue #211 D14-2 (PLAN-211 §14, the BLOCKING R1 finding, the

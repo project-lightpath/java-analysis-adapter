@@ -261,12 +261,12 @@ final class FrameworkInjectionScanning {
       // CodeRabbit round-1 CR-3: the arm carries the witness point
       // defenses (witnessDefensesDecline, computed by the caller
       // through the single-sourced helper): the branch must not
-      // admit a STATIC or phantom member the FIELD scanner records
-      // through the #246 seam — the same @Inject static members the
-      // brand-new witness arm defends against (K158). The defenses
-      // gate THIS arm only — the other arms keep their pre-existing
-      // behavior (the bean-owner static fabrication is the #246
-      // seam's, reply-with-issue-link scope).
+      // admit a STATIC or phantom member the candidate arms would
+      // fabricate through the #246 seam — the same @Inject static
+      // members the brand-new witness arm defends against (K158).
+      // The defenses gate THIS arm only — the other arms keep their
+      // pre-existing behavior (the bean-owner static fabrication is
+      // the #246 seam's, reply-with-issue-link scope).
       return FrameworkEntrypointScanning.isArcBeanClassShape(
               scanner, file, owner)
           && (scanner.hasAnnotation(

@@ -87,6 +87,7 @@ final class InheritedObserverScanning {
         if (!observesMethodSignatureKeys.isEmpty()) {
           Set<String> witnessed = witnessedObserverSignatureKeys(
               scanner, typeName, observesMethodSignatureKeys,
+              file, observesMethodTextTwinKey(scanner, file, typeName),
               consumeEventAutoAddScopeTypes, schedulerAutoAddScopeTypes);
           if (!witnessed.isEmpty()) {
             result.merge(typeName, witnessed, (a, b) -> {
@@ -212,6 +213,54 @@ final class InheritedObserverScanning {
   }
 
   /**
+   * The CANONICAL base keys' TEXT twins (#243 round-4 4905615063,
+   * cell K183): one entry per observed method whose
+   * {@link #observerSignatureKey} took the canonical branch — the
+   * key mapped to the SAME method's plain TEXT rendering (built by
+   * the ONE shared {@link #textSignatureKey} helper, exactly what
+   * an uncorrelated declaration renders, comment contents blanked
+   * by the parameter extraction). A same-COMPILATION-UNIT child
+   * declaring the text twin suppresses the canonical base key (the
+   * pre-#243 text-text suppression, restored in-CU only); a
+   * hand-rolled twin (raw substring, comments left in, missing
+   * return type) would silently never match — hence the shared
+   * helper. Base methods that kept the TEXT key are NOT mapped:
+   * the text key itself is already their comparable form.
+   */
+  private static Map<String, String> observesMethodTextTwinKey(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String typeName) {
+    if (!JavacSourceSymbolIndex.enabled()) {
+      return Map.of();
+    }
+    Map<String, String> twins = new HashMap<>();
+    for (SourceMetadataScannerState.MethodInfo method
+        : SourceMetadataScanner.methods(file)) {
+      if (!scanner.typeContaining(
+              file, SourceMetadataScanner.declarationStart(file, method.start()))
+          .equals(typeName)) {
+        continue;
+      }
+      if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
+              file, typeName,
+              SourceMetadataScanner.maskAnnotationArguments(
+                  SourceMetadataScanner.maskStringLiterals(
+                      SourceMetadataScanner.stripComments(
+                          method.parameters()))),
+              "Observes", observesCanonicalNames(), false)
+          .isEmpty()) {
+        String key = observerSignatureKey(scanner, file, method);
+        String twin = textSignatureKey(file, method);
+        if (!key.equals(twin)) {
+          twins.put(key, twin);
+        }
+      }
+    }
+    return twins;
+  }
+
+  /**
    * #238 seed S2 (C-p1N): the base keys' name prefixes — one set
    * per BASE, derived once and shared by every child walk in
    * {@link #witnessedObserverSignatureKeys}. Both key domains start
@@ -311,6 +360,8 @@ final class InheritedObserverScanning {
       SourceMetadataScanner scanner,
       String baseTypeName,
       Set<String> baseObserverSignatureKeys,
+      SourceMetadataScannerState.SourceFile baseDeclarationFile,
+      Map<String, String> textTwinKeyByCanonicalKey,
       Set<String> consumeEventAutoAddScopeTypes,
       Set<String> schedulerAutoAddScopeTypes) {
     // #238 seed S2 (C-p1N): one name-prefix set per BASE, shared by
@@ -354,7 +405,34 @@ final class InheritedObserverScanning {
         Set<String> declared =
             declaredSignatureKeys(scanner, file, typeName, baseNames);
         for (String key : baseObserverSignatureKeys) {
-          if (!declared.contains(key)) {
+          // #243 CodeRabbit round-4 4905615063 (K183): the SAME-FILE
+          // text-twin suppression. The strict retry canonicalizes the
+          // BASE's key while a comment-corrupted child override stays
+          // TEXT — the pre-#243 text-text suppression would have cost
+          // the base its key, and the cross-domain comparison cannot.
+          // Identical parameter text in ONE compilation unit binds
+          // identically (JLS 6.4.1 — one CU, one import context), so
+          // the child's declared TEXT twin suppresses the base key.
+          // NEVER cross-file: a same-spelled parameter can resolve to
+          // a DIFFERENT type in another CU (the K163 hazard) — hence
+          // the base-declaration file threaded here and the twin map
+          // built per (file, type) beside the base keys, never at the
+          // union-merge or the lookup (where a same-named base from
+          // another file could match a cross-file twin). The guard
+          // fires only for CANONICAL base keys (the textual fall-back
+          // arm is the text key itself and needs no twin).
+          // DOCUMENTED RESIDUAL (decline-direction, unpinned): an
+          // intra-CU member/local namesake (the K125 mechanism) can
+          // rebind an identical spelling in the child scope while its
+          // correlation abstains comment-corrupted — the twin still
+          // matches and the base's genuine observer is over-suppressed
+          // (a lost fact, contrived; every pinned obscuring cell —
+          // K125 — is cross-file). Any widening is follow-up scope.
+          boolean textTwinSuppresses =
+              file.path().equals(baseDeclarationFile.path())
+                  && declared.contains(
+                      textTwinKeyByCanonicalKey.getOrDefault(key, ""));
+          if (!declared.contains(key) && !textTwinSuppresses) {
             witnessed.add(key);
           }
         }
@@ -458,6 +536,22 @@ final class InheritedObserverScanning {
             .toString();
       }
     }
+    return textSignatureKey(file, method);
+  }
+
+  /**
+   * The method's plain TEXT signature key — the fall-back arm of
+   * {@link #observerSignatureKey} and the twin builder of
+   * {@link #observesMethodTextTwinKey} (ONE shared rendering, so an
+   * uncorrelated declaration and a canonical key's twin compare
+   * byte-for-byte: parameters extracted over the declaration-masked
+   * source — comment interiors blanked — the {@code \\s+} strip,
+   * {@code \\u0000}, and the return type. Single-sourced by design;
+   * a hand-rolled variant silently never matches the twin).
+   */
+  private static String textSignatureKey(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method) {
     StringBuilder key = new StringBuilder(method.name()).append('\u0000');
     for (SourceMetadataScannerState.Parameter parameter
         : SourceMetadataScanner.parameters(file, method.parameters())) {
