@@ -70,14 +70,17 @@ message naming the problem if anything is missing or inconsistent:
 - identity and profile: `schemaVersion` (`0.2.0`), a required
   `contextDigest` (lowercase 64-hex SHA-256; VPE computes it over the
   provenance fingerprints — the adapter validates it and never derives
-  it), `id`, `framework`
+  it), a required top-level `sourceRevision` equal to
+  `provenance.sourceRevision`, `id`, `framework`
   (`spring-boot` or `quarkus`), `frameworkVersion`, `javaRelease`,
   `analysisScope` (`PRODUCTION`/`TEST`), `selectedProfile`;
 - sources: `sourceRoots` (and `generatedSourceRoots`) with declared and
   resolved paths, scope, `included`/`required` flags, and fingerprints —
   paths must be absolute, resolve to real directories, stay inside the
   repository root, and not traverse symlinks;
-- classpath: `dependencyClasspath` (jars) and `applicationClasses`
+- classpath: `dependencyClasspath` (jars — concrete absolute paths only:
+  a NON-EMPTY classpath requires a covering `dependencyCoordinateManifest`,
+  and wildcard entries are rejected) and `applicationClasses`
   (directory of the built application's classes);
 - optional framework metadata and binding metadata (candidates,
   resolved bindings, proxy targets) with their own schema version;
