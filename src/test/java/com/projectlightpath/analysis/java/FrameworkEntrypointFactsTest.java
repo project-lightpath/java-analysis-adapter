@@ -12718,6 +12718,174 @@ final class FrameworkEntrypointFactsTest {
             + "correction's family pin); facts: " + injections);
   }
 
+
+  /**
+   * K166 (#246 §CR5 V2 + R5-F3/R5-F4, CR 4902920333, RED on current
+   * tree): the field scanner must be string-aware — INJECT_FIELD
+   * matches the literal-MASKED structural source and slices every
+   * captured group from the raw text (the offset-preserving masker).
+   * Arms (orderings pinned per R5-F3 — the vanish shapes are
+   * INJECT-FIRST): (1) a ')' inside a scalar string argument;
+   * (2) a ';' inside a brace-interior string; (3) a ')' inside a
+   * NESTED annotation's string — all three MINT (RED today: zero
+   * facts, the round-4 vanish residuals CR rejected); (4) the ghost
+   * arm (R5-F4): a field declaration spelled INSIDE a string literal
+   * in a method body — today the raw matcher FABRICATES the field
+   * (the in-literal mint, the false-DEFINITE class); post-fix masked:
+   * NO ghost fact (RED today by the fabricated fact's EXISTENCE);
+   * (5) controls: plain mint, static decline.
+   */
+  @Test
+  void k166StringAwareFieldScanner() throws IOException {
+    Path root = quarkusRoot("quarkus-k166/src/main/java");
+    write(root, "demo/H166.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H166 { }
+        """);
+    write(root, "demo/T166.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class T166 {
+          @Inject @Named("a)b") H166 parenField;
+          @Inject @F166({"a;b"}) H166 semiStringField;
+          @Inject @G166(a = @R166("x)y")) H166 nestedStringField;
+          @Inject H166 plainField;
+          static @Inject H166 staticField;
+          void body() {
+            String s = "@Inject H166 ghost;";
+          }
+        }
+        @interface Named { String value() default ""; }
+        @interface F166 { String[] value(); }
+        @interface G166 { R166 a(); }
+        @interface R166 { String value(); }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("T166#parenField"))
+            .count(),
+        "a close-paren INSIDE a scalar string argument no longer "
+            + "unparses the annotation (CR 4902920333's Minor — the "
+            + "round-4 vanish residual, superseded); facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("T166#semiStringField"))
+            .count(),
+        "a semicolon inside a brace-interior string is string-aware "
+            + "(masked) — the field MINTS; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("T166#nestedStringField"))
+            .count(),
+        "a close-paren inside a NESTED annotation's string keeps the "
+            + "nested args parseable — the field MINTS; facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("ghost"))
+            .count(),
+        "the ghost arm (R5-F4): a field declaration spelled INSIDE a "
+            + "string literal in a method body never mints — the "
+            + "raw matcher's in-literal fabrication (the "
+            + "false-DEFINITE class, the superseded §C residual) is "
+            + "dead under the masked match; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("T166#plainField"))
+            .count(),
+        "the plain control keeps minting; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("T166#staticField"))
+            .count(),
+        "the static control still declines; facts: " + injections);
+  }
+
+  /**
+   * K167 (#246 §CR5 V1 + R5-F2/R5-F5, CR 4902920333, RED on current
+   * tree — stack-dependent per R5-F2): the repeated argument-group
+   * arm must not overflow the matcher stack, and the argument
+   * alternation must be bounded ({0,63} args / {1,127} lead, R5-F1).
+   * Arms: (1) a string argument with 4000 consecutive "()" pairs —
+   * the analysis COMPLETES and the field MINTS (RED today:
+   * StackOverflowError kills the scan at this size — the raw
+   * boundary is ~3200 pairs at a 2048k stack, ~800 at CI's 1m stacks;
+   * CR's Corretto probe class); (2) the above-cap arm (64 nested
+   * one-level groups > the {0,63} bound) — the file yields ZERO
+   * facts (R5-F5: no fabricated names at all — the garbage-span
+   * restart cannot mint; RED today: the unbounded arm matches and
+   * mints).
+   */
+  @Test
+  void k167BoundedArgumentAlternation() throws IOException {
+    Path root = quarkusRoot("quarkus-k167/src/main/java");
+    write(root, "demo/H167.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class H167 { }
+        """);
+    write(root, "demo/T167.java", ("""
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class T167 {
+          @Inject @N167("%s") H167 pairsField;
+          @Inject H167 plainField;
+        }
+        @interface N167 { String value(); }
+        """).formatted("()".repeat(4000)));
+    java.util.List<String> members = new java.util.ArrayList<>();
+    java.util.List<String> declarations = new java.util.ArrayList<>();
+    for (int i = 1; i <= 64; i++) {
+      members.add("a" + i + " = @" + "R167(" + i + ")");
+      declarations.add("int a" + i + "();");
+    }
+    write(root, "demo/B167.java", ("""
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class B167 {
+          @Inject @Big167(%s) H167 capField;
+        }
+        @interface Big167 { %s }
+        @interface R167 { int value(); }
+        """).formatted(String.join(", ", members),
+        String.join(" ", declarations)));
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("T167#pairsField"))
+            .count(),
+        "the 4000-pair string argument is masked to spaces before "
+            + "matching — no StackOverflowError, the field MINTS "
+            + "(RED today: the scan dies at this pile size); facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("T167#plainField"))
+            .count(),
+        "the plain control keeps minting; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("B167"))
+            .count(),
+        "the above-cap arm (64 nested groups > the {0,63} bound) "
+            + "yields ZERO facts from the whole file — fail-closed, "
+            + "no fabricated names (R5-F5's broadened assert; RED "
+            + "today: the unbounded arm matches and mints); facts: "
+            + injections);
+  }
+
   private Path springRoot(String relative) {
     return temp.resolve(relative);
   }
