@@ -1,6 +1,6 @@
 # PLAN-243-CR3 — Round-6 production queue
 
-STATUS: DRAFT v1 — triaged, pending the adversarial plan-review loop.
+STATUS: REV 2 — the adversarial plan-review loop's findings folded (8 findings: the §1.2 and §1.5 BLOCKERS redesigned, §1.4's class sweep closed with three manifestations, §1.3's receipts + K189 constraints named, §1.5's cast form, the §1.2 sibling sweep's observer manifestation receipted, §1.7's pin scope settled, the finding->item map enumerated); verdict pending the closure pass.
 
 Head at triage: 1db84eba (merge of main #260). The eleven round-6
 findings triaged against the CLOSED PLAN-243-CR2 contract (six-round
@@ -35,35 +35,80 @@ RED cell K187: abstract bean base + @Inject field; a NESTED
 producer child control still witnesses (K168's pin).
 
 ### 1.2 Receiver parameters excluded from the textual initializer
-key (4906532061, MAJOR): the §2 metadata-arity and the
-identity-domain KEY read the textual parameter list, which COUNTS a
-receiver parameter (`init(Child this, Helper h)`) that javac/jandex
-exclude — the child's true override key equals the base's
-(receiver-free descriptor) and ArC SUPPRESSES the base initializer,
-while our textual key renders (Child,Helper) → claim declines →
-retention CERTAIN → the FALSE-DEFINITE the finding names. Only the
-TEXT-fallback path is affected (the correlated domain is javac's
-receiver-free list — correct by construction).
-FIX (at the KEY-MACHINERY layer, never the shared parameters()
-seam): a leading textual Parameter NAMED `this` whose type matches
-the declaring type's simple name is a receiver (JLS 8.10: the
-receiver name is `this` for non-inner classes — a formal parameter
-can never be named `this`, a reserved literal; the inner-class
-`ClassName` spelling stays a documented decline-safe residual — a
-normal same-typed leading parameter can legally carry that name and
-the textual layer cannot disambiguate) → drop it from the parameter
-list BEFORE the key/arity in initializerMemberKey's TEXT arm and
-declaredInitializerKeys. Arity comes from the post-drop list size
-(the METADATA-ONLY pre-commit — the drop is part of the textual
-extraction, never comma counting).
-RED cell K188: single-type bean base init(Helper188 h); a bean
-child (single-type, correlates) declaring `public void
-init(Child188 this, Helper188 h)` — javac suppresses the base (the
-finding's premise) but the pre-fix textual key retains at
-CERTAIN/UI-grade; post-fix the child's key drops the receiver,
-claims the base, suppresses. Control: a REAL two-parameter overload
-init(Child188 c, Helper188 h) still does NOT claim (unequal
-identity) and still caps NOTHING (different arity, boven).
+key (4906532061, MAJOR — REV 2, the plan-review blocker folds):
+the §2 metadata-arity and the identity-domain KEY read the textual
+parameter list, which COUNTS a receiver parameter (`init(Child
+this, Helper h)`) that javac/jandex exclude — the child's true
+override key equals the base's (receiver-free descriptor) and ArC
+SUPPRESSES the base initializer, while our textual key renders
+(Child,Helper) → claim declines → retention CERTAIN → the
+FALSE-DEFINITE the finding names. Only the TEXT-fallback path is
+affected (the correlated domain is javac's receiver-free list —
+correct by construction — which ALSO means the plan-review's
+correction is binding: a SINGLE-TYPE correlating child already
+suppresses pre-fix, so K188's old shape was born-green; the false
+DEFINITE manifests ONLY when the child's correlation abstains).
+FIX — FOUR drop sites, all at the KEY-MACHINERY layer (never the
+shared SourceMetadataScanner.parameters seam), one shared helper
+`receiverDropped(parameters, declaringTypeSimpleName)` in
+InheritedInjectionKeys: drop a LEADING text parameter NAMED `this`
+whose type matches the declaring type's simple name (JLS 8.10: the
+non-inner receiver's name IS `this` — a formal parameter can never
+be named `this`, a reserved literal):
+(i) initializerMemberKey's TEXT arm (the point-side key render),
+(ii) declaredInitializerKeys (the child-side key +arity),
+(iii) ownerMethodOrNull's candidate-arity comparison (:363 — the
+pre-fix RAW-arity compare must use the dropped list or the
+single-type correlating receiver child REGRESSES from suppression
+to a text sibling — the plan-review's missing site), and
+(iv) memberKeysByOwner's point-side `parameters().size()` arity
+(:506 — the MIRROR side: a receiver on the BASE's own initializer
+inflates the base arity and skips the sibling cap).
+Arity is the post-drop size, every side — the METADATA-ONLY
+pre-commit (the drop is part of the textual extraction, never
+comma counting).
+RED cell K188 (REV 2, the binding-row analyzeVerified harness —
+the plan-review's harness requirement): a canonical single-type
+bean base `init(Helper188 h)`; the child file is MULTI-TYPE
+(`class Side188 {}`) declaring `public void init(Child188 this,
+Helper188 h)` — javac sees the receiver-free descriptor, ArC
+suppRESSES the base initializer, but the child's correlation
+abstains (multi-type) → pre-fix: base canonical identity proved +
+unequal text child + arity 2≠1 skips the cap → retention CERTAIN →
+DEFINITE on the binding-row harness (the FALSE DEFINITE); post-fix:
+the child-side drop renders the child TEXT key receiving-free —
+WAIT: post-fix the child key DROPS the receiver → the text key
+`init\u0000Helper188,\u0000package` vs the base CANONICAL key —
+still cross-domain (text ≠ canonical) → claim declines → the
+SIBLING-AGGREGATION cap must catch it: same name, post-drop arity
+1==1 → ABSTENTION → the retention caps at POSSIBLE (the expected
+GREEN: an extra fact at POSSIBLE, never a DEFINITE).
+CONTROL cell (the regression pin): the single-type correlating
+receiver child (`init(Child188 this, Helper188 h)` in a single-type
+file) suppresses the base PRE-fix AND POST-fix (the correlated
+domain was already receiver-free; site (iii) keeps the locator
+aligned) — 0 base facts both sides.
+RESIDUALS (receipted, REV 2 wording): (a) the inner-class
+`ClassName`-spelling receiver (`init(Inner Inner, Helper h)`) is
+NOT dropped (a formal parameter may legally carry that name) — the
+KEY-identity half is decline-safe (leg-2 abstention caps the
+retention) but the ARITY half is NOT: a canonical base + an
+uncorrelated `ClassName`-receiver child SKIPS the cap → a CONTRIVED
+FALSE-DEFINITE residual (the plan-review's finding: never call it
+decline-safe) — javadoc'd at the helper, follow-up scope; (b) a
+point-side BASE receiver with the inner-class spelling mirrors (a);
+(c) the OBSERVER channel's textSignatureKey reads the same textual
+list — the receiver-bearing observer's TEXT key carries it —
+decline-direction ONLY there (a lost suppression = an extra
+observer fact, the channel's documented one-side
+over-approximation; no ladder interaction exists on the observer
+side): a WRITTEN residual, not an in-PR fix (the class sweep's
+manifestation #2); (d) CLASS PRECEDENT named per AGENTS:
+`receiverParameterAbstains`
+(JavacInjectionContractMigrationTest:1510-1537, CodeRabbit
+4724039702) is the prior fixed INSTANCE of the receiver-arity
+inflation class — the SHAPES seam abstains (its own contract
+cells), and this fix does not touch it; the cells stay green.
 
 ### 1.3 The #211 UNRESOLVED cap above the #200 POSSIBLE cap
 (4906532040, Minor — the K186-family sibling, now flagged on THIS
@@ -88,49 +133,36 @@ declined correlation → expected UNRESOLVED, pre-fix POSSIBLE.
 Mutation: K186 and K189 both red on the reorder removal (the M7
 family's mirror).
 
-### 1.4 The inherited-member shadow for producer evidence
-(4906532044, Minor): the producer-EVIDENCE walk's simple @Produces
-recognition consults the owner-scoped cdiProducerAnnotation whose
-shadow guard is memberTypeShadowsImportFor — SAME-FILE member types
-only; an INHERITED nested type named Produces (from a cross-file
-superclass) shadows the canonical import per JLS 6.4.1/6.3 exactly
-like the same-file case, and the repository already has the guard
-arm (InheritedSuperclassResolution.inheritedMemberTypeShadowsImport
-IncludingSelf — the QuartzJobRegistration precedent).
-FIX: isProducerOnMaskedAnnotationBlock adds the inherited-member
-check when the simple spelling is the admitting occurrence. RED
-cell K190: cross-file Base declaring `public @interface Produces
-{}` as a member + unscoped nested Factory (extends Base) with simple
-@Produces + the canonical import — never enters the evidence set;
-the parent's fully-qualified producer control admits.
 
-### 1.5 The canonical direct-@Inject gate's WILDCARD leg
-(4906532047, Minor Heavy — resolving the R5-routed residual, per
-the bot's explicit decide request): a plain @Inject under
-`import jakarta.inject.*;` declines at the new arms today. FIX
-(the definite-admit form, resolving the arbitration risk the bot
-names): admit the simple spelling when ALL of:
-(a) an on-demand import of the CANONICAL package (jakarta.inject.*)
-is present (the existing wildcard-import parse — cdiProducer's
-wildcardCdiImporter precedent);
-(b) NO single-type Import import exists (JLS: a single-type import
-beats the wildcard — if present, the simple spelling binds to IT,
-and the canonical-identity check at (a) alone would be wrong);
-(c) NO type named Inject is declared in the file (top-level or in
-the owner's proper-ancestor chain — the same-package/member shadow
-wins over the wildcard per 6.4.1, the memberTypeShadowsImportFor
-guard covers the owner's chain; the TOP-LEVEL declaration case gets
-its own check — the E-add family's shape).
-All three are cheap, decide-arbitration-closed, and the admit is
-the ArC-truthful default (jakarta.inject.Inject is THE binding in
-every (a)-(c)-clean file). RED cell K191: a scoped abstract bean
-base importing jakarta.inject.* with plain @Inject fields, witnessed
-through a bean child — pre-fix the facts are LOST (empty), post-fix
-they admit. Control: the same file with a member @interface
-jakarta-import-conflicting spelling still declines (the shadow
-arm's pin), and the @other.Inject K179 pins stay.
-The R5 javadoc residual paragraph is REPLACED by this fix's
-receipt.
+REV 2 folds (the plan-review's finding 4): the reorder is GLOBAL in certainty() — it also covers the PURE PR-#200×#211 interaction on NON-witnessed points (the exact shape routed to #246 in R5) — the commit message OWNS this blast-radius shift (the R5 #246-note paragraph is updated, not deleted: the routing is superseded by this round's explicit finding, the pure non-witnessed shape rides the same fixed ordering). Blast-radius verified CLEAN by the reviewer: no existing green pairs both caps (the qualifier-decline cells carry no D14-2 trigger; the D14-2 cells carry no qualifier decline; the goldens run flag-off with both caps inert). K189's fixture must thread TWO constraints the one-line spec hid: (i) the declined-qualifier competitor must be FILTERED OUT by the qualifier request — if it survived, the round-2 surviving-candidate cap (:540) would return UNRESOLVED and the cell would be born-green — the exact CR-1 PR-#200 shape (matches empty of the declined candidates, activeTypeMatchDeclined=true); (ii) the SURVIVING producer row must satisfy the requested qualifier while resting its signature match on the javac-disprovable textual descriptor.
+
+### 1.4 The inherited-member shadow class — ALL THREE in-PR
+manifestations (4906532044, Minor — REV 2, the plan-review
+weakness-disposition fold: the class is `memberTypeShadowsImportFor`
+is SAME-FILE-only, so an INHERITED member type namesake shadows the
+canonical import at body-scoped sites; the AGENTS rule demands the
+FULL sweep, never the one flagged site):
+(a) the producer-EVIDENCE walk — FIX in
+`isProducerOnMaskedAnnotationBlock` (NEVER inside the shared
+`scanner.cdiProducerAnnotation` — the shared overload also serves
+the candidate walk's `isProducer`, whose pre-existing overmatch is
+explicitly #246 scope; widening the shared helper silently
+re-scopes the pre-existing seam): when the SIMPLE spelling is the
+admitting occurrence, additionally require
+`!InheritedSuperclassResolution.inheritedMemberTypeShadowsImportIncludingSelf(scanner, file, "Produces", owner)` (the QuartzJobRegistration precedent's receiver-arm variant — verified at InheritedSuperclassResolution:196-203). RED cell K190: cross-file Base declaring `public @interface Produces {}` as a member + unscoped nested Factory (extends Base) with simple @Produces + the canonical import — never enters the evidence set (0 facts); the fully-qualified producer control admits.
+(b) the @Inject canonical gate — covered BY §1.5's clause (b) below (the same inherited-member guard is one of §1.5's five clauses); an inherited member `@interface Inject` is the `@demo.Inject`-equivalent FALSE-DEFINITE on fix 1's own surface (one of §1.4(a)'s cell arms pins it).
+(c) the inherited-observer gates — observesMethodSignatureKeys AND observesMethodTextTwinKey call the same owner-scoped canonicalAnnotationOccurrences whose shadow guard is same-file only; FIX both call sites (InheritedObserverScanning, this PR's surface) with the same inheritedMemberTypeShadowsImportIncludingSelf conjunct over "Observes". RED cell K190b: an inherited member `@interface Observes {}` from a cross-file superclass + the base's simple-spelling observe — never enters the base-key/twin sets; the qualified jakarta control admits.
+
+### 1.5 The canonical direct-@Inject gate's WILDCARD leg (4906532047, Minor Heavy — REV 2, the plan-review blocker folds: resolving the R5-routed residual with the FULL arbitration, per the bot's explicit decide request): a plain @Inject under `import jakarta.inject.*;` declines at the new arms today.
+FIX — gate-LOCAL, in `directCanonicalInjectAbsent` (InheritedInjectionKeys:129-142), against CANONICAL_INJECT_ANNOTATIONS — NEVER inside the shared TextLayer12.canonicalAnnotationOccurrences (the R5 receipt: widening the shared helper is #246 scope and would shift the @Observes gates, the promotions, and the merged-#260 @Path arm — out-of-PR blast). Admit the simple `@Inject` spelling when ALL of:
+(a) an on-demand import of the CANONICAL package exists — a literal-masked-source parse for `import jakarta.inject.*;` (the k143b discipline, the wildcardCdiImporter precedent TextLayer12:291-294 — a NEW jakarta.inject-specific matcher; verified: the only `jakarta.inject.*` wildcard fixture in the tree is a top-level constructor cell the gate never touches — no green relies on the wildcard decline);
+(b) NO INHERITED member type named Inject from the superclass chain (JLS 6.4.1: an inherited member type SHADOWS both the single-type import and the on-demand import at body-scoped sites) — `!InheritedSuperclassResolution.inheritedMemberTypeShadowsImportIncludingSelf(...)` — this ALSO closes §1.4(b)'s manifestation;
+(c) NO single-type Inject import (a single-type import BEATS the wildcard — if present, the simple spelling binds to IT);
+(d) NO same-package top-level type named Inject in ANOTHER compilation unit (JLS 6.5.5: same-package beats on-demand — the `samePackageTypeName` helper, InheritedSuperclassResolution:103-125, the K38 walk), and
+(e) NO in-file member type named Inject in the owner's proper-ancestor chain (the existing memberTypeShadowsImportFor guard — kept from the R5 design).
+SCANNER THREADING BUDGET (the plan-review's finding): clauses (b) and (d) need a SourceMetadataScanner; witnessPointDefensesDecline is deliberately scanner-less (the CR2-superseded note) — the fix THREADS the scanner: the witness map builder and the witnessedAdmission lookup pass the scanner they already hold; BoundedFrameworkModel's filter lambda constructs the supplier with the scanner in scope; memberGatewayAllows' supplier parameter carries it in the closure. The signature work is real and named here.
+RED cell K191: a scoped abstract bean base importing `jakarta.inject.*` with plain @Inject fields, witnessed through a bean child — pre-fix the facts are LOST (empty), post-fix they admit. CONTROLS: the member-@interface-Inject shadow still declines ((e)'s pin); an inherited member Inject declines ((b)'s pin, the K190-class arm); a same-package foreign Inject declines ((d)); the @other.Inject K179 pins stay.
+RECEIPT SCOPE (the plan-review's finding): the R5 residual paragraph is REPLACED, but its @Observes HALF REMAINS (the same seam family the @Observes base-eligibility gate manifests — THAT half's resolution is #246/follow-up scope, retained verbatim in the replacement paragraph).
 
 ### 1.6 The twin guard's CHILD-side mirror (4906532066, Minor
 Heavy — the bot's mirror of the accepted 4905615063 base-side
@@ -174,11 +206,14 @@ K180/K181's `@Inject Helper180 lambda = build((final String value)
 -> value);` does not compile (build returns Object — not assignable
 to the Helper field). The scanner tolerates it but the javac index
 records the file error-typed — polluting the cells' abstentions.
-FIXTURE FIX: make the helpers generic — `static <T> T
-build(java.util.function.Function<String, T> fn) { return null; }`
-(read the field type from the lambda target) or cast — the
-assignable form keeps the initializer tail the window-cap reads.
-Verify K180/K181 stay green (the '=' cap arms unchanged).
+FIXTURE FIX: keep `build` returning Object and CAST — 
+`@Inject Helper180 lambda = (Helper180) build((final String value) -> value);` —
+the cast sits in the initializer tail AFTER the '=', so the
+'='-cap's RED arms are unchanged (the `dollar` field already uses
+the cast form; the plan-review's finding: the generic-`build`
+recipe does not compile — the lambda body returns String, and
+`T = Helper180` rejects it). Verify K180/K181 stay green.
+Apply the same cast form to K181's composed cell.
 
 ### 1.9 K168's control child gets a SEPARATE base (4906532079,
 Minor — fixture tightening): Kid and Control extend the same
@@ -226,6 +261,8 @@ scope via this round's explicit finding (round-2 NEC precedent).
 
 ## 4. Threats / verification asks for the plan review
 
+- §4 answered in REV 2 (the review loop): §1.2's JLS 8.10 claim CONFIRMED (a formal parameter cannot be named `this`; the four-site drop list added; the inner-class residual relabeled a contrived FALSE-DEFINITE residual; the observer-channel manifestation receipted; the receiverParameterAbstains class precedent named). §1.5's arbitration CLOSED with five clauses (the two missing JLS legs added; gate-local placement fixed; the scanner threading budgeted; the @Observes half retained; the suite check CLEAN — the only wildcard fixture is a cell the gate never touches). §1.3's blast radius verified CLEAN (no existing green pairs the caps). §1.6's K153c boundary re-verified (the same-CU path check structurally prevents cross-file firing; the twin builder must NOT prefilter on @Observes — one sentence carried into the cell). §1.7 stays a PIN (determinism confirmed: same pure function, same inputs across all three passes — the cell defends the CONSISTENT-REGRESSION direction, which is what the finding actually buys). §1.8 uses the cast form (the generic recipe does not compile).
+- Finding-to-item map (the count note): the round-6 pass carried TEN distinct inline findings — 4906532053->§1.1, 4906532061->§1.2, 4906532040->§1.3, 4906532044->§1.4, 4906532047->§1.5, 4906532066->§1.6, 4906532069->§1.7, 4906532071->§1.8, 4906532079->§1.9, 4906532085->§1.10 — the "eleventh" count item was the round-2 leftover (thread 4904313862, K159) whose receipt is POSTED (not a round-6 finding).
 - §1.2's name-based receiver detection: verify the JLS 8.10 claim
   (the `this` spelling IS the only legal non-inner receiver name —
   a formal parameter can never be `this`) and that the inner-class
