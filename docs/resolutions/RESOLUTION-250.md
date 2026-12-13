@@ -220,3 +220,42 @@ MethodInfo.hasAnnotation State:517-518, TextLayer19.injectionQualifiers
   pre-existing hole) and relaxation-window cells (K250e/h, net-new on
   #248's member-gate relaxation) in one suite, so neither review loop
   re-finds the other's half.
+
+## CodeRabbit round 1 on PR #252 (discussion_r4901749612) — adopted, fixed in-PR
+
+The review's single finding (Minor, Functional Correctness) was
+triaged, planned (PLAN-250 section 9, adversarial plan-review rounds
+1-3, PLAN-SOUND 0.93), fixed, and double-reviewed:
+
+- ACCEPTED: the shared masker's annotation-NAME pattern
+  `@[A-Za-z_][\w.]*` (TextLayer07, pre-GREEN :138) was ASCII-only
+  without `$`, so a legal JLS 3.8 Unicode-named carrier
+  (`@\u03a9x250m(@ApplicationScoped)`) slipped past the mask and the
+  E-add-1/2 masked-marker checks still saw the nested VALUE — the
+  fix's own completeness gap, in-diff for this PR.
+- FIXED (GREEN_250_03): the ONE pattern widens to
+  `@\p{javaJavaIdentifierStart}[\p{javaJavaIdentifierPart}.]*` — the
+  JLS 3.8 identifier classes. Strict decline-safe superset, verified
+  by FOUR independent empirical probes (two plan reviewers' code-point
+  sweeps + adversarial differentials; the impl reviewer's differential
+  + mutation probe shadowing pre-GREEN classes + surrogate-pair bonus:
+  astral names gain masking too). ASCII behavior byte-identical except
+  `$`/Unicode in name position; the suite's single arg-bearing
+  `$`-named annotation (`@Named$k`, JFAMT:1021) is pinned by
+  State:99's ASCII INJECT_FIELD arm over raw source — golden cells
+  re-run green by the reviewer.
+- CELLS (RED_250_03 + REVIEW_250_02): AnnotationMarkerPolicyTest +6
+  (three decline cells, the directUnicodeNameIsNotAScope control, the
+  unclosed-argument leak pin extended to the widened name class, and
+  the closed whitespace-variant pin) and K250m e2e — all RED by run
+  pre-GREEN, green post-GREEN; the literal-UTF-8-U+03A9 encoding
+  requirement is documented and load-bearing (section 9.2).
+- GATES: adapter-test zero failures across all three executions;
+  java-lint PASS (0 new findings); CI's merge-blocking coverage lane
+  runs on push. Impl-review rounds 1-2: IMPL-SOUND, every finding
+  folded (the missing whitespace pin, the cite-shift audit, the
+  trailing newline, the cross-rebase count reconciliation).
+- The sibling ASCII-annotation-NAME regex family (occurrence scan,
+  extraction arms, constructor-site regex — ~14 sites) stays
+  boundary-sentenced as pre-existing seams with directions recorded in
+  PLAN-250 section 9.3 — never fixed in this PR.
