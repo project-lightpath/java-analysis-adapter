@@ -283,9 +283,12 @@ final class FrameworkInjectionScanning {
       // nested @Wrapper(@Path("/unused")) VALUE does not match (only
       // paren interiors are blanked — a direct @Path("/nested") keeps
       // its name token), and the file-level arm carries the SAME
-      // chain (K127h) and the SAME canonical policy (K259a/b/c:
-      // lookalike and namesake-shadow decline on both twins — one
-      // shared canonicalPathDeclared, never per-arm rigor).
+      // chain (K127h) and the SAME canonical policy (one shared
+      // canonicalPathDeclared, never per-arm rigor — the nested
+      // decline cells K259b/c and the file-level lookalike cell
+      // K259a cover it; an ordinary top-level type has no proper
+      // in-file ancestor, so the header guard's decline branch at
+      // the file level is reachable only for compact-file shapes).
       return FrameworkEntrypointScanning.isArcBeanClassShape(
               scanner, file, owner)
           && canonicalPathDeclared(
