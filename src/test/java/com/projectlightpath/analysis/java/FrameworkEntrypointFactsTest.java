@@ -12338,8 +12338,8 @@ final class FrameworkEntrypointFactsTest {
         @ApplicationScoped
         public class Helper163 { }
         """);
-    write(root, "other2/Base163.java", """
-        package other2;
+    write(root, "demo/Base163.java", """
+        package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.inject.Inject;
         @ApplicationScoped
@@ -12352,6 +12352,7 @@ final class FrameworkEntrypointFactsTest {
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.inject.Inject;
+        import other2.Helper163;
         @ApplicationScoped
         public class Child163 extends Base163 {
           @Inject public void init(Helper163 h) { }
@@ -12365,15 +12366,17 @@ final class FrameworkEntrypointFactsTest {
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();
     assertEquals(1, injections.stream()
-            .filter(item -> item.caller().contains("other2.Base163#init"))
+            .filter(item -> item.caller().contains("demo.Base163#init"))
             .count(),
-        "the equal-SPELLING cross-PACKAGE text fallback never "
+        "the equal-SPELLING different-IMPORT text fallback never "
             + "proves identity — the base initializer is RETAINED "
-            + "(an extra fact at POSSIBLE; other2.Helper163 and "
-            + "demo.Helper163 are DIFFERENT types behind one "
-            + "spelling, and un-proved text identity declines the "
-            + "claim — the decline-safe direction); facts: "
-            + injections);
+            + "(an extra fact at POSSIBLE; the base's bare "
+            + "Helper163 binds to the same-package demo.Helper163 "
+            + "while the child's single-type import other2.Helper163 "
+            + "obscures the name — JLS 6.4.1 — so one spelling "
+            + "covers two types and the un-proved text identity "
+            + "declines the claim: the decline-safe direction); "
+            + "facts: " + injections);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("demo.Child163#init"))
             .count(),
