@@ -1148,13 +1148,42 @@ of #246's own §CR3 machinery (in-scope per the boundary rule):
   every String candidate whose containing anon range does not contain
   `method.start()` (covers BOTH directions: sibling-anon String vs an
   ordinary main, and the CR repro; a String in the main's OWN body keeps
-  shadowing — the k156/k157 discipline). The chain `chainStarts.contains`
-  arm is untouched; the enclosing-based arm and inherited arm only see
-  survivors. Cell **k164**: the exact CR shape (two sibling anon bodies;
+  shadowing — the k156/k157 discipline). **R4-F1 (BINDING): the
+  predicate is the INNERMOST containing range** — the
+  `anonymousTypeContaining`-style selection (innermost by
+  `range.start()`), NOT any-containing-range: a String that is a member
+  of INNER anon `C` inside anon `A`, with the main in `A`'s body outside
+  `C`, must NOT shadow (JLS 6.3 — scope is C's body only). The chain
+  `chainStarts.contains` arm is untouched (an arm-1 candidate always
+  survives the filter). **R4-F4 (wording): the inherited arm
+  (chainTypeNames/inheritedMemberTypeCandidates) is candidate-BLIND and
+  needs NO filter** — a JLS inherited member IS in scope at an
+  anon-body position; do not add a filter there. Cell **k164**: the exact CR shape (two sibling anon bodies;
   one declares `class String {}`, the other `public static void
   main(String[])`) → ONE note record (RED today: zero); arm 2 — the
   negative `private void main(int)` anon twin → NO note (unchanged);
+  **arm 3 (R4-F2 BINDING): the own-anon-body String twin, BOTH orders
+  (String member declared before AND after the main — JLS 6.3 member
+  scope is position-independent) → mint declined AND ZERO notes** — the
+  over-filtering tripwire: a filter that dropped EVERY anon-range
+  String would emit a FALSE launchability note (a fabricated coverage
+  record); plus R4-F1's nested-anon discriminator arm (String in inner
+  anon `C`, main in outer `A`'s body outside `C` → note EMITS);
   regressions: k161 (both arms) and k157 re-run green.
+- **U1 named residuals (R4-F3 + R4-F5, recorded not fixed — the
+  P7/§C-residual convention, #243-linked)**: (i) a LOCAL class `String`
+  inside the SAME anon body (in a sibling method of the body, or inside
+  main's own body — never in scope where the parameter type resolves)
+  survives the anon filter and arm 2 still resolves its enclosing to
+  the named type → false shadow → a launchable main records NO note
+  (silent coverage loss — probe rows 4/5); (ii) pre-existing and
+  named-type-ladder-live: a local-class String in a NAMED type false-
+  shadows too (row 8); (iii) R4-F5: an anonymous class INHERITING a
+  member `String` from its supertype is under-shadowed (the chain holds
+  only named declared types) → the S1 note can record a genuinely
+  NON-launchable main (unreachable fixture today — trace-verified by
+  code only). All three enumerated in RESOLUTION-246 at GREEN with the
+  #243 link.
 - **U2 (4901957379, State.java:122 — the S3 atom spans an EMPTY method
   body)**: the Curly-idiom interior `[^;{}]*` admits `)` and newlines, so
   when the correct arg closure makes the rest of the match fail (the
@@ -1164,28 +1193,39 @@ of #246's own §CR3 machinery (in-scope per the boundary rule):
   inside to stop it). group1 then contains `static void helper() {}`,
   `hasModifier(group1, "static")` fires, and a VALID instance field is
   declined (CR's probe: both the `@SuppressWarnings({})` empty-array and
-  scalar `@SuppressWarnings("")` shapes). Fix: exclude PARENTHESES from
-  the two arg-interior classes — `[^;{}]*` → `[^;{}()]` at both interior
-  positions of `(?:\s*\([^;{}()]*(?:\{[^;{}]*\}\ [^;{}()]*)* \)\))?\s*)+)`
-  (braces keep their `[^;{}]*` interior: a brace group's contents may
+  scalar `@SuppressWarnings("")` shapes). Fix (R4-F9: byte-exact pin): ONLY the two NON-BRACE interior
+  char classes change `[^;{}]*` → `[^;{}()]`; the brace interiors
+  (`\{[^;{}]*\}`), the group layout, and the terminator are UNCHANGED —
+  inside the existing annotation-atom iteration the arg group becomes
+  `(?:\s*\([^;{}()]*(?:\{[^;{}]*\}[^;{}()]*)*\))?\s*` (a misplaced
+  class edit is this round's sharpest implementation risk; the probe
+  receipt used exactly this). (braces keep their `[^;{}]*` interior: a brace group's contents may
   legitimately contain parens, e.g. `{"call() text"}`). After the fix the
   arg group can ONLY close at the first `)` outside braces — no spanning
   closure exists — and the failed first start falls through to the plain
-  `@Inject()` match: the field MINTS as an instance field. DELTA row (the
-  language change the fix makes explicit, probe-pinned and enumerated so
-  implementation review does not re-find it): a `(` or `)` INSIDE a
-  scalar argument string (e.g. `@X("a)b")`) previously closed correctly
-  via the permissive interior and now takes the args-skip path (bare
-  `@NAME`, the field declines or mints annotation-bare — the SAFE
-  direction); the plan-review round must VERIFY whether INJECT_FIELD's
-  caller (FrameworkInjectionScanning over `structuralSource`) masks
-  string literals before matching — if masked, the `)`-in-string DELTA
-  is unreachable in production and the residual is theoretical (record
-  which). Residuals (named, #243 link): nested parens in annotation args
+  `@Inject()` match: the field MINTS as an instance field. DELTA split (R4-F6 BINDING: the masking question resolves
+  NOT-masked — `InjectionMemberScanning:30` runs INJECT_FIELD over
+  `structuralSource()` with comments stripped but LITERALS INTACT, so
+  the DELTA is production-reachable; both manifestations
+  probe-pinned): (a) FIELD-VANISH — `@Resource(name = "a)b") H f;`
+  MATCHES today and takes NO MATCH AT ALL after the fix: a real
+  Spring-observed field silently vanishes from the scan with no record
+  — NOT waivable as a safe direction; recorded per the P7/§C-residual
+  convention with the #243 link (the reviewer's row, the binding
+  wording); (b) ANNOTATION-BARE MINT — `@Named("a)b") @Inject H f;`
+  mints with `@Named` lost from group 1 (under-detected qualifier — the
+  genuinely safe half). Residuals (named, #243 link): nested parens in annotation args
   (`@X(@Y(1))`, `@X(value=(1+2))`) — the same args-skip safe direction.
   Receipts: the n=800 stack/timing probe RE-RUNS on the new atom (the
-  Q3/R1-F1 precedent — the interior classes changed), the 44-shape +
-  braced language probe RE-RUNS, plus the CR repro pair. Cell **k165**:
+  Q3/R1-F1 precedent) — the plan-review round's pre-probe numbers to
+  CONFIRM at GREEN: scalar-FAIL 1ms (current 204ms), braced-FAIL 1ms
+  (current 228ms), empty-brace-method pile 7ms, zero SOE, linear Curly
+  shape kept (R4-F7); the 44-shape + braced language probe RE-RUNS (the
+  plan-review round already probed byte-identical on: the k163 arms,
+  k146/k146b/k152/k153 shapes, multigroup args, paren-in-string inside a
+  BRACED arg, the `@A("x") void m() {} @Inject H f;` wrong-attribution
+  pile — no pre-Q3 restart class, the k159/k163 in-literal rows, the F7
+  for-loop row — R4-F8), plus the CR repro pair. Cell **k165**:
   the CR repro (`@SuppressWarnings({}) static void helper() {}` newline
   `@Inject() H field;` → the field MINTS, no `static` attribution) + the
   scalar twin + the k163 three arms re-run green.
@@ -1195,7 +1235,10 @@ of #246's own §CR3 machinery (in-scope per the boundary rule):
   instance fields KEEP their dependency facts; static still declines
   both; javac-probed Spring CAN reflectively inject non-static final
   fields). Path (2) of the check: cite the P8 amendment in the PR
-  description + post an owner-amendment request comment on #246 (the
+  description (R4-F10: cite the RESOLUTION-246 §C ERRATUM paragraph
+  (":230-237, final declines QUARKUS-only"), NOT the DFTIp merge-base
+  sentence at :224-228, which still carries the retracted
+  "BOTH frameworks" wording inline) + post an owner-amendment request comment on #246 (the
   issue text is the owner's; the k152 cell already pins the Spring
   behavior). NOT merged into any commit that changes code.
 
