@@ -47,18 +47,26 @@ final class FrameworkMainMethodScanning {
             file, SourceMetadataScanner.declarationStart(file, method.start()));
         if (SourceMetadataScanner.isAnonymousOwner(declaringType)) {
           // #246 item A: an anonymous class never mints under the
-          // bounded model — but it IS genuinely launchable (CR-12’s
-          // probe: App$1 runs and exits 0), so the coverage loss must
-          // be VISIBLE per AGENTS (§CR1 P10): the record carries the
-          // path and line out to the facts’ visibility section (NOT
-          // scan.diagnostics(): the isUnique blast radius). The mint
-          // decline itself stays (k148/k157 pin the no-fact half).
-          // (Pre-§A the colliding owner fabricated a “main” for the
-          // real class of that name — the original defect.)
-          scanner.noteDeclinedDeclaration(file.displayPath(), method.line(),
-              "main method in an anonymous body declined "
-                  + "(launchable as Outer$1 in the JVM, unnameable in "
-                  + "the bounded model)");
+          // bounded model — but a classic-shaped main IS genuinely
+          // launchable (CR-12's probe: App$1 runs and exits 0), so
+          // THAT coverage loss must be VISIBLE per AGENTS (§CR1 P10):
+          // the record carries the path and line out to the facts'
+          // visibility section (NOT scan.diagnostics(): the isUnique
+          // blast radius). The mint decline itself stays in both
+          // shapes (k148/k157 pin the no-fact half).
+          // #246 §CR3 S1 (CR 4901178623): the launchability claim is
+          // gated on the FULL classic shape — isClassicMain VERBATIM
+          // (public + static + the String[] parameter shape + the
+          // String resolution). A non-launch-shaped anonymous main
+          // declines silently: nothing real was lost, so no record.
+          // Residual: a JEP-512 instance-main in an anon body at
+          // javaRelease>=25 under-records (the channel is <25-scoped).
+          if (isClassicMain(scanner, file, method)) {
+            scanner.noteDeclinedDeclaration(file.displayPath(), method.line(),
+                "main method in an anonymous body declined "
+                    + "(launchable as Outer$1 in the JVM, unnameable in "
+                    + "the bounded model)");
+          }
           continue;
         }
         emitMain(scanner, file, method, declaringType, result);

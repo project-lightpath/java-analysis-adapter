@@ -12361,9 +12361,13 @@ final class FrameworkEntrypointFactsTest {
           Quarkus.run(args);
         }
         """);
-    // The cdiProducerAnnotation twin (compact file, wildcard import).
-    write(root, "demo/Namespace162.java", """
-        package demo;
+    // The cdiProducerAnnotation twins (compact files carry NO package
+    // declaration — the k154 lesson; the whole supporting set rides the
+    // DEFAULT package).
+    write(root, "Widget162.java", """
+        public class Widget162 { }
+        """);
+    write(root, "Namespace162.java", """
         import jakarta.enterprise.inject.Produces;
         @Produces
         Widget162 make() { return null; }
@@ -12372,22 +12376,14 @@ final class FrameworkEntrypointFactsTest {
           class Produces { }
         };
         """);
-    write(root, "demo/Widget162.java", """
-        package demo;
-        public class Widget162 { }
-        """);
-    write(root, "demo/NamespaceDepth162.java", """
-        package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
+    write(root, "NamespaceDepth162.java", """
         import jakarta.enterprise.inject.Produces;
-        @ApplicationScoped
         @Produces
         Widget162 depthless() { return null; }
         void main() { }
-        @interface RealDepth { }
+        @interface Produces { }
         """);
-    write(root, "demo/Consumer162.java", """
-        package demo;
+    write(root, "Consumer162.java", """
         import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.inject.Inject;
         @ApplicationScoped
@@ -12411,14 +12407,14 @@ final class FrameworkEntrypointFactsTest {
         .toList();
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("Consumer162#widget"))
-            .filter(item -> item.callee().startsWith("demo.Namespace162#make"))
+            .filter(item -> item.callee().startsWith("Namespace162#make"))
             .count(),
         "the anon-contained member Produces namesake does not shadow the "
             + "import outside its anonymous body — the real producer "
             + "resolves (RED on current: the topLevelProduces arm counted "
             + "it CU-wide); facts: " + injections);
     assertEquals(0, injections.stream()
-            .filter(item -> item.callee().startsWith("demo.NamespaceDepth162#depthless"))
+            .filter(item -> item.callee().startsWith("NamespaceDepth162#depthless"))
             .count(),
         "the ZERO-DEPTH member namesake twin still shadows (the k154 "
             + "discipline — the fallback change only excludes "

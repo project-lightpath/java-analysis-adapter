@@ -119,7 +119,7 @@ static final Pattern INJECT_FIELD = Pattern.compile(
     // annotated-loop-variable shape is a declared pre-existing
     // non-invariant with the #243 boundary link — the round-1 fold
     // F7 receipt, never a no-match claim).
-    "(?ms)((?:(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*(?:@[A-Za-z_][\\w.]*(?:\\s*\\([^;{}]*\\))?\\s*))+)"
+    "(?ms)((?:(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*(?:@[A-Za-z_][\\w.]*(?:\\s*\\([^;{}]*(?:\\{[^;{}]*\\}[^;{}]*)*\\))?\\s*))+)"
         + "((?:(?:public|protected|private|static|final|transient|volatile)\\s+)*)"
         + "([\\w.$<>?,\\[\\] ]+)\\s+(\\w+)\\s*(?:=[^;]*)?;");
 static final Set<String> NON_QUALIFIER_ANNOTATIONS = Set.of(
