@@ -461,28 +461,34 @@ final class InheritedInjectionKeys {
    * ALL declared methods (annotated or not, the ArC seenMethods
    * semantics), name-prefiltered by the base keys' names.
    */
+  /**
+   * Every method key the type itself declares in the initializer
+   * key domain — the IDENTITY domain (canonical correlation with
+   * the \u0001 tag, text fallback) plus the VISIBILITY token — over
+   * ALL declared methods (annotated or not, the ArC seenMethods
+   * semantics), name-prefiltered by the base keys' names. Stream
+   * form: the producer-evidence walk's pipeline style (the observer
+   * channel's loop-borne twin of this walk is a DIFFERENT file's
+   * pre-existing seam — this one stays stream-shaped; semantics
+   * identical: the fail-open null prefilter, the declaration-anchored
+   * ownership check, per-method key building; the set is read-only
+   * downstream).
+   */
   private static Set<String> declaredInitializerKeys(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String typeName,
       Set<String> baseNames) {
-    Set<String> declared = new HashSet<>();
-    for (SourceMetadataScannerState.MethodInfo method
-        : SourceMetadataScanner.methods(file)) {
-      if (baseNames != null && !baseNames.contains(method.name())) {
-        continue;
-      }
-      if (!scanner.typeContaining(
-              file, SourceMetadataScanner.declarationStart(file, method.start()))
-          .equals(typeName)) {
-        continue;
-      }
-      declared.add(initializerMemberKey(
-          scanner, file, typeName, method.name(),
-          SourceMetadataScanner.parameters(file, method.parameters()),
-          methodVisibilityToken(method.annotationBlock())));
-    }
-    return declared;
+    return SourceMetadataScanner.methods(file).stream()
+        .filter(method -> baseNames == null || baseNames.contains(method.name()))
+        .filter(method -> scanner.typeContaining(
+                file, SourceMetadataScanner.declarationStart(file, method.start()))
+            .equals(typeName))
+        .map(method -> initializerMemberKey(
+            scanner, file, typeName, method.name(),
+            SourceMetadataScanner.parameters(file, method.parameters()),
+            methodVisibilityToken(method.annotationBlock())))
+        .collect(java.util.stream.Collectors.toSet());
   }
 
   private InheritedInjectionKeys() {}
