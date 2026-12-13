@@ -167,7 +167,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
                       SourceMetadataScanner.declarationStart(
                           injection.file(), injection.sourceOffset())) != null)
               || InheritedInjectionScanning.witnessed(
-                  injection, inheritedInjectionWitnesses))
+                  scanner, injection, inheritedInjectionWitnesses))
           .toList();
       Map<String, Integer> injectionParameterCounts = new HashMap<>();
       for (SourceMetadataScannerState.InjectionPoint injection : injectionPoints) {

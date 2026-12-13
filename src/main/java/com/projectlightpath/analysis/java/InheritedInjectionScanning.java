@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -148,7 +149,8 @@ final class InheritedInjectionScanning {
       }
       String key = "field".equals(kind)
           ? point.member()
-          : initializerMemberKey(point.member(), point.parameters());
+          : initializerMemberKey(scanner, point.file(), point.ownerType(),
+              point.member(), point.parameters(), pointVisibilityToken(point));
       membersByOwner.computeIfAbsent(point.ownerType(), ignored -> new HashSet<>())
           .add(key);
     }
@@ -186,61 +188,64 @@ final class InheritedInjectionScanning {
    */
   private static boolean memberStaticOrFinal(
       SourceMetadataScannerState.InjectionPoint point) {
+    String declaration = maskedDeclarationWindow(point);
+    if (declaration == null || declaration.isEmpty()) {
+      // NULL = the literal-anchor decline (the R2 finding-1 probe,
+      // see maskedDeclarationWindow); EMPTY = a malformed window
+      // (no terminator after the anchor) — both fail-closed,
+      // decline-safe, NEVER fail-open (review round-1 finding 2).
+      return true;
+    }
+    if (SourceMetadataScanner.hasModifier(declaration, "static")) {
+      return true;
+    }
+    return "field".equals(point.kind())
+        && SourceMetadataScanner.hasModifier(declaration, "final");
+  }
+
+  /**
+   * The point's DECLARATION WINDOW over the F1-MASKED whole-file
+   * source, shared by the static/final defense and the visibility
+   * token (the CodeRabbit CR-4 key domain). Returns NULL when the
+   * masked-vs-raw ANCHOR probe declines (a point minted inside a
+   * literal or comment — its anchor char is blanked by the chain; a
+   * REAL declaration's anchor is structural code, identical across
+   * the mask — review round-2 finding 1; on malformed source an
+   * unterminated literal swallowing a later real declaration
+   * declines a real member, the documented fail-closed direction),
+   * an EMPTY string for a malformed window (no terminator after the
+   * anchor — fail-closed, review round-1 finding 2), else the
+   * window text: from the previous {@code ;\{\}} boundary (modifiers
+   * may PRECEDE the annotations, JLS 8.3 — the matchers anchor AT
+   * the '@' / a leading {@code [;\{\}\n]} token; a boundary-anchored
+   * offset gates one char past the anchor — the text BEHIND it is
+   * the PREVIOUS member, never this one's header: the K152 rerun
+   * caught finalInit reading staticBeforeAnnotations' 'static'), up
+   * to the first '{' or ';' strictly after the offset (an
+   * array-initializer truncation still contains the header's
+   * modifiers, which precede the '='). The masking is canonical
+   * (comments FIRST, then literals, then annotation arguments) so a
+   * two-literal or commented shape can fake neither a modifier token
+   * nor a boundary. NEVER consults the INJECT_FIELD regex's groups
+   * (the #246 item C defect surface — reply-with-issue-link scope).
+   */
+  private static String maskedDeclarationWindow(
+      SourceMetadataScannerState.InjectionPoint point) {
     String raw = point.file().source();
-    // The window walks the F1-MASKED whole-file source (length-
-    // preserving by construction — CommentMasker/LiteralMasker/Masker
-    // all append spaces — so offsets stay aligned): a ';' or '{'
-    // inside a literal, comment, or annotation argument cannot fake
-    // a boundary or a terminator (the typeAnnotationBlock precedent
-    // for masked boundary walks).
     String masked = SourceMetadataScanner.maskAnnotationArguments(
         SourceMetadataScanner.maskStringLiterals(
             SourceMetadataScanner.stripComments(raw)));
-    // Review round-2 finding 1: a point minted INSIDE a string
-    // literal (INJECT_FIELD runs over comments-only-masked
-    // structuralSource, so a literal-spelled "@Inject Helper f;"
-    // matches) is a PHANTOM the pre-existing gate declined for
-    // eligible bases — the new witness arm must not admit it. A
-    // REAL declaration's anchor char is structural code, identical
-    // before and after masking; a literal/comment interior char is
-    // BLANKED by the chain. Masked-vs-raw at the anchor is the
-    // cheapest LITERAL/COMMENT probe: any masked-away anchor
-    // declines (fail-closed; text-block interiors are blanked the
-    // same way by maskStringLiterals's literal masker). NOT
-    // complete alone: a real-code anchor can still be a LOCAL
-    // VARIABLE declaration (round-3 finding 1) — the type-member
-    // scope gate in memberKeysByOwner closes that class. On
-    // malformed source (an unterminated literal swallowing a later
-    // real declaration) this probe declines a real member — a lost
-    // fact, the documented fail-closed direction.
     if (masked.charAt(point.sourceOffset()) != raw.charAt(point.sourceOffset())) {
-      return true;
+      return null;
     }
-    // The window starts at the PREVIOUS ;{} boundary of the point's
-    // offset — modifiers may PRECEDE the annotations (JLS 8.3:
-    // `static @Inject Helper f;`), and both the INJECT_FIELD and
-    // METHOD matches anchor AT the '@' / at a leading [;{}\n] token,
-    // so a window starting AT the offset misses them (review
-    // round-1 findings 1-2).
     int start = point.sourceOffset();
     if (start < masked.length() && "{};".indexOf(masked.charAt(start)) >= 0) {
-      // The matcher anchored AT a real boundary char (METHOD's
-      // leading [;{}\n] token landing on ';' or a brace) — the
-      // declaration begins after the anchor and the text BEHIND it
-      // is the PREVIOUS member, never this one's header: walking
-      // back would read the neighbor's modifiers and fabricate a
-      // decline (caught by the K152 rerun: finalInit saw
-      // staticBeforeAnnotations' 'static').
       start++;
     } else {
       while (start > 0 && "{};".indexOf(masked.charAt(start - 1)) < 0) {
         start--;
       }
     }
-    // The window ends at the FIRST '{' or ';' STRICTLY AFTER the
-    // offset — a leading-token anchor char is skipped, and an
-    // array-initializer '{' truncation still contains the header's
-    // modifiers (they precede the '=').
     int end = -1;
     for (int i = point.sourceOffset() + 1; i < masked.length(); i++) {
       char character = masked.charAt(i);
@@ -250,18 +255,9 @@ final class InheritedInjectionScanning {
       }
     }
     if (end < start || end <= point.sourceOffset()) {
-      // A malformed window (no terminator, or the anchor chews the
-      // whole window) declines the witness — fail-closed,
-      // decline-safe (review round-1 finding 2: the EMPTY window is
-      // malformed and must NEVER fail open).
-      return true;
+      return "";
     }
-    String declaration = masked.substring(start, end);
-    if (SourceMetadataScanner.hasModifier(declaration, "static")) {
-      return true;
-    }
-    return "field".equals(point.kind())
-        && SourceMetadataScanner.hasModifier(declaration, "final");
+    return masked.substring(start, end);
   }
 
   /**
@@ -379,8 +375,42 @@ final class InheritedInjectionScanning {
     }
     Set<String> declared =
         declaredInitializerKeys(scanner, file, typeName, baseNames);
-    Set<String> unclaimed = new HashSet<>(baseMethodKeys);
-    unclaimed.removeAll(declared);
+    Set<String> unclaimed = new HashSet<>();
+    for (String baseKey : baseMethodKeys) {
+      // The VISIBILITY-suppression rules (CodeRabbit CR-4, the ArC
+      // MethodOverrideKey receipt): a PRIVATE base initializer is
+      // NEVER overridden (unclaimable — witnessed unconditionally);
+      // a public/protected base key (the shared empty token) is
+      // claimed only by an empty-token child; a package-private
+      // base key is claimed by an empty- or package-token child
+      // only when the owners share the package prefix.
+      String baseToken = tokenOfKey(baseKey);
+      if ("private".equals(baseToken)) {
+        unclaimed.add(baseKey);
+        continue;
+      }
+      String baseIdentity = identityOfKey(baseKey);
+      boolean claimed = false;
+      for (String childKey : declared) {
+        if (!identityOfKey(childKey).equals(baseIdentity)) {
+          continue;
+        }
+        String childToken = tokenOfKey(childKey);
+        if (baseToken.isEmpty() && childToken.isEmpty()) {
+          claimed = true;
+          break;
+        }
+        if ("package".equals(baseToken)
+            && (childToken.isEmpty() || "package".equals(childToken))
+            && samePackagePrefix(baseTypeName, typeName)) {
+          claimed = true;
+          break;
+        }
+      }
+      if (!claimed) {
+        unclaimed.add(baseKey);
+      }
+    }
     return unclaimed;
   }
 
@@ -405,7 +435,8 @@ final class InheritedInjectionScanning {
 
   /**
    * Every method key the type itself declares in the initializer
-   * key domain — name + NUL + normalized parameter type texts, over
+   * key domain — the IDENTITY domain (canonical correlation with
+   * the \u0001 tag, text fallback) plus the VISIBILITY token — over
    * ALL declared methods (annotated or not, the ArC seenMethods
    * semantics), name-prefiltered by the base keys' names.
    */
@@ -425,30 +456,159 @@ final class InheritedInjectionScanning {
           .equals(typeName)) {
         continue;
       }
-      StringBuilder key = new StringBuilder(method.name()).append('\u0000');
-      for (SourceMetadataScannerState.Parameter parameter
-          : SourceMetadataScanner.parameters(file, method.parameters())) {
-        key.append(parameter.type().replaceAll("\\s+", "")).append(',');
-      }
-      declared.add(key.toString());
+      declared.add(initializerMemberKey(
+          scanner, file, typeName, method.name(),
+          SourceMetadataScanner.parameters(file, method.parameters()),
+          methodVisibilityToken(method.annotationBlock())));
     }
     return declared;
   }
 
   /**
-   * The initializer member key of the point — name + NUL + joined
-   * normalized parameter type texts (the point carries no return
-   * type; the return slot is absent from the domain BY DESIGN, the
-   * over-match residual is recorded on
-   * {@link #inheritedInjectionWitnesses}).
+   * The initializer member key in the IDENTITY domain (CodeRabbit
+   * round-1 CR-4/CR-5): {@code name \u0000 PARAM-DOMAIN \u0000
+   * VISIBILITY-TOKEN}. PARAM-DOMAIN is the CANONICAL correlation
+   * (the correlated member's parameter types, prefixed by the
+   * \u0001 domain tag — a canonical key never equals a text key, the
+   * K125 discipline: suppression requires BOTH sides correlated;
+   * a one-side abstention keeps the fact, the documented narrowed
+   * POSSIBLE residual) when the member correlates, else the TEXT
+   * spellings. VISIBILITY-TOKEN mirrors ArC's MethodOverrideKey
+   * (the getAllInjectionPoints receipt): private → "private"
+   * (NEVER overridden — the suppression rule treats a private base
+   * key as unclaimable), public ∨ protected → "" (they share ArC's
+   * empty token and match each other), package-private → "package"
+   * (claimable only by a same-package child — the owner-type
+   * package prefixes compare).
    */
-  private static String initializerMemberKey(
-      String member, List<SourceMetadataScannerState.Parameter> parameters) {
+  static String initializerMemberKey(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerType,
+      String member,
+      List<SourceMetadataScannerState.Parameter> textParameters,
+      String visibilityToken) {
     StringBuilder key = new StringBuilder(member).append('\u0000');
-    for (SourceMetadataScannerState.Parameter parameter : parameters) {
-      key.append(parameter.type().replaceAll("\\s+", "")).append(',');
+    String canonicalDomain = null;
+    SourceMetadataScannerState.MethodInfo located =
+        ownerMethodOrNull(scanner, file, ownerType, member, textParameters.size());
+    if (located != null && JavacSourceSymbolIndex.enabled()) {
+      canonicalDomain = correlatedParameterDomain(scanner, file, ownerType, located);
     }
-    return key.toString();
+    if (canonicalDomain != null) {
+      key.append('\u0001').append(canonicalDomain);
+    } else {
+      for (SourceMetadataScannerState.Parameter parameter : textParameters) {
+        key.append(parameter.type().replaceAll("\\s+", "")).append(',');
+      }
+    }
+    return key.append('\u0000').append(visibilityToken).toString();
+  }
+
+  /**
+   * The canonical parameter domain of the correlated member — the
+   * index's resolved parameter types (identity, not spelling:
+   * {@code java.lang.String} and {@code String} render one domain;
+   * same-simple-name types from different packages render two), or
+   * null when the member does not correlate (the text fallback).
+   */
+  private static String correlatedParameterDomain(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerType,
+      SourceMetadataScannerState.MethodInfo method) {
+    Optional<JavacSourceSymbolIndex.MemberInfo> member =
+        JavacMemberCorrelation.of(scanner)
+            .correlatedMethod(file, ownerType, method)
+            .memberOptional();
+    if (member.isEmpty()) {
+      return null;
+    }
+    StringBuilder domain = new StringBuilder();
+    for (String parameter : member.orElseThrow().parameterTypes()) {
+      domain.append(parameter.replaceAll("\\s+", "")).append(',');
+    }
+    return domain.toString();
+  }
+
+  /**
+   * Locates the owner's MethodInfo for a point-side (or name-keyed)
+   * initializer — owner + name + parameter count. Overloads of the
+   * same owner and name with the SAME arity cannot be distinguished
+   * without the correlation (the correlated domain carries them);
+   * a null return keeps the TEXT domain.
+   */
+  private static SourceMetadataScannerState.MethodInfo ownerMethodOrNull(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerType,
+      String member,
+      int arity) {
+    for (SourceMetadataScannerState.MethodInfo candidate
+        : SourceMetadataScanner.methods(file)) {
+      if (candidate.name().equals(member)
+          && SourceMetadataScanner.parameters(file, candidate.parameters()).size() == arity
+          && scanner.typeContaining(
+                  file, SourceMetadataScanner.declarationStart(file, candidate.start()))
+              .equals(ownerType)) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The point-side visibility token — read from the SAME masked
+   * declaration window the static/final defense uses (one window
+   * computation, both consumers). Unreachable for declined points
+   * (the defenses run first); a null/empty window defensively
+   * renders "package" (the strictest claimable token).
+   */
+  private static String pointVisibilityToken(
+      SourceMetadataScannerState.InjectionPoint point) {
+    String window = maskedDeclarationWindow(point);
+    if (window == null || window.isEmpty()) {
+      return "package";
+    }
+    return visibilityTokenOf(window);
+  }
+
+  /** The child-side visibility token — from the method's own annotation block. */
+  private static String methodVisibilityToken(String annotationBlock) {
+    return visibilityTokenOf(annotationBlock);
+  }
+
+  private static String visibilityTokenOf(String declaration) {
+    if (SourceMetadataScanner.hasModifier(declaration, "private")) {
+      return "private";
+    }
+    if (SourceMetadataScanner.hasModifier(declaration, "public")
+        || SourceMetadataScanner.hasModifier(declaration, "protected")) {
+      return "";
+    }
+    return "package";
+  }
+
+  /** The visibility token of a built key — the suffix after the last NUL. */
+  private static String tokenOfKey(String key) {
+    int delimiter = key.lastIndexOf('\u0000');
+    return delimiter < 0 ? "" : key.substring(delimiter + 1);
+  }
+
+  /** The identity part of a built key — everything before the visibility token. */
+  private static String identityOfKey(String key) {
+    int delimiter = key.lastIndexOf('\u0000');
+    return delimiter < 0 ? key : key.substring(0, delimiter);
+  }
+
+  /** True when both owner names share a package prefix ("" for the default package). */
+  private static boolean samePackagePrefix(String ownerA, String ownerB) {
+    return packagePrefixOf(ownerA).equals(packagePrefixOf(ownerB));
+  }
+
+  private static String packagePrefixOf(String ownerType) {
+    int lastDot = ownerType.lastIndexOf('.');
+    return lastDot < 0 ? "" : ownerType.substring(0, lastDot);
   }
 
   /**
@@ -461,6 +621,7 @@ final class InheritedInjectionScanning {
    * both sides share one domain per arm.
    */
   static boolean witnessed(
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.InjectionPoint point,
       Map<String, Set<String>> witnesses) {
     // CodeRabbit round-1 CR-6: the LOOKUP re-runs the three
@@ -481,7 +642,8 @@ final class InheritedInjectionScanning {
     }
     if ("method".equals(point.kind())) {
       return witnessed.contains(
-          initializerMemberKey(point.member(), point.parameters()));
+          initializerMemberKey(scanner, point.file(), point.ownerType(),
+              point.member(), point.parameters(), pointVisibilityToken(point)));
     }
     return false;
   }
