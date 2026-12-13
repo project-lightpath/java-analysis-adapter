@@ -12244,6 +12244,144 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K162 (#243 CodeRabbit round-1 follow-up on K161): SAME-NAME,
+   * SAME-ARITY overloads in ONE owner — the point-side locator
+   * ({@code ownerMethodOrNull}) must find the injection point's OWN
+   * textual declaration by OFFSET, not the first same-name+arity
+   * method. With two same-name one-argument initializers in a base,
+   * a name+arity-first locator canonicalizes BOTH points against
+   * the FIRST overload's identity (the Beta point borrowed Alpha's
+   * canonical domain), and the overridden initializer's lookup then
+   * matches the surviving key and FABRICATES a suppressed fact.
+   */
+  @Test
+  void k162SameArityOverloadsLocateByOffset() throws IOException {
+    Path root = quarkusRoot("quarkus-k162/src/main/java");
+    write(root, "demo/Alpha162.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Alpha162 { }
+        """);
+    write(root, "demo/Beta162.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Beta162 { }
+        """);
+    write(root, "demo/Base162.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base162 {
+          @Inject void work(Alpha162 a) { }
+          @Inject void work(Beta162 b) { }
+        }
+        """);
+    write(root, "demo/Child162.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child162 extends Base162 {
+          void work(Beta162 b) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base162#work(Alpha162"))
+            .count(),
+        "the UNOVERRIDDEN same-name overload keeps its witness (its "
+            + "OWN canonical identity — the offset-located "
+            + "correlation, not the sibling overload's); facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base162#work(Beta162"))
+            .count(),
+        "the OVERRIDDEN overload's point declines at the lookup (no "
+            + "cross-overload identity borrowing — the point's OWN "
+            + "textual declaration is located by OFFSET); facts: "
+            + injections);
+  }
+
+  /**
+   * K163 (#243 CodeRabbit round-1 follow-up on K161): the
+   * EQUAL-SPELLING text fallback through PUBLIC initializers — when
+   * BOTH sides' correlations abstain (multi_type_file on both
+   * files) and the parameter spellings collide (a bare
+   * {@code Helper163} that resolves to a DIFFERENT same-package
+   * type in each owner's file), the text domain cannot prove
+   * identity: the claim DECLINES (an extra fact at POSSIBLE, never
+   * a lost fact). The same-spelling cross-package collision is
+   * only reachable through the empty visibility token (public or
+   * protected initializers, which claim regardless of package);
+   * the package-private token already carries the same-package
+   * guard (K163's package-private control).
+   */
+  @Test
+  void k163EqualSpellingCrossPackageTextAbstentionKeeps() throws IOException {
+    Path root = quarkusRoot("quarkus-k163/src/main/java");
+    write(root, "other2/Helper163.java", """
+        package other2;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper163 { }
+        """);
+    write(root, "demo/Helper163.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper163 { }
+        """);
+    write(root, "other2/Base163.java", """
+        package other2;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base163 {
+          @Inject public void init(Helper163 h) { }
+        }
+        class Note163 { }
+        """);
+    write(root, "demo/Child163.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class Child163 extends Base163 {
+          @Inject public void init(Helper163 h) { }
+        }
+        class Side163 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("other2.Base163#init"))
+            .count(),
+        "the equal-SPELLING cross-PACKAGE text fallback never "
+            + "proves identity — the base initializer is RETAINED "
+            + "(an extra fact at POSSIBLE; other2.Helper163 and "
+            + "demo.Helper163 are DIFFERENT types behind one "
+            + "spelling, and un-proved text identity declines the "
+            + "claim — the decline-safe direction); facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Child163#init"))
+            .count(),
+        "the child's own initializer emits through the direct arm; "
+            + "facts: " + injections);
+  }
+
+  /**
    * K150 (#243 item 1, C7vu-, RED): inherited INITIALIZER methods
    * with ArC's bottom-up seenMethods dedup — the base's
    * {@code @Inject} initializer that the bean child does NOT
