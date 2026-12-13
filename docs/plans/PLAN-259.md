@@ -86,8 +86,8 @@ In `FrameworkInjectionScanning`:
 // canonical jakarta/javax.ws.rs.Path identity — the ONLY @Path set the
 // bean-gate twins admit (#259, the K81 lookalike family; PLAN-238
 // round 8 rigor parity: seam-wide, never per-arm).
-private static final Set<String> CANONICAL_PATH_ANNOTATIONS =
-    Set.of("jakarta.ws.rs.Path", "javax.ws.rs.Path");
+private static final java.util.Set<String> CANONICAL_PATH_ANNOTATIONS =
+    java.util.Set.of("jakarta.ws.rs.Path", "javax.ws.rs.Path");
 
 /** True when the type's own (masked) annotation header declares a REAL jakarta/javax @Path. */
 private static boolean canonicalPathDeclared(SourceFile file, String owner, String maskedBlock) {
@@ -128,7 +128,15 @@ Pairwise interactions probed by cells: lookalike × file-level/nested
 (K259a/b), lookalike × qualified (K259f), lookalike × import (K259g),
 namesake × import × header scope, ancestor vs self vs sibling
 (K259c/d/h), spelling-variant × mask chain (K259f keeps the masked
-chain — its arguments are paren-interior text).
+chain — its arguments are paren-interior text). TWIN-SITE ×
+SCOPE-VARIANT crosses (rows 3/5b/6 at the NESTED site) are covered by
+the shared-helper disposition (round-2 finding 3): both arms call the
+ONE `canonicalPathDeclared` — identical owner semantics, identical
+guard — and K259c already exercises the nested site's runtime `$`-form
+owner through the header guard (positional resolution verified;
+K259d's self-cancel is the equals fast-path, name-form-insensitive),
+so a nested-site K259d/K259g/K259h twin would probe the same code path
+twice; the cross cells are recorded here rather than duplicated.
 
 ### 2.1 Cells (all NEW, in FrameworkEntrypointFactsTest, quarkus-cdi-annotations
 metadata, fact-level `/dependency_injection` assertions mirroring
@@ -150,7 +158,10 @@ K121/K127h; ZERO edits to existing tests)
   nested type's own block/shape), nested `@Path("/nested") public
   static class NestedResource { @Inject Helper; @Inject setter }` → 0
   facts (RED: 2 mint today through the SINGLE member-arm path — the
-  scanner-layer file pre-gate was removed in S5).
+  scanner-layer file pre-gate was removed in S5). The cell WRITES ITS
+  OWN per-root `demo/Path.java` lookalike (round-2 finding 2: every
+  cell writes a fresh `quarkusRoot(...)`, so no cross-cell fixture
+  sharing exists to lean on).
 - **K259c (RED)** the #246-B hard case: RestOuter IMPORTS
   `jakarta.ws.rs.Path` AND declares member `public @interface Path
   { String value(); }`; nested `@Path("/nested") public static class
@@ -167,13 +178,14 @@ K121/K127h; ZERO edits to existing tests)
   → facts EMIT for both (green today and after; pins that the canonical
   set does not drop the javax spelling).
 - **K259f (PIN)** qualified spelling beats the same-package lookalike:
-  same `demo/Path.java` as K259a; Qual259f =
+  the cell writes its own per-root `demo/Path.java` (identical content
+  to K259a's); Qual259f =
   `@jakarta.ws.rs.Path("/x") public class Qual259f { @Inject H h; }`
   (no import) → 1 fact (green today and after; the qualified arm of the
   shared helper).
 - **K259g (PIN, round-1 finding 1)** same-package lookalike LOSES to an
-  explicit canonical import (JLS 6.4.1, matrix row 3): same
-  `demo/Path.java`; Imp259g =
+  explicit canonical import (JLS 6.4.1, matrix row 3): the cell writes
+  its own per-root `demo/Path.java` (identical content); Imp259g =
   `import jakarta.ws.rs.Path; @Path("/x") public class Imp259g { @Inject H h; }`
   → 1 fact (green today and after; pins that the other-CU same-package
   competitor — invisible to the same-file guard — does not disarm the
@@ -213,19 +225,23 @@ of every RED claim (run the eight cells only, then full gates at GREEN).
   `importedTypes` (TextLayer06:80) — the §10.3 family residual from
   PLAN-250, decline-direction here (the real @Path would decline).
 - **Whitespace-qualified annotation NAMES**
-  (`@jakarta . ws . rs . Path(...)`, legal Java per the masker's own
-  round-2 whitespace-tolerance receipt, TextLayer07:152-160): the
-  occurrence matches, but `annotationType` yields the whitespace
-  spelling — neither canonical-set member nor the simple spelling — so
-  the twins DECLINE it. Same §10.3 family, decline-direction; boundary
-  sentence in RESOLUTION-259 (round-1 finding 5).
+  (`@jakarta . ws . rs . Path(...)`, legal Java): the twin occurrence
+  regex is tight (`TextLayer09:25-26` — qualified spellings without
+  internal whitespace) and produces NO occurrence at all for the spaced
+  spelling, so the twins DECLINE it (round-2 finding 1: the earlier
+  "matches but mistypes" mechanism was wrong; TextLayer07:152-160 is
+  the MASKER's tolerance, not the occurrence scanner's). Same §10.3
+  family, decline-direction; boundary sentence in RESOLUTION-259.
 - **Cross-file inherited member namesake**: a superclass in the selected
   file set declaring member `@interface Path` shadows the import for a
   subclass's nested headers; the guard reads same-FILE declarations
-  only (`namesakeDeclarations`) — the #246 guard family's own recorded
-  residual scope (PLAN-246 §B; InheritedSuperclassResolution consults it
-  for its own arms, not the twins'). Boundary sentence in the twin
-  javadoc.
+  only (`namesakeDeclarations`) — ADMIT-direction at the twins (javac
+  binds the superclass member; the twins would admit — the
+  false-DEFINITE direction, the ONE admit-direction entry on this
+  ledger; the #246 guard family's own recorded residual scope, PLAN-246
+  §B, the FLPATH-5124 policy-work family; InheritedSuperclassResolution
+  consults it for its own arms, not the twins'). Boundary sentence in
+  the twin javadoc.
 - **K127h masker leak** (malformed/unclosed annotation arguments stay
   unmasked): unchanged, false-positive direction, pre-existing, pinned
   by the K127 family.
