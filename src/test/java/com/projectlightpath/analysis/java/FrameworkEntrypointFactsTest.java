@@ -16044,6 +16044,146 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K184 (#243 implementation-review round-1, findings 1+2 — §2's
+   * same-NAME sibling scope + the CERTAIN-side ride pin): a base
+   * declaring canonical init(Helper184) AND other(String) against a
+   * multi-type child whose ONLY same-name declaration is an
+   * uncorrelated TEXT other(String). The plan's sibling-aggregation
+   * rule scopes the abstention cap to ONE name: init's retention is
+   * a base-canonical ABSENCE (leg 4, ArC's most certain case) and
+   * rides the ladder to DEFINITE on the binding-row harness; other's
+   * retention is capped by its own same-name text sibling at
+   * POSSIBLE. The pre-fix tree leaked the cross-name sibling into
+   * init's classification (the reviewer's verdict-flip — this cell
+   * was RED on it: init read POSSIBLE).
+   */
+  @Test
+  void k184SameNameSiblingScopeAndCertainRide() throws IOException {
+    Path root = quarkusRoot("quarkus-k184/src/main/java");
+    write(root, "demo/Helper184.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper184 { }
+        """);
+    write(root, "demo/Base184.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base184 {
+          @Inject void init(Helper184 helper) { }
+          @Inject void other(String value) { }
+        }
+        """);
+    write(root, "demo/Child184.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child184 extends Base184 {
+          public void other(String value) { }
+        }
+        class Side184 { }
+        """);
+
+    SemanticCallFacts facts = analyzeVerified(root, new AnalysisContext.BindingCandidateMetadata(
+        "demo.Helper184", "demo.Helper184", List.of("demo.Helper184"), List.of(),
+        "class", Boolean.TRUE, false, false));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    List<SemanticCallFacts.Fact> initFacts = injections.stream()
+        .filter(item -> item.caller().contains("demo.Base184#init"))
+        .toList();
+    List<SemanticCallFacts.Fact> otherFacts = injections.stream()
+        .filter(item -> item.caller().contains("demo.Base184#other"))
+        .toList();
+    assertEquals(1, initFacts.size(),
+        "the cross-NAME text sibling never enters init's "
+            + "classification — init is a base-canonical ABSENCE "
+            + "(leg 4); facts: " + injections);
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, initFacts.get(0).certainty(),
+        "the ABSENCE retention rides the ladder CERTAIN to DEFINITE "
+            + "(the §2 partition's leg-4 side — the over-cap "
+            + "direction this cell pins; a cross-name abstraction "
+            + "leak reads it POSSIBLE, which is what the pre-fix "
+            + "tree shipped); facts: " + injections);
+    assertEquals(1, otherFacts.size(),
+        "other's retention stays — its own same-name text sibling "
+            + "declines the claim un-proven; facts: " + injections);
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, otherFacts.get(0).certainty(),
+        "the same-NAME cap direction itself is K172/K173's pin "
+            + "(candidates that match); here String has no bounded "
+            + "candidate so the no-match arm carries other at "
+            + "UNRESOLVED — the cell's load-bearing assertions are "
+            + "init's cross-name NON-cap and its leg-4 DEFINITE "
+            + "ride; facts: " + injections);
+  }
+
+  /**
+   * K185 (#243 implementation-review round-1, finding 2 — the leg-3
+   * CERTAIN ride pin): a canonical PACKAGE-PRIVATE base initializer
+   * retained by a cross-package child whose PROVEN canonical public
+   * override RULES-DECLINES the claim (K164's package scoping) with
+   * NO text sibling present — the retention is proven CERTAIN (the
+   * proven non-claim leg) and rides the ladder to DEFINITE. Pins
+   * the partition's leg-3 side: an over-classifying regression
+   * (classify-everything-ABSTENTION) goes RED here while every
+   * other green cell stays green.
+   */
+  @Test
+  void k185RulesDeclineRetentionRidesCertain() throws IOException {
+    Path root = quarkusRoot("quarkus-k185/src/main/java");
+    write(root, "help/Helper185.java", """
+        package help;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper185 { }
+        """);
+    write(root, "packa/Base185.java", """
+        package packa;
+        import help.Helper185;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base185 {
+          @Inject void init(Helper185 helper) { }
+        }
+        """);
+    write(root, "packb/Child185.java", """
+        package packb;
+        import help.Helper185;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import packa.Base185;
+        @ApplicationScoped
+        public class Child185 extends Base185 {
+          public void init(Helper185 helper) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyzeVerified(root, new AnalysisContext.BindingCandidateMetadata(
+        "help.Helper185", "help.Helper185", List.of("help.Helper185"), List.of(),
+        "class", Boolean.TRUE, false, false));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    List<SemanticCallFacts.Fact> baseInit = injections.stream()
+        .filter(item -> item.caller().contains("packa.Base185#init"))
+        .toList();
+    assertEquals(1, baseInit.size(),
+        "the cross-package PROVEN override rules-declines (the "
+            + "package-private base is K164-scoped) — the retention "
+            + "STAYS; facts: " + injections);
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, baseInit.get(0).certainty(),
+        "the PROVEN rules-decline retention rides the ladder CERTAIN "
+            + "to DEFINITE (§2's leg-3 side — no text sibling "
+            + "present, no abstention anywhere in the "
+            + "classification; the over-cap direction's second "
+            + "pin); facts: " + injections);
+  }
+
+  /**
+   * K150 (#243 item 1, C7vu-, RED): inherited INITIALIZER methods
    * with ArC's bottom-up seenMethods dedup — the base's
    * {@code @Inject} initializer that the bean child does NOT
    * declare stays a real injection (the child's forClassBean walk
