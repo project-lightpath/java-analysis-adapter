@@ -450,6 +450,47 @@ Final: java-lint 0 new findings (and 2 baselined findings
 RESOLVED by the rework); adapter-test 320/320; the CI lane's
 `adapter-coverage` re-verifies on the push.
 
+### CodeRabbit's K161 follow-up round (the re-review)
+
+The bot's re-review of the identity domain found_TWO remaining
+cases (it explicitly declined to mark K161 addressed):
+
+- **K162 — same-name same-arity overload miscorrelation**
+  (RED-verified on the pre-fix tree after two fixture iterations:
+  the first attempt used DISTINCT method names, which missed the
+  name+arity ambiguity entirely — honest receipt): the point-locator
+  ({@code ownerMethodOrNull}) matched first-on-name+arity, so BOTH
+  work(Alpha) and work(Beta) points canonicalized against the FIRST
+  overload's identity — the overridden overload's point borrowed
+  the surviving key and fabricated a suppressed fact. FIX:
+  {@code initializerMemberKey} carries the point's
+  {@code sourceOffset} and the locator requires
+  {@code candidate.start() <= sourceOffset < candidate.end()} —
+  the point's own extraction anchor — so identities are built
+  per-point. Mutation M1 (containment removed) reddens exactly
+  K162.
+- **K163 — the equal-spelling cross-package text fallback** (RED
+  honest receipt: the ORIGINAL package-qualified-extends fixture
+  went red for the WRONG reason — the single-level extends
+  resolution did not resolve `extends other2.Base163`, a PRE-
+  EXISTING seam observation routed to **#246**; the cell was
+  re-run with the single-type-import form and the RED re-validated
+  by the M2 mutation on the final fixture): two PUBLIC initializers
+  with one bare `Helper163` spelling in different packages, both
+  correlations abstaining (multi_type_file on both files), made the
+  EMPTY-token claim rule suppress across packages — a REAL lost
+  fact. FIX: the empty-token claim now requires PROVEN identity
+  (both keys carry the canonical \u0001 tag) OR a shared package
+  prefix (where bare spellings resolve consistently); an
+  equal-spelling cross-package text collision DECLINES — the base
+  stays witnessed at POSSIBLE (extra fact, decline-safe; the
+  package-private token already carried the same-package guard).
+  Mutation M2 (proof condition removed) reddens exactly K163.
+
+Gates after the follow-up round: all 8 identity-domain cells green
+by run (K149/K150/K153/K125 regressions included), both mutations
+exact-red, java-lint 0 new findings, adapter-test 320/320.
+
 ## Post-loop receipts (updated)
 
 - `make adapter-coverage` (the mixed-JVM 17+25 bundle, the 85% line
