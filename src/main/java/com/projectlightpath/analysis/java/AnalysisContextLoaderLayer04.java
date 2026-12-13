@@ -52,6 +52,22 @@ abstract class AnalysisContextLoaderLayer04 extends AnalysisContextLoaderLayer03
       if (buildNode == null || buildNode.isNull() || !buildNode.isObject()) {
         throw new IllegalArgumentException("coordinate-enabled context requires a build object");
       }
+      // #256: a coordinate manifest is Maven replay evidence — it
+      // requires a Maven build tool even when the replay metadata is
+      // incomplete. Java-side over-strictness vs upstream (sanctioned by
+      // issue #256, recorded in RESOLUTION-256): upstream also accepts a
+      // non-Maven tool with no replay metadata; this gate fires first.
+      String tool = requiredText(buildNode, "tool", "build tool");
+      if (!isMavenTool(tool)) {
+        boolean hasReplay = hasAny(buildNode,
+            "activeMavenProfiles",
+            "mavenProfileActivationSources",
+            "mavenInvocationFingerprint",
+            "effectivePomFingerprint");
+        throw new IllegalArgumentException(hasReplay
+            ? "non-Maven build evidence cannot carry Maven replay metadata: " + tool
+            : "dependency coordinate manifest requires a Maven build tool: " + tool);
+      }
       rejectUnknownFields(buildNode, BUILD_FIELDS, "build");
       requireReplayFields(buildNode);
       return;
@@ -67,6 +83,11 @@ abstract class AnalysisContextLoaderLayer04 extends AnalysisContextLoaderLayer03
     }
   }
 
+  /** VPE isMavenTool mirror: case-insensitive, whitespace-trimmed "maven". */
+  static boolean isMavenTool(String tool) {
+    return tool.trim().equalsIgnoreCase("maven");
+  }
+
   /** Validates a required existing directory path. */
   static Path requiredDirectory(String value, String label) {
     String required = required(value, label);
@@ -78,18 +99,6 @@ abstract class AnalysisContextLoaderLayer04 extends AnalysisContextLoaderLayer03
       throw new IllegalArgumentException(label + " must be a directory: " + path);
     }
     return path;
-  }
-
-  static void validateWildcardPath(
-      Path path, String label, String value, boolean allowWildcard) {
-    if (!allowWildcard || !validWildcard(path)) {
-      throw new IllegalArgumentException(label + " contains an invalid wildcard: " + value);
-    }
-    Path directory = path.getParent();
-    if (directory == null || !existsNoFollow(directory)
-        || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
-      throw new IllegalArgumentException(label + " wildcard directory is unavailable: " + value);
-    }
   }
 
   /** Converts the serialized build handoff. */
@@ -124,14 +133,14 @@ abstract class AnalysisContextLoaderLayer04 extends AnalysisContextLoaderLayer03
       String label,
       String value,
       Path repositoryRoot,
-      boolean allowExternal,
-      boolean allowWildcard) {
-    boolean wildcard = isWildcard(path);
-    if (wildcard) {
-      validateWildcardPath(path, label, value, allowWildcard);
-    } else {
-      validateNonWildcardPath(path, label, value);
+      boolean allowExternal) {
+    // #256: the serialized wire accepts no wildcard paths at all — VPE
+    // 0.2.0 rejects wildcard entries outright, so the shape is rejected
+    // before any existence or containment check.
+    if (isWildcard(path)) {
+      throw new IllegalArgumentException(label + " contains an invalid wildcard: " + value);
     }
+    validateNonWildcardPath(path, label, value);
     if (!allowExternal && repositoryRoot != null && !path.startsWith(repositoryRoot)) {
       throw new IllegalArgumentException(label + " must remain inside repository root: " + value);
     }
@@ -139,18 +148,14 @@ abstract class AnalysisContextLoaderLayer04 extends AnalysisContextLoaderLayer03
 
   /** Normalizes a serialized path lexically without resolving symlinks. */
   static Path normalizedPath(
-      String value,
-      String label,
-      Path repositoryRoot,
-      boolean allowExternal,
-      boolean allowWildcard) {
+      String value, String label, Path repositoryRoot, boolean allowExternal) {
     String required = required(value, label);
     Path path = parsePath(required, label);
     if (!path.isAbsolute()) {
       path = resolveRelative(path, repositoryRoot, label, required);
     }
     path = path.toAbsolutePath().normalize();
-    validateNormalizedPath(path, label, required, repositoryRoot, allowExternal, allowWildcard);
+    validateNormalizedPath(path, label, required, repositoryRoot, allowExternal);
     return path;
   }
 }

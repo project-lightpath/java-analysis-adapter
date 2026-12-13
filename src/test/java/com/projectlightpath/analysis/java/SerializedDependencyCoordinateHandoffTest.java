@@ -95,28 +95,23 @@ class SerializedDependencyCoordinateHandoffTest {
    */
   @Tag("sootup")
   @Test
-  void legacySerializedContextKeepsPathOnlyEvidenceAndDoesNotInferCoordinates()
+  void serializedContextWithoutAManifestIsRejectedAndNeverInfersCoordinates()
       throws IOException {
     Fixture fixture = fixture();
-    JsonNode output = analyzeAndWrite(fixture, false);
-
-    JsonNode dependencyEvidence = evidence(output, "app.Application#dependencyCall",
-        "vendor.api.VulnerableApi#check");
-    JsonNode attributes = dependencyEvidence.path("attributes");
-    assertEquals(fixture.dependencyJar().toAbsolutePath().normalize().toString(),
-        attributes.path("dependencyClasspathEntry").asText());
-    assertFalse(attributes.has("dependencyGroupId"));
-    assertFalse(attributes.has("dependencyArtifactId"));
-    assertFalse(attributes.has("dependencyVersion"));
-    assertFalse(attributes.has("dependencyClassifier"));
-    assertFalse(attributes.has("dependencyClasspathEntryFingerprint"));
-    assertFalse(output.path("runMetadata").has("dependencyCoordinateManifest"));
+    Path contextFile = writeContext(fixture, false, ignored -> {});
+    IllegalArgumentException error = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(contextFile));
+    assertTrue(error.getMessage().contains(
+        "non-empty dependencyClasspath requires dependencyCoordinateManifest"),
+        "unexpected message: " + error.getMessage());
   }
 
   /**
-   * Objective mapping: AU-3, SOC 2 CC7.2, and ASVS V11.
-   * Business objective: distinguish an explicit dependency-free run from a
-   * legacy context that predates coordinate metadata.
+   * Objective mapping: SI-10, SOC 2 CC7.2, and ASVS V5/V11.
+   * Business objective: dependency evidence requires coordinate manifest
+   * coverage — the adapter never produces dependency facts from a
+   * path-only classpath, and it never invents coordinates from filenames
+   * or repository paths (the rejection names the producer fix).
    */
   @Test
   void explicitEmptySerializedManifestIsPreserved() throws IOException {
@@ -336,8 +331,13 @@ class SerializedDependencyCoordinateHandoffTest {
 
     Path replayWithoutManifest = writeContext(fixture, false, root ->
         ((ObjectNode) root.get("build")).putArray("activeMavenProfiles").add("production"));
-    assertThrows(IllegalArgumentException.class,
+    IllegalArgumentException replayError = assertThrows(
+        IllegalArgumentException.class,
         () -> AnalysisContextLoader.load(replayWithoutManifest));
+    assertTrue(replayError.getMessage().contains(
+        "non-empty dependencyClasspath requires dependencyCoordinateManifest"),
+        "the manifest-required rule fires before replay validation: "
+            + replayError.getMessage());
 
     Path missingProfiles = writeContext(fixture, true, root ->
         ((ObjectNode) root.get("build")).remove("activeMavenProfiles"));
@@ -368,19 +368,24 @@ class SerializedDependencyCoordinateHandoffTest {
 
   /**
    * Objective mapping: FedRAMP/NIST 800-53 SC-7 and SI-10, SOC 2 CC6.6, and
-   * OWASP ASVS V5. Business objective: keep serialized paths bounded and
-   * reject symlink, traversal, and unavailable dependency inputs.
+   * OWASP ASVS V5. Business objective: serialized paths are bounded and
+   * CONCRETE — wildcard classpath entries are rejected with the
+   * invalid-wildcard error (VPE 0.2.0 rejects wildcards outright), and
+   * symlink, traversal, and unavailable inputs stay rejected on their
+   * original rules.
    */
   @Test
-  void serializedPathPolicyPreservesWildcardsAndRejectsUnsafeInputs() throws IOException {
+  void serializedPathPolicyRejectsWildcardsAndUnsafeInputs() throws IOException {
     Fixture fixture = fixture();
 
     Path wildcard = writeContext(fixture, false, root -> {
       root.putArray("dependencyClasspath")
           .add(fixture.repositoryRoot().resolve("dependency/*").toString());
     });
-    AnalysisContext wildcardContext = AnalysisContextLoader.load(wildcard);
-    assertTrue(wildcardContext.dependencyClasspath().get(0).toString().endsWith("dependency/*"));
+    IllegalArgumentException wildcardError = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(wildcard));
+    assertTrue(wildcardError.getMessage().contains("invalid wildcard"),
+        "unexpected message: " + wildcardError.getMessage());
 
     Path unavailable = writeContext(fixture, false, root -> {
       root.putArray("dependencyClasspath")
@@ -392,8 +397,12 @@ class SerializedDependencyCoordinateHandoffTest {
       root.putArray("dependencyClasspath")
           .add(fixture.repositoryRoot().resolve("missing/*").toString());
     });
-    assertThrows(IllegalArgumentException.class,
+    IllegalArgumentException missingDirectoryError = assertThrows(
+        IllegalArgumentException.class,
         () -> AnalysisContextLoader.load(missingWildcardDirectory));
+    assertTrue(missingDirectoryError.getMessage().contains("invalid wildcard"),
+        "the wildcard shape is rejected before directory existence: "
+            + missingDirectoryError.getMessage());
 
     Path outsideRoot = writeContext(fixture, false, root ->
         ((ObjectNode) root.path("sourceRoots").get(0))
@@ -453,7 +462,10 @@ class SerializedDependencyCoordinateHandoffTest {
       throws IOException {
     Fixture fixture = fixture();
     AnalysisContext legacy = AnalysisContextLoader.load(writeContext(fixture, false,
-        ignored -> {}));
+        root -> {
+          root.put("dependencyClasspathRequired", false);
+          root.putArray("dependencyClasspath").removeAll();
+        }));
     AnalysisContext coordinate = AnalysisContextLoader.load(writeContext(fixture, true,
         ignored -> {}));
     assertFalse(legacy.freshnessSnapshot().staleAgainst(coordinate.freshnessSnapshot()));
@@ -595,6 +607,7 @@ class SerializedDependencyCoordinateHandoffTest {
     root.put("frameworkVersion", "3.40.1");
     root.put("javaRelease", 17);
     root.put("repositoryRoot", fixture.repositoryRoot().toString());
+    root.put("sourceRevision", "test-revision");
     root.put("selectedProfile", "production");
     root.put("analysisScope", "production");
     root.put("applicationClasses", fixture.applicationClasses().toString());
