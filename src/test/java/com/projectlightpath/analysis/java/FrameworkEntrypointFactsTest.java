@@ -11999,9 +11999,26 @@ final class FrameworkEntrypointFactsTest {
           @interface Wrap { Produces value(); }
           public static class Factory {
             @Inject Helper157 widget;
-            @Wrap(@Produces.class) void setup() { }
+            @Wrap(@Produces) void setup() { }
           }
         }
+        """);
+    write(root, "demo/Outer157b.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @Path("/outer157b")
+        public class Outer157b {
+          public static class Factory {
+            @Inject Helper157 widget;
+            @Produces Widget157 make() { return null; }
+          }
+        }
+        """);
+    write(root, "demo/Widget157.java", """
+        package demo;
+        public class Widget157 { }
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
@@ -12012,9 +12029,17 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Outer157$Factory"))
             .count(),
-        "an @Wrap(@Produces.class) VALUE (arguments masked for the "
-            + "evidence check) never admits the Factory's members; "
-            + "facts: " + injections);
+        "an @Wrap(@Produces) VALUE (the VALID annotation-value "
+            + "spelling, arguments masked for the evidence check) "
+            + "never admits the Factory's members; facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Outer157b$Factory#widget"))
+            .count(),
+        "the CONTROL: a DIRECT @Produces on the same member shape "
+            + "admits the Factory's members (the scanner recognizes "
+            + "the producer when it is direct); facts: "
+            + injections);
   }
 
   /**
@@ -12100,7 +12125,7 @@ final class FrameworkEntrypointFactsTest {
         @ApplicationScoped
         public abstract class Base159 {
           @Inject Helper159 helper;
-          String doc = "snippet: @Inject Helper159 helper;"
+          String doc = "snippet: @Inject Helper159 helper;";
         }
         """);
     write(root, "demo/Child159.java", """
@@ -12125,6 +12150,17 @@ final class FrameworkEntrypointFactsTest {
         "the real field's fact is present once (not twice — the "
             + "twin carries a different source offset); facts: "
             + injections);
+    // CodeRabbit re-review round 2 (4904313862): the twin and the
+    // real field share caller AND type — the surviving fact must be
+    // pinned to the REAL declaration's evidence line (the real
+    // field's line, not the literal's).
+    assertEquals(6, injections.get(0).evidence().stream()
+            .filter(item -> item.kind().equals("injection_point"))
+            .mapToInt(item -> item.line())
+            .sum(),
+        "the surviving fact's injection_point evidence carries the "
+            + "REAL field's source line (Base159.java line 6), not "
+            + "the literal twin's (line 7); facts: " + injections);
   }
 
   /**

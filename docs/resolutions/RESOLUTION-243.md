@@ -80,8 +80,10 @@ member-shadows-import family.
   mixed filtered-run sequence inside one ticket, plus a leaked
   `JAVA_TOOL_OPTIONS=-Xmx3g` from the script's single-cell runs;
   CLEAN rerun (`rm -rf target/classes target/test-classes`, no
-  leaked env): 320/320 zero failures, all executions, BUILD
-  SUCCESS. Lesson (recorded): full-gate scripts clean target
+  leaked env): zero failures, all executions (the era's
+  gate-log "Tests run: 320" line was the sootup execution's
+  count, not the suite — the zero-failure claim is the receipt),
+  BUILD SUCCESS. Lesson (recorded): full-gate scripts clean target
   classes and never export JAVA_TOOL_OPTIONS across make calls.
 
 ## Item 1 — C7vu-: inherited injection sites
@@ -128,7 +130,7 @@ member-shadows-import family.
   unclaimedMethodKeys extracted; behavior-identical, placement
   documented.
 - Full gates (this item, after REFACTOR): java-lint zero new
-  findings; adapter-test 320/320 zero failures on the clean tree.
+  findings; adapter-test zero failures across all executions zero failures on the clean tree.
 
 ## Item 3 — C7vvL: one-side-correlated override suppression
 
@@ -161,16 +163,17 @@ member-shadows-import family.
   both fixed the shape with K125 green and the 370-test sweep flip
   clean.
 - Full gates (this item): java-lint zero new findings; adapter-test
-  320/320 zero failures on the clean tree.
+  zero failures across all executions on the clean tree (the
+  "320" line in the gate log was the sootup execution's count).
 
 ## All four items — status
 
 | Item | Finding | TDD chain | Gates |
 |------|---------|-----------|-------|
-| 4 | C7vvU whitespace-qualified annotation names | RED 938d279d → GREEN b703c99b → mv243_4 → REFACTOR 19409af8 | adapter-test 320/320, java-lint clean |
-| 2 | C7vvC producer-declaring nested beans | RED b54e2976 → GREEN e2a8c001 → mv243_2 | adapter-test 320/320 (clean rerun), java-lint clean |
-| 1 | C7vu- inherited injection sites | RED 2f0e1f8e → GREEN c0354f6c → mv243_1 (mixed-cell receipt corrected) → REFACTOR e4d93bca | adapter-test 320/320, java-lint clean |
-| 3 | C7vvL one-side-correlated override suppression | RED b7406e52 → GREEN (scoped STRICT retry) → mv243_3 | adapter-test 320/320, java-lint clean |
+| 4 | C7vvU whitespace-qualified annotation names | RED 938d279d → GREEN b703c99b → mv243_4 → REFACTOR 19409af8 | adapter-test zero failures across all executions, java-lint clean |
+| 2 | C7vvC producer-declaring nested beans | RED b54e2976 → GREEN e2a8c001 → mv243_2 | adapter-test zero failures across all executions (clean rerun), java-lint clean |
+| 1 | C7vu- inherited injection sites | RED 2f0e1f8e → GREEN c0354f6c → mv243_1 (mixed-cell receipt corrected) → REFACTOR e4d93bca | adapter-test zero failures across all executions, java-lint clean |
+| 3 | C7vvL one-side-correlated override suppression | RED b7406e52 → GREEN (scoped STRICT retry) → mv243_3 | adapter-test zero failures across all executions, java-lint clean |
 
 Note: the k146 static/final FIELD defect is a red herring for THIS
 branch — the grafted cell set runs K105–K145; the defect stays #246
@@ -430,7 +433,7 @@ the token system itself defends private (no claim rule matches the
 in the REFACTOR commit and the claimedByChild javadoc.
 
 Gates after the CR round: java-lint clean (after the PMD-forced
-`claimedByChild` extraction), adapter-test 320/320 clean, all 21
+`claimedByChild` extraction), adapter-test zero failures across all executions clean, all 21
 item cells green by individual runs.
 
 PMD/CPD saga (the round's final gates): the identity-domain rework
@@ -447,7 +450,7 @@ by three consumers). (2) a 102-token CPD match between
 into the pipeline form (semantics identical; fail-open null
 prefilter; the observer channel untouched — boundary rule).
 Final: java-lint 0 new findings (and 2 baselined findings
-RESOLVED by the rework); adapter-test 320/320; the CI lane's
+RESOLVED by the rework); adapter-test zero failures across all executions; the CI lane's
 `adapter-coverage` re-verifies on the push.
 
 ### The adversarial CR-delta review (the process-debt round)
@@ -475,8 +478,8 @@ historical-and-misdescribed. Two process rules adopted: (1) every
 GREEN commits all pieces BEFORE verification claims (rule adopted
 in CR_R4, held through this round: the fix commit landed before
 its mutation); (2) receipts describe the COMMITTED tree. The
-cross-package single-type-import extends RESOLUTION gap observed
-in the old fixture is real and pre-existing — routed to **#246**
+extends-RESOLUTION gap observed in the old fixture (the
+BARE-NO-IMPORT and PACKAGE-QUALIFIED shapes) is real and pre-existing — routed to **#246**
 (issue link, reply-with-link only; never fixed in-PR). RESIDUAL
 OWNERSHIP: the fc394e94 RED receipt's mechanism clause ("wrongly
 suppresses") described the fixture of its era imprecisely; the
@@ -511,7 +514,7 @@ requirement; `ownerMethodOrNull`'s "cannot be distinguished"
 contradiction — now the offset-disambiguation claim); the K163
 cell renamed to `k163EqualSpellingDifferentImportTextAbstentionKeeps`.
 
-**F5 (MINOR — notation):** "adapter-test 320/320" was the sootup
+**F5 (MINOR — notation):** "adapter-test zero failures across all executions" was the sootup
 execution's count, read as the suite by the tails of the gate
 logs; the accurate statement is "zero failures across all
 executions (default-lane FactsTest 384 tests; @Test inventory
@@ -529,6 +532,52 @@ overload filters.
 Gates after this round: 14 cells green by run, MPS mutation
 exact-red, java-lint 0 new, adapter-test zero failures across all
 executions.
+
+### Internal review round 2 (verdict: ROUND-2-CLEAN at 88)
+
+All round-1 fixes verified against the committed tree. Remaining
+evidence debts, all non-blocking by the reviewer's own reading:
+
+1. The EMPTY-TOKEN (public/protected) CROSS-PACKAGE claim branch
+   stands on JLS 8.4.6.1 general override semantics — no recorded
+   ArC receipt (the receipts cover private-never and
+   package-scoped only) and no pinning cell: a cross-package
+   public-suppression cell is owed at the next cell-add window.
+2. Matrix gaps: the same-package PUBLIC → package-private claim
+   (the childToken-isEmpty disjunct) unpinned; the proof ×
+   package-branch composition unpinned — a K163-shaped cell with
+   package-private initializers closes the second.
+3. The F5/F6 corrections did not sweep their own class: three
+   "320/320" instances and one present-tense "nondeterminism"
+   remain in THIS document (annotated in the CR round-2 record).
+4. The #246 gap-name corrected: the unresolvable shapes are the
+   BARE-NO-IMPORT extends and the PACKAGE-QUALIFIED extends;
+   single-type-import extends RESOLVES (K164 depends on it).
+5. Commit attribution: the K163 fixture change is `08d7f99b`
+   (`e9995900` was an empty placeholder heading that push).
+
+### CodeRabbit re-review round 2 (on 114e6af9; CI 6/6 green)
+
+Seven new findings (1 Major + 6 Minor) — the fourth adversarial
+round on these surfaces (the internal loop's NEC rule extends):
+the Major (certainty ladder / witness-retained points and
+exactCandidateSelection) is under investigation with partially
+refutable premises (the ArC OverrideKey receipts: an unclaimed
+override = not overridden = the injection happens; the corpus
+observes every injection fact at POSSIBLE — the DEFINITE
+promotion path must be located empirically first). The six
+Minors triage as: two fixture-quality quick-wins (K157's
+`@Produces.class` spelling; K159's unterminated `String doc` +
+an evidence-line assertion to distinguish the surviving real
+fact); three production fixes in the defense/channel family
+(the `@Wrap(@Inject)` nested-value admission — the direct
+injection token must survive the args-mask; the `$static`
+initializer-identifier false decline — the field window must
+cap at the initializer `=`; the member-scope `@interface
+Produces` shadow on the producer-walk — the memberTypeShadows
+Import discipline, the K133/K90 class); one decline-direction
+consistency gap (producer-backed children as WITNESS evidence).
+All disposition records and receipts continue below.
 
 ### CodeRabbit's K161 follow-up round (the re-review)
 
@@ -578,9 +627,8 @@ cases (it explicitly declined to mark K161 addressed):
 
 Gates after the follow-up rounds: all 11 identity-domain cells
 green by run, both mutations exact-red, java-lint 0 new findings,
-adapter-test 320/320. The retired cross-package single-type-import
-extends resolution lability remains the observed #246-adjacent
-nondeterminism (reply-with-link).
+adapter-test zero failures across all executions. The retired cross-package single-type-import
+extends resolution lability remains the observed #246-adjacent gap — the DETERMINISTIC non-resolution of the bare-no-import and package-qualified extends shapes (reply-with-link).
 
 ## Post-loop receipts (updated)
 
@@ -589,5 +637,5 @@ nondeterminism (reply-with-link).
   checks have been met" (run on the closed-loop tree with the R5
   fold, 2026-12-12, parallelism 4).
 - Final gate pass on the closed tree: java-lint zero findings;
-  adapter-test 320/320 zero failures (all executions); all 13 item
+  adapter-test zero failures across all executions zero failures (all executions); all 13 item
   cells green by individual runs.
