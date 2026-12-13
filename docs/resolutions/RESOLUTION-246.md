@@ -641,3 +641,15 @@ Folds (this commit + its docs entries):
   capture); the S3 residual set re-opens the static-shed via
   {"a;b"}-in-brace with a later @Inject; braced reflection
   arguments decline (safe direction, audit candidate).
+
+### Round-2 errata (the F2 landed-claim)
+
+The round-1 F2 fold was recorded as landed but absent from the tree
+(a failed anchor in the first fold script aborted the write before
+the k161 hunk reached disk). Caught by round-2 (`git log -S` empty;
+k161 byte-identical between 27c9efe1 and HEAD). Landed now, re-
+verified by run (k161/k162/k163 3/3 green). The F1 twin pin is
+revert-probe-PROVEN this round; the dead-conjunct sweep found exactly
+the one k161 instance; PMD/CPD blind to the twin; the on-disk FactsTest
+surefire XMLs were degraded by round-2 single-cell runs (receipt still
+recomputable: 1027 non-FactsTest + 394 @Test = 1421).

@@ -12526,7 +12526,7 @@ final class FrameworkEntrypointFactsTest {
     assertTrue(facts.frameworkFacts().stream().noneMatch(item ->
                 item.callee().contains(marker) || item.caller().contains(marker))
             && facts.frameworkFacts().stream()
-                .noneMatch(item -> "Unshapeable161".contains("#")
+                .noneMatch(item -> item.callee().contains("Unshapeable161")
                     && item.callee().contains("main")),
         "no anonymous main mints a fact in EITHER shape (the decline "
             + "stays); facts: " + facts.frameworkFacts());
