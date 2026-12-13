@@ -16208,7 +16208,7 @@ final class FrameworkEntrypointFactsTest {
         "package demo; public class StringBase { public class String { } }\n");
     org.junit.jupiter.api.Assertions.assertEquals(0,
         javax.tools.ToolProvider.getSystemJavaCompiler().run(
-            null, null, null, "--release", "21", "-d", classes.toString(),
+            null, null, null, "--release", "17", "-d", classes.toString(),
             external.resolve("demo/StringBase.java").toString()),
         "classpath dependency compile failed");
     write(sourceRoot, "demo/Shared.java", """
