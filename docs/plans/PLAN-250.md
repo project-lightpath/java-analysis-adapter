@@ -467,7 +467,7 @@ Thread discussion_r4901749612 (Minor, Functional Correctness, anchored
 TextLayer13:206), fact-checked against the tree before acceptance:
 
 - VERIFIED: `maskAnnotationArguments`'s name pattern
-  `@[A-Za-z_][\w.]*` (TextLayer07:137-138) is ASCII-only and admits
+  `@[A-Za-z_][\w.]*` (TextLayer07:138) is ASCII-only and admits
   no `$`. JLS 3.8 identifiers are Unicode letters, digits, currency
   and connecting punctuation — `@\u03a9x250m(@ApplicationScoped)` is
   legal Java, the masker's regex does not match the name, the argument
@@ -477,14 +477,14 @@ TextLayer13:206), fact-checked against the tree before acceptance:
   carriers). SAME direction at merge-base and at the #248 tip
   (pre-existing pattern), but the FINDING's blast radius is OUR fix's
   completeness claim — the fix is in-diff for this PR.
-- The javac mirror side ALREADY knows the shape: JavacAnnotationAccess:75
+- The javac mirror side ALREADY knows the shape: JavacAnnotationAccess:76
   carries a live `'@' not followed by [A-Za-z_]: Unicode or $ name`
   handling comment — the textual masker is the laggard.
 
 ### 9.1 The fix (GREEN, one shared policy again)
 
 Widen the ONE name pattern inside the shared masker
-(TextLayer07:137-138) to the JLS-faithful classes:
+(TextLayer07:138) to the JLS-faithful classes:
 
 `@\p{javaJavaIdentifierStart}[\p{javaJavaIdentifierPart}.]*`
 
@@ -565,12 +565,12 @@ their directions recorded, boundary-sentenced (never fixed in-PR):
 |---|---|---|
 | TextLayer07:138 (the shared masker) | marker-argument mask | FIXED here (\u00a79.1) |
 | TextLayer09:26 (annotationOccurrences target prefix) | target-name scanner | EXEMPT-adjacent: the TARGET names are the fixed ASCII framework names; the optional qualified prefix only matches ASCII-qualified spellings — a Unicode-package-qualified spelling of an ASCII target is astral-edge; residual, receipted |
-| TextLayer12:23 (`returnType`'s mask-and-strip, TextLayer12:21-25), TextLayer02:80, TextLayer19:182, TextLayer18:133, TL11:31, TL15:23 (METHOD regex), State:23 (METHOD regex) | extraction/strip/name-capture regexes | pre-existing extraction-accuracy seams, various directions (miss/misparse a Unicode-annotated member) — residual family, receipted |
+| TextLayer12:23 (`returnType`'s mask-and-strip, TextLayer12:21-25), TextLayer02:80, TextLayer19:182, TextLayer18:134, TL11:31, TL15:23 (METHOD regex), State:23 (METHOD regex) | extraction/strip/name-capture regexes | pre-existing extraction-accuracy seams, various directions (miss/misparse a Unicode-annotated member) — residual family, receipted |
 | State:99 (INJECT_FIELD's annotation arm) | field-site extraction | residual — the very ASCII arm that PINS JavacFrameworkAnnotationMigrationTest:1020's `@Named$k` UNDISCOVERABLE golden (it matches RAW structuralSource, FIS:255, never the masker) — fixing it would flip that golden cell; receipted (round-1 finding 2) |
 | ReflectionLayer03:23 (SHARED_DECLARATION's annotation arm) and :28 (BASIC_FOR_SHARED_DECLARATION's second arm) and RL02:21 | reflection declaration extraction | residual family, receipted (round-1 finding 2) |
 | JavacFrameworkQualifierFamilies:34 (TEXTUAL_ANNOTATION_NAME), JavacTypeParameterClause:103 | name-capture | residual family, receipted |
 | FrameworkInjectionScanning:440 (constructorInfos regex) | constructor-site extraction | residual — a `@\u03a9(...)`-annotated constructor site may be captured with the annotation adrift; extraction accuracy, not marker blindness; receipted |
-| JavacAnnotationAccess:75 | javac mirror side | ALREADY Unicode/`$`-aware (the comment); population parity reference |
+| JavacAnnotationAccess:76 | javac mirror side | ALREADY Unicode/`$`-aware (the comment); population parity reference |
 
 BOUNDARY-CLASS DISPOSITION (round-1 finding 4): the widened
 continuation class also admits `isIdentifierIgnorable` characters
@@ -579,7 +579,7 @@ unreachable in compilable source outside already-stripped comments and
 already-masked literals; direction more-masking (decline-safe).
 
 The `A-Za-z_$` simple-identifier patterns (State:27+, ReflectionLayer
-family, FrameworkLayer00:35 etc.) already include `$` and handle
+family, FrameworkLayer00:36 etc.) already include `$` and handle
 Unicode IDENTIFIERS only via ASCII-first-char gap — those are
 reflection/classname regexes, NOT annotation masks: out of the
 fixed-class, receipted once here.
