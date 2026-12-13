@@ -13028,6 +13028,13 @@ final class FrameworkEntrypointFactsTest {
         .build(), AnalysisGraph.empty());
   }
 
+  /** Returns the dependency_injection facts (the K191 multi-root helper). */
+  private static List<SemanticCallFacts.Fact> injectionsFor(SemanticCallFacts facts) {
+    return facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+  }
+
   /** Returns the entrypoint facts for one callee identity. */
   private static List<SemanticCallFacts.Fact> entrypoints(SemanticCallFacts facts, String callee) {
     return facts.frameworkFacts().stream()
@@ -16545,26 +16552,20 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k191WildcardInjectAdmitsAndNamesakesDecline() throws IOException {
-    Path root = quarkusRoot("quarkus-k191/src/main/java");
-    write(root, "demo/Helper191.java", """
+    // The arms live in SEPARATE fixture roots: the same-package foreign
+    // Inject (the (d) control) genuinely shadows the wildcard for EVERY
+    // file of its package per JLS 6.4.1/6.5.5, so a shared root would
+    // make the admit arm's decline CORRECT (the k149 cell's
+    // one-case-per-root precedent — the fixture-pollution class the
+    // plan review's REV-2 fold anticipated at the CLAUSE level).
+    Path admitRoot = quarkusRoot("quarkus-k191a/src/main/java");
+    write(admitRoot, "demo/Helper191.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
         public class Helper191 { }
         """);
-    // (d): a same-package TOP-LEVEL type named Inject in ANOTHER CU
-    write(root, "demo/Inject.java", """
-        package demo;
-        public @interface Inject { }
-        """);
-    write(root, "demo/ShadowI191.java", """
-        package demo;
-        public class ShadowI191 {
-          public @interface Inject { }
-        }
-        """);
-    // the admit arm: wildcard import + plain @Inject + bean child
-    write(root, "demo/Base191.java", """
+    write(admitRoot, "demo/Base191.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.inject.*;
@@ -16573,14 +16574,26 @@ final class FrameworkEntrypointFactsTest {
           @Inject Helper191 admit;
         }
         """);
-    write(root, "demo/Child191.java", """
+    write(admitRoot, "demo/Child191.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
         public class Child191 extends Base191 { }
         """);
-    // (b)-on-single-type: inherited namesake + the SINGLE-TYPE import
-    write(root, "demo/Base191i.java", """
+    Path inheritedRoot = quarkusRoot("quarkus-k191i/src/main/java");
+    write(inheritedRoot, "demo/Helper191.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper191 { }
+        """);
+    write(inheritedRoot, "demo/ShadowI191.java", """
+        package demo;
+        public class ShadowI191 {
+          public @interface Inject { }
+        }
+        """);
+    write(inheritedRoot, "demo/Base191i.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.inject.Inject;
@@ -16589,14 +16602,24 @@ final class FrameworkEntrypointFactsTest {
           @Inject Helper191 inheritedArm;
         }
         """);
-    write(root, "demo/Child191i.java", """
+    write(inheritedRoot, "demo/Child191i.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
         public class Child191i extends Base191i { }
         """);
-    // (d): same-package other-CU top-level namesake + wildcard
-    write(root, "demo/Base191d.java", """
+    Path packageRoot = quarkusRoot("quarkus-k191d/src/main/java");
+    write(packageRoot, "demo/Helper191.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper191 { }
+        """);
+    write(packageRoot, "demo/Inject.java", """
+        package demo;
+        public @interface Inject { }
+        """);
+    write(packageRoot, "demo/Base191d.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.inject.*;
@@ -16605,14 +16628,20 @@ final class FrameworkEntrypointFactsTest {
           @Inject Helper191 packageArm;
         }
         """);
-    write(root, "demo/Child191d.java", """
+    write(packageRoot, "demo/Child191d.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
         public class Child191d extends Base191d { }
         """);
-    // (e)-top: a same-CU TOP-LEVEL namesake in a MULTI-TYPE base file
-    write(root, "demo/Base191t.java", """
+    Path cuTopRoot = quarkusRoot("quarkus-k191t/src/main/java");
+    write(cuTopRoot, "demo/Helper191.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper191 { }
+        """);
+    write(cuTopRoot, "demo/Base191t.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.inject.*;
@@ -16622,46 +16651,53 @@ final class FrameworkEntrypointFactsTest {
         }
         @interface Inject { }
         """);
-    write(root, "demo/Child191t.java", """
+    write(cuTopRoot, "demo/Child191t.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
         public class Child191t extends Base191t { }
         """);
 
-    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
-        List.of(metadata("quarkus-cdi-annotations")));
-    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
-        .filter(item -> item.relationshipType().equals("dependency_injection"))
-        .toList();
-    assertEquals(1, injections.stream()
+    List<SemanticCallFacts.Fact> admit = injectionsFor(
+        analyze(AnalysisContext.Framework.QUARKUS, admitRoot,
+            List.of(metadata("quarkus-cdi-annotations"))));
+    assertEquals(1, admit.stream()
             .filter(item -> item.caller().contains("demo.Base191#admit"))
             .count(),
         "the WILDCARD leg: a plain @Inject under 'import "
             + "jakarta.inject.*;' is the ArC-truthful binding — the "
             + "witnessed inherited fact ADMITS (pre-fix the "
-            + "single-type-only gate lost it); facts: " + injections);
-    assertEquals(0, injections.stream()
+            + "single-type-only gate lost it); facts: " + admit);
+    List<SemanticCallFacts.Fact> inherited = injectionsFor(
+        analyze(AnalysisContext.Framework.QUARKUS, inheritedRoot,
+            List.of(metadata("quarkus-cdi-annotations"))));
+    assertEquals(0, inherited.stream()
             .filter(item -> item.caller().contains("Base191i#inheritedArm"))
             .count(),
-        "the INHERITED member namesake shadows the SINGLE-TYPE "
-            + "import (JLS 6.4.1 — the K36 receipt) — the default "
-            + "arm declines (the §1.4(b) shared form's pin); facts: "
-            + injections);
-    assertEquals(0, injections.stream()
+        "the INHERITED member namesake shadows BOTH import arms "
+            + "(JLS 6.4.1 — the K36 receipt; the single-type-import "
+            + "shape is the more common vector routing through the "
+            + "gate's DEFAULT arm); facts: " + inherited);
+    List<SemanticCallFacts.Fact> pkg = injectionsFor(
+        analyze(AnalysisContext.Framework.QUARKUS, packageRoot,
+            List.of(metadata("quarkus-cdi-annotations"))));
+    assertEquals(0, pkg.stream()
             .filter(item -> item.caller().contains("Base191d#packageArm"))
             .count(),
         "the SAME-PACKAGE other-CU top-level namesake beats the "
             + "on-demand import (JLS 6.5.5) — declines ((d)); "
-            + "facts: " + injections);
-    assertEquals(0, injections.stream()
+            + "facts: " + pkg);
+    List<SemanticCallFacts.Fact> cuTop = injectionsFor(
+        analyze(AnalysisContext.Framework.QUARKUS, cuTopRoot,
+            List.of(metadata("quarkus-cdi-annotations"))));
+    assertEquals(0, cuTop.stream()
             .filter(item -> item.caller().contains("Base191t#cuTopArm"))
             .count(),
         "the SAME-CU TOP-LEVEL namesake beats the on-demand import "
             + "CU-WIDE (JLS 6.4.1) — declines ((e)'s top-level "
             + "conjunct; memberTypeShadowsImportFor skips top-level "
             + "namesakes, so the dedicated conjunct is "
-            + "load-bearing); facts: " + injections);
+            + "load-bearing); facts: " + cuTop);
   }
 
   /**
@@ -16849,15 +16885,24 @@ final class FrameworkEntrypointFactsTest {
             + "BY-ABSTENTION (pre-fix the arity 2-vs-1 collision "
             + "skipped the cap and shipped the FALSE DEFINITE ArC "
             + "disproves — 4906532061); facts: " + injections);
-    assertEquals(0, injections.stream()
-            .filter(item -> item.caller().contains("demo.Base188s#init"))
-            .count(),
-        "the CONTROL: the single-type correlating receiver child "
-            + "suppresses its base on BOTH sides (the correlated "
-            + "domain is already receiver-free and claims; site "
-            + "(iii) keeps ownerMethodOrNull's locator aligned — "
-            + "the drop must never regress this); facts: "
-            + injections);
+    List<SemanticCallFacts.Fact> controlArm = injections.stream()
+        .filter(item -> item.caller().contains("demo.Base188s#init"))
+        .toList();
+    assertEquals(1, controlArm.size(),
+        "the CONTROL: the single-type receiver child's base fact is "
+            + "RETAINED — the windowed declaration-identity check "
+            + "abstains the correlation on the receiver-bearing "
+            + "textual declaration (an OBSERVATION, then: the "
+            + "sibling cap carries the retention, exactly the "
+            + "multi-type child's path); facts: " + injections);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, controlArm.get(0).certainty(),
+        "the CONTROL pins the drop working on the child side for "
+            + "EVERY file shape: the receiver-free effective text "
+            + "key (same name, arity 1==1) enters the sibling cap "
+            + "and classifies BY-ABSTENTION — the pre-fix tree read "
+            + "the raw arity 2-vs-1 collision, SKIPPED the cap, and "
+            + "rode the arm to DEFINITE (the second mirror site the "
+            + "fix closes); facts: " + injections);
   }
 
   /**

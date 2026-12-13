@@ -204,6 +204,9 @@ final class InheritedObserverScanning {
           .equals(typeName)) {
         continue;
       }
+      if (!observesNotShadowed(scanner, file, typeName, method)) {
+        continue;
+      }
       if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
               file,
               // #246 item B: typeName is the occurrence's owner (the
@@ -228,6 +231,40 @@ final class InheritedObserverScanning {
       }
     }
     return result;
+  }
+
+  /**
+   * CR3 §1.4(c) (4906532044, K190b): the inherited-member shadow —
+   * an INHERITED member {@code @interface Observes} (from a
+   * cross-file superclass) binds the simple spelling per JLS
+   * 6.4.1, so a simple-@Observes method bound to a namesake is not
+   * a jakarta observer. Both the base-key pass and the twin-map
+   * pass consult THIS gate (the two call sites of the class
+   * sweep); the canonicalAnnotationOccurrences helper's own guard
+   * is same-file only.
+   */
+  private static boolean observesNotShadowed(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String typeName,
+      SourceMetadataScannerState.MethodInfo method) {
+    return !InheritedSuperclassResolution
+        .inheritedMemberTypeShadowsImportIncludingSelf(
+            scanner, file, "Observes", typeName)
+        || !isSimpleObserves(file, method);
+  }
+
+  /**
+   * True when the method's parameter list carries a SIMPLE-spelling
+   * @Observes (the only spelling an inherited namesake can bind — a
+   * qualified occurrence always names its annotation).
+   */
+  private static boolean isSimpleObserves(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method) {
+    return SourceMetadataScanner.annotationOccurrences(
+            method.parameters(), "Observes").stream()
+        .anyMatch(occurrence -> !occurrence.source().contains("."));
   }
 
   /**
@@ -258,6 +295,9 @@ final class InheritedObserverScanning {
       if (!scanner.typeContaining(
               file, SourceMetadataScanner.declarationStart(file, method.start()))
           .equals(typeName)) {
+        continue;
+      }
+      if (!observesNotShadowed(scanner, file, typeName, method)) {
         continue;
       }
       if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
@@ -326,7 +366,30 @@ final class InheritedObserverScanning {
       SourceMetadataScannerState.SourceFile file,
       String typeName,
       Set<String> baseNames) {
+    return declaredSignatureView(scanner, file, typeName, baseNames)
+        .declared();
+  }
+
+  /**
+   * CR3 1.6 (4906532066, K192): the child's combined signature
+   * view — the declared key set PLUS, for every child method whose
+   * key took the canonical branch, the SAME shared textSignatureKey
+   * twin (canonical key to text twin). The child-side mirror
+   * suppresses a base when a declared CANONICAL key's text twin
+   * equals the base's TEXT key (same file only — the same-CU
+   * constraint both mirror directions carry).
+   */
+  private record ChildSignatureView(
+      Set<String> declared,
+      Map<String, String> canonicalTwinByCanonicalKey) {}
+
+  private static ChildSignatureView declaredSignatureView(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String typeName,
+      Set<String> baseNames) {
     Set<String> declared = new HashSet<>();
+    Map<String, String> twins = new HashMap<>();
     for (SourceMetadataScannerState.MethodInfo method
         : SourceMetadataScanner.methods(file)) {
       // C-p1N: the cheap containment test runs FIRST; a method
@@ -341,9 +404,14 @@ final class InheritedObserverScanning {
           .equals(typeName)) {
         continue;
       }
-      declared.add(observerSignatureKey(scanner, file, method));
+      String key = observerSignatureKey(scanner, file, method);
+      declared.add(key);
+      String twin = textSignatureKey(file, method);
+      if (!key.equals(twin)) {
+        twins.put(key, twin);
+      }
     }
-    return declared;
+    return new ChildSignatureView(declared, twins);
   }
 
   /**
@@ -420,8 +488,9 @@ final class InheritedObserverScanning {
         // name is not among the base keys' name prefixes can never
         // contribute a colliding key and is skipped BEFORE the
         // correlation walk (bounds the per-method walk C7vvP left).
-        Set<String> declared =
-            declaredSignatureKeys(scanner, file, typeName, baseNames);
+        ChildSignatureView view =
+            declaredSignatureView(scanner, file, typeName, baseNames);
+        Set<String> declared = view.declared();
         for (String key : baseObserverSignatureKeys) {
           // #243 CodeRabbit round-4 4905615063 (K183): the SAME-FILE
           // text-twin suppression. The strict retry canonicalizes the
@@ -449,11 +518,14 @@ final class InheritedObserverScanning {
           // PMD CognitiveComplexity forced the comparison into ONE helper
            // (textTwinSuppresses) — behavior identical, placement
            // documented per AGENTS.
-           if (!declared.contains(key)
-               && !textTwinSuppresses(
-                   file, baseDeclarationFile, textTwinKeyByCanonicalKey, key, declared)) {
-             witnessed.add(key);
-           }
+            if (!declared.contains(key)
+                && !textTwinSuppresses(
+                    file, baseDeclarationFile, textTwinKeyByCanonicalKey, key, declared)
+                && !childSideTwinSuppresses(
+                    file, baseDeclarationFile,
+                    view.canonicalTwinByCanonicalKey(), key, declared)) {
+              witnessed.add(key);
+            }
          }
        }
      }
@@ -477,6 +549,37 @@ final class InheritedObserverScanning {
       Set<String> declared) {
     return childFile.path().equals(baseDeclarationFile.path())
         && declared.contains(textTwinKeyByCanonicalKey.getOrDefault(key, ""));
+  }
+
+  /**
+   * CR3 1.6 (4906532066, K192): the CHILD-side mirror of the
+   * same-file text-twin guard — TRUE only when the child walk's
+   * file IS the base's declaring compilation unit AND the child
+   * declares a CANONICAL key whose TEXT twin equals the base's
+   * (text) key: the pre-retry text-text comparison suppressed the
+   * base there, and the retry's one-side canonicalization (the
+   * base's correlation abstaining while the child correlates)
+   * must not lose it. Same file only (the K153c cross-file
+   * boundary — the same-CU constraint both mirror directions
+   * carry); the base-side direction (4905615063) remains bounded
+   * by the documented residual's terms.
+   */
+  private static boolean childSideTwinSuppresses(
+      SourceMetadataScannerState.SourceFile childFile,
+      SourceMetadataScannerState.SourceFile baseDeclarationFile,
+      Map<String, String> childCanonicalTwinByCanonicalKey,
+      String baseKey,
+      Set<String> declared) {
+    if (!childFile.path().equals(baseDeclarationFile.path())) {
+      return false;
+    }
+    for (Map.Entry<String, String> entry
+        : childCanonicalTwinByCanonicalKey.entrySet()) {
+      if (entry.getValue().equals(baseKey) && declared.contains(entry.getKey())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

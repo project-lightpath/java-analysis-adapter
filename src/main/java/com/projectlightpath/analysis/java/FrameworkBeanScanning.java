@@ -350,10 +350,23 @@ final class FrameworkBeanScanning {
       // (memberTypeShadowsImportFor(file, "Produces", ownerTypeName)),
       // which delivers bot 4904313839's fix (the K133/K90 class) for
       // this producer-EVIDENCE walk — the K182 cell pins it.
-      return framework == AnalysisContext.Framework.QUARKUS
-          ? scanner.cdiProducerAnnotation(
-              file, scanner.ownerTypeFor(file, method), maskedBlock)
-          : scanner.springBeanAnnotation(file, maskedBlock);
+      // CR3 §1.4 (4906532044, K190): the inherited-member shadow —
+      // an INHERITED member @interface Produces (from a cross-file
+      // superclass) ALSO binds the simple spelling per JLS 6.4.1
+      // (memberTypeShadowsImportFor is SAME-FILE only), so the walk's
+      // own admit gains the inheritedMemberTypeShadowsImportIncludingSelf
+      // conjunct. The check lives HERE (the evidence walk's own admit
+      // decision), never inside the shared cdiProducerAnnotation —
+      // the shared overload also serves the candidate walk's
+      // isProducer, whose pre-existing overmatch is explicitly #246
+      // scope (the placement constraint the plan review enforced).
+      return framework != AnalysisContext.Framework.QUARKUS
+          ? scanner.springBeanAnnotation(file, maskedBlock)
+          : !InheritedSuperclassResolution
+                  .inheritedMemberTypeShadowsImportIncludingSelf(
+                      scanner, file, "Produces", scanner.ownerTypeFor(file, method))
+              && scanner.cdiProducerAnnotation(
+                  file, scanner.ownerTypeFor(file, method), maskedBlock);
     }
 
     private static BeanCandidate producerCandidate(

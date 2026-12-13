@@ -214,7 +214,7 @@ final class InheritedInjectionScanning {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.InjectionPoint point,
       Map<String, Set<InheritedInjectionKeys.WitnessedMember>> witnesses) {
-    if (InheritedInjectionKeys.witnessPointDefensesDecline(point)) {
+    if (InheritedInjectionKeys.witnessPointDefensesDecline(scanner, point)) {
       return WitnessedAdmission.NOT_WITNESSED;
     }
     Set<InheritedInjectionKeys.WitnessedMember> witnessed = witnesses.get(point.ownerType());

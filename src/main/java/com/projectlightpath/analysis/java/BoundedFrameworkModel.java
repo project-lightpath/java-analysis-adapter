@@ -181,7 +181,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
                 // the producer conjunct when the owner is in the
                 // evidence set (never for Spring, constructors, or
                 // gate-early-arm shapes).
-                () -> InheritedInjectionKeys.witnessPointDefensesDecline(injection),
+                () -> InheritedInjectionKeys.witnessPointDefensesDecline(scanner, injection),
                 SourceMetadataScanner.anonymousTypeContaining(
                     injection.file(),
                     SourceMetadataScanner.declarationStart(
@@ -572,6 +572,30 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       if (uncertainMetadata(request)) {
         return SemanticCallFacts.Certainty.UNRESOLVED;
       }
+      // Issue #211 D14-2 (PLAN-211 §14, the BLOCKING R1 finding, the
+      // #202 cap pattern): an exact rule whose producer-signature row
+      // match rested on a descriptor the correlation DECLINED is not
+      // provable — the textual rendering javac disproves cannot ground
+      // a DEFINITE. Caps BOTH exact arms (exactBindingSelection and
+      // exactCandidateSelection ride the same unproven row match).
+      // Flag-off constructs no abstentions; the goldens keep their
+      // DEFINITE.
+      // ORDERING (CR3 §1.3, 4906532040): the #211 UNRESOLVED cap sits
+      // above EVERY POSSIBLE-grade cap — a point where the qualifier
+      // filter dropped a declined competitor (the #200
+      // activeTypeMatchDeclined) AND the producer row rests on a
+      // disprovable descriptor keeps the STRONGER UNRESOLVED (K189);
+      // the pre-fix order short-circuited POSSIBLE and skipped it.
+      // The move is GLOBAL in certainty() — it also covers the pure
+      // PR-#200×#211 interaction on NON-witnessed points (the former
+      // R5 #246-routing superseded by 4906532040's explicit finding);
+      // every existing green verified blast-radius-clean by the plan
+      // review (the qualifier-decline cells carry no D14-2 trigger,
+      // the D14-2 cells no qualifier decline, the goldens run
+      // flag-off with both caps inert).
+      if (producerSignatureMatchUnproven(request)) {
+        return SemanticCallFacts.Certainty.UNRESOLVED;
+      }
       // CodeRabbit CR-1 (PR #200): a competitor rejected after its
       // qualifiers became unknown must still prevent a DEFINITE result.
       // If the declined candidate survived the filter it is in
@@ -581,17 +605,6 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // unproven, which POSSIBLE expresses exactly.
       if (request.activeTypeMatchDeclined()) {
         return SemanticCallFacts.Certainty.POSSIBLE;
-      }
-      // Issue #211 D14-2 (PLAN-211 §14, the BLOCKING R1 finding, the
-      // #202 cap pattern): an exact rule whose producer-signature row
-      // match rested on a descriptor the correlation DECLINED is not
-      // provable — the textual rendering javac disproves cannot ground
-      // a DEFINITE. Caps BOTH exact arms (exactBindingSelection and
-      // exactCandidateSelection ride the same unproven row match).
-      // Flag-off constructs no abstentions; the goldens keep their
-      // DEFINITE.
-      if (producerSignatureMatchUnproven(request)) {
-        return SemanticCallFacts.Certainty.UNRESOLVED;
       }
       // CR2 §2 (bot 4904313834, the Major): the WITNESS-ARM
       // CERTAINTY CAP. A witnessed retained base point whose

@@ -86,10 +86,11 @@ final class InheritedInjectionKeys {
    * their pre-existing behavior.
    */
   static boolean witnessPointDefensesDecline(
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.InjectionPoint point) {
     return !isTypeMemberPosition(point)
         || memberStaticOrFinal(point)
-        || directCanonicalInjectAbsent(point);
+        || directCanonicalInjectAbsent(scanner, point);
   }
 
   /**
@@ -127,6 +128,7 @@ final class InheritedInjectionKeys {
    * shared helper is #246 scope, never in-PR.
    */
   private static boolean directCanonicalInjectAbsent(
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.InjectionPoint point) {
     String window = maskedDeclarationWindow(point);
     if (window == null || window.isEmpty()) {
@@ -135,10 +137,135 @@ final class InheritedInjectionKeys {
       // window — both fail-closed, never a silent pass.
       return true;
     }
-    return SourceMetadataScannerTextLayer12.canonicalAnnotationOccurrences(
+    // The SIMPLE-spelling shadow predicates shared by BOTH import
+    // arms (CR3 1.4(b)/1.5, the plan-review's shared form): an
+    // INHERITED member type named Inject binds the simple spelling
+    // per JLS 6.4.1 — shadowing BOTH the single-type import and the
+    // on-demand import (the K36 receipt) — so the check lives at
+    // the gate's shared admit decision, never inside the shared
+    // canonicalAnnotationOccurrences helper.
+    boolean inheritedInjectNamesake =
+        InheritedSuperclassResolution.inheritedMemberTypeShadowsImportIncludingSelf(
+            scanner, point.file(), "Inject", point.ownerType());
+    if (inheritedInjectNamesake) {
+      return true;
+    }
+    // The SINGLE-TYPE-import arm (the R5 gate): the qualified
+    // spellings and the canonical-import simple spelling admit.
+    if (!SourceMetadataScannerTextLayer12.canonicalAnnotationOccurrences(
             point.file(), point.ownerType(), window, "Inject",
             CANONICAL_INJECT_ANNOTATIONS, false)
-        .isEmpty();
+        .isEmpty()) {
+      return false;
+    }
+    // CR3 1.5 (4906532047, K191): the WILDCARD leg — a plain
+    // @Inject under 'import jakarta.inject.*;' is the
+    // ArC-truthful binding when the file is arbitration-clean.
+    // The five clauses (the plan's closed arbitration):
+    if (sourceWideWildcardInjectImport(point.file())
+        && !singleTypeInjectImportPresent(point.file())
+        && !samePackageTopLevelInject(scanner, point.file(), point.ownerType())
+        && !sameCompilationUnitTopLevelInject(point.file())
+        && !SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+            point.file(), "Inject", point.ownerType())) {
+      // A simple @Inject occurrence exists (the mint minted it and
+      // the single-type arm did not admit — the only remaining
+      // candidate spelling of the direct token), the wildcard
+      // canonical import exists, and every JLS 6.4.1 precedence
+      // shadow that could rebind the simple spelling is absent:
+      // the jakarta binding is proven.
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * CR3 1.5 clause (a): a literal-masked-source match for the
+   * CANONICAL package's on-demand import (the k143b discipline —
+   * the wildcardCdiImporter precedent's form; jakarta only, the
+   * ArC 3.40.1 jakarta-native line).
+   */
+  private static boolean sourceWideWildcardInjectImport(
+      SourceMetadataScannerState.SourceFile file) {
+    return java.util.regex.Pattern
+        .compile("(?m)\\bimport\\s+jakarta\\.inject\\.\\*\\s*;")
+        .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource())
+        .find();
+  }
+
+  /**
+   * CR3 1.5 clause (c): ANY single-type Inject import beats the
+   * wildcard (JLS 6.4.1) — when one exists the simple spelling
+   * binds to IT (the canonical spelling admits via the single-type
+   * arm above when it is the jakarta one; a foreign one declines
+   * correctly — and the wildcard leg never re-admits).
+   */
+  private static boolean singleTypeInjectImportPresent(
+      SourceMetadataScannerState.SourceFile file) {
+    return java.util.regex.Pattern
+        .compile(
+            "(?m)\\bimport\\s+(?:[A-Za-z_][\\w.]*)?\\.?Inject\\s*;")
+        .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource())
+        .find();
+  }
+
+  /**
+   * CR3 1.5 clause (d): a SAME-PACKAGE top-level type named Inject
+   * in ANOTHER compilation unit beats the on-demand import (JLS
+   * 6.5.5). The K38 walk's shape: every file's top-level
+   * declarations, same-package comparison on the owner's package
+   * prefix.
+   */
+  private static boolean samePackageTopLevelInject(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerType) {
+    String ownerPackage = packagePrefixOf(ownerType);
+    for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
+      if (candidate.path().equals(file.path())) {
+        continue;
+      }
+      if (!packagePrefixOf(candidate.typeName()).equals(ownerPackage)) {
+        continue;
+      }
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(candidate)) {
+        if ("Inject".equals(type.name())
+            && !scanner.isLocalType(candidate, type)
+            && isTopLevelDeclaration(candidate, type)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /** True when the type declaration has NO enclosing declaration (top-level). */
+  private static boolean isTopLevelDeclaration(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type) {
+    return SourceMetadataScanner.typeDeclarations(file).stream()
+        .noneMatch(outer -> outer.start() < type.start() && type.start() < outer.end());
+  }
+
+  /**
+   * CR3 1.5 clause (e)(top-level half): a SAME-CU TOP-LEVEL type
+   * named Inject beats the on-demand import CU-WIDE (JLS 6.4.1) —
+   * memberTypeShadowsImportFor deliberately SKIPS top-level
+   * namesakes (the cdiProducerAnnotation topLevelProduces arm's
+   * reason), so the dedicated check is load-bearing (the plan
+   * review's REV-3 finding 1).
+   */
+  private static boolean sameCompilationUnitTopLevelInject(
+      SourceMetadataScannerState.SourceFile file) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if ("Inject".equals(type.name())
+          && isTopLevelDeclaration(file, type)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -301,7 +428,9 @@ final class InheritedInjectionKeys {
     if (canonicalDomain != null) {
       key.append('\u0001').append(canonicalDomain);
     } else {
-      for (SourceMetadataScannerState.Parameter parameter : textParameters) {
+      // CR3 1.2 site (i): the TEXT arm drops the receiver before render.
+      for (SourceMetadataScannerState.Parameter parameter
+          : receiverDropped(textParameters, simpleNameOf(ownerType))) {
         key.append(parameter.type().replaceAll("\\s+", "")).append(',');
       }
     }
@@ -360,7 +489,7 @@ final class InheritedInjectionKeys {
       if (candidate.name().equals(member)
           && sourceOffset >= candidate.start()
           && sourceOffset < candidate.end()
-          && SourceMetadataScanner.parameters(file, candidate.parameters()).size() == arity
+          && receiverTolerantArity(scanner, file, candidate, arity)
           && scanner.typeContaining(
                   file, SourceMetadataScanner.declarationStart(file, candidate.start()))
               .equals(ownerType)) {
@@ -493,17 +622,23 @@ final class InheritedInjectionKeys {
       if (!"field".equals(kind) && !"method".equals(kind)) {
         continue;
       }
-      if (witnessPointDefensesDecline(point)) {
+      if (witnessPointDefensesDecline(scanner, point)) {
         continue;
       }
+      // CR3 1.2 site (iv): the point-side METADATA arity drops the
+      // receiver (the mirror side — a receiver on the BASE's own
+      // initializer would inflate the base arity and skip the
+      // sibling cap).
+      java.util.List<SourceMetadataScannerState.Parameter> effective =
+          receiverDropped(point.parameters(), simpleNameOf(point.ownerType()));
       DeclaredMemberKey memberKey = "field".equals(kind)
           ? new DeclaredMemberKey(point.member(), -1)
           : new DeclaredMemberKey(
               initializerMemberKey(
                   scanner, point.file(), point.ownerType(), point.member(),
-                  point.sourceOffset(), point.parameters(),
+                  point.sourceOffset(), effective,
                   pointVisibilityToken(point)),
-              point.parameters().size());
+              effective.size());
       membersByOwner.computeIfAbsent(point.ownerType(), ignored -> new HashSet<>())
           .add(memberKey);
     }
@@ -601,7 +736,17 @@ final class InheritedInjectionKeys {
         // child does not claim). The set is keyed on the DECLARING
         // owner — the same ownerTypeFor keying whose parity the
         // K168 cell pins.
-        || survey.producerEvidenceOwners().contains(typeName))) {
+        || (survey.producerEvidenceOwners().contains(typeName)
+            // CR3 §1.1 (bot 4906532053, K187): the producer-backed
+            // kind passes the BEAN-SHAPE CHECK — the member gate's
+            // producer-arm pattern (isArcBeanClassShape && the set
+            // containment; the veto decline inside the shape check).
+            // ArC registers neither the bean nor the producer under
+            // a veto, so a vetoed producer declarer never witnesses
+            // (pre-fix the bare set membership fabricated the
+            // inherited injection fact).
+            && FrameworkEntrypointScanning.isArcBeanClassShape(
+                scanner, file, typeName)))) {
       return null;
     }
     Map<String, Integer> declared =
@@ -679,6 +824,82 @@ final class InheritedInjectionKeys {
       }
     }
     return true;
+  }
+
+  /**
+   * CR3 1.2 (4906532061, K188): drops a LEADING receiver parameter
+   * from the TEXTUAL parameter list — a parameter NAMED `this`
+   * whose type matches the declaring type's simple name (JLS 8.10:
+   * the non-inner receiver's name IS `this`; a formal parameter
+   * can never be named `this`, a reserved literal). javac/jandex
+   * exclude the receiver from method parameters, so the textual
+   * key machinery (which counts it) diverges from ArC's true
+   * override decision. FOUR sites consult this: the point-side TEXT
+   * arm (initializerMemberKey), the child-side declaredInitializerKeys,
+   * ownerMethodOrNull's locator-arity comparison, and the point-side
+   * metadata arity in memberKeysByOwner. RESIDUALS (receipted):
+   * the inner-class `ClassName` spelling and any receiver whose TYPE
+   * spelling is not the bare simple name (`com.demo.Child188 this`)
+   * are NOT dropped — a formal parameter may legally carry such a
+   * name, the textual layer cannot disambiguate, and the
+   * key-identity half is decline-safe (leg-2 abstention) while the
+   * ARITY half is a CONTRIVED FALSE-DEFINITE residual (follow-up
+   * scope, never called decline-safe); the OBSERVER channel's
+   * textSignatureKey reads the same textual list — decline-direction
+   * only there (a lost suppression = an extra observer fact, the
+   * documented one-side over-approximation; no ladder interaction).
+   * CLASS PRECEDENT (AGENTS): receiverParameterAbstains
+   * (JavacInjectionContractMigrationTest, CodeRabbit 4724039702) is
+   * the prior fixed instance of the receiver-arity class — the
+   * SHAPES seam abstains and stays green; untouched here.
+   */
+  private static java.util.List<SourceMetadataScannerState.Parameter> receiverDropped(
+      java.util.List<SourceMetadataScannerState.Parameter> parameters,
+      String declaringTypeSimpleName) {
+    if (parameters.isEmpty()) {
+      return parameters;
+    }
+    SourceMetadataScannerState.Parameter first = parameters.get(0);
+    if ("this".equals(first.name())
+        && first.type().replaceAll("\\s+", "").equals(declaringTypeSimpleName)) {
+      return parameters.subList(1, parameters.size());
+    }
+    return parameters;
+  }
+
+  /**
+   * CR3 1.2 site (iii): the locator's arity comparison is
+   * RECEIVER-TOLERANT — the caller passes the POST-DROP arity (the
+   * point's effective parameter count), while the candidate's RAW
+   * textual parameters may still carry the receiver (one more than
+   * the effective count). A candidate matches when its raw count
+   * equals the effective arity (receiver-free) OR effective+1 with
+   * a receiver-shaped first parameter. Without this tolerance the
+   * correlating receiver child REGRESSES: the locator returns null,
+   * the child falls to the TEXT key, and a correct suppression
+   * becomes a lost-fact text sibling (the plan review's missing
+   * site).
+   */
+  private static boolean receiverTolerantArity(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo candidate,
+      int effectiveArity) {
+    java.util.List<SourceMetadataScannerState.Parameter> raw =
+        SourceMetadataScanner.parameters(file, candidate.parameters());
+    if (raw.size() == effectiveArity) {
+      return true;
+    }
+    if (raw.size() == effectiveArity + 1 && !raw.isEmpty()) {
+      SourceMetadataScannerState.Parameter first = raw.get(0);
+      return "this".equals(first.name());
+    }
+    return false;
+  }
+
+  private static String simpleNameOf(String typeName) {
+    int lastDot = typeName.lastIndexOf('.');
+    return lastDot < 0 ? typeName : typeName.substring(lastDot + 1);
   }
 
   /** The name section of a built key — the prefix before the first NUL. */
@@ -793,11 +1014,16 @@ final class InheritedInjectionKeys {
       }
       java.util.List<SourceMetadataScannerState.Parameter> parameters =
           SourceMetadataScanner.parameters(file, method.parameters());
+      // CR3 1.2 site (ii): the child-side key + METADATA arity drop the
+      // receiver (the same rule the point side carries — never comma
+      // counting; the drop is part of the textual extraction).
+      java.util.List<SourceMetadataScannerState.Parameter> effective =
+          receiverDropped(parameters, simpleNameOf(typeName));
       declared.put(
           initializerMemberKey(
               scanner, file, typeName, method.name(), method.start(),
-              parameters, methodVisibilityToken(method.annotationBlock())),
-          parameters.size());
+              effective, methodVisibilityToken(method.annotationBlock())),
+          effective.size());
     }
     return declared;
   }
