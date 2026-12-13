@@ -646,6 +646,25 @@ class MavenEffectiveModelTest {
     assertFalse(rowArtifactIds(response).contains("hidden-optional"));
   }
 
+  // R3-F1 (round-3 implementation review): every folded fix ships WITH
+  // its regression cell - except the R2-F2 strict decode, whose revert to
+  // lenient decoding would re-silence the U+FFFD mutation and pass the
+  // whole suite. A project POM with a malformed UTF-8 tail (lone 0xC3) is
+  // a coded invalid_pom naming the invalid encoding, never a silently
+  // mutated preimage.
+  @Test
+  void strictUtf8ProjectPomCoded() throws IOException {
+    MavenEvidenceTestEnvironment env = MavenEvidenceTestEnvironment.freshWithPom(null);
+    Files.write(env.projectPom(), new byte[] {
+        0x3C, 0x70, 0x72, 0x6F, 0x6A, 0x65, 0x63, 0x74, 0x3E, 0x63, (byte) 0xC3});
+    Path seeded = Path.of(MavenEvidenceTestEnvironment.canonical(env.seededRepository()));
+    MavenEvidenceFailure failure = assertThrows(MavenEvidenceFailure.class,
+        () -> SeededEffectiveModel.extractDependencies(env.projectPom(),
+            seeded, List.of(), Map.of()));
+    assertEquals("invalid_pom", failure.code());
+    assertTrue(failure.getMessage().contains("not valid UTF-8"), failure.getMessage());
+  }
+
   private static String keyOf(MavenProjectPoms.MavenDependency dependency) {
     return dependency.groupId() + ":" + dependency.artifactId() + ":"
         + dependency.version() + ":" + dependency.classifier() + ":"

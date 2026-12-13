@@ -18,7 +18,7 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "3e4eb5718eea4164e8dc00ed0a095fd81dfcef6d725ec7a03d588f5ca6af8786",
+        "fingerprint": "2b8adda2b30763933c8834354d491f2365a1fe99a10857f440bc479c77434432",
         "rationale": "#244 MavenProjectPoms: the GodClass metric fires on this all-static POM policy helper solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%). REVIEW_244_3 replaced the raw dependency extractor with model-based extraction, leaving records + the hardened reader + the D13 pre-scan + repository policy - one policy surface over one input document, not separable state machines as it was under the FLPATH-5124 reader."
       },
       {
