@@ -1,0 +1,103 @@
+# RESOLUTION-243-CR2 — the round-2/3/4 production queue, implemented
+
+Branch issue-243-heavy-lifts (PR #253). The closed plan (PLAN-243-CR2,
+six-round adversarial review at 92/93 + the round-4 §6 folds and
+amendments A-H verified at 94 by the re-verification loop) was
+implemented under TDD in the following receipted lineage. All cells
+were red-verified by run before the RED commit; every fix's mutation
+was run and reverted; both mandatory gates are green.
+
+## Receipts
+
+- 848de039 GREEN_243_R4_CRITICAL (4905615059, compile gate): the
+  owner-scoped `cdiProducerAnnotation` owner argument — verified
+  broken at the 168d47d0 merge head (the CI compile failure across
+  the lanes), compile-green by run. Also delivered 4904313839's
+  substance (the #246 item B member-shadow discipline embedded in
+  the owner-scoped overload); K182 pins the evidence-walk half.
+- b21510a6 RED_243_R4: eight cells red by run — K179 (foreign
+  marker fabricated through the producer arm), K180 (lambda-final
+  dropped real injections on both paths; $static born-green
+  controls under the #247 javaIdentifierPart boundary), K168 (no
+  producer child evidence), K171/K172/K173/K174 (the four §2 cap
+  pins at ladder-DEFINITE on the new analyzeVerified binding-row
+  harness — the plain harness tops out at POSSIBLE with no binding
+  rows), K183 (the same-file base-only canonicalization's extra
+  observer).
+- d4c30845 GREEN_243_R4: fixes 1 (canonical direct-@Inject gate),
+  2 ('='-capped field window), 4 (producer-evidence child kinds),
+  the §2 per-key classification carrier (DeclaredMemberKey metadata
+  arity, classifyRetention's four-leg partition, unionWitnessed
+  CERTAIN-dominance, witnessedAdmission reading the MAP VALUE),
+  the certainty threading (InjectionParameterRequest →
+  CertaintyRequest, cap at POSSIBLE on the witness arm alone,
+  InjectionPoint untouched), and the K183 same-file text-twin
+  guard (textSignatureKey single-sourced with the TEXT fallback).
+  All eight cells green in ONE run (Tests run: 8, Failures: 0).
+- d10528a2 REFACTOR_243_R4_perf (4905615057): the cached
+  declarationMaskedSource window + the lazy BooleanSupplier at the
+  member gate's producer conjunct (byte-equivalence receipts in
+  §6(G), verdict-identical by the green run).
+- 9bc72927 CELLS_243_R4: the born-green pin batch (K169/K170
+  both-arms claim pins, K175 anonymous parity redesigned for the
+  non-collidable marker, K176 post-outer producer-nesting probe
+  green, K178/K181 the #250 mint-closure controls, the focused
+  K159b lookup cell) and the round-4 fixture-hygiene fixes (K149's
+  actual `private` modifier, K155's Base155.java rename,
+  K151's load-bearing @Vetoed via @ApplicationScoped). Every cell
+  green by run.
+- 6cadcf45 REFACTOR_243_R4_pmd: all four first-lint findings
+  resolved behavior-identically (textTwinSuppresses helper,
+  BaseClaimSurvey and PointFactsRequest records, the GodClass
+  suppression receipt on InheritedObserverScanning).
+
+## Mutations (run, red-exactly-one-cell, reverted)
+
+M1 kill the canonical gate → K179 red. M2 kill the '=' cap → K180
+red. M3 kill the producer child-evidence kind → K168 red. M4 kill
+the twin guard's same-file scope → K183 red. M5 kill the witness
+certainty cap → K171/K172/K173/K174 all red (the four §2 pins
+hold the Major's fix independently). M6 kill the owner-scoped
+argument (a non-nested owner) → K182 red. Each mutation was the
+only change in the tree; the tree was restored (git status clean)
+after the program.
+
+## Gates
+
+- `make adapter-test`: BUILD SUCCESS, zero failures (321 tests in
+  the default execution; all executions green), run twice (once
+  before the PMD remediation, once after) — exit 0 both times.
+- `make java-lint`: exit 0, "PMD new findings: 0; resolved baseline
+  findings: 2" (the first run had flagged the four new findings
+  fixed in 6cadcf45; the post-fix run is the operative receipt).
+
+## Thread reply map (inline, on push)
+
+Round-2: 4904313834 (the Major — the §2 cap), 4904313839 (member
+shadow — delivered by 848de039, pinned by K182), 4904313845
+(direct-inject token — K179 + the #250 mint-closure receipts also
+quoted per §6(A)), 4904313851 ($static window — K180 + the T$static
+born-green receipt), 4904313855 (producer witness evidence — K168).
+Round-3: 4904627074 (canonical marker identity — K179), 4904627078
+(anonymous parity — K175), 4904627079 (producer nesting probe —
+K176), 4904627083 (K149 private fixture — fixed), 4905119128
+(the plan-gut Major — already receipted at 6fc820e0/180660c1).
+Round-4: 4905615059 (the Critical — 848de039), 4905615057 (perf —
+d10528a2), 4905615058 (lambda-final — K180), 4905615063 (observer
+suppression — the K183 guard), 4905615071 (K155 fixture — fixed),
+4905615075 (K159 focused lookup cell), 4905615078 (K151 fixture —
+fixed).
+
+## Notes
+
+- The harness discovery during red-verification: FactsTest's plain
+  analyze() carries no binding-candidate rows, so its ladder tops
+  out at POSSIBLE — the four cap pins use the analyzeVerified
+  binding-row variant (one ACTIVE BindingCandidateMetadata row; the
+  exactCandidateSelection arm the §2 cap guards is what the row
+  arms). The harness is behavior-neutral test infrastructure.
+- The fixture-defect class caught by run during cell verification
+  (children written with the ApplicationScoped import but without
+  the annotation — the empty-facts signature) is receipted in
+  9bc72927's message; it is the same import-present/marker-absent
+  pins-nothing defect class AGENTS §(d) names.
