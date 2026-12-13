@@ -73,7 +73,12 @@ record JavacAbstentionEvidence(
    * (CodeRabbit CR-1, finding 4709913093).
    */
   static String memberIdentity(String owner, String name, int arity) {
-    return owner + "#" + name + "(" + (arity < 0 ? "*" : arity) + ")";
+    // #246 item A: the abstention-identity render channel displays the
+    // anonymous marker through the shared displayOwner alias — the
+    // pinned unknown#member(arity) evidence identities stay
+    // byte-identical.
+    return SourceMetadataScanner.displayOwner(owner) + "#" + name
+        + "(" + (arity < 0 ? "*" : arity) + ")";
   }
 
   /**

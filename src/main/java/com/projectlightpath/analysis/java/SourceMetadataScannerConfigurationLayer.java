@@ -38,8 +38,9 @@ abstract class SourceMetadataScannerConfigurationLayer
     for (SourceFile file : files()) {
       String block = file.classAnnotationBlock();
       for (AnnotationOccurrence occurrence : canonicalAnnotationOccurrences(
-          file, block, "EnableJpaRepositories",
-          SourceMetadataScannerState.SPRING_DATA_REPOSITORY_CONFIGURATION_ANNOTATIONS)) {
+          file, file.typeName(), block, "EnableJpaRepositories",
+          SourceMetadataScannerState.SPRING_DATA_REPOSITORY_CONFIGURATION_ANNOTATIONS,
+          true)) {
         Matcher matcher = attribute.matcher(occurrence.source());
         if (matcher.find()) {
           String configured = matcher.group(1);

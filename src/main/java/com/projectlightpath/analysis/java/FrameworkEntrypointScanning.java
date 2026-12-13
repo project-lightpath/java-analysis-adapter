@@ -313,8 +313,9 @@ final class FrameworkEntrypointScanning {
       // Evidence symbols preserve the exact source spellings (a fully
       // qualified occurrence stays qualified), the lifecycle precedent.
       List<String> symbols = SourceMetadataScanner
-          .canonicalAnnotationOccurrences(file, block, entry.getKey(),
-              Set.copyOf(entry.getValue().canonicalNames()))
+          .canonicalAnnotationOccurrences(file, declaringType, block,
+              entry.getKey(),
+              Set.copyOf(entry.getValue().canonicalNames()), false)
           .stream()
           .map(SourceMetadataScannerState.AnnotationOccurrence::source)
           .distinct()
@@ -339,8 +340,8 @@ final class FrameworkEntrypointScanning {
     String classBlock = declaringTypeAnnotationBlock(scanner, file, declaringType);
     for (ClassCoAnnotation coAnnotation : required) {
       if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
-          file, classBlock, coAnnotation.simpleName(),
-          Set.copyOf(coAnnotation.canonicalNames())).isEmpty()) {
+          file, declaringType, classBlock, coAnnotation.simpleName(),
+          Set.copyOf(coAnnotation.canonicalNames()), true).isEmpty()) {
         return true;
       }
     }
