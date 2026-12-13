@@ -739,3 +739,87 @@ never fix in-PR.")
   expression scans — the span class cannot apply.
 - The corrected residual set of THIS round (vanish-class unparseable
   args) lives with the #243 link.
+
+## §CR5 — CodeRabbit round 5 (thread 4902920333): the string-aware scanner + the bounded possessive repeat
+
+Round 5 = one thread, two findings: the MAJOR StackOverflowError (the
+repeated paren arm; CR's Corretto 17.0.21.1 -Xss1m probe: 400 '()' pairs
+clean, 800 SOE) and the Minor vanish (@Inject @Named("a)b") H f; — the
+round-4 #243 wave-off rejected per the AGENTS visibility rule; the
+rejection was RIGHT). Plan PLAN-246 §CR5 + folds R5-F1..F8; impl-review
+round-1 verdict **IMPLEMENTATION-SOUND ~91%, round-2-light** (docs+cell
+folds, zero production change; all claims re-probed under the PINNED
+Temurin 17.0.21.1 at -Xss1m — the host default JDK 27 does NOT
+reproduce JDK 17 Loop/GroupHead SOE: receipts are 17-pinned).
+
+### What landed (RED 305df7bd -> GREEN 91a3debc)
+- fieldInjectionPoints matches the LITERAL-MASKED structural source
+  (FileExtracts.literalMaskedSource — the extractInitializerFields
+  precedent; the masker is length/offset-preserving, contents blanked
+  to spaces, delimiters KEPT) and slices ALL FOUR groups from the RAW
+  source at matcher.start(n)/end(n) — downstream byte-identical.
+- The INJECT_FIELD atom: args alternation
+  (?:\([^;{}()]*+(?:(?:\([^;{}()]*+\)|\{[^;{}]*+\})[^;{}()]*+){0,63}+\)?
+  and lead {1,127} — BOUNDED, args-arm POSSESSIVE (the lead is NOT
+  possessive, correctly: its modifier/annotation interleave has real
+  ambiguity — the GREEN message's "BOTH ... possessive" wording is an
+  ERRATUM, recorded here; messages immutable). Possessivity ≡ greedy
+  at every rep count (the marked classes exclude exactly their
+  follow-set tokens — probed identical on a 30-shape battery + at-cap
+  63 parity).
+- Closed false-DEFINITE classes: the in-body in-literal mint (a field
+  declaration spelled inside a method-body string literal — k166's
+  ghost arm; RED-by-run reproduced in the RED worktree: the
+  fabricated fact minted) and the initializer-tail ghost (fold F4).
+- k167 sized honestly: pairs 800 (between CI's 1m raw boundary ~800
+  and the sibling METHOD detonation; the 4000-pair SOE RED receipt
+  stands in 305df7bd, 1042s Pattern Loop/GroupHead by run; ~17min raw
+  pipeline churn receipt retained as the sibling evidence).
+
+### Erratum superseding §CR4's residual register (the reviewer's F1)
+The §CR4 vanish-condition wording (")' inside scalar strings ...
+field-vanish when the unparseable annotation is LAST") is SUPERSEDED:
+the masked match fixes every literal-content shape — a ')' or ';' or
+'()' INSIDE any quoted argument is inert (k166's arms pin the scalar,
+brace-interior, nested-annotation, and scalar-';' recoveries). The
+surviving residuals: >127 annotations on one field ({1,127}) and >63
+nested one-level groups in one arg ({0,63}) — ORDERING-DEPENDENT
+(impl-review round-1 F3): inject-FIRST orderings fail closed; an
+injection annotation at-or-after the last unparseable one still mints
+via mid-pile restart (truncated qualifier lead; L167's 128-annot
+inject-LAST arm pins the mint; the injection-spelled-inner edge in a
+>63 nested pile can fabricate — named). The masker's text-block
+divergence (a `\""` before the closer) flips post-block fields
+mint->vanish (R5-F6, masker-level fix #243). The 1026s pre-possessive
+churn receipt: direction verified by the bound+possessive final form
+(0ms by isolated probe on the exact B167 shape could NOT reproduce
+the churn — recorded as unverified-not-falsified, pipeline-context;
+the final form is deterministic-slow-free by construction and by all
+isolated probes).
+
+### Sibling findings, #243-filed (boundary rule: "Findings outside
+THIS issue's A-F checklist are #243/seed scope — reply with the issue
+link, never fix in-PR." — https://github.com/project-lightpath/
+java-analysis-adapter/issues/243)
+- extractMethods' METHOD pattern over the item-F declarationMaskedSource:
+  super-cubic on masked-arg runs (116ms@200 / 893ms@400 / 10.4s@900 /
+  ~17min@4000) AND SOEs at 800 annotations on an annotated method
+  (impl-review round-1 cold probe).
+- extractConstructors (TextLayer11:29): SOE at 850 adjacent annotations
+  on a real constructor.
+- FrameworkInjectionScanning:363's constructor pattern: SOE at the same
+  shape on declarationMaskedSource.
+- FrameworkMainMethodScanning:407 matches `import static x.String;` on
+  RAW file.source() — a text block can forge the shadow (fail-closed).
+- Probed SAFE at the same sizes: INITIALIZER_FIELD (3ms@2000),
+  ReflectionLayer02 FIELD_START, ReflectionLayer03 SHARED/BASIC_FOR.
+
+### Receipts
+Gates by run on the GREEN tree: adapter-test 1540/0/0 (+1 skip; the
+arithmetic: 1538 + k166 + k167), java-lint PASS (PMD 0 new, 2
+resolved). -Xss1m pinned-17 probes on the final atom: masked-pairs-800
+0ms, 850-annot bounded fail-closed 89-110ms, separate-fields 3-4ms,
+64-nested ~0ms, empty-brace-method-800 6ms — no SOE anywhere. The
+fold cells (k166 +3 arms, k167 +L167 arm) green by run. The escaped-
+`)` scalar row (@Named("a\)b")) stays a PROBE receipt — `\)` is not
+a legal Java string escape, so no compiling fixture can carry it.

@@ -12755,6 +12755,8 @@ final class FrameworkEntrypointFactsTest {
           @Inject @G166(a = @R166("x)y")) H166 nestedStringField;
           @Inject H166 plainField;
           static @Inject H166 staticField;
+          @Inject @Named("a;b") H166 semiScalarField;
+          @Inject H166 tailField = "x;@Inject H166 g;";
           void body() {
             String s = "@Inject H166 ghost;";
           }
@@ -12797,6 +12799,24 @@ final class FrameworkEntrypointFactsTest {
             + "false-DEFINITE class, the superseded §C residual) is "
             + "dead under the masked match; facts: " + injections);
     assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("T166#semiScalarField"))
+            .count(),
+        "impl-review round-1 F4: a semicolon inside a SCALAR string "
+            + "argument is masked inert — the same recovery class as "
+            + "the brace-interior arm; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("T166#tailField"))
+            .count(),
+        "the initializer-tail control mints its own field; facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("T166#g"))
+            .count(),
+        "impl-review round-1 F4: the initializer-tail ghost (a whole "
+            + "field declaration spelled inside an initializer string "
+            + "literal — fabricated 'g' pre-fix by probe) never "
+            + "mints; facts: " + injections);
+    assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("T166#plainField"))
             .count(),
         "the plain control keeps minting; facts: " + injections);
@@ -12827,7 +12847,13 @@ final class FrameworkEntrypointFactsTest {
    * filed sibling of this round's SOE class, pre-existing, out of
    * this issue's letter. (2) The above-cap arm (64 nested one-level
    * groups > the {0,63} bound) — the file yields ZERO facts (R5-F5:
-   * no fabricated names at all; ~1.4s by run).
+   * no fabricated names at all; ~1.4s by run). (3) The >127 LEAD-cap
+   * ORDERING arm (impl-review round-1 F3): a field carrying 128
+   * annotations with @Inject LAST still MINTS — the full-lead match
+   * fails at the {1,127} bound and a mid-pile restart re-anchors on
+   * the LAST 127-annotation window ending at @Inject; the real field
+   * is found (with a truncated qualifier lead). The fail-closed
+   * wording applies to inject-FIRST orderings only.
    */
   @Test
   void k167BoundedArgumentAlternation() throws IOException {
@@ -12867,6 +12893,23 @@ final class FrameworkEntrypointFactsTest {
         @interface R167 { int value(); }
         """).formatted(String.join(", ", members),
         String.join(" ", declarations)));
+    StringBuilder leadPrefix = new StringBuilder();
+    StringBuilder leadDecls = new StringBuilder();
+    for (int i = 1; i <= 128; i++) {
+      leadPrefix.append("Ann").append(i).append("(1) ");
+      leadDecls.append("@interface Ann").append(i).append(" { }\n");
+    }
+    write(root, "demo/L167.java", ("""
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class L167 {
+          %s @Inject H167 leadCapField;
+        }
+        %s
+        """).formatted(leadPrefix.toString().trim(),
+        leadDecls.toString().trim()));
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")));
@@ -12891,9 +12934,18 @@ final class FrameworkEntrypointFactsTest {
             .count(),
         "the above-cap arm (64 nested groups > the {0,63} bound) "
             + "yields ZERO facts from the whole file — fail-closed, "
-            + "no fabricated names (R5-F5's broadened assert; RED "
-            + "today: the unbounded arm matches and mints); facts: "
+            + "no fabricated names (R5-F5's broadened assert); facts: "
             + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("L167#leadCapField"))
+            .count(),
+        "the >127 LEAD-CAP ORDERING arm (128 annotations, @Inject "
+            + "LAST): the full-lead match fails at the {1,127} bound "
+            + "and the mid-pile restart re-anchors on the tail "
+            + "127-annotation window ending at @Inject — the real "
+            + "field still MINTS (impl-review round-1 F3: the "
+            + "fail-closed wording holds for inject-FIRST orderings "
+            + "only); facts: " + injections);
   }
 
   private Path springRoot(String relative) {
