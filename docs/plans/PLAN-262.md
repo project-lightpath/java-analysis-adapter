@@ -264,10 +264,19 @@ Three front-ends over the existing engine, one per adapter class:
 3. `surfaceMirror(mirrors, row)` — MIRROR identity: the
    set-parameterized `uniqueMirror` overload (round-1 finding 1);
    `pathValuesOutcome` (FRS:274-276, FRV:70-72) and both media
-   `valuesOutcome` arms (FRV:171-174) pass the row's canonical set;
-   the Spring arms re-point at their sets with behavior-identity
-   (JavacFrameworkAnnotationValues:344-346 generalizes; no Spring
-   behavior change).
+   `valuesOutcome` arms (FRV:171-174) pass the row's canonical set.
+   CALLER INVENTORY (round-2 review finding 4): `uniqueMirror` has
+   FIVE callers — the four in JavacFrameworkAnnotationValues
+   (:164/:175/:309/:328) plus `JavacFrameworkConditionValues:96`,
+   which passes proxy/bean-map names under the Spring-hardcoded
+   filter; and `canonicalSpringAnnotationTypes` (TextLayer04:86-92)
+   MERGES three maps (route+proxy+bean). Therefore: the existing
+   boolean overload SURVIVES, delegating to the merged Spring
+   resolver (JFCV:96 untouched, behavior-identical); only the route
+   lane's arms pass row sets; the Spring route arms may keep the
+   boolean form (already canonical=true) — generalizing the filter
+   into the overload happens WITHOUT touching the condition lane's
+   merged-set semantics. No Spring behavior change.
 
 ### 1.3 Route lane rewiring (Quarkus arm only)
 
@@ -281,7 +290,10 @@ canonical occurrences' sources; symbol rendering NOT masked, the
 zero-edit boundary note stands). Facade threading: owners threaded as
 in the pre-amendment design (single-caller signatures; the
 `RouteAnnotationRequest`/`RouteMethodRequest` records gain the owner
-field, the FRS:19-28 pattern). `fixedHttpMethod`/`httpMethods`/
+field, the FRS:19-28 pattern; `RouteVariantsRequest` ALSO gains it —
+`routeSymbols` is invoked at FRS:387 inside `routeVariants`
+(round-2 review finding 7), so the owner must thread through or be
+recomputed at the call site).). `fixedHttpMethod`/`httpMethods`/
 `intersectHttpMethods` untouched (derived from the admitted name).
 Spring arms untouched.
 
@@ -417,9 +429,16 @@ generates its full matrix structurally; no family can skip a cell.
    before AND after; they pin the headerScoped=true choice at this
    seam (the K259d/K259h analogs).
 7. nested-value-gate-decline (gate rows: ROUTE_CLASS_GATE,
-   ROUTE_VERB, ROUTE_VALUE's :344 presence): `@Wrap(@{Name}("..."))`
-   VALUE at the gate → declines (matrix row 9; the adapter's
-   always-mask invariant). RED today (raw gates fire), GREEN closes.
+   ROUTE_VERB): `@Wrap(@{Name}("..."))` VALUE at the gate → declines
+   (matrix row 9; the adapter's always-mask invariant). RED today
+   (raw gates fire), GREEN closes. SCOPE NOTE (round-2 review
+   finding 1): the `:344` presence probe and the method-value arms
+   are deliberately EXCLUDED from this axis — a nested-VALUE
+   `@Path("/m")` under a canonical import still extracts through the
+   row-10 leak (axis 9) after GREEN, so the route path REMAINS
+   `/r/m` there; asserting a bare class path at the `:344` site would
+   contradict the leak-pin axis and fail at GREEN. The `:344` nested
+   interaction rides axis 9's documented leak behavior (ledgered).
 8. mixed-occurrence-values (value rows: Path, Consumes, Produces):
    a block holding BOTH a qualified real occurrence AND a lookalike
    simple occurrence → only the canonical occurrence's values
@@ -442,7 +461,19 @@ of JavaAnalysisAdapterTest/FrameworkEntrypointFactsTest):
   assertions (the real `@Consumes(MediaType.APPLICATION_JSON)`
   positive shape rides axis 2 — the finding-3 semantics pin);
 - INJECTION_MARKER: `/dependency_injection` fact assertions (the
-  K121/K259 shape).
+  K121/K259 shape), run at EACH of the three site forms — field
+  (IMS:63), method (IMS:150), constructor (FIS:53/:56) — for the
+  lookalike-decline and namesake-shadow axes (round-2 review
+  finding 5: all four call sites are switched; the matrix must cover
+  every switched site form, not just the field shape).
+  Plus a bespoke PIN for the Spring default-constructor interplay:
+  post-GREEN a lookalike-annotated constructor makes `explicit=false`
+  (FIS:52-53), so a SINGLE-constructor Spring component still mints
+  through the implicit arm (Spring-correct; provenance noted) while
+  a multi-constructor lookalike shape declines — the multi-
+  constructor shape is the PIN's assertion (green only after GREEN;
+  RED-exempt as a documented-behavior cell, noted in the commit
+  message).
 
 **RED discipline under the amendment (tests define the contract):**
 the RED commit carries the generator + the row SPECS declared in
@@ -454,6 +485,19 @@ with the same rows, rewires §1.3/§1.4's sites to the adapters, and
 the generator then reads the production rows (the test-side specs
 collapse into the production declaration — one source of truth; the
 RED receipt lives in the commit message).
+
+**Fixture-precondition rule (round-2 review finding 2 — every
+lookalike axis states its import state):** each row × axis cell gets
+its OWN fresh fixture root (the #259 per-cell-root discipline), and
+the lookalike-decline templates carry NO canonical single-type
+import of the row's simple name — the real sibling annotations in
+the same fixture are QUALIFIED-SPELLED (`@jakarta.ws.rs.Path("/r")`
+on the class, the K262e coherent reading). Rationale: a canonical
+import makes the simple spelling bind the import (JLS 6.4.1: import >
+same-package), so a lookalike fixture that imports the real name
+admits post-GREEN and cannot go green — the axis would be
+self-contradictory. Positive-control axes (canonical-admit, the
+media `MediaType` shape) import freely in their own isolated roots.
 
 **Budget note:** 13 rows × 5-9 applicable axes ≈ 75-90 small
 in-JVM-compilation fixtures — comparable to the existing suite's
@@ -586,9 +630,9 @@ amendment):
 6. **Main methods** (`FrameworkMainMethodScanning`) — covered by its
    seam, no identity exposure (no framework annotation); one ledger
    entry for completeness.
-7. **The shared canonical-family residuals** (§3) — one entry each,
+9. **The shared canonical-family residuals** (§3) — one entry each,
    both directions marked.
-8. **The VALUE-nested extraction residual** (§3, matrix row 10) and
+10. **The VALUE-nested extraction residual** (§3, matrix row 10) and
    the un-unified FES `AnnotationMechanism` schema (§1.0 boundary) —
    explicit entries with follow-up issue links.
 
