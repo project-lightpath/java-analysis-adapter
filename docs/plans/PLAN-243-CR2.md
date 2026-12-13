@@ -74,14 +74,46 @@ THE PARTITION (four legs, complete):
    rides the ladder. (The rev-2 partition omitted this leg; the
    round-2 review's correction.)
 
-MULTI-WITNESS RULE: a key rides the ladder iff AT LEAST ONE
-child's retention was CERTAIN (absence or proven non-claim);
-abstention-only contributions cap at POSSIBLE.
+SIBLING-AGGREGATION RULE (within ONE child, over the same-name
+child key set — the round-3 blocker's one sentence): a CLAIM
+(proven-equal, token-compatible) DOMINATES everything; otherwise
+ANY same-arity text sibling that is not itself provably-unequal
+CAPS at abstention — abstention dominates rules-declines,
+unequals, and absence. Refinement: a text sibling whose ARITY
+provably differs cannot be an override → it does not cap (no
+abstention needed). PIN CELL: the mixed-sibling shape — a
+canonical package-private base + cross-package bean child
+declaring a proven public override PLUS an uncorrelated text
+same-arity sibling — must cap (the single-sibling catcher alone
+does not pin this).
+
+MULTI-WITNESS RULE (across children and across same-named-base
+file merges — `InheritedInjectionScanning`'s union-merge carries
+the per-key classification with CERTAIN-dominance): a key rides
+the ladder iff AT LEAST ONE child's retention was CERTAIN;
+abstention-only contributions cap at POSSIBLE. CERTAIN kinds:
+absence; proven non-claim (the rules-declines); proved-non-match
+(UNEQUAL canonical domains — the genuine-overload leg, the
+round-3 finding 2); private-token declines (the code's private
+short-circuit fires first and identity is irrelevant when
+private never overrides — the round-3 finding 4 winner = RIDE).
+FIELD KEYS classify CERTAIN unconditionally (wholesale
+witnessing never flows the claim machinery — the cap cannot fire
+on the C7vu- shape itself). States: TWO certainty states
+(CERTAIN, ABSTENTION-CAPPED) produced by three reasons —
+never-claimed-by-absence is a REASON for certain, not a third
+state (the round-3 finding 8 reword).
 
 THREADING: the filter evaluates the three arms ONCE into a local
 envelope (point + witness-claim-state), threading the boolean
-through `InjectionParameterRequest` → `CertaintyRequest` exactly
-like `activeTypeMatchDeclined` (the in-function precedent) — the
+through `InjectionParameterRequest` → `CertaintyRequest` — NOTE: the
+`activeTypeMatchDeclined` precedent is SHAPE-analogous but SHORTER (it
+is computed inside `injectionFactsForParameter` and never threads the
+request records); the witness state originates at the FILTER and must
+thread BOTH records — a longer path than its precedent. The envelope's
+classified state applies ONLY to points the witness arm admitted (the
+cap's arm-scope); gate-admitted points that also carry a witness entry
+pass their GATE grade — the witness arm alone carries the cap. The
 `InjectionPoint` record is untouched (complete-by-design).
 Re-evaluating `witnessed()` downstream is behaviorally identical
 but doubles the defense/correlation work — do not.
