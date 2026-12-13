@@ -45,7 +45,25 @@ import java.util.Set;
  * ({@code isQuarkusBeanCandidateDeclared}): a non-static-member
  * subclass (K57) or a vetoed subclass (K50) is not a bean candidate
  * and witnesses nothing.
+ *
+ * <p>PMD GodClass receipt (suppressed at class level, the
+ * InheritedInjectionKeys precedent): CR2 round-4's K183 guard added
+ * the shared text-key helper and the twin-map builder to this class
+ * (WMC=51, TCC=0%) — the TCC term is the STATELESS-UTILITY artifact
+ * (every method is a pure static function; there is no shared field
+ * state for method pairs to cohere around), and the WMC term counts
+ * the branch inventory of a deliberately complete observer-witness
+ * domain (map assembly, base eligibility, the per-child signature
+ * walk, the canonical/text key builder with its strict-retry arm,
+ * and now the same-file twin guard — a single cohesive key-domain
+ * contract shared by the map, the subclass collision check, and the
+ * gate-side lookup). Splitting the domain across further files would
+ * fragment a contract the K-series receipts pin as one; the K183
+ * placement-mandate review (PLAN-243-CR2 §6(C)) explicitly located
+ * the twin comparison INSIDE witnessedObserverSignatureKeys where
+ * its same-CU scope is structural.
  */
+@SuppressWarnings("PMD.GodClass")
 final class InheritedObserverScanning {
 
   /**
@@ -428,17 +446,37 @@ final class InheritedObserverScanning {
           // matches and the base's genuine observer is over-suppressed
           // (a lost fact, contrived; every pinned obscuring cell —
           // K125 — is cross-file). Any widening is follow-up scope.
-          boolean textTwinSuppresses =
-              file.path().equals(baseDeclarationFile.path())
-                  && declared.contains(
-                      textTwinKeyByCanonicalKey.getOrDefault(key, ""));
-          if (!declared.contains(key) && !textTwinSuppresses) {
-            witnessed.add(key);
-          }
-        }
-      }
-    }
-    return Set.copyOf(witnessed);
+          // PMD CognitiveComplexity forced the comparison into ONE helper
+           // (textTwinSuppresses) — behavior identical, placement
+           // documented per AGENTS.
+           if (!declared.contains(key)
+               && !textTwinSuppresses(
+                   file, baseDeclarationFile, textTwinKeyByCanonicalKey, key, declared)) {
+             witnessed.add(key);
+           }
+         }
+       }
+     }
+     return Set.copyOf(witnessed);
+   }
+
+  /**
+   * The K183 same-file text-twin test (one helper — the PMD
+   * CognitiveComplexity extraction): TRUE only when the child walk's
+   * file IS the base's declaring compilation unit AND the child's
+   * declared set contains the canonical base key's TEXT twin (an
+   * absent twin entry is a NON-suppression via the empty-string
+   * getOrDefault — a text twin is never the empty string because
+   * every key segment is non-empty by construction).
+   */
+  private static boolean textTwinSuppresses(
+      SourceMetadataScannerState.SourceFile childFile,
+      SourceMetadataScannerState.SourceFile baseDeclarationFile,
+      Map<String, String> textTwinKeyByCanonicalKey,
+      String key,
+      Set<String> declared) {
+    return childFile.path().equals(baseDeclarationFile.path())
+        && declared.contains(textTwinKeyByCanonicalKey.getOrDefault(key, ""));
   }
 
   /**

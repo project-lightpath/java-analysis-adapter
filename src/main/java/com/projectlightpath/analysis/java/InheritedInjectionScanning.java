@@ -149,15 +149,18 @@ final class InheritedInjectionScanning {
       baseMethodKeyTexts.add(key.key());
     }
     Set<String> baseNames = InheritedInjectionKeys.baseKeyNames(baseMethodKeyTexts);
+    InheritedInjectionKeys.BaseClaimSurvey survey =
+        InheritedInjectionKeys.BaseClaimSurvey.of(
+            scanner, baseTypeName, promotedTypes, producerEvidenceOwners,
+            baseMethodKeys, baseNames);
     Map<String, Boolean> witnessedByCertainty = new HashMap<>();
     boolean fieldWitness = false;
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(file)) {
         String typeName = scanner.typeContaining(file, type.start());
-        Map<String, Boolean> unclaimed = InheritedInjectionKeys.unclaimedMethodKeys(
-            scanner, baseTypeName, promotedTypes, producerEvidenceOwners,
-            baseMethodKeys, baseNames, file, type, typeName);
+        Map<String, Boolean> unclaimed =
+            InheritedInjectionKeys.unclaimedMethodKeys(survey, file, type, typeName);
         if (unclaimed == null) {
           continue;
         }

@@ -516,6 +516,36 @@ final class InheritedInjectionKeys {
   }
 
   /**
+   * The per-BASE invariants of the witness loop's child walk (the PMD
+   * ExcessiveParameterList extraction — behavior identical, placement
+   * documented per AGENTS): the scanner and base identity, the two
+   * child-evidence kinds (promotions + the CR2 fix-4 producer-
+   * evidence owners), and the base's own member keys with their
+   * name-prefix filter. Built ONCE per base visit by the channel
+   * class and shared by every child walk (a per-walk reuse the
+   * channel's precompute precedent favors anyway).
+   */
+  record BaseClaimSurvey(
+      SourceMetadataScanner scanner,
+      String baseTypeName,
+      Set<String> promotedTypes,
+      Set<String> producerEvidenceOwners,
+      List<DeclaredMemberKey> baseMethodKeys,
+      Set<String> baseNames) {
+
+    static BaseClaimSurvey of(
+        SourceMetadataScanner scanner,
+        String baseTypeName,
+        Set<String> promotedTypes,
+        Set<String> producerEvidenceOwners,
+        List<DeclaredMemberKey> baseMethodKeys,
+        Set<String> baseNames) {
+      return new BaseClaimSurvey(scanner, baseTypeName, promotedTypes,
+          producerEvidenceOwners, baseMethodKeys, baseNames);
+    }
+  }
+
+  /**
    * The base method keys that one single-level extends-clause child
    * of the base does NOT itself claim in the initializer key
    * domain — the per-child contribution of the witness loop.
@@ -534,22 +564,18 @@ final class InheritedInjectionKeys {
    * to cap).
    */
   static Map<String, Boolean> unclaimedMethodKeys(
-      SourceMetadataScanner scanner,
-      String baseTypeName,
-      Set<String> promotedTypes,
-      Set<String> producerEvidenceOwners,
-      List<DeclaredMemberKey> baseMethodKeys,
-      Set<String> baseNames,
+      BaseClaimSurvey survey,
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo type,
       String typeName) {
-    if (typeName.equals(baseTypeName)
+    SourceMetadataScanner scanner = survey.scanner();
+    if (typeName.equals(survey.baseTypeName())
         || !InheritedSuperclassResolution.extendedSuperclass(scanner, file, typeName)
-            .map(baseTypeName::equals)
+            .map(survey.baseTypeName()::equals)
             .orElse(false)) {
       return null;
     }
-    if (!(promotedTypes.contains(typeName)
+    if (!(survey.promotedTypes().contains(typeName)
         || FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
             scanner, file, typeName)
         // CR2 fix 4 (bot 4904313855): an unscoped producer-declaring
@@ -561,14 +587,15 @@ final class InheritedInjectionKeys {
         // child does not claim). The set is keyed on the DECLARING
         // owner — the same ownerTypeFor keying whose parity the
         // K168 cell pins.
-        || producerEvidenceOwners.contains(typeName))) {
+        || survey.producerEvidenceOwners().contains(typeName))) {
       return null;
     }
     Map<String, Integer> declared =
-        declaredInitializerKeys(scanner, file, typeName, baseNames);
+        declaredInitializerKeys(scanner, file, typeName, survey.baseNames());
     Map<String, Boolean> unclaimed = new HashMap<>();
-    for (DeclaredMemberKey baseMember : baseMethodKeys) {
-      Boolean certain = classifyRetention(baseMember, declared, baseTypeName, typeName);
+    for (DeclaredMemberKey baseMember : survey.baseMethodKeys()) {
+      Boolean certain =
+          classifyRetention(baseMember, declared, survey.baseTypeName(), typeName);
       if (certain != null) {
         unclaimed.put(baseMember.key(), certain);
       }

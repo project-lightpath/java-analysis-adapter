@@ -209,10 +209,10 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
             injection.ownerType(), injection.parameters().size(), Integer::sum);
       }
       for (SourceMetadataScannerState.InjectionPoint injection : injectionPoints) {
-        facts.addAll(injectionFactsForPoint(
+        facts.addAll(injectionFactsForPoint(new PointFactsRequest(
             model, context, scanner, candidates, sourceMetadata, registryMetadata,
             injectionParameterCounts, injection,
-            witnessRetentionAbstention.getOrDefault(injection, false)));
+            witnessRetentionAbstention.getOrDefault(injection, false))));
       }
       return facts;
     }
@@ -231,7 +231,12 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       return java.util.Set.copyOf(promotedTypes);
     }
 
-    private static List<SemanticCallFacts.Fact> injectionFactsForPoint(
+    /**
+     * The per-POINT fact-build context (the PMD ExcessiveParameterList
+     * extraction over injectionFactsForPoint's nine parameters —
+     * behavior identical, placement documented per AGENTS).
+     */
+    private record PointFactsRequest(
         BoundedFrameworkModel model,
         AnalysisContext context,
         SourceMetadataScanner scanner,
@@ -240,7 +245,15 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         String registryMetadata,
         Map<String, Integer> injectionParameterCounts,
         SourceMetadataScannerState.InjectionPoint injection,
-        boolean witnessRetentionAbstention) {
+        boolean witnessRetentionAbstention) {}
+
+    private static List<SemanticCallFacts.Fact> injectionFactsForPoint(
+        PointFactsRequest request) {
+      BoundedFrameworkModel model = request.model();
+      AnalysisContext context = request.context();
+      SourceMetadataScanner scanner = request.scanner();
+      Map<String, Integer> injectionParameterCounts = request.injectionParameterCounts();
+      SourceMetadataScannerState.InjectionPoint injection = request.injection();
       boolean uniqueInjectionSite = injectionParameterCounts.getOrDefault(
           injection.ownerType(), 0) == 1;
       List<SemanticCallFacts.Fact> facts = new ArrayList<>();
@@ -252,14 +265,14 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
             model,
             context,
             scanner,
-            candidates,
-            sourceMetadata,
-            registryMetadata,
+            request.candidates(),
+            request.sourceMetadata(),
+            request.registryMetadata(),
             injection,
             parameter,
             parameterIndex,
             uniqueInjectionSite,
-            witnessRetentionAbstention)));
+            request.witnessRetentionAbstention())));
       }
       return facts;
     }
