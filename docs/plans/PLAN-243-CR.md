@@ -33,8 +33,7 @@ CR-delta — the code the internal loop never swept.
   `sourceOffset`); per-point identities.
 - Mutations: K162-containment-off and K163-both-proofs-off each
   redden exactly their cell. Gates green at bef095e0: java-lint 0
-  new findings, adapter-test 320/320, 11 identity-domain cells
-  green.
+  new findings, adapter-test zero failures across all executions (default-lane FactsTest 384; @Test inventory 1784), 11 identity-domain cells green.
 - PROCESS RECEIPT (the checkout-wipe): the mutation scripts' `git
   checkout --` wiped an uncommitted fix and manufactured a false
   "flaky CI" detour (diagnosed via a 20/20 single-JVM debug
@@ -53,10 +52,17 @@ CR-delta — the code the internal loop never swept.
 2. **The inline replies** to all four threads (4902208240 first —
    the live one; the substance-reply for the latest follow-up is
    prepared; blocked on `gh auth refresh` — retry).
-3. CI on `bef095e0` (six lanes; the previous head's Adapter-tests
-   fail was the checkout-wipe artifact, NOT a flake — the current
-   head carries the committed fix).
-4. Re-request `@coderabbitai full review` on the final head (the
+3. CI on the final head (six lanes). [CORRECTED per the CR-delta
+   review's F1: the `509510aa` CI red was DETERMINISTIC — that
+   head carried the canonical-only code with the OLD fixture (the
+   fixture landed one push later, e9995900), whose child never
+   resolved through the extends machinery; the "checkout-wipe
+   artifact" story described only the LOCAL detour — CI checks
+   out clean trees. The receipts of 4113108f/652fb89c measured the
+   working tree, not the committed tree — annotated in
+   RESOLUTION-243. The cross-package extends gap: #246, issue
+   link. Process rules adopted: commit-all-pieces before
+   verification claims; receipts describe the committed tree.]4. Re-request `@coderabbitai full review` on the final head (the
    bot's re-review is the only resolution mechanism for the two
    silent threads).
 
@@ -65,6 +71,6 @@ CR-delta — the code the internal loop never swept.
 "Findings on pre-existing seams or on review-loop-added code
 outside THIS issue's four items are #246 scope — reply with the
 issue link, never fix in-PR." The observed #246-adjacent items from
-this arc: the cross-package single-type-import extends resolution
-lability; the candidate-walk `@Produces`-value overmatch; the
+this arc: the cross-package single-type-import extends DETERMINISTIC
+non-resolution (F1's forensics; not "lability" — F6); the candidate-walk `@Produces`-value overmatch; the
 bean-owner `@Inject static` fabrication.

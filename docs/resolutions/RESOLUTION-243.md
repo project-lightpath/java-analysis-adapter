@@ -450,6 +450,86 @@ Final: java-lint 0 new findings (and 2 baselined findings
 RESOLVED by the rework); adapter-test 320/320; the CI lane's
 `adapter-coverage` re-verifies on the push.
 
+### The adversarial CR-delta review (the process-debt round)
+
+The independent review of `c1a92ace..bef095e0` (the CodeRabbit-
+driven delta the internal R1–R5 loop never swept) returned two
+blockers, both accepted:
+
+**F1 (BLOCKER — evidence chain, receipts corrected):** the "CI red
+= the checkout-wipe artifact, NOT a flake" diagnosis was wrong.
+Forensics (the reviewer's, verified against the push reflog): CI
+checks out CLEAN trees, so no checkout-wipe state ever reached it;
+the K163 CI red at head `509510aa` was DETERMINISTIC — that head
+carried the canonical-only Keys code but still the OLD K163
+fixture (the fixture change was committed one push later, in
+`e9995900`), and the old fixture's child (`demo/Child163 extends
+Base163`, bare, base in `other2`, no import) never resolved through
+the single-level extends machinery → the witness never engaged →
+assertion deterministically red at every pushed head
+`fc394e94`..`509510aa`. The earlier receipts claiming "8 cells
+green by run" (4113108f) and "gates green" (652fb89c) were measured
+on the WORKING TREE (with the redesigned fixture present but
+uncommitted), not on the committed tree — annotated here as
+historical-and-misdescribed. Two process rules adopted: (1) every
+GREEN commits all pieces BEFORE verification claims (rule adopted
+in CR_R4, held through this round: the fix commit landed before
+its mutation); (2) receipts describe the COMMITTED tree. The
+cross-package single-type-import extends RESOLUTION gap observed
+in the old fixture is real and pre-existing — routed to **#246**
+(issue link, reply-with-link only; never fixed in-PR). RESIDUAL
+OWNERSHIP: the fc394e94 RED receipt's mechanism clause ("wrongly
+suppresses") described the fixture of its era imprecisely; the
+final K163 mutation receipt (both-proofs-off ⇒ red on the FINAL
+fixture) is the load-bearing RED for the canonical-only rules.
+
+**F2 (MAJOR — code, fixed as K164):** deleting `samePackagePrefix`
+from the PACKAGE-PRIVATE claim branch contradicted the ArC
+MethodOverrideKey receipt ("package-private package-scoped",
+PLAN-243 §1 item 1): a cross-package PUBLIC override with a
+canonical-identical signature suppressed a package-private base
+initializer — a real lost fact. The faithful rule restored:
+identity-proved both ∧ (baseToken ≠ package ∨ same-package). Cell
+K164 (the reviewer's shadow: base packa/Base164 package-private,
+child packb/Child164 public, cross-package import; single-type
+files so both correlate canonically). Receipts: 14 cells green by
+run; the package-scoping mutation (conjunct removed ⇒ the pre-fix
+behavior) reddens exactly K164 — the honest RED receipt.
+
+**F3 (MINOR — code, fixed):** `identityProved` was a containment
+check (`indexOf('\u0001') >= 0`); Java comments can legally carry
+`\u0001` and the text domain stores raw parameter text (the K153c
+corruption channel), so two identically-corrupted text identities
+would pass as proved. Now POSITIONAL: the tag must be the char
+immediately after the first NUL (the canonical form
+`name\u0000\u0001domain`).
+
+**F4 (MINOR — prose, fixed):** the stale javadocs (the class-level
+"same-package-claimable" wording that the rework had falsified —
+now true again WITH the F2 restore and restated with the proof
+requirement; `ownerMethodOrNull`'s "cannot be distinguished"
+contradiction — now the offset-disambiguation claim); the K163
+cell renamed to `k163EqualSpellingDifferentImportTextAbstentionKeeps`.
+
+**F5 (MINOR — notation):** "adapter-test 320/320" was the sootup
+execution's count, read as the suite by the tails of the gate
+logs; the accurate statement is "zero failures across all
+executions (default-lane FactsTest 384 tests; @Test inventory
+1784)" — the zero-failure claim itself verified by the reviewer.
+
+**F6 (NIT):** "nondeterminism" for the extends gap corrected to
+DETERMINISTIC non-resolution.
+
+The reviewer verified clean: canonical-only rule structure, K162
+offset containment (disjoint METHOD-regex windows), the K150/K160/
+K161 blast radius, the opt-out residual documentation, the K163
+final fixture's JLS 6.4.1 binding story, and the caller-string
+overload filters.
+
+Gates after this round: 14 cells green by run, MPS mutation
+exact-red, java-lint 0 new, adapter-test zero failures across all
+executions.
+
 ### CodeRabbit's K161 follow-up round (the re-review)
 
 The bot's re-review of the identity domain found_TWO remaining
