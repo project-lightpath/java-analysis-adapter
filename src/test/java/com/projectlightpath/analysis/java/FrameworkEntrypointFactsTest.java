@@ -12807,19 +12807,27 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K167 (#246 §CR5 V1 + R5-F2/R5-F5, CR 4902920333, RED on current
-   * tree — stack-dependent per R5-F2): the repeated argument-group
-   * arm must not overflow the matcher stack, and the argument
-   * alternation must be bounded ({0,63} args / {1,127} lead, R5-F1).
-   * Arms: (1) a string argument with 4000 consecutive "()" pairs —
-   * the analysis COMPLETES and the field MINTS (RED today:
-   * StackOverflowError kills the scan at this size — the raw
-   * boundary is ~3200 pairs at a 2048k stack, ~800 at CI's 1m stacks;
-   * CR's Corretto probe class); (2) the above-cap arm (64 nested
-   * one-level groups > the {0,63} bound) — the file yields ZERO
-   * facts (R5-F5: no fabricated names at all — the garbage-span
-   * restart cannot mint; RED today: the unbounded arm matches and
-   * mints).
+   * K167 (#246 §CR5 V1 + R5-F2/R5-F5, CR 4902920333; pairs arm
+   * stack-and-lane-sized per the GREEN re-shape): the repeated
+   * argument-group arm must not overflow the matcher stack, and the
+   * argument alternation must be bounded ({0,63} args / {1,127}
+   * lead, R5-F1). Arms: (1) a string argument with 800 consecutive
+   * "()" pairs — the analysis COMPLETES and the field MINTS through
+   * the masked match. Sizing honesty (recorded, RESOLUTION-246
+   * §CR5): the raw matcher's SOE boundary is ~800 pairs at CI's 1m
+   * stacks (CR's Corretto probe: 400 clean / 800 SOE) and ~3200 at
+   * this host's 2048k default — the 800-pair arm reds on CI stacks
+   * only; the 4000-pair RED-by-run receipt on the 2048k lane lives
+   * in the RED commit (305df7bd, 1042s Pattern Loop/GroupHead
+   * overflow). The fixture does NOT use a larger pile because the
+   * SIBLING METHOD pattern (extractMethods on the item-F
+   * declaration-masked source) detonates super-cubically on masked
+   * argument runs (curve receipt: 116ms@200 / 893ms@400 / 10.4s@900
+   * / ~17min@4000, jstack trace in RESOLUTION-246 §CR5) — a #243-
+   * filed sibling of this round's SOE class, pre-existing, out of
+   * this issue's letter. (2) The above-cap arm (64 nested one-level
+   * groups > the {0,63} bound) — the file yields ZERO facts (R5-F5:
+   * no fabricated names at all; ~1.4s by run).
    */
   @Test
   void k167BoundedArgumentAlternation() throws IOException {
@@ -12840,7 +12848,7 @@ final class FrameworkEntrypointFactsTest {
           @Inject H167 plainField;
         }
         @interface N167 { String value(); }
-        """).formatted("()".repeat(4000)));
+        """).formatted("()".repeat(800)));
     java.util.List<String> members = new java.util.ArrayList<>();
     java.util.List<String> declarations = new java.util.ArrayList<>();
     for (int i = 1; i <= 64; i++) {
@@ -12868,10 +12876,12 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("T167#pairsField"))
             .count(),
-        "the 4000-pair string argument is masked to spaces before "
-            + "matching — no StackOverflowError, the field MINTS "
-            + "(RED today: the scan dies at this pile size); facts: "
-            + injections);
+        "the 800-pair string argument is masked to spaces before "
+            + "matching — no StackOverflowError at any stack size, "
+            + "the field MINTS (the raw matcher's boundary is ~800 "
+            + "pairs at CI's 1m stacks, ~3200 at a 2048k default; "
+            + "the 4000-pair RED receipt is in the RED commit); "
+            + "facts: " + injections);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("T167#plainField"))
             .count(),

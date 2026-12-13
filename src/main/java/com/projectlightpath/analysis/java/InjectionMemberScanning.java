@@ -27,13 +27,39 @@ final class InjectionMemberScanning {
       SourceMetadataScanner scanner, AnalysisContext.Framework framework, SourceFile file,
       JavacFrameworkAnnotations javac) {
     List<InjectionPoint> result = new ArrayList<>();
-    Matcher matcher = SourceMetadataScanner.INJECT_FIELD.matcher(file.structuralSource());
+    // #246 §CR5 V2 (CR 4902920333): the field scanner matches the
+    // LITERAL-MASKED structural source — string contents (a ')' or
+    // ';' or '()' pairs inside a quoted argument) never reach the
+    // arg scan, so a nested annotation arg keeps parsing and a
+    // 4000-pair string cannot drive the arg alternation into a
+    // StackOverflowError. maskStringLiterals is LENGTH- AND
+    // OFFSET-PRESERVING (it blanks the source's own char[] copy:
+    // contents to spaces, delimiters kept), so every captured
+    // group's ORIGINAL text is recovered by slicing the RAW source
+    // at matcher.start(n)/end(n) — downstream
+    // (hasInjectionAnnotation, hasModifier, the §F chain) sees
+    // byte-identical text for every match that existed before. This
+    // is the extractInitializerFields precedent (TextLayer15 matches
+    // FileExtracts.literalMaskedSource); the in-body in-literal mint
+    // (a field declaration spelled inside a string literal — the
+    // ghost arm) dies with the same change: the false-positive class
+    // the raw matcher could not see. Probed residuals (R5-F6,
+    // #243-linked): the masker's text-block divergence
+    // ('""'-before-closer) blanks some post-block code — fields
+    // after such a block flip mint->vanish; the masker-level fix is
+    // #243 scope.
+    String raw = file.structuralSource();
+    String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    Matcher matcher = SourceMetadataScanner.INJECT_FIELD.matcher(masked);
     while (matcher.find()) {
       // #246 §CR1 P2: annotations come from the MIXED lead group (1)
       // (interleaved with modifier words; annotation occurrence scanning
       // keys on @-tokens and the §F chain masks arguments — k146's
-      // arms and the 22-shape probe pin the language).
-      String annotations = matcher.group(1);
+      // arms and the 22-shape probe pin the language). §CR5: sliced
+      // from the RAW source by the masked match's offsets (group
+      // texts on the masked input carry blanked literal contents).
+      String annotations = raw.substring(matcher.start(1), matcher.end(1));
+      String trailingModifiers = raw.substring(matcher.start(2), matcher.end(2));
       if (!scanner.hasInjectionAnnotation(annotations)) {
         continue;
       }
@@ -46,11 +72,11 @@ final class InjectionMemberScanning {
       // static fields); FINAL declines only under QUARKUS — Spring
       // field-injects final instance fields (reflective setter;
       // merge-base parity restored), CDI forbids them.
-      if (SourceMetadataScanner.hasModifier(matcher.group(1), "static")
-          || SourceMetadataScanner.hasModifier(matcher.group(2), "static")
+      if (SourceMetadataScanner.hasModifier(annotations, "static")
+          || SourceMetadataScanner.hasModifier(trailingModifiers, "static")
           || (framework == AnalysisContext.Framework.QUARKUS
-              && (SourceMetadataScanner.hasModifier(matcher.group(1), "final")
-                  || SourceMetadataScanner.hasModifier(matcher.group(2), "final")))) {
+              && (SourceMetadataScanner.hasModifier(annotations, "final")
+                  || SourceMetadataScanner.hasModifier(trailingModifiers, "final")))) {
         continue;
       }
       // #246 §CR1 P9 (CR-11): an interface-owned field is implicitly
@@ -59,6 +85,11 @@ final class InjectionMemberScanning {
       // single kind check covers them; enum-constant bodies are already
       // declined by the §A anonymous gate; records cannot declare
       // instance fields.
+      // §CR5: type and name sliced from the RAW source by the masked
+      // match's offsets (identifiers cannot contain literal contents;
+      // the slice is uniform with group 1 for the pathological spans).
+      String memberType = raw.substring(matcher.start(3), matcher.end(3));
+      String memberName = raw.substring(matcher.start(4), matcher.end(4));
       SourceMetadataScannerState.TypeInfo innermost =
           SourceMetadataScanner.innermostType(file, matcher.start());
       // #246 §CR1 P9 + §CR2 Q1 (CR 4898901346): NULL innermost type
@@ -90,22 +121,22 @@ final class InjectionMemberScanning {
       Optional<List<String>> families = JavacFrameworkQualifierFamilies
           .injectionQualifiers(
               file, annotations,
-              javac.memberAnnotations(owner, matcher.group(4), "field", -1)
+              javac.memberAnnotations(owner, memberName, "field", -1)
                   .orElse(List.of()),
-              matcher.group(4), framework == AnalysisContext.Framework.QUARKUS, false);
+              memberName, framework == AnalysisContext.Framework.QUARKUS, false);
       List<String> qualifiers = families.orElse(List.of());
       result.add(new InjectionPoint(
           file,
-          List.of(new Parameter(matcher.group(3), matcher.group(4), qualifiers)),
+          List.of(new Parameter(memberType, memberName, qualifiers)),
           file.lineAt(matcher.start()),
           matcher.start(),
           owner,
-          matcher.group(4),
+          memberName,
           "field",
           qualifiers,
           FrameworkInjectionScanning.qualifierAbstention(families,
               JavacAbstentionEvidence.memberIdentity(
-                  owner, matcher.group(4), -1))));
+                  owner, memberName, -1))));
     }
     return result;
   }

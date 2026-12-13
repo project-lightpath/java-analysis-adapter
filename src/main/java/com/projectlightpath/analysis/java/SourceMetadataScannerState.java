@@ -141,7 +141,20 @@ static final Pattern INJECT_FIELD = Pattern.compile(
     // an injection annotation at-or-after the LAST unparseable one.
     // Fail-closed, NOT a safe-direction wave-off; any fix is #243
     // scope.
-    "(?ms)((?:(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*(?:@[A-Za-z_][\\w.]*(?:\\s*\\([^;{}()]*(?:(?:\\([^;{}()]*\\)|\\{[^;{}]*\\})[^;{}()]*)*\\))?\\s*))+)"
+    // #246 §CR5 V1+R5-F1 (CR 4902920333's MAJOR): BOTH repetition
+    // quantifiers are BOUNDED — the arg alternation {0,63} and the
+    // lead {1,127} — because java.util.regex's Loop/GroupHead nodes
+    // recurse per repetition: an unbounded arm SOEs at ~650-900 reps
+    // on a 1m stack (probe: 800 in-string '()' pairs, or 850 adjacent
+    // annotations; both reproduced). The bounds sit >=5x below the
+    // measured onset; every realistic shape is under them (800
+    // SEPARATE one-annotation fields are 1 lead rep each). Above-cap
+    // shapes fail closed: >63 nested one-level groups in one arg
+    // list, or >127 annotations on one field — beyond any real-world
+    // Java; above-cap garbage-span restarts cannot fabricate names
+    // (k167 pins zero-facts-from-file). The modifier-'*' loop SOEs
+    // only on non-compiling input (~3200 reps) — declared residual.
+    "(?ms)((?:(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*(?:@[A-Za-z_][\\w.]*(?:\\s*\\([^;{}()]*+(?:(?:\\([^;{}()]*+\\)|\\{[^;{}]*+\\})[^;{}()]*+){0,63}+\\))?\\s*)){1,127})"
         + "((?:(?:public|protected|private|static|final|transient|volatile)\\s+)*)"
         + "([\\w.$<>?,\\[\\] ]+)\\s+(\\w+)\\s*(?:=[^;]*)?;");
 static final Set<String> NON_QUALIFIER_ANNOTATIONS = Set.of(
