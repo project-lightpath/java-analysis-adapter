@@ -26,10 +26,14 @@ JDK-4901280 receipt, not yet pinned by run at the twin sites).
 - **The twins (both read in code, current tree):**
   - File-level: `FrameworkInjectionScanning.componentOrPath`
     (FIS:145-154) — `scanner.hasAnnotation(mask⁡(file.classAnnotationBlock()), "Path")`
-    on the `QUARKUS` arm. This ONE helper is the file-level gate for the
-    Spring scanner path AND the top-level arm of the fact-level
-    `memberGatewayAllows` (FIS:222-228 calls it back) — one change here
-    covers the file-level twin at BOTH consumers; no call-site edits.
+    on the `QUARKUS` arm. Its @Path disjunct has exactly ONE consumer:
+    the fact-level top-level arm of `memberGatewayAllows` (FIS:222-228
+    calls it back; the Quarkus scanner-layer file pre-gate was removed
+    in S5). The Spring paths (`injectionPoints:38` guards
+    `framework != QUARKUS`; `constructorInjectionPoints:57-60` is
+    annotated-only for Quarkus) consume only the `springComponent` arm,
+    never the @Path disjunct — one change here covers the file-level
+    twin at its single consumer; no call-site edits.
   - Nested arm: `memberGatewayAllows` (FIS:244-255) —
     `isArcBeanClassShape(...) && scanner.hasAnnotation(mask⁡(declaringTypeAnnotationBlock(scanner, file, owner)), "Path")`.
   - Both pass the FULL mask chain today (stripComments →
@@ -65,11 +69,14 @@ JDK-4901280 receipt, not yet pinned by run at the twin sites).
 - **Positive controls (zero-edit):** K121 `FrameworkEntrypointFactsTest:13999`
   (nested jakarta @Path → 2 injection facts) and K127h `:14721`
   (file-level two-literal masked chain → RealTop127 admits,
-  PhantomTop127 declines) both import jakarta.ws.rs.Path explicitly and
-  declare no member namesake — they stay green UNCHANGED under the
-  policy (canonicalImport arm admits). Their fixtures never spell the
-  user-@Path namesake (verified in code, the PLAN-250 §1 checklist
-  condition).
+  PhantomTop127 declines) both declare no member namesake — they stay
+  green UNCHANGED under the policy (canonicalImport arm admits;
+  `Wrap127h`'s `Path value();` is a USE of the imported canonical, not a
+  namesake declaration). `RealTop127` carries the explicit
+  `jakarta.ws.rs.Path` import; `PhantomTop127` does not (it declines
+  via the mask chain today and additionally via no-import under the
+  new policy). Their fixtures never spell the user-@Path namesake
+  (verified in code, the PLAN-250 §1 checklist condition).
 
 ## 1. The GREEN change (one policy, both twins)
 
@@ -108,17 +115,19 @@ Decision at a twin's class-header occurrence of the SIMPLE spelling
 |---|---|---|---|---|
 | 1 | On-demand import (`import jakarta.ws.rs.*;` / `import demo.*;`) | package member | DECLINE (canonicalImport reads explicit imports only — the shared helper's family-wide behavior) | boundary §3, no cell |
 | 2 | Same-package type (`demo.Path`, no import) | the same-package type | DECLINE (not canonical) | K259a file-level (RED), K259b nested (RED) |
-| 3 | Same-package type + explicit canonical import | the IMPORT (import beats same-package, JLS 6.4.1) | ADMIT | K121/K127h controls (existing) |
-| 4 | Single-type canonical import, no namesake | jakarta/javax.ws.rs.Path | ADMIT | K121/K127h, K259e javax control |
+| 3 | Same-package type + explicit canonical import | the IMPORT (import beats same-package, JLS 6.4.1) | ADMIT | **K259g (PIN)** — an open cell finding 1 of round 1: the existing controls pin row 4 only (no same-package competitor in either fixture) |
+| 4 | Single-type canonical import, no namesake | jakarta/javax.ws.rs.Path | ADMIT | K121/K127h controls, K259e javax control |
 | 5 | Single-type import + MEMBER namesake, proper-ancestor scope (outer declares `@interface Path`; occurrence at nested header inside outer's body) | the MEMBER (shadows the import in the enclosing body) | DECLINE (the #246-B guard, header form) | K259c (RED — the hard case the guard exists for) |
+| 5b | Single-type import + MEMBER namesake in a SIBLING top-level type (occurrence at the admitted type's own header) | the IMPORT (sibling body out of scope, z23c10) | ADMIT | **K259h (PIN)** — an open cell, finding 2 of round 1: guards the header form against a future file-wide widening |
 | 6 | Single-type import + SELF-member namesake (occurrence at the namesake-declaring type's OWN header) | the IMPORT (JDK-4901280: body scope does not cover the own header) | ADMIT | K259d (PIN — discriminates headerScoped=true) |
 | 7 | Method-local namesake + import | the import (locals out of scope at headers, K90) | ADMIT (guard excludes locals by construction) | no cell (guard's own family, receipted) |
 | 8 | Qualified spelling `@jakarta.ws.rs.Path(...)` | the named type | ADMIT regardless of any shadow | K259f (PIN, the K81 qualified-is-shadow-proof precedent) |
 | 9 | javax spelling (import javax.ws.rs.Path) | javax.ws.rs.Path | ADMIT | K259e (PIN) |
 
 Pairwise interactions probed by cells: lookalike × file-level/nested
-(K259a/b), lookalike × qualified (K259f), namesake × import × header
-scope (K259c/d), spelling-variant × mask chain (K259f keeps the masked
+(K259a/b), lookalike × qualified (K259f), lookalike × import (K259g),
+namesake × import × header scope, ancestor vs self vs sibling
+(K259c/d/h), spelling-variant × mask chain (K259f keeps the masked
 chain — its arguments are paren-interior text).
 
 ### 2.1 Cells (all NEW, in FrameworkEntrypointFactsTest, quarkus-cdi-annotations
@@ -130,12 +139,18 @@ K121/K127h; ZERO edits to existing tests)
   `demo/H259a.java` plain, `demo/Look259a.java` =
   `@Path("/x") public class Look259a { @Inject H259a h; }` with NO
   jakarta import → 0 facts (RED: `Look259a#h` mints today through the
-  file gate AND the top-level member arm — both ride componentOrPath).
+  single top-level member arm — both the file-level twin and the
+  top-level member arm ride the one `componentOrPath` call at
+  memberGatewayAllows:228).
 - **K259b (RED)** nested-arm same-package lookalike, the K121 shape
   with the import swapped for the same-package type:
-  RestOuter (no Path import), nested `@Path("/nested") public static
-  class NestedResource { @Inject Helper; @Inject setter }` → 0 facts
-  (RED: 2 mint today).
+  RestOuter KEEPS `@ApplicationScoped` (the exact K121 fixture modulo
+  the Path import swap — pinned to avoid fixture-shape churn; either
+  choice resolves identically because the nested arm reads only the
+  nested type's own block/shape), nested `@Path("/nested") public
+  static class NestedResource { @Inject Helper; @Inject setter }` → 0
+  facts (RED: 2 mint today through the SINGLE member-arm path — the
+  scanner-layer file pre-gate was removed in S5).
 - **K259c (RED)** the #246-B hard case: RestOuter IMPORTS
   `jakarta.ws.rs.Path` AND declares member `public @interface Path
   { String value(); }`; nested `@Path("/nested") public static class
@@ -156,10 +171,26 @@ K121/K127h; ZERO edits to existing tests)
   `@jakarta.ws.rs.Path("/x") public class Qual259f { @Inject H h; }`
   (no import) → 1 fact (green today and after; the qualified arm of the
   shared helper).
+- **K259g (PIN, round-1 finding 1)** same-package lookalike LOSES to an
+  explicit canonical import (JLS 6.4.1, matrix row 3): same
+  `demo/Path.java`; Imp259g =
+  `import jakarta.ws.rs.Path; @Path("/x") public class Imp259g { @Inject H h; }`
+  → 1 fact (green today and after; pins that the other-CU same-package
+  competitor — invisible to the same-file guard — does not disarm the
+  canonical import).
+- **K259h (PIN, round-1 finding 2)** sibling-top-level namesake does
+  NOT shadow at another type's own header (z23c10, matrix row 5b): two
+  top-level types in one CU,
+  `demo/Sib259h.java` = `import jakarta.ws.rs.Path;`
+  + `@Path("/x") public class Sib259h { @Inject H h; }`
+  + `class Sibling259h { public @interface Path { String value(); } }`
+  → 1 fact (green today and after; the sibling's body is out of scope
+  at Sib259h's own header — pins the header guard's proper-ancestor
+  boundary against a future file-wide widening).
 
-RED commit = K259a/b/c (+K259d/e/f present, all green pre-change);
+RED commit = K259a/b/c (+K259d/e/f/g/h present, all green pre-change);
 GREEN commit = the §1 change. The RED run itself is the empirical probe
-of every RED claim (run the six cells only, then full gates at GREEN).
+of every RED claim (run the eight cells only, then full gates at GREEN).
 
 ## 3. Boundary / residual ledger (decline-direction unless noted; never fixed in-PR)
 
@@ -181,6 +212,13 @@ of every RED claim (run the six cells only, then full gates at GREEN).
   `import jakarta . ws . rs . Path;`): invisible to
   `importedTypes` (TextLayer06:80) — the §10.3 family residual from
   PLAN-250, decline-direction here (the real @Path would decline).
+- **Whitespace-qualified annotation NAMES**
+  (`@jakarta . ws . rs . Path(...)`, legal Java per the masker's own
+  round-2 whitespace-tolerance receipt, TextLayer07:152-160): the
+  occurrence matches, but `annotationType` yields the whitespace
+  spelling — neither canonical-set member nor the simple spelling — so
+  the twins DECLINE it. Same §10.3 family, decline-direction; boundary
+  sentence in RESOLUTION-259 (round-1 finding 5).
 - **Cross-file inherited member namesake**: a superclass in the selected
   file set declaring member `@interface Path` shadows the import for a
   subclass's nested headers; the guard reads same-FILE declarations
