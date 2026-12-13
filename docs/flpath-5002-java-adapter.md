@@ -64,7 +64,11 @@ The supported `0.2.0` shape is:
 }
 ```
 
-The manifest is optional for backward compatibility. When present with entries,
+A non-empty `dependencyClasspath` REQUIRES a present manifest whose rows
+cover it, and classpath entries are concrete — wildcard entries are
+rejected outright (mirroring the producer; #256). The manifest is
+absent only for dependency-free runs (an empty optional classpath).
+When present with entries,
 its fingerprint must equal `provenance.dependencyCoordinateFingerprint`, every entry path
 is normalized and must match exactly one distinct normalized
 `dependencyClasspath` path, and duplicate paths or missing coordinate values

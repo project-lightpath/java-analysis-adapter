@@ -19,7 +19,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /** Responsibility layer for the AnalysisContext JSON handoff. */
-abstract class AnalysisContextLoaderLayer05 extends AnalysisContextLoaderLayer04 {
+abstract class AnalysisContextLoaderLayer05 extends AnalysisContextLoaderRows {
 
 
 
@@ -31,7 +31,7 @@ abstract class AnalysisContextLoaderLayer05 extends AnalysisContextLoaderLayer04
       Path repositoryRoot) {
     String declaredPath = required(root.declaredPath(), "source root declaredPath");
     Path resolved = normalizedPath(
-        root.path(), "source root " + declaredPath, repositoryRoot, false, false);
+        root.path(), "source root " + declaredPath, repositoryRoot, false);
     if (!resolved.startsWith(repositoryRoot)) {
       throw new IllegalArgumentException("source root must remain inside repository root: " + declaredPath);
     }
@@ -61,17 +61,12 @@ abstract class AnalysisContextLoaderLayer05 extends AnalysisContextLoaderLayer04
     }
   }
 
-  static Path dependencyPath(
-      String value, Path repositoryRoot, boolean manifestPresent) {
+  static Path dependencyPath(String value, Path repositoryRoot) {
     Path path = normalizedPath(
         value,
         "dependency classpath entry",
         repositoryRoot,
-        true,
-        !manifestPresent);
-    if (isWildcard(path)) {
-      return path;
-    }
+        true);
     if (!existsNoFollow(path)) {
       throw new IllegalArgumentException("dependency classpath entry is unavailable: " + value);
     }
@@ -97,8 +92,13 @@ abstract class AnalysisContextLoaderLayer05 extends AnalysisContextLoaderLayer04
       throw new IllegalArgumentException("dependencyClasspath must not be null");
     }
     List<Path> dependencyClasspath = nonNull(document.dependencyClasspath()).stream()
-        .map(value -> dependencyPath(value, inputs.repositoryRoot(), inputs.manifest().present()))
+        .map(value -> dependencyPath(value, inputs.repositoryRoot()))
         .toList();
+    if (!dependencyClasspath.isEmpty() && !inputs.manifest().present()) {
+      throw new IllegalArgumentException(
+          "non-empty dependencyClasspath requires dependencyCoordinateManifest:"
+              + " re-prepare the context with dependency coordinates");
+    }
     if (inputs.dependencyClasspathRequired() && dependencyClasspath.isEmpty()) {
       throw new IllegalArgumentException("required dependency classpath is empty");
     }
@@ -133,7 +133,7 @@ abstract class AnalysisContextLoaderLayer05 extends AnalysisContextLoaderLayer04
 
   /** Resolves one source archive path; wildcards and symlinks are rejected. */
   static Path sourceArchivePath(String value, Path repositoryRoot) {
-    Path path = normalizedPath(value, "source archive", repositoryRoot, true, false);
+    Path path = normalizedPath(value, "source archive", repositoryRoot, true);
     if (Files.isSymbolicLink(path)
         || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
       throw new IllegalArgumentException("source archive is not a regular file: " + value);

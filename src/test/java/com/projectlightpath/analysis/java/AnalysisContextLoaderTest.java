@@ -121,7 +121,11 @@ class AnalysisContextLoaderTest {
             "tool": "maven",
             "command": ["mvn", "package"],
             "artifact": "target/application.jar",
-            "fingerprint": "build-fingerprint"
+            "fingerprint": "build-fingerprint",
+            "activeMavenProfiles": [],
+            "mavenProfileActivationSources": {},
+            "mavenInvocationFingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "effectivePomFingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
           },
           "provenance": {
             "sourceRepository": "https://github.com/example/app.git",
@@ -130,6 +134,8 @@ class AnalysisContextLoaderTest {
             "sourceFingerprint": "source-fingerprint",
             "generatedSourceFingerprint": "generated-fingerprint",
             "dependencyFingerprint": "dependency-fingerprint",
+            "dependencyClasspathOrderFingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "dependencyCoordinateFingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
             "buildFingerprint": "build-fingerprint",
             "toolchainFingerprint": "toolchain-fingerprint",
             "analyzerFingerprint": "analyzer-fingerprint",
@@ -139,6 +145,17 @@ class AnalysisContextLoaderTest {
             "preparedAt": "2026-01-01T00:00:00Z",
             "freshness": {"maxAgeSeconds": 86400}
           },
+          "dependencyCoordinateManifest": {
+            "schemaVersion": "0.2.0",
+            "owner": "vulnerability-prioritization-engine/analysiscontext.Coordinator.Prepare",
+            "fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "entries": [{
+              "classpathEntry": "%s",
+              "groupId": "com.example",
+              "artifactId": "dependency",
+              "version": "1.0.0"
+            }]
+          },
           "limitations": ["manual run"]
         }
         """.formatted(
@@ -147,7 +164,8 @@ class AnalysisContextLoaderTest {
          sourceRoot,
          generatedRoot,
          dependency,
-         classes));
+         classes,
+         dependency));
 
     AnalysisContext context = AnalysisContextLoader.load(contextFile);
 
