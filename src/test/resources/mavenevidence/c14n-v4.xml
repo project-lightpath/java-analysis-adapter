@@ -1,0 +1,1 @@
+<r xmlns:foo="http://www.w3.org/2001/XMLSchema-instance" xmlns:xml2="urn:dummy"><e foo:schemaLocation="urn:a loc" xml:space="preserve" plain="v" q="1">t</e></r>

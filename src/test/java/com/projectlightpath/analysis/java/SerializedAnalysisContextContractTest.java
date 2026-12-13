@@ -342,6 +342,182 @@ class SerializedAnalysisContextContractTest {
                 "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"));
   }
 
+  /**
+   * Objective mapping: FedRAMP/NIST 800-53 SI-10 and CM-8, SOC 2 CC7.2,
+   * and OWASP ASVS V5/V14. Business objective: the path-only classpath
+   * tolerance is closed — a serialized context with a non-empty
+   * dependency classpath must carry a coordinate manifest that covers
+   * it, so dependency facts can never exist without coordinate
+   * evidence. Mirrors VPE validateAbsentManifest; the error names the
+   * producer fix.
+   */
+  @Test
+  void pathOnlyClasspathIsRejectedWithAReprepareMessage() throws IOException {
+    Path context = pathOnlyContext(ignored -> {});
+    IllegalArgumentException error = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(context));
+    assertTrue(error.getMessage().contains(
+        "non-empty dependencyClasspath requires dependencyCoordinateManifest"));
+    assertTrue(error.getMessage().contains("re-prepare"));
+  }
+
+  /**
+   * Objective mapping: FedRAMP/NIST 800-53 SI-10, SOC 2 CC7.2, and
+   * OWASP ASVS V5/V10. Business objective: wildcard classpath entries
+   * are rejected on the serialized wire with and without a manifest
+   * (VPE 0.2.0 rejects wildcard entries outright) — the rejection
+   * names the wildcard, never a misleading "unavailable".
+   */
+  @Test
+  void wildcardClasspathEntriesAreRejectedOnTheSerializedWire() throws IOException {
+    Path wildcardDirectory = temp.resolve("application/dependency");
+    Files.createDirectories(wildcardDirectory);
+    Files.createFile(wildcardDirectory.resolve("dummy.jar"));
+    // The bare-asterisk filename is the ONE wildcard shape the loader
+    // accepts today (validWildcard: filename "*", not "*.jar") — this is
+    // the shape W2 must newly reject.
+    String wildcard = wildcardDirectory.toString() + "/*";
+
+    Path withoutManifest = pathOnlyContext(root ->
+        ((ArrayNode) root.get("dependencyClasspath")).set(0,
+            JSON.getNodeFactory().textNode(wildcard)));
+    IllegalArgumentException wildcardError = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(withoutManifest));
+    assertTrue(wildcardError.getMessage().contains("invalid wildcard"));
+
+    Path withManifest = writeContext(root ->
+        ((ArrayNode) root.get("dependencyClasspath")).set(0,
+            JSON.getNodeFactory().textNode(wildcard)));
+    IllegalArgumentException manifestError = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(withManifest));
+    assertTrue(manifestError.getMessage().contains("invalid wildcard"));
+  }
+
+  /**
+   * Objective mapping: FedRAMP/NIST 800-53 CM-3 and SI-10, SOC 2 CC8.1,
+   * and OWASP ASVS V14. Business objective: a coordinate manifest is
+   * Maven replay evidence — it requires a Maven build tool even when
+   * the replay metadata is incomplete (the tool rule fires first), and
+   * non-Maven build evidence cannot carry replay metadata at all. These
+   * cells are Java-side over-strictness vs upstream, sanctioned by
+   * issue #256 and recorded in RESOLUTION-256.
+   */
+  @Test
+  void manifestRequiresAMavenBuildToolBeforeReplayCompleteness() throws IOException {
+    Path gradleWithReplay = writeContext(root ->
+        ((ObjectNode) root.get("build")).put("tool", "gradle"));
+    IllegalArgumentException replayError = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(gradleWithReplay));
+    assertTrue(replayError.getMessage().contains(
+        "non-Maven build evidence cannot carry Maven replay metadata"));
+
+    Path gradleWithoutReplay = writeContext(root -> {
+      ObjectNode build = (ObjectNode) root.get("build");
+      build.put("tool", "gradle");
+      build.remove("activeMavenProfiles");
+      build.remove("mavenProfileActivationSources");
+      build.remove("mavenInvocationFingerprint");
+      build.remove("effectivePomFingerprint");
+    });
+    IllegalArgumentException toolError = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(gradleWithoutReplay));
+    assertTrue(toolError.getMessage().contains(
+        "dependency coordinate manifest requires a Maven build tool"));
+
+    Path emptyManifestGradle = writeContext(root -> {
+      ObjectNode manifest = (ObjectNode) root.get("dependencyCoordinateManifest");
+      ((ArrayNode) manifest.get("entries")).removeAll();
+      manifest.remove("fingerprint");
+      ((ObjectNode) root.get("provenance")).remove("dependencyCoordinateFingerprint");
+      root.put("dependencyClasspathRequired", false);
+      root.putArray("dependencyClasspath").removeAll();
+      ObjectNode emptyBuild = (ObjectNode) root.get("build");
+      emptyBuild.put("tool", "gradle");
+      emptyBuild.remove("activeMavenProfiles");
+      emptyBuild.remove("mavenProfileActivationSources");
+      emptyBuild.remove("mavenInvocationFingerprint");
+      emptyBuild.remove("effectivePomFingerprint");
+    });
+    IllegalArgumentException presentEmptyError = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(emptyManifestGradle));
+    assertTrue(presentEmptyError.getMessage().contains(
+        "dependency coordinate manifest requires a Maven build tool"));
+  }
+
+  /**
+   * Objective mapping: FedRAMP/NIST 800-53 AU-3 and SI-10, SOC 2 CC7.2,
+   * and OWASP ASVS V5. Business objective: the top-level sourceRevision
+   * is a producer cross-check (mirrors VPE validateContextIdentity):
+   * required non-blank, and it must match provenance.sourceRevision. A
+   * validation mirror only — never bound into the model, never emitted.
+   */
+  @Test
+  void topLevelSourceRevisionIsCrossCheckedAgainstProvenance() throws IOException {
+    for (var variant : java.util.Map.<String, Consumer<ObjectNode>>of(
+        "absent", (Consumer<ObjectNode>) (root -> root.remove("sourceRevision")),
+        "blank", (Consumer<ObjectNode>) (root -> root.put("sourceRevision", "")),
+        "whitespace", (Consumer<ObjectNode>) (root -> root.put("sourceRevision", "   ")),
+        "explicit-null", (Consumer<ObjectNode>) (root -> root.putNull("sourceRevision")),
+        "mismatch", (Consumer<ObjectNode>) (root ->
+            root.put("sourceRevision", "mismatch-revision"))).entrySet()) {
+      Path context = writeContext(variant.getValue());
+      IllegalArgumentException error = assertThrows(
+          IllegalArgumentException.class, () -> AnalysisContextLoader.load(context),
+          "sourceRevision variant must be rejected: " + variant.getKey());
+      assertTrue(error.getMessage().contains("analysis context sourceRevision"),
+          "unexpected message: " + error.getMessage());
+      if ("mismatch".equals(variant.getKey())) {
+        assertTrue(error.getMessage().contains("must match provenance.sourceRevision"),
+            "unexpected message: " + error.getMessage());
+      } else {
+        assertTrue(error.getMessage().contains("is required"),
+            "unexpected message: " + error.getMessage());
+      }
+    }
+
+    Path consistent = writeContext(ignored -> {});
+    assertEquals("test-revision",
+        AnalysisContextLoader.load(consistent).provenance().sourceRevision());
+  }
+
+  /**
+   * Objective mapping: FedRAMP/NIST 800-53 SI-10, SOC 2 CC7.2, and
+   * OWASP ASVS V5. Business objective: replay metadata without a
+   * coordinate manifest stays rejected on an empty-optional-classpath
+   * fixture — re-homed here because W1 preempts the original
+   * non-empty-classpath cell.
+   */
+  @Test
+  void replayMetadataWithoutAManifestIsRejectedOnAnEmptyClasspath() throws IOException {
+    Path context = minimizeContext(root -> {
+      ObjectNode build = (ObjectNode) root.get("build");
+      build.putArray("activeMavenProfiles").add("production");
+      build.putObject("mavenProfileActivationSources").put("production", "explicit");
+      build.put("mavenInvocationFingerprint", INVOCATION_FINGERPRINT);
+      build.put("effectivePomFingerprint", POM_FINGERPRINT);
+    });
+    IllegalArgumentException error = assertThrows(
+        IllegalArgumentException.class, () -> AnalysisContextLoader.load(context));
+    assertTrue(error.getMessage().contains(
+        "replay metadata requires a dependency coordinate manifest"));
+  }
+
+  /** A path-only serialized fixture: manifest, replay, and fingerprints removed. */
+  private Path pathOnlyContext(Consumer<ObjectNode> mutation) throws IOException {
+    return writeContext(root -> {
+      root.remove("dependencyCoordinateManifest");
+      ObjectNode build = (ObjectNode) root.get("build");
+      build.remove("activeMavenProfiles");
+      build.remove("mavenProfileActivationSources");
+      build.remove("mavenInvocationFingerprint");
+      build.remove("effectivePomFingerprint");
+      ObjectNode provenance = (ObjectNode) root.get("provenance");
+      provenance.remove("dependencyCoordinateFingerprint");
+      provenance.remove("dependencyClasspathOrderFingerprint");
+      mutation.accept(root);
+    });
+  }
+
   private void assertRejected(String message, Consumer<ObjectNode> mutation)
       throws IOException {
     Path context = writeContext(mutation);
