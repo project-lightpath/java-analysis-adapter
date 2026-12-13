@@ -13409,7 +13409,7 @@ final class FrameworkEntrypointFactsTest {
   /**
    * K250m (CodeRabbit round 1 on PR #252, discussion_r4901749612 —
    * E-add-2 completeness): the shared masker's annotation-NAME pattern
-   * is ASCII-only and admits no `$` (TextLayer07:138), so K250g's exact
+   * is ASCII-only and admits no `$` (TextLayer07:152-153 post-GREEN), so K250g's exact
    * shape under a Unicode-named carrier still fabricates bean evidence
    * TODAY: the mask fails to recognize `@ΩCarrier250m`, leaves the
    * argument interior visible, cdiBean counts the nested

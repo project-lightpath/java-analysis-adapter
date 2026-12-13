@@ -52,7 +52,7 @@ final class AnnotationMarkerPolicyTest {
   // ------------------------------------------------------------------
   // CodeRabbit round 1 on PR #252 (discussion_r4901749612): the shared
   // masker's annotation-NAME pattern is ASCII-only and admits no `$`
-  // (TextLayer07:138), so a legal JLS 3.8 Unicode-named or $-named
+  // (TextLayer07:152-153 post-GREEN), so a legal JLS 3.8 Unicode-named or $-named
   // CARRIER slips past the mask and the nested VALUE keeps firing the
   // marker checks — the E-add-1/2 blindness surviving the fix for
   // exotic-but-legal names. LITERAL Unicode characters are required in
@@ -97,13 +97,28 @@ final class AnnotationMarkerPolicyTest {
   }
 
   /**
+   * Plan section 9.2's WHITESPACE VARIANT (impl-review round 1, finding
+   * 1 — the round-1 finding-5 cell as a CLOSED, discriminating pin):
+   * a newline between the Unicode carrier NAME and its paren. The
+   * masker's post-match whitespace skip (TextLayer07:157-159
+   * post-GREEN) must run for the widened name class too — the OLD
+   * pattern leaked this shape (the reviewer's differential: old leaks,
+   * new masks), and the UNCLOSed leak pin below cannot discriminate it.
+   */
+  @Test
+  void unicodeCarrierWhitespaceParenScopeValueDeclines() {
+    assertFalse(SourceMetadataScannerTextLayer13.cdiBean(
+        "@Ωx250m\n(@ApplicationScoped)"));
+  }
+
+  /**
    * The unclosed-argument leak pin EXTENDED to the widened name class:
    * the masker's malformed-annotation skip (closing < 0 → continue,
    * TextLayer07) is name-independent, so an UNCLOSED Unicode carrier
    * still admits post-fix — pre-fix behavior, documented residual,
    * decline-safe direction. The whitespace between name and paren is
    * INTENTIONAL (the masker's post-match whitespace skip,
-   * TextLayer07:141-143).
+   * TextLayer07:157-159 (pre-GREEN :141-143)).
    */
   @Test
   void unicodeCarrierUnclosedArgumentStillAdmitsDocumentedLeak() {

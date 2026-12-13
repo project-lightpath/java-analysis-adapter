@@ -467,7 +467,7 @@ Thread discussion_r4901749612 (Minor, Functional Correctness, anchored
 TextLayer13:206), fact-checked against the tree before acceptance:
 
 - VERIFIED: `maskAnnotationArguments`'s name pattern
-  `@[A-Za-z_][\w.]*` (TextLayer07:138) is ASCII-only and admits
+  `@[A-Za-z_][\w.]*` (TextLayer07:152-153 (pre-GREEN tree :138)) is ASCII-only and admits
   no `$`. JLS 3.8 identifiers are Unicode letters, digits, currency
   and connecting punctuation — `@\u03a9x250m(@ApplicationScoped)` is
   legal Java, the masker's regex does not match the name, the argument
@@ -484,7 +484,7 @@ TextLayer13:206), fact-checked against the tree before acceptance:
 ### 9.1 The fix (GREEN, one shared policy again)
 
 Widen the ONE name pattern inside the shared masker
-(TextLayer07:138) to the JLS-faithful classes:
+(TextLayer07:152-153 (pre-GREEN tree :138)) to the JLS-faithful classes:
 
 `@\p{javaJavaIdentifierStart}[\p{javaJavaIdentifierPart}.]*`
 
@@ -550,7 +550,7 @@ Widen the ONE name pattern inside the shared masker
   skip is name-independent). WHITESPACE VARIANT (round-1 finding 5,
   intentional, not a typo): one cell spells `@\u03a9x250m
   (@ApplicationScoped)` with a newline between name and paren — the
-  masker's post-match whitespace skip (TextLayer07:141-143) handles it,
+  masker's post-match whitespace skip (TextLayer07:157-159 post-GREEN) handles it,
   and the cell pins that it does for the widened name class too.
 
 ### 9.3 The ASCII-annotation-name regex FAMILY (weakness-class audit, AGENTS rule)
@@ -563,7 +563,7 @@ their directions recorded, boundary-sentenced (never fixed in-PR):
 
 | Site | Role | Disposition |
 |---|---|---|
-| TextLayer07:138 (the shared masker) | marker-argument mask | FIXED here (\u00a79.1) |
+| TextLayer07:152-153 (pre-GREEN tree :138) (the shared masker) | marker-argument mask | FIXED here (\u00a79.1) |
 | TextLayer09:26 (annotationOccurrences target prefix) | target-name scanner | EXEMPT-adjacent: the TARGET names are the fixed ASCII framework names; the optional qualified prefix only matches ASCII-qualified spellings — a Unicode-package-qualified spelling of an ASCII target is astral-edge; residual, receipted |
 | TextLayer12:23 (`returnType`'s mask-and-strip, TextLayer12:21-25), TextLayer02:80, TextLayer19:182, TextLayer18:134, TL11:31, TL15:23 (METHOD regex), State:23 (METHOD regex) | extraction/strip/name-capture regexes | pre-existing extraction-accuracy seams, various directions (miss/misparse a Unicode-annotated member) — residual family, receipted |
 | State:99 (INJECT_FIELD's annotation arm) | field-site extraction | residual — the very ASCII arm that PINS JavacFrameworkAnnotationMigrationTest:1020's `@Named$k` UNDISCOVERABLE golden (it matches RAW structuralSource, FIS:255, never the masker) — fixing it would flip that golden cell; receipted (round-1 finding 2) |
@@ -586,6 +586,11 @@ fixed-class, receipted once here.
 
 ### 9.4 Review protocol (round instructions)
 
+CITE-SHIFT NOTE (impl-review round 1, finding 2): the GREEN_250_03
+comment insert shifted the masker's tokens — the name pattern now at
+TextLayer07:152-153 (pre-GREEN tree :138, where section 9 drafted it)
+and the whitespace skip at :157-159 (pre-GREEN :141-143); the cites
+below carry post-GREEN numbers with pre-GREEN provenance.
 Adversarial plan-review subagent on THIS section (fact-check the
 triage table, the superset-safety claim, the RED cells' RED-ness,
 JLS citations via the Character-class mapping), loop to zero
