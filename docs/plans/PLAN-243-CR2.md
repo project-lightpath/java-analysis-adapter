@@ -367,3 +367,99 @@ witness window's own end scan — fix 2 is still live.
 The round-4 inline receipts join the §4 reply map (thread IDs
 4905615057/58/59/63/71/75/78 — plus the digest's eighth r4
 thread if a distinct one appears on the PR at reply time).
+
+§ VI+ AMENDMENTS (the plan-re-verification round-3 folds,
+verdict REVISE-FIRST@90 with exactly these revisions
+outstanding; the reviewer's probe receipts carried):
+
+A. **The #250 direct-marker closure (MAJOR — fixes §1.1's
+   stale RED premise)**: the mint requires
+   hasInjectionAnnotation(annotations) (InjectionMemberScanning:63)
+   and that helper masks annotation args internally (TextLayer13
+   ":225-228, the #250 E-add-1 receipt — a nested @Carrier(@Inject)
+   VALUE no longer marks a field"), so '@Wrap(@Inject) Helper h;'
+   NEVER MINTS a point on this tree: K178's Wrap arms and K181's
+   fix-1 half are BORN-GREEN CONTROLS (the defense's args-masked
+   window check still pins them), NOT RED cells. Fix 1's RED
+   commit rests on K179 ALONE: the foreign @demo.Inject still
+   mints (the WRAPP brand-blind regex, TextLayer09:26 @(?:[A-Za-z_
+   ][\w.]*\.)?Inject\b reads the qualified spelling) and
+   fabricates through BOTH new arms today. The same closure
+   §6.6 already recorded for K159's string twin — this is that
+   fold, one channel over.
+B. **The $static arm is born-green (the #247 hasModifier
+   boundary)**: the #247 hasModifier takes the javaIdentifierPart
+   boundary (TextLayer12:249-262, its own 'T$static' receipt) —
+   'Defaults.$static' no longer trips the modifier probe (probe
+   re-verified), so 4904313851's literal shape is a BORN-GREEN
+   CONTROL on this tree and the '=' cap's LIVE RED vector is
+   exactly the lambda-final arm ('final' is the only modifier
+   keyword legal in an expression initializer; probe verified:
+   final preceded by '(' trips today). K180's RED fixture = the
+   lambda arm; the $static shape stays as the control; both
+   receipts go on the 4905615058 AND 4904313851 replies (the
+   original finding 4904313851 was real on the pre-#247 tree —
+   its fix family is what the '=' cap implements).
+C. **The text-twin guard's placement is MANDATED**: the
+   comparison lives INSIDE witnessedObserverSignatureKeys
+   (InheritedObserverScanning:310-364) where the child file and
+   the owner-scoped declared set are both in hand — the base
+   keys are per-declaration (built per outer-loop (file,type))
+   and union-merge only AFTER the witness call, so threading
+   the BASE'S OWNING FILE plus a canonicalKey→textTwin map
+   (built beside observesMethodSignatureKeys:208, where the
+   base MethodInfo is in hand) makes the guard structurally
+   same-CU. Implementing at the merge/lookup level instead
+   would match cross-file twins — k153c catches the over-
+   suppression (asserts the base KEEPS its fact) and K183 the
+   no-op, but neither is to be discovered at GREEN time.
+D. **The twin is single-sourced with the TEXT key builder**:
+   a child method's parameters() is extracted over the
+   declaration-masked source, so comment interiors are already
+   blanked before the TEXT key build (the bot's premise
+   verified) — the twin must be the EXACT TEXT branch of
+   observerSignatureKey (:461-468: parameters(file,
+   method.parameters()) types + '\s+' strip + '\u0000' +
+   returnType), extracted into ONE shared helper used by the
+   fallback AND the twin. A hand-rolled twin (raw substring,
+   comment left in, missing return type) silently never
+   matches.
+E. **The guard's obscuring-namesake residual (recorded,
+   not widened)**: intra-CU, a child-scope member/local
+   namesake (the K125 mechanism) can rebind an identical
+   spelling while the child's correlation abstains comment-
+   corrupted — the twin matches, the bindings differ, and the
+   base's genuine observer is over-suppressed (LOST-FACT
+   direction; contrived; unpinned; every pinned obscuring cell
+   is cross-file so no green cell can break). Recorded in the
+   guard's javadoc; any widening is follow-up scope.
+F. **848de039 verified; K182 arrives BORN-GREEN (sanctioned
+   in §6.1) and owes its mutations**: the landed call is
+   (file, scanner.ownerTypeFor(file, method), maskedBlock);
+   the shadow fires for K182's shape by the verified
+   positional schema (Factory's declaration inside Outer's
+   span). The K182 batch carries the mutation receipts: kill
+   the owner argument → K182 reds; k142/k143 keep the shared-
+   helper and candidate-walk halves honest.
+G. **Perf byte-equivalence verified (cite in the REFACTOR
+   commit)**: structuralSource = stripComments at read time,
+   offset-preserving; all three masks single-sourced;
+   declarationMaskedSource() (literals BEFORE args, FileEx-
+   tracts:144-156) equals the window's inline chain byte-for-
+   byte on the same raw string; the cache revalidates raw
+   equality per hit; the anchor probe is unchanged by
+   construction. The BooleanSupplier laziness is verdict-
+   identical (witnessPointDefensesDecline is pure, consulted
+   only at the producer conjunct); reorder AFTER
+   producerEvidenceOwners.contains(owner).
+H. **Fixture fixes verified sound** (K151's veto becomes the
+   single rejection reason with @ApplicationScoped; K155's
+   rename is text-layer inert and removes the error-typed
+   abstention confound while keeping the multi-type counting;
+   K159's focused lookup cell is package-reachable —
+   witnessed(), InjectionPoint, and the map are same-package).
+   Fix 2's interplay is clean: pointVisibilityToken unaffected
+   (no visibility keyword is legal after '='), the START walk
+   unaffected (initializer braces sit after the anchor),
+   in-args '=' masked before the cap reads it; the '/'-cap
+   only RELAXES declines on brace-free initializer shapes.
