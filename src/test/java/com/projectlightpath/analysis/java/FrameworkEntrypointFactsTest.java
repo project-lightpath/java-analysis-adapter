@@ -12997,6 +12997,37 @@ final class FrameworkEntrypointFactsTest {
     return new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
   }
 
+  /**
+   * #243 CR2 §2 (the RED-pin harness): the analyze variant with ONE
+   * ACTIVE binding-candidate row — the ladder's exactCandidateSelection
+   * arm fires only when the context carries a matching ACTIVE row
+   * (the plain analyze harness carries no binding rows, so its
+   * injection facts top out at POSSIBLE and the cap pins could never
+   * contrast the ladder's DEFINITE against the witness arm's
+   * ABSTENTION-capped POSSIBLE). The row's candidateId matches the
+   * fixture's helper bean exactly.
+   */
+  private SemanticCallFacts analyzeVerified(
+      Path sourceRoot, AnalysisContext.BindingCandidateMetadata row) {
+    return new JavaAnalysisAdapter().analyze(AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(metadata("quarkus-cdi-annotations"))
+        .frameworkBindingMetadata(new AnalysisContext.FrameworkBindingMetadata(
+            "0.1.0", List.of(row), List.of(), List.of()))
+        .build(), AnalysisGraph.empty());
+  }
+
   /** Returns the entrypoint facts for one callee identity. */
   private static List<SemanticCallFacts.Fact> entrypoints(SemanticCallFacts facts, String callee) {
     return facts.frameworkFacts().stream()
@@ -14924,7 +14955,596 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K150 (#243 item 1, C7vu-, RED): inherited INITIALIZER methods
+   * K179 (#243 CodeRabbit round-3 §5.4 + PLAN-243-CR2 §1.1 as
+   * amended — fix 1's RED vehicle): the canonical-identity gate on
+   * the direct {@code @Inject} token. The WRAPP-brand-blind mint
+   * regex ({@code @(?:[A-Za-z_][\w.]*\.)?Inject\b}) reads the
+   * QUALIFIED spelling, so a point minted from a same-simple-named
+   * FOREIGN annotation ({@code @other.Inject}) exists — but it is
+   * not a jakarta {@code @Inject} declaration, and the NEW
+   * admission arms (witness + producer evidence) must never admit
+   * it: the args-masked declaration window carries no
+   * canonical-identity-verified occurrence. Both arms decline the
+   * foreign marker; the canonical controls admit on both.
+   */
+  @Test
+  void k179ForeignInjectMarkerNeverAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k179/src/main/java");
+    write(root, "other/Inject.java", """
+        package other;
+        public @interface Inject { }
+        """);
+    write(root, "demo/Helper179.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper179 { }
+        """);
+    write(root, "demo/Widget179.java", """
+        package demo;
+        public class Widget179 { }
+        """);
+    write(root, "demo/Bean179.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        public class Bean179 {
+          public static class Factory {
+            @Produces Widget179 make() { return null; }
+            @other.Inject Helper179 foreign;
+            @Inject Helper179 canonical;
+          }
+        }
+        """);
+    write(root, "demo/Base179.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base179 {
+          @other.Inject Helper179 foreignField;
+          @Inject Helper179 canonicalField;
+        }
+        """);
+    write(root, "demo/Child179.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child179 extends Base179 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Bean179$Factory#foreign"))
+            .count(),
+        "PRODUCER ARM: the same-simple-named FOREIGN @other.Inject "
+            + "never admits — the canonical-identity gate rejects the "
+            + "non-jakarta spelling in the args-masked declaration "
+            + "window (bot 4904627074, the §5.4 extension folded into "
+            + "fix 1); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base179#foreignField"))
+            .count(),
+        "WITNESS ARM: the foreign marker never witnesses through the "
+            + "bean child; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Bean179$Factory#canonical"))
+            .count(),
+        "the canonical control on the producer arm admits; facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base179#canonicalField"))
+            .count(),
+        "the canonical control on the witness arm admits; facts: "
+            + injections);
+  }
+
+  /**
+   * K180 (#243 CodeRabbit round-2 4904313851 + round-4 4905615058,
+   * fix 2's RED vehicle as amended): the field declaration window
+   * caps at the first unmasked '='. The LIVE red vector is the
+   * LAMBDA-FINAL initializer ({@code final} is the only modifier
+   * keyword legal in an expression initializer — 'final' inside a
+   * lambda parameter list trips the modifier probe today and the
+   * real injection DROPS for both paths, the lost-fact direction).
+   * The {@code Defaults.$static} shape (the original 4904313851
+   * finding, real on the pre-#247 tree) is a BORN-GREEN control
+   * under the #247 javaIdentifierPart boundary (the 'T$static'
+   * receipt) and stays pinned so the boundary can never regress.
+   */
+  @Test
+  void k180FieldInitializerWindowCapsAtEquals() throws IOException {
+    Path root = quarkusRoot("quarkus-k180/src/main/java");
+    write(root, "demo/Defaults180.java", """
+        package demo;
+        public class Defaults180 {
+          public static final Object $static = new Object();
+        }
+        """);
+    write(root, "demo/Helper180.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper180 { }
+        """);
+    write(root, "demo/Widget180.java", """
+        package demo;
+        public class Widget180 { }
+        """);
+    write(root, "demo/Base180.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base180 {
+          static Object build(java.util.function.Function<String, Object> fn) {
+            return fn;
+          }
+          @Inject Helper180 lambda = build((final String value) -> value);
+          @Inject Helper180 dollar = (Helper180) Defaults180.$static;
+          @Inject static Helper180 staticField;
+        }
+        """);
+    write(root, "demo/Child180.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child180 extends Base180 { }
+        """);
+    write(root, "demo/Bean180.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        public class Bean180 {
+          public static class Factory180 {
+            @Produces Widget180 make() { return null; }
+            static Object build(java.util.function.Function<String, Object> fn) {
+              return fn;
+            }
+            @Inject Helper180 lambda = build((final String value) -> value);
+            @Inject Helper180 dollar = (Helper180) Defaults180.$static;
+            @Inject static Helper180 staticField;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base180#lambda"))
+            .count(),
+        "WITNESS PATH: a lambda's 'final' in the INITIALIZER no longer "
+            + "feeds the modifier probe — the window caps at the first "
+            + "unmasked '=' and the real field witnesses through the "
+            + "bean child (bot 4905615058; today the probe reads through "
+            + "the initializer and DROPS the fact — the live RED); "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Bean180$Factory180#lambda"))
+            .count(),
+        "PRODUCER PATH: the same '=' cap admits the producer-arm "
+            + "sibling (the defense runs on this arm with the same "
+            + "window); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base180#dollar"))
+            .count(),
+        "the $static control stays green under the #247 "
+            + "javaIdentifierPart boundary (4904313851's shape, "
+            + "born-green on this tree — pinned so the boundary never "
+            + "regresses); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Bean180$Factory180#dollar"))
+            .count(),
+        "the producer-path $static control; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base180#staticField"))
+            .count(),
+        "the REAL static modifier still declines on the witness path; "
+            + "facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Bean180$Factory180#staticField"))
+            .count(),
+        "the REAL static modifier still declines on the producer path; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K168 (#243 CodeRabbit round-2 4904313855, fix 4): the
+   * producer-evidence owner set joins the witness channel's
+   * CHILD-EVIDENCE kinds — an unscoped producer-declaring child is
+   * an ArC {@code @Dependent} bean (the findBeans receipt) whose
+   * forClassBean walk harvests the base's {@code @Inject} members.
+   * The NESTED shape pins the keying parity: the witness loop's
+   * {@code typeName} and the evidence set's {@code ownerTypeFor}
+   * must agree or the arm silently no-ops (decline-direction).
+   */
+  @Test
+  void k168ProducerChildWitnessesBaseInjections() throws IOException {
+    Path root = quarkusRoot("quarkus-k168/src/main/java");
+    write(root, "demo/Helper168.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper168 { }
+        """);
+    write(root, "demo/Widget168.java", """
+        package demo;
+        public class Widget168 { }
+        """);
+    write(root, "demo/Base168.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base168 {
+          @Inject Helper168 helper;
+        }
+        """);
+    write(root, "demo/Host168.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        public class Host168 {
+          public static class Kid extends Base168 {
+            @Produces Widget168 make() { return null; }
+          }
+          public static class Control extends Base168 { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base168#helper"))
+            .count(),
+        "the producer-backed NESTED child (an unscoped @Produces "
+            + "declarer — ArC registers it @Dependent) witnesses the "
+            + "base's @Inject field and the INHERITED fact emits with "
+            + "the BASE as owner (bot 4904313855); the nested shape "
+            + "pins the typeName/ownerTypeFor keying parity; facts: "
+            + injections);
+    assertEquals(1, injections.size(),
+        "exactly ONE fact: the control child (non-promoted, "
+            + "non-candidate-declared, non-producer) witnesses "
+            + "nothing and the producer method contributes no "
+            + "injection fact; facts: " + injections);
+  }
+
+  /**
+   * K171 (#243 internal round-2 pin, §3): the proof × package-branch
+   * composition — a K163-shaped cell (equal SPELLING, different
+   * IMPORT, JLS 6.4.1) with PACKAGE-PRIVATE initializers. The
+   * same-package parity NEVER fires without a PROVEN identity (a
+   * shared package proves nothing for TEXT identities — one
+   * spelling covers two types), so the base initializer is
+   * RETAINED — and per the §2 per-key classification the
+   * un-proven-abstention retention rides ABSTENTION-CAPPED at
+   * POSSIBLE, never the ladder's DEFINITE. K170 (green batch) is
+   * the WITH-proof complement that claims same-package.
+   */
+  @Test
+  void k171UnprovedIdentityIgnoresPackageParity() throws IOException {
+    Path root = quarkusRoot("quarkus-k171/src/main/java");
+    write(root, "other2/Helper171.java", """
+        package other2;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper171 { }
+        """);
+    write(root, "demo/Helper171.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper171 { }
+        """);
+    write(root, "demo/Base171.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base171 {
+          @Inject void init(Helper171 helper) { }
+        }
+        class Note171 { }
+        """);
+    write(root, "demo/Child171.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import other2.Helper171;
+        @ApplicationScoped
+        public class Child171 extends Base171 {
+          @Inject public void init(Helper171 helper) { }
+        }
+        class Side171 { }
+        """);
+
+    SemanticCallFacts facts = analyzeVerified(root, new AnalysisContext.BindingCandidateMetadata(
+        "demo.Helper171", "demo.Helper171", List.of("demo.Helper171"), List.of(),
+        "class", Boolean.TRUE, false, false));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    List<SemanticCallFacts.Fact> baseInit = injections.stream()
+        .filter(item -> item.caller().contains("demo.Base171#init"))
+        .toList();
+    assertEquals(1, baseInit.size(),
+        "the un-proved TEXT identity declines the claim even "
+            + "SAME-PACKAGE (JLS 6.4.1: the child's single-type import "
+            + "obscures the same-package name — one spelling covers "
+            + "two types), so the base initializer is RETAINED; the "
+            + "package branch never fires on an unproved identity; "
+            + "facts: " + injections);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, baseInit.get(0).certainty(),
+        "the retention rides at ABSTENTION-capped POSSIBLE, never "
+            + "the ladder's DEFINITE (bot 4904313834 — the per-key "
+            + "classification; PROOF drives the package branch, "
+            + "K170's complement claims WITH proof); facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Child171#init"))
+            .count(),
+        "the child's own initializer emits through the direct arm; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K172 (#243 round-2 §2 pin): the SHORTCUT CATCHER — a CANONICAL
+   * base key retained against a child's TEXT same-arity same-name
+   * sibling (the multi_type_file child abstains; the claim cannot
+   * prove identity). The tempting shortcut — reading 'proved' off
+   * the POINT's own key — would ride this retention un-capped to
+   * DEFINITE: the exact false-DEFINITE the round-2 reviewer proved.
+   * The per-key classification reads the CLAIM STATE (the un-proven
+   * sibling caps at ABSTENTION), so the fact emits at POSSIBLE.
+   */
+  @Test
+  void k172CanonicalBaseTextChildSiblingCapsAtPossible() throws IOException {
+    Path root = quarkusRoot("quarkus-k172/src/main/java");
+    write(root, "demo/Helper172.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper172 { }
+        """);
+    write(root, "demo/Base172.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base172 {
+          @Inject void init(Helper172 helper) { }
+        }
+        """);
+    write(root, "demo/Child172.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class Child172 extends Base172 {
+          @Inject public void init(String value) { }
+        }
+        class Side172 { }
+        """);
+
+    SemanticCallFacts facts = analyzeVerified(root, new AnalysisContext.BindingCandidateMetadata(
+        "demo.Helper172", "demo.Helper172", List.of("demo.Helper172"), List.of(),
+        "class", Boolean.TRUE, false, false));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    List<SemanticCallFacts.Fact> baseInit = injections.stream()
+        .filter(item -> item.caller().contains("demo.Base172#init"))
+        .toList();
+    assertEquals(1, baseInit.size(),
+        "the base's CANONICAL key never equals the child's TEXT "
+            + "sibling key — the claim declines and the base "
+            + "initializer is RETAINED; facts: " + injections);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, baseInit.get(0).certainty(),
+        "the single-sibling CANONICAL-BASE/TEXT-CHILD retention "
+            + "reads ABSTENTION — the same-arity text sibling can "
+            + "never be provably unequal, so the retention caps at "
+            + "POSSIBLE (reading 'proved' off the point's own key "
+            + "would ship the exact false DEFINITE here — the "
+            + "round-2 reviewer's shortcut-catcher); facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Child172#init"))
+            .count(),
+        "the child's own initializer emits through the direct arm; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K173 (#243 round-2 §2 pin): the MIXED-SIBLING cell — the
+   * single-sibling catcher alone does not pin the aggregation rule.
+   * A canonical PACKAGE-PRIVATE base (K164-scoped to same-package
+   * claimants) + a cross-package bean child declaring (a) a PROVEN
+   * canonical public override — the rules-decline leg, retention
+   * CERTAIN alone — and (b) an uncorrelated comment-corrupted
+   * TEXT same-arity sibling. Within one child, ABSTENTION
+   * DOMINATES rules-declines: the retention caps at POSSIBLE.
+   */
+  @Test
+  void k173MixedSiblingsAbstentionDominatesRulesDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k173/src/main/java");
+    write(root, "help/Helper173.java", """
+        package help;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper173 { }
+        """);
+    write(root, "packa/Base173.java", """
+        package packa;
+        import help.Helper173;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base173 {
+          @Inject void init(Helper173 helper) { }
+        }
+        """);
+    write(root, "packb/Child173.java", """
+        package packb;
+        import help.Helper173;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import packa.Base173;
+        @ApplicationScoped
+        public class Child173 extends Base173 {
+          public void init(Helper173 helper) { }
+          public void init(String /* note */ value) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyzeVerified(root, new AnalysisContext.BindingCandidateMetadata(
+        "help.Helper173", "help.Helper173", List.of("help.Helper173"), List.of(),
+        "class", Boolean.TRUE, false, false));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    List<SemanticCallFacts.Fact> baseInit = injections.stream()
+        .filter(item -> item.caller().contains("packa.Base173#init"))
+        .toList();
+    assertEquals(1, baseInit.size(),
+        "the cross-package PROVEN sibling rules-declines the claim "
+            + "(the package-private base is K164-scoped to "
+            + "same-package claimants) — and the retention STAYS: "
+            + "facts: " + injections);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, baseInit.get(0).certainty(),
+        "the comment-corrupted TEXT sibling (its correlation "
+            + "abstains BEFORE the strict retry) makes the retention "
+            + "UN-PROVEN — abstention DOMINATES rules-declines within "
+            + "one child, capping at POSSIBLE; the rules-declined "
+            + "sibling alone would read CERTAIN (§2's "
+            + "sibling-aggregation rule); facts: " + injections);
+  }
+
+  /**
+   * K174 (#243 round-2 §2 pin, the arity pre-commit): the
+   * GENERIC/RAW companion — the RAW canonical base initializer
+   * ({@code init(Box174)}, a clean candidate match for the row)
+   * retained against the multi-type-file child's GENERIC TEXT
+   * sibling ({@code init(Box174<String>)} — a text section that
+   * renders one parameter with two commas; ArC's descriptor sees
+   * both erase to {@code init(LBox174;)V}, so the un-provable
+   * identity keeps the FACT decline-safe). Arity comes from
+   * METADATA ONLY on both sides (both ONE parameter — NEVER
+   * key-text comma counting: a comma-counting implementation
+   * reads the child's generic text as arity-two, declares the
+   * sibling arity-differing, skips the cap, and fabricates the
+   * uncapped DEFINITE ArC suppresses).
+   */
+  @Test
+  void k174GenericBaseRawOverrideMetadataArity() throws IOException {
+    Path root = quarkusRoot("quarkus-k174/src/main/java");
+    write(root, "demo/Box174.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Box174<T> { }
+        """);
+    write(root, "demo/Base174.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base174 {
+          @Inject void init(Box174 box) { }
+        }
+        """);
+    write(root, "demo/Child174.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child174 extends Base174 {
+          public void init(Box174<String> box) { }
+        }
+        class Side174 { }
+        """);
+
+    SemanticCallFacts facts = analyzeVerified(root, new AnalysisContext.BindingCandidateMetadata(
+        "demo.Box174", "demo.Box174", List.of("demo.Box174"), List.of(),
+        "class", Boolean.TRUE, false, false));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    List<SemanticCallFacts.Fact> baseInit = injections.stream()
+        .filter(item -> item.caller().contains("demo.Base174#init"))
+        .toList();
+    assertEquals(1, baseInit.size(),
+        "the base's CANONICAL raw init(Box174) key never equals "
+            + "the child's generic TEXT sibling key — the claim "
+            + "declines and the base initializer is RETAINED (ArC's "
+            + "descriptor sees both erase to init(Box174;)V, so the "
+            + "un-provable identity keeps the FACT decline-safe); "
+            + "facts: " + injections);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, baseInit.get(0).certainty(),
+        "arity is METADATA-derived on both sides (one parameter "
+            + "each) — the same-arity raw TEXT sibling (arized "
+            + "identically by metadata, never by comma counting) caps "
+            + "the retention at POSSIBLE; a comma-counting "
+            + "implementation reads the generic text as two, declares "
+            + "the sibling arity-differing, and ships the uncapped "
+            + "DEFINITE; facts: " + injections);
+  }
+
+  /**
+   * K183 (#243 CodeRabbit round-4 4905615063): same-FILE text-twin
+   * suppression. Scoped abstract Base and its scoped Child in ONE
+   * multi-type file; the base's observe escapes the strict retry
+   * to CANONICAL while the comment-corrupted child override stays
+   * TEXT — the pre-#243 text-text suppression breaks and the base
+   * gains an EXTRA inherited observer. The guard: when the base
+   * key is canonical and the SAME-COMPILATION-UNIT child declares
+   * the base method's TEXT twin, the base key is suppressed
+   * (identical parameter text in one CU binds identically, JLS
+   * 6.4.1). NEVER cross-file (a same-spelled parameter can
+   * resolve to a different type in another CU — the K163 hazard;
+   * K153c keeps its extra fact).
+   */
+  @Test
+  void k183SameFileTextTwinPreservesSuppression() throws IOException {
+    Path root = quarkusRoot("quarkus-k183/src/main/java");
+    write(root, "demo/Base183.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base183 {
+          void onEvt(@Observes String event) { }
+        }
+
+        @ApplicationScoped
+        class Child183 extends Base183 {
+          void onEvt(@Observes /* note */ String event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child183#onEvt").size(),
+        "the child's override emits through the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.Base183#onEvt").size(),
+        "the SAME-FILE text twin preserves the suppression: the base "
+            + "key canonicalizes through the strict retry, the "
+            + "comment-corrupted child stays TEXT, and the child's "
+            + "declared TEXT twin costs the base's key (bot "
+            + "4905615063) — the pre-#243 text-text behavior "
+            + "restored, in-CU only, never widened cross-file; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
    * with ArC's bottom-up seenMethods dedup — the base's
    * {@code @Inject} initializer that the bean child does NOT
    * declare stays a real injection (the child's forClassBean walk
