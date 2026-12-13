@@ -1123,3 +1123,87 @@ Sequencing: S3 (regex re-probe + the n=800 stack receipt) → S2
   (its marker-owner arm cannot flip — trace-verified, asserted by run);
   S1 re-verifies k148/k156/k157 (the note gate touches only
   FMS:48-62).
+
+## §CR4 — CodeRabbit round 4 on PR #247: the 2-thread + pre-merge-check plan
+
+Round 4 (review 6317193531, served after the quota window): 2 actionable
+inline threads + 1 failed pre-merge check. Both inline findings verified
+against the current tree by trace before planning; both are refinements
+of #246's own §CR3 machinery (in-scope per the boundary rule):
+
+- **U1 (4901957378, FMS stringShadowedAtDeclarationSite — the S1 gate's
+  sibling-anon hole)**: the shadow helper builds the String candidate's
+  enclosing chain from `typeDeclarations` ONLY — anonymous bodies are not
+  TypeInfos, so a `class String` declared in SIBLING anonymous body `a`
+  computes its enclosing to the NAMED `Holder`, which is on the method's
+  chain too → shadow=true → `isClassicMain` fails → the §CR3-S1 note is
+  skipped for a GENUINELY launchable main (CR's disposable Corretto
+  17.0.21.1 probe: `Holder$2` launches; AGENTS: incomplete scans must be
+  visible). Fix: make the helper anonymous-scope-aware (JLS 6.3 — a
+  member type is in scope only within its anonymous body): a String
+  candidate contained in an anonymous range R shadows only if the METHOD
+  is also inside R. Implementation: reuse
+  `SourceMetadataScannerFileExtracts.of(file).anonymousTypes()` (the
+  S2/k162 precedent — inclusive both ends, no new seam): filter out
+  every String candidate whose containing anon range does not contain
+  `method.start()` (covers BOTH directions: sibling-anon String vs an
+  ordinary main, and the CR repro; a String in the main's OWN body keeps
+  shadowing — the k156/k157 discipline). The chain `chainStarts.contains`
+  arm is untouched; the enclosing-based arm and inherited arm only see
+  survivors. Cell **k164**: the exact CR shape (two sibling anon bodies;
+  one declares `class String {}`, the other `public static void
+  main(String[])`) → ONE note record (RED today: zero); arm 2 — the
+  negative `private void main(int)` anon twin → NO note (unchanged);
+  regressions: k161 (both arms) and k157 re-run green.
+- **U2 (4901957379, State.java:122 — the S3 atom spans an EMPTY method
+  body)**: the Curly-idiom interior `[^;{}]*` admits `)` and newlines, so
+  when the correct arg closure makes the rest of the match fail (the
+  annotation fronts a METHOD: tail needs `;` after `helper`), backtracking
+  closes the arg group at a LATER `)` — the `@Inject()` of the next field —
+  by eating the empty method body `{}` as one brace group (no semicolon
+  inside to stop it). group1 then contains `static void helper() {}`,
+  `hasModifier(group1, "static")` fires, and a VALID instance field is
+  declined (CR's probe: both the `@SuppressWarnings({})` empty-array and
+  scalar `@SuppressWarnings("")` shapes). Fix: exclude PARENTHESES from
+  the two arg-interior classes — `[^;{}]*` → `[^;{}()]` at both interior
+  positions of `(?:\s*\([^;{}()]*(?:\{[^;{}]*\}\ [^;{}()]*)* \)\))?\s*)+)`
+  (braces keep their `[^;{}]*` interior: a brace group's contents may
+  legitimately contain parens, e.g. `{"call() text"}`). After the fix the
+  arg group can ONLY close at the first `)` outside braces — no spanning
+  closure exists — and the failed first start falls through to the plain
+  `@Inject()` match: the field MINTS as an instance field. DELTA row (the
+  language change the fix makes explicit, probe-pinned and enumerated so
+  implementation review does not re-find it): a `(` or `)` INSIDE a
+  scalar argument string (e.g. `@X("a)b")`) previously closed correctly
+  via the permissive interior and now takes the args-skip path (bare
+  `@NAME`, the field declines or mints annotation-bare — the SAFE
+  direction); the plan-review round must VERIFY whether INJECT_FIELD's
+  caller (FrameworkInjectionScanning over `structuralSource`) masks
+  string literals before matching — if masked, the `)`-in-string DELTA
+  is unreachable in production and the residual is theoretical (record
+  which). Residuals (named, #243 link): nested parens in annotation args
+  (`@X(@Y(1))`, `@X(value=(1+2))`) — the same args-skip safe direction.
+  Receipts: the n=800 stack/timing probe RE-RUNS on the new atom (the
+  Q3/R1-F1 precedent — the interior classes changed), the 44-shape +
+  braced language probe RE-RUNS, plus the CR repro pair. Cell **k165**:
+  the CR repro (`@SuppressWarnings({}) static void helper() {}` newline
+  `@Inject() H field;` → the field MINTS, no `static` attribution) + the
+  scalar twin + the k163 three arms re-run green.
+- **U3 (pre-merge Linked-Issues check, no code change)**: the checker
+  flags PR behavior vs the #246 item-C letter (final-field decline, all
+  frameworks) — superseded by §CR1-P8's disposition (Spring final
+  instance fields KEEP their dependency facts; static still declines
+  both; javac-probed Spring CAN reflectively inject non-static final
+  fields). Path (2) of the check: cite the P8 amendment in the PR
+  description + post an owner-amendment request comment on #246 (the
+  issue text is the owner's; the k152 cell already pins the Spring
+  behavior). NOT merged into any commit that changes code.
+
+Sequencing: U2 (regex + n=800 probe, self-contained) → U1 (shadow filter
++ k164) → U3 (PR/issue text actions, owner-facing). RED-first per
+production change; full gates per item; regression lists: U2 re-runs the
+P2 family (k146/k146b/k151/k152/k153/k159/k160/k163) — the regex changes
+again; U1 re-runs k148/k156/k157/k161/K161-family; plan-review loop to
+PLAN-SOUND >90% BEFORE implementation (the U2 `)`-in-string DELTA and
+the k146-family interaction are the sharp probes); implementation-review
+loop to IMPLEMENTATION-SOUND >90% or escalate.
