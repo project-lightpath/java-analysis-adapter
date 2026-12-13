@@ -259,3 +259,41 @@ triaged, planned (PLAN-250 section 9, adversarial plan-review rounds
   extraction arms, constructor-site regex — ~14 sites) stays
   boundary-sentenced as pre-existing seams with directions recorded in
   PLAN-250 section 9.3 — never fixed in this PR.
+
+## CodeRabbit round 2 on PR #252 — adopted, fixed in-PR
+
+The round-2 finding (whitespace in qualified annotation names) went
+through the same full discipline:
+
+- TRIAGED with an own javac probe (pinned Temurin 17.0.21.1): all four
+  ws spellings of a qualified annotation compile (`@ demo . Carrier
+  (@Scope)` etc.) and the masker's pattern stopped at the first
+  whitespace — the E-add-2 blindness survived round 1's widening for
+  ws-qualified carriers. In-diff.
+- PLAN section 10, adversarial plan-review rounds 1-2 — round 1's
+  probe caught the MAJOR: the first proposed pattern's unbounded
+  dot-join group StackOverflowErrors java.util.regex at ~8k joins
+  (Loop.match recursion; hostile-but-reachable input) — the landed
+  pattern carries the behavior-neutral {0,64} bound with the
+  fail-decline boundary pinned by cells (64/65 join edge + the 9k
+  hostile no-SOE pin). Round 2's whole-corpus walk: 868 files
+  (superset), zero divergences.
+- LANDED as RED_250_05 (5 RED cells by run, exactly the section 10.2
+  matrix incl. the bound edge) + GREEN_250_05 (the ONE pattern) —
+  gates green by run (adapter-test 1560+1+320 zero failures — the
+  #257 denominator shift disclosed; java-lint PASS, 0 new findings).
+- IMPL-REVIEW rounds: the adversarial reviewer verified BOTH WORLDS
+  through the real helpers with shadowed pre-GREEN classes (the four
+  decline cells genuinely RED pre-GREEN), SOE-immunity at 32k
+  joins/1M spaces, the 64/65 edge genuine, #257's merge has zero
+  overlap with the 19 masker call sites, the landed pattern
+  compiled into target/classes and tree-identical to the reviewed
+  GREEN — IMPL-SOUND ~0.95; its one NIT (the prose said "segments"
+  where the bound counts whitespace-joins) folded in REVIEW_250_03.
+- The whitespace-join sibling family (import patterns
+  TextLayer06:80/:91 — `import demo . Carrier;` compiles and is
+  invisible to canonical import resolution, the deepest of the
+  family; the occurrence scanner's target prefix; the
+  constructor/method/declaration arms; the qualifier textual capture)
+  stays boundary-sentenced — decline-direction, adopted by the #246
+  E-family, never fixed in this PR.

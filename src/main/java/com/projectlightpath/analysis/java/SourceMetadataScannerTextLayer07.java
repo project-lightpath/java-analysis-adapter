@@ -157,10 +157,13 @@ static String maskAnnotationArguments(String source) {
     // form StackOverflowErrors java.util.regex at ~8k joins on hostile
     // input (Loop.match ~6 frames/iteration — reachable input, since
     // the textual scanner reads files that fail advisory javac); the
-    // bound is behavior-neutral on every realistic name, and a
-    // >64-segment shape stops mid-name so the paren scan declines —
-    // pinned by AnnotationMarkerPolicyTest's bound64/bound65/hostile-9k
-    // cells. Strict superset of the round-1 pattern (probed: 47-cell
+    // bound is behavior-neutral on every realistic name, and a shape
+    // exceeding 64 WHITESPACE-JOINS stops mid-name so the paren scan
+    // declines — pinned by AnnotationMarkerPolicyTest's
+    // bound64/bound65/hostile-9k cells (impl-review round 1's NIT: the
+    // bound counts ws-joins, not segments — tight dots collapse into
+    // one iteration because the tail class admits the dot, so a long
+    // TIGHT name masks fully; the cells pin the actual mechanism). Strict superset of the round-1 pattern (probed: 47-cell
     // differential + whole-corpus walk, zero divergences); whitespace
     // INSIDE a simple name is deliberately not covered — the group
     // requires a dot at every join (`@Fo o` is two JLS 3.5 tokens).

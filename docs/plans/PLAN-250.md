@@ -640,8 +640,10 @@ Widen the ONE pattern in the shared masker (TextLayer07:152-153) to
   — an AGENTS incomplete-scan-visibility regression). The current
   single-star pattern is SOE-immune at every size; the fix must not
   regress that. The bound is behavior-neutral on every realistic input
-  (probed byte-identical spans), far beyond any legal JLS name; a
-  >64-segment name stops mid-segment, the paren scan sees `.` not `(` →
+  (probed byte-identical spans), far beyond any legal JLS name; a shape
+  exceeding 64 WHITESPACE-JOINS stops mid-name (impl-review round
+  1's NIT: the bound counts ws-joins, not segments — tight dots
+  collapse into one iteration), the paren scan sees `.` not `(` →
   no mask → fail-DECLINE, boundary pinned. STRICT SUPERSET of the
   current pattern (round-1 reviewer's 38-cell differential + paren-scan
   simulation: anyViolation=false — the feared `@a. (x)` edge masks under
