@@ -42,12 +42,12 @@ sets.
 metadata; it never derives coordinates from a filename, local Maven repository
 path, archive contents, or `META-INF/pom.properties`.
 
-The supported `0.1.0` shape is:
+The supported `0.2.0` shape is:
 
 ```json
 {
   "dependencyCoordinateManifest": {
-    "schemaVersion": "0.1.0",
+    "schemaVersion": "0.2.0",
     "owner": "vulnerability-prioritization-engine/analysiscontext.Coordinator.Prepare",
     "fingerprint": "same-value-as-provenance.dependencyCoordinateFingerprint",
     "entries": [
@@ -98,6 +98,52 @@ must cover exactly those profiles, and every value must be `"explicit"`.
 `mavenInvocationFingerprint` and `effectivePomFingerprint` must each be a
 lowercase 64-character hexadecimal SHA-256 fingerprint. These fields are
 required even when `activeMavenProfiles` is empty.
+
+## Context digest
+
+The serialized `AnalysisContext` carries a top-level `contextDigest`:
+required under the authoritative 0.2.0 contract (the loader rejects its
+absence with `contextDigest is required` — mirroring the producer's
+`context_digest_missing`). It is the VPE-owned digest over nine
+provenance inputs (profileDigest, sourceFingerprint, dependencyFingerprint,
+dependencyCoordinateFingerprint, dependencyClasspathOrderFingerprint,
+generatedSourceFingerprint, buildFingerprint, toolchainFingerprint,
+analyzerFingerprint) with a name-token framing defined on the VPE side
+(`vpe-output-contract.md`). The adapter is a pure consumer:
+
+- **load and validate, never compute or re-emit** — the loader requires
+  the field, rejects explicit JSON `null`, and validates the nonblank
+  lowercase 64-hex SHA-256 shape; the adapter NEVER recomputes the digest
+  from provenance (VPE verifies it before emission) and NEVER emits it in
+  its output: the facts document carries no `contextDigest` key
+  (binding owner ruling; VPE keys `GraphEvidenceReport` from the digest
+  it computed);
+- **exposed** — the validated value is readable as
+  `AnalysisContext.contextDigest()`; `runMetadata.contextId` (from
+  `AnalysisContext.id()`, which VPE sets from the profile id) remains the
+  adapter's own run identity — a different concept from the digest;
+- **programmatic contexts keep it optional** — adapter-internal contexts
+  and e2e fixtures are not VPE emissions and need no digest.
+
+Schema identity is strict: the loader accepts only context schemaVersion
+0.2.0 and manifest schemaVersion 0.2.0 (owner
+`vulnerability-prioritization-engine/analysiscontext.Coordinator.Prepare`);
+an older context must be re-prepared by the producer. The 0.2.0 manifest
+row rules: `classpathEntry` is absolute in the JSON, a row outside the
+repository root carries its own row `fingerprint` (external
+`external:<digest>` identity), in-root rows may omit it (repo identity),
+and an empty `classifier` is accepted and normalized to absence. The
+classpath-order coupling mirrors the producer:
+`dependencyClasspathOrderFingerprint` is required with a non-empty
+classpath under a manifest and must be absent when the classpath is
+empty.
+
+The adapter currently tolerates-and-drops three always-emitted producer
+fields because it has no consumer for them yet: top-level `application`,
+`fixture.repositoryPath`, and top-level `sourceRevision` (the required
+`provenance.sourceRevision` is a separate field and is consumed). When the
+VPE contract lands consumers for these fields, their handling must be made
+explicit the same way.
 
 ## Java API versioning
 

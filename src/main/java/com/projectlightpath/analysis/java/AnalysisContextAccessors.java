@@ -27,6 +27,7 @@ abstract class AnalysisContextAccessors {
   final AnalysisContext.FrameworkBindingMetadata frameworkBindingMetadata;
   final AnalysisContext.Provenance provenance;
   final AnalysisContext.Handoff handoff;
+  final String contextDigest;
 
   AnalysisContextAccessors(AnalysisContext.Builder builder) {
     id = AnalysisContext.requireValue(builder.id, "context id");
@@ -58,6 +59,8 @@ abstract class AnalysisContextAccessors {
         builder.frameworkBindingMetadata, "framework binding metadata");
     provenance = java.util.Objects.requireNonNull(builder.provenance, "provenance");
     handoff = java.util.Objects.requireNonNull(builder.handoff, "handoff");
+    contextDigest = AnalysisContext.optionalFingerprint(
+        builder.contextDigest, "contextDigest");
   }
 
   public String id() {
@@ -102,6 +105,16 @@ abstract class AnalysisContextAccessors {
 
   public List<AnalysisContext.SourceRoot> generatedSourceRoots() {
     return generatedSourceRoots;
+  }
+
+  /**
+   * #245: the VPE-supplied context digest, validated at the wire and
+   * passed through — the adapter never derives it (VPE keys
+   * GraphEvidenceReport from the context; see PLAN-245.md).
+   * Null when the serialized context omits it.
+   */
+  public String contextDigest() {
+    return contextDigest;
   }
 
   /** Returns source roots explicitly included in this analysis. */

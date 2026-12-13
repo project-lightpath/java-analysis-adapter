@@ -386,7 +386,8 @@ class SourceArchiveInputModeTest {
     Files.writeString(sourceRoot.resolve("Application.java"),
         "package demo; class Application {}\n");
     ObjectNode root = json.createObjectNode();
-    root.put("schemaVersion", "0.1.0");
+    root.put("schemaVersion", "0.2.0");
+    root.put("contextDigest", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
     root.put("id", "input-mode-contract");
     root.put("fixtureId", "input-mode-contract");
     root.put("framework", "quarkus");

@@ -67,7 +67,10 @@ If you are producing one yourself, these are the fields the adapter
 validates — fail-closed, with a `manual Java analysis failed: …`
 message naming the problem if anything is missing or inconsistent:
 
-- identity and profile: `schemaVersion` (`0.1.0`), `id`, `framework`
+- identity and profile: `schemaVersion` (`0.2.0`), a required
+  `contextDigest` (lowercase 64-hex SHA-256; VPE computes it over the
+  provenance fingerprints — the adapter validates it and never derives
+  it), `id`, `framework`
   (`spring-boot` or `quarkus`), `frameworkVersion`, `javaRelease`,
   `analysisScope` (`PRODUCTION`/`TEST`), `selectedProfile`;
 - sources: `sourceRoots` (and `generatedSourceRoots`) with declared and

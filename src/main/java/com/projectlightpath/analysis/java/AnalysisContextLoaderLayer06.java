@@ -23,6 +23,72 @@ abstract class AnalysisContextLoaderLayer06 extends AnalysisContextLoaderLayer05
 
 
 
+  static AnalysisContext.DependencyCoordinateEntry manifestEntry(
+      JsonNode entryNode, Path repositoryRoot) {
+    if (entryNode == null || entryNode.isNull() || !entryNode.isObject()) {
+      throw new IllegalArgumentException("manifest entry must be a JSON object");
+    }
+    rejectUnknownFields(entryNode, ENTRY_FIELDS, "dependency coordinate manifest entry");
+    String classpathEntry = requiredText(
+        entryNode, "classpathEntry", "dependency coordinate classpathEntry");
+    if (!parsePath(classpathEntry, "dependency coordinate classpathEntry").isAbsolute()) {
+      throw new IllegalArgumentException(
+          "dependency coordinate classpathEntry must be absolute: " + classpathEntry);
+    }
+    Path normalized = normalizedPath(
+        classpathEntry,
+        "dependency coordinate classpathEntry",
+        repositoryRoot,
+        true,
+        false);
+    if (!existsNoFollow(normalized)) {
+      throw new IllegalArgumentException(
+          "dependency coordinate classpathEntry is unavailable: " + classpathEntry);
+    }
+    String rowFingerprint =
+        optionalText(entryNode, "fingerprint", "dependency coordinate entry fingerprint");
+    if (!normalized.startsWith(repositoryRoot) && rowFingerprint == null) {
+      throw new IllegalArgumentException(
+          "dependency coordinate classpathEntry outside the repository root requires a row "
+              + "fingerprint: " + classpathEntry);
+    }
+    return new AnalysisContext.DependencyCoordinateEntry(
+        normalized,
+        rowFingerprint,
+        requiredText(entryNode, "groupId", "dependency coordinate groupId"),
+        requiredText(entryNode, "artifactId", "dependency coordinate artifactId"),
+        requiredText(entryNode, "version", "dependency coordinate version"),
+        optionalClassifier(entryNode, "classifier"));
+  }
+
+  /**
+   * Reads the optional row classifier blank-tolerantly (VPE 0.2.0 accepts
+   * "" at decode; blank normalizes to absence). Classifier-specific: the
+   * entry fingerprint keeps the strict {@code optionalText} blank
+   * rejection.
+   */
+  static String optionalClassifier(JsonNode entryNode, String field) {
+    if (!entryNode.has(field)) {
+      return null;
+    }
+    JsonNode value = entryNode.get(field);
+    if (value == null || value.isNull() || !value.isTextual()) {
+      throw new IllegalArgumentException(
+          "dependency coordinate " + field + " must be a nonnull string");
+    }
+    String text = value.textValue();
+    return text.isBlank() ? null : text;
+  }
+
+  static List<AnalysisContext.DependencyCoordinateEntry> manifestEntries(
+      JsonNode entriesNode, Path repositoryRoot) {
+    List<AnalysisContext.DependencyCoordinateEntry> entries = new java.util.ArrayList<>();
+    for (JsonNode entryNode : entriesNode) {
+      entries.add(manifestEntry(entryNode, repositoryRoot));
+    }
+    return entries;
+  }
+
   /** Decodes the presence-aware dependency-coordinate manifest before model binding can erase it. */
   static AnalysisContext.DependencyCoordinateManifest dependencyCoordinateManifest(
       JsonNode root, Path repositoryRoot) {
@@ -67,7 +133,29 @@ abstract class AnalysisContextLoaderLayer06 extends AnalysisContextLoaderLayer05
         applicationClasses,
         classpathRequired,
         manifest,
-        provenance(document.provenance(), documentNode));
+        provenance(document.provenance(), documentNode),
+        contextDigest(documentNode));
+  }
+
+  /**
+   * Parses the VPE context digest off the raw root node (#245, #254):
+   * required on the serialized 0.2.0 handoff (mirrors the producer's
+   * `context_digest_missing`), an explicit null is rejected, and a
+   * present value must be a nonblank lowercase SHA-256. The adapter
+   * never derives or re-emits the digest — VPE computes and verifies it
+   * against provenance and keys GraphEvidenceReport from it.
+   */
+  static String contextDigest(JsonNode root) {
+    if (!root.has("contextDigest")) {
+      throw new IllegalArgumentException("contextDigest is required");
+    }
+    JsonNode value = root.get("contextDigest");
+    if (value == null || value.isNull()) {
+      throw new IllegalArgumentException("contextDigest must not be null");
+    }
+    String digest = requiredText(root, "contextDigest", "contextDigest");
+    validateFingerprint(digest, "contextDigest");
+    return digest;
   }
 
   /** Converts the validated JSON handoff document into an immutable context. */
