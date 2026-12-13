@@ -13405,4 +13405,55 @@ final class FrameworkEntrypointFactsTest {
             + "same masked-marker policy as Inject/Autowired; facts: "
             + injections);
   }
+
+  /**
+   * K250m (CodeRabbit round 1 on PR #252, discussion_r4901749612 —
+   * E-add-2 completeness): the shared masker's annotation-NAME pattern
+   * is ASCII-only and admits no `$` (TextLayer07:138), so K250g's exact
+   * shape under a Unicode-named carrier still fabricates bean evidence
+   * TODAY: the mask fails to recognize `@ΩCarrier250m`, leaves the
+   * argument interior visible, cdiBean counts the nested
+   * `@ApplicationScoped` VALUE, the file gate admits, and the member's
+   * REAL @Inject fact mints. The fixture carries the LITERAL U+03A9
+   * character (UTF-8 bytes) — PLAN-250 section 9.2's load-bearing
+   * encoding note: a raw six-character \\u03a9 escape TEXT would spell a
+   * backslash name neither pattern matches and pin nothing. The route
+   * is encoding-safe (Files.writeString UTF-8, adapter Files.readString
+   * UTF-8, advisory javac pins -encoding UTF-8). GREEN: the masker's
+   * name pattern widens to \p{javaJavaIdentifierStart}/
+   * \p{javaJavaIdentifierPart} (the JLS 3.8 classes; strict superset,
+   * $ and Unicode gain masking) and this cell flips with it.
+   */
+  @Test
+  void k250mUnicodeCarrierScopeValueTopLevelNotABean() throws IOException {
+    Path root = quarkusRoot("quarkus-k250m/src/main/java");
+    write(root, "demo/ΩCarrier250m.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        public @interface ΩCarrier250m {
+          ApplicationScoped value();
+        }
+        """);
+    write(root, "demo/Bean250m.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ΩCarrier250m(@ApplicationScoped)
+        public class Bean250m {
+          @Inject String real;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Bean250m#real")).count(),
+        "the @\u03a9Carrier250m(@ApplicationScoped) VALUE is not bean-defining "
+            + "evidence — the widened name class (JLS 3.8) lets the mask "
+            + "blank a Unicode-named carrier's arguments; facts: "
+            + injections);
+  }
 }
