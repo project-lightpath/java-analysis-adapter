@@ -222,22 +222,32 @@ record AnnotationSurfaceRow(
     List<String> canonicalFqns,      // jakarta + javax spellings
     OccurrenceScope scope,           // CLASS_HEADER | METHOD_BLOCK | PARAMETER
     SurfaceKind kind,                // the engine adapter + cell harness selector
-    Gate gate,                       // bean ∨ declared (the FES Gate enum shape)
-    List<ClassCoAnnotation> coAnnotations, // reuse of the FES record shape
+    Gate gate,                       // bean ∨ declared (OWN enum — FES's Gate is private; no FES edit)
+    List<ClassCoAnnotation> coAnnotations, // the FES record shape, re-declared here
     Certainty ceiling,               // e.g. POSSIBLE (routes, BFMRF:53-55)
     String rationale) {}             // the javadoc-preservation rule
 ```
 
-`SurfaceKind` (pilot): `ROUTE_CLASS_GATE`, `ROUTE_VERB`,
-`ROUTE_VALUE` (Path value arms), `ROUTE_MEDIA` (Consumes/Produces),
-`INJECTION_MARKER` (field/method/constructor blocks — METHOD_BLOCK
-scope, body-scoped guard). The route lane's rows: Path, GET, POST,
-PUT, PATCH, DELETE, HEAD, OPTIONS, Consumes, Produces (the §1R
-canonical sets verbatim); the injection rows: Inject, Autowired,
-Resource. `SpiSuperTypeRow` (frameworkBaseFqn → mechanism + member
-selector) and `RegistrationCallSiteRow` (receiverType + methodPattern
-→ bound member) are declared as records with EMPTY pilot contents and
-the ledger entries below.
+**Row identity = (simpleName, SurfaceKind, site form) — one row per
+consumed site form (round-3 review finding 1; a single-valued scope
+cannot express Path's and media's dual site forms).** `SurfaceKind`
+(pilot): `ROUTE_CLASS_GATE` (CLASS_HEADER), `ROUTE_CLASS_VALUE`
+(CLASS_HEADER), `ROUTE_METHOD_VALUE` (METHOD_BLOCK — Path's `:344`
+presence + `:276-278` values), `ROUTE_VERB` (METHOD_BLOCK),
+`ROUTE_MEDIA_CLASS` (CLASS_HEADER), `ROUTE_MEDIA_METHOD`
+(METHOD_BLOCK), `INJECTION_MARKER` (METHOD_BLOCK). The pilot's
+SEVENTEEN rows: Path ×3 (class gate / class values / method values —
+one canonical set, three site forms), GET/POST/PUT/PATCH/DELETE/
+HEAD/OPTIONS ×1 (ROUTE_VERB), Consumes/Produces ×2 (class + method
+media rows), Inject/Autowired/Resource ×1 (injection). Site consults
+are row-specific: `frs:75` → the Path class-gate row; `FRV:75` → the
+Path class-values row; `frs:344`+`frs:276-278` → the Path method
+row; `FRV:170-178` → the media class/method rows per block; the verb
+gate `frs:180` → the verb rows; the injection sites → the marker
+rows. The generator's axis applicability is then well-defined per
+row scope (axis 6 exercises CLASS_HEADER rows only). PARAMETER is
+schema-live, machinery deferred (round-3 finding 6: no harness, no
+adapter arm — a future PARAMETER row cannot be silently added).
 
 ### 1.2 The engine adapters (one policy, all sites — the round-1/2 folds as invariants)
 
@@ -271,12 +281,18 @@ Three front-ends over the existing engine, one per adapter class:
    which passes proxy/bean-map names under the Spring-hardcoded
    filter; and `canonicalSpringAnnotationTypes` (TextLayer04:86-92)
    MERGES three maps (route+proxy+bean). Therefore: the existing
-   boolean overload SURVIVES, delegating to the merged Spring
-   resolver (JFCV:96 untouched, behavior-identical); only the route
-   lane's arms pass row sets; the Spring route arms may keep the
-   boolean form (already canonical=true) — generalizing the filter
-   into the overload happens WITHOUT touching the condition lane's
-   merged-set semantics. No Spring behavior change.
+   boolean overload SURVIVES as INTERNAL DELEGATION (round-3
+   finding 4): canonical=true resolves the merged Spring set and
+   calls the set overload — the Spring call sites (FRS:282-284,
+   FRV:79-91, the media Spring arm :180-191) and the condition lane
+   (JFCV:96) stay BYTE-IDENTICAL; only the Quarkus arms pass row
+   sets. `argumentsOutcome`'s textual-parity source switches on the
+   boolean (:290-292) — the delegation preserves the Spring arm's
+   canonical textual scan unchanged; the Quarkus arms' internal
+   textual parity scans stay simple-name post-GREEN (round-3 finding
+   9 — benign: lookalike mirrors are excluded on both arms so the
+   fallback governs; one boundary sentence in §3). No Spring
+   behavior change.
 
 ### 1.3 Route lane rewiring (Quarkus arm only)
 
@@ -311,7 +327,8 @@ collapses into the adapter consult (same body).
 
 ### 1.5 The pilot rows (canonical set content, carried by the registry)
 
-The ten route rows and three injection rows carry exactly these
+The seventeen pilot rows (round-3 finding 1: one row per consumed
+site form) carry exactly these
 canonical sets (the pre-amendment `QUARKUS_REST_ANNOTATION_TYPES` /
 `INJECTION_MARKER_ANNOTATION_TYPES` content, now row data — one
 shared declaration, per-row rationale strings citing #262, the K81
@@ -334,15 +351,20 @@ family, and the relevant precedent):
   `hasInjectionAnnotation`, its AnnotationMarkerPolicyTest leak pin
   intact).
 
-Gate/co-annotation/ceiling fields for the pilot rows: route rows
-carry the route lane's existing gate semantics (class @Path required
-for Quarkus routes, `methodPathsAllowed:356`) and the POSSIBLE
-ceiling (BFMRF:53-55); injection rows carry the injection seam's
-existing gates (bean-gated per call site) and its existing certainty
-ladder. The pilot does NOT re-express working gate logic as data —
-the rows supply IDENTITY (sets + scope + kind); the scanner retains
-its flow-control (migration discipline: existing scanners stay;
-rows are consulted, not substituted).
+Gate/co-annotation/ceiling fields for the pilot rows (round-3
+review finding 3 — the inert-fields ruling): the pilot does NOT
+re-express working gate logic as data — the rows supply IDENTITY
+(sets + scope + kind); the scanner retains its flow-control
+(migration discipline: existing scanners stay; rows are consulted,
+not substituted). Therefore: `ceiling` is MACHINE-CHECKED — the
+consistency test asserts every route fact's certainty ≤ its row's
+ceiling (routes: POSSIBLE, BFMRF:53-55) and the injection rows'
+ceiling against the existing injection ladder, so a drifted ceiling
+fails loudly (the coverage declaration cannot silently go wrong);
+`gate`/`coAnnotations` are MIGRATION-SCHEMA-ONLY, documented as such
+in the row javadoc (declared for the registry-b/c consumers and
+future family migrations; no pilot adapter consumes them — the
+inert marker is explicit, never silent).
 
 **Mirror VALUES authority statement (round-1 finding 1):** the
 mirror arms keep values authority, now with canonical SET identity
@@ -449,9 +471,13 @@ generates its full matrix structurally; no family can skip a cell.
    precedent — if extraction ever learns to skip nested values, the
    axis fails and forces the ledger update).
 
-**Harnesses** (per SurfaceKind, reusing the existing test machinery
-— the `quarkusRoot(...)` fixture builders and fact-assertion helpers
-of JavaAnalysisAdapterTest/FrameworkEntrypointFactsTest):
+**Harnesses** (per SurfaceKind; round-3 finding 7: the existing
+machinery is PRIVATE to its test classes — `quarkusRoot`/
+`analyze` (FrameworkEntrypointFactsTest:12963/:12967), the context
+builder (JavaAnalysisAdapterTest:7733-7757) — so the generator
+carries its OWN small private fixture builders in the new test
+class, the E2eFixtureSupport pattern; ZERO edits to existing test
+files):
 - ROUTE_CLASS_GATE (Path class gate): route-existence + path
   assertions;
 - ROUTE_VERB: route httpMethod assertions;
@@ -486,25 +512,42 @@ the generator then reads the production rows (the test-side specs
 collapse into the production declaration — one source of truth; the
 RED receipt lives in the commit message).
 
-**Fixture-precondition rule (round-2 review finding 2 — every
-lookalike axis states its import state):** each row × axis cell gets
-its OWN fresh fixture root (the #259 per-cell-root discipline), and
-the lookalike-decline templates carry NO canonical single-type
-import of the row's simple name — the real sibling annotations in
-the same fixture are QUALIFIED-SPELLED (`@jakarta.ws.rs.Path("/r")`
-on the class, the K262e coherent reading). Rationale: a canonical
-import makes the simple spelling bind the import (JLS 6.4.1: import >
-same-package), so a lookalike fixture that imports the real name
-admits post-GREEN and cannot go green — the axis would be
-self-contradictory. Positive-control axes (canonical-admit, the
-media `MediaType` shape) import freely in their own isolated roots.
+**Fixture-precondition rules (round-2 finding 2 + round-3 finding
+2):** each row × axis cell gets its OWN fresh fixture root (the #259
+per-cell-root discipline). (a) IMPORT STATE: the lookalike-decline
+templates carry NO canonical single-type import of the row's simple
+name — the real sibling annotations in the same fixture are
+QUALIFIED-SPELLED (`@jakarta.ws.rs.Path("/r")` on the class, the
+K262e coherent reading). Rationale: a canonical import makes the
+simple spelling bind the import (JLS 6.4.1: import > same-package),
+so a lookalike fixture that imports the real name admits post-GREEN
+and cannot go green — the axis would be self-contradictory. (b) ARM
+ISOLATION: every NON-probed annotation in the harness template is
+held CANONICAL (real imports), and only the probed row's name is
+lookalike-only — a route mints through gate+verb+values together,
+so withholding all imports would make the cell conjunction-shaped
+and a partial GREEN (one arm left simple-name) would pass silently
+(the pre-amendment K262a/K262c discipline: K262a holds @GET real +
+lookalike class @Path only; K262c holds the real @Path import +
+lookalike verb only). (c) The injection harness seeds an ADMITTED
+canonical bean (`@ApplicationScoped`), lookalike only the probed
+marker (the issue comment's own derived-cell shape).
+Positive-control axes (canonical-admit, the media `MediaType`
+shape) import the ROW'S canonical spelling freely in their own
+isolated roots (round-3 finding 10: "jakarta import" means the row's
+canonical import — Autowired has no jakarta spelling).
 
-**Budget note:** 13 rows × 5-9 applicable axes ≈ 75-90 small
+**Budget note:** 17 rows × 4-9 applicable axes ≈ 80-100 small
 in-JVM-compilation fixtures — comparable to the existing suite's
-scale (1602 tests). If the RED run shows the lane budget exploding,
-the per-row axes may batch into one dynamic test per row × axis
-GROUP with multiple assertions (still generated, still named per
-row × axis) — a measured, documented fold, not a scope cut.
+scale (1602 tests). PARALLELISM (round-3 finding 8): a single
+@TestFactory's dynamic tests serialize; the generator therefore
+SPLITS its factories across one test class per SurfaceKind (route
+classes + injection class), so the class-level parallelism of
+junit-platform.properties parallelizes the load. If the RED run
+still shows the lane budget exploding, the per-row axes may batch
+into one dynamic test per row × axis GROUP with multiple assertions
+(still generated, still named per row × axis) — a measured,
+documented fold, not a scope cut.
 
 **Bespoke cells that stay** (they pin seam facts outside the
 per-row matrix):
@@ -592,8 +635,8 @@ is either COVERED (row + generated matrix) or DECLARED (ledger entry
 with name, direction, boundary sentence, issue link) — the
 "incomplete scans must be visible" rule applied to surface coverage.
 
-Pilot ROWS: the ten Quarkus REST route rows + the three
-injection-marker rows (§1.5). Pilot LEDGER ENTRIES (schema live,
+Pilot ROWS: the seventeen registry rows (Path ×3 site forms, seven
+verbs, media ×4, three injection markers — §1.5). Pilot LEDGER ENTRIES (schema live,
 rows deferred — follow-up ROWS, never new scanners, per the
 amendment):
 
@@ -661,7 +704,13 @@ sequencing block: Track 2 DECLARES (does not fix) that residual.
 - **COVER_262_01**: Track 2's ledger + consistency test + the three
   pin-the-miss cells first (green on the UNCHANGED tree — their RED
   would mean a miss pin is wrong): the ledger entries, the coverage
-  doc, the cells, receipts in the commit message.
+  doc, the cells, receipts in the commit message. The COVER-stage
+  consistency test lands its COVER-SAFE subset only (ledger
+  well-formedness + pin citations — round-3 finding 10); the full
+  rows-vs-ledger completeness check and the ceiling machine-check
+  land at GREEN, when the production registry exists (the Quarkus
+  surfaces' coverage status flips from ledger-entry to row between
+  the two commits, by design, noted in both commit messages).
 - **RED_262_01**: the generator + test-declared row specs (tests
   only, zero production edits); every applicable axis-cell fails or
   passes exactly as §2.1 predicts (the RED run is the empirical
