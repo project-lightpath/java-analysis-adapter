@@ -208,9 +208,18 @@ final class InheritedInjectionKeys {
   private static String maskedDeclarationWindow(
       SourceMetadataScannerState.InjectionPoint point) {
     String raw = point.file().source();
-    String masked = SourceMetadataScanner.maskAnnotationArguments(
-        SourceMetadataScanner.maskStringLiterals(
-            SourceMetadataScanner.stripComments(raw)));
+    // CR2 §6 (bot 4905615057, the byte-equivalence receipts): the
+    // per-file CACHED lazy chain — structuralSource (stripComments
+    // at read time, offset-preserving) -> literals -> annotation
+    // args, single-sourced with the window's former inline chain —
+    // so a 1,000-field component masks the file ONCE, not once per
+    // point. The cache revalidates raw equality per hit
+    // (SourceMetadataScannerFileExtracts.of), so the anchor probe
+    // below reads the same byte-for-byte masked text the inline
+    // chain produced (K132's chain invariants hold; the anchor
+    // probe is unchanged by construction).
+    String masked =
+        SourceMetadataScannerFileExtracts.of(point.file()).declarationMaskedSource();
     if (masked.charAt(point.sourceOffset()) != raw.charAt(point.sourceOffset())) {
       return null;
     }

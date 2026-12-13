@@ -177,7 +177,11 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
                 scanner, model.framework, injection.file(),
                 injection.ownerType(), promotedTypes,
                 producerEvidenceOwners,
-                InheritedInjectionKeys.witnessPointDefensesDecline(injection),
+                // 4905615057: LAZY — pure predicate, invoked only at
+                // the producer conjunct when the owner is in the
+                // evidence set (never for Spring, constructors, or
+                // gate-early-arm shapes).
+                () -> InheritedInjectionKeys.witnessPointDefensesDecline(injection),
                 SourceMetadataScanner.anonymousTypeContaining(
                     injection.file(),
                     SourceMetadataScanner.declarationStart(
