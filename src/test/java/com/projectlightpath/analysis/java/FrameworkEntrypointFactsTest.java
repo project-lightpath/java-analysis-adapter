@@ -12043,11 +12043,15 @@ final class FrameworkEntrypointFactsTest {
         @Path("/outer158")
         public class Outer158 {
           public static class Factory {
-            @Produces Helper158 make() { return null; }
+            @Produces Widget158 make() { return null; }
             @Inject Helper158 instanceWidget;
             @Inject static Helper158 staticWidget;
           }
         }
+        """);
+    write(root, "demo/Widget158.java", """
+        package demo;
+        public class Widget158 { }
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
@@ -12121,6 +12125,122 @@ final class FrameworkEntrypointFactsTest {
         "the real field's fact is present once (not twice — the "
             + "twin carries a different source offset); facts: "
             + injections);
+  }
+
+  /**
+   * K160 (#243 CodeRabbit round 1, CR-4): a PRIVATE base
+   * initializer is never suppressed — ArC's MethodOverrideKey
+   * includes visibility and private methods are never overridden
+   * (the getAllInjectionPoints receipt: bottom-up seenMethods, but
+   * isOverriden returns false for private). The plain name+params
+   * key suppressed a private base initializer against the child's
+   * private namesake; the key domain now carries the VISIBILITY
+   * token and a private base initializer stays witnessed.
+   */
+  @Test
+  void k160PrivateInitializerNeverSuppressed() throws IOException {
+    Path root = quarkusRoot("quarkus-k160/src/main/java");
+    write(root, "demo/Helper160.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper160 { }
+        """);
+    write(root, "demo/Base160.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base160 {
+          @Inject private void init(Helper160 helper) { }
+        }
+        """);
+    write(root, "demo/Child160.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child160 extends Base160 {
+          private void init(Helper160 helper) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base160#init"))
+            .count(),
+        "the PRIVATE base initializer is retained (a private child "
+            + "namesake never overrides it — ArC isOverriden returns "
+            + "false for private); facts: " + injections);
+  }
+
+  /**
+   * K161 (#243 CodeRabbit round 1, CR-5): the initializer key
+   * domain compares parameter IDENTITIES, not source spellings —
+   * (a) a RESPELLING override (`java.lang.String` vs `String`)
+   * suppresses the base initializer exactly as ArC's erased
+   * MethodOverrideKey does; (b) a same-SIMPLE-name DIFFERENT-type
+   * overload (`demo.Helper161` vs `other.Helper161`) does NOT
+   * suppress (the text keys collided and wrongly kept both before
+   * the identity domain; the canonical correlation resolves both
+   * cases).
+   */
+  @Test
+  void k161InitializerParameterIdentity() throws IOException {
+    Path root = quarkusRoot("quarkus-k161/src/main/java");
+    write(root, "demo/Helper161.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper161 { }
+        """);
+    write(root, "other/Helper161.java", """
+        package other;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper161 { }
+        """);
+    write(root, "demo/Base161.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base161 {
+          @Inject void respelled(java.lang.String value) { }
+          @Inject void init(demo.Helper161 helper) { }
+        }
+        """);
+    write(root, "demo/Child161.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child161 extends Base161 {
+          void respelled(String value) { }
+          void init(other.Helper161 helper) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base161#respelled"))
+            .count(),
+        "the RESPELLING override suppresses the base initializer "
+            + "(java.lang.String and String are ONE type — identity, "
+            + "not spelling); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base161#init"))
+            .count(),
+        "the same-SIMPLE-name DIFFERENT-type overload does NOT "
+            + "suppress the base initializer (demo.Helper161 != "
+            + "other.Helper161 — the identity domain keeps the "
+            + "genuine overload); facts: " + injections);
   }
 
   /**
