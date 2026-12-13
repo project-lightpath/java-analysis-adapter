@@ -149,8 +149,24 @@ static String maskAnnotationArguments(String source) {
     // annotation (@Named$k, JavacFrameworkAnnotationMigrationTest:1021)
     // is pinned by State:99's ASCII INJECT_FIELD arm over RAW source,
     // never by this masker.
+    // Issue #250 CodeRabbit round 2 (whitespace in qualified annotation
+    // names): `@ demo . Carrier(@Scope)` COMPILES (JLS 3.5 token
+    // separation; JLS 6.5 qualified-name joins carry whitespace), so
+    // the name pattern tolerates whitespace after the `@` and around
+    // the dots. The dot-join group is BOUNDED {0,64}: the unbounded
+    // form StackOverflowErrors java.util.regex at ~8k joins on hostile
+    // input (Loop.match ~6 frames/iteration — reachable input, since
+    // the textual scanner reads files that fail advisory javac); the
+    // bound is behavior-neutral on every realistic name, and a
+    // >64-segment shape stops mid-name so the paren scan declines —
+    // pinned by AnnotationMarkerPolicyTest's bound64/bound65/hostile-9k
+    // cells. Strict superset of the round-1 pattern (probed: 47-cell
+    // differential + whole-corpus walk, zero divergences); whitespace
+    // INSIDE a simple name is deliberately not covered — the group
+    // requires a dot at every join (`@Fo o` is two JLS 3.5 tokens).
     Matcher matcher =
-        Pattern.compile("@\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}.]*")
+        Pattern.compile(
+            "@\\s*\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierPart}.]*){0,64}")
             .matcher(prepared);
     while (matcher.find()) {
       int opening = matcher.end();
