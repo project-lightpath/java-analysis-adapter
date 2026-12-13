@@ -341,8 +341,18 @@ final class FrameworkBeanScanning {
       String maskedBlock = SourceMetadataScanner.maskAnnotationArguments(
           SourceMetadataScanner.maskStringLiterals(
               SourceMetadataScanner.stripComments(method.annotationBlock())));
+      // CodeRabbit round-4 4905615059 (CRITICAL, compile-level): the
+      // #247-merged cdiProducerAnnotation overload requires the
+      // DECLARING OWNER as its second argument — this two-arg call
+      // (written against the pre-#247 signature) broke compilation of
+      // the whole lane. The owner-scoped overload ALSO carries the
+      // #246 item B member-shadow discipline
+      // (memberTypeShadowsImportFor(file, "Produces", ownerTypeName)),
+      // which delivers bot 4904313839's fix (the K133/K90 class) for
+      // this producer-EVIDENCE walk — the K182 cell pins it.
       return framework == AnalysisContext.Framework.QUARKUS
-          ? scanner.cdiProducerAnnotation(file, maskedBlock)
+          ? scanner.cdiProducerAnnotation(
+              file, scanner.ownerTypeFor(file, method), maskedBlock)
           : scanner.springBeanAnnotation(file, maskedBlock);
     }
 
