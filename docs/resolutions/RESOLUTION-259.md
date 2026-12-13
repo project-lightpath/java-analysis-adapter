@@ -102,9 +102,22 @@ present), `SourceMetadataScannerState:170` /
 route-mechanism registry (the FES AnnotationMechanism lane) for plain
 Jakarta REST routes is a follow-up family candidate, not in-PR.
 
-## Evidence
+## Evidence (EVIDENCE_259 receipts)
 
-GREEN gates (receipts appended per EVIDENCE_259): `make adapter-test`
-(zero failures), `make java-lint` (zero findings, digest-pinned
-Temurin 17.0.21.1), `make adapter-coverage` (JaCoCo line floor 0.85,
-merge-blocking CI check).
+- `make adapter-test`: BUILD SUCCESS, zero failures — 1602 tests
+  (default, 1 skipped pre-existing), 1 (large-archive), 321 (sootup);
+  all executions zero failures (run on GREEN tree, 2026-12-13).
+- `make java-lint`: PASS — PMD enforced findings 23 (GodClass 4),
+  all within the reviewed baseline; new findings 0 (the printed
+  "Fixture/new finding" row is the gate actor's own self-test lane,
+  final verdict PASS, BUILD SUCCESS; digest-pinned Temurin 17.0.21.1
+  via the bootstrap path).
+- `make adapter-coverage`: PASS — jacoco `check@coverage-floor` "All
+  coverage checks have been met" (bundle line covered-ratio >= 0.85,
+  ManualAnalysisMain excluded; the 17-lane + sootup executions + the
+  JDK-25 java25 execution appending to the same jacoco.exec; tests
+  1602+1+321+14 all green under the agents).
+- Dedication: the RED and GREEN receipts are in the RED_259_01/
+  GREEN_259_01 commit messages; the plan loop's four adversarial
+  rounds and the implementation review (IMPL-SOUND 0.92, two folds in
+  REVIEW_259_01) are recorded in PLAN-259 and above.
