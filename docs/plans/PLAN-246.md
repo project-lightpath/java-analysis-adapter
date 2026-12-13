@@ -1347,3 +1347,72 @@ whether FileExtracts.maskedSource needs a new accessor (PMD-safe
 placement) and whether InjectionMemberScanning's other callers
 (componentOrPath's masks chain — FrameworkInjectionScanning:148-151
 ALREADY masks on its own path, unchanged) are untouched.
+
+### §CR5 round-1 folds (R5-F1..F8, the plan-review round's verdict: ~72% as-written, clears >90% folded)
+
+- **R5-F1 MAJOR (BINDING): the {0,N} bound does NOT close the SOE
+  class alone — the OUTER LEAD `+` recurses per-annotation rep and
+  SOEs at ~850 adjacent annotations (-Xss1m; the {0,63} args cap
+  leaves it alive to 1000+). BOTH quantifiers get probed bounds: the
+  args alternation `*` -> `{0,63}` AND the lead `+` -> `{1,127}`
+  (5x margin under the plan-review round's measured onset of 650+ at
+  -Xss1m; every receipt pile — 800 SEPARATE one-annotation fields —
+  is 1 lead rep each, unaffected; at-cap parity probed identical).
+  Above-cap fields (64+ nested groups in one arg; 128+ annotations on
+  one field — beyond any real-world shape) fail closed. The modifier
+  `*` loop SOEs only on non-compiling input (3200 reps) — declared
+  residual. GREEN must re-probe both caps at -Xss1m.
+- **R5-F2 MAJOR: k167's RED premise is stack-dependent** — the raw
+  800-pair pile does NOT crash at this host's default 2048k gate
+  stack (raw boundary ~3200); the fixture sizes to >=4000 pairs so
+  the RED fires by SOE on the mac lane too, and the cell comment
+  records the stack dependence (CR's Corretto/CI run ~1m stacks).
+- **R5-F3 MAJOR: k166's arm orderings pinned** — the vanish-RED arms
+  are the INJECT-FIRST spellings (`@Inject @Named("a)b") H f;` —
+  probe row 1; today 0 facts); the annotation-first twins
+  (`@Foo(...) @Inject H f;`) ALREADY mint today BARE (group1=`@Inject
+  `, the leading annotation lost) — the `<- qualifier-preservation
+  delta is pinned by the in-repo escaped-quote mirror-parity cell
+  (qualifiers surface there), NOT by FactsTest observability; the
+  k166 draft spells every arm explicitly.
+- **R5-F4 MAJOR (the unenumerated verdict delta — a BUG CLOSES): the
+  masked match KILLS the in-body in-literal mint.** Today the raw
+  matcher fabricates a field from INSIDE a string literal
+  (`void m() { String s = "@Inject H ghost;"; }` mints `ghost` — the
+  false-DEFINITE primary bug class, the §C in-literal residual row
+  "stays true"); post-mask NO MATCH. k166 gains the ghost arm (assert
+  ZERO facts for the ghost name — RED today by the fabricated fact's
+  EXISTENCE), and the §CR5 erratum supersedes the §C in-literal-mint
+  residual row.
+- **R5-F5 MINOR: the >cap fail-closed mechanism is RESTART-INSIDE-
+  THE-ARG, not type-blocking** — with nested-group args the scan at
+  n=64 produces a garbage span whose `=[^;]*;` tail swallows the real
+  field; the no-mint verdict holds only while inner annotations are
+  not injection-spelled. k167's >cap arm asserts ZERO facts FROM THE
+  FILE (no fabricated names at all, either ordering), and the
+  residual register names the injection-spelled-inner-annotation
+  edge (>63 nested groups with an @Inject-spelled inner value CAN
+  fabricate) with the #243 link.
+- **R5-F6 MINOR: the masker's text-block `\""`-before-closer
+  divergence** (3 early closes; a spurious literal swallows following
+  code; length still preserved so slicing stays safe) — newly
+  REACHABLE for INJECT_FIELD by this fix: fields after such a block
+  flip mint->vanish on masked input while minting today. Valid-but-
+  rare Java; named §CR5 residual with the probe receipt; the masker-
+  level fix is #243 scope.
+- **R5-F7 MINOR (prose fixes):** the accessor EXISTS
+  (`FileExtracts.literalMaskedSource()`, eagerly computed final in the
+  constructor — no new accessor, no PMD/CPD surface; the plan's
+  "add if missing"/"anonymousTypes caches it" wording was wrong);
+  string delimiters are KEPT (only CONTENTS blanked — the pattern's
+  classes accept the kept quotes); the match site is
+  InjectionMemberScanning:30.
+- **R5-F8 NIT: k159 post-fix** — under masked input the in-header
+  garbage match never fires; the Q1 innermost==null branch becomes
+  defensive-dead for that fixture. The cell re-runs green (probe
+  row); the fold marks the null-check defensive-dead so
+  implementation review does not re-flag it.
+
+Sequencing unchanged (cells RED-first -> masked-match+slice + both
+bounds -> probes -> gates -> the implementation-review loop re-audits
+plan alignment INCLUDING these folds).
