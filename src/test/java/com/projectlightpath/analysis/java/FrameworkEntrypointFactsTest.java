@@ -14216,7 +14216,7 @@ final class FrameworkEntrypointFactsTest {
         import jakarta.inject.Inject;
         @ApplicationScoped
         public abstract class Base149 {
-          @Inject Helper149 privateField;
+          @Inject private Helper149 privateField;
           @Inject Helper149 packageField;
           Object doc = "snippet: @Inject Helper149 fake;";
           Object docTbl = \"\"\"
@@ -14360,7 +14360,13 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k155StrictRetryBijectionOwnerFilterSuppresses() throws IOException {
     Path root = quarkusRoot("quarkus-k155/src/main/java");
-    write(root, "demo/Both155.java", """
+    // CodeRabbit round-4 4905615071 (fixture validity): the fixture
+    // names the file Base155.java — a valid compilation unit for the
+    // public abstract Base155 (the former Both155.java filename
+    // mismatch polluted the cell with a javac filename error); both
+    // owners still share the file, so the multi-type path holds for
+    // the child AND the base arm alike by construction.
+    write(root, "demo/Base155.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.enterprise.event.Observes;
@@ -14382,9 +14388,9 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(0, entrypoints(facts, "demo.Base155#onEvt").size(),
         "the STRICT retry's bijection sees the OWNER-scoped textual "
             + "siblings only — the child's override suppresses the "
-            + "inherited observer (the file is single-type for the "
-            + "base arm AND the retry must not re-open the "
-            + "cross-owner sibling count); facts: "
+            + "inherited observer (the multi-type file takes BOTH "
+            + "owners through the strict path AND the retry must "
+            + "not re-open the cross-owner sibling count); facts: "
             + facts.frameworkFacts());
   }
 
@@ -14952,6 +14958,499 @@ final class FrameworkEntrypointFactsTest {
             .count(),
         "the child's own initializer emits through the direct arm; "
             + "facts: " + injections);
+  }
+
+  /**
+   * K169 (#243 internal round-2 pin, §3): the EMPTY-TOKEN pair
+   * claims ACROSS packages — a cross-package bean child's PROVEN
+   * canonical-identical public override suppresses a PUBLIC base
+   * initializer (public/protected share the empty visibility token
+   * and are overridable from any package, the MethodOverrideKey
+   * receipt). The base emits NOTHING; the child's own initializer
+   * emits (the K164-pattern control — the child's-own-fact half).
+   */
+  @Test
+  void k169CrossPackagePublicOverrideClaims() throws IOException {
+    Path root = quarkusRoot("quarkus-k169/src/main/java");
+    write(root, "help/Helper169.java", """
+        package help;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper169 { }
+        """);
+    write(root, "packa/Base169.java", """
+        package packa;
+        import help.Helper169;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base169 {
+          @Inject public void init(Helper169 helper) { }
+        }
+        """);
+    write(root, "packb/Child169.java", """
+        package packb;
+        import help.Helper169;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import packa.Base169;
+        @ApplicationScoped
+        public class Child169 extends Base169 {
+          @Inject public void init(Helper169 helper) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("packa.Base169#init"))
+            .count(),
+        "the cross-package PROVEN canonical public override claims "
+            + "the PUBLIC base initializer across packages (the "
+            + "empty-token pair — public/protected methods are "
+            + "overridable from any package); the base is "
+            + "suppressed, no fact; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("packb.Child169#init"))
+            .count(),
+        "the child's own initializer emits through the direct arm "
+            + "(the K164-pattern control); facts: " + injections);
+  }
+
+  /**
+   * K170 (#243 internal round-2 pin, §3): the same-package public
+   * child claims the PACKAGE-PRIVATE base — WITH a proven canonical
+   * identity the empty-token child satisfies the package branch
+   * (K164's own complement: cross-package claims decline,
+   * same-package claims fire). The base emits NOTHING; the child's
+   * own initializer emits.
+   */
+  @Test
+  void k170SamePackagePublicChildClaimsPackageBase() throws IOException {
+    Path root = quarkusRoot("quarkus-k170/src/main/java");
+    write(root, "demo/Helper170.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper170 { }
+        """);
+    write(root, "demo/Base170.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base170 {
+          @Inject void init(Helper170 helper) { }
+        }
+        """);
+    write(root, "demo/Child170.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class Child170 extends Base170 {
+          @Inject public void init(Helper170 helper) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base170#init"))
+            .count(),
+        "the SAME-PACKAGE public child's PROVEN override claims the "
+            + "package-private base initializer (the package branch "
+            + "WITH proof — K164's complement); the base is "
+            + "suppressed, no fact; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Child170#init"))
+            .count(),
+        "the child's own initializer emits through the direct arm; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K175 (#243 CodeRabbit round-3 §5.3, redesigned per the §6 merge
+   * baseline: the anonymous owner marker is now NON-collidable —
+   * the #246 item A closure — so the cell pins the witness arm's
+   * DECLINE directly): a REAL default-package eligible base named
+   * {@code unknown} stays admitted through the witness channel
+   * (exactly ONE fact for its inherited field), while an
+   * anonymous-body member sharing the SAME field name never mints a
+   * second fact through the witness arm — the defenses (the
+   * anonymous-position probe at the gate, the scope gate and the
+   * anchor probe at the defended arms) hold the line. The
+   * pre-merge 'unknown' collision channel is dead (the
+   * non-collidable marker); this cell proves the DECLINE does not
+   * depend on the collision's absence.
+   */
+  @Test
+  void k175WitnessArmAnonymousParityHolds() throws IOException {
+    Path root = quarkusRoot("quarkus-k175/src/main/java");
+    write(root, "demo/Helper175.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper175 { }
+        """);
+    // NOTE (a fixture-hygiene receipt): the pair lives in package
+    // demo — the DEFAULT-PACKAGE bare-name extends (Kid175 extends
+    // unknown with no import possible) sits in the pre-existing
+    // extends-resolution gap (the #246 seam: bare-no-import and
+    // package-qualified extends never resolve; single-type import
+    // and same-PACKAGE names do). Same-package demo keeps the
+    // witness channel live for BOTH pairs.
+    write(root, "demo/unknown.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class unknown {
+          @Inject Helper175 ghost;
+        }
+        """);
+    write(root, "demo/Turbo.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Turbo {
+          @Inject Helper175 turboGhost;
+        }
+        """);
+    write(root, "demo/Kid175.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Kid175 extends unknown { }
+        """);
+    write(root, "demo/TurboKid.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class TurboKid extends Turbo { }
+        """);
+    write(root, "demo/Outer175.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        public class Outer175 {
+          Object holder = new Runnable() {
+            @Inject Helper175 ghost;
+            @Override public void run() { }
+          };
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Turbo#turboGhost"))
+            .count(),
+        "the normally-named control base (abstract, bean-annotated, "
+            + "package demo) witnesses through its bean child — "
+            + "the CONTROL pair isolating the witness channel; facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("unknown#ghost"))
+            .count(),
+        "the REAL eligible base named unknown keeps its inherited "
+            + "field admitted through the witness channel (the bean "
+            + "child Kid175 witnesses it); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("#ghost"))
+            .count(),
+        "the anonymous-body member sharing the field NAME never "
+            + "mints a second #ghost fact — the witness arm's "
+            + "defenses (anonymous-position probe, scope gate, "
+            + "anchor probe) decline it even though a REAL "
+            + "witnessed member of the same name exists (bot "
+            + "4904627078: the pre-merge 'unknown' collision is "
+            + "dead under the non-collidable marker; the decline "
+            + "must not depend on the collision's absence); facts: "
+            + injections);
+  }
+
+  /**
+   * K176 (#243 CodeRabbit round-3 §5.2): the post-outer TOP-LEVEL
+   * producer-nesting probe — a top-level Factory declared AFTER
+   * another top-level type in the same multi-type file (no import
+   * reliance: fully-qualified annotations). The position-resolved
+   * owner (ownerTypeFor) is NOT the file's typeName, so the
+   * member gate's top-level arm does not self-serve the Factory;
+   * the PRODUCER-EVIDENCE arm admits it (ArC registers the
+   * unscoped producer declarer as @Dependent — a TOP-LEVEL
+   * shape-eligible producer owner is a real bean whose @Inject
+   * members are real injections).
+   */
+  @Test
+  void k176PostOuterTopLevelProducerNestingAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k176/src/main/java");
+    write(root, "demo/Helper176.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper176 { }
+        """);
+    write(root, "demo/Widget176.java", """
+        package demo;
+        public class Widget176 { }
+        """);
+    write(root, "demo/Pair176.java", """
+        package demo;
+        class Outer176 { }
+        class Factory176 {
+          @jakarta.enterprise.inject.Produces
+          Widget176 make() { return null; }
+          @jakarta.inject.Inject Helper176 helper;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Factory176#helper"))
+            .count(),
+        "the post-outer TOP-LEVEL Factory (owner != the file's "
+            + "typeName, no import reliance) admits through the "
+            + "producer-evidence arm — an ArC @Dependent "
+            + "producer-declaring bean whose @Inject member is a "
+            + "real injection (bot 4904627079's probe, pinned "
+            + "green); facts: " + injections);
+  }
+
+  /**
+   * K178 (CR2 fix 1's #250-closure CONTROLS, born-green under the
+   * mint): a nested {@code @Wrap178(@Inject)} VALUE no longer MINTS
+   * a point at all (hasInjectionAnnotation masks annotation args,
+   * the #250 E-add-1 receipt) — the wrapped member never reaches
+   * the NEW arms on either path, and the defense's args-masked
+   * window check would decline it even if the mint ever regressed.
+   * The direct controls admit on both paths.
+   */
+  @Test
+  void k178WrappedInjectValueControlsNeverMint() throws IOException {
+    Path root = quarkusRoot("quarkus-k178/src/main/java");
+    write(root, "demo/Helper178.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper178 { }
+        """);
+    write(root, "demo/Widget178.java", """
+        package demo;
+        public class Widget178 { }
+        """);
+    write(root, "demo/Wrap178.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        public @interface Wrap178 {
+          Inject value();
+        }
+        """);
+    write(root, "demo/Bean178.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        public class Bean178 {
+          public static class Factory {
+            @Produces Widget178 make() { return null; }
+            @Wrap178(@Inject) Helper178 wrapped;
+            @Inject Helper178 direct;
+          }
+        }
+        """);
+    write(root, "demo/Base178.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base178 {
+          @Wrap178(@Inject) Helper178 wrappedField;
+          @Inject Helper178 directField;
+        }
+        """);
+    write(root, "demo/Child178.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child178 extends Base178 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Bean178$Factory#wrapped"))
+            .count(),
+        "the @Wrap178(@Inject) nested value never mints — the #250 "
+            + "mint-level closure (born-green control; plan §1.1's "
+            + "K165-as-renamed Wrap arms, rescoped by the §6(A) "
+            + "amendment); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base178#wrappedField"))
+            .count(),
+        "the witness-path wrapped control never mints; facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Bean178$Factory#direct"))
+            .count(),
+        "the direct producer-path control admits; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base178#directField"))
+            .count(),
+        "the direct witness-path control admits; facts: " + injections);
+  }
+
+  /**
+   * K181 (CR2's Fix1xFix2 PAIRWISE composed CONTROL, born-green):
+   * the wrapped marker over a lambda-initializer field — neither
+   * the mint (#250 closure) nor, on any regression, the '='-capped
+   * args-masked window would admit it; the DIRECT lambda-
+   * initializer field witnesses through the '=' cap (the witness
+   * arm carries the pairwise pin; the producer arm composes the
+   * same two defenses through the same helper — K180's producer
+   * arms and K178's producer controls hold the individual legs).
+   */
+  @Test
+  void k181ComposedWrappedLambdaControlsHold() throws IOException {
+    Path root = quarkusRoot("quarkus-k181/src/main/java");
+    write(root, "demo/Defaults181.java", """
+        package demo;
+        public class Defaults181 { }
+        """);
+    write(root, "demo/Helper181.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper181 { }
+        """);
+    write(root, "demo/Widget181.java", """
+        package demo;
+        public class Widget181 { }
+        """);
+    write(root, "demo/Wrap181.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        public @interface Wrap181 {
+          Inject value();
+        }
+        """);
+    write(root, "demo/Base181.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base181 {
+          static Object build(java.util.function.Function<String, Object> fn) {
+            return fn;
+          }
+          @Wrap181(@Inject) Helper181 wrapped = build((final String value) -> value);
+          @Inject Helper181 direct = build((final String value) -> value);
+        }
+        """);
+    write(root, "demo/Child181.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child181 extends Base181 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base181#wrapped"))
+            .count(),
+        "the composed wrapped+lambda shape never admits (the mint "
+            + "closure owns it; a mint regression would still meet "
+            + "the args-masked window and the '=' cap); facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base181#direct"))
+            .count(),
+        "the direct lambda-initializer control witnesses through "
+            + "the '=' cap (the composed fix1xfix2 pairwise cell, "
+            + "§1 spec corrections); facts: " + injections);
+  }
+
+  /**
+   * K182 (CR2 fix 3's pin, BORN-GREEN — delivered by GREEN_243_R4_
+   * CRITICAL 848de039 via the #247 owner-scoped
+   * cdiProducerAnnotation's memberTypeShadowsImportFor discipline;
+   * this cell pins the producer-EVIDENCE walk's half, the distinct
+   * seam from #247's candidate-walk cells k142/k143): a member
+   * {@code @interface Produces} in the declaring type's enclosing
+   * chain shadows the single-type import (JLS 6.4.1) — the nested
+   * Factory's simple-@Produces method never enters
+   * producerEvidenceOwners; the fully-qualified Qualified sibling
+   * admits.
+   */
+  @Test
+  void k182ProducerMemberShadowLeavesEvidenceSet() throws IOException {
+    Path root = quarkusRoot("quarkus-k182/src/main/java");
+    write(root, "demo/Helper182.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper182 { }
+        """);
+    write(root, "demo/Widget182.java", """
+        package demo;
+        public class Widget182 { }
+        """);
+    write(root, "demo/Outer182.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        public class Outer182 {
+          public @interface Produces { }
+          public static class Factory {
+            @Produces Widget182 make() { return null; }
+            @Inject Helper182 helper;
+          }
+          public static class Qualified {
+            @jakarta.enterprise.inject.Produces Widget182 make() { return null; }
+            @Inject Helper182 helper;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Outer182$Factory#helper"))
+            .count(),
+        "the member-scope @interface Produces shadows the import "
+            + "(JLS 6.4.1) — the simple-@Produces method never "
+            + "enters producerEvidenceOwners and the nested "
+            + "Factory's @Inject member declines (bot 4904313839, "
+            + "delivered by the owner-scoped overload; K133/K90 "
+            + "class); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Outer182$Qualified#helper"))
+            .count(),
+        "the FULLY-QUALIFIED producer control admits — the shadow "
+            + "never touches a canonical qualified spelling; facts: "
+            + injections);
   }
 
   /**
@@ -15647,6 +16146,7 @@ final class FrameworkEntrypointFactsTest {
         import jakarta.inject.Inject;
         import jakarta.enterprise.inject.Vetoed;
         @Vetoed
+        @ApplicationScoped
         public class VetoedChild151 extends Lonely151 { }
         """);
 
