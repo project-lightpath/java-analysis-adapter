@@ -11873,6 +11873,257 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K155 (#243 CodeRabbit round 1, CR-7 — a REGRESSION): the STRICT
+   * retry passes EVERY method of the file into the bijection's
+   * textual-declaration list — the bijection filters by name and
+   * arity but NOT owner, so a one-file base+child where the child
+   * carries the observer override AND an extra textual overload
+   * compares 3 textual siblings against 2 indexed members,
+   * abstains, keeps the TEXT key, and RETAINS the extra inherited
+   * observer where pre-change text-to-text keys suppressed it. The
+   * strict path's textual declarations must be filtered to the
+   * owner before the bijection.
+   */
+  @Test
+  void k155StrictRetryBijectionOwnerFilterSuppresses() throws IOException {
+    Path root = quarkusRoot("quarkus-k155/src/main/java");
+    write(root, "demo/Both155.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base155 {
+          void onEvt(@Observes String event) { }
+        }
+        @ApplicationScoped
+        class Child155 extends Base155 {
+          void onEvt(@Observes String event) { }
+          void onEvt(@Observes Integer event) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER);
+    assertEquals(2, entrypoints(facts, "demo.Child155#onEvt").size(),
+        "the child's override and its overload both emit through "
+            + "the direct arm; facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.Base155#onEvt").size(),
+        "the STRICT retry's bijection sees the OWNER-scoped textual "
+            + "siblings only — the child's override suppresses the "
+            + "inherited observer (the file is single-type for the "
+            + "base arm AND the retry must not re-open the "
+            + "cross-owner sibling count); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * K156 (#243 CodeRabbit round 1, CR-1): the producer-evidence
+   * walk's anonymous gate misses GENERIC-QUALIFIED allocations —
+   * {@code new G<String>.I<Integer>() { @Produces ... }}: the parser
+   * skips the type arguments, sees a following DOT (not '('), and
+   * records no anonymous range. The anonymous producer then records
+   * the enclosing {@code Factory} as its owner and the evidence arm
+   * admits Factory's OWN injection members. NOTE: the reviewer's
+   * literal spelling ({@code new G<String>.I<Integer>()}) is NOT
+   * legal Java — inner-class qualification requires
+   * {@code expr.new Inner(...)}. The LEGAL spelling
+   * ({@code new G<String>().new I<Integer>()}) tests GREEN on this
+   * tree (no phantom; verified by run). This cell therefore probes
+   * the reviewer's LITERAL MALFORMED spelling through the K154
+   * doctrine: the bounded model must decline the phantom producer
+   * for non-compiling inputs too.
+   */
+  @Test
+  void k156GenericQualifiedAnonymousProducerNoEvidence() throws IOException {
+    Path root = quarkusRoot("quarkus-k156/src/main/java");
+    write(root, "demo/Helper156.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper156 { }
+        """);
+    write(root, "demo/Outer156.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        public class Outer156 {
+          static class Helper {}
+          public static class Factory {
+            @Inject Helper156 widget;
+            Object seed = new G<String>.I<Integer>() {
+              @Produces Helper156 make() { return null; }
+            };
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Outer156$Factory"))
+            .count(),
+        "a GENERIC-QUALIFIED anonymous allocation's producer never "
+            + "records the enclosing Factory as evidence owner (the "
+            + "type-member scope check at the producer walk); "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K157 (#243 CodeRabbit round 1, CR-2): a nested annotation VALUE
+   * must not count as a producer declaration —
+   * {@code @Wrap(@Produces) Widget make()}: isProducer's occurrence
+   * scan does not mask annotation arguments, so the nested VALUE
+   * matches and the owner enters the evidence set. The F1 mask
+   * runs before the evidence check (the candidate-arm overmatch
+   * half is the #246 pre-existing seam; the EVIDENCE-arm admission
+   * is this PR's).
+   */
+  @Test
+  void k157NestedProducesValueNoEvidence() throws IOException {
+    Path root = quarkusRoot("quarkus-k157/src/main/java");
+    write(root, "demo/Helper157.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper157 { }
+        """);
+    write(root, "demo/Outer157.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @Path("/outer157")
+        public class Outer157 {
+          @interface Wrap { Produces value(); }
+          public static class Factory {
+            @Inject Helper157 widget;
+            @Wrap(@Produces.class) void setup() { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Outer157$Factory"))
+            .count(),
+        "an @Wrap(@Produces.class) VALUE (arguments masked for the "
+            + "evidence check) never admits the Factory's members; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K158 (#243 CodeRabbit round 1, CR-3): the producer-evidence arm
+   * must not admit a {@code static} {@code @Inject} member of the
+   * evidence owner — the field scanner records statics (the #246
+   * seam) and the new branch bypassed the witness's defenses. The
+   * SAME point defenses (static/final window, literal anchor,
+   * member scope) apply to the producer branch; the instance
+   * member keeps admitting (both halves pinned).
+   */
+  @Test
+  void k158ProducerArmDefendsStaticMembers() throws IOException {
+    Path root = quarkusRoot("quarkus-k158/src/main/java");
+    write(root, "demo/Helper158.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper158 { }
+        """);
+    write(root, "demo/Outer158.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @Path("/outer158")
+        public class Outer158 {
+          public static class Factory {
+            @Produces Helper158 make() { return null; }
+            @Inject Helper158 instanceWidget;
+            @Inject static Helper158 staticWidget;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Outer158$Factory#instanceWidget"))
+            .count(),
+        "the producer-evidence arm still admits the owner's INSTANCE "
+            + "member; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Outer158$Factory#staticWidget"))
+            .count(),
+        "a STATIC @Inject member never admits through the "
+            + "producer-evidence branch (the branch carries the "
+            + "same static/final defense as the witness); facts: "
+            + injections);
+  }
+
+  /**
+   * K159 (#243 CodeRabbit round 1, CR-6): the witness LOOKUP must
+   * not admit a literal-twin by member NAME — a base with a real
+   * {@code @Inject Helper helper;} AND a string literal spelling
+   * the SAME member name: the builder correctly declines the
+   * literal point (the anchor probe) but the lookup matches by
+   * (owner, name), so the twin mints with the literal's source
+   * offset. The defenses re-run at the lookup (K149 used different
+   * names, so its pin missed the collision — the reviewer's
+   * same-name shape).
+   */
+  @Test
+  void k159LiteralTwinNameCollisionDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k159/src/main/java");
+    write(root, "demo/Helper159.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper159 { }
+        """);
+    write(root, "demo/Base159.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base159 {
+          @Inject Helper159 helper;
+          String doc = "snippet: @Inject Helper159 helper;"
+        }
+        """);
+    write(root, "demo/Child159.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child159 extends Base159 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.size(),
+        "exactly the REAL field's fact emits — the literal-twin with "
+            + "the same member name declines at the witness lookup "
+            + "(the defenses re-run there); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base159#helper"))
+            .count(),
+        "the real field's fact is present once (not twice — the "
+            + "twin carries a different source offset); facts: "
+            + injections);
+  }
+
+  /**
    * K150 (#243 item 1, C7vu-, RED): inherited INITIALIZER methods
    * with ArC's bottom-up seenMethods dedup — the base's
    * {@code @Inject} initializer that the bean child does NOT
