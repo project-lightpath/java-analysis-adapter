@@ -16105,7 +16105,7 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(SemanticCallFacts.Certainty.DEFINITE, initFacts.get(0).certainty(),
         "the ABSENCE retention rides the ladder CERTAIN to DEFINITE "
             + "(the §2 partition's leg-4 side — the over-cap "
-            + "direction this cell pins; a cross-name abstraction "
+            + "direction this cell pins; a cross-name abstention "
             + "leak reads it POSSIBLE, which is what the pre-fix "
             + "tree shipped); facts: " + injections);
     assertEquals(1, otherFacts.size(),

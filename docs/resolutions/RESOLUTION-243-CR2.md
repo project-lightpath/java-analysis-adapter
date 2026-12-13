@@ -101,3 +101,49 @@ fixed).
   the annotation — the empty-facts signature) is receipted in
   9bc72927's message; it is the same import-present/marker-absent
   pins-nothing defect class AGENTS §(d) names.
+
+## The implementation adversarial-review loop (post-EVIDENCE)
+
+Round 1 (verdict REVISE-FIRST@93) found one verdict-changing
+deviation and one pinned lacuna; both closed with their own
+RED/GREEN pair (a55e9793 / a2a09797) and the loop closed round 2
+at IMPLEMENTATION-SOUND 94:
+
+- Round-1 finding 1 (MAJOR): classifyRetention's sibling loop had
+  silently dropped §2's SAME-NAME scope — a cross-name same-arity
+  text sibling demoted unrelated members' retentions (leg-4
+  absences and leg-3 rules-declines read ABSTENTION instead of
+  CERTAIN; decline-direction, unpinned). FIXED with the
+  namePrefixOfKey conjunction (the baseKeyNames first-NUL rule,
+  byte-identical semantics by the round-2 review's boundary
+  probes) and K184's red-verified pin (init read POSSIBLE
+  pre-fix, DEFINITE post-fix).
+- Round-1 finding 2 (MAJOR): the partition's CERTAIN side was
+  pinned by nothing — a classify-everything-ABSTENTION regression
+  left the entire suite green. CLOSED by K184 (the leg-4 absence
+  rides to DEFINITE) and K185 (the leg-3 rules-decline rides to
+  DEFINITE); the round-2 review re-derived that all three
+  mutation directions now have exactly the right red cells
+  (over-cap → K184/K185; cap-removal → K171-K174; scope-removal
+  → K184's init-DEFINITE).
+- Round-1 finding 3 (#246-ROUTE): the @Inject canonical gate
+  declines a genuine plain @Inject under `import jakarta.inject.*;`
+  (the #246 item B wildcard-import seam family; the @Observes gate
+  manifests it too; cdiProducerAnnotation grew its own explicit
+  wildcard arm — this gate got the DOCUMENTED RESIDUAL paragraph
+  instead, per the amendment-E pattern; never widened in-PR).
+- Round-1 findings 4/5 (prose): the "only NESTED owners" comment
+  reworded per K176's receipt (second-or-later top-level types
+  reach the producer arm); K150's dropped javadoc heading restored.
+- Round-1 finding 6 (NIT): observesMethodTextTwinKey's per-base
+  double correlation walk ACCEPTED as receipted (pure, guarded
+  downstream, one extra correlation pass per ELIGIBLE BASE with
+  observed methods — not the per-POINT hot path 4905615057 was
+  about; THIS bullet is the record the GREEN message pointed to).
+- Round-2 findings 1/2: this section is the record (the round-2
+  "recorded in RESOLUTION-243-CR2" pointer), and K184's
+  "abstention" typo fixed.
+- Gates after the loop's changes (fresh runs): make adapter-test
+  exit 0 BUILD SUCCESS; make java-lint exit 0, "PMD new findings:
+  0; resolved baseline findings: 2".
+
