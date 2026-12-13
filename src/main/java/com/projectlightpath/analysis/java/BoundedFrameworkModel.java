@@ -582,6 +582,17 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       if (request.activeTypeMatchDeclined()) {
         return SemanticCallFacts.Certainty.POSSIBLE;
       }
+      // Issue #211 D14-2 (PLAN-211 §14, the BLOCKING R1 finding, the
+      // #202 cap pattern): an exact rule whose producer-signature row
+      // match rested on a descriptor the correlation DECLINED is not
+      // provable — the textual rendering javac disproves cannot ground
+      // a DEFINITE. Caps BOTH exact arms (exactBindingSelection and
+      // exactCandidateSelection ride the same unproven row match).
+      // Flag-off constructs no abstentions; the goldens keep their
+      // DEFINITE.
+      if (producerSignatureMatchUnproven(request)) {
+        return SemanticCallFacts.Certainty.UNRESOLVED;
+      }
       // CR2 §2 (bot 4904313834, the Major): the WITNESS-ARM
       // CERTAINTY CAP. A witnessed retained base point whose
       // retention rests on an UN-PROVEN claim abstention (either
@@ -599,19 +610,20 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // gate-admitted points carry false here and pass their gate
       // grade; the producer arm carries no identity decision at all
       // (proof-by-construction admissions).
+      // ORDERING (CodeRabbit round-5 on the thread, cell K186): the
+      // POSSIBLE-grade witness cap sits AFTER every UNRESOLVED-grade
+      // cap — a point where BOTH the witness abstention and an
+      // UNRESOLVED trigger apply (K186: the producer-signature row
+      // resting on a javac-disprovable textual descriptor at a
+      // witnessed-by-abstention point) keeps the STRONGER
+      // UNRESOLVED; the pre-fix order short-circuited POSSIBLE and
+      // silently skipped the UNRESOLVED caps. NOTE: the sibling
+      // interaction with the PRE-EXISTING activeTypeMatchDeclined
+      // POSSIBLE cap above (PR #200) is the same ordering class —
+      // routed to #246 per the boundary rule, out of this issue's
+      // scope (never re-ordered in-PR).
       if (request.witnessRetentionAbstention()) {
         return SemanticCallFacts.Certainty.POSSIBLE;
-      }
-      // Issue #211 D14-2 (PLAN-211 §14, the BLOCKING R1 finding, the
-      // #202 cap pattern): an exact rule whose producer-signature row
-      // match rested on a descriptor the correlation DECLINED is not
-      // provable — the textual rendering javac disproves cannot ground
-      // a DEFINITE. Caps BOTH exact arms (exactBindingSelection and
-      // exactCandidateSelection ride the same unproven row match).
-      // Flag-off constructs no abstentions; the goldens keep their
-      // DEFINITE.
-      if (producerSignatureMatchUnproven(request)) {
-        return SemanticCallFacts.Certainty.UNRESOLVED;
       }
       return exactBindingSelection(request)
               || exactCandidateSelection(request)
