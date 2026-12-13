@@ -23,95 +23,6 @@ abstract class AnalysisContextLoaderLayer06 extends AnalysisContextLoaderLayer05
 
 
 
-  static AnalysisContext.DependencyCoordinateEntry manifestEntry(
-      JsonNode entryNode, Path repositoryRoot) {
-    if (entryNode == null || entryNode.isNull() || !entryNode.isObject()) {
-      throw new IllegalArgumentException("manifest entry must be a JSON object");
-    }
-    rejectUnknownFields(entryNode, ENTRY_FIELDS, "dependency coordinate manifest entry");
-    String classpathEntry = requiredText(
-        entryNode, "classpathEntry", "dependency coordinate classpathEntry");
-    if (!parsePath(classpathEntry, "dependency coordinate classpathEntry").isAbsolute()) {
-      throw new IllegalArgumentException(
-          "dependency coordinate classpathEntry must be absolute: " + classpathEntry);
-    }
-    Path normalized = normalizedPath(
-        classpathEntry,
-        "dependency coordinate classpathEntry",
-        repositoryRoot,
-        true,
-        false);
-    if (!existsNoFollow(normalized)) {
-      throw new IllegalArgumentException(
-          "dependency coordinate classpathEntry is unavailable: " + classpathEntry);
-    }
-    String rowFingerprint =
-        optionalText(entryNode, "fingerprint", "dependency coordinate entry fingerprint");
-    if (!normalized.startsWith(repositoryRoot) && rowFingerprint == null) {
-      throw new IllegalArgumentException(
-          "dependency coordinate classpathEntry outside the repository root requires a row "
-              + "fingerprint: " + classpathEntry);
-    }
-    return new AnalysisContext.DependencyCoordinateEntry(
-        normalized,
-        rowFingerprint,
-        requiredText(entryNode, "groupId", "dependency coordinate groupId"),
-        requiredText(entryNode, "artifactId", "dependency coordinate artifactId"),
-        requiredText(entryNode, "version", "dependency coordinate version"),
-        optionalClassifier(entryNode, "classifier"));
-  }
-
-  /**
-   * Reads the optional row classifier blank-tolerantly (VPE 0.2.0 accepts
-   * "" at decode; blank normalizes to absence). Classifier-specific: the
-   * entry fingerprint keeps the strict {@code optionalText} blank
-   * rejection.
-   */
-  static String optionalClassifier(JsonNode entryNode, String field) {
-    if (!entryNode.has(field)) {
-      return null;
-    }
-    JsonNode value = entryNode.get(field);
-    if (value == null || value.isNull() || !value.isTextual()) {
-      throw new IllegalArgumentException(
-          "dependency coordinate " + field + " must be a nonnull string");
-    }
-    String text = value.textValue();
-    return text.isBlank() ? null : text;
-  }
-
-  static List<AnalysisContext.DependencyCoordinateEntry> manifestEntries(
-      JsonNode entriesNode, Path repositoryRoot) {
-    List<AnalysisContext.DependencyCoordinateEntry> entries = new java.util.ArrayList<>();
-    for (JsonNode entryNode : entriesNode) {
-      entries.add(manifestEntry(entryNode, repositoryRoot));
-    }
-    return entries;
-  }
-
-  /** Decodes the presence-aware dependency-coordinate manifest before model binding can erase it. */
-  static AnalysisContext.DependencyCoordinateManifest dependencyCoordinateManifest(
-      JsonNode root, Path repositoryRoot) {
-    if (!root.has("dependencyCoordinateManifest")) {
-      return AnalysisContext.DependencyCoordinateManifest.absent();
-    }
-    JsonNode node = root.get("dependencyCoordinateManifest");
-    if (node == null || node.isNull() || !node.isObject()) {
-      throw new IllegalArgumentException("dependencyCoordinateManifest must be a JSON object");
-    }
-    rejectUnknownFields(node, MANIFEST_FIELDS, "dependencyCoordinateManifest");
-    String schemaVersion = requiredText(node, "schemaVersion", "manifest schemaVersion");
-    String owner = requiredText(node, "owner", "manifest owner");
-    JsonNode entriesNode = node.get("entries");
-    if (entriesNode == null || entriesNode.isNull() || !entriesNode.isArray()) {
-      throw new IllegalArgumentException("manifest entries must be a non-null array");
-    }
-    List<AnalysisContext.DependencyCoordinateEntry> entries = manifestEntries(entriesNode, repositoryRoot);
-    String fingerprint = manifestFingerprint(node, entries);
-    return new AnalysisContext.DependencyCoordinateManifest(
-        schemaVersion, owner, fingerprint, entries);
-  }
-
   static ContextInputs contextInputs(ContextDocument document, JsonNode documentNode) {
     validateSchema(document);
     String id = required(document.id(), "context id");
@@ -124,7 +35,7 @@ abstract class AnalysisContextLoaderLayer06 extends AnalysisContextLoaderLayer05
     boolean classpathRequired = dependencyClasspathRequired(documentNode);
     AnalysisContext.DependencyCoordinateManifest manifest = dependencyCoordinateManifest(
         documentNode, repositoryRoot);
-    return new ContextInputs(
+    ContextInputs inputs = new ContextInputs(
         id,
         framework,
         fixtureId,
@@ -135,6 +46,29 @@ abstract class AnalysisContextLoaderLayer06 extends AnalysisContextLoaderLayer05
         manifest,
         provenance(document.provenance(), documentNode),
         contextDigest(documentNode));
+    sourceRevision(document, documentNode);
+    return inputs;
+  }
+
+  /**
+   * #256: the top-level sourceRevision is a producer cross-check
+   * (mirrors VPE validateContextIdentity): required non-blank, and it
+   * must equal provenance.sourceRevision. Validation mirror only — the
+   * value is never bound into the model or re-emitted.
+   */
+  static void sourceRevision(ContextDocument document, JsonNode root) {
+    JsonNode value = root.get("sourceRevision");
+    if (value == null || value.isNull() || !value.isTextual()
+        || value.textValue().isBlank()) {
+      throw new IllegalArgumentException("analysis context sourceRevision is required");
+    }
+    String revision = value.textValue();
+    if (!revision.equals(document.provenance() == null
+        ? null
+        : document.provenance().sourceRevision())) {
+      throw new IllegalArgumentException(
+          "analysis context sourceRevision must match provenance.sourceRevision");
+    }
   }
 
   /**

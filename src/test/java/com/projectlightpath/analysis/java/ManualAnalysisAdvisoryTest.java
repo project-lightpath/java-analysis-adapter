@@ -555,6 +555,7 @@ class ManualAnalysisAdvisoryTest {
     node.put("framework", "quarkus");
     node.put("frameworkVersion", "3.40.1");
     node.put("javaRelease", 17);
+    node.put("sourceRevision", "test-revision");
     node.put("repositoryRoot", root.toString());
     node.put("selectedProfile", "test");
     node.put("analysisScope", "production");
