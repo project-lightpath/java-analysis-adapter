@@ -1250,3 +1250,100 @@ again; U1 re-runs k148/k156/k157/k161/K161-family; plan-review loop to
 PLAN-SOUND >90% BEFORE implementation (the U2 `)`-in-string DELTA and
 the k146-family interaction are the sharp probes); implementation-review
 loop to IMPLEMENTATION-SOUND >90% or escalate.
+
+## §CR5 — CodeRabbit round 5 on PR #247: the string-aware scanner + the bounded alternation
+
+Round 5 (thread 4902920333, two findings): a MAJOR stability defect
+(the repeated paren arm SOEs at ~800 reps — CR's Corretto 17.0.21.1
+probe: a string argument containing consecutive `()` pairs; the caller
+does not recover, the analysis dies) and a Minor functional loss
+(`@Inject @Named("a)b") H f;` field-vanish — CR REJECTS the round-4
+#243-residual wave-off for this shape: it is a NEW loss of
+previously-supported output and the AGENTS visibility rule applies).
+Both findings share ONE root cause, verified against the tree:
+**INJECT_FIELD matches the UNMASKED structuralSource** — string
+contents inject `()`, `)`, `;` into the arg scan. The sibling
+INITIALIZER_FIELD scanner already matches the LITERAL-MASKED source
+(FileExtracts.literalMaskedSource — TextLayer15
+extractInitializerFields precedent); INJECT_FIELD is the outlier.
+maskStringLiterals is LENGTH- AND OFFSET-PRESERVING (LiteralMasker
+masks the source's own char[] copy, blanking literal contents and
+delimiters to spaces, escapes handled) — so a masked match keeps all
+group offsets valid against the raw text.
+
+- **V1+V2 (the root-cause fix — masked match, raw slice)**:
+  InjectionMemberScanning matches INJECT_FIELD against the file's
+  literal-masked structural source (the ALREADY-COMPILED
+  FileExtracts.maskedSource — the anonymousTypes() path caches it;
+  add the accessor if missing) and recovers each captured group's
+  ORIGINAL text by slicing `file.structuralSource()` at
+  `matcher.start(n)/end(n)`. Only group (1) (the mixed lead — the
+  annotation text feeding qualifier extraction) carries literals;
+  groups (3)/(4) are identifiers. Downstream behavior
+  (hasInjectionAnnotation, hasModifier, the §F chain — which masks
+  annotation arguments itself) sees byte-identical RAW text for
+  every match that exists today. Effects, each probe-pinned:
+  (a) V2 fixed — `@Named("a)b")`: the `)` is masked to a space, the
+  arg closes at its own paren, the field MINTS (RED today: vanish);
+  the nested-string twin `@Foo(a = @Role("x)y")) @Inject H f;`
+  mints too; (b) V1's probe manifestation fixed — in-string `()`
+  pairs cannot reach the alternation (a 800-pair string arg MINTS;
+  RED today: StackOverflowError kills the whole analysis); (c) BONUS
+  correct-match recoveries from the same root (pin the
+  representative): `@X({"a;b"})` — a `;` inside a brace-interior
+  STRING was a documented unparseable-args residual (vanish); masked,
+  the brace group matches and the field mints again. Language
+  identity row to re-probe (potentially DELTA, honest receipt if so):
+  initializer strings containing `;` (`@Inject H f = "x;y";`) — the
+  raw tail today terminates at the in-string `;` (a match with an odd
+  boundary); the masked tail terminates at the real `;` — verify
+  group(4)/mint identity holds, probe before committing to it.
+  - **V1's residual root — the unbounded alternation rep count**:
+    masking removes the REALISTIC trigger, but a VALID annotation
+    arg list with hundreds of one-level nested groups
+    (`@Foo(a=@Y(1), b=@Y(2), …)`) still drives the alternation reps
+    → SOE per CR's probe (Java's Loop node recurses per rep; their
+    boundary: 400 OK / 800 SOE at -Xss1m). Per CR's directive
+    ("remove recursive repetition OR use non-recursive scanning"),
+    the alternation gets a PROBED BOUND: `*` → `{0,N}` with N chosen
+    from an empirical -Xss1m safe-margin probe (draft N=63; the
+    plan-review round must run the probe and pin N). ABOVE-cap args
+    take the args-skip fail-closed path (the established residual
+    class — field-vanish, documented, #243 link; an annotation arg
+    list with >63 members is beyond any real-world shape).
+- **Cells**: **k166** (V2 arms): `@Inject @Named("a)b") H f;` MINTS
+  with the @Named qualifier preserved; the nested-string twin MINTS;
+  the `@X({"a;b"})` recovery arm MINTS; controls `@Named("ab")` MINT,
+  the CR4 static shapes unchanged (RED today: the first three arms
+  vanish — no facts). **k167** (V1 arms): a Spring fixture whose
+  string argument contains 800 consecutive `()` pairs — the analysis
+  COMPLETES and the field MINTS (RED today: the cell ERRORS with
+  StackOverflowError through the production path); the >cap nested-
+  args arm (N+1 nested groups in one arg list) completes fail-closed
+  (no mint, NO crash) — the bound tripwire. Regression re-runs: the
+  P2 family + k163/k165 + the escaped-quote mirror-parity pair + the
+  k146 orders + the 44-shape/braced/n=800 probe suite re-runs on the
+  FINAL atom (the atom bytes change only at the {0,N} quantifier);
+  the in-literal k159 row re-probes (masked input now).
+- **Prose folds**: RESOLUTION-246 gains the §CR5 erratum — the
+  round-4 residual register's vanish-condition wording is
+  SUPERSEDED by this round's masked match (the `)`-in-string entries
+  move from residual to FIXED; the above-cap-nested-args entry is
+  the surviving residual). The round-4 inline reply's #243 wave-off
+  stands as history; the new inline reply states the reversal
+  openly (CR's rejection was right — AGENTS visibility).
+
+Sequencing: masked-match+slice (V2 root) → the alternation bound
+probe + {0,N} (V1 root) → the cells RED-first → gates → the
+implementation-review loop. Sharp probes for the plan review: the
+offset-preservation claim vs escaped quotes and text blocks (probe
+`"\\"`, `"\"`, `"""…"""` in arg positions — the masker's
+text-block branch blanks 3-char delimiters — verify group offsets
+stay aligned); whether ANY existing suite cell matches the
+raw-pattern-but-not-masked-pattern (grep the fixture corpus for
+group-boundary-relevant literal shapes — the k159 in-literal row is
+the known one: its behavior must be re-probed and its cell re-run);
+whether FileExtracts.maskedSource needs a new accessor (PMD-safe
+placement) and whether InjectionMemberScanning's other callers
+(componentOrPath's masks chain — FrameworkInjectionScanning:148-151
+ALREADY masks on its own path, unchanged) are untouched.
