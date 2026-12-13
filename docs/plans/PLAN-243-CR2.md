@@ -78,20 +78,38 @@ SIBLING-AGGREGATION RULE (within ONE child, over the same-name
 child key set — the round-3 blocker's one sentence): a CLAIM
 (proven-equal, token-compatible) DOMINATES everything; otherwise
 ANY same-arity text sibling that is not itself provably-unequal
-CAPS at abstention — abstention dominates rules-declines,
-unequals, and absence. Refinement: a text sibling whose ARITY
-provably differs cannot be an override → it does not cap (no
-abstention needed). PIN CELL: the mixed-sibling shape — a
-canonical package-private base + cross-package bean child
-declaring a proven public override PLUS an uncorrelated text
-same-arity sibling — must cap (the single-sibling catcher alone
-does not pin this).
+CAPS at abstention — abstention dominates rules-declines and
+unequals (within ONE child absence cannot coexist with siblings:
+absence IS the empty sibling set). ARITY DERIVATION (the round-4
+blocker, pre-committed): arity on BOTH sides comes from METADATA
+only — the point's `parameters().size()` threaded alongside the
+key from `memberKeysByOwner` (where it is in hand), and the
+child side's `SourceMetadata.parameters(...)` count — NEVER from
+key-text comma counting: a text section renders
+`Map<String.String>,` (one param, two commas) and the canonical
+domain carries the same hazard, so comma-derived arity
+fabricates a `init(Map<String,String>)` base against a raw-typed
+override `init(Map)` as "arity differs" → no cap → CERTAIN where
+ArC's descriptor-level key sees both erase to `init(Map;)V` →
+suppressed → the fabricated DEFINITE that passes both named pins
+and every K163-family cell. THE GENERIC/RAW COMPANION PROBE CELL
+(a canonical generic-typed base + a raw-typed uncorrelated child
+sibling) is mandatory alongside the two other pins. PIN CELL: the
+mixed-sibling shape — a canonical package-private base +
+cross-package bean child declaring a proven public override PLUS
+an uncorrelated text same-arity sibling — must cap (the
+single-sibling catcher alone does not pin this). The no-cap
+legs: the arity-refinement leg is pinned by the companion cell;
+the proved-unequal leg by K161; the private-rides-with-text-
+sibling leg is an ACCEPTED unpinned residual (both misreadings
+decline-safe, the round-4 reviewer's own verification).
 
 MULTI-WITNESS RULE (across children and across same-named-base
 file merges — `InheritedInjectionScanning`'s union-merge carries
 the per-key classification with CERTAIN-dominance): a key rides
 the ladder iff AT LEAST ONE child's retention was CERTAIN;
-abstention-only contributions cap at POSSIBLE. CERTAIN kinds:
+abstention-only contributions cap at POSSIBLE. CERTAIN kinds (the absence entry is base-canonical only —
+a base-TEXT key retained by absence reads leg 1 first, the cap):
 absence; proven non-claim (the rules-declines); proved-non-match
 (UNEQUAL canonical domains — the genuine-overload leg, the
 round-3 finding 2); private-token declines (the code's private
@@ -100,9 +118,10 @@ private never overrides — the round-3 finding 4 winner = RIDE).
 FIELD KEYS classify CERTAIN unconditionally (wholesale
 witnessing never flows the claim machinery — the cap cannot fire
 on the C7vu- shape itself). States: TWO certainty states
-(CERTAIN, ABSTENTION-CAPPED) produced by three reasons —
-never-claimed-by-absence is a REASON for certain, not a third
-state (the round-3 finding 8 reword).
+(CERTAIN, ABSTENTION-CAPPED); the reasons group into three
+TAXONOMIC families — never-claimed, proven-retention,
+unproven-abstention — while the four CERTAIN kinds enumerated
+above stay the operative list (the count was descriptive).
 
 THREADING: the filter evaluates the three arms ONCE into a local
 envelope (point + witness-claim-state), threading the boolean
