@@ -460,3 +460,93 @@ rather than sweep" note as the adoption path.
   0.86. Confidence after fold: 0.94 — the ledger is complete per the
   exhaustive classification; reviewer rounds 1-4 converge with no
   defect in the code-change design.
+
+## 9. CodeRabbit round 1 on PR #252 — the E-add-1/2 completeness finding (plan addendum, 2026-12-12)
+
+Thread discussion_r4901749612 (Minor, Functional Correctness, anchored
+TextLayer13:206), fact-checked against the tree before acceptance:
+
+- VERIFIED: `maskAnnotationArguments`'s name pattern
+  `@[A-Za-z_][\w.]*` (TextLayer07:137-138) is ASCII-only and admits
+  no `$`. JLS 3.8 identifiers are Unicode letters, digits, currency
+  and connecting punctuation — `@\u03a9x250m(@ApplicationScoped)` is
+  legal Java, the masker's regex does not match the name, the argument
+  interior stays visible, and `cdiBean`/`hasInjectionAnnotation` see
+  the nested scope/inject occurrence THROUGH the mask (the exact
+  E-add-1/2 blindness, surviving the fix for exotic-but-legal
+  carriers). SAME direction at merge-base and at the #248 tip
+  (pre-existing pattern), but the FINDING's blast radius is OUR fix's
+  completeness claim — the fix is in-diff for this PR.
+- The javac mirror side ALREADY knows the shape: JavacAnnotationAccess:75
+  carries a live `'@' not followed by [A-Za-z_]: Unicode or $ name`
+  handling comment — the textual masker is the laggard.
+
+### 9.1 The fix (GREEN, one shared policy again)
+
+Widen the ONE name pattern inside the shared masker
+(TextLayer07:137-138) to the JLS-faithful classes:
+
+`@\p{javaJavaIdentifierStart}[\p{javaJavaIdentifierPart}.]*`
+
+- `\p{javaJavaIdentifierStart}`/`\p{javaJavaIdentifierPart}` map
+  exactly to `Character.isJavaIdentifierStart/Part` — Unicode letters,
+  `$`, and every JLS 3.8 continuation char. STRICT SUPERSET of the old
+  ASCII pattern: ASCII behavior byte-identical (no green cell can
+  break; K132's literal-free idempotence cell is ASCII input), only
+  legal non-ASCII carrier names GAIN masking. 1:1
+  length-preserving unchanged; the stripComments/maskStringLiterals
+  internal chain unchanged; RAW blocks still never masked for value
+  consumers (single-site change inside the masker both helpers share).
+- Every mask consumer inherits (cdiBean, hasInjectionAnnotation,
+  hasModifier, proxyMethodBodyStatement, the K127/K130 chains) —
+  direction: MORE occurrences masked = strictly decline-safe.
+
+### 9.2 RED cells (K250m + unit additions)
+
+- `FrameworkEntrypointFactsTest` K250m (e2e, K250g's shape with a
+  Unicode carrier): `@interface \u03a9Carrier250m { ApplicationScoped
+  value(); }` + `@\u03a9Carrier250m(@ApplicationScoped) class
+  Bean250m { @Inject String real; }` -> today the file gate admits and
+  the member's injection fact mints (RED asserting 0).
+- `AnnotationMarkerPolicyTest` additions: cdiBean("@\u03a9x250m
+  (@ApplicationScoped)") FALSE (RED: true today);
+  cdiBean("@W$x250m(@Named)") FALSE (the `$` spelling);
+  hasInjectionAnnotation("@\u03a9x250m(@Inject)") FALSE; a
+  DIRECT Unicode-named non-marker stays FALSE both worlds
+  (control); the unclosed-argument leak pin EXTENDED to a Unicode
+  carrier (still admits post-fix — the masker's malformed-annotation
+  skip is name-independent).
+
+### 9.3 The ASCII-annotation-name regex FAMILY (weakness-class audit, AGENTS rule)
+
+The exhaustive grep of `A-Za-z_` patterns in src/main enumerates the
+family (annotation-NAME-shaped regexes that would mis-handle a legal
+Unicode/`$` annotation name). Disposition per site — the finding
+requires ONLY the masker; the siblings are pre-existing seams with
+their directions recorded, boundary-sentenced (never fixed in-PR):
+
+| Site | Role | Disposition |
+|---|---|---|
+| TextLayer07:137 (the shared masker) | marker-argument mask | FIXED here (\u00a79.1) |
+| TextLayer09:25 (annotationOccurrences target prefix) | target-name scanner | EXEMPT-adjacent: the TARGET names are the fixed ASCII framework names; the optional qualified prefix only matches ASCII-qualified spellings — a Unicode-package-qualified spelling of an ASCII target is astral-edge; residual, receipted |
+| TextLayer12:22 `hasComment`/strip helper, TextLayer02:79, TextLayer19:181, TextLayer18:133, TL11:30, TL15:22 (METHOD regex), State:22 (METHOD regex), ReflectionLayer02:20/03:22, JavacFrameworkQualifierFamilies:33 (TEXTUAL_ANNOTATION_NAME), JavacTypeParameterClause:102 | extraction/strip/name-capture regexes | pre-existing extraction-accuracy seams, various directions (miss/misparse a Unicode-annotated member) — residual family, receipted |
+| FrameworkInjectionScanning:439 (constructorInfos regex) | constructor-site extraction | residual — a `@\u03a9(...)`-annotated constructor site may be captured with the annotation adrift; extraction accuracy, not marker blindness; receipted |
+| JavacAnnotationAccess:75 | javac mirror side | ALREADY Unicode/`$`-aware (the comment); population parity reference |
+
+The `A-Za-z_$` simple-identifier patterns (State:27+, ReflectionLayer
+family, FrameworkLayer00:35 etc.) already include `$` and handle
+Unicode IDENTIFIERS only via ASCII-first-char gap — those are
+reflection/classname regexes, NOT annotation masks: out of the
+fixed-class, receipted once here.
+
+### 9.4 Review protocol (round instructions)
+
+Adversarial plan-review subagent on THIS section (fact-check the
+triage table, the superset-safety claim, the RED cells' RED-ness,
+JLS citations via the Character-class mapping), loop to zero
+addressable findings and confidence >90% or escalate. Implement
+RED_250_03 -> GREEN_250_03 -> full gates (adapter-test, java-lint,
+adapter-coverage at evidence time). Then a fresh adversarial
+implementation-review of the delta (plus alignment against this plan),
+loop the same way. Commit, push, reply inline on
+discussion_r4901749612 with the fix receipt, resolve.
