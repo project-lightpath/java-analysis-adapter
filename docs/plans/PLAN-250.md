@@ -628,20 +628,33 @@ widened name pattern), triaged with facts before acceptance:
 Widen the ONE pattern in the shared masker (TextLayer07, the
 :152-152-3 token) to
 
-`@\s*\p{javaJavaIdentifierStart}[\p{javaJavaIdentifierPart}]*(?:\s*\.\s*[\p{javaJavaIdentifierPart}.]*)*`
+`@\s*\p{javaJavaIdentifierStart}[\p{javaJavaIdentifierPart}]*(?:\s*\.\s*[\p{javaJavaIdentifierPart}.]*){0,64}`
 
-- `@\s*` covers whitespace after the `@`; the `(?:\s*\.\s*[...])*`
-  group covers whitespace around qualified-name dots. STRICT SUPERSET
-  of the current pattern (proof sketch: with every `\s*` empty the two
-  coincide — the group's `[\p{javaJavaIdentifierPart}.]*` reproduces the
-  old tail including interior/trailing dots like `a..b`, `a.`; every
-  divergence is whitespace-in-join positions, pure masking GAINS).
-- Whitespace INSIDE a simple name is deliberately NOT covered (`@Fo o`
-  is two tokens in JLS 3.5 — javac parses `@Fo` + a separate `o`) —
-  advertising it would let `@Foo o(args)` extend a "name" over a real
-  method call and argue for masking unrelated argument interiors; the
-  probe matrix pins that `@Fo o(...)` shapes do not mask (the wsd cells
-  stay open both worlds where applicable).
+- `@\s*` covers whitespace after the `@`; the BOUNDED group
+  `...{0,64}` covers whitespace around qualified-name dots. BOUND
+  RATIONALE (plan-review round 1, finding 1 — PROBED): the unbounded
+  group's recursive `Loop.match` costs ~6 stack frames per iteration —
+  a hostile `@a` + 8,000 `" ."` segments (16 KB) throws
+  StackOverflowError in java.util.regex and CRASHES the whole adapter
+  run through any of the masker's call sites (the textual scanner
+  reads files that fail advisory javac, so hostile input is REACHABLE
+  — an AGENTS incomplete-scan-visibility regression). The current
+  single-star pattern is SOE-immune at every size; the fix must not
+  regress that. The bound is behavior-neutral on every realistic input
+  (probed byte-identical spans), far beyond any legal JLS name; a
+  >64-segment name stops mid-segment, the paren scan sees `.` not `(` →
+  no mask → fail-DECLINE, boundary pinned. STRICT SUPERSET of the
+  current pattern (round-1 reviewer's 38-cell differential + paren-scan
+  simulation: anyViolation=false — the feared `@a. (x)` edge masks under
+  BOTH patterns; every divergence is whitespace-in-join positions,
+  pure masking GAINS).
+- Whitespace INSIDE a simple name is deliberately NOT covered
+  (round-1 finding 3's corrected rationale: the pattern requires a DOT
+  at every join — `\s*\.\s*` — so extending a name across whitespace
+  without a dot is not even expressible; `@Fo o` is two tokens in JLS
+  3.5 and javac indeed attaches `@Fo` to the following declaration,
+  probed; the proposed pattern on `@Deprecated int o = foo();` ends at
+  `Deprecated` and leaves `foo()` untouched, probed).
 - `@\s*` swallows at most token separation: in compilable source a
   bare `@` followed by whitespace-then-identifier IS an
   annotation/annotation-use (any other bare `@` is uncompilable), and
@@ -691,7 +704,8 @@ direction).
 Same loop as section 9: adversarial plan review of THIS section (fact
 checks: the strict-superset sketch, the `@Fo o` non-coverage argument,
 the family dispositions, RED-ness vs the shipped tree), fold to
-zero findings and confidence >90% or escalate; implement RED_250_04 ->
-GREEN_250_04 -> full gates; fresh adversarial implementation review of
+zero findings and confidence >90% or escalate; implement RED_250_05 ->
+  GREEN_250_05 -> full gates (round-1 finding 2: the _04 labels are
+  TAKEN by item 4/A-add — per-item labeling is the convention); fresh adversarial implementation review of
 the delta (alignment + probes), loop to IMPL-SOUND >90%; commit, push,
 reply inline on the thread with the receipt, resolve.
