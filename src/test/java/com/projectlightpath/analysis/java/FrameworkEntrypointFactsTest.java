@@ -12310,21 +12310,18 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K163 (#243 CodeRabbit round-1 follow-up on K161): the
-   * EQUAL-SPELLING text fallback through PUBLIC initializers — when
-   * BOTH sides' correlations abstain (multi_type_file on both
-   * files) and the parameter spellings collide (a bare
-   * {@code Helper163} that resolves to a DIFFERENT same-package
-   * type in each owner's file), the text domain cannot prove
-   * identity: the claim DECLINES (an extra fact at POSSIBLE, never
-   * a lost fact). The same-spelling cross-package collision is
-   * only reachable through the empty visibility token (public or
-   * protected initializers, which claim regardless of package);
-   * the package-private token already carries the same-package
-   * guard (K163's package-private control).
+   * K163 (#243 CodeRabbit round-1 follow-up on K161; renamed for the
+   * final shape — the same-package DIFFERENT-IMPORT text fallback):
+   * when BOTH sides' correlations abstain (multi_type_file on both
+   * files) and the parameter spellings collide (the base's bare
+   * {@code Helper163} binds {@code demo.Helper163} while the child's
+   * single-type import {@code other2.Helper163} obscures the name,
+   * JLS 6.4.1), the text domain cannot prove identity: the claim
+   * DECLINES — the base initializer stays witnessed at POSSIBLE (an
+   * extra fact, never a lost fact).
    */
   @Test
-  void k163EqualSpellingCrossPackageTextAbstentionKeeps() throws IOException {
+  void k163EqualSpellingDifferentImportTextAbstentionKeeps() throws IOException {
     Path root = quarkusRoot("quarkus-k163/src/main/java");
     write(root, "other2/Helper163.java", """
         package other2;
@@ -12379,6 +12376,70 @@ final class FrameworkEntrypointFactsTest {
             + "facts: " + injections);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("demo.Child163#init"))
+            .count(),
+        "the child's own initializer emits through the direct arm; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K164 (#243 adversarial CR-delta review, finding 2 — the ArC
+   * package-scoping regression): a PACKAGE-PRIVATE base initializer
+   * claims only by SAME-PACKAGE children (the MethodOverrideKey
+   * receipt: "package-private package-scoped", PLAN-243 §1 item
+   * 1). The canonical-only rework deleted the same-package conjunct
+   * from the package branch — a cross-package public override with
+   * a canonical-identical signature then suppressed the base
+   * initializer (a REAL lost fact). The faithful rule:
+   * identity-proved both AND (baseToken ≠ package OR
+   * same-package).
+   */
+  @Test
+  void k164PackagePrivateClaimStaysPackageScoped() throws IOException {
+    Path root = quarkusRoot("quarkus-k164/src/main/java");
+    write(root, "help/Helper164.java", """
+        package help;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper164 { }
+        """);
+    write(root, "packa/Base164.java", """
+        package packa;
+        import help.Helper164;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base164 {
+          @Inject void init(Helper164 h) { }
+        }
+        """);
+    write(root, "packb/Child164.java", """
+        package packb;
+        import help.Helper164;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import packa.Base164;
+        @ApplicationScoped
+        public class Child164 extends Base164 {
+          @Inject public void init(Helper164 h) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("packa.Base164#init"))
+            .count(),
+        "the CROSS-PACKAGE public override does NOT claim the "
+            + "package-private base initializer — ArC's "
+            + "MethodOverrideKey scopes package-private claims to "
+            + "same-package children (identity proved alone is not "
+            + "sufficient); the base stays witnessed at POSSIBLE; "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("packb.Child164#init"))
             .count(),
         "the child's own initializer emits through the direct arm; "
             + "facts: " + injections);

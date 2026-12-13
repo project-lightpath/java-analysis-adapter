@@ -50,7 +50,9 @@ import java.util.Set;
  * documented narrowed POSSIBLE residual) or the text spellings;
  * the visibility token mirrors ArC's MethodOverrideKey (private →
  * never overridden; public/protected share the empty token;
- * package-private is same-package-claimable).
+ * package-private is claimed only by same-package children with a PROVEN
+ * canonical identity — the ArC package-scoping conjunct AND the proof
+ * requirement together (K164)).
  */
 @SuppressWarnings("PMD.GodClass")
 final class InheritedInjectionKeys {
@@ -250,10 +252,10 @@ final class InheritedInjectionKeys {
   }
 
   /**
-   * Locates the owner's MethodInfo — owner + name + parameter
-   * count. Overloads of the same owner and name with the SAME
-   * arity cannot be distinguished without the correlation; a null
-   * return keeps the TEXT domain.
+   * Locates the owner's MethodInfo by owner + name + the
+   * OFFSET containment (the K162 fix: the point's own declaration
+   * window disambiguates same-name overloads); a null return keeps
+   * the TEXT domain.
    */
   private static SourceMetadataScannerState.MethodInfo ownerMethodOrNull(
       SourceMetadataScanner scanner,
@@ -324,10 +326,29 @@ final class InheritedInjectionKeys {
   /**
    * True when the key's identity section carries the
    * \u0001 CANONICAL domain tag — the correlation proved the
-   * parameter identity (K125 discipline).
+   * parameter identity (K125 discipline). POSITIONAL, not
+   * containment (the CR-delta review's finding 3): the canonical
+   * form is {@code name\u0000\u0001domain} — the tag is the char
+   * immediately after the FIRST NUL delimiter. A mere containment
+   * check (\u0001 anywhere) would let two identically
+   * comment-corrupted TEXT identities (a comment legally
+   * containing \u0001 in the raw parameter text — the K153c
+   * certified corruption channel) pass as proved.
    */
   private static boolean identityProved(String identity) {
-    return identity.indexOf('\u0001') >= 0;
+    int delimiter = identity.indexOf('\u0000');
+    return delimiter >= 0 && identity.length() > delimiter + 1
+        && identity.charAt(delimiter + 1) == '\u0001';
+  }
+
+  /** True when both owner names share a package prefix ("" for the default package). */
+  static boolean samePackagePrefix(String ownerA, String ownerB) {
+    return packagePrefixOf(ownerA).equals(packagePrefixOf(ownerB));
+  }
+
+  private static String packagePrefixOf(String ownerType) {
+    int lastDot = ownerType.lastIndexOf('.');
+    return lastDot < 0 ? "" : ownerType.substring(0, lastDot);
   }
 
   // ------------------------------------------------------------------
@@ -437,15 +458,25 @@ final class InheritedInjectionKeys {
    * claim rule), public/protected share the empty token,
    * package-private accepts empty- or package-token children —
    * AND (2) a PROVEN identity: BOTH keys carry the canonical
-   * \u0001 domain tag. A shared owner package proves NOTHING (the
-   * follow-up: two files in one package can import different
-   * types under one simple spelling — JLS 6.4.1 lets a
-   * single-type import obscure the same-package name), so the
-   * text-text fallback NEVER claims: an un-proved identity
+   * \u0001 domain tag. A shared owner package proves nothing for
+   * TEXT identities (the follow-up: two files in one package can
+   * import different types under one simple spelling — JLS 6.4.1
+   * lets a single-type import obscure the same-package name), so
+   * the text-text fallback NEVER claims: an un-proved identity
    * declines, the base initializer stays witnessed at POSSIBLE
    * (an extra fact — the decline-safe direction; the OPT-OUT
    * mode inherits this for the whole initializer channel — a
    * different channel from the K122b observer canary).
+   *
+   * <p>PACKAGE SCOPING (the CR-delta review's finding 2, K164): a
+   * proven identity is necessary but not sufficient for the
+   * PACKAGE-PRIVATE token — ArC's MethodOverrideKey scopes a
+   * package-private base to SAME-PACKAGE claimants (the first-hand
+   * receipt, PLAN-243 §1 item 1: "package-private package-scoped");
+   * a cross-package public override never claims it even with a
+   * canonical-identical signature. The empty-token (public or
+   * protected) pair claims across packages — public/protected
+   * methods are overridable from any package.
    */
   private static boolean claimedByChild(
       String baseKey, Set<String> declared, String baseTypeName, String childTypeName) {
@@ -464,7 +495,8 @@ final class InheritedInjectionKeys {
         return true;
       }
       if ("package".equals(baseToken)
-          && (childToken.isEmpty() || "package".equals(childToken))) {
+          && (childToken.isEmpty() || "package".equals(childToken))
+          && samePackagePrefix(baseTypeName, childTypeName)) {
         return true;
       }
     }
