@@ -625,8 +625,7 @@ widened name pattern), triaged with facts before acceptance:
 
 ### 10.1 The fix (GREEN, one shared site again)
 
-Widen the ONE pattern in the shared masker (TextLayer07, the
-:152-152-3 token) to
+Widen the ONE pattern in the shared masker (TextLayer07:152-153) to
 
 `@\s*\p{javaJavaIdentifierStart}[\p{javaJavaIdentifierPart}]*(?:\s*\.\s*[\p{javaJavaIdentifierPart}.]*){0,64}`
 
@@ -677,6 +676,17 @@ Widen the ONE pattern in the shared masker (TextLayer07, the
   STILL ADMITS both worlds); control: a ws-qualified name with NO
   arguments cannot fool the paren scan anyway (no-arg shapes are
   no-ops).
+- BOUND-REGRESSION cells (plan-review round 2, finding 2 — the
+  section 10.1 "boundary pinned" claim now has cells): (i) the exact
+  edge — 64 ws-joins (65 segments) fully consume the name and MASK
+  (cdiBean FALSE), 65 ws-joins stop mid-name, the paren scan sees the
+  65th join's dot, NO mask, the VALUE stays visible (cdiBean TRUE —
+  GREEN both worlds, the decline-direction boundary); (ii) an
+  SOE-regression pin — a hostile ~9,000-ws-join shape (~16 KB)
+  completes under the shipped helper with NO exception (and admits,
+  the unmasked value visible — fail-open decline; if a future
+  "simplification" removes {0,64} the helper StackOverflowErrors and
+  the cell ERRORS — per the round-1/round-2 probes).
 - `FrameworkEntrypointFactsTest` K250n (e2e): package demo's carrier
   spelled `@ demo . Carrier250n(@ApplicationScoped)` on a top-level
   class with a REAL @Inject member — 0 facts expected (RED today: the
@@ -691,8 +701,10 @@ whitespace tolerance) extends beyond the masker; all pre-existing,
 decline-direction (they MISS evidence, never fabricate), receipted to
 the residual ledger, never fixed in-PR: the occurrence scanner's
 qualified-target prefix (TextLayer09:26), the IMPORT patterns
-(TL06:79/:90 — `import demo . Carrier;` is legal JLS 7.5 and currently
-invisible to canonical import resolution — the deepest of the family),
+(TextLayer06:80/:91 tokens — `import demo . Carrier;` AND
+  `import static java . util . Arrays . asList;` both COMPILE, probed
+  by the round-1 reviewer; ws-qualified imports are invisible to
+  canonical import resolution — the deepest of the family),
 the constructor/method/declaration annotation arms (State:23, TL11:31,
 TL15:23, FIS:440, ReflectionLayer02/03), the qualifier textual capture
 (JFQF:34), profile/value name captures (TL18:134). The masker fix is
