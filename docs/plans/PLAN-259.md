@@ -114,7 +114,7 @@ Decision at a twin's class-header occurrence of the SIMPLE spelling
 | # | Binding form in force | javac binds | Policy result | Cell |
 |---|---|---|---|---|
 | 1 | On-demand import (`import jakarta.ws.rs.*;` / `import demo.*;`) | package member | DECLINE (canonicalImport reads explicit imports only — the shared helper's family-wide behavior) | boundary §3, no cell |
-| 2 | Same-package type (`demo.Path`, no import) | the same-package type | DECLINE (not canonical) | K259a file-level (RED), K259b nested (RED) |
+| 2 | Same-package type (`demo.Path`, no import) | the same-package type | DECLINE (not canonical) | K259a file-level (RED), K259b nested (RED). Same-CU TOP-LEVEL namesake, no import (the one `6.5` form the matrix otherwise omits, round-3 finding 2): javac binds the same-CU type, mechanism and result identical to this row — DECLINE, no cell needed; WITH a canonical import the shape cannot compile (single-type import conflicts with the same-CU type) — moot |
 | 3 | Same-package type + explicit canonical import | the IMPORT (import beats same-package, JLS 6.4.1) | ADMIT | **K259g (PIN)** — an open cell finding 1 of round 1: the existing controls pin row 4 only (no same-package competitor in either fixture) |
 | 4 | Single-type canonical import, no namesake | jakarta/javax.ws.rs.Path | ADMIT | K121/K127h controls, K259e javax control |
 | 5 | Single-type import + MEMBER namesake, proper-ancestor scope (outer declares `@interface Path`; occurrence at nested header inside outer's body) | the MEMBER (shadows the import in the enclosing body) | DECLINE (the #246-B guard, header form) | K259c (RED — the hard case the guard exists for) |
@@ -273,7 +273,7 @@ are bean-gate admissions, so no rigor is forked WITHIN a seam):
   fresh reviewers until zero addressable findings and confidence >90%,
   else escalate.
 - **RED_259_01**: the eight cells, run against the unchanged tree —
-  K259a/b/c MUST fail (receipt), K259d/e/f MUST pass (control pin).
+  K259a/b/c MUST fail (receipt), K259d/e/f/g/h MUST pass (control pin).
   Cells-first, zero production edits.
 - **GREEN_259_01**: the §1 change only. Gates AFTER: `make adapter-test`
   (zero failures; heavy-slot protocol — wait helper FIRST, claim ticket,
