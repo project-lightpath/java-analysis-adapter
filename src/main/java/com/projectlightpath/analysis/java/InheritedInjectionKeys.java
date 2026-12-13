@@ -330,16 +330,6 @@ final class InheritedInjectionKeys {
     return identity.indexOf('\u0001') >= 0;
   }
 
-  /** True when both owner names share a package prefix ("" for the default package). */
-  static boolean samePackagePrefix(String ownerA, String ownerB) {
-    return packagePrefixOf(ownerA).equals(packagePrefixOf(ownerB));
-  }
-
-  private static String packagePrefixOf(String ownerType) {
-    int lastDot = ownerType.lastIndexOf('.');
-    return lastDot < 0 ? "" : ownerType.substring(0, lastDot);
-  }
-
   // ------------------------------------------------------------------
   // The member-key collection and the per-child claim (moved from the
   // channel class by the second PMD-forced extraction — the channel
@@ -440,31 +430,41 @@ final class InheritedInjectionKeys {
 
   /**
    * The VISIBILITY-suppression decision for one base initializer
-   * key (CodeRabbit CR-4, the ArC MethodOverrideKey receipt; the
-   * PMD-forced extraction): a PRIVATE base initializer is NEVER
-   * overridden (its token matches no claim rule — a private child
-   * namesake's "private" token claims nothing and an accessible
-   * child does not claim it either); a public/protected base key
-   * (the shared empty token) is claimed only by an empty-token child
-   * with the SAME IDENTITY; a package-private base key additionally
-   * requires the owners' package prefixes to match.
+   * key (CodeRabbit CR-4 + the follow-up rounds; renderable as:
+   * TEXT NEVER PROVES IDENTITY). A claim requires (1) token
+   * compatibility mirroring ArC's MethodOverrideKey — a PRIVATE
+   * base initializer is never overridden (its token matches no
+   * claim rule), public/protected share the empty token,
+   * package-private accepts empty- or package-token children —
+   * AND (2) a PROVEN identity: BOTH keys carry the canonical
+   * \u0001 domain tag. A shared owner package proves NOTHING (the
+   * follow-up: two files in one package can import different
+   * types under one simple spelling — JLS 6.4.1 lets a
+   * single-type import obscure the same-package name), so the
+   * text-text fallback NEVER claims: an un-proved identity
+   * declines, the base initializer stays witnessed at POSSIBLE
+   * (an extra fact — the decline-safe direction; the OPT-OUT
+   * mode inherits this for the whole initializer channel — a
+   * different channel from the K122b observer canary).
    */
   private static boolean claimedByChild(
       String baseKey, Set<String> declared, String baseTypeName, String childTypeName) {
     String baseToken = tokenOfKey(baseKey);
     String baseIdentity = identityOfKey(baseKey);
+    if ("private".equals(baseToken) || !identityProved(baseIdentity)) {
+      return false;
+    }
     for (String childKey : declared) {
-      if (!identityOfKey(childKey).equals(baseIdentity)) {
+      String childIdentity = identityOfKey(childKey);
+      if (!childIdentity.equals(baseIdentity) || !identityProved(childIdentity)) {
         continue;
       }
       String childToken = tokenOfKey(childKey);
-      if (baseToken.isEmpty() && childToken.isEmpty()
-          && (identityProved(baseIdentity) || samePackagePrefix(baseTypeName, childTypeName))) {
+      if (baseToken.isEmpty() && childToken.isEmpty()) {
         return true;
       }
       if ("package".equals(baseToken)
-          && (childToken.isEmpty() || "package".equals(childToken))
-          && samePackagePrefix(baseTypeName, childTypeName)) {
+          && (childToken.isEmpty() || "package".equals(childToken))) {
         return true;
       }
     }
@@ -477,19 +477,6 @@ final class InheritedInjectionKeys {
    * the \u0001 tag, text fallback) plus the VISIBILITY token — over
    * ALL declared methods (annotated or not, the ArC seenMethods
    * semantics), name-prefiltered by the base keys' names.
-   */
-  /**
-   * Every method key the type itself declares in the initializer
-   * key domain — the IDENTITY domain (canonical correlation with
-   * the \u0001 tag, text fallback) plus the VISIBILITY token — over
-   * ALL declared methods (annotated or not, the ArC seenMethods
-   * semantics), name-prefiltered by the base keys' names. Stream
-   * form: the producer-evidence walk's pipeline style (the observer
-   * channel's loop-borne twin of this walk is a DIFFERENT file's
-   * pre-existing seam — this one stays stream-shaped; semantics
-   * identical: the fail-open null prefilter, the declaration-anchored
-   * ownership check, per-method key building; the set is read-only
-   * downstream).
    */
   private static Set<String> declaredInitializerKeys(
       SourceMetadataScanner scanner,
