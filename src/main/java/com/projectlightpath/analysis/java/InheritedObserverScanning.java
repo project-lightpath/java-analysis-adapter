@@ -341,34 +341,7 @@ final class InheritedObserverScanning {
     return names;
   }
 
-  /**
-   * The child's DECLARED signature-key set, precomputed once per
-   * child type per witnessed base (the map builder runs one pass per
-   * base; the #238 seed S2 precompute): the keys of every method the type itself
-   * declares — ArC's {@code Methods.isOverridden}-equivalent dedupe
-   * domain: name, parameter types, and return type, with visibility
-   * and staticness IGNORED (JLS override semantics do NOT apply — a
-   * private same-signature namesake still costs the key, a same-name
-   * OVERLOAD with a different signature does not). One pass per
-   * subclass replaces the former O(base_keys x child_methods) per-key
-   * {@code declaresSignature} probe: the set membership test has the
-   * same verdict as the per-key scan because a key is declared by
-   * the type exactly when some method contained in the type carries
-   * it. #238 seed S2 (C-p1N): the pass is pre-filtered by NAME —
-   * both key domains start {@code method.name() + '\u0000'}, so key
-   * equality implies name equality, and a child method whose name
-   * is not among the base keys' name prefixes (built once per base,
-   * fail-open on a malformed key) is skipped BEFORE the correlation
-   * walk.
-   */
-  private static Set<String> declaredSignatureKeys(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String typeName,
-      Set<String> baseNames) {
-    return declaredSignatureView(scanner, file, typeName, baseNames)
-        .declared();
-  }
+
 
   /**
    * CR3 1.6 (4906532066, K192): the child's combined signature

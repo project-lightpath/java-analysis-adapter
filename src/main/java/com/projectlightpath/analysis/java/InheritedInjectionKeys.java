@@ -54,7 +54,7 @@ import java.util.Set;
  * canonical identity — the ArC package-scoping conjunct AND the proof
  * requirement together (K164)).
  */
-@SuppressWarnings("PMD.GodClass")
+@SuppressWarnings({"PMD.GodClass", "PMD.CyclomaticComplexity"})
 final class InheritedInjectionKeys {
 
   /** The canonical spellings for the direct-@Inject gate (CR2 fix 1). */
