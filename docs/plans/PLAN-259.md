@@ -256,7 +256,7 @@ are bean-gate admissions, so no rigor is forked WITHIN a seam):
   Engram-grounded), full fact-check of every row against the tree; loop
   fresh reviewers until zero addressable findings and confidence >90%,
   else escalate.
-- **RED_259_01**: the six cells, run against the unchanged tree —
+- **RED_259_01**: the eight cells, run against the unchanged tree —
   K259a/b/c MUST fail (receipt), K259d/e/f MUST pass (control pin).
   Cells-first, zero production edits.
 - **GREEN_259_01**: the §1 change only. Gates AFTER: `make adapter-test`
