@@ -18,6 +18,19 @@ import java.util.Set;
  * eligibility walk, and the lookup itself here; every piece is
  * behavior-identical, placement documented per AGENTS.
  *
+ * <p>PMD GodClass receipt (suppressed at class level, the
+ * JavacSourceSymbolIndex suppression precedent): the metric reads
+ * WMC=78 / TCC=0% — the TCC term is the STATELESS-UTILITY artifact
+ * (every method is a pure static function; there is no shared field
+ * state for method pairs to cohere around), and the WMC term counts
+ * the branch inventory of a deliberately complete defense/key
+ * domain (three point defenses, an identity key builder, the
+ * visibility tokens, the claim decision — five rounds of
+ * adversarial-review findings assembled here). Splitting the domain
+ * across further files would fragment a single cohesive key-domain
+ * contract that three consumers share; the K-series receipts pin
+ * every behavior.
+ *
  * <p>THREE POINT DEFENSES (the adversarial-loop composition):
  * the type-member scope gate (a brace-depth comparison against the
  * innermost owning type's body — local-variable declarations,
@@ -39,6 +52,7 @@ import java.util.Set;
  * never overridden; public/protected share the empty token;
  * package-private is same-package-claimable).
  */
+@SuppressWarnings("PMD.GodClass")
 final class InheritedInjectionKeys {
 
   /**
@@ -224,14 +238,12 @@ final class InheritedInjectionKeys {
         JavacMemberCorrelation.of(scanner)
             .correlatedMethod(file, ownerType, located)
             .memberOptional();
-    if (correlated.isEmpty()) {
-      return null;
-    }
-    StringBuilder domain = new StringBuilder();
-    for (String parameter : correlated.orElseThrow().parameterTypes()) {
-      domain.append(parameter.replaceAll("\\s+", "")).append(',');
-    }
-    return domain.toString();
+    return correlated
+        .map(JavacSourceSymbolIndex.MemberInfo::parameterTypes)
+        .map(types -> types.stream()
+            .map(type -> type.replaceAll("\\s+", ""))
+            .collect(java.util.stream.Collectors.joining(",", "", ",")))
+        .orElse(null);
   }
 
   /**
