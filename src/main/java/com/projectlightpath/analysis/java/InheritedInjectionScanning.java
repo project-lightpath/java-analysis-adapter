@@ -377,41 +377,44 @@ final class InheritedInjectionScanning {
         declaredInitializerKeys(scanner, file, typeName, baseNames);
     Set<String> unclaimed = new HashSet<>();
     for (String baseKey : baseMethodKeys) {
-      // The VISIBILITY-suppression rules (CodeRabbit CR-4, the ArC
-      // MethodOverrideKey receipt): a PRIVATE base initializer is
-      // NEVER overridden (unclaimable — witnessed unconditionally);
-      // a public/protected base key (the shared empty token) is
-      // claimed only by an empty-token child; a package-private
-      // base key is claimed by an empty- or package-token child
-      // only when the owners share the package prefix.
-      String baseToken = tokenOfKey(baseKey);
-      if ("private".equals(baseToken)) {
-        unclaimed.add(baseKey);
-        continue;
-      }
-      String baseIdentity = identityOfKey(baseKey);
-      boolean claimed = false;
-      for (String childKey : declared) {
-        if (!identityOfKey(childKey).equals(baseIdentity)) {
-          continue;
-        }
-        String childToken = tokenOfKey(childKey);
-        if (baseToken.isEmpty() && childToken.isEmpty()) {
-          claimed = true;
-          break;
-        }
-        if ("package".equals(baseToken)
-            && (childToken.isEmpty() || "package".equals(childToken))
-            && samePackagePrefix(baseTypeName, typeName)) {
-          claimed = true;
-          break;
-        }
-      }
-      if (!claimed) {
+      if (!claimedByChild(baseKey, declared, baseTypeName, typeName)) {
         unclaimed.add(baseKey);
       }
     }
     return unclaimed;
+  }
+
+  /**
+   * The VISIBILITY-suppression decision for one base initializer
+   * key (CodeRabbit CR-4, the ArC MethodOverrideKey receipt;
+   * PMD-forced extraction — behavior-identical): a PRIVATE base
+   * initializer is NEVER overridden (its token matches no claim
+   * rule — a private child namesake's "private" token claims
+   * nothing and an accessible child does not claim it either); a
+   * public/protected base key (the shared empty token) is claimed
+   * only by an empty-token child with the SAME IDENTITY; a
+   * package-private base key additionally requires the owners'
+   * package prefixes to match.
+   */
+  private static boolean claimedByChild(
+      String baseKey, Set<String> declared, String baseTypeName, String childTypeName) {
+    String baseToken = tokenOfKey(baseKey);
+    String baseIdentity = identityOfKey(baseKey);
+    for (String childKey : declared) {
+      if (!identityOfKey(childKey).equals(baseIdentity)) {
+        continue;
+      }
+      String childToken = tokenOfKey(childKey);
+      if (baseToken.isEmpty() && childToken.isEmpty()) {
+        return true;
+      }
+      if ("package".equals(baseToken)
+          && (childToken.isEmpty() || "package".equals(childToken))
+          && samePackagePrefix(baseTypeName, childTypeName)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
