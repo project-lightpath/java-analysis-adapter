@@ -503,7 +503,8 @@ Widen the ONE name pattern inside the shared masker
   false as first drafted. The AUDITED manifestation set (AGENTS
   weakness-disposition rule): the ONLY `$`/Unicode-named annotation
   WITH ARGUMENTS in the whole test suite is
-  JavacFrameworkAnnotationMigrationTest:1020's `@Named$k("y")`, and
+  JavacFrameworkAnnotationMigrationTest:1021's `@Named$k("y")` (annotation line JFAMT:1021;
+  `:1020` is the class line), and
   its pinned UNDISCOVERABLE outcome is caused by INJECT_FIELD's own
   ASCII arm (State:99) matching the RAW structuralSource (FIS:255) —
   a regex this fix does not touch — never by the masker; the ten-plus
@@ -514,11 +515,11 @@ Widen the ONE name pattern inside the shared masker
   length-preserving unchanged; the stripComments/maskStringLiterals
   internal chain unchanged; RAW blocks still never masked for value
   consumers (single-site change inside the masker both helpers share).
-- Every mask consumer inherits (the 20 call sites enumerated by the
-  round-1 reviewer: TextLayer13:206/225/258, TL11:111, TL12:21/70,
-  TL19:180, FIS:141/242/443, FES:289, FMS:181/360, ArcVetoScanning:64,
-  AutoAddScope:114, InheritedObserverScanning:198, FL00:44,
-  TextExtracts:146, CompactSourceFileDetection:56) —
+- Every mask consumer inherits (the 19 call sites enumerated by the
+  reviewers; cites are token lines, round-2: TextLayer13:206/225/259,
+  TL11:112, TL12:22/71, TL19:181, FIS:142/243/444, FES:290, FMS:182/361,
+  ArcVeto:65, AutoAddScope:115, InheritedObserverScanning:199, FL00:45,
+  TextExtracts:147, CompactSourceFileDetection:57) —
   direction: MORE occurrences masked = strictly decline-safe.
 
 ### 9.2 RED cells (K250m + unit additions)
@@ -549,7 +550,7 @@ Widen the ONE name pattern inside the shared masker
   skip is name-independent). WHITESPACE VARIANT (round-1 finding 5,
   intentional, not a typo): one cell spells `@\u03a9x250m
   (@ApplicationScoped)` with a newline between name and paren — the
-  masker's post-match whitespace skip (TextLayer07:132-134) handles it,
+  masker's post-match whitespace skip (TextLayer07:141-143) handles it,
   and the cell pins that it does for the widened name class too.
 
 ### 9.3 The ASCII-annotation-name regex FAMILY (weakness-class audit, AGENTS rule)
@@ -566,7 +567,7 @@ their directions recorded, boundary-sentenced (never fixed in-PR):
 | TextLayer09:26 (annotationOccurrences target prefix) | target-name scanner | EXEMPT-adjacent: the TARGET names are the fixed ASCII framework names; the optional qualified prefix only matches ASCII-qualified spellings — a Unicode-package-qualified spelling of an ASCII target is astral-edge; residual, receipted |
 | TextLayer12:23 (`returnType`'s mask-and-strip, TextLayer12:21-25), TextLayer02:80, TextLayer19:182, TextLayer18:133, TL11:31, TL15:23 (METHOD regex), State:23 (METHOD regex) | extraction/strip/name-capture regexes | pre-existing extraction-accuracy seams, various directions (miss/misparse a Unicode-annotated member) — residual family, receipted |
 | State:99 (INJECT_FIELD's annotation arm) | field-site extraction | residual — the very ASCII arm that PINS JavacFrameworkAnnotationMigrationTest:1020's `@Named$k` UNDISCOVERABLE golden (it matches RAW structuralSource, FIS:255, never the masker) — fixing it would flip that golden cell; receipted (round-1 finding 2) |
-| ReflectionLayer03:23 (BASIC_FOR_SHARED_DECLARATION second arm) and RL02:21 | reflection declaration extraction | residual family, receipted (round-1 finding 2) |
+| ReflectionLayer03:23 (SHARED_DECLARATION's annotation arm) and :28 (BASIC_FOR_SHARED_DECLARATION's second arm) and RL02:21 | reflection declaration extraction | residual family, receipted (round-1 finding 2) |
 | JavacFrameworkQualifierFamilies:34 (TEXTUAL_ANNOTATION_NAME), JavacTypeParameterClause:103 | name-capture | residual family, receipted |
 | FrameworkInjectionScanning:440 (constructorInfos regex) | constructor-site extraction | residual — a `@\u03a9(...)`-annotated constructor site may be captured with the annotation adrift; extraction accuracy, not marker blindness; receipted |
 | JavacAnnotationAccess:75 | javac mirror side | ALREADY Unicode/`$`-aware (the comment); population parity reference |
