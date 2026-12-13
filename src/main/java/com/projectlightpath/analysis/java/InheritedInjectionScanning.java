@@ -182,7 +182,8 @@ final class InheritedInjectionScanning {
     if ("method".equals(point.kind())) {
       return witnessed.contains(InheritedInjectionKeys.initializerMemberKey(
           scanner, point.file(), point.ownerType(), point.member(),
-          point.parameters(), InheritedInjectionKeys.pointVisibilityToken(point)));
+          point.sourceOffset(), point.parameters(),
+          InheritedInjectionKeys.pointVisibilityToken(point)));
     }
     return false;
   }

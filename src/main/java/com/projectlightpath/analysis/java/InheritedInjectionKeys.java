@@ -198,11 +198,13 @@ final class InheritedInjectionKeys {
       SourceMetadataScannerState.SourceFile file,
       String ownerType,
       String member,
+      int sourceOffset,
       List<SourceMetadataScannerState.Parameter> textParameters,
       String visibilityToken) {
     StringBuilder key = new StringBuilder(member).append('\u0000');
     String canonicalDomain =
-        correlatedParameterDomain(scanner, file, ownerType, member, textParameters.size());
+        correlatedParameterDomain(scanner, file, ownerType, member, sourceOffset,
+            textParameters.size());
     if (canonicalDomain != null) {
       key.append('\u0001').append(canonicalDomain);
     } else {
@@ -225,12 +227,13 @@ final class InheritedInjectionKeys {
       SourceMetadataScannerState.SourceFile file,
       String ownerType,
       String member,
+      int sourceOffset,
       int arity) {
     if (!JavacSourceSymbolIndex.enabled()) {
       return null;
     }
     SourceMetadataScannerState.MethodInfo located =
-        ownerMethodOrNull(scanner, file, ownerType, member, arity);
+        ownerMethodOrNull(scanner, file, ownerType, member, sourceOffset, arity);
     if (located == null) {
       return null;
     }
@@ -257,10 +260,13 @@ final class InheritedInjectionKeys {
       SourceMetadataScannerState.SourceFile file,
       String ownerType,
       String member,
+      int sourceOffset,
       int arity) {
     for (SourceMetadataScannerState.MethodInfo candidate
         : SourceMetadataScanner.methods(file)) {
       if (candidate.name().equals(member)
+          && sourceOffset >= candidate.start()
+          && sourceOffset < candidate.end()
           && SourceMetadataScanner.parameters(file, candidate.parameters()).size() == arity
           && scanner.typeContaining(
                   file, SourceMetadataScanner.declarationStart(file, candidate.start()))
@@ -315,6 +321,15 @@ final class InheritedInjectionKeys {
     return delimiter < 0 ? key : key.substring(0, delimiter);
   }
 
+  /**
+   * True when the key's identity section carries the
+   * \u0001 CANONICAL domain tag — the correlation proved the
+   * parameter identity (K125 discipline).
+   */
+  private static boolean identityProved(String identity) {
+    return identity.indexOf('\u0001') >= 0;
+  }
+
   /** True when both owner names share a package prefix ("" for the default package). */
   static boolean samePackagePrefix(String ownerA, String ownerB) {
     return packagePrefixOf(ownerA).equals(packagePrefixOf(ownerB));
@@ -356,7 +371,8 @@ final class InheritedInjectionKeys {
           ? point.member()
           : initializerMemberKey(
               scanner, point.file(), point.ownerType(), point.member(),
-              point.parameters(), pointVisibilityToken(point));
+              point.sourceOffset(), point.parameters(),
+              pointVisibilityToken(point));
       membersByOwner.computeIfAbsent(point.ownerType(), ignored -> new HashSet<>())
           .add(key);
     }
@@ -442,7 +458,8 @@ final class InheritedInjectionKeys {
         continue;
       }
       String childToken = tokenOfKey(childKey);
-      if (baseToken.isEmpty() && childToken.isEmpty()) {
+      if (baseToken.isEmpty() && childToken.isEmpty()
+          && (identityProved(baseIdentity) || samePackagePrefix(baseTypeName, childTypeName))) {
         return true;
       }
       if ("package".equals(baseToken)
@@ -485,7 +502,7 @@ final class InheritedInjectionKeys {
                 file, SourceMetadataScanner.declarationStart(file, method.start()))
             .equals(typeName))
         .map(method -> initializerMemberKey(
-            scanner, file, typeName, method.name(),
+            scanner, file, typeName, method.name(), method.start(),
             SourceMetadataScanner.parameters(file, method.parameters()),
             methodVisibilityToken(method.annotationBlock())))
         .collect(java.util.stream.Collectors.toSet());
