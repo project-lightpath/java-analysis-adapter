@@ -119,7 +119,22 @@ static final Pattern INJECT_FIELD = Pattern.compile(
     // annotated-loop-variable shape is a declared pre-existing
     // non-invariant with the #243 boundary link — the round-1 fold
     // F7 receipt, never a no-match claim).
-    "(?ms)((?:(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*(?:@[A-Za-z_][\\w.]*(?:\\s*\\([^;{}]*(?:\\{[^;{}]*\\}[^;{}]*)*\\))?\\s*))+)"
+    // #246 §CR4 U2 (CR 4901957379): the arg interior is PAREN-FREE
+    // outside bounded groups — with the old [^;{}]* interior the arg
+    // could backtrack-close at a LATER ')' (e.g. the next field's
+    // @Inject()), eating an empty method body {} as one brace group
+    // and attributing the helper's 'static' to the field. The
+    // alternation now admits ONE bounded paren group (nested
+    // annotation args — @Foo(role = @Role("x")), the in-repo
+    // escaped-quote mirror-parity cell) and ONE brace level
+    // interleaved; semicolons stay excluded everywhere (the
+    // terminator's load-bearing constraint). Residuals (documented,
+    // #243 link, RESOLUTION-246 §CR4): ')' inside scalar strings
+    // (field-vanish when the unparseable annotation is the LAST
+    // before the type — no restart exists behind it; NOT a safe-
+    // direction wave-off when it loses a Spring-observed field),
+    // paren-in-paren nesting 2+ deep, brace-inside-paren.
+    "(?ms)((?:(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*(?:@[A-Za-z_][\\w.]*(?:\\s*\\([^;{}()]*(?:(?:\\([^;{}()]*\\)|\\{[^;{}]*\\})[^;{}()]*)*\\))?\\s*))+)"
         + "((?:(?:public|protected|private|static|final|transient|volatile)\\s+)*)"
         + "([\\w.$<>?,\\[\\] ]+)\\s+(\\w+)\\s*(?:=[^;]*)?;");
 static final Set<String> NON_QUALIFIER_ANNOTATIONS = Set.of(

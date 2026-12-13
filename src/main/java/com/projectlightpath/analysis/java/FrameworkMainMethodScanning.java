@@ -410,7 +410,44 @@ final class FrameworkMainMethodScanning {
   private static final Pattern SINGLE_STATIC_IMPORT_STRING =
       Pattern.compile("(?m)^\\s*import\\s+static\\s+[\\w.]+\\.String\\s*;");
 
-  /**
+    /**
+   * #246 §CR4 U1 (CR 4901957378): a member type of an anonymous class
+   * is in scope ONLY within that anonymous body (JLS 6.3). The shadow
+   * chains above hold only NAMED declared types — anonymous bodies are
+   * not TypeInfos — so without this filter a String declared in a
+   * SIBLING anonymous body computes its enclosing to the shared named
+   * type and false-shadows this main, skipping the §CR3-S1
+   * launchability note for a genuinely launchable main (CR's Corretto
+   * probe: Holder$2 launches).
+   *
+   * <p>Filter: the INNERMOST anonymous range containing the candidate,
+   * via {@code anonymousTypeContaining} (the plan-review R4-F1 pin —
+   * an any-range version lets a String member of inner anon {@code C}
+   * shadow a main in outer {@code A}'s body outside {@code C}); the
+   * candidate shadows only if the METHOD is inside that same innermost
+   * range. String members of the main's OWN body survive in both
+   * declaration orders (member scope is position-independent —
+   * R4-F2's tripwire).
+   *
+   * <p>Named residuals (#243 link, RESOLUTION-246 §CR4): local-class
+   * Strings inside anonymous bodies (the enclosing arm still resolves
+   * their enclosing to the named type — false shadow, silent note
+   * under-record); an anonymous class inheriting a member String from
+   * its supertype is under-shadowed (the chain holds only declared
+   * types).
+   */
+  private static boolean anonymousScopeExcludesCandidate(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo candidate,
+      SourceMetadataScannerState.MethodInfo method) {
+    SourceMetadataScannerState.AnonymousType anon =
+        SourceMetadataScannerTextLayer15.anonymousTypeContaining(
+            file, candidate.start());
+    return anon != null
+        && !(anon.start() <= method.start() && method.start() <= anon.end());
+  }
+
+/**
    * True when a type named {@code String} is in scope at the method's
    * declaration site (JLS 6.3/6.4.1): a type whose body encloses the
    * declaration; a MEMBER type of any enclosing type (in scope throughout
@@ -443,19 +480,13 @@ final class FrameworkMainMethodScanning {
       if (!candidate.name().equals("String")) {
         continue;
       }
-      if (chainStarts.contains(candidate.start())) {
-        return true;
+      // #246 §CR4 U1 (CR 4901957378): anonymous-scope filter — see
+      // anonymousScopeExcludesCandidate (the PMD placement move:
+      // behavior identical, documented in the GREEN commit message).
+      if (anonymousScopeExcludesCandidate(file, candidate, method)) {
+        continue;
       }
-      int enclosingStart = -1;
-      for (SourceMetadataScannerState.TypeInfo other : declared) {
-        if (other.start() != candidate.start()
-            && other.start() <= candidate.start()
-            && candidate.start() < other.end()
-            && other.start() > enclosingStart) {
-          enclosingStart = other.start();
-        }
-      }
-      if (enclosingStart < 0 || chainStarts.contains(enclosingStart)) {
+      if (stringCandidateShadows(declared, candidate, chainStarts)) {
         return true;
       }
     }
@@ -470,6 +501,34 @@ final class FrameworkMainMethodScanning {
       }
     }
     return false;
+  }
+
+  /**
+   * Arm evaluation for one surviving String candidate (#246 §CR4 U1:
+   * extracted from stringShadowedAtDeclarationSite for the PMD
+   * complexity ceiling — behavior identical, the placement documented
+   * in the GREEN commit message). Arm 1: the candidate itself is on
+   * the method's enclosing chain. Arm 2: the candidate's INNERMOST
+   * enclosing declared type is on the chain (or there is none — a
+   * top-level String shadows everywhere in the CU).
+   */
+  private static boolean stringCandidateShadows(
+      List<SourceMetadataScannerState.TypeInfo> declared,
+      SourceMetadataScannerState.TypeInfo candidate,
+      java.util.Set<Integer> chainStarts) {
+    if (chainStarts.contains(candidate.start())) {
+      return true;
+    }
+    int enclosingStart = -1;
+    for (SourceMetadataScannerState.TypeInfo other : declared) {
+      if (other.start() != candidate.start()
+          && other.start() <= candidate.start()
+          && candidate.start() < other.end()
+          && other.start() > enclosingStart) {
+        enclosingStart = other.start();
+      }
+    }
+    return enclosingStart < 0 || chainStarts.contains(enclosingStart);
   }
 
   /** The rendered name of the enclosing chain, outermost first. */
