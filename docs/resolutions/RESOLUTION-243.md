@@ -469,27 +469,38 @@ cases (it explicitly declined to mark K161 addressed):
   the point's own extraction anchor — so identities are built
   per-point. Mutation M1 (containment removed) reddens exactly
   K162.
-- **K163 — the equal-spelling cross-package text fallback** (RED
-  honest receipt: the ORIGINAL package-qualified-extends fixture
-  went red for the WRONG reason — the single-level extends
-  resolution did not resolve `extends other2.Base163`, a PRE-
-  EXISTING seam observation routed to **#246**; the cell was
-  re-run with the single-type-import form and the RED re-validated
-  by the M2 mutation on the final fixture): two PUBLIC initializers
-  with one bare `Helper163` spelling in different packages, both
-  correlations abstaining (multi_type_file on both files), made the
-  EMPTY-token claim rule suppress across packages — a REAL lost
-  fact. FIX: the empty-token claim now requires PROVEN identity
-  (both keys carry the canonical \u0001 tag) OR a shared package
-  prefix (where bare spellings resolve consistently); an
-  equal-spelling cross-package text collision DECLINES — the base
-  stays witnessed at POSSIBLE (extra fact, decline-safe; the
-  package-private token already carried the same-package guard).
-  Mutation M2 (proof condition removed) reddens exactly K163.
+- **K163 — the equal-spelling text fallback** (through the
+  SECOND follow-up round): both claim branches now demand a PROVEN
+  identity — TEXT NEVER PROVES IDENTITY. The first fix kept a
+  shared-owner-package allowance in the empty-token rule; the bot's
+  re-review correctly noted that two files in ONE package can
+  import different types under one simple spelling (JLS 6.4.1 lets
+  a single-type import obscure the same-package name), so
+  `samePackagePrefix` proves nothing — the allowance is REMOVED
+  (both the empty-token and the package-private branches), and
+  `samePackagePrefix`/`packagePrefixOf` are deleted outright. The
+  fixture is the same-package different-import shape (the base's
+  bare `Helper163` binds `demo.Helper163`; the child's
+  single-type import `other2.Helper163` obscures the name), both
+  files multi_type so both correlations abstain: the un-proved
+  claim declines and the base stays witnessed at POSSIBLE. The
+  mutation (BOTH proof requirements removed) reddens exactly K163
+  — the RED receipt for the final shape.
+- **The checkout-wipe receipt** (process lesson, honestly
+  recorded): the mutation scripts restore mutated files with
+  `git checkout --`, which wiped the then-uncommitted canonical-
+  only rewrite and sent the diagnostic detour chasing a "flake"
+  that was really the OLD claim rule (its samePackage allowance
+  deterministically suppressed the same-package fixture) running
+  from stale classes — the debug-harness run (20/20 red in one
+  JVM) measured the stale state. Fix rule going forward: every
+  GREEN is committed BEFORE any mutation dance (509510aa..).
 
-Gates after the follow-up round: all 8 identity-domain cells green
-by run (K149/K150/K153/K125 regressions included), both mutations
-exact-red, java-lint 0 new findings, adapter-test 320/320.
+Gates after the follow-up rounds: all 11 identity-domain cells
+green by run, both mutations exact-red, java-lint 0 new findings,
+adapter-test 320/320. The retired cross-package single-type-import
+extends resolution lability remains the observed #246-adjacent
+nondeterminism (reply-with-link).
 
 ## Post-loop receipts (updated)
 
