@@ -12419,6 +12419,51 @@ final class FrameworkEntrypointFactsTest {
         "the ZERO-DEPTH member namesake twin still shadows (the k154 "
             + "discipline — the fallback change only excludes "
             + "anonymous-CONTAINED declarations); facts: " + injections);
+
+    // F1 fold (impl-review round-1): the WILDCARD-IMPORT twin — the
+    // topLevelProduces filter's own pin. A revert of the anon-range
+    // exclusion in cdiProducerAnnotation's top-level arm leaves every
+    // other cell green (the single-type-import fixtures make the arm
+    // inert); this twin is the only cell that reds on that revert:
+    // with the exclusion, the anon-contained @interface Produces does
+    // NOT count CU-wide, the wildcard binds jakarta's Produces, and
+    // the real producer resolves.
+    Path wildcardRoot = quarkusRoot("quarkus-k162-wildcard/src/main/java");
+    write(wildcardRoot, "Widget163.java", """
+        public class Widget163 { }
+        """);
+    write(wildcardRoot, "NamespaceWildcard163.java", """
+        import jakarta.enterprise.inject.*;
+        @Produces
+        Widget163 wildcardMake() { return null; }
+        void main() { }
+        Object holder = new Object() {
+          @interface Produces { }
+        };
+        """);
+    write(wildcardRoot, "WildcardConsumer163.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class WildcardConsumer163 {
+          \u0040Inject Widget163 widget;
+        }
+        """);
+    SemanticCallFacts wildcardFacts = analyze(
+        AnalysisContext.Framework.QUARKUS, wildcardRoot,
+        List.of(metadata("quarkus-cdi-annotations")), 25);
+    List<SemanticCallFacts.Fact> wildcardInjections =
+        wildcardFacts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("dependency_injection"))
+            .toList();
+    assertEquals(1, wildcardInjections.stream()
+            .filter(item -> item.caller().contains("WildcardConsumer163#widget"))
+            .filter(item -> item.callee().startsWith("NamespaceWildcard163#wildcardMake"))
+            .count(),
+        "the anon-contained @interface Produces does NOT arm the "
+            + "topLevelProduces wildcard shadow CU-wide (the S2/R1-F4 "
+            + "filter) — the real wildcard-import producer resolves; "
+            + "facts: " + wildcardInjections);
   }
 
   /**
