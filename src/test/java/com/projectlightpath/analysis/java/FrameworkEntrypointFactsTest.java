@@ -17413,6 +17413,354 @@ final class FrameworkEntrypointFactsTest {
   }
 
   // ------------------------------------------------------------------
+  // K259 (#259 E-add-3): canonical jakarta/javax @Path identity for
+  // BOTH bean-gate twins (the file-level componentOrPath disjunct and
+  // the memberGatewayAllows nested arm). One shared policy; the K81
+  // lookalike family (PLAN-248-review T5) lifts directly.
+  // ------------------------------------------------------------------
+
+  /**
+   * K259a (#259, RED): a SAME-PACKAGE user `@Path("/x")` lookalike on a
+   * top-level class — javac binds demo.Path, not jakarta.ws.rs.Path, so
+   * the class is not a REST resource and its {@code @Inject} member is
+   * not an injection. The simple-name file-level disjunct admits it
+   * today; the canonical policy declines.
+   */
+  @Test
+  void k259aFilePathLookalikeSamePackageDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k259a/src/main/java");
+    write(root, "demo/Path.java", """
+        package demo;
+        public @interface Path { String value() default ""; }
+        """);
+    write(root, "demo/H259a.java", """
+        package demo;
+        public class H259a { }
+        """);
+    write(root, "demo/Look259a.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        @Path("/x")
+        public class Look259a {
+          @Inject H259a h;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Look259a#"))
+            .count(),
+        "the same-package @Path lookalike is not jakarta.ws.rs.Path — "
+            + "not a REST resource, no injection fact; facts: " + injections);
+    assertEquals(0, injections.size(),
+        "no other fact mints from the lookalike fixture; facts: " + injections);
+  }
+
+  /**
+   * K259b (#259, RED): the NESTED twin — the K121 shape with the
+   * jakarta import swapped for a same-package lookalike. javac binds
+   * demo.Path at the nested header; the nested resource is not real and
+   * neither its field nor its setter injection emits.
+   */
+  @Test
+  void k259bNestedPathLookalikeSamePackageDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k259b/src/main/java");
+    write(root, "demo/Path.java", """
+        package demo;
+        public @interface Path { String value() default ""; }
+        """);
+    write(root, "demo/Helper259b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper259b { }
+        """);
+    write(root, "demo/RestOuter.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class RestOuter {
+          @Path("/nested")
+          public static class NestedResource {
+            @Inject Helper259b service;
+            @Inject void setService(Helper259b helper) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.RestOuter$NestedResource#"))
+            .count(),
+        "the same-package lookalike on the nested header does not make "
+            + "the nested type a REST resource; both field and setter "
+            + "decline; facts: " + injections);
+  }
+
+  /**
+   * K259c (#259, RED — the #246-B hard case): the file IMPORTS
+   * jakarta.ws.rs.Path AND declares a member `@interface Path`. The
+   * member shadows the single-type import inside RestOuter's body
+   * (JLS 6.4.1), which covers the nested header — javac binds the
+   * MEMBER, not the REST annotation. The simple-name check admits
+   * today; the header-scoped guard (memberTypeShadowsImportForHeader)
+   * declines.
+   */
+  @Test
+  void k259cMemberPathNamesakeShadowsImportDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k259c/src/main/java");
+    write(root, "demo/Helper259c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper259c { }
+        """);
+    write(root, "demo/RestOuter.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        public class RestOuter {
+          public @interface Path { String value(); }
+          @Path("/nested")
+          public static class NestedResource {
+            @Inject Helper259c service;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.RestOuter$NestedResource#"))
+            .count(),
+        "the member @interface Path shadows the import at the nested "
+            + "header (JLS 6.4.1) — the simple spelling binds the "
+            + "member, the nested type is not a REST resource; facts: "
+            + injections);
+  }
+
+  /**
+   * K259d (#259, PIN): a member `@interface Path` inside the class it
+   * would shadow — at the type's OWN header the class body's scope does
+   * not yet reach (JDK-4901280; javac-probed in the #246 §CR1 P1
+   * guard), so the simple spelling binds the IMPORT and the class IS a
+   * REST resource. Pins headerScoped=true at the file-level twin: the
+   * body-scoped guard variant would decline it.
+   */
+  @Test
+  void k259dSelfHeaderPathNamesakeKeepsImportAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-k259d/src/main/java");
+    write(root, "demo/H259d.java", """
+        package demo;
+        public class H259d { }
+        """);
+    write(root, "demo/Look259d.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @Path("/x")
+        public class Look259d {
+          public @interface Path { String value(); }
+          @Inject H259d h;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Look259d#"))
+            .count(),
+        "the self-member namesake is out of scope at its own header "
+            + "(JDK-4901280) — the import binds, the real @Path "
+            + "resource's injection emits; facts: " + injections);
+  }
+
+  /**
+   * K259e (#259, PIN): the javax spelling (javax.ws.rs.Path) is
+   * canonical for BOTH twins — the file-level disjunct and the nested
+   * arm admit a javax-annotated resource exactly like the jakarta one.
+   */
+  @Test
+  void k259eJavaxPathSpellingAdmitsBothTwins() throws IOException {
+    Path root = quarkusRoot("quarkus-k259e/src/main/java");
+    write(root, "demo/H259e.java", """
+        package demo;
+        public class H259e { }
+        """);
+    write(root, "demo/Top259e.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        import javax.ws.rs.Path;
+        @Path("/top")
+        public class Top259e {
+          @Inject H259e h;
+        }
+        """);
+    write(root, "demo/Outer259e.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        import javax.ws.rs.Path;
+        public class Outer259e {
+          @Path("/nested")
+          public static class Nested {
+            @Inject H259e h;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Top259e#"))
+            .count(),
+        "the javax spelling is canonical — the file-level twin admits; "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Outer259e$Nested#"))
+            .count(),
+        "the javax spelling is canonical — the nested twin admits; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K259f (#259, PIN): the QUALIFIED spelling is shadow-proof — with a
+   * same-package lookalike present, `@jakarta.ws.rs.Path("/x")` names
+   * the real annotation and the resource admits (the K81
+   * qualified-beats-shadow precedent, at the file-level twin).
+   */
+  @Test
+  void k259fQualifiedJakartaPathBeatsSamePackageLookalike() throws IOException {
+    Path root = quarkusRoot("quarkus-k259f/src/main/java");
+    write(root, "demo/Path.java", """
+        package demo;
+        public @interface Path { String value() default ""; }
+        """);
+    write(root, "demo/H259f.java", """
+        package demo;
+        public class H259f { }
+        """);
+    write(root, "demo/Qual259f.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        @jakarta.ws.rs.Path("/x")
+        public class Qual259f {
+          @Inject H259f h;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Qual259f#"))
+            .count(),
+        "the qualified spelling names the real jakarta.ws.rs.Path "
+            + "regardless of the same-package lookalike; facts: "
+            + injections);
+  }
+
+  /**
+   * K259g (#259, PIN, plan round 1 finding 1): JLS 6.4.1 row — a
+   * same-package lookalike in ANOTHER compilation unit LOSES to an
+   * explicit canonical import. javac binds jakarta.ws.rs.Path for the
+   * simple spelling; the importer's class is a real REST resource and
+   * its injection emits.
+   */
+  @Test
+  void k259gImportBeatsSamePackagePathLookalike() throws IOException {
+    Path root = quarkusRoot("quarkus-k259g/src/main/java");
+    write(root, "demo/Path.java", """
+        package demo;
+        public @interface Path { String value() default ""; }
+        """);
+    write(root, "demo/H259g.java", """
+        package demo;
+        public class H259g { }
+        """);
+    write(root, "demo/Imp259g.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @Path("/x")
+        public class Imp259g {
+          @Inject H259g h;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Imp259g#"))
+            .count(),
+        "the explicit canonical import beats the same-package "
+            + "lookalike (JLS 6.4.1 — import wins); facts: " + injections);
+  }
+
+  /**
+   * K259h (#259, PIN, plan round 1 finding 2): a sibling top-level
+   * type's member `@interface Path` is OUT OF SCOPE at another type's
+   * own header (z23c10) — the import binds, the resource admits. Pins
+   * the header guard's proper-ancestor boundary against a future
+   * file-wide widening.
+   */
+  @Test
+  void k259hSiblingTopLevelPathNamesakeOutOfScopeAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k259h/src/main/java");
+    write(root, "demo/H259h.java", """
+        package demo;
+        public class H259h { }
+        """);
+    write(root, "demo/Sib259h.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        @Path("/x")
+        public class Sib259h {
+          @Inject H259h h;
+        }
+
+        class Sibling259h {
+          public @interface Path { String value(); }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Sib259h#"))
+            .count(),
+        "the sibling's member namesake is out of scope at Sib259h's own "
+            + "header — the import binds, the real resource admits; "
+            + "facts: " + injections);
+  }
+
+  // ------------------------------------------------------------------
   // K128 (#238 seed S5): the promoted-type admission at the member gate.
   // ------------------------------------------------------------------
 

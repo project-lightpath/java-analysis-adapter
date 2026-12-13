@@ -114,7 +114,44 @@ final class FrameworkInjectionScanning {
       return result;
     }
 
-    private static boolean componentOrPath(
+    /**
+   * Canonical jakarta/javax.ws.rs.Path identity — the ONLY @Path set the
+   * bean-gate twins admit (#259, the K81 lookalike family lifted from
+   * PLAN-248-review §1 T5; PLAN-238 round 8 rigor parity: seam-wide,
+   * never per-arm).
+   */
+  private static final java.util.Set<String> CANONICAL_PATH_ANNOTATIONS =
+      java.util.Set.of("jakarta.ws.rs.Path", "javax.ws.rs.Path");
+
+  /**
+   * True when the type's own (masked) annotation header declares a REAL
+   * jakarta/javax {@code @Path} — the one shared identity policy for
+   * BOTH bean-gate twins (the file-level {@code componentOrPath}
+   * disjunct and the {@code memberGatewayAllows} nested arm; #259).
+   * The guarded {@code canonicalAnnotationOccurrences} form (#246 item
+   * B): a qualified spelling always names the real annotation; a simple
+   * spelling binds only an explicit canonical import the member
+   * namesake guard does not shadow (header occurrence, JDK-4901280 —
+   * only PROPER-ANCESTOR member namesakes shadow at the own header).
+   * Residuals (decline-direction unless noted): on-demand-import
+   * blindness and whitespace-qualified spellings (the canonical
+   * family's shared residuals, PLAN-250 §10.3); cross-file inherited
+   * member namesakes stay invisible to the same-file guard
+   * (admit-direction, PLAN-246 §B / FLPATH-5124 family).
+   */
+  private static boolean canonicalPathDeclared(
+      SourceFile file, String owner, String maskedBlock) {
+    return !SourceMetadataScanner.canonicalAnnotationOccurrences(
+            file, owner, maskedBlock, "Path", CANONICAL_PATH_ANNOTATIONS, true)
+        .isEmpty();
+  }
+
+  /**
+   * The unified Quarkus find-beans predicate: a bean candidate OR a
+   * REST resource. The #238 item-3 rule, plus the K127h masked chain
+   * and the #259 canonical identity.
+   */
+  private static boolean componentOrPath(
         SourceMetadataScanner scanner, AnalysisContext.Framework framework, SourceFile file) {
       // #238 item 3: the Quarkus disjunct is the unified findBeans
       // predicate — an @Inject member of a non-candidate kind is never
@@ -133,7 +170,12 @@ final class FrameworkInjectionScanning {
       // maskAnnotationArguments(maskStringLiterals(stripComments()))
       // — a nested @Wrap(@Path("/unused")) VALUE no longer
       // false-admits, and a two-literal shape does not void the real
-      // @Path. The arm stays member-kind-blind (interfaces CAN
+      // @Path. Since #259 the check is CANONICAL-identity (E-add-3,
+      // canonicalPathDeclared): the same-package user @Path lookalike
+      // (the K81 family, PLAN-248-review §1 T5) and a member namesake
+      // shadowing the canonical import no longer admit — only
+      // jakarta/javax.ws.rs.Path, simple-with-import or qualified.
+      // The arm stays member-kind-blind (interfaces CAN
       // syntactically declare @Inject FIELDS — implicitly public
       // static final, JLS 9.3; never an injected field under CDI 4.1
       // §3.6, which requires a NON-STATIC, NON-FINAL field of a BEAN
@@ -145,12 +187,13 @@ final class FrameworkInjectionScanning {
       return framework == AnalysisContext.Framework.QUARKUS
           ? FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
               scanner, file, file.typeName())
-              || scanner.hasAnnotation(
+              || canonicalPathDeclared(
+                  file,
+                  file.typeName(),
                   SourceMetadataScanner.maskAnnotationArguments(
                       SourceMetadataScanner.maskStringLiterals(
                           SourceMetadataScanner.stripComments(
-                              file.classAnnotationBlock()))),
-                  "Path")
+                              file.classAnnotationBlock()))))
           : scanner.springComponent(file);
     }
 
@@ -238,11 +281,16 @@ final class FrameworkInjectionScanning {
       // @Inject members are real injections the pre-S5 file-level
       // @Path disjunct kept. The shape exclusions stand
       // (abstract/local/vetoed/non-static via isArcBeanClassShape);
-      // the block is F1-masked before the hasAnnotation check so a
+      // the block is F1-masked before the identity check so a
       // nested @Wrapper(@Path("/unused")) VALUE does not match (only
       // paren interiors are blanked — a direct @Path("/nested") keeps
       // its name token), and the file-level arm carries the SAME
-      // chain (K127h: the file-level twin declines too).
+      // chain (K127h) and the SAME canonical policy (one shared
+      // canonicalPathDeclared, never per-arm rigor — the nested
+      // decline cells K259b/c and the file-level lookalike cell
+      // K259a cover it; an ordinary top-level type has no proper
+      // in-file ancestor, so the header guard's decline branch at
+      // the file level is reachable only for compact-file shapes).
       //
       // #243 item 2 (C7vvC): the PRODUCER-EVIDENCE arm — a
       // shape-eligible owner in the producer-evidence set (an
@@ -274,9 +322,16 @@ final class FrameworkInjectionScanning {
       // gate THIS arm only — the other arms keep their pre-existing
       // behavior (the bean-owner static fabrication is the #246
       // seam's, reply-with-issue-link scope).
+      // MERGE (main af2993a9, #260 E-add-3): the @Path leg adopts
+      // the shared canonical policy (canonicalPathDeclared — the
+      // union with the branch's producer arm; the producer arm has
+      // no @Path involvement, so the canonical @Path policy does
+      // not reach it).
       return FrameworkEntrypointScanning.isArcBeanClassShape(
               scanner, file, owner)
-          && (scanner.hasAnnotation(
+          && (canonicalPathDeclared(
+                  file,
+                  owner,
                   // comments FIRST, then literals, then the mask (the
                   // full discipline — a two-literal shape no longer
                   // blanks the real @Path; K127/K124b).
@@ -284,8 +339,7 @@ final class FrameworkInjectionScanning {
                       SourceMetadataScanner.maskStringLiterals(
                           SourceMetadataScanner.stripComments(
                               FrameworkEntrypointScanning.declaringTypeAnnotationBlock(
-                                  scanner, file, owner)))),
-                  "Path")
+                                  scanner, file, owner)))))
               || (producerEvidenceOwners.contains(owner)
                   && !witnessDefensesDecline.getAsBoolean()));
     }
