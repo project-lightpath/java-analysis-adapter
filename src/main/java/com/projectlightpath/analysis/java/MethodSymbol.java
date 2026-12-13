@@ -18,7 +18,11 @@ public record MethodSymbol(String owner, String name, String descriptor) {
   }
 
   public String displayName() {
-    return owner + "#" + name;
+    // #246 item A: the open-world render channel displays the
+    // anonymous marker through the shared displayOwner alias — the
+    // pinned unknown#run dynamic-fact callers stay byte-identical;
+    // bean-model mints never reach a render (they decline the marker).
+    return SourceMetadataScanner.displayOwner(owner) + "#" + name;
   }
 
   public static MethodSymbol fromSootSignature(String signature) {

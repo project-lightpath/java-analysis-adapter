@@ -187,20 +187,23 @@ final class InheritedObserverScanning {
       }
       if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
               file,
-              // #238 seed S2 (thread C6BFi, the witness-side
-              // follow-up): strip comments BEFORE masking — the same
-              // order as the mint-side fix (the mask must never see
-              // comment content; matchingDelimiter pairs commented
-              // parens and can suppress an inherited-observer witness).
-              // #238 seed S2: maskStringLiterals interposed (the full
-              // C7vu5 discipline — a two-literal shape around the real
+              // #246 item B: typeName is the occurrence's owner (the
+              // loop pre-filters on it — in-scope by construction).
+              // #238 seed S2 (thread C6BFi): strip comments BEFORE
+              // masking — the same order as the mint-side fix (the
+              // mask must never see comment content; matchingDelimiter
+              // pairs commented parens and can suppress an
+              // inherited-observer witness). #238 seed S2:
+              // maskStringLiterals interposed (the full C7vu5
+              // discipline — a two-literal shape around the real
               // @Observes no longer suppresses the witness mint,
               // K127g).
+              typeName,
               SourceMetadataScanner.maskAnnotationArguments(
                   SourceMetadataScanner.maskStringLiterals(
                       SourceMetadataScanner.stripComments(
                           method.parameters()))),
-              "Observes", observesCanonicalNames())
+              "Observes", observesCanonicalNames(), false)
           .isEmpty()) {
         result.add(observerSignatureKey(scanner, file, method));
       }

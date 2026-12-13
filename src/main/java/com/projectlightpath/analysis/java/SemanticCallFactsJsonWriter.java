@@ -66,6 +66,14 @@ public final class SemanticCallFactsJsonWriter {
     result.put("diagnostics", facts.diagnostics().stream()
         .map(SemanticCallFactsJsonWriter::diagnostic)
         .toList());
+    // #246 §CR1 P10 (round-2 fold 5c): rendered ONLY when non-empty —
+    // the neighboring diagnostics section renders unconditionally, but
+    // no existing output (or #108 byte-identity test) may gain a key.
+    if (!facts.declinedDeclarations().isEmpty()) {
+      result.put("declinedDeclarations", facts.declinedDeclarations().stream()
+          .map(SemanticCallFactsJsonWriter::diagnostic)
+          .toList());
+    }
     result.put("coverage", coverage(facts));
     result.put("limitations", facts.runMetadata().handoff().limitations());
     if (advisorySection != null) {

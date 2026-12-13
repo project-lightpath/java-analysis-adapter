@@ -184,7 +184,11 @@ static boolean isInterfaceType(SourceFile file, String owner) {
     List<String> result = new ArrayList<>();
     for (int index = containing.size() - 1; index >= 0; index--) {
       String owner = typeContaining(sourceFile, containing.get(index).start());
-      if (!owner.equals("unknown") && !result.contains(owner)) {
+      // #246 item A: the filter drops the ANONYMOUS marker (shared
+      // test), not the historical "unknown" spelling — a REAL class
+      // named unknown keeps its owner-local precedence in
+      // lexicalTypeCandidates (the lexicalOwnerNames, k149 pin).
+      if (!SourceMetadataScanner.isAnonymousOwner(owner) && !result.contains(owner)) {
         result.add(owner);
       }
     }

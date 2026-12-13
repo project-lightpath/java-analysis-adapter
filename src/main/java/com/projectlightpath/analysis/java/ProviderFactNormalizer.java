@@ -41,9 +41,11 @@ final class ProviderFactNormalizer {
    * Issue #237 item C: the shared-walk seam. A non-null scanner is the
    * enrich run's ONE walk — used as-is so the provider facts and the
    * diagnostics read the same root-state snapshot (the mid-run
-   * two-walk divergence is closed). A null scanner (the adapter's
-   * item-B gate excluded construction, e.g. a BINARY_ARCHIVE two-arg
-   * run) falls back to exactly the pre-#237 conditional construct
+   * A null scanner (a
+   * non-Bounded custom FrameworkModel's run — the adapter builds the
+   * scanner for every Bounded-model run since #246 §CR2 Q5, and the
+   * public two-arg entry's own model is the only remaining null
+   * shape) falls back to exactly the pre-#237 conditional construct
    * below — behavior identical in every non-SOURCE_TREE shape.
    */
   static List<SemanticCallFacts.Fact> normalize(

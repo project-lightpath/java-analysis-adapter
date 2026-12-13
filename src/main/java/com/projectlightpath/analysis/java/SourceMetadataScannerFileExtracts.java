@@ -143,8 +143,14 @@ final class SourceMetadataScannerFileExtracts {
   /** Whole-file source with annotation arguments and literal contents blanked. */
   synchronized String declarationMaskedSource() {
     if (declarationMaskedSource == null) {
-      declarationMaskedSource = JavaSourceText.maskStringLiterals(
-          SourceMetadataScannerTextLayer07.maskAnnotationArguments(structuralSource));
+      // #246 item F (K131/K136): the literal mask runs BEFORE the
+      // argument mask — a literal containing "@c(" could otherwise
+      // desync the argument masker's delimiter walk through the rest
+      // of the file (up to a later ")" inside a literal) and swallow
+      // REAL method and constructor declarations (fabricated absence,
+      // the incomplete-scan defect class).
+      declarationMaskedSource = SourceMetadataScannerTextLayer07.maskAnnotationArguments(
+          JavaSourceText.maskStringLiterals(structuralSource));
     }
     return declarationMaskedSource;
   }

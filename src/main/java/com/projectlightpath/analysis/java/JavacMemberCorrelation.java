@@ -247,7 +247,7 @@ final class JavacMemberCorrelation {
    * copies carry the duplicate flag, and a usable-filter would empty
    * the surviving same-file group and change standing pins.
    */
-  private static List<JavacSourceSymbolIndex.MemberInfo> sameFileOwnerMembers(
+  static List<JavacSourceSymbolIndex.MemberInfo> sameFileOwnerMembers(
       SourceMetadataScannerState.SourceFile file,
       String ownerType,
       JavacSourceSymbolIndex index) {
@@ -278,12 +278,15 @@ final class JavacMemberCorrelation {
       return JavacCorrelation.abstained(new JavacAbstentionEvidence(
           "multi_type_file", identity, List.of()));
     }
-    List<JavacSourceSymbolIndex.MemberInfo> group = sameFileOwnerMembers(
-        file, ownerType, index).stream()
-        .filter(member -> member.name().equals(indexName))
-        .filter(member -> member.kind().equals(kind)
-            && member.parameterTypes().size() == arity)
-        .toList();
+    // #246 item D (DFTIz): the group comes from the once-per-scan
+    // name/kind/arity index — the pre-refactor form copied the same-file
+    // member list PER CORRELATED METHOD (the observer-key walk's
+    // order-of-magnitude waste at 1,000+ observers). Membership and
+    // order are the inline stream's exactly: the group list preserves
+    // the sameFileOwnerMembers stream order within the group.
+    List<JavacSourceSymbolIndex.MemberInfo> group =
+        JavacMemberGroupIndex.memberGroup(
+            file, ownerType, indexName, kind, arity, index);
     // Error-typed members are counted before any uniqueness or type filter:
     // an unresolved overload must not let a resolved sibling look unique.
     if (group.stream().anyMatch(JavacSourceSymbolIndex.MemberInfo::errorType)) {

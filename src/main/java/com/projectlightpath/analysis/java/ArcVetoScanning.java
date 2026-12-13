@@ -69,7 +69,12 @@ final class ArcVetoScanning {
     boolean simple = false;
     for (SourceMetadataScannerState.AnnotationOccurrence occurrence
         : SourceMetadataScanner.canonicalAnnotationOccurrences(
-            file, block, "Vetoed", VETOED_CANONICAL_NAMES)) {
+            file, declaringType, block, "Vetoed", VETOED_CANONICAL_NAMES,
+            // #246 §CR1 F1: this CLASS-HEADER site keeps the BODY scope
+            // (the self-member over-decline is the #226-legacy defect,
+            // boundary-ruled to #243 with the JDK-4901280 receipts —
+            // PLAN-246 §CR1 P1's manifest; never fixed in-PR).
+            false)) {
       if (VETOED_CANONICAL_NAMES.contains(
           SourceMetadataScanner.annotationType(occurrence.source()))) {
         qualified = true;
@@ -81,8 +86,8 @@ final class ArcVetoScanning {
       return true;
     }
     return simple
-        && !QuartzRegistrarSiteScanning.memberTypeShadowsImport(
-            scanner, file, "Vetoed", declaringType)
+        && !SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+            file, "Vetoed", declaringType)
         && !InheritedSuperclassResolution.inheritedMemberTypeShadowsImport(
             scanner, file, "Vetoed", declaringType);
   }

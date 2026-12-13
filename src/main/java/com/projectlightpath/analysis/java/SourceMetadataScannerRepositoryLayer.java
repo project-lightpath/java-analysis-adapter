@@ -129,8 +129,9 @@ abstract class SourceMetadataScannerRepositoryLayer
   /** Matches only the canonical Spring Data query annotation, not lookalikes. */
   boolean queryAnnotated(SourceFile file, MethodInfo method) {
     if (!canonicalAnnotationOccurrences(
-        file, method.annotationBlock(), "Query",
-        SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS).isEmpty()) {
+        file, typeContaining(file, declarationStart(file, method.start())),
+        method.annotationBlock(), "Query",
+        SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS, false).isEmpty()) {
       return true;
     }
     // A bare @Query spelling can also be canonically supplied by an

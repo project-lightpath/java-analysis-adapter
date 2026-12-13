@@ -54,9 +54,19 @@ final class AdapterScanDiagnostics {
    * between check and walk (or between the two walks) can no longer
    * diverge the diagnostic channel from the facts: both read the same
    * snapshot. A null shared scanner falls back to the item-B gate
-   * (SOURCE_TREE or SPRING_BOOT construct; other modes read no
-   * scanner), preserving the context-only entry point's behavior
-   * exactly. The deleted pre-check's mode conjuncts are RETAINED on
+   * (SOURCE_TREE or SPRING_BOOT construct; other modes'
+   * sub-producers gate out before any scanner consult), preserving
+   * the context-only entry point's behavior exactly. #246 §CR2 Q5
+   * ERRATUM (impl-review round-1 finding 3): the adapter now
+   * constructs the shared scanner for EVERY run whose selected model
+   * is the BoundedFrameworkModel (the private-scanner replacement)
+   * — a scanner reference may arrive where the pre-Q5 form passed
+   * null, but the sub-producers' gate-out order makes the
+   * diagnostics byte-identical on every shape (the round's
+   * blast-radius receipt; the old "other modes read no scanner /
+   * dead-allocation" rationale is SUPERSEDED — the scanner is
+   * alive on Bounded-model archive runs and carries the
+   * declined-declaration channel). The deleted pre-check's mode conjuncts are RETAINED on
    * the derivation: SOURCE_ARCHIVE/BINARY_ARCHIVE runs never feed the
    * source-tree codes even when the shared scanner HAS walked
    * extracted roots (the SOURCE_ARCHIVE+SPRING_BOOT shape).

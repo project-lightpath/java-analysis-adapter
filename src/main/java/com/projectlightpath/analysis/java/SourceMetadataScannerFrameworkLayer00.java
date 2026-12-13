@@ -10,6 +10,30 @@ import java.util.stream.Stream;
 
 /** Responsibility layer for the source-backed Java metadata scanner. */
 abstract class SourceMetadataScannerFrameworkLayer00 extends SourceMetadataScannerReflectionSupport {
+  /**
+   * #246 §CR1 P10: the scan-scoped declined-declaration collector —
+   * inputs the bounded model drops by contract (an anonymous-body
+   * generated method, an anonymous-class main) are recorded here with
+   * their source path and line, mirroring the diagnostics channel's
+   * lifecycle (one list per scanner instance; the adapter passes it to
+   * SemanticCallFacts' P10 list). Never routed to the scan-global
+   * diagnostics (the ServiceLoader isUnique blast radius). Lives on the
+   * LAYER both gated seams can see: generatedMethods here, and the FMS
+   * main-candidates loop through the scanner reference.
+   */
+  private final java.util.List<SemanticCallFacts.Diagnostic> scannerDeclinedDeclarations =
+      new java.util.ArrayList<>();
+
+  void noteDeclinedDeclaration(String path, int line, String note) {
+    scannerDeclinedDeclarations.add(new SemanticCallFacts.Diagnostic(
+        "declared_declaration_declined", path, "line " + line + "; " + note));
+  }
+
+  /** #246 §CR1 P10: the raw collected records (unsorted — the facts sort). */
+  java.util.List<SemanticCallFacts.Diagnostic> declinedDeclarations() {
+    return java.util.List.copyOf(scannerDeclinedDeclarations);
+  }
+
 
   SourceMetadataScannerFrameworkLayer00(AnalysisContext context) {
     super(context);
@@ -243,6 +267,15 @@ static boolean springBeanAnnotation(SourceFile file, String block) {
         // carry (#159 item 3 / #238 item 4): skip abstains the member.
         if (anonymousTypeContaining(
                 file, declarationStart(file, method.start())) != null) {
+          // #246 §CR1 P10 (CR-3): the decline stays, but a silently
+          // dropped declaration is a defect per AGENTS — the record
+          // carries the path and line out to the facts' visibility
+          // section (NOT scan.diagnostics(): the isUnique blast
+          // radius). generatedMethods() runs twice per scan; the
+          // facts-side sort+distinct collapses the duplicate records.
+          noteDeclinedDeclaration(file.displayPath(), method.line(),
+              "generated method in an anonymous body declined "
+                  + "(unnameable binary owner; never a bean member)");
           continue;
         }
         result.add(new GeneratedMethod(file, method));
