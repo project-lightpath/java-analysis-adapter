@@ -135,7 +135,23 @@ static String maskAnnotationArguments(String source) {
     String prepared =
         maskStringLiterals(stripComments(source == null ? "" : source));
     char[] masked = prepared.toCharArray();
-    Matcher matcher = Pattern.compile("@[A-Za-z_][\\w.]*").matcher(prepared);
+    // Issue #250 CodeRabbit round 1 (PR #252 discussion_r4901749612):
+    // the annotation-NAME class is the JLS 3.8 identifier classes —
+    // `\p{javaJavaIdentifierStart}`/`\p{javaJavaIdentifierPart}` map
+    // exactly to Character.isJavaIdentifierStart/Part, so Unicode
+    // letters and `$` count. The pre-fix `[A-Za-z_][\w.]*` was
+    // ASCII-only WITHOUT `$`, letting a legal `@Ωx(@ApplicationScoped)`
+    // carrier slip past the mask (the nested VALUE kept firing the
+    // masked-marker checks in cdiBean/hasInjectionAnnotation). STRICT
+    // SUPERSET, audited per PLAN-250 §9.1: ASCII behavior byte-identical
+    // EXCEPT `$`/Unicode in annotation-NAME position, which GAIN masking
+    // (decline-safe direction); the suite's single arg-bearing `$`-named
+    // annotation (@Named$k, JavacFrameworkAnnotationMigrationTest:1021)
+    // is pinned by State:99's ASCII INJECT_FIELD arm over RAW source,
+    // never by this masker.
+    Matcher matcher =
+        Pattern.compile("@\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}.]*")
+            .matcher(prepared);
     while (matcher.find()) {
       int opening = matcher.end();
       while (opening < prepared.length() && Character.isWhitespace(prepared.charAt(opening))) {
