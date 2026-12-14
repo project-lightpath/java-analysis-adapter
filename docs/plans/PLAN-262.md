@@ -139,9 +139,10 @@ plan (the amendment's own process direction).
 - **No jakarta/javax.ws.rs canonical spelling for the route lane exists
   in src/main** (only `SPRING_ROUTE_ANNOTATION_TYPES`, State:202-209;
   `SUPPORTED_HTTP_METHODS` State:325-326 is the HTTP-method constant,
-  not an annotation set). This PR mints
-  `QUARKUS_REST_ANNOTATION_TYPES` the way #259 minted
-  `CANONICAL_PATH_ANNOTATIONS`.
+  not an annotation set). This PR mints the canonical sets as
+  REGISTRY ROW DATA (§1.5 — the pre-amendment plan's
+  `QUARKUS_REST_ANNOTATION_TYPES` constant is superseded; the
+  no-spelling-exists tree fact stands).
 - **The injection-marker finding (issue comment, 2026-12-14)**:
   `hasInjectionAnnotation(String)` (TextLayer13:213-229) — simple-name
   `Inject`/`Autowired`/`Resource` with the #250 E-add-1 VALUE mask, no
@@ -206,8 +207,14 @@ plan (the amendment's own process direction).
   every surface is a ROW or an explicit LEDGER ENTRY (machine-check:
   a consistency test over both). The prose doc
   (§4) becomes the human rendering that cites rows/ledger entries.
-- **SPI super-type rows and registration call-site rows**: schema
-  defined, EMPTY in the pilot; servlets/websockets/gRPC/
+- **SPI super-type rows and registration call-site rows**: their
+  row SCHEMAS are deliberately DEFERRED with the ledger entries
+  (round-5 finding 3: §1.1's AnnotationSurfaceRow has no fields for
+  super-type FQNs or call-site patterns, and GREEN mints NO empty
+  registry-b/c classes — empty untested production classes would
+  interact with the coverage floor and PMD for nothing); their
+  surfaces live as LEDGER entries, and their schemas land with their
+  first real rows in the follow-up. servlets/websockets/gRPC/
   MessageListener/RouterFunction and Quartz-registrar/ServiceLoader/
   Router-DSL are DECLARED ledger entries with direction-of-failure —
   follow-up ROWS, never new scanners, if the pilot proves the shape.
@@ -264,8 +271,9 @@ Three front-ends over the existing engine, one per adapter class:
    `row.scope()`. Consumed by: `frs:75` (ROUTE_CLASS_GATE),
    `frs:344` (ROUTE_METHOD_VALUE presence), the verb gate (ROUTE_VERB),
    the injection call sites (INJECTION_MARKER; `hasInjectionAnnotation`
-   stays the shared mask primitive — its leak pin remains
-   load-bearing, AnnotationMarkerPolicyTest untouched).
+   keeps its body untouched, retained for its leak pins — it has ZERO
+   production callers post-GREEN, round-5 finding 5; the adapter
+   performs the same mask steps).
 2. `surfaceValueOccurrences(row, file, owner, rawBlock)` — VALUE
    semantics: the guarded canonical occurrences over the RAW block
    (arguments preserved), extraction reusing the underlying helpers
@@ -303,7 +311,9 @@ The §-sites consult the adapters: `frs:75` (class gate, header form,
 owner `file.typeName()`), `frs:344` + `frs:276-278` (method block,
 body form, owner `ownerTypeFor(file, method)` — the same value the
 mirror lookup uses), the verb gate at `frs:180`
-(`routeAnnotations(file, owner, maskedBlock, framework)`), the FRV
+(`routeAnnotations(file, owner, RAW method block, framework)` — the
+ADAPTER masks internally, round-5 finding 1: no site-level masked
+local can contaminate the raw-needing value arms), the FRV
 value fallbacks, and `routeSymbols`' QUARKUS arms (TL16:174-181 —
 canonical occurrences' sources; symbol rendering NOT masked, the
 zero-edit boundary note stands). ROW CONSULT for routeSymbols
@@ -459,12 +469,15 @@ generates its full matrix structurally; no family can skip a cell.
 5. namesake-shadow-decline (METHOD_BLOCK rows only — round-4
    finding 2): canonical import + member `@interface {Name}` in the
    occurrence's enclosing body → the body-scoped guard declines
-   (matrix row 3, the K133 form). At CLASS_HEADER rows the same
+   (matrix row 3, the K133 form). RED today (the simple-name arms
+   admit these fixtures before the guard is consulted at the
+   route/injection sites). At CLASS_HEADER rows the same
    fixture ADMITS (JDK-4901280: no proper ancestor at the class's
    own header) — a decline-predicted cell there could never go
    green; the header forms are exercised by axis 6's ADMIT pins.
 6. header-scope-pin + sibling-namesake (CLASS_HEADER-scope rows —
-   the Path class gate): self-member namesake at its own header
+   e.g. the Path class gate, Path class values, Consumes class,
+   Produces class): self-member namesake at its own header
    ADMITS (JDK-4901280, matrix row 5); a sibling top-level type's
    namesake does NOT shadow (z23c10, row 5b). PIN cells — green
    before AND after; they pin the headerScoped=true choice at this
@@ -562,7 +575,9 @@ shape) import the ROW'S canonical spelling freely in their own
 isolated roots (round-3 finding 10: "jakarta import" means the row's
 canonical import — Autowired has no jakarta spelling).
 
-**Budget note:** 17 rows × 4-9 applicable axes ≈ 80-100 small
+**Budget note:** 17 rows × 4-7 applicable axes (axis 5 and 6 are
+scope-disjoint; a gate row takes neither 8 nor 9; the injection rows
+take 6 axes × 3 site forms) ≈ 100-120 small
 in-JVM-compilation fixtures — comparable to the existing suite's
 scale (1602 tests). PARALLELISM (round-3 finding 8): a single
 @TestFactory's dynamic tests serialize; the generator therefore
@@ -578,6 +593,10 @@ documented fold, not a scope cut.
 
 **Bespoke cells that stay** (they pin seam facts outside the
 per-row matrix):
+- The ledger consistency test asserts every `OutOfCoverageEntry` is
+  well-formed across ALL FIVE fields — name, direction-of-failure,
+  residual status, issue link, AND rationale (round-5 finding 9: a
+  blank rationale must fail the COVER-SAFE check too).
 - K262m1 (Quarkus inherited-handler miss), K262m2 (Spring inherited
   handler, `Base` itself `@RestController @GetMapping` so the split
   is not vacuous), K262m3 (nested-resource miss, cross-referencing
@@ -777,8 +796,10 @@ sequencing block: Track 2 DECLARES (does not fix) that residual.
   helper FIRST, claim within 2 minutes, lane in the foreground of
   that shell for its whole lifetime): `make adapter-test` (zero
   failures), `make java-lint` (zero findings, digest-pinned Temurin
-  17; PMD headroom on the new registry/ledger classes and the grown
-  FRS/TL16/TL13/State/TL04/FRV/IMS/FIS checked against
+  17; PMD headroom on the new registry/ledger/generator classes and
+  every grown existing class — FRS, TL16, FRV, IMS, FIS, and
+  JavacFrameworkAnnotationValues (round-5 finding 4; the baseline
+  holds zero entries for all of them today) — checked against
   config/java-lint-baseline.json).
 - **REVIEW**: fresh adversarial implementation review of the full
   diff (plan-alignment, probe receipts, FULL-TREE re-hunt of the
