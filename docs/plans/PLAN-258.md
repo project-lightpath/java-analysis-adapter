@@ -357,9 +357,11 @@ cells; a same-shape twin would pin nothing):
   `unique_candidate_wiring` is PLAN-102 C1's existing pin);
   G2 pins the fact through the full adapter pipeline.
 - G3 binding row `selected:false` for the only candidate → UNRESOLVED
-  no-match fact (F1: `applyBindingSelection` collapses all-deselected
-  rows to empty, and the empty-matches path emits UNRESOLVED — a
-  deselected row is AUTHORITATIVE evidence, not a failed upgrade).
+  no-match fact, status ABSTAINED, callee the unqualified
+  `AccountRepository#<unresolved-bean>` (empirical spelling, measured
+  at RED; F1: `applyBindingSelection` collapses all-deselected
+  rows to empty, and the empty-matches path emits the no-match fact —
+  a deselected row is AUTHORITATIVE evidence, not a failed upgrade).
 - G3b binding row `selected:true, active:false` → UNRESOLVED (same arm).
 - G4 binding row for a DIFFERENT candidate (wrong identity) → POSSIBLE
   (R7-2): the row's `candidateId` is JOINABLE TO NOTHING — the H22
@@ -432,6 +434,11 @@ cells; a same-shape twin would pin nothing):
 - G6 qualifier interaction: binding row carrying a qualifier that
   conflicts with the injection point's requested qualifiers → row
   dropped by `resolvedQualifiersCompatible` → POSSIBLE (F10.1).
+  EMPIRICAL AMENDMENT (measured at RED): the requested qualifier ALSO
+  filters the unqualified repository proxy candidate on the source
+  side, so the fixture carries a `@Qualifier("primary")` implementor
+  as the surviving source-only match — the pinned fact is the
+  implementor's, at POSSIBLE.
   **Envelope is `resolvedBindings`-ONLY (R3-2):** with a `candidates`
   row for the surviving source candidate present,
   `exactCandidateSelection` would fire on the surviving single match

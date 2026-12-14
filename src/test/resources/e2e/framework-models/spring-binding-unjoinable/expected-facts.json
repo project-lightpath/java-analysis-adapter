@@ -1,0 +1,46 @@
+{
+  "scenarioId": "framework-models/spring-binding-unjoinable",
+  "matrixProvenance": {
+    "caseId": "spring-binding-unjoinable",
+    "expectedRelationship": null,
+    "note": "G4: a binding row whose candidateId joins nothing is inert \u2014 the injection point keeps its source-only POSSIBLE grade (resolvedBindings-only envelope)."
+  },
+  "analysisContext": {
+    "kind": "spring-binding-metadata",
+    "note": "G4: a binding row whose candidateId joins nothing is inert \u2014 the injection point keeps its source-only POSSIBLE grade (resolvedBindings-only envelope).",
+    "frameworkBindingMetadata": {
+      "resolvedBindings": [
+        {
+          "id": "binding-unjoinable",
+          "injectionOwner": "demo.AccountService",
+          "injectionMember": "<init>",
+          "injectionType": "demo.AccountRepository",
+          "parameterIndex": 0,
+          "candidateId": "com.example.Nobody",
+          "selected": true,
+          "active": true,
+          "selectionReason": "runtime-observed container binding"
+        }
+      ]
+    }
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "dependency_injection",
+      "caller": "spring:injection:demo.AccountService#<init>(AccountRepository)",
+      "callee": "demo.AccountRepository#<init>",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "bean_candidate",
+          "attributes": {
+            "candidateCount": "1",
+            "candidateType": "demo.AccountRepository"
+          }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}

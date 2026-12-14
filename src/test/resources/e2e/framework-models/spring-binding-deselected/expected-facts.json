@@ -1,0 +1,38 @@
+{
+  "scenarioId": "framework-models/spring-binding-deselected",
+  "matrixProvenance": {
+    "caseId": "spring-binding-deselected",
+    "expectedRelationship": null,
+    "note": "G3: a selected:false binding row is authoritative deselection evidence \u2014 the all-deselected collapse empties the matches and the fact is UNRESOLVED no-match."
+  },
+  "analysisContext": {
+    "kind": "spring-binding-metadata",
+    "note": "G3: a selected:false binding row is authoritative deselection evidence \u2014 the all-deselected collapse empties the matches and the fact is UNRESOLVED no-match.",
+    "frameworkBindingMetadata": {
+      "resolvedBindings": [
+        {
+          "id": "binding-deselected",
+          "injectionOwner": "demo.AccountService",
+          "injectionMember": "<init>",
+          "injectionType": "demo.AccountRepository",
+          "parameterIndex": 0,
+          "candidateId": "demo.AccountRepository",
+          "selected": false,
+          "active": true,
+          "selectionReason": "runtime-observed container binding"
+        }
+      ]
+    }
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "dependency_injection",
+      "caller": "spring:injection:demo.AccountService#<init>(AccountRepository)",
+      "callee": "AccountRepository#<unresolved-bean>",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": []
+    }
+  ],
+  "expectedAbsent": []
+}
