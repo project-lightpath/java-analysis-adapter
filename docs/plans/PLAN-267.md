@@ -606,12 +606,17 @@ measured, documented fold, never a scope cut.
   `spring-router-function-registrations` — the springQuartzContext
   precedent :520-524), the new spring-webfn scenario fixtures +
   sidecars, the generated matrix classes, and the new
-  EntrySurfaceCoverageLedgerTest STATUS-FLIP cells only (the
-  COVERED_ROWS vocabulary extension + the entry-2 status assertion —
-  cells referencing the EXISTING EntrySurfaceCoverageLedger, red
-  until the GREEN flip; the registry-c row-inventory and per-channel
-  ceiling machine-check cells reference production classes that do
-  not exist at RED and LAND AT GREEN per the pilot's own precedent,
+  EntrySurfaceCoverageLedgerTest entry-2 STATUS-ASSERTION cell only
+  (a string-literal comparison referencing the EXISTING
+  EntrySurfaceCoverageLedger, red until the GREEN flip; the
+  COVERED_ROWS VOCABULARY EXTENSION lands at GREEN ONLY — round-6
+  finding: it is an edit to the EXISTING well-formedness cell
+  (EntrySurfaceCoverageLedgerTest:65-66), required exactly when
+  production entry 2 flips, and RED's "new cells only" set cannot
+  house an existing-cell edit; the registry-c row-inventory and
+  per-channel ceiling machine-check cells likewise reference
+  production classes that do not exist at RED and LAND AT GREEN per
+  the pilot's own precedent,
   EntrySurfaceCoverageLedgerTest:26-27 / PLAN-262:846-850 — round-4
   finding F4-R4). RED CELL DISCIPLINE (round-3 finding R3-2 —
   the residual path made explicit): a DECLINE-asserting cell that
@@ -679,7 +684,7 @@ measured, documented fold, never a scope cut.
 
 ## 9. Confidence
 
-**0.94 post-round-5.** Five adversarial rounds, all findings folded:
+**0.95 post-round-6.** Six adversarial rounds, all findings folded:
 round 1 NEEDS-WORK 0.82 (rename/test sanctions, JLS 6.5 variable
 family, the real arbiter name); round 2 NEEDS-WORK 0.88 (schema
 payload fields, routerFacts identity/grouping, the provenance
@@ -690,15 +695,16 @@ residual-vs-fold cell path, the n=1 overload-flag disclosure, the
 provenance pinning cell, follow-up-issue commitments); round 4
 NEEDS-WORK 0.86 (the ledger-cell RED/GREEN partition, the Router
 gate's engine named, the §0 provenance label, the parallelism/
-budget discipline, the RED lint gate); round 5 NEEDS-WORK 0.88 with
-two one-clause folds landed here: F1 the rename's test-file repoints
-REMOVED from GREEN's sanctioned list (GREEN keeps the old class name
-— repointing at GREEN would not compile; REFACTOR already carried
-them), F2 the REFACTOR gates named (adapter-test + java-lint).
-Round 5 verified everything else clean: all five round-4 folds
-tree-anchored, §4.3 aligned with the gate, the tree-anchor sweep,
-and the AGENTS sweep. One probe-decided residue stands (the
+budget discipline, the RED lint gate); round 5 NEEDS-WORK 0.88 (the
+rename repoints removed from GREEN's list; the REFACTOR gates
+named); round 6 NEEDS-WORK 0.82 with ONE one-clause fold landed
+here: the COVERED_ROWS vocabulary extension assigned to GREEN only
+(it is an edit to the EXISTING well-formedness cell, required
+exactly at the flip — RED keeps the new entry-2 status-assertion
+cell alone). Round 6 verified both round-5 folds, the §9/git-log
+match, the §8 partition, and the RED java-lint executability
+(Makefile:100-107). One probe-decided residue stands (the
 stereotype.Component stub surface, self-correcting at RED). The
-loop proceeds to a confirmation round; the remaining unknowns are
-RED-stage empirical probes, not plan defects. Escalate to the owner
-if any RED probe materially changes scope.
+remaining unknowns are RED-stage empirical probes, not plan
+defects. Escalate to the owner if any RED probe materially changes
+scope.
