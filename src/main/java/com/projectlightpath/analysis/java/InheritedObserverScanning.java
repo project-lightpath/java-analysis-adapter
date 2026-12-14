@@ -281,7 +281,18 @@ final class InheritedObserverScanning {
    * {@code @Wrap(@Observes)} value cannot survive here.
    */
   private static String simpleObservesBlanked(String masked) {
-    return java.util.regex.Pattern.compile("@Observes\\b").matcher(masked)
+    // CR3 §11.1 REV 2 (round-9, the plan-review class-sweep fold): the
+    // SAME complete-identifier tail as the TextLayer09 seam — the old
+    // `@Observes\b` fired at the `$'/Unicode junction and blanked a
+    // LOOKALIKE annotation's prefix. Class-consistency only, NOT
+    // behavior-observable: a `$'-tailed lookalike is a DIFFERENT
+    // annotation and declines either way (pre-fix it was blanked from
+    // the window; post-fix the tail-blocked occurrence streams see
+    // nothing), and the genuine `@Observes(args)` is blanked by both
+    // tails ('(' is not an identifier part) — the receipt-why-no-pin
+    // record, PLAN-243-CR3 §11.1(a), the §5.11 discipline.
+    return java.util.regex.Pattern
+        .compile("@Observes(?![\\p{javaJavaIdentifierPart}])").matcher(masked)
         .replaceAll(match -> " ".repeat(match.group().length()));
   }
 

@@ -18401,9 +18401,13 @@ final class FrameworkEntrypointFactsTest {
    * required, the RED). GREEN: the static-import conjunct folds
    * into the SAME spelling-scoped simple-admit disjunction
    * (wildcard-path-gated: a single-TYPE jakarta Produces import
-   * shadows the static import per JLS 6.4.1 and keeps admitting,
-   * and a foreign single-type declines outright — both suppress
-   * the conjunct through wildcardIsAdmittingProducerImport). The
+   * beside a single-static import of the same simple name is a
+   * COMPILE CONFLICT, javac-verified — never JLS 6.4.1 shadowing;
+   * for every LEGAL input the single-type import binds the simple
+   * spelling and keeps admitting, and a foreign single-type
+   * declines outright — both suppress the conjunct through
+   * wildcardIsAdmittingProducerImport; the round-9 §11.2 citation
+   * correction). The
    * regex ANCHORS the final identifier so on-demand static imports
    * ({@code ...Produces.*;}) and member imports
    * ({@code ...Produces.MEMBER;}) never match (JLS 6.4.1: an

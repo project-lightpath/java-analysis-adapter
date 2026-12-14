@@ -217,16 +217,56 @@ final class InheritedInjectionKeys {
         // (c) matches only the `import <segments>.Inject;` form).
         // The anchored form never declines the ON-DEMAND static
         // import (`import static other.Inject.*;` — never shadows,
-        // JLS 6.4.1), unlike the bot's suggested optional-`static`
-        // broadening of clause (c), which would lose that genuine
-        // admit; a jakarta-qualified occurrence is immune anyway
-        // (the pre-gate above, K203's qualified control).
+        // JLS 6.4.1). ROUND-9 §11.9 (4914638912 — the bot's own
+        // correction): the former note claimed the bot's suggested
+        // optional-`static` broadening of clause (c) "would lose
+        // that genuine admit" by declining the on-demand form —
+        // FALSE: that regex requires only whitespace and `;` after
+        // `Inject`, so it does NOT match the on-demand form either;
+        // the conjunct form was chosen for its JLS-6.4.1-precise
+        // walk-local placement and member-import anchoring, not for
+        // excluding the on-demand form. ROUND-9 §11.3
+        // (4914576232): the conjunct resolves the imported
+        // member's NAMESPACE first — a static import of a FIELD
+        // named Inject (a different namespace, JLS 6.4.2) never
+        // shadows (K206). A jakarta-qualified occurrence is immune
+        // anyway (the pre-gate above, K203's qualified control).
         && !staticImportShadowsSimpleName(
-            point.file(), "Inject", CANONICAL_INJECT_ANNOTATIONS)) {
+            scanner, point.file(), "Inject", CANONICAL_INJECT_ANNOTATIONS)) {
       // The wildcard canonical import exists, the window's direct
       // token is the SIMPLE spelling, and every JLS 6.4.1
       // precedence shadow that could rebind the simple spelling is
       // absent: the jakarta binding is proven.
+      return false;
+    }
+    // CR3 §11.2-round-9 (4914576207 — the INJECT transpose, the
+    // AGENTS class-closure rule): a CANONICAL single-type Inject
+    // import of ANY spelling admits the simple spelling. The
+    // compact single-type arm above handles the COMPACT spelling;
+    // the SPACED spelling (`import jakarta . inject . Inject ;`)
+    // was missed by the compact extractImportedNames seam (§5.5(e)
+    // #246 receipt) AND declined the wildcard leg through clause
+    // (c), so the plain @Inject was LOST either way (K205b/K205c).
+    // Placement: BELOW the inherited-namesake gate (the shared
+    // shadow already declined above) and beside the wildcard leg
+    // (disjoint import shapes — clause (c) requires NO single-type
+    // import, this leg requires the canonical one). The conjunct
+    // set mirrors the compact single-type arm's own
+    // (memberTypeShadowsImportFor); the same-CU-top-level gap is
+    // the compact arm's own pre-existing seam (#246 receipt,
+    // illegal-input-only per the round-9 closure record — a
+    // same-CU namesake beside a single-type import is a COMPILE
+    // CONFLICT). A FOREIGN single-type import binds the simple
+    // spelling to IT and declines (K203v/K201x re-green). The leg
+    // does NOT require the wildcard (the single-type import alone
+    // binds — the §5.5(e) decline residual on the THIS-PR arm
+    // closes).
+    if (canonicalSingleTypeInjectImportPresent(point.file())
+        && !foreignSingleTypeInjectImportPresent(point.file())
+        && SourceMetadataScanner.annotationOccurrences(window, "Inject").stream()
+            .anyMatch(occurrence -> !occurrence.source().contains("."))
+        && !SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+            point.file(), "Inject", point.ownerType())) {
       return false;
     }
     return true;
@@ -274,55 +314,117 @@ final class InheritedInjectionKeys {
   }
 
   /**
+   * CR3 §11.2-round-9 (4914576207): the composed, whitespace-stripped
+   * names of every SINGLE-TYPE Inject import of ANY spelling
+   * (whitespace- and Unicode-tolerant, the §5.5(b) family — the
+   * compact extractImportedNames seam misses the spaced spelling,
+   * the receipted #246 residual). The static-keyword form never
+   * matches (a segment must end in a dot, and `static` never
+   * precedes one).
+   */
+  private static java.util.Set<String> singleTypeInjectImports(
+      SourceMetadataScannerState.SourceFile file) {
+    java.util.Set<String> imported = new java.util.HashSet<>();
+    java.util.regex.Matcher singleType = java.util.regex.Pattern
+        .compile(
+            "(?m)\\bimport\\s+((?:\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}]*\\s*\\.\\s*)*Inject)\\s*;")
+        .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
+    while (singleType.find()) {
+      imported.add(singleType.group(1).replaceAll("\\s+", ""));
+    }
+    return imported;
+  }
+
+  /** CR3 §11.2-round-9: a CANONICAL single-type Inject import of any spelling. */
+  private static boolean canonicalSingleTypeInjectImportPresent(
+      SourceMetadataScannerState.SourceFile file) {
+    return singleTypeInjectImports(file).stream()
+        .anyMatch(CANONICAL_INJECT_ANNOTATIONS::contains);
+  }
+
+  /** CR3 §11.2-round-9: a FOREIGN single-type Inject import of any spelling. */
+  private static boolean foreignSingleTypeInjectImportPresent(
+      SourceMetadataScannerState.SourceFile file) {
+    return singleTypeInjectImports(file).stream()
+        .anyMatch(name -> !CANONICAL_INJECT_ANNOTATIONS.contains(name));
+  }
+
+  /**
    * CR3 §8.3/§8.4 (round-8, 4907557134 + 4907557144): whether a
    * SINGLE-STATIC-IMPORT binds the simple name AWAY from the
    * canonical import — JLS 6.4.1/7.5.3: a single-static-import
    * beats the on-demand import for the simple spelling, so a file
    * carrying BOTH the canonical wildcard AND a static import of a
    * foreign same-named annotation must not admit the simple
-   * spelling. The regex ANCHORS the final identifier
-   * ({@code import\s+static\s+[\p{javaJavaIdentifierPart}\s.]*\b(NAME)\s*;}): an
-   * on-demand static import ({@code ...NAME.*;}) and a member
-   * import ({@code ...NAME.MEMBER;}) never match — after the
-   * anchored NAME only {@code \s*;} may follow — and per JLS
-   * 6.4.1 an on-demand static import never shadows anything, so
-   * declining it would LOSE a genuine canonical admit. A static
-   * import resolving to a CANONICAL name admits (the capture
-   * group EXCLUDES the final identifier by construction, so the
-   * canonical test composes it back — implrev finding 2; the
-   * top-level canonical shapes are illegal Java anyway,
-   * probe-verified, so the branch is defensive);
-   * RECEIPTED OVERMATCHES (decline-direction, the AGENTS
-   * enumeration rule): (a) a FIELD named NAME imported statically
-   * (JLS 6.4.2, a different namespace) — the textual layer cannot
-   * see the namespace; (b) an identifier CONTAINING '$' whose
-   * tail is NAME ({@code import static p.A.Holder$NAME;} — a
-   * member literally named {@code Holder$NAME}, JLS 3.8) imports
-   * WITHOUT binding the simple name yet matches (the '$' stays in
-   * the capture class DELIBERATELY: excluding it would MISS the
-   * contrived {@code import static other.My$Holder.NAME;} shape
-   * and FABRICATE — decline is the safe direction). A single-TYPE canonical import SHADOWS the
-   * single-static-import (JLS 6.4.1), so the conjunct is always
-   * wildcard-path-gated by its callers (a single-type import
-   * present means the wildcard is not the admitting path). Review
-   * pass 2 finding 1: the capture class reads
-   * javaJavaIdentifierPart (never ASCII \w), so Unicode-identifier
-   * imports ({@code import static café.H.NAME;}) are read too —
-   * REVIEW PASS 3 CORRECTION (pass 2's prose was inverted): the
-   * anchored \b is ASCII-based by default and FIRES at the
-   * Unicode/non-ASCII-word junction, so a Unicode identifier whose
-   * TAIL is the simple name ({@code import static p.A.XéNAME;},
-   * JLS 3.8) matches WITHOUT binding the simple name and declines a
-   * genuine admit — the THIRD receipted overmatch
-   * (decline-direction only; every consumer treats TRUE as decline,
-   * so no false-DEFINITE vector exists).
+   * spelling. The regex requires a DOT before the COMPLETE final
+   * identifier (round-9 §11.5, 4914576275 — the capture
+   * {@code ((?:[\p{javaJavaIdentifierPart}\s]*\.\s*)+)} ends every
+   * repetition in a literal {@code .}): an on-demand static import
+   * ({@code ...NAME.*;}), a member import ({@code ...NAME.MEMBER;}),
+   * and a {@code $}-prefixed member ({@code import static
+   * other.Holder.$NAME;} — the member is literally named
+   * {@code $NAME}, probed) all never match — none binds the simple
+   * spelling — while {@code other.My$Holder.NAME} (a genuine
+   * type-member bind through a {@code $}-bearing holder) still does.
+   * WHITESPACE- and Unicode-tolerant holder segments
+   * ({@code other . Holder . NAME;}, {@code café.Holder.NAME;}).
+   * A static import resolving to a CANONICAL name admits (the
+   * capture group EXCLUDES the final identifier by construction, so
+   * the canonical test composes it back — implrev finding 2).
+   * ROUND 9 (§11.3, 4914576232 — the NAMESPACE resolution, the
+   * plan-review BLOCKER redesign): a matched NON-canonical import
+   * is vetoed only when it can bind a TYPE — the imported member's
+   * namespace is resolved against the selected files first: the
+   * veto is lifted ONLY when the HOLDER type resolves
+   * (selectedTypeFile, any declaration position), its header
+   * carries NO extends AND NO implements clause (the DEPTH-AWARE
+   * topLevelKeywordIndex — a raw keyword match false-trips
+   * {@code class H<T extends Number>}; implicit supertypes are
+   * safe: Object/Enum/Record declare no Inject/Produces member
+   * types, and with no extends/implements clause there are NO
+   * inherited members beyond them — the inherited-member-type
+   * false-LIFT the first draft would have shipped is closed by
+   * construction, probe-verified compilable shape pinned at K206's
+   * BLOCKER control), and it declares NO own member TYPE named the
+   * simple name (typeDeclarations + typeContaining). Then the
+   * imported member is a field/method — JLS 6.4.2, a DIFFERENT
+   * namespace — and the import never shadows the annotation type
+   * (K206). ANY miss keeps the veto (fail-closed: an empty header,
+   * an unresolved holder). RECEIPTED RESIDUALS (decline-direction
+   * except (iv), follow-up scope): (i) holders WITH an
+   * extends/implements clause keep the veto even for a plain field
+   * holder (the ancestor chain is not walked); (ii) dotted
+   * nested-holder spellings never match the $-qualified
+   * selectedTypeFile lookup; (iii) dependency-jar holders; (iv)
+   * the {@code $}-name collision (a top-level {@code Outer$Local}
+   * beside a nested {@code Outer.Local}, both rendering
+   * {@code other.Outer$Local} — findFirst is position-dependent
+   * and may run the checks on the wrong type, contrived, PLAN-243
+   * §12). The three former receipted overmatches are CLOSED by
+   * this round: the field-namespace import (§11.3's resolution),
+   * the {@code $}-tail member (the dot-anchored capture), and the
+   * Unicode-tail shape ({@code import static p.A.XéNAME;} — the
+   * new capture requires a dot before the final identifier).
+   * A single-TYPE canonical import beside a single-static import
+   * of the same simple name is a COMPILE CONFLICT (javac: "a type
+   * with the same simple name is already defined by the
+   * single-type-import", probe-verified — round-9 §11.2's citation
+   * correction), never 6.4.1 shadowing, so the conjunct's callers
+   * keep gating on the binding import path. Extraction trust: the
+   * member-type lookup rides the same typeDeclarations machinery
+   * the sibling arms trust; a member type the extractor missed
+   * would flip a veto to an admit — the same trust the same-CU
+   * and same-package arms already carry.
    */
   static boolean staticImportShadowsSimpleName(
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName,
       java.util.Set<String> canonicalNames) {
     java.util.regex.Matcher staticImport = java.util.regex.Pattern
-        .compile("(?m)\\bimport\\s+static\\s+([\\p{javaJavaIdentifierPart}\\s.]*)\\b" + simpleName + "\\s*;")
+        .compile("(?m)\\bimport\\s+static\\s+"
+            + "((?:[\\p{javaJavaIdentifierPart}\\s]*\\.\\s*)+)"
+            + simpleName + "\\s*;")
         .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     while (staticImport.find()) {
       // Round-8 implrev finding 2: the capture group EXCLUDES the
@@ -333,7 +435,57 @@ final class InheritedInjectionKeys {
       // (probe-verified), silently declining a canonical resolution.
       String imported =
           staticImport.group(1).replaceAll("\\s+", "") + simpleName;
-      if (!canonicalNames.contains(imported)) {
+      if (canonicalNames.contains(imported)) {
+        continue;
+      }
+      // CR3 §11.3 (round-9, 4914576232): resolve the imported
+      // member's NAMESPACE before rejecting — the holder is the
+      // composed name minus the final `.`-segment.
+      String holder =
+          imported.substring(0, imported.length() - simpleName.length() - 1);
+      if (holderMemberTypeCanBind(scanner, holder, simpleName)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * CR3 §11.3 (round-9): whether the HOLDER of a matched
+   * single-static import can bind a TYPE named the simple name —
+   * TRUE keeps the veto (the shadow stands or the holder cannot be
+   * proven clean), FALSE lifts it (the imported member is a
+   * field/method, JLS 6.4.2 — a different namespace, never a type
+   * shadow). FAIL-CLOSED: an unresolvable holder, an unreadable
+   * header, an extends/implements clause (inherited member types
+   * are not walked — the plan-review BLOCKER hole), or an own
+   * member type named the simple name all keep the veto.
+   */
+  private static boolean holderMemberTypeCanBind(
+      SourceMetadataScanner scanner, String holder, String simpleName) {
+    java.util.Optional<SourceMetadataScannerState.SourceFile> holderFile =
+        InheritedSuperclassResolution.selectedTypeFile(scanner, holder);
+    if (holderFile.isEmpty()) {
+      return true;
+    }
+    SourceMetadataScannerState.SourceFile file = holderFile.get();
+    String header = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.typeHeader(file, holder));
+    if (header.isBlank()
+        || SourceMetadataScanner.topLevelKeywordIndex(header, "extends") >= 0
+        || SourceMetadataScanner.topLevelKeywordIndex(header, "implements") >= 0) {
+      return true;
+    }
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      // A nested type renders its OWN $-qualified name through
+      // typeContaining (the K147/K30 rendering: a member of
+      // other.Holder202 is other.Holder202$Produces), so the
+      // member-type bind check compares the MEMBER's qualified
+      // name — never the holder's.
+      if (simpleName.equals(type.name())
+          && scanner.typeContaining(file, type.start())
+              .equals(holder + "$" + simpleName)) {
         return true;
       }
     }
@@ -1050,8 +1202,23 @@ final class InheritedInjectionKeys {
       return parameters;
     }
     SourceMetadataScannerState.Parameter first = parameters.get(0);
+    // CR3 §11.4 (round-9, 4914576261 — the false-DEFINITE edge): a
+    // legal receiver in a GENERIC child may carry its type arguments
+    // (`demo.Child200g<T> this`), so they are STRIPPED before the
+    // last-segment compare — a fixpoint innermost-first erase of
+    // `<[^<>]*>` over the whitespace-stripped spelling (probed by
+    // run: nested `Map<String,List<String>>` and spaced `< T >`
+    // arguments erase to the bare name; the empty `<>` receiver SHAPE
+    // is illegal Java, probed exit 1, so no fixture carries it). The
+    // strip composes BEFORE simpleNameOf on BOTH sides' order.
+    String receiverType = first.type().replaceAll("\\s+", "");
+    String previous;
+    do {
+      previous = receiverType;
+      receiverType = previous.replaceAll("<[^<>]*>", "");
+    } while (!receiverType.equals(previous));
     if ("this".equals(first.name())
-        && simpleNameOf(first.type().replaceAll("\\s+", ""))
+        && simpleNameOf(receiverType)
             .equals(simpleNameOf(declaringTypeSimpleName))) {
       return parameters.subList(1, parameters.size());
     }

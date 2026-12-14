@@ -22,8 +22,24 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     List<AnnotationOccurrence> result = new ArrayList<>();
     String source = stripComments(block == null ? "" : block);
     String searchSource = maskStringLiterals(source);
+    // CR3 §11.1 (round-9, 4914576221 MAJOR — the truncated-occurrence
+    // class): the tail is a COMPLETE-Java-identifier boundary, never an
+    // ASCII \b — \b FIRES at the `$'/non-ASCII-word junction, so
+    // `@Produces$Other' matched as `@Produces' (and `@Inject$Other' as
+    // `@Inject'; the R8c Unicode-tail class rides the same seam —
+    // `@Injecté' also matched), fabricating producer evidence and
+    // injection points for a DIFFERENT annotation (the false-DEFINITE
+    // class, probed by run: the truncated tails are blocked, every
+    // genuine spelling — `@Produces x', `@Produces(', `@Produces;`,
+    // the qualified `@jakarta.enterprise.inject.Produces` — is kept).
+    // The SEAM fix covers every consumer: the compact producer check
+    // (cdiProducerAnnotation), the canonical Inject checks
+    // (canonicalAnnotationOccurrences, the wildcard leg's conjuncts),
+    // the walk-local spaced admit, the mint, and the @Observes
+    // occurrence streams (the class-sweep receipt, PLAN-243-CR3 §11.1).
     Matcher matcher = Pattern.compile(
-        "@(?:[A-Za-z_][\\w.]*\\.)?" + Pattern.quote(name) + "\\b").matcher(searchSource);
+        "@(?:[A-Za-z_][\\w.]*\\.)?" + Pattern.quote(name)
+            + "(?![\\p{javaJavaIdentifierPart}])").matcher(searchSource);
     while (matcher.find()) {
       int end = matcher.end();
       while (end < source.length() && Character.isWhitespace(source.charAt(end))) {
