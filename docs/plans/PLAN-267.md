@@ -156,8 +156,10 @@ tools instead; every §0 fact below cites file:line in THIS tree.
 
 A NEW standalone registry class `RegistrationCallSiteRegistry` (the
 pilot's LEDGER-HOME and schema-homes-with-first-rows rulings apply —
-GREEN mints no empty classes; the registry carries its rows AND the
-two mechanism adapters):
+GREEN mints no empty classes; the registry carries its rows AND
+the TEXTUAL mechanism adapter — the javac-bound adapter stays in
+the EXISTING resolver class through GREEN and is renamed only at
+REFACTOR, so the two resolver test files keep compiling at GREEN):
 
 ```java
 /** One declarative registration call-site row (#267, registry-c). */
@@ -631,8 +633,11 @@ measured, documented fold, never a scope cut.
   java-lint` (zero findings; adapter-test is impossible at RED by
   design — the RED cells assert against seams that GREEN deletes).
   RED receipt in the commit message.
-- **GREEN_267_01**: `RegistrationCallSiteRegistry` (rows +
-  adapters), the quartz seam retirement (QuartzRegistrarSiteScanning
+- **GREEN_267_01**: `RegistrationCallSiteRegistry` (rows + the
+  TEXTUAL adapter — round-7 finding: the javac-bound adapter is the
+  EXISTING resolver class generalized in place, renamed only at
+  REFACTOR, so both resolver test files keep compiling at GREEN), the
+  quartz seam retirement (QuartzRegistrarSiteScanning
   deleted; QuartzJobRegistrationScanning consults the adapter), the
   javac resolver generalization (row-driven matching, NO rename —
   the rename is REFACTOR below), the Router discovery +
@@ -658,9 +663,10 @@ measured, documented fold, never a scope cut.
   and the resolver are GodClass watchpoints; PMD FALLBACK for the new
   registry pre-declared: if GodClass/CouplingBetweenObjects forces a
   split, the row record + enums stay in RegistrationCallSiteRegistry
-  and the two mechanism adapters become sibling classes
-  (RegistrationCallSiteTextualScanning — the absorbed quartz seam —
-  and the resolver's row-driven scanner already is one); the
+  and the textual adapter becomes a sibling class
+  (RegistrationCallSiteTextualScanning — the absorbed quartz seam;
+  the javac arm already lives in the resolver's own class and its
+  row-driven inner SiteScanner, so it is outside this fallback); the
   placement decision is made once, at lint time, and documented in
   the commit message per AGENTS), checked against the baseline.
 - **REFACTOR_267_01**: the behavior-identical rename
@@ -684,7 +690,7 @@ measured, documented fold, never a scope cut.
 
 ## 9. Confidence
 
-**0.95 post-round-6.** Six adversarial rounds, all findings folded:
+**0.96 post-round-7.** Seven adversarial rounds, all findings folded:
 round 1 NEEDS-WORK 0.82 (rename/test sanctions, JLS 6.5 variable
 family, the real arbiter name); round 2 NEEDS-WORK 0.88 (schema
 payload fields, routerFacts identity/grouping, the provenance
@@ -697,14 +703,17 @@ NEEDS-WORK 0.86 (the ledger-cell RED/GREEN partition, the Router
 gate's engine named, the §0 provenance label, the parallelism/
 budget discipline, the RED lint gate); round 5 NEEDS-WORK 0.88 (the
 rename repoints removed from GREEN's list; the REFACTOR gates
-named); round 6 NEEDS-WORK 0.82 with ONE one-clause fold landed
-here: the COVERED_ROWS vocabulary extension assigned to GREEN only
-(it is an edit to the EXISTING well-formedness cell, required
-exactly at the flip — RED keeps the new entry-2 status-assertion
-cell alone). Round 6 verified both round-5 folds, the §9/git-log
-match, the §8 partition, and the RED java-lint executability
-(Makefile:100-107). One probe-decided residue stands (the
-stereotype.Component stub surface, self-correcting at RED). The
-remaining unknowns are RED-stage empirical probes, not plan
-defects. Escalate to the owner if any RED probe materially changes
-scope.
+named); round 6 NEEDS-WORK 0.82 (the COVERED_ROWS vocabulary
+extension assigned to GREEN only); round 7 NEEDS-WORK 0.88 with ONE
+contradiction fold landed here: §2/§8-GREEN corrected to "rows +
+the TEXTUAL adapter" — the javac-bound adapter is the EXISTING
+resolver class generalized in place, renamed only at REFACTOR (the
+"both adapters in the registry" reading broke the compile coherence
+round-5 F1 established); the PMD-fallback parenthetical aligned.
+Round 7 otherwise verified clean: the round-6 fold, the §8
+partition (every touch exactly once, compile-coherent), the §9/git
+match, and the load-bearing §0/§5 facts. One probe-decided residue
+stands (the stereotype.Component stub surface, self-correcting at
+RED). The remaining unknowns are RED-stage empirical probes, not
+plan defects. Escalate to the owner if any RED probe materially
+changes scope.
