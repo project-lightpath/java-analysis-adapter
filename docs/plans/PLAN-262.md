@@ -258,7 +258,7 @@ plan (the amendment's own process direction).
 record AnnotationSurfaceRow(
     String simpleName,               // "Path", "GET", "Inject", ...
     List<String> canonicalFqns,      // jakarta + javax spellings
-    OccurrenceScope scope,           // CLASS_HEADER | METHOD_BLOCK | PARAMETER
+    OccurrenceScope scope,           // CLASS_HEADER | METHOD_BLOCK (PARAMETER deliberately absent — explicit-addition rule)
     SurfaceKind kind,                // the engine adapter + cell harness selector
     Gate gate,                       // bean ∨ declared (OWN enum — FES's Gate is private; no FES edit)
     List<ClassCoAnnotation> coAnnotations, // the FES record shape, re-declared here
@@ -284,8 +284,12 @@ row; `FRV:170-178` → the media class/method rows per block; the verb
 gate `frs:180` → the verb rows; the injection sites → the marker
 rows. The generator's axis applicability is then well-defined per
 row scope (axis 6 exercises CLASS_HEADER rows only). PARAMETER is
-schema-live, machinery deferred (round-3 finding 6: no harness, no
-adapter arm — a future PARAMETER row cannot be silently added).
+deliberately ABSENT from the landed enum (impl-review round 1,
+finding 4: a future PARAMETER row requires an explicit enum
+addition — it cannot be silently added to a generator that has no
+harness for it; the landed shape is stricter than the round-3
+schema-live sketch, which §1.1's `OccurrenceScope` comment showed
+with a PARAMETER constant the landed schema omits).
 
 ### 1.2 The engine adapters (one policy, all sites — the round-1/2 folds as invariants)
 
@@ -327,11 +331,11 @@ Three front-ends over the existing engine, one per adapter class:
    (JFCV:96) stay BYTE-IDENTICAL; only the Quarkus arms pass row
    sets. `argumentsOutcome`'s textual-parity source switches on the
    boolean (:290-292) — the delegation preserves the Spring arm's
-   canonical textual scan unchanged; the Quarkus arms' internal
-   textual parity scans stay simple-name post-GREEN (round-3 finding
-   9 — benign: lookalike mirrors are excluded on both arms so the
-   fallback governs; one boundary sentence in §3). No Spring
-   behavior change.
+   canonical textual scan unchanged; the Quarkus arms' textual
+   parity sets are the ROW-FILTERED canonical occurrence arguments
+   (impl-review round 1, finding 1: the pre-pilot simple-name parity
+   read is closed — a lookalike occurrence can no longer drive a
+   parity conflict). No Spring behavior change.
 
 ### 1.3 Route lane rewiring (Quarkus arm only)
 
@@ -672,14 +676,13 @@ per-row matrix):
   InjectionMemberScanning:55-62 precedent, is follow-up work). ADMIT-
   direction; loud PIN cell K262q; boundary sentence in RESOLUTION-262;
   follow-up issue at close-out.
-- **The Quarkus value arms' internal textual parity scans stay
-  simple-name post-GREEN** (round-3 finding 9): `pathValuesOutcome`'s
-  and `argumentsOutcome`'s parity scans (JavacFrameworkAnnotationValues:
-  290-292) keep the simple-name textual read while mirror identity
-  goes set-based — benign in every walked shape (lookalike mirrors
-  are excluded on both arms, so the disarmed fallback governs), but
-  a NEW asymmetry worth this boundary sentence; RESOLUTION-262
-  inherits it.
+- **The Quarkus value arms' textual parity residual is CLOSED by the
+  pilot** (impl-review round 1, finding 1; supersedes round-3
+  finding 9's prediction): the landed `pathValuesOutcome`/
+  `valuesOutcome` registry-pilot forms take the row-filtered
+  canonical occurrence arguments as their parity set — the pre-pilot
+  simple-name read no longer exists on those arms. RESOLUTION-262
+  records the closure; ledger entry 9 carries the corrected text.
 - **cdiBean bean-scope markers**: simple-name by DOCUMENTED
   over-approximation (PLAN-84 §3.1, PLAN-167 scenario 6c) — the audit
   re-derives nothing; stays decline-safe unless a future issue
@@ -741,11 +744,16 @@ amendment):
    `MessageListener` impls, `RouterFunction` beans,
    `@ApplicationPath` route-prefix handling — false-silence
    direction, NOT covered today (annotation-less surfaces).
-2. **Registration call-sites** (registry c, empty in pilot): Quartz
-   registrar, `ServiceLoader`, Router DSL — false-silence direction,
-   not covered today.
+2. **Registration call-sites** (registry c, empty in pilot;
+   impl-review round 1, finding 2 splits the entry): the Quartz
+   registrar IS modeled (QuartzRegistrarSiteScanning → quartzFacts)
+   and ServiceLoader sites ARE modeled (JavacServiceLoaderSiteResolver,
+   javac-bound) — COVERED_LEGACY_SEAM with bounded-seam boundary
+   sentences; Router DSL and the GENERAL surface are NOT covered —
+   false-silence direction, registry-c is the follow-up shape.
 3. **Route selection coverage** (both route frameworks):
-   top-level type's OWN methods only (`:118-120`) — inherited
+   top-level type's OWN methods only (the `:118-120` filter at base;
+   `:127` post-GREEN) — inherited
    handler methods and nested-type handler methods MISSED
    (false-silence; K262m1/m2/m3 pins; follow-up candidate rows or a
    selection rule change, owner's call at review). Anonymous members
@@ -791,6 +799,13 @@ amendment):
 10. **The VALUE-nested extraction residual** (§3, matrix row 10) and
    the un-unified FES `AnnotationMechanism` schema (§1.0 boundary) —
    explicit entries with follow-up issue links.
+11. **The Quarkus condition/profile lane** (impl-review round 1,
+   finding 5): simple-name identity under QUARKUS
+   (FrameworkBeanScanning:150-156 passes !quarkus →
+   JavacFrameworkConditionValues:94/:124 raw reads) — a lookalike
+   @ConditionalOnProperty/@Profile mints bean-registration evidence
+   today. Pre-existing, outside the route/injection charter; a
+   follow-up registry-row candidate (the Spring side is canonical).
 
 ### 4.2 The pin-the-miss cells
 

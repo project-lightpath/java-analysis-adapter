@@ -41,15 +41,16 @@ values, leak pin) — no family can skip a cell.
 | # | Surface | Direction | Status | Follow-up |
 |---|---|---|---|---|
 | 1 | SPI super-type surfaces (servlets, websockets, gRPC bases, MessageListener, RouterFunction, @ApplicationPath) | false-silence | NOT_COVERED | registry-b rows |
-| 2 | Registration call-sites (Quartz registrar, ServiceLoader, Router DSL) | false-silence | NOT_COVERED | registry-c rows |
+| 2 | Registration call-sites (Quartz registrar, ServiceLoader — covered by legacy seams; Router DSL + the general surface NOT covered) | false-silence | COVERED_LEGACY_SEAM | registry-c rows |
 | 3 | Route selection: inherited + nested handler methods | false-silence | NOT_COVERED, PINNED (3 cells) | selection-rule change, owner's call |
 | 4 | Spring route identity | both | COVERED_LEGACY_SEAM | migrate to rows |
 | 5 | Annotation-mechanism entrypoints (FES registries; ConsumeEvent/Scheduled inherited shapes probed) | both | COVERED_LEGACY_SEAM | schema unification |
 | 6 | Main methods | false-silence | COVERED_LEGACY_SEAM | — |
 | 7 | Quartz jobs (inheritance-based identity) | false-silence | COVERED_LEGACY_SEAM | SPI-super-type row |
 | 8 | Spring lifecycle callbacks (`@Bean`, `CommandLineRunner.run`) | false-silence | COVERED_LEGACY_SEAM | — |
-| 9 | Canonical-family residuals (on-demand imports, whitespace spellings, same-package canonicals, cross-file namesakes/FLPATH-5124, textual-parity scans) | both | RESIDUAL_DECLINE | per-entry |
+| 9 | Canonical-family residuals (on-demand imports, whitespace spellings, same-package canonicals, cross-file namesakes/FLPATH-5124) | both | RESIDUAL_DECLINE | per-entry |
 | 10 | VALUE-nested extraction leak + FES schema boundary | fabrication | RESIDUAL_PINNED | raw-slicing redesign |
+| 11 | Quarkus condition/profile lane (simple-name identity — lookalike conditions mint bean-registration evidence) | fabrication | NOT_COVERED | registry-row candidate |
 
 ## Boundary sentences (both directions, never silent)
 
@@ -59,7 +60,10 @@ values, leak pin) — no family can skip a cell.
   today — a real runtime surface the adapter does not declare.
 - All decline-direction residuals carry issue links in their ledger
   entries; the leak-pin axis makes the one admit-direction residual
-  (ledger 10) fail loudly if ever silently closed.
+  (ledger 10) fail loudly if ever silently closed. The pre-pilot
+  simple-name textual-parity read of the Quarkus value arms was
+  closed by the pilot (ledger 9); the Quarkus condition/profile lane
+  remains simple-name (ledger 11, a follow-up registry-row candidate).
 
 This document moves with the ledger and the pin cells — the
 consistency test cross-checks their citations.

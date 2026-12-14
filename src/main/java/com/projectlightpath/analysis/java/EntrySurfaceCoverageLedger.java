@@ -65,12 +65,17 @@ final class EntrySurfaceCoverageLedger {
         new OutOfCoverageEntry(
             "registration-call-site-surfaces",
             "FALSE_SILENCE",
-            "NOT_COVERED",
+            "COVERED_LEGACY_SEAM",
             "#262",
-            "Registration call-sites (Quartz registrar, ServiceLoader, Router DSL) bind"
-                + " members at runtime without annotations; not modeled. Registry-c"
-                + " (registration call-site rows: receiver type + method pattern ->"
-                + " bound member) is the chartered follow-up shape."),
+            "BOUNDED coverage by legacy seams (impl-review round 1, finding 2):"
+                + " the Quartz registrar IS modeled (QuartzRegistrarSiteScanning ->"
+                + " BoundedFrameworkModelEntrypointFacts.quartzFacts:230) and"
+                + " ServiceLoader call sites ARE modeled (JavacServiceLoaderSiteResolver"
+                + " .sites:76, javac-bound, consumed via ServiceLoaderSourceCache/"
+                + " ServiceLoaderCallSiteReader in the provider lane). Router DSL and"
+                + " the GENERAL registration-call-site surface are NOT covered —"
+                + " registry-c (receiver type + method pattern -> bound member) is"
+                + " the chartered follow-up shape for those."),
         // 3. Route selection: inherited and nested handler methods (pinned).
         new OutOfCoverageEntry(
             "route-selection-inherited-and-nested-handlers",
@@ -78,7 +83,7 @@ final class EntrySurfaceCoverageLedger {
             "NOT_COVERED_PINNED",
             "#262",
             "Route selection spans the top-level type's OWN methods only"
-                + " (FrameworkRouteScanning:118-120): a base class's @GET/@RequestMapping"
+                + " (FrameworkRouteScanning:127): a base class's @GET/@RequestMapping"
                 + " handlers ARE runtime routes of a mounted subclass, and nested-type"
                 + " handlers are runtime routes in their own right — both missed today,"
                 + " in both frameworks. Pinned by EntrySurfaceCoverageLedgerTest"
@@ -152,11 +157,12 @@ final class EntrySurfaceCoverageLedger {
                 + " importedTypes reads explicit imports only, family-wide),"
                 + " whitespace-qualified spellings/imports (PLAN-250 §10.3: no occurrence"
                 + " at all / invisible imports), same-package-canonical files (pathological),"
-                + " cross-file inherited member namesake (FLPATH-5124 — the #246-B guard"
-                + " reads same-FILE declarations; ADMIT-direction), and the Quarkus value"
-                + " arms' internal textual parity scans staying simple-name post-GREEN"
-                + " (benign: lookalike mirrors are excluded on both arms, so the disarmed"
-                + " fallback governs)."),
+                + " and cross-file inherited member namesake (FLPATH-5124 — the #246-B guard"
+                + " reads same-FILE declarations; ADMIT-direction). The pre-pilot"
+                + " simple-name textual-parity read of the Quarkus value arms was CLOSED"
+                + " by the registry pilot (the parity sets are the row-filtered canonical"
+                + " occurrence arguments; a lookalike occurrence can no longer drive a"
+                + " parity conflict)."),
         // 10. VALUE-nested extraction residual + the FES schema boundary.
         new OutOfCoverageEntry(
             "value-nested-extraction-residual",
@@ -170,6 +176,19 @@ final class EntrySurfaceCoverageLedger {
                 + " pinned by the generated leak-pin axis so the residual fails loudly if"
                 + " ever silently closed). The FES AnnotationMechanism schema stays"
                 + " un-unified with the new registry schema in the pilot (migration"
-                + " discipline boundary)."));
+                + " discipline boundary)."),
+        // 11. The Quarkus condition/profile lane (impl-review round 1, finding 5).
+        new OutOfCoverageEntry(
+            "quarkus-condition-profile-lane",
+            "FABRICATION",
+            "NOT_COVERED",
+            "#262",
+            "The profile/condition lane runs SIMPLE-NAME identity under QUARKUS"
+                + " (FrameworkBeanScanning:150-156 passes !quarkus, so"
+                + " JavacFrameworkConditionValues:94/:124 read @ConditionalOnProperty/"
+                + " @Profile lookalikes raw) — a lookalike condition annotation on a"
+                + " Quarkus bean mints bean-registration evidence today. Pre-existing,"
+                + " untouched by the registry pilot, outside the route/injection charter;"
+                + " a follow-up registry-row candidate (the Spring side is canonical)."));
   }
 }

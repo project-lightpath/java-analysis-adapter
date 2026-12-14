@@ -28,7 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
  *
  * <p>The three pin-the-miss cells assert TODAY's declared misses
  * (ledger entry 3: route selection spans the top-level type's OWN
- * methods only, FrameworkRouteScanning:118-120) so the residual
+ * methods only, FrameworkRouteScanning:127) so the residual
  * fails loudly if ever silently "fixed" — the boundary comment + the
  * ledger citation move together with the behavior. These cells are
  * green BEFORE and AFTER the registry pilot by design.
@@ -146,7 +146,7 @@ final class EntrySurfaceCoverageLedgerTest {
    * (Quarkus REST), the subclass's resource registration serves the
    * inherited handler at the subclass's path. The adapter's route
    * selection spans the top-level type's OWN methods only
-   * (FrameworkRouteScanning:118-120), so that surface is MISSED
+   * (FrameworkRouteScanning:127), so that surface is MISSED
    * today. This cell pins the miss: it fails if the miss is ever
    * silently "fixed" (then the ledger entry and the coverage doc
    * move with it).
@@ -224,7 +224,7 @@ final class EntrySurfaceCoverageLedgerTest {
    * #262 ledger entry 3 (NOT_COVERED_PINNED), nested half: a
    * {@code static} nested resource class with its own
    * {@code @Path}/{@code @GET} produces NO routes — the same
-   * own-methods filter (FrameworkRouteScanning:118-120) excludes
+   * own-methods filter (FrameworkRouteScanning:127) excludes
    * nested types. Cross-references the existing inline pin at
    * JavaAnalysisAdapterTest:2828 (same absence, without the boundary
    * comment); this cell adds the declared-coverage citation.
