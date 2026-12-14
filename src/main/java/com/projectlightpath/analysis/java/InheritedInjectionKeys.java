@@ -183,11 +183,56 @@ final class InheritedInjectionKeys {
         .isEmpty()) {
       return false;
     }
+    if (arbitratedSimpleInjectAdmit(
+            scanner, point.file(), point.ownerType(), window)) {
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * MERGE_FIX (#253, PR #263 reconciliation, 2026-12-14): the
+   * #243 wildcard and spaced-single-type admit legs, hoisted out of
+   * {@link #directCanonicalInjectAbsent} into a SHARED consult so the
+   * injection-marker MINT sites (InjectionMemberScanning's
+   * field/method arms, FrameworkInjectionScanning's constructor
+   * consults) can admit the same arbitrated shapes the witness-lane
+   * arbiter adjudicates. The sibling registry pilot (#263) replaced
+   * the loose {@code hasInjectionAnnotation} mint consult with the
+   * canonical-strict {@code AnnotationSurfaceRegistry
+   * .injectionAnnotationDeclared} — correct for its lookalike and
+   * namesake axes, but single-type-import-only
+   * ({@code importedTypes} has no wildcard arm), so every
+   * plain-@Inject-under-{@code jakarta.inject.*} candidate point
+   * stopped being MINTED and the eight round-7..10 wildcard-leg
+   * cells (k191/k194/k197/k203/k204/k205b/k206/k207) lost their
+   * genuine inherited facts (expected 1, was 0). This method is the
+   * EXACT leg set the arbiter has adjudicated since round 7 — same
+   * clauses, same order, same conjuncts — so the mint admits
+   * precisely the shapes the arbiter would admit and nothing more:
+   * no lookalike shape (no wildcard import), no namesake shadow
+   * (clauses (c)/(d)/(e) and the static-import conjunct hold), and
+   * no nested-VALUE occurrence (the window is argument-masked by
+   * every caller). The registry's canonical consult stays the FIRST
+   * arm at every call site; this is the arbitrated FALLBACK for the
+   * wildcard-bound simple spelling only (the #264 trust-with-probe
+   * model, inject lane). Boolean convention: TRUE = the arbitrated
+   * admit HOLDS (the plain spelling binds canonical); FALSE =
+   * decline. (The legs' original home,
+   * {@link #directCanonicalInjectAbsent}, carries the INVERSE
+   * convention — true = absent/decline — the two adapters compose
+   * the inversion explicitly at their call sites.)
+   */
+  static boolean arbitratedSimpleInjectAdmit(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerType,
+      String window) {
     // CR3 1.5 (4906532047, K191): the WILDCARD leg — a plain
     // @Inject under 'import jakarta.inject.*;' is the
     // ArC-truthful binding when the file is arbitration-clean.
     // The five clauses (the plan's closed arbitration):
-    if (sourceWideWildcardInjectImport(point.file())
+    if (sourceWideWildcardInjectImport(file)
         // CR3 §5.1 (round-7 4907176332 + implrev-1): the
         // WINDOW-LEVEL occurrence conjunct. The five clauses are
         // all FILE-level, so a FOREIGN-QUALIFIED @other.Inject
@@ -203,11 +248,11 @@ final class InheritedInjectionKeys {
         // discrimination's Inject mirror).
         && SourceMetadataScanner.annotationOccurrences(window, "Inject").stream()
             .anyMatch(occurrence -> !occurrence.source().contains("."))
-        && !singleTypeInjectImportPresent(point.file())
-        && !samePackageTopLevelInject(scanner, point.file(), point.ownerType())
-        && !sameCompilationUnitTopLevelInject(point.file())
+        && !singleTypeInjectImportPresent(file)
+        && !samePackageTopLevelInject(scanner, file, ownerType)
+        && !sameCompilationUnitTopLevelInject(file)
         && !SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
-            point.file(), "Inject", point.ownerType())
+            file, "Inject", ownerType)
         // CR3 §8.4 (round-8, 4907557144): the STATIC-IMPORT
         // conjunct — a single-static-import of a foreign Inject
         // (`import static other.Holder.Inject;` + the wildcard,
@@ -232,12 +277,12 @@ final class InheritedInjectionKeys {
         // shadows (K206). A jakarta-qualified occurrence is immune
         // anyway (the pre-gate above, K203's qualified control).
         && !staticImportShadowsSimpleName(
-            scanner, point.file(), "Inject", CANONICAL_INJECT_ANNOTATIONS)) {
+            scanner, file, "Inject", CANONICAL_INJECT_ANNOTATIONS)) {
       // The wildcard canonical import exists, the window's direct
       // token is the SIMPLE spelling, and every JLS 6.4.1
       // precedence shadow that could rebind the simple spelling is
       // absent: the jakarta binding is proven.
-      return false;
+      return true;
     }
     // CR3 §11.2-round-9 (4914576207 — the INJECT transpose, the
     // AGENTS class-closure rule): a CANONICAL single-type Inject
@@ -261,15 +306,15 @@ final class InheritedInjectionKeys {
     // does NOT require the wildcard (the single-type import alone
     // binds — the §5.5(e) decline residual on the THIS-PR arm
     // closes).
-    if (canonicalSingleTypeInjectImportPresent(point.file())
-        && !foreignSingleTypeInjectImportPresent(point.file())
+    if (canonicalSingleTypeInjectImportPresent(file)
+        && !foreignSingleTypeInjectImportPresent(file)
         && SourceMetadataScanner.annotationOccurrences(window, "Inject").stream()
             .anyMatch(occurrence -> !occurrence.source().contains("."))
         && !SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
-            point.file(), "Inject", point.ownerType())) {
-      return false;
+            file, "Inject", ownerType)) {
+      return true;
     }
-    return true;
+    return false;
   }
 
   /**

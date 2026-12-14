@@ -66,8 +66,24 @@ final class InjectionMemberScanning {
       // function; the in-header-literal shape still dies at the
       // innermost check below).
       String owner = scanner.typeContaining(file, matcher.start());
-      if (!AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-          file, owner, annotations)) {
+      // MERGE_FIX (#253, the #263 reconciliation): the registry
+      // consult is canonical-strict (single-type imports only —
+      // importedTypes has no wildcard arm); the #243 arbitrated
+      // fallback re-admits the wildcard-bound and spaced-canonical
+      // simple spellings the witness-lane arbiter adjudicates
+      // (InheritedInjectionKeys.arbitratedSimpleInjectAdmit — the
+      // exact round-7..10 leg set). Masking mirrors the arbiter's
+      // canonical chain (comments, then literals, then annotation
+      // args) so a nested-VALUE or literal-carried token never
+      // feeds the occurrence conjunct.
+      boolean registryDeclared = AnnotationSurfaceRegistry.injectionAnnotationDeclared(
+          file, owner, annotations);
+      boolean arbitratedAdmit = InheritedInjectionKeys.arbitratedSimpleInjectAdmit(
+          scanner, file, owner,
+          SourceMetadataScanner.maskAnnotationArguments(
+              SourceMetadataScanner.maskStringLiterals(
+                  SourceMetadataScanner.stripComments(annotations))));
+      if (!registryDeclared && !arbitratedAdmit) {
         continue;
       }
       // #246 item C (CDI 4.1 §3.6) + §CR1 P2/P8: an injected field is
@@ -158,7 +174,16 @@ final class InjectionMemberScanning {
       String owner = scanner.ownerTypeFor(file, method);
       if (method.name().equals(file.simpleTypeName())
           || !AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-              file, owner, method.annotationBlock())) {
+              file, owner, method.annotationBlock())
+          // MERGE_FIX (#253, the #263 reconciliation): the #243
+          // arbitrated wildcard/spaced fallback beside the
+          // canonical-strict registry consult — see the field arm's
+          // note for the masking rationale.
+          && !InheritedInjectionKeys.arbitratedSimpleInjectAdmit(
+              scanner, file, owner,
+              SourceMetadataScanner.maskAnnotationArguments(
+                  SourceMetadataScanner.maskStringLiterals(
+                      SourceMetadataScanner.stripComments(method.annotationBlock()))))) {
         continue;
       }
       // #246 item C (CDI 4.1 §3.6): only a NON-STATIC method can be an

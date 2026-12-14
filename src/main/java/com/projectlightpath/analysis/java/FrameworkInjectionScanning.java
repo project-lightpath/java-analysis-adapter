@@ -53,14 +53,21 @@ final class FrameworkInjectionScanning {
       // canonical identity (the three INJECTION_MARKER rows; the
       // per-item owner is the constructor's declaring type — a pure
       // hoist of the :64 computation, behavior-neutral).
+      // MERGE_FIX (#253, the #263 reconciliation): the consult is
+      // composed with the #243 arbitrated wildcard/spaced fallback
+      // (constructor points carry NO witness-lane arbitration
+      // downstream — BoundedFrameworkModel exempts the kind — so
+      // the fallback IS the final identity word here, and it is the
+      // exact leg set the field/method arbiter enforces).
       boolean explicit = constructors.stream()
-          .anyMatch(item -> AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-              file, scanner.typeContaining(file, item.start()), item.annotations()));
+          .anyMatch(item -> markerDeclared(
+              scanner, file, scanner.typeContaining(file, item.start()),
+              item.annotations()));
       List<InjectionPoint> result = new ArrayList<>();
       for (ConstructorInfo constructorInfo : constructors) {
         String owner = scanner.typeContaining(file, constructorInfo.start());
-        boolean annotated = AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-            file, owner, constructorInfo.annotations());
+        boolean annotated = markerDeclared(
+            scanner, file, owner, constructorInfo.annotations());
         boolean selected = framework == AnalysisContext.Framework.QUARKUS
             ? annotated
             : componentOrPath(scanner, framework, file)
@@ -118,6 +125,28 @@ final class FrameworkInjectionScanning {
         }
       }
       return result;
+    }
+
+    /**
+     * MERGE_FIX (#253, the #263 reconciliation): the constructor
+     * marker consult — the sibling registry's canonical-strict rows
+     * (single-type imports only) composed with the #243 arbitrated
+     * wildcard/spaced fallback, so the plain @Inject shapes the
+     * witness-lane arbiter has admitted since round 7 keep minting
+     * (k191/k194/k197/k203/k204/k205b/k206/k207). The masking
+     * mirrors the arbiter's canonical chain (comments, then
+     * literals, then annotation args) so a nested-VALUE or
+     * literal-carried token never feeds the fallback's occurrence
+     * conjunct.
+     */
+    private static boolean markerDeclared(
+        SourceMetadataScanner scanner, SourceFile file, String owner, String annotations) {
+      return AnnotationSurfaceRegistry.injectionAnnotationDeclared(file, owner, annotations)
+          || InheritedInjectionKeys.arbitratedSimpleInjectAdmit(
+              scanner, file, owner,
+              SourceMetadataScanner.maskAnnotationArguments(
+                  SourceMetadataScanner.maskStringLiterals(
+                      SourceMetadataScanner.stripComments(annotations))));
     }
 
     /**
