@@ -163,7 +163,13 @@ Five actionable comments (1 Major + 4 Minor), all dispositioned:
   checks pass, the marker stays on every trusted value, the admission
   gates stay strict, and the four contract pins are untouched. The
   wrong-path window is closed for every case the fragment model can
-  see; the residual narrows to the cross-file shadow (#264).
+  see; the residual narrows to the cross-file shadow (#264). Round 5
+  (CodeRabbit): the trust probe had missed the IN-FILE namesake
+  shadows — folded with the scope-aware checks (same-CU top-level
+  namesake + the #246-B member guard, header/body scoped) and the
+  import × declaration interaction cells; RED receipt: exactly 5
+  fabrication failures pre-fix (the /api/not-a-route shape), GREEN
+  132/132, gates green, the four contract pins untouched.
 
 ## Follow-up ledger (the registry's own future)
 

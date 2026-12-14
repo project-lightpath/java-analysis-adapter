@@ -189,6 +189,42 @@ final class GeneratedRouteMethodValueSurfaceMatrixTest {
         SemanticCallFacts explicitFacts = quarkusRoutes(temp, explicit);
         assertRoutePaths(explicitFacts, CALLEE, List.of("/api"));
         assertEquals("", routeAbstentionCode(explicitFacts, CALLEE));
+        // Control (CodeRabbit round 5, the trust-path shadow Major): a
+        // MEMBER namesake in the occurrence owner's body provably wins
+        // the binding over the wildcard (JLS 6.4.1) — the trusted
+        // extraction must NOT fabricate its value: the route keeps the
+        // class path, with NO marker (the binding is provably
+        // non-canonical, not ambiguous).
+        Path memberNamesake = root("wildcard-member-namesake");
+        write(memberNamesake, "demo/Usage.java",
+            "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  public @interface Path { String value(); }\n"
+            + "  @Path(\"/not-a-route\") @jakarta.ws.rs.GET public String h(String r)"
+            + " { return r; }\n"
+            + "}\n");
+        SemanticCallFacts memberNamesakeFacts = quarkusRoutes(temp, memberNamesake);
+        assertRoutePaths(memberNamesakeFacts, CALLEE, List.of("/api"));
+        assertEquals("", routeAbstentionCode(memberNamesakeFacts, CALLEE));
+        // Control (the same-CU TOP-LEVEL namesake): in scope for the
+        // whole compilation unit, above the on-demand form — same
+        // decline, on a separate callee so the fixture is self-contained.
+        Path topLevelNamesake = root("wildcard-top-level-namesake");
+        write(topLevelNamesake, "demo/Named.java",
+            "package demo;\nimport jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Named {\n"
+            + "  @Path(\"/not-a-route\") @jakarta.ws.rs.GET public String h(String r)"
+            + " { return r; }\n"
+            + "}\n"
+            + "interface Path { String value(); }\n");
+        SemanticCallFacts topLevelFacts = quarkusRoutes(temp, topLevelNamesake);
+        assertEquals(List.of("/api"),
+            topLevelFacts.frameworkFacts().stream()
+                .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+                .filter(item -> item.callee().equals("demo.Named#h"))
+                .map(item -> item.selectionCriteria().pathTemplate())
+                .distinct().toList());
         // Control 3: the explicit-import shape extracts the real method
         // path and carries NO marker.
         Path control = root("wildcard-control");

@@ -227,6 +227,36 @@ final class GeneratedRouteMediaSurfaceMatrixTest {
         SemanticCallFacts explicitFacts = quarkusRoutes(temp, explicit);
         assertValues.accept(explicitFacts, CALLEE, List.of());
         assertEquals("", AnnotationSurfaceMatrixSupport.routeAbstentionCode(explicitFacts, CALLEE));
+        // Control (CodeRabbit round 5, the trust-path shadow Major): the
+        // in-file namesake shadows provably win over the wildcard — a
+        // MEMBER namesake for the method rows (the occurrence owner's
+        // body), a same-CU TOP-LEVEL namesake for the class rows (the
+        // whole CU). The trusted extraction must NOT fabricate their
+        // values: no media value, NO marker.
+        Path namesakeRoot = root(prefix, "wildcard-namesake-shadow");
+        if (classBlock) {
+          write(namesakeRoot, "demo/Usage.java",
+              "package demo;\n"
+              + "import jakarta.ws.rs.*;\n"
+              + "@jakarta.ws.rs.Path(\"/r\")\n"
+              + "@" + name + "(\"text/csv\")\n"
+              + "public class Usage {\n"
+              + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+              + "}\n"
+              + "interface " + name + " { String[] value(); }\n");
+        } else {
+          write(namesakeRoot, "demo/Usage.java",
+              "package demo;\n"
+              + "import jakarta.ws.rs.*;\n"
+              + "@jakarta.ws.rs.Path(\"/r\") public class Usage {\n"
+              + "  public @interface " + name + " { String[] value(); }\n"
+              + "  @" + name + "(\"text/csv\")\n"
+              + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+              + "}\n");
+        }
+        SemanticCallFacts namesakeFacts = quarkusRoutes(temp, namesakeRoot);
+        assertValues.accept(namesakeFacts, CALLEE, List.of());
+        assertEquals("", AnnotationSurfaceMatrixSupport.routeAbstentionCode(namesakeFacts, CALLEE));
         // Control 2: the explicit-import shape extracts the real value and
         // carries NO marker.
         Path control = root(prefix, "wildcard-control");

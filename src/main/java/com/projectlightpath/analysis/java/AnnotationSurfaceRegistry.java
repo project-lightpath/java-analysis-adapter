@@ -330,6 +330,26 @@ final class AnnotationSurfaceRegistry {
     if (!SourceMetadataScanner.importedTypes(row.simpleName(), file).isEmpty()) {
       return false;
     }
+    // CodeRabbit round 5 (the trust-path shadow fix, a Major): the
+    // IN-FILE namesake shadows also provably win over the on-demand
+    // import, and TRUSTING a shadowed occurrence fabricates its value.
+    // Two forms, scope-aware (JLS 6.4.1/6.3):
+    // (a) a same-compilation-unit TOP-LEVEL type named X — in scope for
+    //     the whole CU, above the on-demand form;
+    // (b) a MEMBER type named X in the occurrence owner's enclosing
+    //     chain — the #246-B guard, body-scoped for method blocks,
+    //     header-scoped for class headers (JDK-4901280: a SELF-member
+    //     namesake does not shadow at its own header).
+    if (sameFileTopLevelNamesake(file, row.simpleName())) {
+      return false;
+    }
+    if (row.scope() == Scope.CLASS_HEADER
+        ? SourceMetadataScanner.memberTypeShadowsImportForHeader(
+            file, row.simpleName(), owner)
+        : SourceMetadataScanner.memberTypeShadowsImportFor(
+            file, row.simpleName(), owner)) {
+      return false;
+    }
     boolean simplePresent = SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())
         .stream()
         .anyMatch(occurrence -> SourceMetadataScanner.annotationType(occurrence.source())
@@ -340,6 +360,30 @@ final class AnnotationSurfaceRegistry {
     return row.canonicalFqns().stream()
         .map(fqn -> fqn.substring(0, fqn.lastIndexOf('.')))
         .anyMatch(SourceMetadataScanner.onDemandImportPackages(file)::contains);
+  }
+
+  /**
+   * A same-compilation-unit TOP-LEVEL type named {@code simpleName} (a
+   * declaration not nested inside any other declared type) — in scope
+   * for the whole compilation unit, ranking above an on-demand import
+   * (JLS 6.4.1). Nested member namesakes are NOT top-level; their
+   * scope-aware handling is the #246-B guard.
+   */
+  private static boolean sameFileTopLevelNamesake(
+      SourceMetadataScannerState.SourceFile file, String simpleName) {
+    java.util.List<SourceMetadataScannerState.TypeInfo> declarations =
+        SourceMetadataScanner.typeDeclarations(file);
+    for (SourceMetadataScannerState.TypeInfo type : declarations) {
+      if (!simpleName.equals(type.name())) {
+        continue;
+      }
+      boolean nested = declarations.stream()
+          .anyMatch(other -> other.start() < type.start() && type.start() < other.end());
+      if (!nested) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
