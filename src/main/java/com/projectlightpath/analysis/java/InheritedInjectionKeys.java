@@ -281,7 +281,7 @@ final class InheritedInjectionKeys {
    * carrying BOTH the canonical wildcard AND a static import of a
    * foreign same-named annotation must not admit the simple
    * spelling. The regex ANCHORS the final identifier
-   * ({@code import\s+static\s+[\w$.\s]*\b(NAME)\s*;}): an
+   * ({@code import\s+static\s+[\p{javaJavaIdentifierPart}\s.]*\b(NAME)\s*;}): an
    * on-demand static import ({@code ...NAME.*;}) and a member
    * import ({@code ...NAME.MEMBER;}) never match — after the
    * anchored NAME only {@code \s*;} may follow — and per JLS
@@ -308,8 +308,14 @@ final class InheritedInjectionKeys {
    * pass 2 finding 1: the capture class reads
    * javaJavaIdentifierPart (never ASCII \w), so Unicode-identifier
    * imports ({@code import static café.H.NAME;}) are read too —
-   * the anchored \b is Unicode-aware, which also keeps the
-   * tail-suffix non-match for Unicode spellings.
+   * REVIEW PASS 3 CORRECTION (pass 2's prose was inverted): the
+   * anchored \b is ASCII-based by default and FIRES at the
+   * Unicode/non-ASCII-word junction, so a Unicode identifier whose
+   * TAIL is the simple name ({@code import static p.A.XéNAME;},
+   * JLS 3.8) matches WITHOUT binding the simple name and declines a
+   * genuine admit — the THIRD receipted overmatch
+   * (decline-direction only; every consumer treats TRUE as decline,
+   * so no false-DEFINITE vector exists).
    */
   static boolean staticImportShadowsSimpleName(
       SourceMetadataScannerState.SourceFile file,

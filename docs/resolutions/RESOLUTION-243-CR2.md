@@ -767,20 +767,37 @@ the next:
   javaJavaIdentifierStart/javaJavaIdentifierPart (the shared seams
   stay ASCII — the unicode blindness there joins the #246 ledger;
   canonical imports are always ASCII jakarta/javax, so no legitimate
-  admit is lost; the anchored \b is Unicode-aware, keeping the
-  tail-suffix non-match). Mutation M28 (revert the four capture
+  admit is lost — REVIEW PASS 3 CORRECTION: the former "the anchored
+   is Unicode-aware" claim was INVERTED — Java's  is ASCII-based
+  by default and FIRES at the Unicode/non-ASCII-word junction, so the
+  widened flat capture class gains a THIRD receipted overmatch: an
+  identifier whose TAIL is the simple name behind a non-ASCII
+  identifier character (`import static p.A.XéNAME;`, JLS 3.8) matches
+  without binding the simple name and declines a genuine admit —
+  decline-direction only, every consumer treats TRUE as decline, no
+  false-DEFINITE vector; the GREEN_243_R8c message's same claim is
+  corrected by this record). Mutation M28 (revert the four capture
   classes) reds the four arms exactly, verified by run.
-- Pass 3 (the closure pass on the R8c fold) rides the push receipt.
+- Pass 3 (REVISE-FIRST 76 — behavior verified sound by probe and by
+  construction; four prose/receipt findings) folded as
+  EVIDENCE_243_R8d: the inverted  claim corrected (this section and
+  the helper's javadoc), the javadoc's regex summary aligned with the
+  code, the gates paragraph re-anchored to the actual final tree, and
+  the fixture-corrections ledger named precisely.
 
 The round-8 mutation ledger, complete: M22-M26 (each red exactly its
 named cells), the M10 extension (k186 + k189 + k189b), M27 (K201x),
 M28 (the four unicode arms), the five K201 per-conjunct kills with
-the 201e receipt-why, and the two by-run fixture corrections (the
-K201s control's compact @Inject import; the fold patches'
-byte-matching).
+the 201e receipt-why, and the by-run fixture corrections (the K201s
+control's compact @Inject import — kill-proof for the wrong reason
+until the 201d kill caught it; the fold patches' count-assertions
+caught two byte-mismatched javadoc anchors and the corrective reruns
+re-applied them — the R8b-fold2 and R8c2 scripts, receipted in their
+commit messages).
 
 Gates (the authoritative sequence, by run through the heavy-lift
-ticket on the final tree e295318e):
+ticket; FIRST run on e295318e, then RE-RUN on the fully folded
+tree whose code is 7dff57d9 — identical results both times):
 - make adapter-coverage: exit 0 — phase 1 default Tests run: 1664,
   Failures: 0; large-archive 1/0; sootup 321/0; the JDK-25 append
   14/0 with the -Dmaven.main.skip and before/after digest guards
