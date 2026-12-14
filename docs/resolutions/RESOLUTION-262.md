@@ -150,7 +150,14 @@ Five actionable comments (1 Major + 4 Minor), all dispositioned:
   pins it (RED receipt: exactly 5 marker failures pre-fix). The
   family-wide wildcard RESOLUTION remains a follow-up charter
   candidate; ledger entry 9 now records the residual's BOTH
-  directions.
+  directions. Round 4: the RESOLUTION was attempted in-tree and
+  REVERTED on empirical evidence — the full gate run surfaced four
+  pre-existing contract pins it violates (the cross-file
+  inherited-member and same-package shadow pins in
+  SpringDataDelegationLadderTest, the listener-lane decline pins in
+  FrameworkEntrypointFactsTest); flipping them would accept
+  ADMIT-direction fabrications (the charter's primary bug class).
+  Receipted in PLAN-262 §3.
 
 ## Follow-up ledger (the registry's own future)
 

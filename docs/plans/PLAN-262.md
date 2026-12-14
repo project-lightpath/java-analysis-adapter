@@ -894,6 +894,24 @@ sequencing block: Track 2 DECLARES (does not fix) that residual.
   is absent at runtime; the route rides the class root — the
   decline-safe direction); the family-wide wildcard follow-up is
   recorded as a charter candidate, not silently ignored.
+  **The attempted-resolution receipt (the follow-up CodeRabbit held out
+  for, tried and reverted 2026-12-14)**: the family-wide resolution was
+  implemented in-tree (wildcardCanonicalBinding admitting under JLS
+  6.4.1 in-file shadowing discipline: single-type import, same-CU
+  namesake, member-namesake guard, unique-candidate; cells flipped to
+  admit; the e2e scenario flipped to emit) — and the full adapter-test
+  surfaced FOUR pre-existing contract pins that the resolution
+  violates: SpringDataDelegationLadderTest.inheritedQueryMemberType-
+  ShadowsTheWildcardImport and .samePackageQueryAnnotationShadowsThe-
+  WildcardImport (the CROSS-FILE inherited-member and same-package
+  shadows — exactly the bindings a fragment-scoped engine cannot see,
+  and the two pins exist BECAUSE the family declined wildcards over
+  them), FrameworkEntrypointFactsTest.wildcardImportListenerIsSuppressed
+  and .k53VetoedWildcardImportEmits (listener-lane decline pins).
+  Flipping those pins would accept ADMIT-direction fabrications the
+  charter names the primary bug class. The fold was REVERTED; the
+  deferral + marker (75a85a1c) stands as the disposition, now with
+  empirical receipts.
   **CodeRabbit round 2 folds**: (W) the wildcard residual's
   VALUE-side manifestation is NOT an abstention — a wildcard-bound
   @Path/@Consumes/@Produces is NOT error-typed when the framework is
