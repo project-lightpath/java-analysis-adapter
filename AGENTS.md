@@ -10,6 +10,10 @@ A multi-item issue split into ONE PR accumulates its TDD receipts
 The per-finding commit discipline is correct and stays — the PR SCOPE
 was too big. Chunk instead:
 - One PR per heavy lift (the plan's own item numbering is the split).
+- A blocking defect found while a PR is open is fixed on that SAME
+  PR before merge — fix commits inside the review loop are the
+  route; stacked PRs are reserved for follow-up work after the
+  predecessor has merged.
 - Review-round follow-up batches as stacked PRs against the merged
   previous one, not as further commits on the same PR.
 - The repo squash-merges, so a PR branch's commit count is reviewable
