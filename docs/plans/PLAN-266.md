@@ -8,21 +8,29 @@ the worktree initially branched from the pre-pilot parent `dcb79f4e` and was
 reset to origin/main BEFORE any work — the pilot artifacts were absent from
 the stale base).
 
-CONFIDENCE: 0.88 post-round-1 (review round 1: NEEDS-WORK, four MAJORs
-folded; §0 verified clean line-by-line). The round-1 folds: (a) gRPC
-DEFERS to the ledger — the generated base's only stable member
-`bindService()` is `public final` in `*ImplBase`, so an own-method
-selector can never match and a pattern row would be silently inert
-(AGENTS forbids; the honest home is #267's call-site rows) — the schema
-lands FIXED-FQN only, no pattern-selector field; (b) the NEW rows use
-the javac-accurate HEADER-scoped guard at clause sites (JDK-4901280:
-a self-member namesake does NOT shadow at its own header → ADMIT),
-while the quartz migration pins today's LEGACY guard forms behind an
-explicit guard-mode API (§1.6); (c) the arm-A implements-clause shadow
-gap is ADMIT/fabrication-direction (misclassified in round 0 as
-decline-direction) — preserved behavior-identically for quartz, pinned,
-never silently inherited by the new rows; (d) enum/record implements
-shapes and the local-class vacuous cell are derived in §2.
+CONFIDENCE: 0.86 post-round-2 (round 1: NEEDS-WORK 0.88, four MAJORs
+folded; round 2: NEEDS-WORK 0.82, three MAJORs + five minors folded;
+§0 verified clean line-by-line across both rounds). Round-2 folds:
+(a) HEADER-mode guard composition is `memberTypeShadowsImportForHeader`
++ inherited walk + same-CU/same-package conditions — the body-scoped
+guard is NEVER layered in (left-edge-inclusive, would reintroduce the
+self-member over-decline); (b) member-parameter resolution is
+OFFSET-AWARE (`resolveReferenceType(type, file, method.start())`, the
+Quartz entryMethod precedent) — the offset-blind
+`resolveKnownFrameworkType` would fabricate member matches at
+body-scoped namesakes (new matrix row 14); (c) the enum/record kind
+gate closes its two derived cells (enum-constant-body decline via the
+FV11 discipline; implicit staticity acceptance); (d) the quartz pins
+move to a dedicated registrar-fixture test class, the quartz rows are
+excluded from the generated fact-axis loop, the new-metadata-id
+producer dependency and the JMS double-mint overlap are stated
+boundaries, and the ceiling machine-check lands as a NEW cell
+(zero-edit preserved). The round-1 record: gRPC DEFERS to #267 (the
+generated base's only stable member `bindService()` is `public final`
+— an own-method selector can never match; fixed-FQN schema); the NEW
+rows use javac-accurate header-scoped guards while the quartz
+consult pins today's LEGACY forms behind an explicit guard-mode API;
+the arm-A implements-clause gap is ADMIT/fabrication-direction.
 
 ## 0. Preflight facts (verified in the tree, 2026-12-14, base 37fe0fe7)
 
@@ -166,24 +174,40 @@ Design notes:
    derived cell, not a silent gap), skip abstract (the Quartz shape
    gate — abstract-base false-silence recorded §3), require
    static-member evidence when nested (JLS 8.5, the Quartz helper).
-   KIND GATE (round-1 finding 5): EXTENDS rows accept kind "class" only
-   (an enum cannot extend a class; a record cannot; an interface's
-   `extends` lists interfaces, never a class). IMPLEMENTS rows accept
-   class, enum, AND record — `enum X implements MessageListener` and
-   `record X(Message m) implements MessageListener` (with an explicit
-   own `onMessage`) are real runtime listener shapes; interfaces
-   DECLINE (an interface extending the contract is not a runtime
-   instance; the concrete implementor matches in its own right —
-   documented bounded call, one clause level).
+   KIND GATE (round-1 finding 5, closed by round-2 finding 3): EXTENDS
+   rows accept kind "class" only (an enum cannot extend a class; a
+   record cannot; an interface's `extends` lists interfaces, never a
+   class). IMPLEMENTS rows accept class, enum, AND record — with BOTH
+   derived cells closed in the same change: (a) ENUM-CONSTANT BODY
+   methods are DECLINED: `TYPE_DECLARATION` has no enum-constant arm
+   (State:19-20), so a method inside `FOO { ... }` attributes to the
+   enum via `typeContaining` — the engine must apply the anonymous-body
+   decline (`anonymousTypeContaining(file, declarationStart(...))` non-null
+   → skip, the FV11 discipline) to every candidate member, pinning the
+   decline; (b) IMPLICIT STATICITY: a nested enum/record is implicitly
+   static (JLS 8.9/8.10) but `hasStaticMemberEvidence` accepts only
+   the textual `static` modifier or interface enclosure
+   (QuartzJobRegistrationScanning:252-259) — the static-member gate
+   ACCEPTS enum/record kinds unconditionally (a nested
+   `enum implements MessageListener` must not be silently
+   false-declined). Interfaces DECLINE (an interface extending the
+   contract is not a runtime instance; the concrete implementor
+   matches in its own right — documented bounded call, one clause
+   level).
 2. Resolve the clause spelling(s) through the §2 matrix in one of TWO
    guard modes (the round-1 finding-2/3/6 ruling):
-   - `HEADER` (the NEW rows): javac-accurate — the type's OWN member
-     namesake does NOT shadow at its own clause (JDK-4901280, the
-     `memberTypeShadowsImportForHeader` form, TextLayer12:170-189,
-     javac-probed), while enclosing-chain member namesakes and
-     inherited member namesakes DO (body-scoped guard +
-     `inheritedMemberTypeShadowsImport`), same-CU top-level and
-     same-package namesakes per rows 4b/5, wildcard per row 7.
+   - `HEADER` (the NEW rows): javac-accurate — the guard composition is
+     `memberTypeShadowsImportForHeader` + the same-CU-top-level and
+     same-package conditions + `inheritedMemberTypeShadowsImport`.
+     The HEADER form ALONE covers both scope shapes (round-2 finding 1:
+     for a SELF-member namesake its second conjunct
+     `!ownerNestedInEnclosing(enclosing, owner)` kills the shadow —
+     JDK-4901280, TextLayer12:170-189; for an ENCLOSING-chain member
+     namesake both conjuncts hold and it fires). The body-scoped
+     `memberTypeShadowsImportFor` is NEVER layered into HEADER mode —
+     it is left-edge-inclusive (`owner == enclosing` keeps firing,
+     TextLayer12:200-201) and would reintroduce the self-member
+     over-decline, failing the axis-5 pin.
    - `LEGACY` (the quartz consult only, §1.6): today's exact forms —
      arm-B: the body-scoped `memberTypeShadowsImportFor` (fires on
      self-members — the documented over-decline, pinned §2.1 axis 11);
@@ -200,13 +224,24 @@ Design notes:
 4. The member selector: for the matched type, its OWN methods (the
    Quartz `declaringTypeOf` discipline) with `name` equal, parameter
    count equal, and each parameter resolving canonically to one of the
-   member's expected FQNs — GENERIC STRIPPING RULING (round-1 finding
-   7): `resolveKnownFrameworkType` already strips balanced generic
-   arguments (`stripBalancedGenericArguments`, FrameworkLayer00:158),
-   so `WebSocketMessage<?>` matches `WebSocketMessage` — the probe
-   list verifies `<?>`, nested generics, and whitespace-qualified
-   generics empirically. Inherited or differently-shaped overloads are
-   not followed (documented false-silence, §3).
+   member's expected FQNs — RESOLVER RULING (round-2 finding 2): the
+   parameter resolution uses the OFFSET-AWARE `resolveReferenceType(
+   type, file, method.start())` (the Quartz `entryMethod` precedent,
+   QuartzJobRegistrationScanning:197-203, TextLayer21:21-33's lexical
+   nested-type precedence at one source offset) checked against the
+   member's canonical set — NEVER the offset-blind
+   `resolveKnownFrameworkType` alone: a member/inherited namesake of a
+   parameter type (a nested `class Message` inside the listener class)
+   binds javac-side at the method position, and an import-only
+   resolution would fabricate the member match (the lived bug class,
+   now derived as matrix row 14). GENERIC STRIPPING RULING (round-1
+   finding 7): `stripBalancedGenericArguments`
+   (FrameworkLayer00:158) runs first, so `WebSocketMessage<?>` matches
+   `WebSocketMessage` — the probe list verifies `<?>`, nested
+   generics, and whitespace-qualified generics empirically. Inherited
+   or differently-shaped overloads are not followed (documented
+   false-silence, §3). Position-awareness is per-parameter (a method
+   with reversed parameter order declines).
 5. Emit `FrameworkEntrypointMethod` roots: kind = row family, mechanism
    = the member name, symbols = the resolved clause spelling + the
    member signature; consumed by the fact channel.
@@ -230,7 +265,14 @@ metadata is observed, UNRESOLVED otherwise — never DEFINITE (the #160
 table; provider-lane DEFINITE ladders are out of scope). GREEN TASK
 (round-1 finding 8): the new family ids are added to the #160 ceiling
 table in the BFMRF javadoc (:28-60) — the contract declaration surface
-must move with the rows that consume it.
+must move with the rows that consume it. PRODUCER DEPENDENCY (round-2
+finding 4, stated boundary): `FrameworkMetadata` arrives only via the
+external handoff document (AnalysisContextLoaderLayer06:103,
+Loader03:129-138) — until the VPE handoff producer learns the new ids,
+real-world scans observe none of them and every SPI fact stays
+UNRESOLVED (the ladder's safe direction; unit/E2E fixtures declare the
+ids directly, the quartz-fixture precedent). The follow-up producer
+update is recorded in the resolution, not silently deferred.
 
 ### 1.4 The gRPC ruling (round-1 findings 1+4: DEFERRAL)
 
@@ -351,9 +393,11 @@ pilot's consistency-test extension pattern):
 - `spiRowsMatchTheIndependentRowInventory` — the reviewed SPI row
   identity inventory (family/clause/simple-identity), exact match;
 - SPI row well-formedness + the ceiling machine-check (every SPI row
-  declares POSSIBLE; emitted SPI facts never exceed it — the
-  `emittedFactsNeverExceedTheirRowsCeiling` shape extended with one SPI
-  fixture);
+  declares POSSIBLE; emitted SPI facts never exceed it — a NEW
+  parallel cell in the NEW SPI consistency-test class, round-2
+  finding 7: the existing
+  `emittedFactsNeverExceedTheirRowsCeiling` is NOT edited, zero-edit
+  preserved);
 - the existing 17-row annotation inventories are UNTOUCHED (zero-edit).
 The flip + doc updates land in the GREEN commit (the pilot's transition
 note discipline), stated in both commit messages.
@@ -379,7 +423,8 @@ Quartz/FLPATH-5124 machinery applied at the clause site:
 | 10 | Type-first-segment qualified spelling (`extends Other.Base`) | import-dependent | DECLINE (never a canonical FQN — the fixed-FQN row cannot match; the gRPC shape this used to cover is deferred, §1.4) |
 | 11 | Whitespace-qualified spelling | — | no occurrence (family residual, PLAN-250 §10.3) |
 | 12 | Same-package CANONICAL file (`package jakarta.servlet.http;` declaring HttpServlet) | the same-package type | DECLINE (family-wide pathological, ledger 9) |
-| 13 | ENUM/RECORD implementor (`enum X implements MessageListener`) | the interface | ADMIT for IMPLEMENTS rows (§1.2 step 1's kind gate); EXTENDS rows: impossible (enums/records cannot extend a class) — derived closed |
+| 13 | ENUM/RECORD implementor (`enum X implements MessageListener`) | the interface | ADMIT for IMPLEMENTS rows (§1.2 step 1's kind gate; implicit staticity accepted); EXTENDS rows: impossible (enums/records cannot extend a class) — derived closed. Two derived subcells: (13a) enum-constant body methods DECLINE (anonymous-body decline, the FV11 discipline); (13b) nested enum/record staticity is implicit — accepted without the textual modifier |
+| 14 | METHOD-PARAMETER position: a member/inherited namesake of the parameter type inside the matched type (`class Message` nested in the listener), with the canonical import present | the namesake (JLS 6.3 body scope at the method position) | DECLINE — the offset-aware `resolveReferenceType(type, file, method.start())` resolves the namesake first (TextLayer21 lexical precedence); an import-only resolution would FABRICATE the member match (the lived bug class; round-2 finding 2) |
 
 Pairwise interactions probed per row: namesake × import (rows 3/4 — the
 import present vs absent), namesake × clause form (extends vs implements),
@@ -428,20 +473,32 @@ applicable axis, one named dynamic test with a fresh fixture root:
    (b) wrong parameter type, (c) wrong arity, (d) inherited member only,
    (e) abstract type → 0 facts; own correctly-shaped member → 1 fact;
    (f) generic parameter spelling (`WebSocketMessage<?>`) → 1 fact (the
-   §1.2 step-4 stripping ruling, empirically probed).
+   §1.2 step-4 stripping ruling, empirically probed); (g)
+   parameter-position namesake (row 14): a nested `class Message` in
+   the listener with the canonical import present → 0 facts (the
+   offset-aware resolver declines); (h) enum-constant body member →
+   0 facts (row 13a); (i) nested enum/record implementor → 1 fact
+   (row 13b's implicit staticity).
 10. metadata ladder (one row): canonical fixture WITHOUT metadata
     observation → UNRESOLVED with the incomplete-metadata limitation;
     with → POSSIBLE (the #160 ladder cell).
-11. quartz regression pins (migration, §1.6): the existing quartz cells
-    stay green zero-edit; NEW pins assert the migrated gate's
-    behavior-identity on BOTH legacy gaps — (a) the arm-A shadow gap: a
-    member/inherited namesake `Job` at the implements clause of a Job
-    impl STILL admits arm-A today (ADMIT-direction, the fabrication
-    gap); (b) the arm-B self-member over-decline: a `QuartzJobBean`
-    member namesake in the type's own body STILL declines arm-B today
-    (FALSE-SILENCE-direction). Both pins assert today's behavior with
-    boundary comments + issue links, so closing either gap later fails
-    loudly (the pin-the-miss discipline).
+11. quartz regression pins (round-2 finding 5): a DEDICATED NEW test
+    class (e.g. `QuartzSpiMigrationPinTest`) with registrar-site
+    fixtures (the `quartzJobEntrypoints` early-return on empty sites
+    means the pin harness MUST build a registrar @Bean seam — the
+    existing e2e quartz fixture shape), zero-edit preserved; the
+    existing quartz cells stay green zero-edit. The pins assert the
+    migrated gate's behavior-identity on BOTH legacy gaps — (a) the
+    arm-A shadow gap: a member/inherited namesake `Job` at the
+    implements clause of a Job impl STILL admits arm-A today
+    (ADMIT-direction, the fabrication gap); (b) the arm-B self-member
+    over-decline: a `QuartzJobBean` member namesake in the type's own
+    body STILL declines arm-B today (FALSE-SILENCE-direction). Both
+    pins assert today's behavior with boundary comments + issue links,
+    so closing either gap later fails loudly (the pin-the-miss
+    discipline). The TWO QUARTZ ROWS are EXCLUDED from the generated
+    fact-axis loop (they are LEGACY-consult registry data, §1.6 — the
+    loop's rows() covers the four fact-minting families only).
 
 Per-kind harness: servlet/websocket/jms rows assert framework_entrypoint
 facts; fixture-precondition rules per the pilot (§2.1's a/b/c):
@@ -473,6 +530,18 @@ canonical-held siblings.
   @ServerEndpoint analog), GenericServlet/Filter, service() overrides
   (container dispatch): not chartered or bounded out; ledger'd in the
   revised hybrid entry with follow-up links / row rationales.
+- JMS double-mint overlap (round-2 finding 6): a class implementing
+  `jakarta.jms.MessageListener` whose `onMessage` ALSO carries
+  `@JmsListener` mints two framework_entrypoint facts (listenerFacts +
+  spiSuperTypeFacts, distinct ids via kind/mechanism) — DOCUMENTED as
+  legitimate dual evidence (two independent declaration forms of the
+  same runtime entrypoint), not deduped; the fact-id namespace keeps
+  them distinct by mechanism.
+- Record-header pseudo-method residue (round-2 finding 8): the METHOD
+  regex matches `record X(...)` as a method named `X`
+  (State:22-23) — harmless for the landed member selectors (no member
+  is named like a type); boundary comment in the engine, revisited if
+  a future row's member name can collide with a type name.
 - gRPC service bases: DEFERRED to #267 (§1.4) — the revised hybrid
   ledger entry carries the grounds (application-specific FQNs, the
   `final` bindService member, the call-site evidence shape).
