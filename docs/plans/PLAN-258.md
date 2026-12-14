@@ -303,10 +303,12 @@ New `SpringBindingMetadataCaptureTest` (harness emitter, stub-backed):
 - H11 boundary probes (AGENTS boundary rule): empty app-packages list
   and dot-less default-package bean class → no candidates rows (the
   fail-closed gate, R8-2), single-char names, bean name that equals a
-  package prefix of another
-  bean, bean name that equals a source type's FQCN
-  (`@Bean(name="com.x.AccountRepository")` — F10.5: this must not
-  mis-join through the direct candidateId arm).
+  package prefix of another bean, bean name that equals a source type's
+  FQCN (`@Bean(name="com.x.AccountRepository")` — R9-1: the H lane pins
+  the EMITTED SPELLING ONLY (`id` = bean name, `candidateType` = the
+  observed class FQCN); the adapter-side join behavior for this shape
+  is a DECLARED RESIDUAL below, not a harness assertion — the harness
+  has no source model and cannot detect the collision).
 - H13 `@DependsOn` edge to a same-interface bean + real constructor
   injection: no binding row for the unattributable edge (F3).
 - H14 nested owner class (`com.x.Outer$Inner`): emitted owner is
@@ -390,6 +392,12 @@ cells; a same-shape twin would pin nothing):
   `exactActiveSet` (`metadataCoversTypeMatches` +
   `metadataSelectsOnlyMatch` X-TRUE/Y-FALSE + empty
   `metadataOnlyCandidates`) — DEFINITE pre-guard, POSSIBLE post-guard.
+  X's and Y's candidates rows carry their OWN `candidateType`s
+  (R9-2: Y's is Y's distinct type, type-matching the injection via the
+  contract arm; a shared parameter-type spelling on both rows
+  type-matches BOTH candidates, collapses
+  `matchingCandidateMetadata(X)` to size 2, fails
+  `metadataCoversTypeMatches`, and born-greens the cell).
   Both arms also require `typeMatchCertain(X)`; the fixture keeps the
   parameter's textual identity equal to X's `candidateType` so
   `directTypeCompatibility` is TRUE (R8-1 — a re-shaped generic or
@@ -431,6 +439,20 @@ cells; a same-shape twin would pin nothing):
 - G7 parameterIndex mismatch: row `parameterIndex=1` at a 2-arg
   constructor's index 0 → row dropped → POSSIBLE (F10.2; same
   `resolvedBindings`-only envelope rule as G6).
+- G8 declared-residual policy cell (R9-1): a binding row whose
+  `candidateId` equals a source type's FQCN that is NOT the bound bean
+  (the `@Bean(name="com.x.AccountRepository")` alias shape) joins
+  through the direct id arm and grades DEFINITE via
+  `exactBindingSelection` — CONTRACT-CORRECT behavior, pinned as the
+  expected grade. Per `spike/contracts/framework-binding-metadata.json`
+  the bean name is a "Stable framework registration identity": a bean
+  whose name equals a source type's FQCN CLAIMS that identity, and the
+  adapter trusts the captured metadata. This is a DECLARED RESIDUAL
+  (false-DEFINITE when a capture names a bean after a foreign type),
+  not a defect the D3 guard closes — the guard's scope is contradictory
+  selectedRows, not identity claims; the residual is recorded here and
+  in RESOLUTION-258 as a follow-up policy candidate (identity-vs-type
+  cross-check at the join).
 - Declared harness abstentions (D2, tested at the harness level only):
   inherited-superclass injection points, `@Resource`/`@Inject`
   members, and non-singleton-scoped beans emit no rows
@@ -470,19 +492,20 @@ cells; a same-shape twin would pin nothing):
 
 ## Confidence score
 
-**0.96** after eight adversarial plan-review rounds (round 1: F1-F11;
+**0.96** after nine adversarial plan-review rounds (round 1: F1-F11;
 round 2: R2-1..R2-8; round 3: R3-1..R3-7; round 4: R4-1..R4-6; round 5:
 R5-1 plus three INFO notes; round 6: R6-1; round 7: R7-1..R7-3; round 8:
-R8-1..R8-2 — all incorporated. Round 8 re-traced the re-amended cells
-end-to-end through the live filter chain and CONFIRMED every G-cell
-derivation; its two MINORs closed the last unstated conjuncts:
-R8-1 added the `typeMatchCertain` precondition to G5b/G5c (the
-fixture keeps the parameter's textual identity equal to X's
-`candidateType` so `directTypeCompatibility` is TRUE), and R8-2 pinned
-the app-packages gate as fail-closed (empty list and default-package
-classes emit no candidates rows). The confidence ledger,
-sanctioned-edit list, RED/GREEN sequencing, and gate claims are
-unchanged under the accumulated edits.
+R8-1..R8-2; round 9: R9-1..R9-2 — all incorporated. R9-1 re-scoped
+H11's alias probe to the emitted spelling and added the G8
+declared-residual policy cell: a binding row whose candidateId equals a
+source type's FQCN claims that identity BY CONTRACT and grades DEFINITE
+— a declared false-DEFINITE residual (capture names a bean after a
+foreign type), recorded for the follow-up identity-vs-type cross-check,
+not closed by the D3 guard. R9-2 added G5b's candidates-row
+type-discrimination conjunct (both rows carrying the parameter type
+collapses `matchingCandidateMetadata(X)` to size 2 and born-greens the
+cell). Round 9 verified D1, D4, the TDD/gates paragraph, out-of-scope,
+EVIDENCE feasibility, and the ledger clean.
 Round 5's implementer-dry-run cleared the plan end-to-end: D3's
 pin-channel paragraph agrees with the G-cell preamble, the harness
 feature set is coherently one-file, the G1 sidecar sketch authoring
