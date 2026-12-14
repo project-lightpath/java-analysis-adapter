@@ -818,3 +818,200 @@ The round-8 #246 ledger: nothing new beyond §8.10's boundary citation;
 the K201 divergence receipts (the shared importsCdiProducer seam),
 the §8.5 emitter-filtering channel, and the §8.11 fact-identity
 observation join the standing seam receipts.
+
+## Round-9 (CodeRabbit pass 9 — eight findings + the resolved-thread
+## correction; plan REV 3 closed at 92, impl review 88 folded
+## receipt-only)
+
+Head at triage: a76514c4 (the owner's AGENTS doc commit — never
+amended). Commits (this round, in order): 5fcdbc0e (plan §11-§13
+REV 2), 34f37d37 (AGENTS §11.8, its own doc commit), 99a8387f
+(closure-pass REV 3 folds), 608e3044 (RED), 388b6a9c (GREEN),
+3c2f5438 (REFACTOR — the impl-review javadoc fix), and this
+EVIDENCE commit.
+
+### The fixes (each finding's own "Prompt to fix issue" is the
+canonical spec; divergences receipted inline)
+
+- 4914576221 (MAJOR, the truncated-occurrence class): the
+  TextLayer09.annotationOccurrences tail is a
+  COMPLETE-Java-identifier boundary
+  (`(?![\p{javaJavaIdentifierPart}])`, never an ASCII `\b` —
+  `\b` FIRES at the `$`/Unicode junction): `@Produces$Other`
+  and `@Inject$Other` (and the R8c Unicode-tail class) no
+  longer read as their prefixes. ONE seam covers every named
+  consumer (compact producer check, canonical Inject checks,
+  walk-local spaced admit, mint, @Observes streams — the
+  consumer enumeration verified by the impl review). K204 pins
+  both arms (producer evidence + witnessed-base mint).
+- 4914576207: the walk-local spaced admit admits on EITHER
+  import path — wildcard-only (round-8 five-shadow set) or
+  canonical-single-type (any spelling; member/CU-top/inherited
+  shadows, the same-package/single-static shadows superseded by
+  the binding). The INJECT transpose (the AGENTS class-closure
+  rule) lands in directCanonicalInjectAbsent below the
+  namesake gate, wildcard-free, with the compact single-type
+  arm's own conjunct set — the §5.5(e) decline residual on the
+  THIS-PR arm closes. K205/K205b/K205c pin it.
+- 4914576232: staticImportShadowsSimpleName resolves the
+  imported member's NAMESPACE before rejecting — the veto lifts
+  ONLY when the holder resolves (selectedTypeFile, made
+  package-private), its header carries NO extends AND NO
+  implements (depth-aware topLevelKeywordIndex, fail-closed on
+  blank), and no OWN member type named the simple name (the
+  member's OWN $-qualified typeContaining name — the first
+  GREEN draft compared the holder's name and red the K202s/
+  K203s negative arms, caught by run and fixed BEFORE commit).
+  The plan-review BLOCKER (an INHERITED member type false-LIFT,
+  `import static other.Derived206.Inject;` — probe-verified
+  compilable) is closed by construction; K206's pin is green
+  post-fix and under M31's always-veto.
+- 4914576261: receiverDropped strips generic type arguments
+  (fixpoint `<[^<>]*>` erase; boundary-probed: nested/spaced
+  args, strip-then-compare order; the empty `<>` receiver shape
+  is illegal Java, probed exit 1). K200g pins the
+  generic-receiver arm (pre-fix the FALSE DEFINITE shipped).
+- 4914576275: the static-import capture requires a DOT before
+  the COMPLETE final identifier
+  (`((?:[\p{javaJavaIdentifierPart}\s]*\.\s*)+)`): `$`-prefixed
+  members and Unicode tails never match; `My$Holder.NAME`
+  binds, spaced and Unicode holders still match; the helper's
+  three receipted overmatches are closed and the javadoc
+  rewritten. K202d/K203d pin the positive $-controls.
+- 4914576244: the K200f receiver corrected to the legal
+  `demo . Child200f this` (the `com.demo` spelling was invalid
+  Java — javac "package com.demo does not exist", the bot's
+  probe); the arm re-greens at HEAD, verifying the drop on the
+  legal spelling.
+- 4914576290: K189b gains
+  `Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled())`
+  before the fixture (the line-13653 pattern); no JVM property
+  touched.
+- 4914576183: AGENTS.md's PR-granularity section gains the
+  blocking-defect route (same-PR fix commits before merge;
+  stacked PRs only for follow-ups after the predecessor
+  merges) — landed as its own documentation commit 34f37d37,
+  amended FORWARD on the owner's commit.
+- 4914638912 (on resolved 4907557144): the K203 javadoc and
+  the InheritedInjectionKeys §8.4 note carry the bot's own
+  correction (the optional-static clause-(c) broadening does
+  NOT match `import static other.Inject.*;`); the false
+  "single-type shadows single-static per JLS 6.4.1" citation is
+  replaced everywhere by the javac-verified COMPILE-CONFLICT
+  record (TYPE-vs-type probe exit 1; TYPE-vs-FIELD coexists —
+  the §11.3 premise).
+
+### Mutation ledger (each applied on the GREEN tree, focused
+11-method runs, each reverted; verified by run)
+
+- M29 (revert the seam tail to `\b`) → reds k204 EXACTLY
+  (1 failure per 11; the producer arm). RECEIPT-WHY (the
+  impl-review fold): the k204 Inject arm, k205's
+  member-namesake and wildcard-free control arms, k205c, and
+  k206's Produces arm + BLOCKER pin are SECONDARY assertions
+  behind their methods' first-failing assertions in every
+  reachable red state (JUnit stops at the first failure), so
+  NO run can show them red individually — the RED message's
+  claim that "the Inject arm's red is proven by the M29 kill"
+  was FALSE (the kill reds the method at the producer arm
+  first) and is corrected HERE, the R8d precedent's route (the
+  resolution section is the receipt; the commit messages stay
+  immutable). By construction each unobserved arm shares its
+  method's seam and mutates under the same kill as the
+  observed arm (the impl review verified the mechanism
+  analysis); their GREEN-side execution IS by run (the focused
+  GREEN run executes every assertion of every method).
+- M30 (kill the canonical-single-type paths, both files) →
+  reds k205 (at its wildcard-free arm) + k205b (2 per 11).
+  RECEIPT: the with-wildcard K205a arm stays green under the
+  kill because the WILDCARD-ONLY path admits the identical
+  binding (the same canonical annotation — the implrev-7
+  receipt's own equivalence); the wildcard-free arms are the
+  kill's discriminating cells.
+- M31 (always veto) → reds k206 EXACTLY (1 per 11; the Inject
+  arm — the Produces arm and the BLOCKER pin sit behind it,
+  see the M29 receipt-why).
+- M32 (revert the type-arg strip) → reds k200 EXACTLY (1 per
+  11; the K200g arm IS the method's last assertion, so its red
+  IS run-observed; K200f/b/c/t, K188, K188b, K199 all green in
+  the same run — the exactly-one accounting).
+- M33 (revert the capture class) → reds k202 + k203 EXACTLY
+  (2 per 11; the $-controls; the type-holder negatives green).
+
+### The adversarial passes (the receipts)
+
+- Plan review pass 1: REVISE-FIRST@84 — one BLOCKER (the
+  §11.3 inherited-member-type false-LIFT, javac-probed) + five
+  actionable folds (the class-sweep correction, the CONFLICT
+  citation, the three-call-site count, the §11.4 boundary
+  probe, the stale-receipt javadoc rewrite) — all folded as
+  REV 2 (5fcdbc0e), every fold probe re-run.
+- Plan closure pass: CLOSED@92 — four one-liners folded as
+  REV 3 (99a8387f): the same-CU-beside-single-type citation
+  corrected to the CONFLICT record; the §11.3 residual (iv)
+  `$`-name collision receipted; the §11.4 empty-`<>` wording
+  harmonized; the depth-aware header check pinned.
+- Implementation review: 88, REVISE-FIRST — all six production
+  changes verified sound (no false-DEFINITE vector, no
+  pre-existing green regressed, every consumer of every
+  changed seam checked); three folds, all receipt/doc-level:
+  (1) the receipt-why notes above (this section), (2) the
+  #246 ledger line below, (3) the garbled receiverDropped
+  javadoc sentence — fixed as 3c2f5438. No second pass owed:
+  the folds change no behavior and the reviewer's own closing
+  conditions its IMPLEMENTATION-SOUND verdict on exactly these
+  three folds.
+
+### Gates (the authoritative sequence, by run on the FINAL
+tree — 388b6a9c + 3c2f5438; run twice, both green: the first
+run predates the doc-only 3c2f5438 and is superseded)
+
+- make adapter-coverage: BUILD SUCCESS — default + large-archive
+  + sootup executions zero failures (sootup 321/0), the JDK-25
+  append 14/0 (Java25ResolverAccuracyTest 7, Java25EndToEndTest
+  7) with the -Dmaven.main.skip and digest guards passed, and
+  check@coverage-floor: "All coverage checks have been met"
+  (bundle >= 0.85, the mixed-JVM union; the three
+  orphaned-session warnings in the first run are the benign
+  pre-GREEN jacoco.exec sessions ignored by the union merge).
+- make adapter-test: BUILD SUCCESS — zero failures across the
+  default, large-archive, and sootup executions (sootup 321/0).
+- make java-lint: PASS — analysis JVM 17.0.21.1 (pinned), PMD
+  new findings 0 (resolved baseline 2), CPD new duplications
+  0, "java lint gate: PASS (no findings outside the reviewed
+  baseline)".
+- The heavy-lift queue helper DISAPPEARED mid-round (the
+  OpenChamber app bundle updated and dropped
+  app.asar.unpacked/.../heavy.cjs — module not found); the
+  gates ran directly without the queue ticket, receipted here.
+
+### Round-9 #246 ledger additions (the impl-review fold
+included)
+
+(1) bareQuerySpelling (SourceMetadataScannerRepositoryLayer:198,
+`@Query\b`, admit-direction, pre-existing Spring seam);
+(2) the annotation-STRIPPER family — the `@[A-Za-z_][\w.]*`
+ASCII class that stops at `$`/Unicode in
+SourceMetadataScannerTextLayer12:23 (returnType),
+TextLayer02:80, TextLayer19:182, JavacTypeParameterClause:103
+(garbage/decline-direction, unreachable through this PR's arms
+post-fix); (3) the `\b`-anchored KEYWORD regex family
+(TextLayer15/18/19, ReflectionLayer01, TextLayer04
+keywordIndex). Residuals (i)-(iv) of §11.3 (extends/implements
+holders, dotted nested spellings, jar holders, the `$`-name
+collision) and the compact single-type arm's same-CU-top gap
+(illegal-input-only, the CONFLICT record) are receipted in the
+helper javadocs and PLAN-243-CR3 §12.
+
+### Thread receipts (one per round-9 thread, pushed hashes only)
+
+4914576221 → RED 608e3044 / GREEN 388b6a9c (K204);
+4914576207 → same pair (K205/K205b/K205c);
+4914576232 → same pair (K206);
+4914576261 → same pair (K200g arm, M32);
+4914576275 → same pair (K202d/K203d, M33);
+4914576244 → RED 608e3044 (the sanctioned fixture edit);
+4914576290 → RED 608e3044 (the assumption);
+4914576183 → 34f37d37 (the AGENTS doc commit);
+4907557144 follow-up 4914638912 → GREEN 388b6a9c (both comment
+corrections).
