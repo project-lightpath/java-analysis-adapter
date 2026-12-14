@@ -57,7 +57,23 @@ both-canonical-unenumerable edge health-gated in rung 6 + §1a; **m4**
 cell 4 gains the veto lane; **m5** compact-file implicit classes
 ledgered; **m6** cell 5's classification parenthetical.**
 
-CONFIDENCE: **0.89 pre-round-4** (see §9). Every §0 fact was verified in
+**Round-4 fold (fresh reviewer, NEEDS-WORK 0.80 — all prior folds verified
+and held): F1** rung 4b added (multi-level inherited-member
+unenumerability ⇒ UNPROVABLE+marker — cell 7 previously fell through to
+PROVEN, strictly worse than today; blast radius in §8); **F2** rung 2b
+pinned BEFORE rung 2 (a type-parameter × member-namesake co-presence is
+error-typed, never a member shadow) + cell 25; **F3** cell 23 re-bucketed
+(green-at-RED guard on both lanes) + the 20/21/22 direction parenthetical
+corrected (declined→admitted); **F4** the FES halves of 15/15b and cell
+5's repository half added to the guard list; **F5** the blanket
+"repository declines everything" sentence corrected (the arm admits);
+**F6** cell 19's verdict column fixed (SHADOWED, the ladder proves the
+shadow); **F7** the NOT_WILDCARD_BOUND parenthetical lists all four
+rung-1 arms; **F8** rung 2b's header-form arm restricted to the
+enclosing chain (JDK-4901280 analog — `@Path class Foo<Path>` binds the
+wildcard ⇒ PROVEN), cell 16 split-expectation.**
+
+CONFIDENCE: **0.90 pre-round-5** (see §9). Every §0 fact was verified in
 THIS tree (rounds 1-2 re-verified all structural claims); the javac
 behavior claims the design rests on were probed empirically in a scratch
 tree (receipts in §0, last rows). Line numbers are drift-prone and
@@ -177,9 +193,10 @@ Ladder (JLS 6.4.1 precedence; each rung returning on a definite answer):
 |---|------|---------|
 | 1 | Entry gate: a simple occurrence of `simpleName` absent from the raw block, or no canonical package on-demand-imported, or a single-type import of the name present, or a SINGLE-STATIC-IMPORT of a type named `simpleName` present (JLS 6.4.1/7.5.1 — shadows the on-demand form; the ladder carries its own static-import extractor) | NOT wildcard-bound: UNPROVABLE, the caller's existing strict behavior governs (canonical import already handled by `canonicalAnnotationOccurrences`; a noncanonical or static import means provably-not-canonical — no trust, no marker) |
 | 2 | In-file namesakes, scope-aware: same-CU top-level namesake; member namesake in the enclosing chain (`memberTypeShadowsImportFor[Header]`, the JDK-4901280 header/body split) | SHADOWED |
-| 2b | In-file TYPE PARAMETER named `simpleName` — on the owner or its enclosing chain, or on the method for method-block occurrences (round-1 M4: the site is error-typed, never wildcard-bound; round-2 M2: its OWN rung) | UNPROVABLE (error-typed — no trust, marker fires; NEVER SHADOWED, agreeing with §4/§5/§7) |
+| 2b | In-file TYPE PARAMETER named `simpleName` — on the ENCLOSING CHAIN for header sites (the owner's OWN type parameters do not cover its own header, the JDK-4901280 analog, round-4 F8: `@Path class Foo<Path>` compiles binding the wildcard ⇒ PROVEN via rung 8), or on the owner chain or the METHOD for method-block occurrences (type parameters precede the annotation grammatically — round-1 M4: error-typed; round-2 M2: its OWN rung; round-4 F2: runs BEFORE rung 2 — a type-parameter × member-namesake co-presence is error-typed, never a member shadow) | UNPROVABLE (error-typed — no trust, marker fires; NEVER SHADOWED, agreeing with §4/§5/§7) |
 | 3 | **Cross-file same-package TOP-LEVEL namesake over the FULL universe** (declared-root walk; the `samePackageTypeName` shape — iterates `typeDeclarations` of each walked file, NOT the walk's first-top-level-type key map, which cannot see secondary positions, round-2 m4; **TOP-LEVEL ONLY** — the `isNestedDeclaration`/containment filter of the `sameFileTopLevelNamesake` precedent, round-3 M4: a MEMBER or method-local namesake in another CU is never in scope by simple name from this CU, JLS 6.5, and a nested hit would fabricate SHADOWED; the CU's own top-level types excluded — rung 2 owns them) | SHADOWED (unique match); UNPROVABLE on duplicates (illegal Java — abstain, marker fires) |
 | 4 | **Inherited member namesake from a cross-file superclass** (single level, the AGENTS site-filter rule; `inheritedMemberTypeShadowsImport` for HEADER sites, `...IncludingSelf` for BODY sites — selected per `headerScoped`, round-2 m1 — re-based onto full-universe superclass lookup with the SAME duplicates-abstain discipline as rung 3, round-3 M4; JLS 8.5/8.2 visibility rules carried; only DIRECT member types — a local class inside a method body is never an inherited member, round-2 m3) | SHADOWED |
+| 4b | **Multi-level inherited-member unenumerability** (round-4 F1): the occurrence owner's single-level superclass RESOLVES in the full universe and itself DECLARES a resolvable extends-clause — the inherited member set beyond level one is unenumerable (the FLPATH-5124 house residual, now adjudicated instead of falling through to PROVEN). A superclass with NO explicit extends clause is enumerable (implicit Object declares no nested types) | UNPROVABLE (marker — strictly safer than today's trusted+marked). **Blast radius**: every wildcard adjudication whose owner's superclass chain has a visible parent abstains; stated in §8 |
 | 5 | **Same-package BINARY shadow**: `applicationClasses` and each `dependencyClasspath` entry declaring `<package>/<Name>.class` (the `dependencyContains` precedent), when those inputs are DECLARED (§1a) | SHADOWED |
 | 6 | **Competing on-demand suppliers** — every import form in the file that could supply the name beside the canonical wildcard: any OTHER on-demand-imported package (checked against the JDK known-types list, the full-universe source types of that package, and the declared binary universe); a STATIC-IMPORT-ON-DEMAND (`import static com.X.Outer.*;` — round-2 M1: the ladder's extractor captures it, and the named type's MEMBER types are enumerated across the universe); the implicitly-imported `java.lang` (near-vacuous for today's canonical names — residual sentence, round-2 m5); and TWO canonical packages of the row both on-demand-imported (jakarta+javax, when both packages declare the name — the fixture carries both suppliers, round-2 m6) | supplier found or both-canonical ⇒ UNPROVABLE (javac ambiguity, SPIKE-3 — error-typed; the marker fires; **never SHADOWED** — round-1 M1). A supplier named by an IMPORT STATEMENT whose member set CANNOT be enumerated (no source, no declared binary entry — including the second canonical package of a both-canonical pair when neither is enumerable, round-3 m3) ⇒ UNPROVABLE (marker) — an import statement DECLARES its supplier and is health-gated (round-2 M3's carve-out), unlike a merely-absent universe input (§1a declared-absent) |
 | 6b | **Unresolvable owner chains** (round-3 M5): the occurrence's owner chain cannot be resolved to declared positions — an ANONYMOUS owner (the `ANONYMOUS_OWNER` marker, which the positional enclosing-chain guard cannot satisfy) or a LOCAL-class owner in the chain | UNPROVABLE (marker kept — strictly safer than today's trusted+marked; the anonymous/local reachability of each opted-in lane is argued from the guard's resolution mechanics and pinned by a cell) |
@@ -211,15 +228,15 @@ UNPROVABLE is the fail-safe verdict: the caller keeps the PRE-#264 behavior
 engine arm does not admit). PROVEN_CANONICAL and SHADOWED are the two
 definite verdicts, each backed by a consulted universe.
 
-**Rung-order note** (round-3 M1, rewritten for the post-2b verdict
-structure): the rung order now decides the VERDICT CLASS, not just the
-receipt — rungs 2b/6/6b return UNPROVABLE (marker fires) while rungs
-2/3/4/5 return SHADOWED (no marker), so the order is pinned: rung 2b
-(type parameters, error-typed) runs BEFORE rung 3 (a type-parameter hit is
-javac-correct ambiguity, never a shadow), and rung 6b (unresolvable owner)
-runs before the PROVEN gate. Rung 7 gates ONLY the PROVEN verdict (a
-shadow found on an unhealthy walk still vetoes — a hit is a hit regardless
-of walk health elsewhere).
+**Rung-order note** (round-3 M1, round-4 F2): the rung order now decides
+the VERDICT CLASS, not just the receipt — rung 2b (type parameters,
+error-typed) runs BEFORE rung 2 and rung 3 (a type-parameter hit is
+javac-correct ambiguity, never a member/top-level shadow, even at
+co-presence), and rung 6b (unresolvable owner) runs before the PROVEN
+gate; rung 4b runs before rung 5 (an unenumerable inherited set outranks
+the binary consult). Rung 7 gates ONLY the PROVEN verdict (a shadow found
+on an unhealthy walk still vetoes — a hit is a hit regardless of walk
+health elsewhere).
 
 **Cache (M7 + m4)**: ONE `AdvisoryDeclaredRootWalk` per SCAN, held in a
 nullable field ON THE SCANNER INSTANCE, built lazily on the first
@@ -311,8 +328,10 @@ lane consults `adjudicate`:
   package, type-parameter namesake, unresolvable anonymous/local owner
   chains).
 - NOT_WILDCARD_BOUND: no trust, **no marker** — the shape was never
-  wildcard-bound (rung 1: single-type or single-static import); the
-  caller's strict behavior governs unchanged.
+  wildcard-bound (rung 1's four arms: the simple occurrence absent, no
+  canonical package on-demand-imported, a single-type import of the name,
+  a single-static import of the name); the caller's strict behavior
+  governs unchanged.
 
 **The generated-axis flip list (m1, corrected)**: exactly TWO marker
 assertions flip — `GeneratedRouteMethodValueSurfaceMatrixTest`'s
@@ -340,7 +359,7 @@ each with its own fixture root (the #259 per-cell-root discipline):
 | 4 | Same-package namesake only as a CLASSFILE (applicationClasses / declared dependency entry) | the namesake (SPIKE-1) | SHADOWED. RED-at-RED on the route-value + repository halves; green guard on FES/veto | route values + FES + veto + repository (round-3 m4) |
 | 5 | Inherited member namesake from a CROSS-FILE superclass (single level; public/protected/package-private-same-package; private never — JLS 8.2) | the member | SHADOWED. Green-at-RED guard on the repository half (today's `inheritedQueryMemberType` sees SELECTED superclasses — the pin's own shape, round-3 m6); RED-at-RED on the route-value half | all opted-in |
 | 6 | Inherited member namesake, superclass in an UNSELECTED file | the member | SHADOWED. RED-at-RED on the route-value + repository halves; green guard on FES/veto | all opted-in |
-| 7 | Multi-level inheritance chain member namesake | javac binds it; the engine does not follow | UNPROVABLE (the documented FLPATH-5124 house residual, marker-visible) | route values + repository |
+| 7 | Multi-level inheritance chain member namesake (owner → superclass → grandparent declaring the namesake) | javac binds it; the engine cannot follow past level one | UNPROVABLE — marker (rung 4b, round-4 F1: previously fell through to PROVEN — strictly worse than today). RED-at-RED on BOTH halves: the route-value half trusts+marks today → untrusted+marked; the repository arm admits today → declines | route values + repository |
 | 8 | Duplicate same-package namesakes (illegal Java) | compile error | UNPROVABLE — marker | route values |
 | 9 | Two canonical packages on-demand-imported (jakarta.* + javax.*) | ambiguous — compile error (SPIKE-3) | UNPROVABLE — marker | route values |
 | 10 | A competing on-demand import supplying the name (JDK known list, source universe, declared binary) | ambiguous — compile error (SPIKE-3; M1) | UNPROVABLE — marker | route values |
@@ -350,10 +369,11 @@ each with its own fixture root (the #259 per-cell-root discipline):
 | 14 | Single-type import of the name (canonical or not) | the import | not wildcard-bound — unchanged behavior (regression cells) | route values |
 | 15 | SINGLE-STATIC-IMPORT of a type named like the annotation (`import static com.X.Bar.Path;`) | the static-imported type (JLS 6.4.1) | not wildcard-bound — rung 1 (round-1 M3; regression cell against the extractor gap) | route values + FES |
 | 15b | STATIC-IMPORT-ON-DEMAND of a type whose NESTED member is named like the annotation (`import static com.X.Outer.*;` with `Outer.Path`) | ambiguous or the member — error-typed when both suppliers declare it (SPIKE-3 class) | UNPROVABLE — marker; an unenumerable Outer ⇒ UNPROVABLE (round-2 M1) | route values + FES |
-| 16 | Type parameter named like the annotation (owner chain, or the method for method blocks) | error-typed | UNPROVABLE — marker (rung 2b; round-1 M4/round-2 M2); cells at BOTH site forms | route values |
+| 16 | Type parameter named like the annotation: METHOD-BLOCK occurrences with an owner-chain or method type parameter ⇒ error-typed ⇒ UNPROVABLE — marker (rung 2b); HEADER at the owner's OWN header with the owner's OWN type parameter ⇒ the wildcard binds (JDK-4901280 analog, round-4 F8) ⇒ PROVEN; header with an ENCLOSING-chain type parameter ⇒ error-typed ⇒ UNPROVABLE. Cells at BOTH site forms with those split expectations | route values |
+| 25 | TYPE PARAMETER × MEMBER-NAMESAKE CO-PRESENCE (`class Foo<Path> { interface Path {} @Path … }` — rung 2b fires before rung 2) | error-typed (the type parameter shadows the member) | UNPROVABLE — marker, NEVER SHADOWED (round-4 F2); cells at both site forms | route values |
 | 17 | Wildcard-bound @KafkaListener with a same-package `demo.KafkaListener` lookalike in an unselected file | the lookalike | FES declines (the fabricated-entrypoint guard) — GREEN-at-RED regression guard for the GREEN admit, NOT a red cell (round-2 m2: today the strict engine declines every wildcard-bound occurrence in the FES lane) | FES |
 | 18 | Wildcard-bound @Vetoed with an unselected same-package `demo.Vetoed` lookalike | the lookalike | veto does NOT fire — the ConsumeEvent fact emits — GREEN-at-RED regression guard (round-2 m2) | veto |
-| 19 | The four pins' original shapes (selected-set shadows) | the shadow | unchanged outcomes, now PROVEN by the ladder | repository (regression) |
+| 19 | The four pins' original shapes (selected-set shadows) | the shadow | SHADOWED — unchanged outcomes; the ladder PROVES the shadow (the repository lane consults the ladder post-GREEN) | repository (regression) |
 | 20 | Same-CU SIBLING-nested namesake (a member Query in a sibling top-level type, out of the owner's enclosing chain) | the import (z23c10) | PROVEN — the ladder's scope-aware rung 2 admits where the repository arm's whole-file regex declined; a NEW cell pinning the precision gain | repository |
 | 21 | LOCAL class `Query` inside a method body of the occurrence's file (a DIFFERENT method than the occurrence) | the import (locals span declaration-to-block-end, JLS 6.3 — K90) | PROVEN — the ladder admits where the repository arm's whole-file regex declined (round-2 m3 precision delta, pinned) | repository |
 | 22 | A superclass file whose `Query` is a LOCAL class inside a method body | the import (never an inherited member, JLS 8.5) | PROVEN — the ladder's direct-member lookup admits where the regex declined (round-2 m3 precision delta, pinned) | repository |
@@ -371,18 +391,20 @@ namesake co-presence.
 
 ## 6. TDD protocol and gates
 
-- **PLAN_264_01/02/03/04**: this plan (documentation-only commits; 02 the
-  round-1 fold, 03 the round-2 fold, 04 the round-3 fold).
+- **PLAN_264_01/02/03/04/05**: this plan (documentation-only commits; 02
+  the round-1 fold, 03 the round-2 fold, 04 the round-3 fold, 05 the
+  round-4 fold).
 - **Plan review**: fresh adversarial subagent loop (CodeRabbit-style,
   Engram-grounded) until zero addressable findings and confidence >90%,
   else escalate to the owner (§1a's declared-universe ruling is the
   pre-flagged escalation candidate).
 - **RED_264_01**: the §5 cells that are RED today, enumerated per half
-  (round-3 M3 — today's probe has exactly four veto arms: canonical-simple
-  admit, single-type import, same-CU top-level namesake, enclosing-chain
-  member namesake; every other wildcard-bound shape is TRUSTED + MARKED on
-  the route-value arms, and the FES/veto/repository strict lanes decline
-  everything):
+  (round-3 M3, round-4 F3/F4/F5 — today's probe has exactly four veto
+  arms: canonical-simple admit, single-type import, same-CU top-level
+  namesake, enclosing-chain member namesake; every other wildcard-bound
+  shape is TRUSTED + MARKED on the route-value arms; the FES/veto strict
+  lanes decline everything; the repository lane's hand-rolled wildcard
+  arm ADMITS whatever its four selected-set checks cannot veto):
   - **Route-value trust halves (RED: trusted+marked today → untrusted)**:
     cells 2, 3, 5, 6 (the fragment-scoped probe trusts the shadowed
     binding), cell 4's route-value half, and the trust-narrowing cells
@@ -393,16 +415,32 @@ namesake co-presence.
     post-#264 it is untrusted AND unmarked (NOT_WILDCARD_BOUND) — both
     assertions fail at RED.
   - **Repository halves (RED: admitted today → declined)**: cells 2, 3,
-    4, 6 (the hand-rolled arm's selected-set checks admit the unselected
-    shadow — the §0 false-DEFINITE), plus the precision-gain pins 20, 21,
-    22, 23.
+    4, 6, 7 (the hand-rolled arm's selected-set checks admit the
+    unselected/multi-level shadow — the §0 false-DEFINITE).
+  - **Repository precision-gain pins (RED: declined today → ADMITTED)**:
+    cells 20, 21, 22 (the whole-file regex over-declines; the ladder's
+    scope-aware rungs admit — the JLS-correct direction).
   - **FES/veto halves of cells 2/3/4/5/6 and cells 17/18**: GREEN-at-RED
     regression guards (round-2 m2, round-3 M2: the strict engine declines
     every wildcard-bound occurrence in those lanes today — their RED-phase
     job is to stay green and pin the GREEN admit's boundary), landing in
-    the same commit with that classification stated per cell.
+    the same commit with that classification stated per cell. Also
+    guards: the FES halves of cells 15/15b (round-4 F4) and cell 5's
+    repository half (today's `inheritedQueryMemberType` sees SELECTED
+    superclasses — the pin's own shape).
+  - **Cell 23's halves are GREEN-at-RED guards on BOTH lanes** (round-4
+    F3): the unselected nested namesake is invisible to every check today
+    and post-#264 rung 3's top-level filter yields PROVEN — no observable
+    flip on the repository half; the cell pins the fabricated-SHADOWED
+    regression on the route-value half (trusted+marked today → trusted
+    unmarked post — the marker-narrowing assertion is the red half).
   - **Cell 24** (anonymous owner): RED — today trusted+marked; post-#264
     untrusted+marked.
+  - **Cell 25** (type-parameter × member co-presence): RED on the MARKER
+    only — today the probe's member-namesake arm vetoes (no trust, NO
+    marker, the value declines); post-#264 rung 2b fires first ⇒
+    UNPROVABLE + marker (same declined value, marker present). The red
+    assertion is the marker's presence.
   All as new test methods in new test classes
   (`WildcardBindingResolutionTest`, the generated-axis extensions) — zero
   production edits. The sanctioned pin edits (§3) land in the SAME RED
@@ -495,6 +533,7 @@ namesake co-presence.
 | Risk | Mitigation |
 |------|-----------|
 | The walk is expensive on large declared-root sets | Lazy per-scan cache; triggers only on genuine wildcard adjudication; lanes without wildcards never walk |
+| Rung 4b's abstention blast radius: every wildcard adjudication whose owner's superclass chain has a visible resolvable parent abstains (UNPROVABLE+marker) — PROVEN becomes rare on deep class hierarchies (round-4 F1) | The safe direction (marker-visible abstention, never fabrication); the §7(a) ledger sentence carries the frequency consequence; the RED cells pin the verdict on both lane halves |
 | The proven-admit direction fabricates when the universe is silently incomplete | Rung 7's health gates over BOTH the walk and the declared binary inputs; the marker on every UNPROVABLE shape; the §1a ruling is the bounded residual, owner-flagged |
 | Flipping the FES/e2e pins breaks unknown other pins | The RED full-suite run is the empirical receipt; every breakage reconciled against the sanctioned list; per-pin failure-cause receipts |
 | The repository arm's replacement changes existing delegation behavior (cell 20's precision gain admits shapes the whole-file regex declined) | The §5 cell-20 pin + the RED full-suite receipt; the z23c10 precedent is the JLS-correct direction |
@@ -504,13 +543,13 @@ namesake co-presence.
 
 ## 9. Confidence
 
-**0.89 pre-round-4.** Deductions:
-- −4%: the declared-universe ruling (§1a) plus the M3 carve-outs is a
+**0.90 pre-round-5.** Deductions:
+- −3%: the declared-universe ruling (§1a) plus the M3 carve-outs is a
   POLICY judgment the owner has not ratified — if a later round contests
   it, the route/FES deliverable shape changes materially.
-- −3%: the repository-lane fold doubles the production blast radius (a
-  fourth opt-in lane with four pinned precision deltas); the RED
-  reconciliation surface grows accordingly.
+- −3%: the repository-lane fold plus rung 4b's abstention blast radius
+  grow the production surface; the RED reconciliation surface grows
+  accordingly.
 - −2%: the FES/e2e pin-flip surface (every other pin that flips is
   unknown until the RED run).
 - −2%: performance of the walk on the large-archive/sootup lanes is
