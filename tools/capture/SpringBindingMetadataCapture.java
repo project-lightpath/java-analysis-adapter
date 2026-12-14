@@ -129,11 +129,24 @@ public final class SpringBindingMetadataCapture {
       if (type == null || !insideAppPackages(type.getName(), packages)) {
         continue;
       }
+      // A CGLIB-proxied bean's runtime type is the generated subclass
+      // (..EnhancerBySpringCGLIB..): the definition's bean class carries
+      // the SOURCE identity — prefer it when it resolves to an
+      // app-package class, so emitted owners/candidateTypes stay
+      // joinable to the source spelling.
+      Class<?> identityType = type;
+      String definitionClass = text(invoke(definition, "getBeanClassName"));
+      if (definitionClass != null && insideAppPackages(definitionClass, packages)) {
+        Class<?> declared = tryLoad(definitionClass);
+        if (declared != null) {
+          identityType = declared;
+        }
+      }
       boolean instantiated = (Boolean) invoke(factory, "containsSingleton", name);
       if (instantiated) {
         activeAppBeans.add(name);
       }
-      String candidate = candidateRow(factory, name, type, definition,
+      String candidate = candidateRow(factory, name, type, identityType, definition,
           repositoryMarker, packages, instantiated);
       if (candidate != null) {
         candidatesJson.add(candidate);
@@ -148,15 +161,24 @@ public final class SpringBindingMetadataCapture {
       if (type == null) {
         continue;
       }
-      collectBindings(factory, name, type, bindingsJson);
+      Object definition = invoke(factory, "getBeanDefinition", name);
+      Class<?> identityType = type;
+      String definitionClass = text(invoke(definition, "getBeanClassName"));
+      if (definitionClass != null && insideAppPackages(definitionClass, packages)) {
+        Class<?> declared = tryLoad(definitionClass);
+        if (declared != null) {
+          identityType = declared;
+        }
+      }
+      collectBindings(factory, name, identityType, bindingsJson);
     }
     return envelope(candidatesJson, bindingsJson);
   }
 
   /** One candidates row, or null when the identity is ambiguous (abstain). */
   private static String candidateRow(Object factory, String name, Class<?> type,
-      Object definition, Class<?> repositoryMarker, Set<String> packages,
-      boolean instantiated) throws Exception {
+      Class<?> identityType, Object definition, Class<?> repositoryMarker,
+      Set<String> packages, boolean instantiated) throws Exception {
     String factoryMethod = text(invoke(definition, "getFactoryMethodName"));
     String factoryBean = text(invoke(definition, "getFactoryBeanName"));
     String candidateType;
@@ -169,7 +191,7 @@ public final class SpringBindingMetadataCapture {
           ? "repository" : "component";
     } else {
       List<Class<?>> appInterfaces = new ArrayList<>();
-      collectAppInterfaces(type, packages, appInterfaces);
+      collectAppInterfaces(identityType, packages, appInterfaces);
       if (repositoryMarker != null) {
         List<Class<?>> repoInterfaces = new ArrayList<>();
         for (Class<?> iface : appInterfaces) {
@@ -181,7 +203,7 @@ public final class SpringBindingMetadataCapture {
           candidateType = normalize(repoInterfaces.get(0).getName());
           kind = "repository";
         } else if (repoInterfaces.isEmpty()) {
-          candidateType = normalize(type.getName());
+          candidateType = normalize(identityType.getName());
           kind = "component";
         } else {
           // More than one app-package Repository interface: which one is
@@ -194,7 +216,7 @@ public final class SpringBindingMetadataCapture {
           // interface — abstain rather than guess (H21).
           return null;
         }
-        candidateType = normalize(type.getName());
+        candidateType = normalize(identityType.getName());
         kind = "component";
       }
     }
