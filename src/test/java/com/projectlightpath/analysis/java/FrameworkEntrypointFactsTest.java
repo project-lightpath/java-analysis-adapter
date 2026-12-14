@@ -15955,19 +15955,32 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K174 (#243 round-2 §2 pin, the arity pre-commit): the
-   * GENERIC/RAW companion — the RAW canonical base initializer
-   * ({@code init(Box174)}, a clean candidate match for the row)
-   * retained against the multi-type-file child's GENERIC TEXT
-   * sibling ({@code init(Box174<String>)} — a text section that
-   * renders one parameter with two commas; ArC's descriptor sees
-   * both erase to {@code init(LBox174;)V}, so the un-provable
-   * identity keeps the FACT decline-safe). Arity comes from
-   * METADATA ONLY on both sides (both ONE parameter — NEVER
-   * key-text comma counting: a comma-counting implementation
-   * reads the child's generic text as arity-two, declares the
-   * sibling arity-differing, skips the cap, and fabricates the
-   * uncapped DEFINITE ArC suppresses).
+   * K174 (#243 round-2 §2 pin, the arity pre-commit; repaired in
+   * round-7 §5.12(a) — 4907176361 CONFIRMED by run under the lane's
+   * digest-pinned Temurin 17.0.21.1 at --release 17: the round-6
+   * raw-base/parameterized-override pair ({@code init(Box174)} vs
+   * {@code init(Box174<String, String>)}) is a javac NAME CLASH
+   * ("same erasure, yet neither overrides the other" — a raw-typed
+   * method can never be overridden by its parameterization, probed:
+   * also illegal through a generic base method), so the fixture
+   * NEVER compiled and the cell rode a build-failed index): the
+   * COMPILABLE GENERIC OVERLOAD — the base keeps the RAW canonical
+   * {@code init(Box174)} (the bean candidate contrast, a clean
+   * candidate match for the row) while the multi-type-file child
+   * declares the same-name GENERIC OVERLOAD
+   * {@code init(java.util.Map<String, String>)} — a text section
+   * that renders ONE parameter with TWO commas, a genuinely
+   * different erasure ArC does not suppress. The child's
+   * correlation abstains (multi-type file), so the adapter cannot
+   * prove the overload is genuine: the un-provable identity keeps
+   * the FACT decline-safe and the same-name same-metadata-arity
+   * sibling caps the retention at POSSIBLE — the truthful
+   * abstention. Arity comes from METADATA ONLY on both sides (both
+   * ONE parameter — NEVER key-text comma counting: a
+   * comma-counting implementation reads the child's generic text as
+   * arity-two, declares the sibling arity-differing, skips the cap,
+   * and ships the uncapped DEFINITE about an identity it cannot
+   * prove).
    */
   @Test
   void k174GenericBaseRawOverrideMetadataArity() throws IOException {
@@ -15992,7 +16005,7 @@ final class FrameworkEntrypointFactsTest {
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
         public class Child174 extends Base174 {
-          public void init(Box174<String, String> box) { }
+          public void init(java.util.Map<String, String> box) { }
         }
         class Side174 { }
         """);
@@ -16007,11 +16020,11 @@ final class FrameworkEntrypointFactsTest {
         .filter(item -> item.caller().contains("demo.Base174#init"))
         .toList();
     assertEquals(1, baseInit.size(),
-        "the base's CANONICAL raw init(Box174) key never equals "
-            + "the child's generic TEXT sibling key — the claim "
-            + "declines and the base initializer is RETAINED (ArC's "
-            + "descriptor sees both erase to init(Box174;)V, so the "
-            + "un-provable identity keeps the FACT decline-safe); "
+        "the base's CANONICAL raw init(Box174) key never equals the "
+            + "multi-type child's generic-overload TEXT sibling key — the "
+            + "claim declines and the base initializer is RETAINED (the "
+            + "child's correlation abstains in the multi-type file, so "
+            + "the un-provable identity keeps the FACT decline-safe); "
             + "facts: " + injections);
     assertEquals(SemanticCallFacts.Certainty.POSSIBLE, baseInit.get(0).certainty(),
         "arity is METADATA-derived on both sides (one parameter "
@@ -16421,7 +16434,13 @@ final class FrameworkEntrypointFactsTest {
    * RED). GREEN: the walk's simple-spelling admit gains
    * inheritedMemberTypeShadowsImportIncludingSelf (the
    * QuartzJobRegistration precedent). The fully-qualified control
-   * admits.
+   * admits. CR3 §5.4 (round-7 4907176327 + implrev-11): the
+   * QUALIFIED control now EXTENDS ShadowBase190, so the shadow
+   * base's boundary is actually PINNED — the walk's shadow
+   * conjunct is SPELLING-SCOPED (it fires only when the block's
+   * admitting occurrence is the simple spelling; the round-7 RED
+   * arm — pre-§5.4 the unscoped conjunct also lost the genuine
+   * qualified producer under the shadow base).
    */
   @Test
   void k190InheritedProducesNamesakeLeavesEvidenceSet() throws IOException {
@@ -16451,7 +16470,7 @@ final class FrameworkEntrypointFactsTest {
             @Produces Widget190 make() { return null; }
             @Inject Helper190 helper;
           }
-          public static class Qualified {
+          public static class Qualified extends ShadowBase190 {
             @jakarta.enterprise.inject.Produces Widget190 make() { return null; }
             @Inject Helper190 helper;
           }
@@ -16476,7 +16495,10 @@ final class FrameworkEntrypointFactsTest {
             .filter(item -> item.caller().contains("demo.Host190$Qualified#helper"))
             .count(),
         "the fully-qualified producer control admits — the shadow "
-            + "never touches the canonical spelling; facts: "
+            + "never touches the canonical spelling (the §5.4(b) pin: the "
+            + "control now EXTENDS the shadow base, so the spelling scope "
+            + "is load-bearing — an unscoped conjunct would lose this "
+            + "genuine producer); facts: "
             + injections);
   }
 
@@ -16543,12 +16565,18 @@ final class FrameworkEntrypointFactsTest {
    * through the new arms (pre-fix: the fact is LOST — the RED
    * assertion reads 1 where the pre-fix tree emits 0). The five
    * decline controls pin the arbitration (each clause's shadow
-   * beats the wildcard/arms): the member-namesake control
-   * (pre-existing (e)-member), the INHERITED namesake on the
-   * SINGLE-TYPE import arm (the §1.4(b) shared form — RED
-   * pre-fix), the same-package other-CU namesake ((d) — RED
-   * pre-fix), and the same-CU TOP-LEVEL namesake ((e)'s regained
-   * conjunct — RED pre-fix).
+   * beats the wildcard/arms): the MEMBER-namesake control (the
+   * (e)-member pin — the plan-promised arm the tree never had,
+   * round-7 §5.6: the wildcard-only file makes the single-type
+   * arm's canonicalImport false, so the leg's
+   * memberTypeShadowsImportFor conjunct is the ONLY guard), the
+   * INHERITED namesake on the SINGLE-TYPE import arm (the §1.4(b)
+   * shared form — RED pre-fix), the same-package other-CU namesake
+   * ((d) — RED pre-fix), the same-CU TOP-LEVEL namesake ((e)'s
+   * regained conjunct — RED pre-fix), and the FOREIGN
+   * single-type-import control (the (c) pin, round-7 §5.7: the
+   * single-type arm itself declines the foreign binding, so the
+   * leg's clause (c) is the only remaining guard).
    */
   @Test
   void k191WildcardInjectAdmitsAndNamesakesDecline() throws IOException {
@@ -16657,6 +16685,67 @@ final class FrameworkEntrypointFactsTest {
         @ApplicationScoped
         public class Child191t extends Base191t { }
         """);
+    // §5.6 (4907176363 + implrev-2, pins-nothing class): the
+    // plan-promised MEMBER-namesake decline arm — a same-file member
+    // @interface Inject inside the owner's own body shadows the
+    // on-demand import (JLS 6.4.1), so the plain @Inject declines.
+    Path memberRoot = quarkusRoot("quarkus-k191m/src/main/java");
+    write(memberRoot, "demo/Helper191.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper191 { }
+        """);
+    write(memberRoot, "demo/Base191m.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public abstract class Base191m {
+          @Inject Helper191 memberArm;
+          public @interface Inject { }
+        }
+        """);
+    write(memberRoot, "demo/Child191m.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child191m extends Base191m { }
+        """);
+    // §5.7 (implrev-10, pins-nothing class): the wildcard + FOREIGN
+    // single-type-import decline arm — a plain @Inject under
+    // 'import jakarta.inject.*;' PLUS 'import other.Inject;' binds to
+    // the single-type import (JLS 6.4.1: single-type beats on-demand)
+    // and declines; the foreign single-type form is chosen so the
+    // single-type arm itself declines and the leg's clause (c) is the
+    // only remaining guard.
+    Path foreignRoot = quarkusRoot("quarkus-k191c/src/main/java");
+    write(foreignRoot, "other/Inject.java", """
+        package other;
+        public @interface Inject { }
+        """);
+    write(foreignRoot, "demo/Helper191.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper191 { }
+        """);
+    write(foreignRoot, "demo/Base191c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import other.Inject;
+        @ApplicationScoped
+        public abstract class Base191c {
+          @Inject Helper191 foreignSingleArm;
+        }
+        """);
+    write(foreignRoot, "demo/Child191c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child191c extends Base191c { }
+        """);
 
     List<SemanticCallFacts.Fact> admit = injectionsFor(
         analyze(AnalysisContext.Framework.QUARKUS, admitRoot,
@@ -16698,13 +16787,37 @@ final class FrameworkEntrypointFactsTest {
             + "conjunct; memberTypeShadowsImportFor skips top-level "
             + "namesakes, so the dedicated conjunct is "
             + "load-bearing); facts: " + cuTop);
+    List<SemanticCallFacts.Fact> member = injectionsFor(
+        analyze(AnalysisContext.Framework.QUARKUS, memberRoot,
+            List.of(metadata("quarkus-cdi-annotations"))));
+    assertEquals(0, member.stream()
+            .filter(item -> item.caller().contains("Base191m#memberArm"))
+            .count(),
+        "the MEMBER namesake inside the owner's own body shadows the "
+            + "on-demand import (JLS 6.4.1) — declines (the "
+            + "clause-(e)-member pin, §5.6: the wildcard-only file "
+            + "makes the single-type arm's canonicalImport false, so "
+            + "the leg's memberTypeShadowsImportFor conjunct is the "
+            + "ONLY guard — killing it reds this arm); facts: "
+            + member);
+    List<SemanticCallFacts.Fact> foreignSingle = injectionsFor(
+        analyze(AnalysisContext.Framework.QUARKUS, foreignRoot,
+            List.of(metadata("quarkus-cdi-annotations"))));
+    assertEquals(0, foreignSingle.stream()
+            .filter(item -> item.caller().contains("Base191c#foreignSingleArm"))
+            .count(),
+        "a FOREIGN single-type import beats the wildcard (JLS 6.4.1) "
+            + "— the simple spelling binds to other.Inject and declines "
+            + "(the clause-(c) pin, §5.7: the single-type arm itself "
+            + "declines the foreign binding, so the leg's clause (c) is "
+            + "the only remaining guard — killing it reds this arm); "
+            + "facts: " + foreignSingle);
   }
 
   /**
    * K192 (#243 round-6, 4906532066 — the twin guard's CHILD-side
    * mirror): when ONLY THE CHILD canonicalizes (the base's own
-   * correlation abstains — comment-corrupted parameters in the "
-   * "same multi-type file) the claim still cannot fire (both-sides
+   * correlation abstains — comment-corrupted parameters in the same multi-type file) the claim still cannot fire (both-sides
    * canonical), and the pre-fix same-file text-twin guard mapped
    * only the base-canonical direction — the base's observer
    * emitted an EXTRA fact where the pre-retry text-text comparison
@@ -16746,22 +16859,35 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K193 (#243 round-6, 4906532069 — the §1.7 PIN cell, the K155
-   * consistent-regression defense): the K155 owner-filter shape +
-   * the twin machinery in one file — a same-file base observe with
-   * a same-name overload in a SIBLING nested type and a
-   * comment-corrupted child. The strict retry's bijection must
-   * stay OWNER-SCOPED for every pass (the base-key pass, the
-   * twin-map pass, the lookup — one pure function, consistent by "
-   * "construction); consistency does NOT defend a CONSISTENT
-   * regression, so this cell is the defense: a filter regression "
-   * "shifts ALL passes together and the suppression still breaks "
-   * — this cell reds. GREEN by construction today (the pin).
+   * K193 (#243 round-6 4906532069 — the §1.7 PIN cell, REDESIGNED in
+   * round-7 §5.14 (4907176368) with the kill-DISCRIMINATING shape
+   * the K188 born-green lesson demands): the K155 owner-filter shape
+   * + the twin machinery in one MULTI-TYPE file — a same-file base
+   * observe with a same-name overload in a SIBLING nested type, and
+   * BOTH SIDES CLEAN with RESPELLED child parameters (the child
+   * spells {@code java.lang.String} where the base spells
+   * {@code String}, the K116 shape; the comment-corrupted-child
+   * element of the round-6 cell is REMOVED — its kill state shifted
+   * both sides to EQUAL text keys, so the kill reded nothing). The
+   * strict retry's bijection must stay OWNER-SCOPED for every pass:
+   * owner-scoped, both sides canonicalize against their OWN
+   * declaration groups and the erasure collides — the child's
+   * declaration costs the base's key (GREEN: 0 base facts). UNSCOPED,
+   * the declaration-set bijection abstains (the sibling's (Integer)
+   * overload and the cross-owner same-name declarations inflate the
+   * group), both sides fall to DIFFERENT text keys, the suppression
+   * breaks, and the base gains 1 EXTRA fact (the kill's RED).
+   * GREEN by construction today (the pin). §5.13 (4907176364): the
+   * fixture file carries its public type's name (Base193.java,
+   * JLS 7.6 — Pair193.java never compiled, so the pre-rename green
+   * rode a build-failed index and the strict retry could never
+   * fire; post-rename the canonicalization + twin suppression
+   * mechanism is live, receipted by the §5.14 kill).
    */
   @Test
   void k193OwnerFilterConsistencyUnderTwinMachinery() throws IOException {
     Path root = quarkusRoot("quarkus-k193/src/main/java");
-    write(root, "demo/Pair193.java", """
+    write(root, "demo/Base193.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.enterprise.event.Observes;
@@ -16776,24 +16902,29 @@ final class FrameworkEntrypointFactsTest {
 
         @ApplicationScoped
         class Child193 extends Base193 {
-          void onEvt(@Observes /* note */ String event) { }
+          void onEvt(@Observes java.lang.String event) { }
         }
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         QUARKUS_OBSERVER);
     assertEquals(1, entrypoints(facts, "demo.Child193#onEvt").size(),
-        "the child's own observe emits through the direct arm; "
-            + "facts: " + facts.frameworkFacts());
+        "the child's own respelled observe emits through the direct "
+            + "arm; facts: " + facts.frameworkFacts());
     assertEquals(0, entrypoints(facts, "demo.Base193#onEvt").size(),
-        "the strict retry stays OWNER-SCOPED across every pass — "
-            + "the sibling's (Integer) overload never inflates the "
-            + "child's declaration group, and the comment-corrupted "
-            + "child's TEXT twin still suppresses the base "
-            + "(4906532069's pin: the consistent-regression "
-            + "direction — kill the owner filter and every pass "
-            + "shifts TOGETHER, this cell reds); facts: "
-            + facts.frameworkFacts());
+        "the strict retry stays OWNER-SCOPED across every pass — the "
+            + "respelled child (java.lang.String, the K116 shape) "
+            + "canonicalizes against its OWN declaration group, the "
+            + "erasure collides with the base's canonical key, and the "
+            + "child's declaration costs the base's key (the §5.14 "
+            + "redesigned discrimination: kill the owner filter and the "
+            + "unscoped bijection abstains — the sibling's (Integer) "
+            + "overload and the cross-owner same-name declarations "
+            + "inflate the group — both sides fall to DIFFERENT text "
+            + "keys, the suppression breaks, and this cell reds with 1 "
+            + "extra base fact; the §5.13 rename receipt: pre-rename "
+            + "Pair193.java never compiled, so this mechanism never "
+            + "ran); facts: " + facts.frameworkFacts());
   }
 
   /**
@@ -16906,6 +17037,77 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K188b (#243 round-7 §5.10, implrev-8 — the site-(iv) BORN-GREEN
+   * pin): a receiver parameter on the BASE's own initializer. The
+   * point-side metadata arity in memberKeysByOwner drops it (site
+   * (iv)) so the post-drop base arity (1) equals the abstaining
+   * text child's (1) and the SIBLING CAP fires — the retention
+   * classifies BY-ABSTENTION at POSSIBLE. Killing the site-(iv)
+   * drop reads the raw arity 2-vs-1, SKIPS the cap, and ships the
+   * uncapped DEFINITE — the exact base-side regression the mirror
+   * site guards (no pre-round-7 fixture ever put the receiver on
+   * the BASE, so killing the site reded nothing; the plan review
+   * verified this cell discriminates).
+   */
+  @Test
+  void k188bReceiverBearingBaseArityCapPins() throws IOException {
+    Path root = quarkusRoot("quarkus-k188b/src/main/java");
+    write(root, "demo/Helper188b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper188b { }
+        """);
+    write(root, "demo/Base188b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base188b {
+          @Inject public void init(Base188b this, Helper188b helper) { }
+        }
+        """);
+    write(root, "demo/Child188b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child188b extends Base188b {
+          public void init(Helper188b helper) { }
+        }
+        class Side188b { }
+        """);
+
+    SemanticCallFacts facts = analyzeVerified(root, new AnalysisContext.BindingCandidateMetadata(
+        "demo.Helper188b", "demo.Helper188b", List.of("demo.Helper188b"), List.of(),
+        "class", Boolean.TRUE, false, false));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    List<SemanticCallFacts.Fact> baseInit = injections.stream()
+        .filter(item -> item.caller().contains("demo.Base188b#init(Helper188b)"))
+        .toList();
+    assertEquals(1, baseInit.size(),
+        "the receiver-bearing base initializer's HELPER parameter is "
+            + "retained (the multi-type child's correlation abstains, so "
+            + "the claim never fires); the receiver parameter's OWN "
+            + "minted point (init(Base188b)) is the METADATA-seam "
+            + "residual — the mint counts the receiver as a parameter "
+            + "and emits a bounded extra fact at POSSIBLE, the "
+            + "decline-direction residual of the shared "
+            + "SourceMetadataScanner.parameters seam the §1.2 fix "
+            + "deliberately never touches (the #246 family receipt, "
+            + "out of this pin's scope); facts: " + injections);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, baseInit.get(0).certainty(),
+        "the SITE-(iv) pin: the base's own receiver is dropped from "
+            + "the point-side metadata arity — post-drop 1==1 enters "
+            + "the sibling cap and classifies BY-ABSTENTION at POSSIBLE "
+            + "(killing the site-(iv) drop reads the raw arity 2-vs-1, "
+            + "skips the cap, and ships the uncapped DEFINITE — the "
+            + "base-arity inflation the mirror site guards); facts: "
+            + injections);
+  }
+
+  /**
    * K189 (#243 round-6, 4906532040 — the #211 UNRESOLVED cap above
    * the #200 POSSIBLE cap, the K186-family sibling): a witnessed
    * producer-backed point where the qualifier request FILTERS OUT
@@ -16938,6 +17140,19 @@ final class FrameworkEntrypointFactsTest {
     write(sourceRoot, "demo/Foo189.java", """
         package demo;
         public @interface Foo189 { String value() default ""; }
+        """);
+    // §5.12(b) (4907176361's plan-review probe): the escape spelling
+    // @Fo\u006f preprocessing-resolves to @Foo — WITHOUT a declared Foo
+    // the fixture does not compile (javac exit 1, "cannot find symbol:
+    // class Foo"), the K189 root's index build is poisoned, and the
+    // dump assertions below would ride a silenced/build-failed index.
+    // The established mechanic (JavacQualifierDeclineAuthorityTest):
+    // declare @interface Foo in demo/Foo.java — the public type
+    // matches its compilation unit (JLS 7.6, this round's own
+    // filename lesson).
+    write(sourceRoot, "demo/Foo.java", """
+        package demo;
+        public @interface Foo { String value() default ""; }
         """);
     write(sourceRoot, "demo/Base189.java", """
         package demo;
@@ -17024,6 +17239,481 @@ final class FrameworkEntrypointFactsTest {
             + "apply — the stronger UNRESOLVED must win (pre-fix "
             + "the #200 POSSIBLE cap sat first and skipped it); "
             + "facts: " + injections);
+    // §5.15 (4907176369): a lone UNRESOLVED fact proves no selection
+    // — the surviving fact must BE the producer row: the
+    // producer-evidence descriptor and the row's identity ride the
+    // bean_candidate evidence, and the qualifier row (the Named:w
+    // request) rides the injection_point evidence.
+    List<SemanticCallFacts.Evidence> evidences = baseInit.get(0).evidence();
+    assertTrue(
+        evidences.stream().anyMatch(item -> "bean_candidate".equals(item.kind())
+            && "makeRow".equals(item.attributes().get("candidateMetadataId"))
+            && "true".equals(item.attributes().get("producer"))
+            && "(Ljava/lang/String;)Ldemo/Shared189;"
+                .equals(item.attributes().get("targetDescriptor"))),
+        "the surviving fact IS the producer row (candidateMetadataId="
+            + "makeRow — the row's identity; the bean_candidate evidence's "
+            + "own candidateId names the scanned producer — producer=true, "
+            + "and the javac-disprovable textual descriptor "
+            + "targetDescriptor=(Ljava/lang/String;)Ldemo/Shared189; — "
+            + "never merely any UNRESOLVED fact); evidence: " + evidences);
+    assertTrue(
+        evidences.stream().anyMatch(item -> "injection_point".equals(item.kind())
+            && "Named:w".equals(item.attributes().get("qualifiers"))),
+        "the qualifier row is present in the fact dump (the injection_point "
+            + "evidence carries the Named:w request); evidence: "
+            + evidences);
+    // §5.16 (4907176370): the DECLINED competitor is recorded as the
+    // BOOLEAN site attribute (the competitor's IDENTITY appears
+    // nowhere in the fact — extending injectionSiteAttributes with
+    // the competitor id is a production change receipted as the
+    // follow-up candidate).
+    assertEquals("true",
+        evidences.stream()
+            .map(item -> item.attributes().get("javacCompetitorQualifierDeclined"))
+            .filter(java.util.Objects::nonNull)
+            .findFirst().orElse(null),
+        "the hidden declined competitor is visible on the surviving fact "
+            + "(javacCompetitorQualifierDeclined=true); evidence: "
+            + evidences);
+  }
+
+  /**
+   * K194 (#243 round-7 §5.1, 4907176332 + implrev-1 — the wildcard
+   * leg's window-inspection hole, the false-DEFINITE class): the
+   * leg's five clauses are all FILE-level; a FOREIGN-QUALIFIED
+   * {@code @other.Inject} point in a file carrying
+   * {@code import jakarta.inject.*;} passed every clause and
+   * ADMITTED (the single-type arm declined it precisely because
+   * the occurrence is foreign-qualified — the leg's rationalizing
+   * comment was FALSE). The RED vehicle transplants K179's shape to
+   * the wildcard import: pre-fix the foreign marker's false
+   * inherited fact emits (1 where 0 is required). GREEN: the leg
+   * gains the simple-spelling occurrence conjunct — the window must
+   * carry an {@code @Inject} occurrence whose source carries no
+   * '.' (the isSimpleObserves mirror); the plain jakarta control
+   * under the same wildcard import keeps admitting. The conjunct
+   * also closes the args-masked arm (a {@code @Wrap(@Inject)}
+   * window carries no direct token).
+   */
+  @Test
+  void k194WildcardLegRequiresSimpleOccurrenceInWindow() throws IOException {
+    Path root = quarkusRoot("quarkus-k194/src/main/java");
+    write(root, "other/Inject.java", """
+        package other;
+        public @interface Inject { }
+        """);
+    write(root, "demo/Helper194.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper194 { }
+        """);
+    write(root, "demo/Base194.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public abstract class Base194 {
+          @other.Inject Helper194 foreign;
+          @Inject Helper194 canonical;
+        }
+        """);
+    write(root, "demo/Child194.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child194 extends Base194 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base194#foreign"))
+            .count(),
+        "the WITNESS ARM under the wildcard import: the foreign-qualified "
+            + "@other.Inject point must never admit — every file-level "
+            + "clause passes for this file, so only the simple-spelling "
+            + "occurrence conjunct declines it (pre-fix the false "
+            + "inherited fact emitted — the round-7 false-DEFINITE); "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base194#canonical"))
+            .count(),
+        "the plain jakarta @Inject under the same wildcard import still "
+            + "admits (K191's admit arm re-green); facts: " + injections);
+  }
+
+  /**
+   * K195 (#243 round-7 §5.2, 4907176330 — the Inject namesake
+   * declines must be SPELLING-SCOPED): a QUALIFIED CANONICAL
+   * {@code @jakarta.inject.Inject} occurrence is immune to every
+   * simple-name shadow (JLS 6.4.1 binds SIMPLE names only), yet the
+   * gate returned true on inheritedInjectNamesake BEFORE the
+   * single-type arm — the qualified canonical fact was LOST
+   * (pre-fix 0 where 1 is required, the RED). GREEN: a NEW
+   * pre-namesake test admits ONLY occurrences whose source carries
+   * a '.' AND whose annotationType is in
+   * CANONICAL_INJECT_ANNOTATIONS; the single-type arm stays BELOW
+   * the namesake gate UNCHANGED (its simple admit is same-file
+   * guarded only — hoisting it would re-admit K191i's inherited
+   * namesake and fabricate the inherited fact). CONTROLS: the
+   * simple-spelling arm under the same namesake stays declined
+   * (K191i re-green); the combined foreign-qualified-under-namesake
+   * arm declines both sides (the pre-gate admits qualified CANONICAL
+   * spellings only — K179 has no namesake, so only this arm pins
+   * the discrimination).
+   */
+  @Test
+  void k195QualifiedCanonicalInjectImmuneToNamesake() throws IOException {
+    Path root = quarkusRoot("quarkus-k195/src/main/java");
+    write(root, "other/Inject.java", """
+        package other;
+        public @interface Inject { }
+        """);
+    write(root, "demo/Helper195.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper195 { }
+        """);
+    write(root, "demo/ShadowI195.java", """
+        package demo;
+        public class ShadowI195 {
+          public @interface Inject { }
+        }
+        """);
+    write(root, "demo/Base195.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base195 extends ShadowI195 {
+          @jakarta.inject.Inject Helper195 qualified;
+        }
+        """);
+    write(root, "demo/Child195.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child195 extends Base195 { }
+        """);
+    write(root, "demo/Base195f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public abstract class Base195f extends ShadowI195 {
+          @other.Inject Helper195 foreign;
+        }
+        """);
+    write(root, "demo/Child195f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child195f extends Base195f { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base195#qualified"))
+            .count(),
+        "the QUALIFIED CANONICAL spelling is immune to the inherited "
+            + "member namesake (JLS 6.4.1 binds simple names only) — the "
+            + "witnessed inherited fact ADMITS through the pre-namesake "
+            + "qualified-canonical test (pre-fix the namesake gate lost "
+            + "it); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base195f#foreign"))
+            .count(),
+        "the COMBINED control: a FOREIGN-qualified occurrence under the "
+            + "same namesake declines BOTH sides (the pre-gate admits "
+            + "qualified CANONICAL spellings only); facts: "
+            + injections);
+  }
+
+  /**
+   * K196 (#243 round-7 §5.3, 4907176356 — the OBSERVES shadow gate
+   * must be per-OCCURRENCE): a base method carrying BOTH spellings
+   * under an inherited member {@code @interface Observes} — the
+   * qualified canonical observer parameter plus a simple
+   * {@code @Observes} noise parameter — was declined WHOLESALE by
+   * the method-level gate (namesake + any simple occurrence): the
+   * qualified fact was LOST (pre-fix 0 where 1 is required, the
+   * RED). GREEN: the shared walk filters the OCCURRENCE set — a
+   * simple occurrence under a namesake is dropped, a qualified
+   * canonical occurrence admits. The simple-only arm stays out (the
+   * K190b pin, in-cell control).
+   */
+  @Test
+  void k196ObservesShadowGateIsPerOccurrence() throws IOException {
+    Path root = quarkusRoot("quarkus-k196/src/main/java");
+    write(root, "demo/ShadowO196.java", """
+        package demo;
+        public class ShadowO196 {
+          public @interface Observes { }
+        }
+        """);
+    write(root, "demo/Base196.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base196 extends ShadowO196 {
+          void onBoth(@jakarta.enterprise.event.Observes String event,
+              @Observes Integer noise) { }
+          void onSimple(@Observes String event) { }
+        }
+        """);
+    write(root, "demo/Child196.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child196 extends Base196 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Base196#onBoth").size(),
+        "the per-OCCURRENCE gate: the method's QUALIFIED canonical "
+            + "@jakarta.enterprise.event.Observes parameter admits even "
+            + "though the same parameter list carries a simple "
+            + "@Observes bound to the inherited namesake (pre-fix the "
+            + "method-level gate declined the whole method and the "
+            + "qualified fact was lost); facts: " + facts.frameworkFacts());
+    assertEquals(0, entrypoints(facts, "demo.Base196#onSimple").size(),
+        "the SIMPLE-only arm stays out — the inherited member namesake "
+            + "binds it (the K190b pin); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * K197 (#243 round-7 §5.5, 4907176335 — whitespace-tolerant import
+   * matching, the (a) site): {@code import jakarta . inject . * ;}
+   * is equivalent Java (JLS 7.5.2) and the wildcard leg's compact
+   * regex missed it — the arbitrated plain @Inject point was LOST
+   * (pre-fix 0 where 1 is required, the RED). GREEN: the leg's
+   * clause-(a) matcher tolerates whitespace around the dots
+   * (jakarta\s*\.\s*inject\s*\.\s\*), and the clause-(c)
+   * single-type matcher (§5.5(b)) takes the same tolerance. The
+   * shared importsCdiProducer / wildcardCdiImporter /
+   * extractImportedNames seams stay untouched (§5.5(c)/(d)/(e) —
+   * the #246 receipts: the walk-local fixes cover this PR's
+   * reachable arms only).
+   */
+  @Test
+  void k197WhitespaceWildcardImportAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k197/src/main/java");
+    write(root, "demo/Helper197.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper197 { }
+        """);
+    write(root, "demo/Base197.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta . inject . * ;
+        @ApplicationScoped
+        public abstract class Base197 {
+          @Inject Helper197 admit;
+        }
+        """);
+    write(root, "demo/Child197.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child197 extends Base197 { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base197#admit"))
+            .count(),
+        "the WHITESPACE wildcard import is equivalent Java (JLS 7.5.2) "
+            + "— the arbitrated plain @Inject admits through the "
+            + "whitespace-tolerant clause (a) (pre-fix the compact regex "
+            + "missed the spaced spelling and the fact was LOST); facts: "
+            + injections);
+  }
+
+  /**
+   * K198 (#243 round-7 §5.8, implrev-3 — the K191 clause-(d)
+   * same-package arbitration transposed to Produces): a SAME-PACKAGE
+   * TOP-LEVEL {@code @interface Produces} in another compilation
+   * unit binds the simple spelling per JLS 6.5.5 (same-package beats
+   * on-demand), so a wildcard-imported producer child with the
+   * namesake is NOT a CDI producer and must never enter
+   * producerEvidenceOwners — its @Inject member's fact would be a
+   * FALSE inherited injection through the witness arm (pre-fix 1
+   * where 0 is required, the RED). GREEN: the evidence walk's own
+   * admit gains the boolean same-package decline (the
+   * samePackageTopLevelInject precedent's form), SPELLING-SCOPED
+   * (fires only when the block's admitting occurrence is the SIMPLE
+   * spelling — a qualified canonical occurrence is immune to every
+   * simple-name shadow, closed by receipt) and scoped to the
+   * WILDCARD-admitting import path (a single-type jakarta import
+   * beats same-package per JLS 6.4.1 and keeps admitting — the
+   * javadoc states the precedence). The no-namesake control stays
+   * admitted; the namesake arm lives in its OWN fixture root (the
+   * same-package namesake shadows every file of the package — the
+   * one-case-per-root lesson).
+   */
+  @Test
+  void k198SamePackageProducesNamesakeLeavesEvidenceSet() throws IOException {
+    Path namesakeRoot = quarkusRoot("quarkus-k198n/src/main/java");
+    write(namesakeRoot, "demo/Helper198.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper198 { }
+        """);
+    write(namesakeRoot, "demo/Widget198.java", """
+        package demo;
+        public class Widget198 { }
+        """);
+    write(namesakeRoot, "demo/Produces.java", """
+        package demo;
+        public @interface Produces { }
+        """);
+    write(namesakeRoot, "demo/Host198.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import jakarta.inject.Inject;
+        public class Host198 {
+          public static class Factory {
+            @Produces Widget198 make() { return null; }
+            @Inject Helper198 helper;
+          }
+        }
+        """);
+    SemanticCallFacts namesaked = analyze(AnalysisContext.Framework.QUARKUS,
+        namesakeRoot, List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> namesakeFacts = namesaked.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, namesakeFacts.stream()
+            .filter(item -> item.caller().contains("demo.Host198$Factory#helper"))
+            .count(),
+        "the SAME-PACKAGE top-level @interface Produces in another CU "
+            + "beats the wildcard import (JLS 6.5.5) — the simple-spelling "
+            + "producer is NOT a CDI producer and never enters "
+            + "producerEvidenceOwners (pre-fix the false inherited "
+            + "injection fact emitted through the witness arm); facts: "
+            + namesakeFacts);
+    Path controlRoot = quarkusRoot("quarkus-k198c/src/main/java");
+    write(controlRoot, "demo/Helper198.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper198 { }
+        """);
+    write(controlRoot, "demo/Widget198.java", """
+        package demo;
+        public class Widget198 { }
+        """);
+    write(controlRoot, "demo/Host198.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import jakarta.inject.Inject;
+        public class Host198 {
+          public static class Factory {
+            @Produces Widget198 make() { return null; }
+            @Inject Helper198 helper;
+          }
+        }
+        """);
+    SemanticCallFacts controlled = analyze(AnalysisContext.Framework.QUARKUS,
+        controlRoot, List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> controlFacts = controlled.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, controlFacts.stream()
+            .filter(item -> item.caller().contains("demo.Host198$Factory#helper"))
+            .count(),
+        "the SAME-SHAPE control with NO foreign namesake stays admitted "
+            + "(the wildcard-imported producer enters the evidence set — "
+            + "the conjunct is namesake-scoped, never a blanket wildcard "
+            + "decline); facts: " + controlFacts);
+  }
+
+  /**
+   * K199 (#243 round-7 §5.9, 4907176338 + implrev-7 — the $-aware
+   * simple name in the receiver drop): a static-nested owner
+   * {@code demo.Host199$Kid} rendered its "simple name" as
+   * {@code Host199$Kid} (splitting on '.' only), so the legal
+   * receiver {@code Kid this} was NOT dropped — the pre-fix arity
+   * collision (2-vs-1) skipped the sibling cap and shipped the
+   * FALSE DEFINITE ArC's receiver-free descriptor disproves. GREEN:
+   * the simple name is the last segment after '.' OR '$' (a
+   * this-named leading parameter is ALWAYS a genuine receiver — the
+   * name is reserved, JLS 8.4.1 — so the split can never false-drop
+   * a formal parameter; the key-identity half is decline-safe by
+   * construction, probe-verified). Post-fix the drop caps the
+   * retention at POSSIBLE. Residuals (both manifestations receipted
+   * in the helper's javadoc): a top-level class literally named
+   * Foo$Bar and a nested class whose simple name itself contains
+   * '$' miss the drop — follow-up scope, never in-PR.
+   */
+  @Test
+  void k199ReceiverDropIsDollarAware() throws IOException {
+    Path root = quarkusRoot("quarkus-k199/src/main/java");
+    write(root, "demo/Helper199.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper199 { }
+        """);
+    write(root, "demo/Base199.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base199 {
+          @Inject public void init(Helper199 helper) { }
+        }
+        """);
+    write(root, "demo/Host199.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        public class Host199 {
+          @ApplicationScoped
+          public static class Kid extends Base199 {
+            public void init(Kid this, Helper199 helper) { }
+          }
+        }
+        class Side199 { }
+        """);
+
+    SemanticCallFacts facts = analyzeVerified(root, new AnalysisContext.BindingCandidateMetadata(
+        "demo.Helper199", "demo.Helper199", List.of("demo.Helper199"), List.of(),
+        "class", Boolean.TRUE, false, false));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    List<SemanticCallFacts.Fact> baseInit = injections.stream()
+        .filter(item -> item.caller().contains("demo.Base199#init"))
+        .toList();
+    assertEquals(1, baseInit.size(),
+        "the base initializer is retained (the nested child's correlation "
+            + "abstains in the multi-type file); facts: " + injections);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, baseInit.get(0).certainty(),
+        "the $-AWARE simple name (Host199$Kid renders Kid) drops the "
+            + "nested child's receiver — post-drop arity 1==1 enters the "
+            + "sibling cap and classifies BY-ABSTENTION at POSSIBLE "
+            + "(pre-fix the '.'-only split read Host199$Kid, missed the "
+            + "drop, read the raw arity 2-vs-1, SKIPPED the cap, and "
+            + "shipped the FALSE DEFINITE); facts: " + injections);
   }
 
   /**
