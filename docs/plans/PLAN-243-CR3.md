@@ -1233,13 +1233,18 @@ compact path (cdiProducerAnnotation) is untouched. The
 same-package/static conjuncts in isProducerOnMaskedAnnotationBlock
 keep their wildcardIsAdmittingProducerImport gate (correct
 there: they must not fire when a single-type import binds).
-SHADOW ASYMMETRY stated once (the plan review's note): the
-Produces path (ii) carries the same-CU-top-level shadow while
-the Inject transpose below does not — the compact-arm
-alignment receipt plus the conflict-error receipt above (a
-same-CU namesake beside a canonical single-type import is
-legal and DOES beat the import, the #246-receipted compact-arm
-gap, never widened here).
+SHADOW ASYMMETRY stated once (the plan review's note; REV 3,
+the closure pass's finding 1): the Produces path (ii) carries
+the same-CU-top-level shadow while the Inject transpose below
+does not — the compact-arm alignment receipt; the risk
+classification is ILLEGAL-INPUT-ONLY either way (a same-CU
+top-level namesake beside a single-type import of the same
+simple name is a COMPILE CONFLICT — "already defined in this
+compilation unit", probe-verified, the RESOLUTION-172 receipt's
+own record at InheritedSuperclassResolution:276-280 — never a
+legal-input fabrication; the former "is legal and DOES beat
+the import" wording was a FALSE citation, the exact defect
+class this round purges).
 INJECT TRANSPOSE (the AGENTS class-closure rule — the same
 class on the wildcard Inject leg of directCanonicalInjectAbsent):
 a SPACED `import jakarta . inject . Inject ;` is missed by the
@@ -1303,17 +1308,33 @@ the veto); (3) the holder declares NO member TYPE named
 simpleName (typeDeclarations + typeContaining, own members —
 with no extends/implements there are NO inherited members
 beyond the implicit supertypes, so own-members completeness is
-sufficient — the BLOCKER hole closed by construction). All
+sufficient — the BLOCKER hole closed by construction). The
+extends/implements header check uses the DEPTH-AWARE keyword
+form (topLevelKeywordIndex, the extendedSuperclass precedent,
+TextLayer08:206-215 — a raw keywordIndexAfter false-trips
+`class H<T extends Number>` into a needless veto; over-fire is
+decline-safe either way, the depth-aware form is pinned — the
+closure pass's finding 4). All
 three hold → the imported member is a field/method (or
 unresolvable, in which case the annotation binds jakarta either
 way) — the import does NOT shadow (skip the veto). ANY miss →
-the veto STANDS. RECEIPTED RESIDUALS (all decline-direction,
-all follow-up scope): (i) holders WITH an extends/implements
-clause (even a plain field holder) keep the veto — the
-ancestor chain is not walked; (ii) dotted nested-holder
-spellings (`other.Holder.Nested`) never match the $-qualified
-selectedTypeFile lookup — veto; (iii) dependency-jar holders —
-veto. Applied to BOTH Inject and Produces through the shared
+the veto STANDS. RECEIPTED RESIDUALS (all decline-direction
+except where noted, all follow-up scope): (i) holders WITH an
+extends/implements clause (even a plain field holder) keep the
+veto — the ancestor chain is not walked; (ii) dotted
+nested-holder spellings (`other.Holder.Nested`) never match the
+$-qualified selectedTypeFile lookup — veto; (iii)
+dependency-jar holders — veto; (iv) the `$`-NAME COLLISION
+(closure pass finding 2): a top-level class literally named
+`Outer$Local` beside a nested `Outer.Local` — both render
+`other.Outer$Local` through typeContaining, and the
+position-dependent findFirst may run the lift checks on the
+member type while javac binds the import to the top-level
+identifier — a contrived ambiguity on a shape the house's own
+K147 receipt calls legal; an unlucky ordering could FALSE-LIFT
+(false-DEFINITE direction, contrived) — the selectedTypeFile
+cross-file duplicate receipt's positional sibling, receipted
+in §12. Applied to BOTH Inject and Produces through the shared
 helper. Extraction trust receipted: the member-type lookup
 rides the same typeDeclarations machinery the sibling arms
 trust; a member type the extractor missed would flip a veto to
@@ -1358,9 +1379,11 @@ the §8.1 last-segment split are unchanged. BOUNDARY PROBE
 (REV 2, the plan review's finding 5 — AGENTS name-arithmetic
 rule; RUN): nested type arguments
 (`demo.Child200g<Map<String,List<String>>>` → Child200g),
-spaced (`demo . Child200g< T >` → Child200g), empty `<>`,
-and the strip-then-split ORDER (strip before simpleNameOf)
-all confirmed by run.
+spaced (`demo . Child200g< T >` → Child200g), empty `<>` (the
+STRIP handles `demo.Child200g<>` → Child200g by run; the
+`<>`-tailed receiver SHAPE itself is illegal Java, probed exit
+1 — no fixture carries it), and the strip-then-split ORDER
+(strip before simpleNameOf) all confirmed by run.
 RED arm: the K200 cell GAINS a generic pair (Base200g /
 Child200g — `public class Child200g<T> extends Base200g` with
 `public void init(demo.Child200g<T> this, Helper200 helper)`),
@@ -1500,9 +1523,12 @@ ReflectionLayer01, TextLayer04 keywordIndex) — named, never
 annotation-name matching, the keyword-boundary note. Other
 #246-family residuals receipted, not widened: the
 jar/dotted/extends-holder namespace residual (§11.3) is the
-§5.5(e)-family decline-direction seam; the compact single-type
+§5.5(e)-family decline-direction seam; the §11.3 residual (iv)
+`$`-name collision (contrived, false-DEFINITE direction, the
+K147-legal shape) joins the ledger; the compact single-type
 arm's same-CU-top-level gap (§11.2's Inject transpose) is the
-compact arm's own pre-existing seam.
+compact arm's own pre-existing seam, illegal-input-only per
+the closure pass's conflict record.
 
 ## 13. Round-9 sequence
 
@@ -1557,3 +1583,22 @@ the THREE receipted overmatches all closed/narrowed, the
 helper javadoc receipts rewritten in GREEN; findings 7-8 ->
 the asymmetry stated once (§11.2 REV 2), the holder residual
 reworded (§11.3 REV 2 residuals (i)-(iii)).
+
+CLOSURE-PASS RECORD (verdict CLOSED@92, REV 3 folds — four
+one-liners, no design change): finding 1 -> §11.2 REV 3 (the
+same-CU-namesake-beside-single-type-import citation corrected
+to the COMPILE-CONFLICT record — probe-verified "already
+defined in this compilation unit", the RESOLUTION-172
+receipt's own class; the Inject transpose's skip is
+illegal-input-only, never a legal-input fabrication); finding
+2 -> §11.3 residual (iv) + §12 (the `$`-name collision —
+top-level `Outer$Local` beside nested `Outer.Local`, both
+rendering `other.Outer$Local`, findFirst position-dependent —
+the selectedTypeFile cross-file receipt's positional sibling,
+contrived, receipted); finding 3 -> §11.4 wording harmonized
+(the STRIP handles empty `<>` by run; the receiver SHAPE is
+illegal Java, probed exit 1); finding 4 -> the depth-aware
+topLevelKeywordIndex header check pinned (the raw form
+false-trips `class H<T extends Number>` into a needless,
+decline-safe veto). All REV 2 folds independently verified by
+the reviewer's own runs. PROCEED TO RED.
