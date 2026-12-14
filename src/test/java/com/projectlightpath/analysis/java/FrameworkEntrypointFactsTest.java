@@ -16858,7 +16858,7 @@ final class FrameworkEntrypointFactsTest {
             + "facts: " + facts.frameworkFacts());
   }
 
-    /**
+   /**
    * K193 (#243 round-6 4906532069 — the §1.7 PIN cell, REDESIGNED in
    * round-7 §5.14 (4907176368) with the kill-discriminating shape
    * the by-run mechanics demand): the K155 owner-filter shape + the
@@ -17310,7 +17310,7 @@ final class FrameworkEntrypointFactsTest {
    * inherited fact emits (1 where 0 is required). GREEN: the leg
    * gains the simple-spelling occurrence conjunct — the window must
    * carry an {@code @Inject} occurrence whose source carries no
-   * '.' (the isSimpleObserves mirror); the plain jakarta control
+   * '.' (the per-occurrence simple-spelling discrimination); the plain jakarta control
    * under the same wildcard import keeps admitting. The conjunct
    * also closes the args-masked arm (a {@code @Wrap(@Inject)}
    * window carries no direct token).
@@ -17510,6 +17510,29 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(0, entrypoints(facts, "demo.Base196#onSimple").size(),
         "the SIMPLE-only arm stays out — the inherited member namesake "
             + "binds it (the K190b pin); facts: " + facts.frameworkFacts());
+    // §8.5 (round-8, 4907557141): the fact must identify WHICH
+    // annotation carries the observer — the entrypoint attributes
+    // carry only the metadata FAMILY id, so the identity lives in
+    // the evidence SYMBOLS, which preserve source spellings.
+    // POSITIVE containment only: under K196's CROSS-file namesake
+    // the shared symbols walk is same-file-only-guarded (§5.19,
+    // the #246 same-file-only guard class), so BOTH spellings land
+    // in the symbols at HEAD — receipted as the seam's
+    // manifestation, never asserted as "NO bare Observes" (the
+    // negative clause is provably red at HEAD).
+    assertTrue(
+        entrypoints(facts, "demo.Base196#onBoth").get(0).evidence().stream()
+            .anyMatch(evidence -> evidence.symbols()
+                .contains("@jakarta.enterprise.event.Observes")),
+        "the OBSERVER ANNOTATION IDENTITY: the mixed-spelling fact's "
+            + "evidence symbols CONTAIN the qualified canonical "
+            + "@jakarta.enterprise.event.Observes (the source spelling, "
+            + "@-prefixed as the symbols channel preserves it — by run; "
+            + "the plan's bare-spelling form corrected to the by-run "
+            + "rendering) — the identity channel the attributes lack; a "
+            + "wholesale-decline or wrong-annotation regression reds "
+            + "this; evidence: "
+            + entrypoints(facts, "demo.Base196#onBoth").get(0).evidence());
   }
 
   /**
@@ -17734,6 +17757,871 @@ final class FrameworkEntrypointFactsTest {
             + "drop, read the raw arity 2-vs-1, SKIPPED the cap, and "
             + "shipped the FALSE DEFINITE); facts: " + injections);
   }
+
+  /**
+   * K200 (#243 round-8 §8.1, 4907557151 PRIORITY + 4906532061's
+   * follow-up 4907570775 — the QUALIFIED receiver, the SAME root
+   * cause on both threads, ONE RED/GREEN pair receipting both):
+   * receiverDropped dropped only the BARE simple-name spelling, so
+   * a legal QUALIFIED receiver — the fully-qualified
+   * {@code init(com.demo.Child200f this, Helper200 h)} and the
+   * type-qualified {@code init(demo.Child200t this, Helper200 h)}
+   * alike — was NOT dropped: the 2-vs-1 arity collision skipped the
+   * sibling cap and the FALSE DEFINITE shipped (the R6-receipted
+   * contrived arity-half residual, now closed in-PR per the round-2
+   * NEC precedent). GREEN: the drop's type conjunct compares the
+   * receiver type's LAST SEGMENT after '.' or '$' (whitespace
+   * stripped, the §5.9 split composed on BOTH sides) against the
+   * declaring type's simple name — a
+   * {@code this}-named first parameter is ALWAYS a genuine receiver
+   * (the name is reserved, JLS 8.4.1), so the last-segment match
+   * can never false-drop a formal parameter. The same form CLOSES
+   * both §5.9 $-miss residuals (4907176338's follow-up 4908091543,
+   * the AGENTS empirical boundary-probe rule, probed by run): the
+   * $-LITERAL top-level owner (Foo$Bar — legal receiver
+   * `Foo$Bar this`, both sides render Bar) and the $-BEARING nested
+   * simple name (Host200c.Kid$Extra — legal receiver `Kid$Extra
+   * this`, both sides render Extra) now drop; the former javadoc
+   * receipts are rewritten in the same change. CONTROLS: K188 (the
+   * bare spelling) and K199 (the $-nested owner's simple-name
+   * receiver) re-green under the same fix. ONE cell carries every
+   * arm so M22 is an EXACTLY-ONE kill (§8.6's accounting
+   * precedent): reverting the last-segment match reds only this
+   * cell — K188's and K199's receivers stay bare-equal and their
+   * arms never leave the bare class.
+   */
+  @Test
+  void k200QualifiedReceiverIsDropped() throws IOException {
+    Path root = quarkusRoot("quarkus-k200/src/main/java");
+    write(root, "demo/Helper200.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper200 { }
+        """);
+    write(root, "demo/Base200f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base200f {
+          @Inject public void init(Helper200 helper) { }
+        }
+        """);
+    write(root, "demo/Child200f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child200f extends Base200f {
+          public void init(com.demo.Child200f this, Helper200 helper) { }
+        }
+        class Side200f { }
+        """);
+    write(root, "demo/Base200t.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base200t {
+          @Inject public void init(Helper200 helper) { }
+        }
+        """);
+    write(root, "demo/Child200t.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child200t extends Base200t {
+          public void init(demo.Child200t this, Helper200 helper) { }
+        }
+        class Side200t { }
+        """);
+    write(root, "demo/Base200b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base200b {
+          @Inject public void init(Helper200 helper) { }
+        }
+        """);
+    write(root, "demo/Foo$Bar.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        class Foo$Bar extends Base200b {
+          public void init(Foo$Bar this, Helper200 helper) { }
+        }
+        class Side200b { }
+        """);
+    write(root, "demo/Base200c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base200c {
+          @Inject public void init(Helper200 helper) { }
+        }
+        """);
+    write(root, "demo/Host200c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        public class Host200c {
+          @ApplicationScoped
+          public static class Kid$Extra extends Base200c {
+            public void init(Kid$Extra this, Helper200 helper) { }
+          }
+        }
+        class Side200c { }
+        """);
+
+    SemanticCallFacts facts = analyzeVerified(root, new AnalysisContext.BindingCandidateMetadata(
+        "demo.Helper200", "demo.Helper200", List.of("demo.Helper200"), List.of(),
+        "class", Boolean.TRUE, false, false));
+    List<SemanticCallFacts.Fact> injections = injectionsFor(facts);
+    List<SemanticCallFacts.Fact> fullyQualified = injections.stream()
+        .filter(item -> item.caller().contains("demo.Base200f#init"))
+        .toList();
+    assertEquals(1, fullyQualified.size(),
+        "the base initializer is retained (the multi-type child's "
+            + "correlation abstains, so the claim never fires); facts: "
+            + injections);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fullyQualified.get(0).certainty(),
+        "the FULLY-QUALIFIED receiver is DROPPED — the last-segment "
+            + "match (com.demo.Child200f renders Child200f) renders the "
+            + "child key receiver-free, the claim still declines "
+            + "(cross-domain), and the same-name same-post-drop-arity "
+            + "sibling cap classifies the retention BY-ABSTENTION "
+            + "(pre-fix the qualified spelling was not dropped, the raw "
+            + "arity 2-vs-1 collision SKIPPED the cap, and the FALSE "
+            + "DEFINITE shipped — 4907557151 + 4907570775); facts: "
+            + injections);
+    List<SemanticCallFacts.Fact> typeQualified = injections.stream()
+        .filter(item -> item.caller().contains("demo.Base200t#init"))
+        .toList();
+    assertEquals(1, typeQualified.size(),
+        "the type-qualified arm's base initializer is retained; facts: "
+            + injections);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, typeQualified.get(0).certainty(),
+        "the TYPE-QUALIFIED receiver (demo.Child200t this) is DROPPED "
+            + "by the same last-segment match — the bot's second "
+            + "spelling on 4907570775, same root cause, same fix; "
+            + "facts: " + injections);
+    List<SemanticCallFacts.Fact> dollarTop = injections.stream()
+        .filter(item -> item.caller().contains("demo.Base200b#init"))
+        .toList();
+    assertEquals(1, dollarTop.size(),
+        "the $-literal arm's base initializer is retained; facts: "
+            + injections);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, dollarTop.get(0).certainty(),
+        "the $-LITERAL top-level owner (Foo$Bar) drops its own legal "
+            + "receiver — both sides render the last segment after '$' "
+            + "(Bar == Bar), the post-drop arity 1==1 enters the "
+            + "sibling cap, and the retention is BY-ABSTENTION at "
+            + "POSSIBLE (the §5.9 residual (i), CLOSED by run under the "
+            + "§8.1 last-segment form — 4907176338's follow-up); facts: "
+            + injections);
+    List<SemanticCallFacts.Fact> dollarNested = injections.stream()
+        .filter(item -> item.caller().contains("demo.Base200c#init"))
+        .toList();
+    assertEquals(1, dollarNested.size(),
+        "the $-bearing nested arm's base initializer is retained; "
+            + "facts: " + injections);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, dollarNested.get(0).certainty(),
+        "the $-BEARING nested simple name (Kid$Extra) drops its own "
+            + "legal receiver — both sides render the last segment after "
+            + "'$' (Extra == Extra), and the retention is BY-ABSTENTION "
+            + "at POSSIBLE (the §5.9 residual (ii), CLOSED by run under "
+            + "the §8.1 last-segment form — 4907176338's follow-up); "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K195b (#243 round-8 §8.6, 4907176330's follow-up — the
+   * born-green GRADE pin, a sanctioned K195-family extension, zero
+   * edits to K195's own assertions): K195 pins the
+   * qualified-canonical admit's COUNT only, so nothing reds if the
+   * guard's qualified arm is silently ALTERED into a weaker grade
+   * with the count kept. The pin asserts the fact's GRADE at its
+   * named, by-run-documented value (POSSIBLE on the plain-metadata
+   * harness — the binding-row-free analyze arm) on the
+   * qualified-spelling-under-namesake shape. M26 is the EXEMPTION
+   * kill (accounted like M14): killing the guard's qualified arm
+   * REMOVAL-direction reds BOTH this pin's grade assertion AND
+   * K195's count assertion — both reds are the proof; the pin's
+   * MARGINAL value is the ALTERATION direction a count cannot
+   * catch.
+   */
+  @Test
+  void k195bQualifiedUnderNamesakeGradePin() throws IOException {
+    Path root = quarkusRoot("quarkus-k195b/src/main/java");
+    write(root, "demo/Helper195b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper195b { }
+        """);
+    write(root, "demo/ShadowI195b.java", """
+        package demo;
+        public class ShadowI195b {
+          public @interface Inject { }
+        }
+        """);
+    write(root, "demo/Base195b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base195b extends ShadowI195b {
+          @jakarta.inject.Inject Helper195b qualified;
+        }
+        """);
+    write(root, "demo/Child195b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child195b extends Base195b { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = injectionsFor(facts);
+    List<SemanticCallFacts.Fact> qualified = injections.stream()
+        .filter(item -> item.caller().contains("demo.Base195b#qualified"))
+        .toList();
+    assertEquals(1, qualified.size(),
+        "the qualified canonical admit under the inherited namesake "
+            + "(K195's own arm, own root); facts: " + injections);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, qualified.get(0).certainty(),
+        "the GRADE pin (born-green at HEAD, red only under the M26 "
+            + "kill): the qualified-under-namesake admit's documented "
+            + "grade is POSSIBLE on the plain-metadata harness — a "
+            + "silent ALTERATION of the guard's qualified arm (count "
+            + "kept, grade downgraded) reds this assertion where "
+            + "K195's count assertion stays green; facts: " + injections);
+  }
+
+  /**
+   * K201 (#243 round-8 §8.2, 4907557123 — whitespace tolerance at
+   * the PRODUCER ADMIT): the §5.8 walk-local spaced matcher armed
+   * only the shadow DECLINE; the walk's final ADMIT still read the
+   * compact spelling through the shared cdiProducerAnnotation /
+   * importsCdiProducer seams, so a spaced
+   * {@code import jakarta . enterprise . inject . * ;} file LOST
+   * its genuine producer evidence (decline-direction, but the
+   * admit and the decline must read the SAME language). GREEN: the
+   * walk gains a LOCAL spaced admit arm enumerating EVERY conjunct
+   * the compact admit's arbitration carries — the simple
+   * occurrence, the no-single-type-Produces-import conjunct
+   * (spaced-tolerant, wildcardIsAdmittingProducerImport), the
+   * member shadow, the same-CU TOP-LEVEL shadow, the inherited
+   * shadow, the same-package shadow, and the §8.3 static-import
+   * conjunct — so a spaced-wildcard file with a same-CU
+   * member/top-level Produces namesake admits NOTHING. CONTROLS:
+   * the compact arm re-greens; the member, same-package,
+   * same-CU-top-level, and spaced-foreign-single-type arms all
+   * decline (each names its conjunct's kill-check). Mutation M23:
+   * kill the tolerance → the admit arm reds. DIVERGENCE RECEIPT
+   * (the plan-review adjudication, §5.5(c)/(d)/(e)): the bot's fix
+   * prompt asks to widen the SHARED importsCdiProducer — the
+   * closed plan keeps the shared seam untouched (#246 scope) and
+   * fixes the walk-local reachable arm only.
+   */
+  @Test
+  void k201SpacedWildcardProducerAdmit() throws IOException {
+    // the ADMIT arm: the spaced wildcard + a genuine producer child.
+    Path admitRoot = quarkusRoot("quarkus-k201a/src/main/java");
+    write(admitRoot, "demo/Helper201.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper201 { }
+        """);
+    write(admitRoot, "demo/Widget201.java", """
+        package demo;
+        public class Widget201 { }
+        """);
+    write(admitRoot, "demo/Host201.java", """
+        package demo;
+        import jakarta . enterprise . inject . * ;
+        import jakarta.inject.Inject;
+        public class Host201 {
+          public static class Factory {
+            @Produces Widget201 make() { return null; }
+            @Inject Helper201 helper;
+          }
+        }
+        """);
+    SemanticCallFacts admitted = analyze(AnalysisContext.Framework.QUARKUS,
+        admitRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(admitted).stream()
+            .filter(item -> item.caller().contains("demo.Host201$Factory#helper"))
+            .count(),
+        "the SPACED wildcard is equivalent Java (JLS 7.5.2) — the "
+            + "walk-local spaced admit arm admits the genuine producer "
+            + "evidence (pre-fix the compact-only final admit LOST it); "
+            + "facts: " + injectionsFor(admitted));
+    // the COMPACT control: same shape, compact spelling.
+    Path compactRoot = quarkusRoot("quarkus-k201c/src/main/java");
+    write(compactRoot, "demo/Helper201.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper201 { }
+        """);
+    write(compactRoot, "demo/Widget201.java", """
+        package demo;
+        public class Widget201 { }
+        """);
+    write(compactRoot, "demo/Host201.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import jakarta.inject.Inject;
+        public class Host201 {
+          public static class Factory {
+            @Produces Widget201 make() { return null; }
+            @Inject Helper201 helper;
+          }
+        }
+        """);
+    SemanticCallFacts compact = analyze(AnalysisContext.Framework.QUARKUS,
+        compactRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(compact).stream()
+            .filter(item -> item.caller().contains("demo.Host201$Factory#helper"))
+            .count(),
+        "the COMPACT control re-greens (the compact admit path is "
+            + "unchanged); facts: " + injectionsFor(compact));
+    // the MEMBER-shadow control: the spaced admit must NOT bypass
+    // the same-CU member namesake (the K190/K143 false-evidence class).
+    Path memberRoot = quarkusRoot("quarkus-k201m/src/main/java");
+    write(memberRoot, "demo/Helper201.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper201 { }
+        """);
+    write(memberRoot, "demo/Widget201.java", """
+        package demo;
+        public class Widget201 { }
+        """);
+    write(memberRoot, "demo/Host201.java", """
+        package demo;
+        import jakarta . enterprise . inject . * ;
+        import jakarta.inject.Inject;
+        public class Host201 {
+          public static class Factory {
+            @Produces Widget201 make() { return null; }
+            @Inject Helper201 helper;
+            public @interface Produces { }
+          }
+        }
+        """);
+    SemanticCallFacts member = analyze(AnalysisContext.Framework.QUARKUS,
+        memberRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(member).stream()
+            .filter(item -> item.caller().contains("demo.Host201$Factory#helper"))
+            .count(),
+        "the MEMBER-namesake conjunct: a same-CU member @interface "
+            + "Produces shadows the on-demand import (JLS 6.4.1) — the "
+            + "spaced admit declines (killing this conjunct reds this "
+            + "arm); facts: " + injectionsFor(member));
+    // the SAME-PACKAGE top-level control (its own root — the
+    // one-case-per-root lesson: the namesake shadows every file of
+    // the package).
+    Path packageRoot = quarkusRoot("quarkus-k201p/src/main/java");
+    write(packageRoot, "demo/Helper201.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper201 { }
+        """);
+    write(packageRoot, "demo/Widget201.java", """
+        package demo;
+        public class Widget201 { }
+        """);
+    write(packageRoot, "demo/Produces.java", """
+        package demo;
+        public @interface Produces { }
+        """);
+    write(packageRoot, "demo/Host201.java", """
+        package demo;
+        import jakarta . enterprise . inject . * ;
+        import jakarta.inject.Inject;
+        public class Host201 {
+          public static class Factory {
+            @Produces Widget201 make() { return null; }
+            @Inject Helper201 helper;
+          }
+        }
+        """);
+    SemanticCallFacts packaged = analyze(AnalysisContext.Framework.QUARKUS,
+        packageRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(packaged).stream()
+            .filter(item -> item.caller().contains("demo.Host201$Factory#helper"))
+            .count(),
+        "the SAME-PACKAGE top-level namesake binds the simple spelling "
+            + "per JLS 6.5.5 — the spaced admit declines (killing this "
+            + "conjunct reds this arm); facts: " + injectionsFor(packaged));
+    // the SAME-CU TOP-LEVEL control: the walk-local disjunct's own
+    // CU-top conjunct (K143's compact cell rides the SHARED helper's
+    // arm and cannot pin it).
+    Path cuTopRoot = quarkusRoot("quarkus-k201t/src/main/java");
+    write(cuTopRoot, "demo/Helper201.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper201 { }
+        """);
+    write(cuTopRoot, "demo/Widget201.java", """
+        package demo;
+        public class Widget201 { }
+        """);
+    write(cuTopRoot, "demo/Host201.java", """
+        package demo;
+        import jakarta . enterprise . inject . * ;
+        import jakarta.inject.Inject;
+        public class Host201 {
+          public static class Factory {
+            @Produces Widget201 make() { return null; }
+            @Inject Helper201 helper;
+          }
+        }
+        @interface Produces { }
+        """);
+    SemanticCallFacts cuTop = analyze(AnalysisContext.Framework.QUARKUS,
+        cuTopRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(cuTop).stream()
+            .filter(item -> item.caller().contains("demo.Host201$Factory#helper"))
+            .count(),
+        "the SAME-CU TOP-LEVEL namesake shadows the on-demand import "
+            + "CU-WIDE (JLS 6.4.1, the weakest declaration form) — the "
+            + "spaced admit's walk-local CU-top conjunct declines "
+            + "(killing it reds this arm — the §8.2 REV 3 control); "
+            + "facts: " + injectionsFor(cuTop));
+    // the SPACED FOREIGN SINGLE-TYPE control: the no-single-type
+    // conjunct on the spaced path (a compact foreign single-type is
+    // caught by the compact path; only this arm discriminates the
+    // spaced arm's own conjunct).
+    Path spacedSingleRoot = quarkusRoot("quarkus-k201s/src/main/java");
+    write(spacedSingleRoot, "other/Produces.java", """
+        package other;
+        public @interface Produces { }
+        """);
+    write(spacedSingleRoot, "demo/Helper201.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper201 { }
+        """);
+    write(spacedSingleRoot, "demo/Widget201.java", """
+        package demo;
+        public class Widget201 { }
+        """);
+    write(spacedSingleRoot, "demo/Host201.java", """
+        package demo;
+        import jakarta . enterprise . inject . * ;
+        import jakarta . inject . Inject ;
+        import other . Produces ;
+        public class Host201 {
+          public static class Factory {
+            @Produces Widget201 make() { return null; }
+            @Inject Helper201 helper;
+          }
+        }
+        """);
+    SemanticCallFacts spacedSingle = analyze(AnalysisContext.Framework.QUARKUS,
+        spacedSingleRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(spacedSingle).stream()
+            .filter(item -> item.caller().contains("demo.Host201$Factory#helper"))
+            .count(),
+        "the SPACED foreign single-type Produces import beats the "
+            + "on-demand import (JLS 6.4.1) — the spaced admit's "
+            + "no-single-type conjunct (spaced-tolerant) declines it; "
+            + "facts: " + injectionsFor(spacedSingle));
+  }
+
+  /**
+   * K202 (#243 round-8 §8.3, 4907557134 — a single-static-import of
+   * a FOREIGN Produces blocks the wildcard admit): JLS 6.4.1/7.5.3
+   * — a single-static-import ({@code import static
+   * other.Holder202.Produces;}) BEATS the on-demand import for the
+   * simple spelling, so a file carrying BOTH the CDI wildcard AND
+   * that static import must NOT admit the jakarta producer on the
+   * simple spelling. Both import checks ignored the static import,
+   * so the FALSE evidence fact shipped (pre-fix 1 where 0 is
+   * required, the RED). GREEN: the static-import conjunct folds
+   * into the SAME spelling-scoped simple-admit disjunction
+   * (wildcard-path-gated: a single-TYPE jakarta Produces import
+   * shadows the static import per JLS 6.4.1 and keeps admitting,
+   * and a foreign single-type declines outright — both suppress
+   * the conjunct through wildcardIsAdmittingProducerImport). The
+   * regex ANCHORS the final identifier so on-demand static imports
+   * ({@code ...Produces.*;}) and member imports
+   * ({@code ...Produces.MEMBER;}) never match (JLS 6.4.1: an
+   * on-demand static import never shadows); the fixture spells the
+   * import against a HOLDER class (a single-static-import imports
+   * a MEMBER of a type, JLS 7.5.3 — a top-level @interface is
+   * illegal), compile-verified under --release 21 by run. The
+   * QUALIFIED control admits (a qualified canonical occurrence is
+   * immune to every simple-name shadow). Mutation M24: kill the
+   * conjunct → the static arm reds.
+   */
+  @Test
+  void k202StaticForeignProducesImportDeclines() throws IOException {
+    // the STATIC-IMPORT arm: the false evidence fact must be 0.
+    Path staticRoot = quarkusRoot("quarkus-k202s/src/main/java");
+    write(staticRoot, "other/Holder202.java", """
+        package other;
+        public class Holder202 {
+          public @interface Produces { }
+        }
+        """);
+    write(staticRoot, "demo/Helper202.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper202 { }
+        """);
+    write(staticRoot, "demo/Widget202.java", """
+        package demo;
+        public class Widget202 { }
+        """);
+    write(staticRoot, "demo/Host202s.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import jakarta.inject.Inject;
+        import static other.Holder202.Produces;
+        public class Host202s {
+          public static class Factory {
+            @Produces Widget202 make() { return null; }
+            @Inject Helper202 helper;
+          }
+        }
+        """);
+    SemanticCallFacts staticFacts = analyze(AnalysisContext.Framework.QUARKUS,
+        staticRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(staticFacts).stream()
+            .filter(item -> item.caller().contains("demo.Host202s$Factory#helper"))
+            .count(),
+        "the SINGLE-STATIC-IMPORT of the foreign Produces binds the "
+            + "simple spelling (JLS 6.4.1 — it beats the on-demand "
+            + "import), so the producer evidence declines and the "
+            + "witness arm never fabricates the inherited injection "
+            + "(pre-fix both import checks ignored the static import "
+            + "and the FALSE evidence fact shipped); facts: "
+            + injectionsFor(staticFacts));
+    // the QUALIFIED control: the canonical qualified spelling admits.
+    Path qualifiedRoot = quarkusRoot("quarkus-k202q/src/main/java");
+    write(qualifiedRoot, "other/Holder202.java", """
+        package other;
+        public class Holder202 {
+          public @interface Produces { }
+        }
+        """);
+    write(qualifiedRoot, "demo/Helper202.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper202 { }
+        """);
+    write(qualifiedRoot, "demo/Widget202.java", """
+        package demo;
+        public class Widget202 { }
+        """);
+    write(qualifiedRoot, "demo/Host202q.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import jakarta.inject.Inject;
+        import static other.Holder202.Produces;
+        public class Host202q {
+          public static class Factory {
+            @jakarta.enterprise.inject.Produces Widget202 make() { return null; }
+            @Inject Helper202 helper;
+          }
+        }
+        """);
+    SemanticCallFacts qualifiedFacts = analyze(AnalysisContext.Framework.QUARKUS,
+        qualifiedRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(qualifiedFacts).stream()
+            .filter(item -> item.caller().contains("demo.Host202q$Factory#helper"))
+            .count(),
+        "the QUALIFIED canonical Produces is immune to every simple-name "
+            + "shadow (JLS 6.4.1 binds simple names only) — the producer "
+            + "evidence admits and the witness arm keeps the genuine "
+            + "injection; facts: " + injectionsFor(qualifiedFacts));
+  }
+
+  /**
+   * K203 (#243 round-8 §8.4, 4907557144 — the INJECT gate's
+   * static-import leg): a single-static-import of a foreign Inject
+   * ({@code import static other.Holder203.Inject;} plus the
+   * wildcard) binds the simple spelling, yet the wildcard leg's
+   * clause set did not cover it — singleTypeInjectImportPresent
+   * matches only the {@code import <segments>.Inject;} form and
+   * the static keyword escaped every clause, so the plain
+   * {@code @Inject} on a witnessed base emitted the FALSE
+   * inherited fact (pre-fix 1 where 0 is required, the RED).
+   * GREEN: the wildcard leg gains the static-import conjunct (the
+   * §8.3 anchored, holder-legality-aware regex form over
+   * 'Inject'), declining ONLY when the static import actually
+   * BINDS the simple name — an on-demand static import
+   * ({@code import static other.Inject.*;}) never shadows per JLS
+   * 6.4.1 and a jakarta-qualified occurrence is immune (the §5.2
+   * pre-gate control). DIVERGENCE RECEIPT: the bot's suggested
+   * one-liner broadens clause (c) with an optional 'static'
+   * keyword — the closed plan's conjunct form is JLS-6.4.1-precise
+   * (the keyword form would decline the on-demand static import
+   * too, a genuine jakarta admit lost). Mutation M25: kill the
+   * conjunct → the static arm reds.
+   */
+  @Test
+  void k203StaticForeignInjectImportDeclines() throws IOException {
+    // the STATIC-IMPORT arm: the false inherited fact must be 0.
+    Path staticRoot = quarkusRoot("quarkus-k203s/src/main/java");
+    write(staticRoot, "other/Holder203.java", """
+        package other;
+        public class Holder203 {
+          public @interface Inject { }
+        }
+        """);
+    write(staticRoot, "demo/Helper203.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper203 { }
+        """);
+    write(staticRoot, "demo/Base203s.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta . inject . * ;
+        import static other.Holder203.Inject;
+        @ApplicationScoped
+        public abstract class Base203s {
+          @Inject Helper203 foreign;
+        }
+        """);
+    write(staticRoot, "demo/Child203s.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child203s extends Base203s { }
+        """);
+    SemanticCallFacts staticFacts = analyze(AnalysisContext.Framework.QUARKUS,
+        staticRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(staticFacts).stream()
+            .filter(item -> item.caller().contains("demo.Base203s#foreign"))
+            .count(),
+        "the SINGLE-STATIC-IMPORT of the foreign Inject binds the "
+            + "simple spelling (JLS 6.4.1) — the wildcard leg declines "
+            + "and the FALSE inherited fact never emits (pre-fix every "
+            + "clause passed: the clause-(a) matcher is already "
+            + "whitespace-tolerant and the static keyword escaped "
+            + "clause (c)); facts: " + injectionsFor(staticFacts));
+    // the QUALIFIED control: the canonical qualified spelling admits
+    // through the §5.2 pre-gate.
+    Path qualifiedRoot = quarkusRoot("quarkus-k203q/src/main/java");
+    write(qualifiedRoot, "other/Holder203.java", """
+        package other;
+        public class Holder203 {
+          public @interface Inject { }
+        }
+        """);
+    write(qualifiedRoot, "demo/Helper203.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper203 { }
+        """);
+    write(qualifiedRoot, "demo/Base203q.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta . inject . * ;
+        import static other.Holder203.Inject;
+        @ApplicationScoped
+        public abstract class Base203q {
+          @jakarta.inject.Inject Helper203 qualified;
+        }
+        """);
+    write(qualifiedRoot, "demo/Child203q.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child203q extends Base203q { }
+        """);
+    SemanticCallFacts qualifiedFacts = analyze(AnalysisContext.Framework.QUARKUS,
+        qualifiedRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(qualifiedFacts).stream()
+            .filter(item -> item.caller().contains("demo.Base203q#qualified"))
+            .count(),
+        "the QUALIFIED canonical Inject is immune to every simple-name "
+            + "shadow — the pre-namesake qualified-canonical test admits "
+            + "it (the K195 control's arm on the static-import shape); "
+            + "facts: " + injectionsFor(qualifiedFacts));
+  }
+
+  /**
+   * K189b (#243 round-8 §8.8, 4906532040's follow-up 4907575014 —
+   * the cap-ordering interaction pinned at an INHERITED-FIELD
+   * site): K189 pins the #200×#211 both-apply interaction only at
+   * Base189#init (an inherited INITIALIZER); the bot confirmed the
+   * precedence but could not verify the interaction at a field
+   * site. The full trigger set transplanted: the qualifier request
+   * on the FIELD filters out the escape-spelled declined
+   * competitor (activeTypeMatchDeclined) while the surviving
+   * producer row rests on the javac-disprovable textual descriptor
+   * (producerSignatureMatchUnproven) — the interaction must keep
+   * the STRONGER UNRESOLVED. The M10 kill (the reorder) reds K186
+   * + K189 + this arm (the list, not the count, is authoritative).
+   */
+  @Test
+  void k189bCapOrderingInheritedFieldSite() throws IOException {
+    Path project = quarkusRoot("quarkus-k189b");
+    Path sourceRoot = project.resolve("src/main/java");
+    Path classes = Files.createDirectories(project.resolve("classes"));
+    Path external = Files.createDirectories(project.resolve("external-src"));
+    write(external, "demo/StringBase189b.java",
+        "package demo; public class StringBase189b { public class String { } }\n");
+    org.junit.jupiter.api.Assertions.assertEquals(0,
+        javax.tools.ToolProvider.getSystemJavaCompiler().run(
+            null, null, null, "--release", "17", "-d", classes.toString(),
+            external.resolve("demo/StringBase189b.java").toString()),
+        "classpath dependency compile failed");
+    write(sourceRoot, "demo/Shared189b.java", """
+        package demo;
+        public interface Shared189b { }
+        """);
+    write(sourceRoot, "demo/Foo.java", """
+        package demo;
+        public @interface Foo { String value() default ""; }
+        """);
+    write(sourceRoot, "demo/Base189b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import jakarta.inject.Named;
+        @ApplicationScoped
+        public abstract class Base189b {
+          @Inject @Named("w") public Shared189b shared;
+        }
+        """);
+    write(sourceRoot, "demo/Child189b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child189b extends Base189b { }
+        class Side189b { }
+        """);
+    write(sourceRoot, "demo/Compet189b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped @Fo\\u006f("x") public class Compet189b implements Shared189b { }
+        """);
+    write(sourceRoot, "demo/Config189b.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        public class Config189b extends StringBase189b {
+          @Produces public Shared189b make(String s) { return null; }
+          public Shared189b make(java.lang.String s) { return null; }
+          class Helper { }
+        }
+        """);
+
+    AnalysisContext context = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspath(List.of(classes))
+        .dependencyClasspathRequired(false)
+        .frameworkBindingMetadata(new AnalysisContext.FrameworkBindingMetadata(
+            "0.1.0",
+            List.of(new AnalysisContext.BindingCandidateMetadata(
+                "makeRow", "demo.Shared189b", List.of(), List.of("Named:w"),
+                "producer", "demo.Config189b", "make",
+                "(Ljava/lang/String;)Ldemo/Shared189b;",
+                List.of(), List.of(), Boolean.TRUE, false, false, null, null)),
+            List.of(new AnalysisContext.ResolvedBindingMetadata(
+                "binding189b", "demo.Base189b", "shared", "Shared189b", null,
+                List.of("Named:w"), "makeRow", Boolean.TRUE, true,
+                "selected producer row", null, null)),
+            List.of()))
+        .frameworkMetadata(metadata("quarkus-cdi-annotations"))
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+
+    SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    List<SemanticCallFacts.Fact> injections = injectionsFor(facts);
+    List<SemanticCallFacts.Fact> field = injections.stream()
+        .filter(item -> item.caller().contains("demo.Base189b#shared"))
+        .toList();
+    assertEquals(1, field.size(),
+        "the INHERITED-FIELD site emits (the producer row survives the "
+            + "requested-qualifier filter); facts: " + injections);
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, field.get(0).certainty(),
+        "the INTERACTION at the INHERITED-FIELD site: the hidden "
+            + "declined competitor (activeTypeMatchDeclined, the #200 "
+            + "POSSIBLE cap) AND the producer-signature row on the "
+            + "javac-disprovable textual descriptor (the #211 UNRESOLVED "
+            + "cap) BOTH apply — the STRONGER UNRESOLVED must win at a "
+            + "field site exactly as at the initializer site (the M10 "
+            + "kill reds this arm); facts: " + injections);
+    List<SemanticCallFacts.Evidence> evidences = field.get(0).evidence();
+    assertTrue(
+        evidences.stream().anyMatch(item -> "bean_candidate".equals(item.kind())
+            && "makeRow".equals(item.attributes().get("candidateMetadataId"))
+            && "true".equals(item.attributes().get("producer"))
+            && "(Ljava/lang/String;)Ldemo/Shared189b;"
+                .equals(item.attributes().get("targetDescriptor"))),
+        "the surviving fact IS the producer row at the field site; "
+            + "evidence: " + evidences);
+    assertTrue(
+        evidences.stream().anyMatch(item -> "injection_point".equals(item.kind())
+            && "Named:w".equals(item.attributes().get("qualifiers"))),
+        "the qualifier row rides the injection_point evidence; evidence: "
+            + evidences);
+    assertEquals("true",
+        evidences.stream()
+            .map(item -> item.attributes().get("javacCompetitorQualifierDeclined"))
+            .filter(java.util.Objects::nonNull)
+            .findFirst().orElse(null),
+        "the declined competitor is visible on the surviving fact "
+            + "(javacCompetitorQualifierDeclined=true); evidence: "
+            + evidences);
+  }
+
+  // ------------------------------------------------------------------
+  // ROUND-8 BY-RUN DISPOSITIONS (receipted in the GREEN commit message
+  // and RESOLUTION-243-CR2's round-8 section — never silent drops):
+  //
+  // §8.8 SITE (b) — the PRODUCER-ONLY NESTED FACTORY site is
+  // UNREACHABLE by run: the transplanted trigger set emitted the
+  // field's fact at UNRESOLVED with javacCompetitorQualifierDeclined
+  // recorded, but the producer row NEVER joined the point's matches
+  // (the #211 producer-signature cap has no row to test at a
+  // non-bean site) — the plan's anticipated "a producer-only
+  // factory may not ride the qualifier-request path", verified by
+  // run, so NO cell pins the both-apply interaction there and the
+  // M10 cell list is K186 + K189 + K189b (the inherited-field arm).
+  //
+  // §8.11 — the mixed-brand window (`@jakarta.inject.Inject
+  // @other.Inject Helper x;`, namesake-free, wildcard import)
+  // emits exactly ONE fact by run: the field's GENUINE jakarta
+  // identity at POSSIBLE. No distinct foreign-annotation fact is
+  // observable (the fact identity is field-level; a foreign point
+  // admitted through the window-level pre-gate would emit a fact
+  // indistinguishable from the genuine one and dedup-collapse).
+  // The suspected namesake-free false-DEFINITE vector is NOT LIVE
+  // — neither step-2 branch fires (no fix candidate, no
+  // namesake-conditioned pin), and the plan's mandated kill
+  // (the pre-gate's window-to-occurrence tightening) cannot red a
+  // count that never changes — so the characterization is
+  // receipted and the probe dropped, per the §8.11 discipline.
+  // ------------------------------------------------------------------
 
   /**
    * K150 (#243 item 1, C7vu-, RED): inherited INITIALIZER methods
