@@ -19657,6 +19657,102 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K211 (#274 item 1, 4918885360 — the CONSUMER surface): the
+   * post-name `[]` ranks stayed on the NAME token, so
+   * injectionSiteAttributes wrote parameter.type() — `Helper` — into
+   * the emitted `parameter` evidence for a tab-separated `Helper[]`
+   * parameter (the space-separated `Helper h[]` form loses its
+   * dimensions the same way at base). RED by run pre-fix: the
+   * evidence attribute reads `Helper`; GREEN: `Helper[]` (both
+   * roots). The K208 harness shape (analyzeVerified + binding row)
+   * carries the initializer fact; no receiver is needed.
+   */
+  @Test
+  void k211PostNameDimensionsReachParameterEvidence() throws IOException {
+    Path tabRoot = quarkusRoot("quarkus-k211a/src/main/java");
+    write(tabRoot, "demo/Helper211.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper211 { }
+        """);
+    write(tabRoot, "demo/Base211.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base211 {
+          @Inject public void init(Helper211\th[]) { }
+        }
+        """);
+    write(tabRoot, "demo/Child211.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child211 extends Base211 { }
+        """);
+    SemanticCallFacts tab = analyzeVerified(tabRoot, new AnalysisContext.BindingCandidateMetadata(
+        "demo.Helper211", "demo.Helper211", List.of("demo.Helper211"), List.of(),
+        "class", Boolean.TRUE, false, false));
+    assertEquals(1, injectionsFor(tab).stream()
+            .filter(item -> item.caller().contains("demo.Base211#init"))
+            .count(),
+        "the tab-separated array initializer admits (non-vacuity); facts: "
+            + injectionsFor(tab));
+    assertEquals("Helper211[]", injectionPointParameter(tab, "demo.Base211#init"),
+        "the post-name `[]` ranks belong to the TYPE — the emitted "
+            + "`parameter` evidence must read Helper211[] (pre-fix the "
+            + "ranks stayed on the name token and the evidence read "
+            + "Helper211 — 4918885360)");
+    Path spacedRoot = quarkusRoot("quarkus-k211s/src/main/java");
+    write(spacedRoot, "demo/Helper211s.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper211s { }
+        """);
+    write(spacedRoot, "demo/Base211s.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base211s {
+          @Inject public void init(Helper211s h[]) { }
+        }
+        """);
+    write(spacedRoot, "demo/Child211s.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child211s extends Base211s { }
+        """);
+    SemanticCallFacts spaced = analyzeVerified(spacedRoot,
+        new AnalysisContext.BindingCandidateMetadata(
+            "demo.Helper211s", "demo.Helper211s", List.of("demo.Helper211s"), List.of(),
+            "class", Boolean.TRUE, false, false));
+    assertEquals(1, injectionsFor(spaced).stream()
+            .filter(item -> item.caller().contains("demo.Base211s#init"))
+            .count(),
+        "the space-separated array initializer admits (non-vacuity); facts: "
+            + injectionsFor(spaced));
+    assertEquals("Helper211s[]", injectionPointParameter(spaced, "demo.Base211s#init"),
+        "the SPACE-separated post-name form loses its dimensions the "
+            + "same way at base — corrected too (4918885360)");
+  }
+
+  /** Returns the emitted `parameter` evidence attribute for one caller. */
+  private static String injectionPointParameter(SemanticCallFacts facts, String caller) {
+    return facts.frameworkFacts().stream()
+        .filter(item -> item.caller().contains(caller))
+        .flatMap(item -> item.evidence().stream())
+        .filter(evidence -> evidence.kind().equals("injection_point"))
+        .map(evidence -> evidence.attributes().get("parameter"))
+        .filter(value -> value != null)
+        .findFirst()
+        .orElseThrow();
+  }
+
+  /**
    * K189b (#243 round-8 §8.8, 4906532040's follow-up 4907575014 —
    * the cap-ordering interaction pinned at an INHERITED-FIELD
    * site): K189 pins the #200×#211 both-apply interaction only at
