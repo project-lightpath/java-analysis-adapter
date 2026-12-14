@@ -52,9 +52,11 @@ FIX — FOUR drop sites, all at the KEY-MACHINERY layer (never the
 shared SourceMetadataScanner.parameters seam), one shared helper
 `receiverDropped(parameters, declaringTypeSimpleName)` in
 InheritedInjectionKeys: drop a LEADING text parameter NAMED `this`
-whose type matches the declaring type's simple name (JLS 8.10: the
-non-inner receiver's name IS `this` — a formal parameter can never
-be named `this`, a reserved literal):
+whose type matches the declaring type's simple name (JLS 8.4.1,
+and 8.8.1 for constructors: the receiver parameter's name IS `this`
+— a formal parameter can never be named `this`, a reserved
+literal; the §5.9 round-7 fold corrects this section's former
+JLS 8.10 citation — 8.10 is Record Classes):
 (i) initializerMemberKey's TEXT arm (the point-side key render),
 (ii) declaredInitializerKeys (the child-side key +arity),
 (iii) ownerMethodOrNull's candidate-arity comparison (:363 — the

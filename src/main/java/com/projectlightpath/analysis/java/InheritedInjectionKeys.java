@@ -113,19 +113,20 @@ final class InheritedInjectionKeys {
    * as a direct occurrence (the #250 mint-level closure pins the
    * mint half; this gate pins both NEW arms).
    *
-   * <p>DOCUMENTED RESIDUAL (#246-route, the implementation-review
-   * round-1 finding 3 — decline-direction, the same seam family
-   * the @Observes base-eligibility gate already manifests): a
-   * genuine jakarta {@code @Inject} spelled plainly under an
-   * ON-DEMAND import ({@code import jakarta.inject.*;}) declines
-   * here — canonicalAnnotationOccurrences' simple-spelling arm
-   * admits via explicit single-type imports only (importedTypes
-   * has no wildcard arm), while the mint still admits the point
-   * (the brand-blind regex), so the NEW arms lose the inherited
-   * fact. The wildcard-import seam is pre-existing
-   * (#246 item B's family — cdiProducerAnnotation grew its own
-   * explicit wildcard arm, TextLayer12:291-294); widening the
-   * shared helper is #246 scope, never in-PR.
+   * <p>RESIDUAL HISTORY (CR3 §5.17, replacing the R5 note): the
+   * former paragraph claimed a genuine jakarta {@code @Inject}
+   * spelled plainly under an ON-DEMAND import
+   * ({@code import jakarta.inject.*;}) declines here — superseded
+   * by the wildcard leg below, which admits the arbitrated shape.
+   * The @Observes half of the R5 residual REMAINS (decline-direction,
+   * the same seam family the @Observes base-eligibility gate
+   * already manifests — that half's resolution is #246/follow-up
+   * scope): the observer gates' simple-spelling admits under
+   * wildcard imports ride the same shared
+   * {@code canonicalAnnotationOccurrences} seam, whose
+   * simple-spelling arm admits via explicit single-type imports
+   * only ({@code importedTypes} has no wildcard arm), and widening
+   * the shared helper is #246 scope, never in-PR.
    */
   private static boolean directCanonicalInjectAbsent(
       SourceMetadataScanner scanner,
@@ -136,6 +137,30 @@ final class InheritedInjectionKeys {
       // the literal-anchor decline and an EMPTY one a malformed
       // window — both fail-closed, never a silent pass.
       return true;
+    }
+    // CR3 §5.2 (round-7 4907176330): the PRE-NAMESAKE
+    // qualified-canonical test. A QUALIFIED CANONICAL occurrence —
+    // the source carries a '.' AND the annotationType is in
+    // CANONICAL_INJECT_ANNOTATIONS — is immune to every simple-name
+    // shadow (JLS 6.4.1 binds SIMPLE names only), so it admits
+    // BEFORE the inherited-namesake gate that would otherwise lose
+    // the qualified canonical fact (K195). A FOREIGN qualified
+    // spelling (@other.Inject) fails the canonical-identity
+    // conjunct and falls through to the gates below (K195's
+    // combined control pins the discrimination). The single-type
+    // arm stays BELOW the namesake gate UNCHANGED: its
+    // simple-spelling admit is same-file-guarded only (invisible
+    // to a cross-file inherited namesake), and hoisting its
+    // UNGUARDED qualified admit above the gate would re-admit
+    // K191i's inherited-namesake window through it and fabricate
+    // the inherited fact — the primary bug class.
+    boolean qualifiedCanonicalInjectOccurrence =
+        SourceMetadataScanner.annotationOccurrences(window, "Inject").stream()
+            .anyMatch(occurrence -> occurrence.source().contains(".")
+                && CANONICAL_INJECT_ANNOTATIONS.contains(
+                    SourceMetadataScanner.annotationType(occurrence.source())));
+    if (qualifiedCanonicalInjectOccurrence) {
+      return false;
     }
     // The SIMPLE-spelling shadow predicates shared by BOTH import
     // arms (CR3 1.4(b)/1.5, the plan-review's shared form): an
@@ -163,17 +188,29 @@ final class InheritedInjectionKeys {
     // ArC-truthful binding when the file is arbitration-clean.
     // The five clauses (the plan's closed arbitration):
     if (sourceWideWildcardInjectImport(point.file())
+        // CR3 §5.1 (round-7 4907176332 + implrev-1): the
+        // WINDOW-LEVEL occurrence conjunct. The five clauses are
+        // all FILE-level, so a FOREIGN-QUALIFIED @other.Inject
+        // point — or a token surviving only inside masked
+        // annotation ARGS (@Wrap(@Inject)) — in a
+        // wildcard-importing file passed every one of them and
+        // ADMITTED (K194, the false-DEFINITE class; the leg's
+        // former rationalizing comment — "a simple occurrence
+        // exists because the mint minted it" — was FALSE: the
+        // brand-blind mint also mints qualified spellings). The
+        // window must carry a SIMPLE-spelling @Inject occurrence
+        // (a source with no '.', the isSimpleObserves mirror).
+        && SourceMetadataScanner.annotationOccurrences(window, "Inject").stream()
+            .anyMatch(occurrence -> !occurrence.source().contains("."))
         && !singleTypeInjectImportPresent(point.file())
         && !samePackageTopLevelInject(scanner, point.file(), point.ownerType())
         && !sameCompilationUnitTopLevelInject(point.file())
         && !SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
             point.file(), "Inject", point.ownerType())) {
-      // A simple @Inject occurrence exists (the mint minted it and
-      // the single-type arm did not admit — the only remaining
-      // candidate spelling of the direct token), the wildcard
-      // canonical import exists, and every JLS 6.4.1 precedence
-      // shadow that could rebind the simple spelling is absent:
-      // the jakarta binding is proven.
+      // The wildcard canonical import exists, the window's direct
+      // token is the SIMPLE spelling, and every JLS 6.4.1
+      // precedence shadow that could rebind the simple spelling is
+      // absent: the jakarta binding is proven.
       return false;
     }
     return true;
@@ -183,12 +220,19 @@ final class InheritedInjectionKeys {
    * CR3 1.5 clause (a): a literal-masked-source match for the
    * CANONICAL package's on-demand import (the k143b discipline —
    * the wildcardCdiImporter precedent's form; jakarta only, the
-   * ArC 3.40.1 jakarta-native line).
+   * ArC 3.40.1 jakarta-native line). CR3 §5.5(a) (round-7
+   * 4907176335): WHITESPACE-TOLERANT — 'import jakarta . inject .
+   * * ;' is equivalent Java (JLS 7.5.2) and the compact regex
+   * missed it, silently declining a clean arbitrated admit (K197).
+   * The shared wildcardCdiImporter / extractImportedNames seams
+   * keep their compact spellings (§5.5(d)/(e) — the #246 receipts:
+   * pre-existing shared seams; the walk-local fixes cover this
+   * PR's reachable arms only).
    */
   private static boolean sourceWideWildcardInjectImport(
       SourceMetadataScannerState.SourceFile file) {
     return java.util.regex.Pattern
-        .compile("(?m)\\bimport\\s+jakarta\\.inject\\.\\*\\s*;")
+        .compile("(?m)\\bimport\\s+jakarta\\s*\\.\\s*inject\\s*\\.\\s*\\*\\s*;")
         .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource())
         .find();
   }
@@ -198,13 +242,17 @@ final class InheritedInjectionKeys {
    * wildcard (JLS 6.4.1) — when one exists the simple spelling
    * binds to IT (the canonical spelling admits via the single-type
    * arm above when it is the jakarta one; a foreign one declines
-   * correctly — and the wildcard leg never re-admits).
+   * correctly — and the wildcard leg never re-admits). CR3 §5.5(b)
+   * (round-7 4907176335): WHITESPACE-TOLERANT — the
+   * qualified-prefix family takes the same tolerance as §5.5(a)
+   * ('import other . Inject ;' is equivalent Java, JLS 7.5.1);
+   * audited by run against every existing consumer.
    */
   private static boolean singleTypeInjectImportPresent(
       SourceMetadataScannerState.SourceFile file) {
     return java.util.regex.Pattern
         .compile(
-            "(?m)\\bimport\\s+(?:[A-Za-z_][\\w.]*)?\\.?Inject\\s*;")
+            "(?m)\\bimport\\s+(?:[A-Za-z_$][\\w$]*\\s*\\.\\s*)*Inject\\s*;")
         .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource())
         .find();
   }
@@ -214,12 +262,32 @@ final class InheritedInjectionKeys {
    * in ANOTHER compilation unit beats the on-demand import (JLS
    * 6.5.5). The K38 walk's shape: every file's top-level
    * declarations, same-package comparison on the owner's package
-   * prefix.
+   * prefix. CR3 §5.8 (round-7 implrev-3) parameterizes the walk
+   * over the namesake simple name so the producer-EVIDENCE walk's
+   * own admit can share the boolean decline form (an any-match →
+   * true walk over the package's other CUs) — NEVER the private
+   * Optional-returning InheritedSuperclassResolution.samePackageTypeName,
+   * whose ambiguity-abstention semantics are the wrong contract
+   * for a boolean decline.
    */
   private static boolean samePackageTopLevelInject(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String ownerType) {
+    return samePackageTopLevelTypeNamesake(scanner, file, ownerType, "Inject");
+  }
+
+  /**
+   * CR3 §5.8 (round-7 implrev-3): the §1.5 clause-(d) precedent's
+   * boolean decline form, parameterized over the namesake simple
+   * name — package-private for the producer-evidence walk's own
+   * admit in FrameworkBeanScanning (the K198 transposition).
+   */
+  static boolean samePackageTopLevelTypeNamesake(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerType,
+      String simpleName) {
     String ownerPackage = packagePrefixOf(ownerType);
     for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
       if (candidate.path().equals(file.path())) {
@@ -230,7 +298,7 @@ final class InheritedInjectionKeys {
       }
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(candidate)) {
-        if ("Inject".equals(type.name())
+        if (simpleName.equals(type.name())
             && !scanner.isLocalType(candidate, type)
             && isTopLevelDeclaration(candidate, type)) {
           return true;
@@ -489,7 +557,7 @@ final class InheritedInjectionKeys {
       if (candidate.name().equals(member)
           && sourceOffset >= candidate.start()
           && sourceOffset < candidate.end()
-          && receiverTolerantArity(scanner, file, candidate, arity)
+          && receiverTolerantArity(file, candidate, arity)
           && scanner.typeContaining(
                   file, SourceMetadataScanner.declarationStart(file, candidate.start()))
               .equals(ownerType)) {
@@ -829,26 +897,51 @@ final class InheritedInjectionKeys {
   /**
    * CR3 1.2 (4906532061, K188): drops a LEADING receiver parameter
    * from the TEXTUAL parameter list — a parameter NAMED `this`
-   * whose type matches the declaring type's simple name (JLS 8.10:
-   * the non-inner receiver's name IS `this`; a formal parameter
-   * can never be named `this`, a reserved literal). javac/jandex
+   * whose type matches the declaring type's simple name (JLS
+   * 8.4.1, and 8.8.1 for constructors: the receiver parameter's
+   * name IS `this`; a formal parameter can never be named `this`,
+   * a reserved literal — so a this-named leading parameter is
+   * ALWAYS a genuine receiver, and the type conjunct can never
+   * FALSE-drop a formal parameter; the key-identity half is
+   * decline-safe by construction, probe-verified). javac/jandex
    * exclude the receiver from method parameters, so the textual
    * key machinery (which counts it) diverges from ArC's true
    * override decision. FOUR sites consult this: the point-side TEXT
    * arm (initializerMemberKey), the child-side declaredInitializerKeys,
    * ownerMethodOrNull's locator-arity comparison, and the point-side
-   * metadata arity in memberKeysByOwner. RESIDUALS (receipted):
-   * the inner-class `ClassName` spelling and any receiver whose TYPE
-   * spelling is not the bare simple name (`com.demo.Child188 this`)
-   * are NOT dropped — a formal parameter may legally carry such a
-   * name, the textual layer cannot disambiguate, and the
-   * key-identity half is decline-safe (leg-2 abstention) while the
-   * ARITY half is a CONTRIVED FALSE-DEFINITE residual (follow-up
-   * scope, never called decline-safe); the OBSERVER channel's
-   * textSignatureKey reads the same textual list — decline-direction
-   * only there (a lost suppression = an extra observer fact, the
-   * documented one-side over-approximation; no ladder interaction).
-   * CLASS PRECEDENT (AGENTS): receiverParameterAbstains
+   * metadata arity in memberKeysByOwner. CR3 §5.9 (round-7
+   * 4907176338 + implrev-7): the simple name is the last segment
+   * after '.' OR '$' — a static-nested owner demo.Host$Kid renders
+   * Kid, so the legal 'Kid this' receiver drops (K199; probed by
+   * run under the pinned Temurin: 'Kid this' in a static nested
+   * class COMPILES, 'Foo$Bar this' in a top-level Foo$Bar COMPILES
+   * while 'Bar this' is REJECTED — cannot find symbol). RESIDUALS
+   * (BOTH $-miss manifestations receipted, the decline-safe miss
+   * class; follow-up scope, never in-PR): (i) a top-level class
+   * literally named Foo$Bar — its legal receiver 'Foo$Bar this'
+   * does not match the split tail 'Bar' → missed drop → the
+   * contrived arity-half false-DEFINITE residual (the §1.2
+   * residual-(a) class); (ii) a nested class whose simple name
+   * itself contains '$' (Outer.Kid$Extra — legal receiver
+   * 'Kid$Extra this' ≠ split tail 'Extra') → missed drop, same
+   * class. Also NOT dropped: the inner-class `ClassName` spelling
+   * and any receiver whose TYPE spelling is not the bare simple
+   * name (`com.demo.Child188 this`) — a formal parameter may
+   * legally carry such a name, the textual layer cannot
+   * disambiguate, and the key-identity half is decline-safe
+   * (leg-2 abstention) while the ARITY half is a CONTRIVED
+   * FALSE-DEFINITE residual (never called decline-safe); the
+   * OBSERVER channel's textSignatureKey reads the same textual
+   * list — decline-direction only there (a lost suppression = an
+   * extra observer fact, the documented one-side
+   * over-approximation; no ladder interaction). The RECEIVER
+   * PARAMETER's OWN minted injection point (a receiver on the
+   * BASE's @Inject initializer mints a point for it) is the
+   * METADATA-seam residual of the shared
+   * SourceMetadataScanner.parameters seam this fix deliberately
+   * never touches — a bounded extra POSSIBLE fact,
+   * decline-direction, #246 family (receipted at K188b). CLASS
+   * PRECEDENT (AGENTS): receiverParameterAbstains
    * (JavacInjectionContractMigrationTest, CodeRabbit 4724039702) is
    * the prior fixed instance of the receiver-arity class — the
    * SHAPES seam abstains and stays green; untouched here.
@@ -872,16 +965,17 @@ final class InheritedInjectionKeys {
    * RECEIVER-TOLERANT — the caller passes the POST-DROP arity (the
    * point's effective parameter count), while the candidate's RAW
    * textual parameters may still carry the receiver (one more than
-   * the effective count). A candidate matches when its raw count
-   * equals the effective arity (receiver-free) OR effective+1 with
-   * a receiver-shaped first parameter. Without this tolerance the
-   * correlating receiver child REGRESSES: the locator returns null,
-   * the child falls to the TEXT key, and a correct suppression
-   * becomes a lost-fact text sibling (the plan review's missing
-   * site).
+   * the effective count). This helper consults its OWN tolerant
+   * form (raw-count == effective, or effective+1 with a
+   * this-named first parameter) — never receiverDropped, whose
+   * simple-name type conjunct would additionally require the
+   * declaring type's spelling. A DEFENSIVE site: the windowed
+   * declaration-identity check abstains receiver-bearing
+   * correlations deterministically, so no current shape
+   * discriminates the tolerance — the by-run probe receipt lives
+   * in RESOLUTION-243-CR2's round-7 section (§5.11, implrev-9).
    */
   private static boolean receiverTolerantArity(
-      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.MethodInfo candidate,
       int effectiveArity) {
@@ -898,8 +992,13 @@ final class InheritedInjectionKeys {
   }
 
   private static String simpleNameOf(String typeName) {
-    int lastDot = typeName.lastIndexOf('.');
-    return lastDot < 0 ? typeName : typeName.substring(lastDot + 1);
+    // CR3 §5.9: the last segment after '.' OR '$' — a static-nested
+    // owner demo.Host$Kid renders Kid (the legal receiver spelling),
+    // while a $-literal top-level name or a nested name CONTAINING '$'
+    // misses the drop (both manifestations receipted in
+    // receiverDropped's javadoc — the decline-safe miss class).
+    int cut = Math.max(typeName.lastIndexOf('.'), typeName.lastIndexOf('$'));
+    return cut < 0 ? typeName : typeName.substring(cut + 1);
   }
 
   /** The name section of a built key — the prefix before the first NUL. */

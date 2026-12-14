@@ -632,9 +632,13 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // UNRESOLVED; the pre-fix order short-circuited POSSIBLE and
       // silently skipped the UNRESOLVED caps. NOTE: the sibling
       // interaction with the PRE-EXISTING activeTypeMatchDeclined
-      // POSSIBLE cap above (PR #200) is the same ordering class —
-      // routed to #246 per the boundary rule, out of this issue's
-      // scope (never re-ordered in-PR).
+      // POSSIBLE cap above (PR #200) was routed to #246 by the R5
+      // disposition — SUPERSEDED by the R6 reorder (4906532040's
+      // explicit finding, five lines up): the wholesale
+      // UNRESOLVED-before-POSSIBLE move covers the pure
+      // PR-#200×#211 interaction on NON-witnessed points too (the
+      // supersession receipt in RESOLUTION-243-CR2's round-6
+      // section; never re-opened in-PR).
       if (request.witnessRetentionAbstention()) {
         return SemanticCallFacts.Certainty.POSSIBLE;
       }

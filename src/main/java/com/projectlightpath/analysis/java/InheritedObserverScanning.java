@@ -222,12 +222,26 @@ final class InheritedObserverScanning {
    * maskStringLiterals interposed (the full C7vu5 discipline — a
    * two-literal shape around the real @Observes no longer
    * suppresses the witness mint, K127g).
+   * CR3 §5.3 (round-7 4907176356, K196): the K190b shadow gate is
+   * PER-OCCURRENCE, not per-method — the round-6 method-level gate
+   * declined a method carrying BOTH spellings under an inherited
+   * namesake wholesale, losing the QUALIFIED canonical fact. Under
+   * a namesake the walk blanks the SIMPLE spellings from the
+   * masked parameter window (the isSimpleObserves mirror) and the
+   * canonical admit runs over the surviving QUALIFIED spellings; a
+   * simple-only window blanks to nothing and declines (the K190b
+   * pin), a qualified canonical occurrence still admits (K196),
+   * and a namesake-free window is byte-identical to the round-6
+   * pipeline.
    */
   private static List<SourceMetadataScannerState.MethodInfo>
       unshadowedCanonicalObservesMethods(
           SourceMetadataScanner scanner,
           SourceMetadataScannerState.SourceFile file,
           String typeName) {
+    boolean inheritedObservesNamesake =
+        InheritedSuperclassResolution.inheritedMemberTypeShadowsImportIncludingSelf(
+            scanner, file, "Observes", typeName);
     List<SourceMetadataScannerState.MethodInfo> admitted
         = new ArrayList<>();
     for (SourceMetadataScannerState.MethodInfo method
@@ -237,16 +251,15 @@ final class InheritedObserverScanning {
           .equals(typeName)) {
         continue;
       }
-      if (!observesNotShadowed(scanner, file, typeName, method)) {
-        continue;
-      }
+      String masked = SourceMetadataScanner.maskAnnotationArguments(
+          SourceMetadataScanner.maskStringLiterals(
+              SourceMetadataScanner.stripComments(method.parameters())));
+      String arbitrated =
+          inheritedObservesNamesake ? simpleObservesBlanked(masked) : masked;
       if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
               file,
               typeName,
-              SourceMetadataScanner.maskAnnotationArguments(
-                  SourceMetadataScanner.maskStringLiterals(
-                      SourceMetadataScanner.stripComments(
-                          method.parameters()))),
+              arbitrated,
               "Observes", observesCanonicalNames(), false)
           .isEmpty()) {
         admitted.add(method);
@@ -256,37 +269,19 @@ final class InheritedObserverScanning {
   }
 
   /**
-   * CR3 §1.4(c) (4906532044, K190b): the inherited-member shadow —
-   * an INHERITED member {@code @interface Observes} (from a
-   * cross-file superclass) binds the simple spelling per JLS
-   * 6.4.1, so a simple-@Observes method bound to a namesake is not
-   * a jakarta observer. Both the base-key pass and the twin-map
-   * pass consult THIS gate (the two call sites of the class
-   * sweep); the canonicalAnnotationOccurrences helper's own guard
-   * is same-file only.
+   * CR3 §5.3 (round-7 4907176356): blanks the SIMPLE
+   * {@code @Observes} spellings from the masked parameter window —
+   * an equal-length space fill, so the canonical admit that follows
+   * runs over the surviving QUALIFIED spellings only. The mint
+   * anchors at the '@', and a qualified spelling carries its dots
+   * before the simple name, so the literal "{@code @Observes}"
+   * never appears inside a qualified occurrence; annotation ARGS
+   * are already blanked by the caller's mask, so a nested
+   * {@code @Wrap(@Observes)} value cannot survive here.
    */
-  private static boolean observesNotShadowed(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String typeName,
-      SourceMetadataScannerState.MethodInfo method) {
-    return !InheritedSuperclassResolution
-        .inheritedMemberTypeShadowsImportIncludingSelf(
-            scanner, file, "Observes", typeName)
-        || !isSimpleObserves(file, method);
-  }
-
-  /**
-   * True when the method's parameter list carries a SIMPLE-spelling
-   * @Observes (the only spelling an inherited namesake can bind — a
-   * qualified occurrence always names its annotation).
-   */
-  private static boolean isSimpleObserves(
-      SourceMetadataScannerState.SourceFile file,
-      SourceMetadataScannerState.MethodInfo method) {
-    return SourceMetadataScanner.annotationOccurrences(
-            method.parameters(), "Observes").stream()
-        .anyMatch(occurrence -> !occurrence.source().contains("."));
+  private static String simpleObservesBlanked(String masked) {
+    return java.util.regex.Pattern.compile("@Observes\\b").matcher(masked)
+        .replaceAll(match -> " ".repeat(match.group().length()));
   }
 
   /**

@@ -16858,31 +16858,38 @@ final class FrameworkEntrypointFactsTest {
             + "facts: " + facts.frameworkFacts());
   }
 
-  /**
+    /**
    * K193 (#243 round-6 4906532069 — the §1.7 PIN cell, REDESIGNED in
-   * round-7 §5.14 (4907176368) with the kill-DISCRIMINATING shape
-   * the K188 born-green lesson demands): the K155 owner-filter shape
-   * + the twin machinery in one MULTI-TYPE file — a same-file base
-   * observe with a same-name overload in a SIBLING nested type, and
-   * BOTH SIDES CLEAN with RESPELLED child parameters (the child
+   * round-7 §5.14 (4907176368) with the kill-discriminating shape
+   * the by-run mechanics demand): the K155 owner-filter shape + the
+   * twin machinery in one MULTI-TYPE file — a same-file base
+   * observe, a same-name overload in a SIBLING top-level type, and
+   * a bean child carrying BOTH the RESPELLED override (the child
    * spells {@code java.lang.String} where the base spells
-   * {@code String}, the K116 shape; the comment-corrupted-child
-   * element of the round-6 cell is REMOVED — its kill state shifted
-   * both sides to EQUAL text keys, so the kill reded nothing). The
-   * strict retry's bijection must stay OWNER-SCOPED for every pass:
-   * owner-scoped, both sides canonicalize against their OWN
-   * declaration groups and the erasure collides — the child's
-   * declaration costs the base's key (GREEN: 0 base facts). UNSCOPED,
-   * the declaration-set bijection abstains (the sibling's (Integer)
-   * overload and the cross-owner same-name declarations inflate the
-   * group), both sides fall to DIFFERENT text keys, the suppression
-   * breaks, and the base gains 1 EXTRA fact (the kill's RED).
-   * GREEN by construction today (the pin). §5.13 (4907176364): the
+   * {@code String}, the K116 shape) AND its own same-name (Integer)
+   * OVERLOAD. The (Integer) overload lives INSIDE the child because
+   * the index-side memberGroup is OWNER-scoped: a one-member group
+   * correlates through the unique-member path without ever
+   * consulting the textual sibling list, so a CROSS-owner overload
+   * alone can never make the bijection run (probed by run — the
+   * plan's "2-vs-1 also abstains" premise is disproved; the
+   * same-owner overload is what reaches the bijection, the K155
+   * CR-7 shape). OWNER-SCOPED, both sides canonicalize — the
+   * child's two-member group bijects onto its own two declarations
+   * — and the erasure collides with the base's canonical key: the
+   * child's declaration costs the base's key (GREEN: 0 base facts).
+   * UNSCOPED, the child's bijection compares the file's FOUR
+   * cross-owner same-name declarations against its TWO indexed
+   * members, abstains, the override falls to a TEXT key no twin can
+   * equal ({@code java.lang.String} ≠ the base's {@code String}
+   * spelling — the K183 twin guard cannot mask the abstention, the
+   * round-6 cell's kill-proofness), and the base gains 1 EXTRA fact
+   * (the kill's RED, verified by run). §5.13 (4907176364): the
    * fixture file carries its public type's name (Base193.java,
    * JLS 7.6 — Pair193.java never compiled, so the pre-rename green
    * rode a build-failed index and the strict retry could never
-   * fire; post-rename the canonicalization + twin suppression
-   * mechanism is live, receipted by the §5.14 kill).
+   * fire; post-rename the canonicalization + suppression mechanism
+   * is live, receipted by the §5.14 kill).
    */
   @Test
   void k193OwnerFilterConsistencyUnderTwinMachinery() throws IOException {
@@ -16903,28 +16910,30 @@ final class FrameworkEntrypointFactsTest {
         @ApplicationScoped
         class Child193 extends Base193 {
           void onEvt(@Observes java.lang.String event) { }
+          void onEvt(@Observes Integer event) { }
         }
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         QUARKUS_OBSERVER);
-    assertEquals(1, entrypoints(facts, "demo.Child193#onEvt").size(),
-        "the child's own respelled observe emits through the direct "
-            + "arm; facts: " + facts.frameworkFacts());
+    assertEquals(2, entrypoints(facts, "demo.Child193#onEvt").size(),
+        "the child's respelled override and its own overload both emit "
+            + "through the direct arm (the K155 parity); facts: "
+            + facts.frameworkFacts());
     assertEquals(0, entrypoints(facts, "demo.Base193#onEvt").size(),
         "the strict retry stays OWNER-SCOPED across every pass — the "
-            + "respelled child (java.lang.String, the K116 shape) "
-            + "canonicalizes against its OWN declaration group, the "
-            + "erasure collides with the base's canonical key, and the "
-            + "child's declaration costs the base's key (the §5.14 "
-            + "redesigned discrimination: kill the owner filter and the "
-            + "unscoped bijection abstains — the sibling's (Integer) "
-            + "overload and the cross-owner same-name declarations "
-            + "inflate the group — both sides fall to DIFFERENT text "
-            + "keys, the suppression breaks, and this cell reds with 1 "
-            + "extra base fact; the §5.13 rename receipt: pre-rename "
-            + "Pair193.java never compiled, so this mechanism never "
-            + "ran); facts: " + facts.frameworkFacts());
+            + "child's two-member owner-scoped group bijects onto its own "
+            + "two declarations, both sides canonicalize, and the erasure "
+            + "collides with the base's canonical key: the child's "
+            + "declaration costs the base's key (the §5.14 discriminating "
+            + "shape, corrected by run: kill the owner filter and the "
+            + "child's bijection compares the file's FOUR cross-owner "
+            + "same-name declarations against its TWO indexed members, "
+            + "abstains, falls to a TEXT key no twin can equal "
+            + "(java.lang.String ≠ the base's String spelling), and this "
+            + "cell reds with 1 extra base fact; the §5.13 rename receipt: "
+            + "pre-rename Pair193.java never compiled, so this mechanism "
+            + "never ran); facts: " + facts.frameworkFacts());
   }
 
   /**
@@ -17038,16 +17047,25 @@ final class FrameworkEntrypointFactsTest {
 
   /**
    * K188b (#243 round-7 §5.10, implrev-8 — the site-(iv) BORN-GREEN
-   * pin): a receiver parameter on the BASE's own initializer. The
-   * point-side metadata arity in memberKeysByOwner drops it (site
-   * (iv)) so the post-drop base arity (1) equals the abstaining
-   * text child's (1) and the SIBLING CAP fires — the retention
-   * classifies BY-ABSTENTION at POSSIBLE. Killing the site-(iv)
-   * drop reads the raw arity 2-vs-1, SKIPS the cap, and ships the
-   * uncapped DEFINITE — the exact base-side regression the mirror
-   * site guards (no pre-round-7 fixture ever put the receiver on
-   * the BASE, so killing the site reded nothing; the plan review
-   * verified this cell discriminates).
+   * pin, its rationale CORRECTED by run): a receiver parameter on
+   * the BASE's own initializer. The §5.10 premise — the post-drop
+   * base arity lets the SIBLING CAP fire — is DISPROVED by run: the
+   * base's own correlation ABSTAINS on the receiver-bearing
+   * declaration (the windowed declaration-identity check, the
+   * K188-control observation's base-side mirror), so the base's key
+   * is TEXT and the retention is leg-2 BY-ABSTENTION — POSSIBLE
+   * regardless of the site-(iv) drop (the site-(iv)-only kill reds
+   * nothing, receipted; the plan's "the plan review verified the
+   * discrimination" was inspection-derived). The pin holds the
+   * OBSERVED outcome: the receiver-bearing base initializer's
+   * retention stays at POSSIBLE (never the uncapped DEFINITE), and
+   * the receiver parameter's OWN minted point (init(Base188b)) is
+   * the METADATA-seam residual — the mint counts the receiver as a
+   * parameter and emits a bounded extra fact at POSSIBLE, the
+   * decline-direction residual of the shared
+   * SourceMetadataScanner.parameters seam the §1.2 fix
+   * deliberately never touches (the #246 family receipt, scoped out
+   * of the assertions).
    */
   @Test
   void k188bReceiverBearingBaseArityCapPins() throws IOException {
@@ -17098,12 +17116,13 @@ final class FrameworkEntrypointFactsTest {
             + "deliberately never touches (the #246 family receipt, "
             + "out of this pin's scope); facts: " + injections);
     assertEquals(SemanticCallFacts.Certainty.POSSIBLE, baseInit.get(0).certainty(),
-        "the SITE-(iv) pin: the base's own receiver is dropped from "
-            + "the point-side metadata arity — post-drop 1==1 enters "
-            + "the sibling cap and classifies BY-ABSTENTION at POSSIBLE "
-            + "(killing the site-(iv) drop reads the raw arity 2-vs-1, "
-            + "skips the cap, and ships the uncapped DEFINITE — the "
-            + "base-arity inflation the mirror site guards); facts: "
+        "the SITE-(iv) pin, corrected by run: the base's own receiver makes "
+            + "its correlation ABSTAIN at the windowed declaration-identity "
+            + "check, so the key is TEXT and the retention is leg-2 "
+            + "BY-ABSTENTION at POSSIBLE — never the uncapped DEFINITE (the "
+            + "site-(iv)-only kill reds nothing: the sibling cap's arity is "
+            + "never consulted for a receiver-bearing base, the defensive "
+            + "-site receipt mirroring site (iii)'s); facts: "
             + injections);
   }
 

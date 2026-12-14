@@ -341,6 +341,9 @@ final class FrameworkBeanScanning {
       String maskedBlock = SourceMetadataScanner.maskAnnotationArguments(
           SourceMetadataScanner.maskStringLiterals(
               SourceMetadataScanner.stripComments(method.annotationBlock())));
+      if (framework != AnalysisContext.Framework.QUARKUS) {
+        return scanner.springBeanAnnotation(file, maskedBlock);
+      }
       // CodeRabbit round-4 4905615059 (CRITICAL, compile-level): the
       // #247-merged cdiProducerAnnotation overload requires the
       // DECLARING OWNER as its second argument — this two-arg call
@@ -350,23 +353,95 @@ final class FrameworkBeanScanning {
       // (memberTypeShadowsImportFor(file, "Produces", ownerTypeName)),
       // which delivers bot 4904313839's fix (the K133/K90 class) for
       // this producer-EVIDENCE walk — the K182 cell pins it.
-      // CR3 §1.4 (4906532044, K190): the inherited-member shadow —
-      // an INHERITED member @interface Produces (from a cross-file
-      // superclass) ALSO binds the simple spelling per JLS 6.4.1
-      // (memberTypeShadowsImportFor is SAME-FILE only), so the walk's
-      // own admit gains the inheritedMemberTypeShadowsImportIncludingSelf
-      // conjunct. The check lives HERE (the evidence walk's own admit
-      // decision), never inside the shared cdiProducerAnnotation —
-      // the shared overload also serves the candidate walk's
-      // isProducer, whose pre-existing overmatch is explicitly #246
-      // scope (the placement constraint the plan review enforced).
-      return framework != AnalysisContext.Framework.QUARKUS
-          ? scanner.springBeanAnnotation(file, maskedBlock)
-          : !InheritedSuperclassResolution
+      // CR3 §1.4 (4906532044, K190) + §5.4(a) (round-7 4907176327 +
+      // implrev-11): the inherited-member and same-package shadows
+      // compose as ONE spelling-scoped SIMPLE-admit arbitration in
+      // this walk's own admit decision (never inside the shared
+      // cdiProducerAnnotation — the shared overload also serves the
+      // candidate walk's isProducer, whose pre-existing overmatch is
+      // explicitly #246 scope, the placement constraint the plan
+      // review enforced). SPELLING-SCOPED (the §5.4(a) operational
+      // form): the shadow conjuncts fire only when the block's
+      // admitting occurrence is the SIMPLE spelling — the block
+      // carries NO qualified-canonical Produces occurrence. A
+      // qualified canonical occurrence always names its annotation
+      // (JLS 6.4.1 binds simple names only) and stays immune to
+      // every simple-name shadow (K190's Qualified control, which
+      // now EXTENDS the shadow base — an unscoped conjunct would
+      // lose that genuine producer).
+      String owner = scanner.ownerTypeFor(file, method);
+      boolean qualifiedCanonicalProduces =
+          SourceMetadataScanner.annotationOccurrences(maskedBlock, "Produces")
+              .stream()
+              .anyMatch(occurrence -> occurrence.source().contains(".")
+                  && SourceMetadataScannerState.CDI_PRODUCER_ANNOTATIONS.contains(
+                      SourceMetadataScanner.annotationType(occurrence.source())));
+      // CR3 §5.8 (round-7 implrev-3, K198 — the K191 clause-(d)
+      // arbitration transposed to Produces): a SAME-PACKAGE TOP-LEVEL
+      // @interface Produces in another compilation unit binds the
+      // simple spelling per JLS 6.5.5 (same-package beats on-demand),
+      // so the conjunct fires only when the WILDCARD is the admitting
+      // import path — a single-type jakarta import beats same-package
+      // per JLS 6.4.1 and keeps admitting through
+      // importsCdiProducer's structure; a foreign single-type
+      // .Produces import declines the producer outright. The
+      // wildcard test is walk-LOCAL and WHITESPACE-TOLERANT
+      // (§5.5(c): 'import jakarta . enterprise . inject . * ;' is
+      // equivalent Java, JLS 7.5.2 — the shared importsCdiProducer
+      // regex would miss it, #246 receipt). The same-package decline
+      // is the samePackageTopLevelInject precedent's boolean form —
+      // never the private Optional-returning samePackageTypeName,
+      // whose ambiguity-abstention semantics are the wrong contract.
+      boolean samePackageShadow =
+          wildcardIsAdmittingProducerImport(file)
+              && InheritedInjectionKeys.samePackageTopLevelTypeNamesake(
+                  scanner, file, owner, "Produces");
+      boolean declinedByShadow = !qualifiedCanonicalProduces
+          && (InheritedSuperclassResolution
                   .inheritedMemberTypeShadowsImportIncludingSelf(
-                      scanner, file, "Produces", scanner.ownerTypeFor(file, method))
-              && scanner.cdiProducerAnnotation(
-                  file, scanner.ownerTypeFor(file, method), maskedBlock);
+                      scanner, file, "Produces", owner)
+              || samePackageShadow);
+      return !declinedByShadow
+          && scanner.cdiProducerAnnotation(file, owner, maskedBlock);
+    }
+
+    /**
+     * CR3 §5.8: whether the WILDCARD on-demand CDI import is the
+     * PRODUCER-admitting import path of the file — true only when
+     * the (whitespace-tolerant) wildcard is present AND no
+     * single-type Produces import exists: an explicit
+     * jakarta/javax.enterprise.inject.Produces import beats
+     * same-package per JLS 6.4.1 (keeps admitting), and a foreign
+     * single-type .Produces import declines the producer outright
+     * (importsCdiProducer's explicitOther arm) — in both cases the
+     * wildcard is NOT the admitting path. Walk-LOCAL: the shared
+     * importsCdiProducer keeps serving the candidate walk unchanged
+     * (#246 scope, the K190 placement discipline).
+     */
+    private static boolean wildcardIsAdmittingProducerImport(SourceFile file) {
+      String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+      boolean cdiWildcard = java.util.regex.Pattern
+          .compile("(?m)\\bimport\\s+(?:jakarta|javax)\\s*\\.\\s*enterprise"
+              + "\\s*\\.\\s*inject\\s*\\.\\s*\\*\\s*;")
+          .matcher(masked)
+          .find();
+      if (!cdiWildcard) {
+        return false;
+      }
+      java.util.regex.Matcher singleType = java.util.regex.Pattern
+          .compile("(?m)\\bimport\\s+((?:[A-Za-z_$][\\w$]*\\s*\\.\\s*)*Produces)\\s*;")
+          .matcher(masked);
+      boolean explicitCdi = false;
+      boolean explicitOther = false;
+      while (singleType.find()) {
+        String imported = singleType.group(1).replaceAll("\\s+", "");
+        if (SourceMetadataScannerState.CDI_PRODUCER_ANNOTATIONS.contains(imported)) {
+          explicitCdi = true;
+        } else {
+          explicitOther = true;
+        }
+      }
+      return !explicitCdi && !explicitOther;
     }
 
     private static BeanCandidate producerCandidate(
