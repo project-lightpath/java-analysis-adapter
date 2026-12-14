@@ -386,7 +386,8 @@ member-namesake guard's JDK-4901280 split), shadow × site form (class block
 vs method block), binary × source shadow co-presence, walk-health ×
 shadow-found (rung-7 gate), wildcard × qualified-occurrence mix, FES admit ×
 bean gate (a wildcard @KafkaListener on a non-bean still declines), veto ×
-bean gate, type-parameter × header/body, static-import × same-package
+bean gate, type-parameter × header/body, type-parameter ×
+member-namesake co-presence (cell 25), static-import × same-package
 namesake co-presence.
 
 ## 6. TDD protocol and gates
