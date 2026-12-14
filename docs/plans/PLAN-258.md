@@ -121,9 +121,11 @@ the live `ConfigurableListableBeanFactory`, and writes the
   `AnalysisContextLoaderLayer02`; a missing one defaults to `"0.1.0"`
   both in the loader and the record — review R4-4), and a rejected
   envelope fails the whole scan. The OUTPUT FILE is the BARE envelope
-  `{schemaVersion, candidates, resolvedBindings}` using the primary key
-  spellings only (`id`, `candidateType`, `candidates`, `resolvedBindings`
-  — no loader aliases; review R2-5); the demo merge inserts that object
+  `{schemaVersion, candidates, resolvedBindings}` using the
+  contract-primary key spellings (`id`, `candidateType` — the
+  loader-accepted alias of the record's `type` field — `candidates`,
+  `resolvedBindings`
+  — no other loader aliases; review R2-5); the demo merge inserts that object
   as the `frameworkBindingMetadata` value of `context.json`, which takes
   precedence over legacy top-level keys per `bindingMetadata`'s
   envelope-first branch, and H12 round-trips the file as written.
@@ -239,8 +241,10 @@ exactly this guard and nothing more:
     review R2-7) and their number is budgeted there.
   - Harness unit tests: the emitter's join-relevant spelling decisions
     (owner/member/type spelling, repository-interface identity, `<init>`,
-    erased generics, abstention cells) tested by compiling the harness in a
-    test lane against stub `org.springframework.*` classes
+    erased generics, abstention cells) tested by running the harness in a
+    test lane with stub `org.springframework.*` classes on the RUNTIME
+    classpath (the harness compiles with no Spring classes at all —
+    D1's reflection-only rule; review R5-3;
     (no Spring dependency enters the pom). These stubs are BEHAVIORAL,
     not the e2e fixtures' inert annotation stubs (review R2-3): the stub
     `SpringApplication#run` boots a test-implemented mini
@@ -366,6 +370,14 @@ cells; a same-shape twin would pin nothing):
 - G5c two AGREEING duplicate rows selecting the same candidate →
   DEFINITE pre-guard (`matches=[X]`, `exactCandidateSelection` fires —
   R3-7), POSSIBLE post-guard; the guard's second red cell.
+  **Join channel (R5-1):** the two rows select the SAME joinable
+  candidate X — either X is the source candidate and both rows carry
+  `candidateId` = X's `candidateId` (direct arm), or the envelope
+  carries X's candidates row (metadata arm). G1's envelope likewise
+  carries the repository bean's candidates row (harness spelling:
+  `candidateId` = bean name joins only through the metadata arm —
+  the source candidate's id is the interface FQCN, so a direct-arm
+  row would need `candidateId` = the interface FQCN).
 - G6 qualifier interaction: binding row carrying a qualifier that
   conflicts with the injection point's requested qualifiers → row
   dropped by `resolvedQualifiersCompatible` → POSSIBLE (F10.1).
@@ -416,17 +428,17 @@ cells; a same-shape twin would pin nothing):
 
 ## Confidence score
 
-**0.94** after four adversarial plan-review rounds (round 1: F1-F11;
-round 2: R2-1..R2-8; round 3: R3-1..R3-7; round 4: R4-1..R4-6, all
-incorporated — the two-channel pin design settled on the sidecar for
-the fact and PLAN-102's EXISTING C2/C1 for the composition grades (a
-same-shape query-level twin would pin nothing), G5b's row-level flags
-spelled out (`selected:true` AND row-`active:true`, with the
-`active:false` on the metadata-only candidate row), the declared
-abstentions gained numbered cells (H18-H22, H16b), H12's
-envelope-wrapping step stated, the schemaVersion justification
-corrected (missing defaults to 0.1.0 in both loader and record), and
-the EVIDENCE residuals below declared). Round 3 PROBED AND CLEARED the
+**0.95** after five adversarial plan-review rounds (round 1: F1-F11;
+round 2: R2-1..R2-8; round 3: R3-1..R3-7; round 4: R4-1..R4-6; round 5:
+R5-1 plus three INFO notes, all incorporated — the G5c/G1 join channels
+spelled out (duplicate rows must select a joinable candidate or the red
+cell is born green), the candidateType/type alias wording corrected, and
+the stub-compilation wording aligned with the reflection-only rule).
+Round 5's implementer-dry-run cleared the plan end-to-end: D3's
+pin-channel paragraph agrees with the G-cell preamble, the harness
+feature set is coherently one-file, the G1 sidecar sketch authoring
+probes clean against the live grammar, and all three acceptance bullets
+trace to named cells/steps. Round 3 PROBED AND CLEARED the
 harness's Spring-mechanics claims against Spring Framework 5.3.31
 source: constructor-arg and `@Autowired` dependency edges DO reach
 `getDependenciesForBean`, so the F3 intersection rule is workable for
