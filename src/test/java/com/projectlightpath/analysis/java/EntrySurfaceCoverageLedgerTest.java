@@ -1,0 +1,240 @@
+package com.projectlightpath.analysis.java;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * #262 Track 2 (COVER stage): the machine-checkable coverage
+ * declaration and its pin-the-miss cells.
+ *
+ * <p>The ledger consistency test is the COVER-SAFE subset: every
+ * {@link EntrySurfaceCoverageLedger.OutOfCoverageEntry} is
+ * well-formed across ALL FIVE fields (a blank rationale fails), the
+ * entry names are unique, and the pin-the-miss cells' boundary
+ * comments cite their ledger entries. The full rows-vs-ledger
+ * completeness check and the ceiling machine-check land at GREEN,
+ * when the production registry exists.
+ *
+ * <p>The three pin-the-miss cells assert TODAY's declared misses
+ * (ledger entry 3: route selection spans the top-level type's OWN
+ * methods only, FrameworkRouteScanning:118-120) so the residual
+ * fails loudly if ever silently "fixed" — the boundary comment + the
+ * ledger citation move together with the behavior. These cells are
+ * green BEFORE and AFTER the registry pilot by design.
+ */
+final class EntrySurfaceCoverageLedgerTest {
+
+  @TempDir
+  Path temp;
+
+  // ------------------------------------------------------------------
+  // The ledger consistency test (COVER-SAFE subset).
+  // ------------------------------------------------------------------
+
+  @Test
+  void ledgerEntriesAreWellFormedAcrossAllFiveFields() {
+    List<EntrySurfaceCoverageLedger.OutOfCoverageEntry> entries =
+        EntrySurfaceCoverageLedger.entries();
+    assertFalse(entries.isEmpty(), "the coverage ledger must enumerate the declared surfaces");
+    Set<String> surfaces = entries.stream()
+        .map(EntrySurfaceCoverageLedger.OutOfCoverageEntry::surface)
+        .collect(Collectors.toSet());
+    assertEquals(entries.size(), surfaces.size(), "ledger entry names must be unique");
+    for (EntrySurfaceCoverageLedger.OutOfCoverageEntry entry : entries) {
+      // All five fields (the compact constructor already rejects blanks;
+      // the test restates the contract so a constructor regression
+      // cannot silently weaken the declaration).
+      assertFalse(entry.surface().isBlank());
+      assertFalse(entry.directionOfFailure().isBlank());
+      assertFalse(entry.residualStatus().isBlank());
+      assertFalse(entry.issueLink().isBlank());
+      assertFalse(entry.rationale().isBlank());
+      // The residual statuses the declaration defines.
+      assertTrue(
+          List.of("NOT_COVERED", "NOT_COVERED_PINNED", "COVERED_LEGACY_SEAM",
+              "RESIDUAL_DECLINE", "RESIDUAL_PINNED").contains(entry.residualStatus()),
+          "unknown residual status on " + entry.surface() + ": " + entry.residualStatus());
+      // The failure directions the declaration defines.
+      assertTrue(
+          List.of("FABRICATION", "FALSE_SILENCE", "BOTH").contains(entry.directionOfFailure()),
+          "unknown direction on " + entry.surface() + ": " + entry.directionOfFailure());
+    }
+    // The pinned miss (ledger entry 3) must name its pin cells — the
+    // cross-check that the boundary comments, the ledger, and the
+    // cells move together.
+    assertTrue(entries.stream()
+        .anyMatch(entry -> entry.surface().equals("route-selection-inherited-and-nested-handlers")
+            && entry.residualStatus().equals("NOT_COVERED_PINNED")
+            && entry.rationale().contains("EntrySurfaceCoverageLedgerTest")),
+        "the pinned route-selection miss must cite its pin cells");
+  }
+
+  // ------------------------------------------------------------------
+  // K262m1 — Quarkus inherited-handler miss (pinned, issue #262).
+  // ------------------------------------------------------------------
+
+  /**
+   * #262 ledger entry 3 (NOT_COVERED_PINNED): a base class's own
+   * routes ARE emitted, but a {@code @Path("/sub")} subclass mounts
+   * NO routes for handlers it inherits from {@code Base} — at runtime
+   * (Quarkus REST), the subclass's resource registration serves the
+   * inherited handler at the subclass's path. The adapter's route
+   * selection spans the top-level type's OWN methods only
+   * (FrameworkRouteScanning:118-120), so that surface is MISSED
+   * today. This cell pins the miss: it fails if the miss is ever
+   * silently "fixed" (then the ledger entry and the coverage doc
+   * move with it).
+   */
+  @Test
+  void quarkusInheritedHandlerMissIsPinned() throws IOException {
+    Path sourceRoot = temp.resolve("k262m1/quarkus/src/main/java");
+    write(sourceRoot, "demo/Base.java", """
+        package demo;
+        import jakarta.ws.rs.GET;
+        import jakarta.ws.rs.Path;
+        @Path("/base") public class Base {
+          @GET public String baseHandler(String request) { return request; }
+        }
+        """);
+    write(sourceRoot, "demo/Sub.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        @Path("/sub") public class Sub extends Base { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, sourceRoot);
+    // Positive half — the pin is a real split, not vacuous: Base's own
+    // route exists.
+    assertTrue(routesWithCallee(facts, "demo.Base#baseHandler").size() == 1,
+        "Base's own route must be emitted");
+    // Negative half — the declared miss: no route for the handler as
+    // mounted through Sub.
+    assertTrue(routesWithCallee(facts, "demo.Sub#baseHandler").isEmpty(),
+        "the inherited-handler mount is a DECLARED MISS (ledger entry 3):"
+            + " route selection spans the top-level type's own methods only");
+  }
+
+  // ------------------------------------------------------------------
+  // K262m2 — Spring inherited-handler miss (pinned, issue #262).
+  // ------------------------------------------------------------------
+
+  /**
+   * #262 ledger entry 3 (NOT_COVERED_PINNED), Spring side: {@code Base}
+   * is itself a {@code @RestController} with its own handler (so the
+   * split is not vacuous), and the {@code @RestController
+   * @RequestMapping("/sub")} subclass mounts NO routes for the
+   * inherited handler — a real Spring MVC surface missed today.
+   */
+  @Test
+  void springInheritedHandlerMissIsPinned() throws IOException {
+    Path sourceRoot = temp.resolve("k262m2/spring/src/main/java");
+    write(sourceRoot, "demo/Base.java", """
+        package demo;
+        import org.springframework.web.bind.annotation.GetMapping;
+        import org.springframework.web.bind.annotation.RestController;
+        @RestController public class Base {
+          @GetMapping("/base") public String baseHandler(String request) { return request; }
+        }
+        """);
+    write(sourceRoot, "demo/Sub.java", """
+        package demo;
+        import org.springframework.web.bind.annotation.RequestMapping;
+        import org.springframework.web.bind.annotation.RestController;
+        @RestController @RequestMapping("/sub") public class Sub extends Base { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, sourceRoot);
+    assertTrue(routesWithCallee(facts, "demo.Base#baseHandler").size() == 1,
+        "Base's own route must be emitted (the pin's positive half)");
+    assertTrue(routesWithCallee(facts, "demo.Sub#baseHandler").isEmpty(),
+        "the inherited-handler mount is a DECLARED MISS (ledger entry 3)");
+  }
+
+  // ------------------------------------------------------------------
+  // K262m3 — nested-resource route miss (pinned, issue #262).
+  // ------------------------------------------------------------------
+
+  /**
+   * #262 ledger entry 3 (NOT_COVERED_PINNED), nested half: a
+   * {@code static} nested resource class with its own
+   * {@code @Path}/{@code @GET} produces NO routes — the same
+   * own-methods filter (FrameworkRouteScanning:118-120) excludes
+   * nested types. Cross-references the existing inline pin at
+   * JavaAnalysisAdapterTest:2828 (same absence, without the boundary
+   * comment); this cell adds the declared-coverage citation.
+   */
+  @Test
+  void nestedResourceRouteMissIsPinned() throws IOException {
+    Path sourceRoot = temp.resolve("k262m3/quarkus/src/main/java");
+    write(sourceRoot, "demo/Outer.java", """
+        package demo;
+        import jakarta.ws.rs.GET;
+        import jakarta.ws.rs.Path;
+        public class Outer {
+          @Path("/nested") public static class NestedResource {
+            @GET public String nestedHandler(String request) { return request; }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, sourceRoot);
+    assertTrue(routesWithCallee(facts, "demo.Outer$NestedResource#nestedHandler").isEmpty(),
+        "the nested-resource route is a DECLARED MISS (ledger entry 3; also pinned"
+            + " inline at JavaAnalysisAdapterTest:2828)");
+  }
+
+  // ------------------------------------------------------------------
+  // Private fixture builders (the plan's zero-edit ruling: the
+  // existing machinery is private to its test classes).
+  // ------------------------------------------------------------------
+
+  private static List<SemanticCallFacts.Fact> routesWithCallee(
+      SemanticCallFacts facts, String callee) {
+    return facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.callee().equals(callee))
+        .toList();
+  }
+
+  private SemanticCallFacts analyze(AnalysisContext.Framework framework, Path sourceRoot) {
+    AnalysisContext context = AnalysisContext.builder()
+        .id(framework == AnalysisContext.Framework.QUARKUS ? "k262-quarkus" : "k262-spring")
+        .framework(framework)
+        .frameworkVersion(framework == AnalysisContext.Framework.QUARKUS ? "3.40.1" : "2.7.18")
+        .fixtureId("k262-coverage-pin")
+        .javaRelease(framework == AnalysisContext.Framework.QUARKUS ? 21 : 17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            framework == AnalysisContext.Framework.QUARKUS
+                ? "quarkus-rest-annotations" : "spring-web-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    return new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+  }
+
+  /** Writes one temporary Java fixture source file. */
+  private static void write(Path root, String relative, String source) throws IOException {
+    Path path = root.resolve(relative);
+    Files.createDirectories(path.getParent());
+    Files.writeString(path, source);
+  }
+}
