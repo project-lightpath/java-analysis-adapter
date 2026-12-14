@@ -20069,6 +20069,30 @@ final class FrameworkEntrypointFactsTest {
             + "fail-closed veto (the K207f composition pin — the same-file "
             + "check must precede the private branch; a mis-ordering "
             + "returns false here while every e2e cell stays green)");
+    // the cross-file PRIVATE control (#273 item 3, 4918885366 —
+    // tests-only pin, green since round-10): a private member type in
+    // a CLASS holder from another file is never accessible (JLS 6.6.1)
+    // — the veto LIFTS and the genuine jakarta admit survives (the
+    // false arm of the direct-call matrix).
+    Path crossPrivateRoot = quarkusRoot("quarkus-k207a-unit");
+    write(crossPrivateRoot, "src/main/java/other/Holder207a.java", """
+        package other;
+        public class Holder207a {
+          public static int Inject = 1;
+          private @interface Inject { }
+        }
+        """);
+    write(crossPrivateRoot, "src/main/java/demo/Use207a.java", """
+        package demo;
+        import static other.Holder207a.Inject;
+        public class Use207a { }
+        """);
+    assertFalse(staticImportShadows(crossPrivateRoot, "demo/Use207a.java", "Inject"),
+        "the cross-file PRIVATE member type is never accessible (JLS "
+            + "6.6.1) — the import binds the public FIELD, the veto "
+            + "lifts, and the genuine jakarta admit survives (the "
+            + "round-10 K207a behavior pinned as the direct-call "
+            + "false control)");
   }
 
   /**
