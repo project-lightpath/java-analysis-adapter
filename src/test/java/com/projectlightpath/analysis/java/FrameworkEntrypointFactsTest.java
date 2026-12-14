@@ -18242,6 +18242,55 @@ final class FrameworkEntrypointFactsTest {
             + "on-demand import (JLS 6.4.1) — the spaced admit's "
             + "no-single-type conjunct (spaced-tolerant) declines it; "
             + "facts: " + injectionsFor(spacedSingle));
+    // the MIXED-SPACING control (round-8 implrev finding 1, the
+    // false-DEFINITE vector): a COMPACT wildcard plus a SPACED
+    // foreign single-type Produces import — the shared
+    // importsCdiProducer's explicitOther arm is COMPACT-only (#246
+    // receipt §5.5(c)) so the compact path admitted through its
+    // cdiWildcard arm while wildcardIsAdmittingProducerImport's
+    // spaced-tolerant regex saw the spaced import, returned false,
+    // and DISARMED every walk-local shadow gate — the fabricated
+    // producer evidence through the witness arm (probe-verified
+    // legal Java). Pre-fix 1 where 0 is required, the RED.
+    Path mixedRoot = quarkusRoot("quarkus-k201x/src/main/java");
+    write(mixedRoot, "other/Produces.java", """
+        package other;
+        public @interface Produces { }
+        """);
+    write(mixedRoot, "demo/Helper201.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper201 { }
+        """);
+    write(mixedRoot, "demo/Widget201.java", """
+        package demo;
+        public class Widget201 { }
+        """);
+    write(mixedRoot, "demo/Host201.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import jakarta.inject.Inject;
+        import other . Produces ;
+        public class Host201 {
+          public static class Factory {
+            @Produces Widget201 make() { return null; }
+            @Inject Helper201 helper;
+          }
+        }
+        """);
+    SemanticCallFacts mixed = analyze(AnalysisContext.Framework.QUARKUS,
+        mixedRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(mixed).stream()
+            .filter(item -> item.caller().contains("demo.Host201$Factory#helper"))
+            .count(),
+        "the MIXED-SPACING shape: the COMPACT wildcard plus the SPACED "
+            + "foreign single-type Produces import — the simple spelling "
+            + "binds to the foreign annotation per JLS 6.4.1 and the walk "
+            + "must decline (pre-fix the compact-only explicitOther arm "
+            + "never saw the spaced import, the compact wildcard kept "
+            + "admitting, and the FALSE evidence fact shipped through "
+            + "the witness arm); facts: " + injectionsFor(mixed));
   }
 
   /**
