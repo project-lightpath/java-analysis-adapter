@@ -70,7 +70,11 @@ the live `ConfigurableListableBeanFactory`, and writes the
 - **Candidates.** For every bean definition whose bean class (or factory
   method return type, resolved reflectively) is declared under the
   application's own packages (the harness takes `--app-packages=` — for
-  Lightwell, `com.redhat.lightwell`): emit a `candidates` row with
+  Lightwell, `com.redhat.lightwell`; the gate FAILS CLOSED: an empty
+  package list matches nothing, and a dot-less default-package bean
+  class name is outside the gate — both emit no candidates rows,
+  consistent with the abstention/no-synthesis doctrine, review R8-2):
+  emit a `candidates` row with
   `id` = bean name, `candidateType` = the observed bean class FQCN (for
   Spring Data repository beans: the repository INTERFACE FQCN — selected
   as the app-package interface assignable to
@@ -296,11 +300,13 @@ New `SpringBindingMetadataCaptureTest` (harness emitter, stub-backed):
   `CrudRepository`.
 - H10 context refresh failure: `runCapture` returns non-zero, stderr
   carries the message, and no output file exists (R2-4).
-- H11 boundary probes (AGENTS boundary rule): empty app-packages match,
-  single-char names, bean name that equals a package prefix of another
+- H11 boundary probes (AGENTS boundary rule): empty app-packages list
+  and dot-less default-package bean class → no candidates rows (the
+  fail-closed gate, R8-2), single-char names, bean name that equals a
+  package prefix of another
   bean, bean name that equals a source type's FQCN
   (`@Bean(name="com.x.AccountRepository")` — F10.5: this must not
-  mis-join through the direct candidateId arm), default-package classes.
+  mis-join through the direct candidateId arm).
 - H13 `@DependsOn` edge to a same-interface bean + real constructor
   injection: no binding row for the unattributable edge (F3).
 - H14 nested owner class (`com.x.Outer$Inner`): emitted owner is
@@ -384,6 +390,10 @@ cells; a same-shape twin would pin nothing):
   `exactActiveSet` (`metadataCoversTypeMatches` +
   `metadataSelectsOnlyMatch` X-TRUE/Y-FALSE + empty
   `metadataOnlyCandidates`) — DEFINITE pre-guard, POSSIBLE post-guard.
+  Both arms also require `typeMatchCertain(X)`; the fixture keeps the
+  parameter's textual identity equal to X's `candidateType` so
+  `directTypeCompatibility` is TRUE (R8-1 — a re-shaped generic or
+  divergent spelling would silently produce a born-green red cell).
   (An off-type source candidate joined directly by id also works,
   preserving the `exactCandidateSelection` arm.)
 - G5c two AGREEING duplicate rows selecting the same candidate →
@@ -402,7 +412,10 @@ cells; a same-shape twin would pin nothing):
   without it — so a direct-arm-only envelope is a born-green red cell;
   the direct/metadata choice governs only the binding rows'
   `candidateId` spelling (direct: X's source candidateId; metadata: the
-  candidates-row id). G1's envelope likewise
+  candidates-row id). `exactCandidateSelection` also requires
+  `typeMatchCertain(X)` — the fixture keeps the parameter's textual
+  identity equal to X's `candidateType` so `directTypeCompatibility`
+  is TRUE (R8-1). G1's envelope likewise
   carries the repository bean's candidates row (harness spelling:
   `candidateId` = bean name joins only through the metadata arm —
   the source candidate's id is the interface FQCN, so a direct-arm
@@ -457,19 +470,17 @@ cells; a same-shape twin would pin nothing):
 
 ## Confidence score
 
-**0.95** after seven adversarial plan-review rounds (round 1: F1-F11;
+**0.96** after eight adversarial plan-review rounds (round 1: F1-F11;
 round 2: R2-1..R2-8; round 3: R3-1..R3-7; round 4: R4-1..R4-6; round 5:
-R5-1 plus three INFO notes; round 6: R6-1; round 7: R7-1..R7-3 — all
-incorporated. Round 7 traced EVERY G cell end-to-end through the live
-filter chain: R7-1 rebuilt G5b's row-2 shape (a truly metadata-only
-candidate is dropped by `matchingBindings`' mandatory candidate-join
-before `selectedRows`, making the red cell unbuildable — the fixture
-now uses a source same-type candidate Y with an inactive candidates
-row, firing `exactActiveSet` pre-guard); R7-2 derived G4's one POSSIBLE
-shape (unjoinable candidateId, the H22 inert shape, with the
-G6/G7 `resolvedBindings`-only envelope rule); R7-3 added the producer
-`declaringType`/`producerMethod` fields to D2's emission spec).
-R6-1 verified correct and complete. The confidence ledger,
+R5-1 plus three INFO notes; round 6: R6-1; round 7: R7-1..R7-3; round 8:
+R8-1..R8-2 — all incorporated. Round 8 re-traced the re-amended cells
+end-to-end through the live filter chain and CONFIRMED every G-cell
+derivation; its two MINORs closed the last unstated conjuncts:
+R8-1 added the `typeMatchCertain` precondition to G5b/G5c (the
+fixture keeps the parameter's textual identity equal to X's
+`candidateType` so `directTypeCompatibility` is TRUE), and R8-2 pinned
+the app-packages gate as fail-closed (empty list and default-package
+classes emit no candidates rows). The confidence ledger,
 sanctioned-edit list, RED/GREEN sequencing, and gate claims are
 unchanged under the accumulated edits.
 Round 5's implementer-dry-run cleared the plan end-to-end: D3's
