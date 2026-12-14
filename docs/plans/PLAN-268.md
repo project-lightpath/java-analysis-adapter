@@ -350,18 +350,29 @@ textual channel governs: cells assert the occurrence-source spelling
 stays pinned by the existing Spring-side suites untouched. Profile
 values assert the literal string list (e.g. `["prod"]`).
 
-**Axis-10 stub exception (plan-review round 4, finding 1):** the
+**Axis-10 stub exception (plan-review round 4, finding 1; stub
+attribute corrected round 5, finding 1):** the
 mixed-set-sibling-answer cells REQUIRE value-bearing canonical
 mirrors, which the empty classpath cannot produce (the canonical
 import resolves to an error type → value-less mirror → unprovable
 conflict, not answer). Those cells — and ONLY those — carry
 fixture-root STUB annotation files
-(`org/springframework/boot/autoconfigure/condition/{Name}.java` with
-`String name() default "";` — the
-JavacValuesDeclineAuthorityTest:244-246/:655-658 pattern; the
-deliberately-absent-stub contrast at :595-619 is the mechanism's
-receipt). A blanket stub is forbidden: it would flip the wildcard
-cells into the mirror-answer arm and void axis 9's predictions.
+(`org/springframework/boot/autoconfigure/condition/{Name}.java`)
+declaring `String value() default "";` — the VALUE attribute, not
+`name()`, because the cells spell the value form
+`@ConditionalOnProperty("x")` per the lookalike-shape rule (a
+single-element annotation binds `value`; a `name()`-only stub fails
+to compile the cell — empirically probed round 5; the
+GeneratedRouteMethodValueSurfaceMatrixTest:162-163 route stub is the
+in-tree precedent for the value-form spelling, and the
+JavacValuesDeclineAuthorityTest:244-246 `name()`-form stubs pair
+with that suite's own `name = "x"` fixtures). The stub mechanism
+receipt is JavacValuesDeclineAuthorityTest:595-619 (the
+deliberately-absent-stub contrast). A blanket stub is forbidden: it
+would flip the wildcard cells into the mirror-answer arm and void
+axis 9's predictions. 10(a)'s assertion uses the mirror-rendered
+canonical-FQN spelling (the §2 assertion-contract's exception),
+since both names answer from mirrors there.
 
 **Anti-vacuity guard (plan-review round 2, finding 6):** the
 `bean_candidate` evidence only materializes when an injection fact
@@ -450,7 +461,14 @@ Bespoke cells (outside the generator):
   mirror conflict is UNPROVABLE still caps the injection fact at
   UNRESOLVED with `javacProfileAbstention` attributes — green before
   and after (the ladder is untouched); its RED-exempt status is
-  noted (documented-behavior cell).
+  noted (documented-behavior cell). Shape pinned (round 5, finding
+  2): the escape-spelled `@Profil\u0065("prod")` under an explicit
+  canonical import in an empty-classpath root — present=false (the
+  occurrence regex cannot see the escape), the adopted mirror
+  value-less (no stub) → unprovable conflict → abstention on BOTH
+  arms (the JavacValuesDeclineAuthorityTest cell-1 mechanism, the
+  Quarkus-lane edition); a RESOLVED-stub mirror would take the
+  answeredConflict arm instead and is the wrong fixture.
 - The ledger/inventory consistency cells (§4) — the inventories move
   with the flip.
 
@@ -604,7 +622,10 @@ raw-values-channel presence rationale, the re-guess aggregation pin,
 and axis 7's RED prediction; round 4 (1 blocker) folded the axis-10
 stub exception (the JavacValuesDeclineAuthorityTest stub mechanism,
 scoped to the axis-10 roots) and corrected 10(a)'s prediction — the
-residual is the missing marker, not missing evidence. Residual risk: the wildcard
+residual is the missing marker, not missing evidence; round 5 (1
+blocker) corrected the axis-10 stub attribute to `String value()
+default "";` (the value-form cell spelling — empirically probed) and
+pinned the cap-survival cell's escape-spelling fixture shape. Residual risk: the wildcard
 markers' `BeanCandidate` threading (record growth) and the
 lane-budget cost of the generated fixtures — both empirical, both
 bounded by the RED run.
