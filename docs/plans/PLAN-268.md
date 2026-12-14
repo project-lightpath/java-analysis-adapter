@@ -125,8 +125,9 @@ caps survive UNTOUCHED. Ledger entry 11 flips to rows.
   (grep receipt: FrameworkBeanScanning:82 and :311) — adding the
   wildcard-evidence fields (§1.4) touches those two, the compact
   constructor (State:674-689), AND the 3-arg convenience constructor's
-  positional delegation (State:651-672 — 17 positional args; a new
-  component breaks its compilation, compile-visible, no behavior risk).
+  positional delegation (State:651-672 — 19 positional args over the
+  19 record components; a new component breaks its compilation,
+  compile-visible, no behavior risk).
 - **No existing test pins the raw Quarkus condition/profile behavior.**
   Swept: every `@Profile`/`@Conditional*` fixture in the suite runs
   under SPRING (JavacValuesDeclineAuthorityTest — Spring @Component
@@ -314,6 +315,15 @@ textual channel governs: cells assert the occurrence-source spelling
 stays pinned by the existing Spring-side suites untouched. Profile
 values assert the literal string list (e.g. `["prod"]`).
 
+**Anti-vacuity guard (plan-review round 2, finding 6):** the
+`bean_candidate` evidence only materializes when an injection fact
+SELECTS the candidate, so EVERY cell first asserts the
+`dependency_injection` fact exists for the fixture's injection point
+(the fact-existence assertion); an attribute assertion on a missing
+fact is a vacuous pass. METHOD-row fixtures wire the requesting
+`@Inject` field to the `@Produces` method's return type so the
+producer candidate is selected (the producer-matching shape).
+
 **Lookalike fixture shape (plan-review round 1, finding 8):** the
 condition lookalikes carry `String value() default "";` (the
 generator's own lookalike builder — `lookalikeSource` is
@@ -340,12 +350,17 @@ never the `name =` attribute form the shared builder cannot compile.
    SUB-CELL (plan-review round 1, finding 6): the
    self-member-at-own-header sub-cell ADMITS both before and after
    (the raw arm admits; JDK-4901280 guarded admits) — a
-   green-at-both-stages PIN; the sibling sub-cell ADMITS today (the
-   raw arm ignores siblings) and ADMITS post-GREEN (z23c10 — the
-   guard does not shadow either) — also green at both stages,
-   pinning that the guarded Quarkus form does NOT over-decline; the
-   member-namesake DECLINE shape at header scope is unreachable
-   (JDK-4901280) and is covered at method scope by axis 5.
+   green-at-both-stages PIN; the sibling sub-cell — the z23c10
+   shape, a MEMBER namesake inside a SIBLING top-level type of the
+   same CU (GeneratedRouteClassSurfaceMatrixTest:109-118; a same-CU
+   TOP-LEVEL namesake beside a canonical single-type import is a
+   JLS 7.5.1 compile error, plan-review round 2, finding 5) —
+   ADMITS today (the raw arm ignores siblings) and ADMITS post-GREEN
+   (z23c10 — the guard does not shadow either) — also green at both
+   stages, pinning that the guarded Quarkus form does NOT
+   over-decline; the member-namesake DECLINE shape at header scope
+   is unreachable (JDK-4901280) and is covered at method scope by
+   axis 5.
 7. **mixed-occurrence-values** (all rows): a block holding BOTH a
    qualified real occurrence AND a lookalike simple occurrence →
    only the canonical occurrence's values/evidence survive.
@@ -356,10 +371,21 @@ never the `name =` attribute form the shared builder cannot compile.
    silent closure fails loudly).
 9. **wildcard-ambiguity-visibility** (all rows): on-demand
    `import org.springframework...*;` + simple spelling → value
-   TRUSTED, `javacValuesWildcard` marker code present; the
-   explicit-noncanonical-import control (no value, NO marker) and the
-   in-file namesake controls (member + top-level, no value, no
-   marker) — the PR-#263 round-3/5/6 control set, ported.
+   TRUSTED, the per-kind marker present (the
+   `javacProfileWildcard`/`javacConditionWildcard` attribute key
+   carrying `profile_values_wildcard_ambiguous`/
+   `condition_values_wildcard_ambiguous`, §1.4 — plan-review round 2,
+   finding 7); the explicit-noncanonical-import control (no value, NO
+   marker) and the in-file namesake controls (member + top-level, no
+   value, no marker) — the PR-#263 round-3/5/6 control set, ported.
+10. **mixed-set-sibling-answer pin** (CONDITION rows — the pairwise
+    interaction, plan-review round 2, finding 4): a wildcard-bound
+    `@ConditionalOnProperty("x")` BESIDE a mirror-answered canonical
+    sibling condition on the same bean → the sibling's evidence is
+    present, the wildcard name's evidence is absent, and NO marker
+    fires (the set answered from the mirror; the re-guess never
+    runs). PIN cell — pins the §3 mixed-set FALSE_SILENCE residual so
+    its closure fails loudly.
 
 Bespoke cells (outside the generator):
 - The #202 cap survival pin: a canonical @Profile Quarkus bean whose
@@ -370,9 +396,16 @@ Bespoke cells (outside the generator):
 - The ledger/inventory consistency cells (§4) — the inventories move
   with the flip.
 
-Budget: 16 rows × 5-6 applicable axes ≈ 90 small in-JVM-compilation
-fixtures, split across two test classes for class-level parallelism —
-comparable to the #262 generator load.
+Budget (restated honestly, plan-review round 2, finding 3): every row
+carries six axes (1/2/4/7/8/9) plus axis 5 (METHOD rows) or axis 6
+(CLASS rows, two sub-cells), and axis 9 adds three control sub-cells —
+~10-11 cells/row ≈ 160-176 small in-JVM-compilation fixtures across
+two test classes for class-level parallelism — ABOVE the #262 load
+(~116). The PLAN-262 §2.1 batching rule applies: if the RED run shows
+the lane budget exploding, the per-row axes batch into one dynamic
+test per row × axis GROUP with multiple assertions (still generated,
+still named per row × axis) — a measured, documented fold, not a
+scope cut.
 
 ## 3. Boundary / residual ledger (decline-direction unless noted; never fixed in-PR)
 
@@ -390,6 +423,12 @@ comparable to the #262 generator load.
   cross-file inherited member namesake (FLPATH-5124)**: the shared
   family residuals, inherited verbatim from the engine; recorded in
   RESOLUTION-268.
+- **Mixed-set sibling-answer wildcard masking** (axis 10, round 2
+  finding 4): a wildcard-bound condition name whose SIBLING condition
+  answers from the mirror drops the wildcard name's evidence with no
+  marker — the set answered, the re-guess never ran. FALSE_SILENCE
+  direction, pinned by axis 10; a per-name marker redesign is a
+  follow-up candidate if the owner wants it closed.
 - **The Spring arm's owner-null guard skip** (the recorded wrapper
   residual, TextLayer13:246): stays; the Quarkus arm's owner-passing
   form is strictly stricter, and the asymmetry is the route-seam
@@ -427,6 +466,16 @@ enumerated exhaustively; zero UNSANCTIONED edits to existing tests):**
 - `BoundedFrameworkModel.java` evidence rendering (:855-856 side) and
   `SourceMetadataScannerState.BeanCandidate` (record + both
   constructors): the two wildcard fields (§1.4).
+- `JavacAbstentionEvidence.java`: the `profileWildcardAttributes()` /
+  `conditionWildcardAttributes()` consumers (the
+  `keyedAttributes("javacProfileWildcard")` /
+  `keyedAttributes("javacConditionWildcard")` forms beside
+  `profileAttributes`/`conditionAttributes` :175-188) + the
+  visibility-only family javadoc paragraph.
+- `docs/entry-surface-coverage.md`: the coverage-table row for entry 11
+  (:53), the row-count prose (:22 "Seventeen rows across four
+  surfaces"), and the closing prose citing the lane's simple-name
+  status (:66-67).
 
 The generators' RED-stage specs live INSIDE the two new test classes
 (§2); at GREEN they collapse into the production rows (the
@@ -452,11 +501,13 @@ one-source-of-truth fold; both inventory edits land at GREEN).
   protocol — wait helper FIRST, claim within 2 minutes, lane in the
   foreground of that shell for its whole lifetime): `make
   adapter-test` (zero failures), `make java-lint` (zero findings,
-  digest-pinned Temurin 17; PMD headroom on FrameworkBeanScanning,
+  digest-pinned Temurin 17; PMD's source scope is src/main only —
+  includeTests false, so the generator TEST classes are outside the
+  lane; headroom checked on FrameworkBeanScanning,
   JavacFrameworkConditionValues, JavacFrameworkAnnotationValues,
-  AnnotationSurfaceRegistry, BoundedFrameworkModel, State, and the
-  two generator classes — checked against
-  config/java-lint-baseline.json).
+  AnnotationSurfaceRegistry, BoundedFrameworkModel, State, and
+  JavacAbstentionEvidence — against config/java-lint-baseline.json,
+  plan-review round 2, finding 8).
 - **REVIEW**: fresh adversarial implementation review of the full diff
   (plan alignment, FULL-TREE re-hunt of the simple-name
   condition/profile class, prose-claim audit, fixture
@@ -473,10 +524,14 @@ one-source-of-truth fold; both inventory edits land at GREEN).
 **0.92** — the seam is small (two consult arms + one re-guess + two
 call sites), the pattern is twice-merged (#259, #262), every charter
 line receipt verified in-tree, and no existing Quarkus fixture pins
-the raw behavior. Plan-review round 1 (9 findings, 3 blocking) folded:
-the RED-stage spec source, the sanctioned ledger-test edit list (incl.
-the ceiling ternary and the count/inventory/prose sites), and the
-per-kind wildcard-marker fields. Residual risk: the wildcard markers'
-`BeanCandidate` threading (record growth) and the lane-budget cost of
-~90 generated javac fixtures — both empirical, both bounded by the
-RED run.
+the raw behavior. Plan-review round 1 (9 findings, 3 blocking) folded the RED-stage
+spec source, the sanctioned ledger-test edit list (incl. the ceiling
+ternary and the count/inventory/prose sites), and the per-kind
+wildcard-marker fields; round 2 (9 findings, 0 blocking) folded the
+exhaustiveness gaps (JavacAbstentionEvidence + the doc prose sites),
+the z23c10 sibling shape, the anti-vacuity guard, the per-kind marker
+keys, the honest cell budget (~160-176), and the mixed-set
+sibling-answer residual (axis 10). Residual risk: the wildcard
+markers' `BeanCandidate` threading (record growth) and the
+lane-budget cost of the generated fixtures — both empirical, both
+bounded by the RED run.
