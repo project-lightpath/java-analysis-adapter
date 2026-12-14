@@ -1,0 +1,291 @@
+package com.projectlightpath.analysis.java;
+
+import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.RowSpec;
+import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.analyze;
+import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.assertFactExists;
+import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.assertProfiles;
+import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.assertSpecInventory;
+import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.assertWildcardMarker;
+import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.candidateSource;
+import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.consumerSource;
+import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.helperSource;
+import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.lookalikeSource;
+import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.otherSource;
+import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.profileRows;
+import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.wrapSource;
+import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.write;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Set;
+
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestFactory;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * #268 generated matrix — the two PROFILE rows (class header + producer
+ * method block). RED stage (PLAN-268 §2): axes 1 lookalike, 5 namesake
+ * (method row), 7 mixed, 9 wildcard FAIL on the unchanged tree — the
+ * Quarkus @Profile arm reads simple names today (FrameworkBeanScanning
+ * :149-163 + the raw re-guess :165-180); axes 2 canonical, 4 qualified,
+ * 6 header-scope, 8 leak PASS. GREEN closes the failing axes with the
+ * registry rows; every cell keeps the same name and fixture.
+ *
+ * <p>Plus the bespoke #202-cap survival PIN (the ladder is untouched):
+ * an escape-spelled {@code @Profil\\u0065} conflict stays fail-closed
+ * with {@code javacProfileAbstention} evidence under the QUARKUS lane —
+ * green before AND after (a documented-behavior cell, RED-exempt).
+ */
+final class GeneratedProfileSurfaceMatrixTest {
+
+  @TempDir
+  Path temp;
+
+  private List<RowSpec> rows() {
+    List<RowSpec> specs = profileRows();
+    assertSpecInventory(specs, 2);
+    return specs;
+  }
+
+  @TestFactory
+  Collection<DynamicTest> matrix() {
+    List<DynamicTest> tests = new ArrayList<>();
+    for (RowSpec row : rows()) {
+      String name = row.simpleName();
+      boolean method = row.methodBlock();
+      String prefix = name.toLowerCase() + "/" + row.kind();
+
+      // Axis 1 lookalike-decline: the lookalike @Profile value never
+      // becomes candidate evidence. RED: the raw arm fabricates it.
+      tests.add(cell(row, "lookalike-decline", () -> {
+        Path root = root(prefix, "lookalike");
+        write(root, "demo/" + name + ".java", lookalikeSource(row));
+        write(root, "demo/Helper.java" , method
+            ? helperSource()
+            : candidateSource(row, "@" + name + "(\"look\")", "", ""));
+        if (method) {
+          write(root, "demo/Config.java",
+              candidateSource(row, "@" + name + "(\"look\")", "", ""));
+        }
+        write(root, "demo/Bean.java", consumerSource());
+        assertProfiles(assertFactExists(analyze(temp, root)), Set.of());
+      }));
+
+      // Axis 2 canonical-admit: today's behavior preserved (positive control).
+      tests.add(cell(row, "canonical-admit", () -> {
+        Path root = root(prefix, "canonical");
+        String imports = "import " + row.canonicalFqn() + ";\n";
+        if (method) {
+          write(root, "demo/Helper.java", helperSource());
+          write(root, "demo/Config.java",
+              candidateSource(row, "@" + name + "(\"real\")", imports, ""));
+        } else {
+          write(root, "demo/Helper.java",
+              candidateSource(row, "@" + name + "(\"real\")", imports, ""));
+        }
+        write(root, "demo/Bean.java", consumerSource());
+        assertProfiles(assertFactExists(analyze(temp, root)), Set.of("real"));
+      }));
+
+      // Axis 4 qualified-admit: the qualified spelling admits (no import).
+      tests.add(cell(row, "qualified-admit", () -> {
+        Path root = root(prefix, "qualified");
+        String spelling = "@" + row.canonicalFqn() + "(\"real\")";
+        if (method) {
+          write(root, "demo/Helper.java", helperSource());
+          write(root, "demo/Config.java", candidateSource(row, spelling, "", ""));
+        } else {
+          write(root, "demo/Helper.java", candidateSource(row, spelling, "", ""));
+        }
+        write(root, "demo/Bean.java", consumerSource());
+        assertProfiles(assertFactExists(analyze(temp, root)), Set.of("real"));
+      }));
+
+      if (method) {
+        // Axis 5 namesake-shadow-decline (method rows): the member
+        // namesake shadows the import at the producer method block.
+        // RED: the raw arm admits.
+        tests.add(cell(row, "namesake-shadow-decline", () -> {
+          Path root = root(prefix, "namesake");
+          write(root, "demo/Helper.java", helperSource());
+          write(root, "demo/Config.java", candidateSource(
+              row, "@" + name + "(\"x\")",
+              "import " + row.canonicalFqn() + ";\n",
+              "  public @interface " + name + " { String value() default \"\"; }\n"));
+          write(root, "demo/Bean.java", consumerSource());
+          assertProfiles(assertFactExists(analyze(temp, root)), Set.of());
+        }));
+      } else {
+        // Axis 6 header-scope-pin (class rows), per sub-cell: the
+        // self-member namesake does NOT shadow at its own header
+        // (JDK-4901280); the sibling-member namesake does NOT shadow
+        // either (z23c10). Green at BOTH stages — pins that the
+        // guarded Quarkus form does not over-decline.
+        tests.add(cell(row, "header-scope-pin/self-member", () -> {
+          Path root = root(prefix, "header-scope-self");
+          write(root, "demo/Helper.java", candidateSource(
+              row, "@" + name + "(\"x\")",
+              "import " + row.canonicalFqn() + ";\n",
+              "  public @interface " + name + " { String value() default \"\"; }\n"));
+          write(root, "demo/Bean.java", consumerSource());
+          assertProfiles(assertFactExists(analyze(temp, root)), Set.of("x"));
+        }));
+        tests.add(cell(row, "header-scope-pin/sibling-member", () -> {
+          Path root = root(prefix, "header-scope-sibling");
+          write(root, "demo/Helper.java", candidateSource(
+              row, "@" + name + "(\"x\")",
+              "import " + row.canonicalFqn() + ";\n",
+              "")
+              + "class Sibling {\n"
+              + "  public @interface " + name + " { String value() default \"\"; }\n"
+              + "}\n");
+          write(root, "demo/Bean.java", consumerSource());
+          assertProfiles(assertFactExists(analyze(temp, root)), Set.of("x"));
+        }));
+      }
+
+      // Axis 7 mixed-occurrence-values: only the canonical occurrence's
+      // value survives. RED: the raw arm emits both.
+      tests.add(cell(row, "mixed-occurrence-values", () -> {
+        Path root = root(prefix, "mixed");
+        write(root, "demo/" + name + ".java", lookalikeSource(row));
+        String spelling = "@" + row.canonicalFqn() + "(\"real\")\n"
+            + "@" + name + "(\"look\")";
+        if (method) {
+          write(root, "demo/Helper.java", helperSource());
+          write(root, "demo/Config.java", candidateSource(row, spelling, "", ""));
+        } else {
+          write(root, "demo/Helper.java", candidateSource(row, spelling, "", ""));
+        }
+        write(root, "demo/Bean.java", consumerSource());
+        assertProfiles(assertFactExists(analyze(temp, root)), Set.of("real"));
+      }));
+
+      // Axis 8 leak-pin: the VALUE-nested @Profile under a canonical
+      // import still extracts (ledger entry 10's family; the arms need
+      // RAW arguments). Green at BOTH stages.
+      tests.add(cell(row, "leak-pin", () -> {
+        Path root = root(prefix, "leak");
+        write(root, "demo/Override.java", wrapSource(row));
+        String imports = "import " + row.canonicalFqn() + ";\n";
+        String spelling = "@" + name + "(\"real\")\n"
+            + "@Override(@" + name + "(\"leak\"))";
+        if (method) {
+          write(root, "demo/Helper.java", helperSource());
+          write(root, "demo/Config.java", candidateSource(row, spelling, imports, ""));
+        } else {
+          write(root, "demo/Helper.java", candidateSource(row, spelling, imports, ""));
+        }
+        write(root, "demo/Bean.java", consumerSource());
+        assertProfiles(assertFactExists(analyze(temp, root)), Set.of("leak", "real"));
+      }));
+
+      // Axis 9 wildcard-ambiguity-visibility: the trust-and-mark fold.
+      // RED: the value is present (the raw arm) but the marker is not.
+      tests.add(cell(row, "wildcard-ambiguity-visibility", () -> {
+        Path root = root(prefix, "wildcard");
+        String imports = "import " + row.pkg() + ".*;\n";
+        if (method) {
+          write(root, "demo/Helper.java", helperSource());
+          write(root, "demo/Config.java", candidateSource(row, "@" + name + "(\"w\")", imports, ""));
+        } else {
+          write(root, "demo/Helper.java", candidateSource(row, "@" + name + "(\"w\")", imports, ""));
+        }
+        write(root, "demo/Bean.java", consumerSource());
+        SemanticCallFacts.Fact fact = assertFactExists(analyze(temp, root));
+        assertProfiles(fact, Set.of("w"));
+        assertWildcardMarker(fact, "javacProfileWildcard",
+            "profile_values_wildcard_ambiguous");
+
+        // Control: an EXPLICIT noncanonical import provably wins the
+        // binding (JLS 6.4.1) — no value, NO marker. RED: raw emits.
+        Path explicit = root(prefix, "wildcard-explicit-noncanonical");
+        write(explicit, "other/" + name + ".java", otherSource(row));
+        if (method) {
+          write(explicit, "demo/Helper.java", helperSource());
+          write(explicit, "demo/Config.java", candidateSource(
+              row, "@" + name + "(\"w\")",
+              "import other." + name + ";\nimport " + row.pkg() + ".*;\n", ""));
+        } else {
+          write(explicit, "demo/Helper.java", candidateSource(
+              row, "@" + name + "(\"w\")",
+              "import other." + name + ";\nimport " + row.pkg() + ".*;\n", ""));
+        }
+        write(explicit, "demo/Bean.java", consumerSource());
+        SemanticCallFacts.Fact explicitFact = assertFactExists(analyze(temp, explicit));
+        assertProfiles(explicitFact, Set.of());
+        assertWildcardMarker(explicitFact, "javacProfileWildcard", "");
+
+        // Control: the in-file namesake shadows provably win over the
+        // wildcard — no value, NO marker. RED: raw emits.
+        Path namesake = root(prefix, "wildcard-namesake-shadow");
+        if (method) {
+          write(namesake, "demo/Helper.java", helperSource());
+          write(namesake, "demo/Config.java", candidateSource(
+              row, "@" + name + "(\"w\")", imports,
+              "  public @interface " + name + " { String value() default \"\"; }\n"));
+        } else {
+          write(namesake, "demo/Helper.java", candidateSource(
+              row, "@" + name + "(\"w\")", imports, "")
+              + "@interface " + name + " { String value() default \"\"; }\n");
+        }
+        write(namesake, "demo/Bean.java", consumerSource());
+        SemanticCallFacts.Fact namesakeFact = assertFactExists(analyze(temp, namesake));
+        assertProfiles(namesakeFact, Set.of());
+        assertWildcardMarker(namesakeFact, "javacProfileWildcard", "");
+      }));
+    }
+    return tests;
+  }
+
+  // ------------------------------------------------------------------
+  // The bespoke #202-cap survival PIN (PLAN-268 §2): the escape-spelled
+  // @Profil\u0065 conflict is UNPROVABLE (no stub, value-less mirror)
+  // and the ladder caps at UNRESOLVED with javacProfileAbstention
+  // evidence — green before AND after the migration (the ladder is
+  // untouched; a RED-exempt documented-behavior cell).
+  // ------------------------------------------------------------------
+
+  @Test
+  void escapeSpelledProfileConflictStaysFailClosedUnderQuarkus() throws IOException {
+    Path root = temp.resolve("cap-survival/src/main/java");
+    write(root, "demo/Helper.java", "package demo;\n"
+        + "import jakarta.enterprise.context.ApplicationScoped;\n"
+        + "import org.springframework.context.annotation.Profile;\n"
+        + "@ApplicationScoped @Profil\\u0065(\"prod\") public class Helper { }\n");
+    write(root, "demo/Bean.java", consumerSource());
+    SemanticCallFacts.Fact fact = assertFactExists(analyze(temp, root));
+    org.junit.jupiter.api.Assertions.assertEquals(
+        SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(), fact.toString());
+    assertWildcardMarker(fact, "javacProfileAbstention", "profile_mirror_unattributed");
+    assertNoValuesAbstentionIsOnlyProfile(fact);
+  }
+
+  /** The pin's own abstention shape: ONLY the profile abstention fires. */
+  private static void assertNoValuesAbstentionIsOnlyProfile(SemanticCallFacts.Fact fact) {
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "", ConditionProfileSurfaceMatrixSupport.attribute(fact, "javacConditionAbstention"),
+        fact.evidence().toString());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "", ConditionProfileSurfaceMatrixSupport.attribute(fact, "javacProfileWildcard"),
+        "no wildcard marker on a conflict cell: " + fact.evidence());
+  }
+
+  private DynamicTest cell(RowSpec row, String axis, TestBody body) {
+    return DynamicTest.dynamicTest(row.simpleName() + "/" + row.kind() + "/" + axis, body::run);
+  }
+
+  private Path root(String prefix, String label) {
+    return temp.resolve(prefix + "/" + label + "/src/main/java");
+  }
+
+  @FunctionalInterface
+  private interface TestBody {
+    void run() throws IOException;
+  }
+}

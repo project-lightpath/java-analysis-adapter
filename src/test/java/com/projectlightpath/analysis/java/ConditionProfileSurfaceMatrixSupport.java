@@ -1,0 +1,296 @@
+package com.projectlightpath.analysis.java;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * The #268 condition/profile lane's generated-matrix support (RED
+ * stage): the test-declared row specs the GREEN registry will carry,
+ * and the shared fixture/assertion builders — the PLAN-262
+ * AnnotationSurfaceMatrixSupport pattern, the #268 lane edition.
+ *
+ * <p>RED discipline (PLAN-268 §2): the sixteen row specs live HERE,
+ * test-declared, because the production registry still carries the
+ * seventeen #262 pilot rows; a generator filtering the new kinds
+ * would iterate zero rows (the vacuous-pass defect the K127b
+ * discipline bars). At GREEN the specs collapse into
+ * {@code AnnotationSurfaceRegistry.rows()} — one source of truth; the
+ * RED receipt lives in the commit message.
+ *
+ * <p>Assertion contract (PLAN-268 §2): the profile/condition identity
+ * rides the {@code profiles}/{@code conditions} attributes of the
+ * {@code bean_candidate} evidence of {@code dependency_injection}
+ * facts, which materialize only when an injection fact SELECTS the
+ * candidate — every cell therefore asserts the fact exists first
+ * (the anti-vacuity guard). Matrix fixtures run with an EMPTY
+ * classpath, so the textual channel governs (occurrence-source
+ * spellings); the axis-10 stub cells are the stated exception.
+ */
+final class ConditionProfileSurfaceMatrixSupport {
+
+  /** One condition/profile row spec: the identity data the adapters consume. */
+  record RowSpec(String simpleName, String canonicalFqn, String kind, boolean methodBlock) {
+
+    /** The row's canonical package (the wildcard axis's on-demand import). */
+    String pkg() {
+      return canonicalFqn.substring(0, canonicalFqn.lastIndexOf('.'));
+    }
+  }
+
+  private static final List<String> CONDITION_NAMES = List.of(
+      "Conditional", "ConditionalOnBean", "ConditionalOnMissingBean", "ConditionalOnClass",
+      "ConditionalOnMissingClass", "ConditionalOnProperty", "ConditionalOnExpression");
+
+  private static final String PROFILE_FQN =
+      "org.springframework.context.annotation.Profile";
+
+  private static String conditionFqn(String name) {
+    return "org.springframework.boot.autoconfigure.condition." + name;
+  }
+
+  /** The two PROFILE rows (class header + producer method block). */
+  static List<RowSpec> profileRows() {
+    return List.of(
+        new RowSpec("Profile", PROFILE_FQN, "PROFILE_CLASS", false),
+        new RowSpec("Profile", PROFILE_FQN, "PROFILE_METHOD", true));
+  }
+
+  /**
+   * The fourteen CONDITION rows (seven names × class header + producer
+   * method block), in CONDITION_ANNOTATION_NAMES order.
+   */
+  static List<RowSpec> conditionRows() {
+    return CONDITION_NAMES.stream()
+        .flatMap(name -> java.util.stream.Stream.of(
+            new RowSpec(name, conditionFqn(name), "CONDITION_CLASS", false),
+            new RowSpec(name, conditionFqn(name), "CONDITION_METHOD", true)))
+        .toList();
+  }
+
+  /** The RED-stage vacuity guard: the spec lists must be non-empty and exact. */
+  static void assertSpecInventory(List<RowSpec> specs, int expectedSize) {
+    assertEquals(expectedSize, specs.size(),
+        "the test-declared row-spec inventory must be exact (the K127b vacuous-pass guard)");
+    Set<String> identities = new LinkedHashSet<>();
+    for (RowSpec spec : specs) {
+      assertTrue(identities.add(spec.kind() + "/" + spec.simpleName()),
+          () -> "duplicate row spec: " + spec);
+      assertEquals(conditionFqn(spec.simpleName()).equals(spec.canonicalFqn())
+          || PROFILE_FQN.equals(spec.canonicalFqn()), true,
+          () -> "the canonical FQN must match the Spring map: " + spec);
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Fixture builders (private-machinery rule: the generators carry
+  // their own; the E2eFixtureSupport pattern).
+  // ------------------------------------------------------------------
+
+  /** Writes one fixture source file under {@code root}. */
+  static void write(Path root, String relative, String source) throws IOException {
+    Path path = root.resolve(relative);
+    Files.createDirectories(path.getParent());
+    Files.writeString(path, source);
+  }
+
+  /** The same-package lookalike declaration file (value-form, the §2 shape rule). */
+  static String lookalikeSource(RowSpec row) {
+    return "package demo;\n"
+        + "public @interface " + row.simpleName() + " {\n"
+        + "  String value() default \"\";\n"
+        + "}\n";
+  }
+
+  /**
+   * The VALUE-nested leak carrier (the K127h shape). The carrier is
+   * deliberately named {@code Override} — a NON_QUALIFIER_ANNOTATIONS
+   * member — so the qualifier seam stays silent: an unknown carrier
+   * name would mint QUALIFIER evidence on the candidate and unmatch
+   * the injection point (the qualifierless consumer), voiding the
+   * anti-vacuity guard. {@code demo.Override} legally shadows the
+   * java.lang on-demand spelling (JLS 6.4.1: same package wins).
+   */
+  static String wrapSource(RowSpec row) {
+    return "package demo;\n"
+        + "import " + row.canonicalFqn() + ";\n"
+        + "public @interface Override {\n"
+        + "  " + row.simpleName() + " value();\n"
+        + "}\n";
+  }
+
+  /** The axis-10 stub annotation file (value-form; a name()-only stub cannot compile the cell). */
+  static String stubSource(String fqn) {
+    String pkg = fqn.substring(0, fqn.lastIndexOf('.'));
+    String name = fqn.substring(fqn.lastIndexOf('.') + 1);
+    return "package " + pkg + ";\n"
+        + "public @interface " + name + " {\n"
+        + "  String value() default \"\";\n"
+        + "}\n";
+  }
+
+  /** The explicit noncanonical import control's annotation file (package other). */
+  static String otherSource(RowSpec row) {
+    return "package other;\n"
+        + "public @interface " + row.simpleName() + " {\n"
+        + "  String value() default \"\";\n"
+        + "}\n";
+  }
+
+  /**
+   * The admitted-candidate source: the bean gate stays canonical
+   * (arm-isolation rule) and the probed annotation sits on the probed
+   * block — the class header for CLASS rows, the @Produces method for
+   * METHOD rows.
+   */
+  static String candidateSource(RowSpec row, String probedSpelling, String imports,
+      String extraBody) {
+    if (row.methodBlock()) {
+      return "package demo;\n"
+          + imports
+          + "import jakarta.enterprise.context.ApplicationScoped;\n"
+          + "import jakarta.enterprise.inject.Produces;\n"
+          + "@ApplicationScoped public class Config {\n"
+          + "  " + probedSpelling + "\n"
+          + "  @Produces public Helper make() { return null; }\n"
+          + extraBody
+          + "}\n";
+    }
+    return "package demo;\n"
+        + imports
+        + "import jakarta.enterprise.context.ApplicationScoped;\n"
+        + "@ApplicationScoped\n"
+        + probedSpelling + "\n"
+        + "public class Helper {\n"
+        + extraBody
+        + "}\n";
+  }
+
+  /** The injection consumer: an admitted bean whose field point selects the candidate. */
+  static String consumerSource() {
+    return "package demo;\n"
+        + "import jakarta.enterprise.context.ApplicationScoped;\n"
+        + "import jakarta.inject.Inject;\n"
+        + "@ApplicationScoped public class Bean {\n"
+        + "  @Inject Helper helper;\n"
+        + "}\n";
+  }
+
+  /** The plain produced type for the METHOD-row fixtures. */
+  static String helperSource() {
+    return "package demo;\npublic class Helper { }\n";
+  }
+
+  // ------------------------------------------------------------------
+  // The analysis + assertion helpers.
+  // ------------------------------------------------------------------
+
+  /** Quarkus-lane facts for one fixture root (empty classpath, cdi metadata observed). */
+  static SemanticCallFacts analyze(Path temp, Path sourceRoot) {
+    AnalysisContext context = AnalysisContext.builder()
+        .id("k268-matrix-quarkus")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("k268-generated-matrix")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-cdi-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    return new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+  }
+
+  /**
+   * The dependency_injection facts selecting the probed candidate (the
+   * anti-vacuity base): the class-row candidate renders
+   * {@code demo.Helper#<init>}, the method-row producer candidate
+   * renders {@code demo.Config#make}.
+   */
+  static List<SemanticCallFacts.Fact> helperFacts(SemanticCallFacts facts) {
+    return facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .filter(item -> item.callee().startsWith("demo.Helper")
+            || item.callee().equals("demo.Config#make"))
+        .toList();
+  }
+
+  /** Asserts the injection fact exists (the anti-vacuity guard) and returns it. */
+  static SemanticCallFacts.Fact assertFactExists(SemanticCallFacts facts) {
+    List<SemanticCallFacts.Fact> found = helperFacts(facts);
+    assertEquals(1, found.size(),
+        "the fixture must select the candidate exactly once (anti-vacuity): " + found);
+    return found.get(0);
+  }
+
+  /** One fact's bean_candidate evidence attribute ("" when absent). */
+  static String attribute(SemanticCallFacts.Fact fact, String key) {
+    return fact.evidence().stream()
+        .filter(evidence -> evidence.attributes().containsKey(key))
+        .map(evidence -> evidence.attributes().get(key))
+        .findFirst()
+        .orElse("");
+  }
+
+  /** The profiles attribute as a sorted set (comma-joined in the evidence). */
+  static Set<String> profileSet(SemanticCallFacts.Fact fact) {
+    return splitSet(attribute(fact, "profiles"));
+  }
+
+  /** The conditions attribute as a set (the evidence strings, comma-joined). */
+  static Set<String> conditionSet(SemanticCallFacts.Fact fact) {
+    return splitSet(attribute(fact, "conditions"));
+  }
+
+  private static Set<String> splitSet(String value) {
+    if (value == null || value.isBlank()) {
+      return Set.of();
+    }
+    Set<String> result = new LinkedHashSet<>();
+    for (String part : value.split(",(?=@)|,")) {
+      if (!part.isBlank()) {
+        result.add(part);
+      }
+    }
+    return Set.copyOf(result);
+  }
+
+  /** Asserts the exact profile set. */
+  static void assertProfiles(SemanticCallFacts.Fact fact, Set<String> expected) {
+    assertEquals(expected, profileSet(fact), () -> fact.evidence().toString());
+  }
+
+  /** Asserts the exact condition-evidence set. */
+  static void assertConditions(SemanticCallFacts.Fact fact, Set<String> expected) {
+    assertEquals(expected, conditionSet(fact), () -> fact.evidence().toString());
+  }
+
+  /** Asserts the wildcard marker attribute's presence and code (or its absence). */
+  static void assertWildcardMarker(SemanticCallFacts.Fact fact, String key, String code) {
+    assertEquals(code, attribute(fact, key), () -> fact.evidence().toString());
+  }
+
+  /** Asserts NO values abstention of either kind (the ladder stays untouched). */
+  static void assertNoValuesAbstention(SemanticCallFacts.Fact fact) {
+    assertEquals("", attribute(fact, "javacProfileAbstention"), fact.evidence().toString());
+    assertEquals("", attribute(fact, "javacConditionAbstention"), fact.evidence().toString());
+    assertTrue(attribute(fact, "javacProfileWildcard").isEmpty()
+        && attribute(fact, "javacConditionWildcard").isEmpty(),
+        "no wildcard marker outside the trust-and-mark cells: " + fact.evidence());
+  }
+
+  private ConditionProfileSurfaceMatrixSupport() {}
+}
