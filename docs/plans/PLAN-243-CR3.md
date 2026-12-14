@@ -318,10 +318,14 @@ re-opens §1.4(b)'s closed cell): a NEW pre-namesake test that
 admits ONLY occurrences whose source contains `.` AND whose
 `annotationType` is in `CANONICAL_INJECT_ANNOTATIONS`; the
 existing single-type arm stays BELOW the inherited-namesake gate,
-UNCHANGED (its qualified-spelling admit is same-file-guarded and
-must never see a namesake-hoisted window — hoisting it would
-re-admit Base191i's cross-file member namesake, the §1.4(b) RED
-arm, and fabricate the inherited fact).
+UNCHANGED (REV 3, the plan review's closure finding 3 — the
+precise rationale: the arm's SIMPLE-spelling admit is same-file-
+guarded only — invisible to a cross-file inherited namesake —
+which is why the arm must stay below the gate; its QUALIFIED
+admit carries no guard at all and needs none — JLS 6.4.1 binds
+simple names only — and must never see a namesake-hoisted window,
+or Base191i's cross-file member namesake would re-admit through
+it and fabricate the inherited fact, the §1.4(b) RED arm).
 RECEIPT (the equivalence-class closure, plan review finding 12):
 qualified-canonical × {same-file member namesake, same-CU
 top-level namesake, same-package namesake, foreign single-type
@@ -437,15 +441,32 @@ transposed to Produces): `importsCdiProducer` admits on
 JLS 6.5.5, so a wildcard-imported producer child with a same-package
 top-level Produces namesake enters `producerEvidenceOwners` — a
 false inherited injection fact through the witness arm.
-FIX (REV 2, the plan review's finding 11 — the helper named):
-walk-LOCAL in `FrameworkBeanScanning`, the §1.5
+FIX (REV 2, the plan review's finding 11 — the helper named;
+REV 3, the closure pass's finding 1 — the SPELLING SCOPE
+added): walk-LOCAL in `FrameworkBeanScanning`, the §1.5
 `samePackageTopLevelInject` PRECEDENT's boolean decline form (an
 any-match → true walk over the package's other CUs — NEVER the
 private Optional-returning `InheritedSuperclassResolution.samePackageTypeName`,
 whose ambiguity-abstention semantics are the wrong contract here),
 plus the whitespace-tolerant wildcard test (§5.5(c)); the shared
 `cdiProducerAnnotation` and `importsCdiProducer` stay untouched
-(#246). RED cell K198: the transposed K191(d) shape on Produces —
+(#246). The conjunct fires ONLY when (i) the block's admitting
+occurrence is the SIMPLE spelling (the §5.4(a) isSimpleObserves
+mirror — a same-package top-level namesake is a SIMPLE-name
+shadow per JLS 6.5.5 and cannot bind a qualified occurrence, so
+an unscoped conjunct would lose a genuine QUALIFIED
+`@jakarta.enterprise.inject.Produces` producer's evidence — the
+shape that is green today through the unguarded qualified admit)
+and (ii) the WILDCARD is the admitting import path (a single-type
+jakarta import beats same-package per JLS 6.4.1 — that cell keeps
+admitting through importsCdiProducer's structure; state it in the
+javadoc). QUALIFIED-UNDER-SAME-PACKAGE closed by receipt (the
+§5.2 closure-receipt pattern): a qualified canonical occurrence
+is immune to every simple-name shadow. Both conjuncts (§5.4(a)'s
+inherited-member and this same-package one) land in the SAME
+admit in `isProducerOnMaskedAnnotationBlock` — the GREEN composes
+them as one spelling-scoped simple-admit arbitration.
+RED cell K198: the transposed K191(d) shape on Produces —
 pre-fix the false fact, post-fix 0; the same-shape control with
 NO foreign namesake stays admitted. Mutation M20: kill the
 conjunct → K198 reds.
@@ -525,7 +546,9 @@ to `@Foo`, but the declared type is `Foo189` — javac exit 1
 "cannot find symbol: class Foo" (the scratch probe receipt); the
 K189 root's index build is poisoned and §5.15/§5.16's dump
 assertions would ride a silenced/build-failed index. REPAIR:
-declare `@interface Foo` (the established mechanic's shape,
+declare `@interface Foo` in `demo/Foo.java` (the public type
+matches its CU — JLS 7.6, this round's own filename lesson; the
+established mechanic's shape,
 JavacQualifierDeclineAuthorityTest:373-390 — probe-verified clean),
 re-verify K189 red/green AND the M10 mutation on the repaired
 root before building §5.15/§5.16.
@@ -560,7 +583,13 @@ canonicalize and collide → suppressed (the cell's 0-assertion
 holds, GREEN); UNSCOPED: the declaration-set bijection abstains,
 both sides fall to DIFFERENT text keys → no suppression → 1 extra
 base fact (RED). The comment-corrupted-child element is REMOVED.
-The ownerScopedMethods-kill mutation must red the cell BY RUN,
+SHAPE DETAILS (REV 3, the closure pass's finding 6): the file
+STAYS a three-top-level-type MULTI-TYPE file (the
+`multi_type_file` abstention is the strict-retry trigger — lose
+it and both arms die), and `Sibling193`'s same-name `(Integer)`
+overload is RETAINED (not required for the kill discrimination —
+2-vs-1 also abstains — but it IS the K155 shape the cell javadoc
+names). The ownerScopedMethods-kill mutation must red the cell BY RUN,
 then revert.
 
 ### 5.15 K189 must assert the PRODUCER ROW SURVIVED (4907176369):
@@ -613,8 +642,13 @@ artifacts in K191/K193 javadocs; fold with the nearest cell edit.
 ## 6. #246-boundary dispositions (round 7)
 
 NONE of the twelve bot findings route out — all manifest on THIS
-PR's arms or fixtures. The implrev-12 sweep list is the round's
-#246 addition (§5.19).
+PR's arms or fixtures. The round's #246 LEDGER (REV 3, complete in
+one place — the closure pass's finding 4): (1) the implrev-12
+sweep list — the sibling canonicalAnnotationOccurrences consumers
+(§5.19); (2) `wildcardCdiImporter` (§5.5(d)); (3)
+`extractImportedNames` (§5.5(e)); (4) the pre-existing
+`demo/Math.java` JLS 7.6 violation at
+FrameworkEntrypointFactsTest:2165 (§5.13).
 
 ## 7. Round-7 sequence (REV 2 — the pin cells re-labeled born-green)
 
@@ -627,7 +661,12 @@ PR's arms or fixtures. The implrev-12 sweep list is the round's
    cell (documentation edits ride the batch).
 2. GREEN per fix with mutations M15-M21 (each red EXACTLY its named
    cell, each reverted; the pin cells' kills checked by run — the
-   §5.14 ownerScopedMethods-kill red and revert is REQUIRED by run).
+   §5.14 ownerScopedMethods-kill red and revert is REQUIRED by run,
+   and it INHERITS M14's EXEMPTION from the exactly-one discipline:
+   the kill reds the redesigned K193 AND every pre-existing
+   strict-retry consumer (K155's cell rides the same filter) —
+   reding them all IS the proof, never a violation — the R6 M14
+   record's precedent).
 3. Gates: the FULL authoritative sequence — adapter-coverage first
    (the JaCoCo-orphan discipline), then adapter-test (zero
    failures), then java-lint (zero findings). Lane lessons
@@ -658,3 +697,18 @@ born-green); finding 10 -> §5.1 REV 2 (the masked-args
 manifestation receipt); finding 11 -> §5.8 REV 2; finding 12 ->
 §5.2 REV 2 (the qualified-canonical equivalence-class closure
 receipt).
+
+PLAN-REVIEW CLOSURE-PASS RECORD (REV 3 folds, verdict REVISE-FIRST@82
+— all twelve round-1 findings verified folded; one MAJOR + five
+small): closure-1 -> §5.8 REV 3 (the clause-(d) conjunct
+spelling-scoped to simple admitting occurrences on the
+wildcard-admitting path; the qualified-immunity receipt; the
+composition with §5.4(a) in one admit); closure-2 -> §7 REV 3
+(the §5.14 kill inherits M14's exactly-one exemption); closure-3
+-> §5.2 REV 3 (the garbled parenthetical rewritten — the SIMPLE
+admit is the same-file-guarded one, the QUALIFIED admit is
+guard-free by JLS 6.4.1); closure-4 -> §6 REV 3 (all four #246
+receipts in one ledger); closure-5 -> §5.12(b) REV 3 (the
+declaration file named: demo/Foo.java); closure-6 -> §5.14 REV 3
+(the multi-type structure and the Sibling193 (Integer) overload
+retained).
