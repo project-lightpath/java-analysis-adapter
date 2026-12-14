@@ -634,9 +634,11 @@ measured, documented fold, never a scope cut.
   `routerFacts` minting, the ledger flip + doc + consistency-test
   extension (sanctioned edits only: the status vocabulary, the
   registry-c row-inventory and per-channel ceiling machine-check
-  cells — GREEN-only per the RED partition, F4-R4 — and the two
-  test-file repoints named in §4.2 —
-  the e2e harness touchpoints moved to RED per R3-1),
+  cells — GREEN-only per the RED partition, F4-R4 —
+  the e2e harness touchpoints moved to RED per R3-1, and the
+  rename's test-file repoints live in REFACTOR below, NOT here —
+  round-5 finding F1: GREEN keeps the old class name, so repointing
+  at GREEN would not compile),
   the e2e spring-webfn fixtures'
   stub org.springframework.{servlet,reactive} functional interfaces
   ride the RED harness (springQuartzContext precedent; assertions
@@ -661,6 +663,10 @@ measured, documented fold, never a scope cut.
   under green tests, with the SANCTIONED test-file repoints
   (JavacServiceLoaderSiteResolverTest, ServiceLoaderCallSiteSourceTest
   :111 — name moves only, assertions untouched).
+  GATES after (round-5 finding F2 — AGENTS "gates after every item";
+  the rename can trigger PMD findings that would otherwise surface
+  only at PR time): `make adapter-test` (zero failures, all three
+  executions) + `make java-lint` (zero findings).
 - **REVIEW**: fresh adversarial implementation review (full-tree
   sweeps: every sibling site of the retired constants, prose-claim
   audit, fixture pins-nothing audit); loop to IMPL-SOUND >90% or
@@ -673,7 +679,7 @@ measured, documented fold, never a scope cut.
 
 ## 9. Confidence
 
-**0.93 post-round-4.** Four adversarial rounds, all findings folded:
+**0.94 post-round-5.** Five adversarial rounds, all findings folded:
 round 1 NEEDS-WORK 0.82 (rename/test sanctions, JLS 6.5 variable
 family, the real arbiter name); round 2 NEEDS-WORK 0.88 (schema
 payload fields, routerFacts identity/grouping, the provenance
@@ -682,19 +688,17 @@ composition residual fix, matrix cells, analyze-level pinning);
 round 3 NEEDS-WORK 0.78 (e2e scenario moved to RED, the
 residual-vs-fold cell path, the n=1 overload-flag disclosure, the
 provenance pinning cell, follow-up-issue commitments); round 4
-NEEDS-WORK 0.86, five one-sentence folds landed here: the
-ledger-test cells PARTITIONED (status-flip cells at RED;
-registry-referencing inventory/ceiling cells at GREEN per the
-pilot's own precedent), the ROUTER_BEAN_RETURN gate's ENGINE named
-(javac element mirrors inside the pass — return erasure, @Bean FQN
-mirror, component-family mirrors; the text-seam helpers stay with
-the quartz gate), the §0 real-API claim provenance-labeled (round-2
-javadoc verification, not the stub), the @TestFactory
-parallelism/budget discipline restated (~40-60 cells, three harness
-classes, measured-batching fallback), and the RED gate added
-(`make java-lint`). Round 4 verified clean: internal consistency,
-all six charter boundaries, line-cites, and the §7 issue links.
-Remaining open items are RED-stage empirical probes, not plan
-defects: the @Configuration gate probe, the seam-gap cells (axes
-6/8), and the follow-up issue filings. Escalate to the owner if any
-RED probe materially changes scope.
+NEEDS-WORK 0.86 (the ledger-cell RED/GREEN partition, the Router
+gate's engine named, the §0 provenance label, the parallelism/
+budget discipline, the RED lint gate); round 5 NEEDS-WORK 0.88 with
+two one-clause folds landed here: F1 the rename's test-file repoints
+REMOVED from GREEN's sanctioned list (GREEN keeps the old class name
+— repointing at GREEN would not compile; REFACTOR already carried
+them), F2 the REFACTOR gates named (adapter-test + java-lint).
+Round 5 verified everything else clean: all five round-4 folds
+tree-anchored, §4.3 aligned with the gate, the tree-anchor sweep,
+and the AGENTS sweep. One probe-decided residue stands (the
+stereotype.Component stub surface, self-correcting at RED). The
+loop proceeds to a confirmation round; the remaining unknowns are
+RED-stage empirical probes, not plan defects. Escalate to the owner
+if any RED probe materially changes scope.
