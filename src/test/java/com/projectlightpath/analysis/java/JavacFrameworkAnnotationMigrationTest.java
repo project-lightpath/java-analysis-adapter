@@ -758,11 +758,14 @@ class JavacFrameworkAnnotationMigrationTest {
         "nested-paths", AnalysisContext.Framework.QUARKUS, Map.of(
             "jakarta/ws/rs/Path.java",
             "package jakarta.ws.rs; public @interface Path { String value() default \"\"; }",
+            "jakarta/ws/rs/POST.java",
+            "package jakarta.ws.rs; public @interface POST {}",
             "demo/PathWrapper.java",
             "package demo; public @interface PathWrapper { jakarta.ws.rs.Path value(); }",
             "demo/WrappedPath.java", """
                 package demo;
                 import jakarta.ws.rs.Path;
+                import jakarta.ws.rs.POST;
                 @PathWrapper(@Path("/inner")) @Path("/real")
                 public class WrappedPath {
                   @POST public String hello() { return ""; }
@@ -941,9 +944,12 @@ class JavacFrameworkAnnotationMigrationTest {
     Map<String, String> files = Map.of(
         "jakarta/ws/rs/Path.java",
         "package jakarta.ws.rs; public @interface Path { String value() default \"\"; }",
+        "jakarta/ws/rs/POST.java",
+        "package jakarta.ws.rs; public @interface POST {}",
         "demo/FoldedPath.java", """
             package demo;
             import jakarta.ws.rs.Path;
+            import jakarta.ws.rs.POST;
             @Path("greet" + "ing") public class FoldedPath {
               @POST public String hello() { return ""; }
             }

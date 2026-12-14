@@ -98,15 +98,6 @@ static int skipTypeUseAnnotations(String source, int position) {
     return position;
   }
 
-  /** Adds source annotation spellings to evidence symbols. */
-static void addSymbols(List<String> symbols, String block, String... names) {
-    for (String name : names) {
-      for (AnnotationOccurrence occurrence : annotationOccurrences(block, name)) {
-        symbols.add(occurrence.source());
-      }
-    }
-  }
-
   /** Returns the annotation-bearing declaration prefix for one nested source type. */
 static String typeAnnotationBlock(SourceFile file, int typeStart) {
     String maskedSource = maskAnnotationArguments(file.structuralSource());

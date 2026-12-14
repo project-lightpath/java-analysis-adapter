@@ -3670,7 +3670,8 @@ class JavaAnalysisAdapterTest {
     Path sourceRoot = temp.resolve("quarkus-parameter-qualifiers/src/main/java");
     write(sourceRoot, "demo/Consumer.java", """
         package demo;
-        import jakarta.inject.*;
+        import jakarta.inject.Inject;
+        import jakarta.inject.Named;
         @jakarta.enterprise.context.ApplicationScoped public class Consumer {
           @Inject public Consumer(@Named("fast") Service service) { }
         }

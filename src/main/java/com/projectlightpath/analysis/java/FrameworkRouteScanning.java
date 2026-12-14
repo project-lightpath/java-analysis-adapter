@@ -36,6 +36,7 @@ final class FrameworkRouteScanning {
         List<String> classPaths,
         List<String> classHttpMethods,
         MethodInfo method,
+        String methodOwner,
         String annotationName,
         List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors,
         List<JavacSourceSymbolIndex.AnnotationInfo> methodMirrors,
@@ -72,7 +73,14 @@ final class FrameworkRouteScanning {
         SourceFile file) {
       JavacFrameworkAnnotations javac = JavacFrameworkAnnotations.of(scanner);
       String classBlock = file.classAnnotationBlock();
-      boolean quarkusClassPath = scanner.hasAnnotation(classBlock, "Path");
+      // #262 registry pilot: the class gate consults the Path
+      // ROUTE_CLASS_GATE row (header form, owner = the top-level type)
+      // — a demo.Path lookalike never arms the lane, and the adapter's
+      // always-mask invariant keeps @Wrap(@Path) VALUEs out of the gate.
+      boolean quarkusClassPath = AnnotationSurfaceRegistry.surfaceDeclared(
+          AnnotationSurfaceRegistry.row(
+              AnnotationSurfaceRegistry.Kind.ROUTE_CLASS_GATE, "Path"),
+          file, file.typeName(), classBlock);
       boolean springController = framework == AnalysisContext.Framework.SPRING_BOOT
           && scanner.canonicalSpringAnnotation(file, classBlock, "RestController");
       List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors =
@@ -163,6 +171,12 @@ final class FrameworkRouteScanning {
       List<String> classHttpMethods = request.classHttpMethods();
       MethodInfo method = request.method();
       JavacFrameworkAnnotations javac = JavacFrameworkAnnotations.of(scanner);
+      // #262: the method owner (the $-form runtime name, the same value
+      // the mirror lookup uses) is computed ONCE for the verb gate, the
+      // value arms, and the :344 presence; routeVariants recomputes it
+      // for the symbol adds (a pure function, the plan-sanctioned
+      // recompute-at-the-call-site shape).
+      String methodOwner = scanner.ownerTypeFor(file, method);
       List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors =
           javac.typeAnnotations(file).orElse(List.of());
       List<JavacSourceSymbolIndex.AnnotationInfo> methodMirrors =
@@ -173,12 +187,12 @@ final class FrameworkRouteScanning {
               // innermostType instead of typeContaining), so the pair
               // cannot diverge for a member declared after a nested
               // type.
-              scanner.ownerTypeFor(file, method), method.name(), "method",
+              methodOwner, method.name(), "method",
               JavacFrameworkAnnotations.parameterArity(method.parameters()))
           .orElse(List.of());
       List<Route> collected = new ArrayList<>();
       for (String annotationName : scanner.routeAnnotations(
-          file, method.annotationBlock(), framework)) {
+          file, methodOwner, method.annotationBlock(), framework)) {
         collected.addAll(routesForAnnotation(new RouteAnnotationRequest(
             scanner,
             framework,
@@ -188,6 +202,7 @@ final class FrameworkRouteScanning {
             classPaths,
             classHttpMethods,
             method,
+            methodOwner,
             annotationName,
             classMirrors,
             methodMirrors,
@@ -271,13 +286,45 @@ final class FrameworkRouteScanning {
       }
       List<String> methodPaths;
       if (framework == AnalysisContext.Framework.QUARKUS) {
+        // #262 registry pilot: the Path method-value row (body form,
+        // owner = the method owner) supplies BOTH the canonical textual
+        // parity set and the canonical mirror set.
+        AnnotationSurfaceRegistry.AnnotationSurfaceRow methodPathRow =
+            AnnotationSurfaceRegistry.row(
+                AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path");
+        List<String> methodPathArguments = AnnotationSurfaceRegistry
+            .surfaceOccurrenceArguments(
+                methodPathRow, file, request.methodOwner(), method.annotationBlock());
         JavacFrameworkAnnotationValues.PathValuesOutcome outcome =
             JavacFrameworkAnnotationValues.pathValuesOutcome(
-                methodMirrors, method.annotationBlock(), "Path");
+                methodMirrors, "Path", methodPathArguments,
+                AnnotationSurfaceRegistry.canonicalSet(methodPathRow));
+        // The trust-and-mark fold (#263 owner direction; follow-up #264):
+        // when the probe's in-file checks pass, the wildcard-bound
+        // method @Path's value is TRUSTED — the route carries the
+        // CORRECT path — and the marker below stays for the cross-file
+        // shadow residual.
+        List<String> trustedMethodPathArguments =
+            AnnotationSurfaceRegistry.wildcardTrustedArguments(
+                methodPathRow, file, request.methodOwner(), method.annotationBlock());
+        List<String> effectiveMethodPathArguments =
+            trustedMethodPathArguments != null
+                ? trustedMethodPathArguments
+                : methodPathArguments;
         methodPaths = outcome.value()
-            .orElseGet(() -> scanner.pathValues(method.annotationBlock(), "Path"));
+            .orElseGet(() -> AnnotationSurfaceRegistry
+                .pathValuesFromArguments(effectiveMethodPathArguments));
         methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
             FrameworkRouteValues.routeAbstention(methodIdentity, outcome.mirrorUnattributed()));
+        // The marker fires only when the MIRROR supplied no value (round
+        // 3): an authoritative mirror answer resolves the wildcard
+        // binding correctly and needs no abstention.
+        if (outcome.value().isEmpty()) {
+          methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
+              AnnotationSurfaceRegistry.wildcardAmbiguityEvidence(
+                  methodPathRow, file, request.methodOwner(),
+                  method.annotationBlock(), methodIdentity));
+        }
       } else {
         JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =
             JavacFrameworkAnnotationValues.argumentsOutcome(
@@ -340,8 +387,14 @@ final class FrameworkRouteScanning {
       AnalysisContext.Framework framework = request.framework();
       MethodInfo method = request.method();
       String annotationName = request.annotationName();
+      // #262 registry pilot: the :344 presence consults the Path
+      // method-value row's adapter (always-mask; a @Wrap(@Path) VALUE
+      // never marks an explicit method path).
       boolean quarkusExplicitPath = framework == AnalysisContext.Framework.QUARKUS
-          && scanner.hasAnnotation(method.annotationBlock(), "Path");
+          && AnnotationSurfaceRegistry.surfaceDeclared(
+              AnnotationSurfaceRegistry.row(
+                  AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path"),
+              request.file(), request.methodOwner(), method.annotationBlock());
       if (framework == AnalysisContext.Framework.QUARKUS && quarkusExplicitPath
           && methodPaths.isEmpty()) {
         return false;
@@ -371,6 +424,7 @@ final class FrameworkRouteScanning {
       List<String> headers = request.headers();
       List<String> parameters = request.parameters();
       List<Route> result = new ArrayList<>();
+      String methodOwner = scanner.ownerTypeFor(file, method);
       for (String httpMethod : httpMethods) {
         for (String classPath : classPaths) {
           for (String methodPath : methodPaths) {
@@ -385,7 +439,8 @@ final class FrameworkRouteScanning {
                 headers,
                 parameters,
                 scanner.routeSymbols(
-                    file, classBlock, method.annotationBlock(), framework, annotationName),
+                    file, file.typeName(), methodOwner,
+                    classBlock, method.annotationBlock(), framework, annotationName),
                 request.valuesAbstention()));
           }
         }

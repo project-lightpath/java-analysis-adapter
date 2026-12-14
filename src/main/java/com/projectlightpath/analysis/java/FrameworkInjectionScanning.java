@@ -49,11 +49,18 @@ final class FrameworkInjectionScanning {
         SourceMetadataScanner scanner, AnalysisContext.Framework framework, SourceFile file,
         JavacFrameworkAnnotations javac) {
       List<ConstructorInfo> constructors = constructorInfos(scanner, file);
+      // #262 registry pilot: the constructor marker consults gain
+      // canonical identity (the three INJECTION_MARKER rows; the
+      // per-item owner is the constructor's declaring type — a pure
+      // hoist of the :64 computation, behavior-neutral).
       boolean explicit = constructors.stream()
-          .anyMatch(item -> scanner.hasInjectionAnnotation(item.annotations()));
+          .anyMatch(item -> AnnotationSurfaceRegistry.injectionAnnotationDeclared(
+              file, scanner.typeContaining(file, item.start()), item.annotations()));
       List<InjectionPoint> result = new ArrayList<>();
       for (ConstructorInfo constructorInfo : constructors) {
-        boolean annotated = scanner.hasInjectionAnnotation(constructorInfo.annotations());
+        String owner = scanner.typeContaining(file, constructorInfo.start());
+        boolean annotated = AnnotationSurfaceRegistry.injectionAnnotationDeclared(
+            file, owner, constructorInfo.annotations());
         boolean selected = framework == AnalysisContext.Framework.QUARKUS
             ? annotated
             : componentOrPath(scanner, framework, file)
@@ -61,7 +68,6 @@ final class FrameworkInjectionScanning {
         if (!selected) {
           continue;
         }
-        String owner = scanner.typeContaining(file, constructorInfo.start());
         if (SourceMetadataScanner.isAnonymousOwner(owner)) {
           // #246 item A: an anonymous class is never a bean — a
           // constructor in an anonymous body is not an injection
