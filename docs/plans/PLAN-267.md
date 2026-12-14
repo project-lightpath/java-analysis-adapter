@@ -468,11 +468,17 @@ ref decline; classpath-origin handler decline — PINNED (round-3
 finding R3-4: a fixture whose handler lives only in
 applicationClasses/classpath mints nothing; the §4.2 provenance rule
 gets its pinning cell); missing spring-web classpath → fail-closed
-with the per-file/global diagnostics (never silent); @Bean/
+with the per-file/global diagnostics (never silent) — RECEPTED as
+FOLDED into adjacent cells (round-4 verification: cell 8's per-file
+javac error drives the same errors.containsKey drop at the resolver,
+and the shared fail-closed diagnostics lane is pinned by the SL cells
+unresolvableImportProducesAGlobalSourceDiagnostic and
+classpathEntryErrorIsDiagnosedOnTheReferencingSource; a literal
+no-stubs cell would duplicate cell 8's mechanism); @Bean/
 return-type gate negative cells (a helper method's route() call
-mints nothing); ceiling machine-check cell (emitted router facts
-never exceed POSSIBLE on the no-metadata fixture — the pilot's
-emittedFactsNeverExceedTheirRowsCeiling shape).
+mints nothing; the 7b wrong-return-type cell); ceiling machine-check
+cell (emitted router facts never exceed POSSIBLE on the no-metadata
+fixture — the pilot's emittedFactsNeverExceedTheirRowsCeiling shape).
 
 Pairwise: gate × handler-kind (method-ref vs lambda), receiver
 variant (servlet vs reactive) × admit, gate × component-ness
@@ -592,6 +598,15 @@ measured, documented fold, never a scope cut.
   family); follow-up issue #281 carries the guard-fold decision with the
   per-consumer cells and the regression sweep over the pilot's
   header-scope/sibling-namesake pins.
+- **The inherited site-key normalization asymmetry** (round-4 residue,
+  carried verbatim): the resolver's sites-map keys are
+  `Path.of(uri).normalize()` while the error filter keys are
+  `toAbsolutePath().normalize()` — the drop relies on scanner file
+  paths being absolute (true in every lane); pre-#267 code inherited
+  unchanged, the new safeRouter filter copies the same pattern, and
+  the router provenance check is internally consistent
+  (both sides absolute-normalized). Inert; re-examine if a
+  relative-root lane ever lands.
 - **Quartz/ServiceLoader behavior identity**: any Z-scenario or
   provider-lane red at GREEN is a migration defect, not a residual.
 
