@@ -67,14 +67,33 @@ final class FrameworkRouteValues {
       String classBlock,
       List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors) {
     if (framework == AnalysisContext.Framework.QUARKUS) {
+      // #262 registry pilot: the Path class-value row supplies BOTH the
+      // canonical textual parity set and the canonical mirror set — a
+      // lookalike mirror is never adopted and a lookalike occurrence
+      // never extracts (the row-filtered value channel).
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow pathRow =
+          AnnotationSurfaceRegistry.row(
+              AnnotationSurfaceRegistry.Kind.ROUTE_CLASS_VALUE, "Path");
+      List<String> classPathArguments = AnnotationSurfaceRegistry
+          .surfaceOccurrenceArguments(pathRow, file, file.typeName(), classBlock);
       JavacFrameworkAnnotationValues.PathValuesOutcome outcome =
           JavacFrameworkAnnotationValues.pathValuesOutcome(
-              classMirrors, classBlock, "Path");
+              classMirrors, "Path", classPathArguments,
+              AnnotationSurfaceRegistry.canonicalSet(pathRow));
       return new ClassValues(
+          // The trust-and-mark fold (#263; follow-up #264): trusted
+          // wildcard arguments when the probe passes, the marker below.
           outcome.value()
-              .orElseGet(() -> scanner.pathValues(classBlock, "Path")),
+              .orElseGet(() -> AnnotationSurfaceRegistry.pathValuesFromArguments(
+                  trustedOrDefault(pathRow, file, file.typeName(), classBlock,
+                      classPathArguments))),
           SourceMetadataScanner.SUPPORTED_HTTP_METHODS,
-          routeAbstention(file.typeName(), outcome.mirrorUnattributed()));
+          outcome.value().isPresent()
+              ? routeAbstention(file.typeName(), outcome.mirrorUnattributed())
+              : FrameworkRouteValues.firstPresent(
+                  routeAbstention(file.typeName(), outcome.mirrorUnattributed()),
+                  AnnotationSurfaceRegistry.wildcardAmbiguityEvidence(
+                      pathRow, file, file.typeName(), classBlock, file.typeName())));
     }
     JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =
         JavacFrameworkAnnotationValues.argumentsOutcome(
@@ -109,6 +128,20 @@ final class FrameworkRouteValues {
   static JavacAbstentionEvidence firstPresent(
       JavacAbstentionEvidence first, JavacAbstentionEvidence second) {
     return first.present() ? first : second;
+  }
+
+  /**
+   * The trust-and-mark fold's argument selection (#263; follow-up #264):
+   * the trusted wildcard arguments when the probe passes, else the
+   * canonical occurrence arguments.
+   */
+  private static List<String> trustedOrDefault(
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
+      List<String> canonicalArguments) {
+    List<String> trusted = AnnotationSurfaceRegistry.wildcardTrustedArguments(
+        row, file, owner, rawBlock);
+    return trusted != null ? trusted : canonicalArguments;
   }
 
   /**
@@ -167,15 +200,41 @@ final class FrameworkRouteValues {
     List<String> methodValues;
     JavacFrameworkAnnotationValues.ValuesOutcome classOutcome;
     JavacFrameworkAnnotationValues.ValuesOutcome methodOutcome;
+    // CodeRabbit round 2 (PR #263): the wildcard-ambiguity markers need
+    // the rows; null on the Spring arm (which never consults them).
+    AnnotationSurfaceRegistry.AnnotationSurfaceRow classRow = null;
+    AnnotationSurfaceRegistry.AnnotationSurfaceRow methodRow = null;
     if (question.framework() == AnalysisContext.Framework.QUARKUS) {
+      // #262 registry pilot: the media rows supply the canonical textual
+      // parity sets (class block header form, method block body form)
+      // and the canonical mirror set — both value channels row-filtered.
+      classRow = AnnotationSurfaceRegistry.row(
+          AnnotationSurfaceRegistry.Kind.ROUTE_MEDIA_CLASS, classAnnotation);
+      methodRow = AnnotationSurfaceRegistry.row(
+          AnnotationSurfaceRegistry.Kind.ROUTE_MEDIA_METHOD, classAnnotation);
+      final List<String> classArgs = AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
+          classRow, question.file(), question.file().typeName(), classBlock);
+      final List<String> methodArgs = AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
+          methodRow, question.file(),
+          scanner.ownerTypeFor(question.file(), question.method()), methodBlock);
       classOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
-          question.classMirrors(), question.file(), classBlock, classAnnotation, null, false);
+          question.classMirrors(), classAnnotation, null, classArgs,
+          AnnotationSurfaceRegistry.canonicalSet(classRow));
       methodOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
-          question.methodMirrors(), question.file(), methodBlock, classAnnotation, null, false);
+          question.methodMirrors(), classAnnotation, null, methodArgs,
+          AnnotationSurfaceRegistry.canonicalSet(methodRow));
+      final AnnotationSurfaceRegistry.AnnotationSurfaceRow cRow = classRow;
+      final AnnotationSurfaceRegistry.AnnotationSurfaceRow mRow = methodRow;
+      final String methodOwner = scanner.ownerTypeFor(question.file(), question.method());
       classValues = classOutcome.value()
-          .orElseGet(() -> scanner.mediaValues(classBlock, classAnnotation, null));
+          .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(
+              // The trust-and-mark fold (#263; follow-up #264).
+              trustedOrDefault(cRow, question.file(), question.file().typeName(),
+                  classBlock, classArgs)));
       methodValues = methodOutcome.value()
-          .orElseGet(() -> scanner.mediaValues(methodBlock, classAnnotation, null));
+          .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(
+              trustedOrDefault(mRow, question.file(), methodOwner,
+                  methodBlock, methodArgs)));
     } else {
       classOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
           question.classMirrors(), question.file(), classBlock, "RequestMapping", attribute, true);
@@ -198,12 +257,35 @@ final class FrameworkRouteValues {
     // method's true media values are unreadable (they may have
     // overridden). The two-slot merge in the caller decides precedence.
     boolean methodSelected = !methodValues.isEmpty();
+    // CodeRabbit round 2 (PR #263): the wildcard-ambiguity markers on the
+    // media arms (visibility-only; null rows on the Spring arm).
+    JavacAbstentionEvidence classWildcard = classRow == null
+        ? JavacAbstentionEvidence.NONE
+        : classOutcome.value().isPresent()
+            // CodeRabbit round 3: an authoritative mirror answer resolves
+            // the wildcard binding correctly — no abstention.
+            ? JavacAbstentionEvidence.NONE
+            : AnnotationSurfaceRegistry.wildcardAmbiguityEvidence(
+                classRow, question.file(), question.file().typeName(),
+                classBlock, question.file().typeName());
+    JavacAbstentionEvidence methodWildcard = methodRow == null
+        ? JavacAbstentionEvidence.NONE
+        : methodOutcome.value().isPresent()
+            ? JavacAbstentionEvidence.NONE
+            : AnnotationSurfaceRegistry.wildcardAmbiguityEvidence(
+                methodRow, question.file(),
+                scanner.ownerTypeFor(question.file(), question.method()),
+                methodBlock, methodIdentity);
     return new MediaValues(
         scanner.overrideValues(classValues, methodValues),
         methodSelected
             ? JavacAbstentionEvidence.NONE
-            : routeAbstention(question.file().typeName(),
-                classOutcome.mirrorUnattributed()),
-        routeAbstention(methodIdentity, methodOutcome.mirrorUnattributed()));
+            : FrameworkRouteValues.firstPresent(
+                routeAbstention(question.file().typeName(),
+                    classOutcome.mirrorUnattributed()),
+                classWildcard),
+        FrameworkRouteValues.firstPresent(
+            routeAbstention(methodIdentity, methodOutcome.mirrorUnattributed()),
+            methodWildcard));
   }
 }

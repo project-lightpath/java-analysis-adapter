@@ -139,10 +139,6 @@ static List<String> qualifierNames(SourceFile file, String block) {
     return List.copyOf(new LinkedHashSet<>(result));
   }
 
-static List<String> mediaValues(String block, String annotation, String attribute) {
-    return mediaValues(values(block, annotation, attribute));
-  }
-
   /** Extracts media values only from canonically resolved Spring route annotations. */
 static List<String> mediaValues(
       SourceFile file, String block, String annotation, String attribute) {
