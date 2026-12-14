@@ -83,7 +83,9 @@ the live `ConfigurableListableBeanFactory`, and writes the
   the join; the proxy class itself is framework-generated and never a
   source candidate; every emitted name is `$`-normalized per F4), `kind`
   (`component` / `producer` /
-  `repository`), `active` per the instantiation rule below, `primary`
+  `repository`) — with `declaringType` and `producerMethod` on producer
+  rows (R7-3; the contract and `candidateMetadataMatches` read both) —
+  `active` per the instantiation rule below, `primary`
   from the bean definition, `profiles` /
   `qualifiers` when the definition carries them.
 - **Resolved bindings.** For every app bean, reflect the bean class's
@@ -350,23 +352,40 @@ cells; a same-shape twin would pin nothing):
   rows to empty, and the empty-matches path emits UNRESOLVED — a
   deselected row is AUTHORITATIVE evidence, not a failed upgrade).
 - G3b binding row `selected:true, active:false` → UNRESOLVED (same arm).
-- G4 binding row for a DIFFERENT candidate (wrong identity) → POSSIBLE.
+- G4 binding row for a DIFFERENT candidate (wrong identity) → POSSIBLE
+  (R7-2): the row's `candidateId` is JOINABLE TO NOTHING — the H22
+  inert shape, so `matchingBindings`' candidate-join filter drops it
+  and the injection point keeps its source-only grade. A joinable
+  same-type candidate would grade DEFINITE for Y
+  (`exactBindingSelection`), an off-type joinable one UNRESOLVED
+  (no-match) — never POSSIBLE — and the envelope follows the same
+  `resolvedBindings`-ONLY rule as G6/G7 (with X's candidates row
+  present, `exactCandidateSelection` would fire DEFINITE on the
+  surviving match).
 - G5a two selected rows referencing two ACTIVE candidates → POSSIBLE
   both pre- and post-guard (`applyBindingSelection` keeps both matches,
   so no exact arm fires — a characterization cell, R2-2).
-- G5b the guard's RED cell, with the exact row shape that realizes the
-  F2 window (R2-2, R3-5, R4-1): row 1 selects candidate X (active, with
-  an active candidates row), row 2 is ALSO `selected:true` AND
-  row-`active:true` — it must count in `selectedRows` (size 2) for the
-  guard to fire — and its candidate is METADATA-ONLY with a
-  `candidates`-row `active:false` (no source bean candidate): that keeps
-  `eligibleCandidateCount == 1` while `selectedRows.size() == 2`.
-  A source same-type candidate with inactive metadata would stay in
-  `qualifiedTypeMatches` and shift the pre-guard DEFINITE to the
-  `exactActiveSet` arm — either arm is blocked by the guard, but the
-  fixture uses the metadata-only shape so the pre-guard DEFINITE comes
-  via `exactCandidateSelection` as stated. Pre-guard DEFINITE, post-guard
-  POSSIBLE.
+- G5b the guard's RED cell (R2-2, R3-5, R4-1, R7-1): row 1 selects
+  candidate X (active, with an active candidates row); row 2 is
+  `selected:true` AND row-`active:true` — it must count in
+  `selectedRows` (size 2) for the guard to fire — and its `candidateId`
+  must be JOINABLE to a source candidate: the binding-row
+  candidate-join filter (`matchingBindings`' final `anyMatch`,
+  `BoundedFrameworkModelMetadataMatching.java:50-53`) drops any row
+  whose candidateId matches neither a source candidate id nor a
+  candidates-row id that `candidateMetadataMatches` a source candidate —
+  a truly metadata-only candidate would be dropped BEFORE
+  `selectedRows` is computed, leaving size 1 and a permanent red cell.
+  The fixture therefore uses a SOURCE same-type candidate Y whose
+  candidates row is `active:false`: Y stays in
+  `qualifiedTypeMatches` (so `eligibleCandidateCount == 2`), is
+  filtered from `matches` by `candidateMetadataActive != FALSE`
+  (so `matches == [X]`), and the pre-guard DEFINITE fires via
+  `exactActiveSet` (`metadataCoversTypeMatches` +
+  `metadataSelectsOnlyMatch` X-TRUE/Y-FALSE + empty
+  `metadataOnlyCandidates`) — DEFINITE pre-guard, POSSIBLE post-guard.
+  (An off-type source candidate joined directly by id also works,
+  preserving the `exactCandidateSelection` arm.)
 - G5c two AGREEING duplicate rows selecting the same candidate →
   DEFINITE pre-guard (`matches=[X]`, `exactCandidateSelection` fires —
   R3-7), POSSIBLE post-guard; the guard's second red cell.
@@ -438,13 +457,21 @@ cells; a same-shape twin would pin nothing):
 
 ## Confidence score
 
-**0.96** after six adversarial plan-review rounds (round 1: F1-F11;
+**0.95** after seven adversarial plan-review rounds (round 1: F1-F11;
 round 2: R2-1..R2-8; round 3: R3-1..R3-7; round 4: R4-1..R4-6; round 5:
-R5-1 plus three INFO notes; round 6: R6-1 — all incorporated. R6-1
-closed the last born-green hole: G5c's pre-guard DEFINITE rides
-`exactCandidateSelection`, which requires X's candidates row with
-`active: true` in BOTH join shapes — the direct/metadata choice
-governs only the binding rows' `candidateId` spelling).
+R5-1 plus three INFO notes; round 6: R6-1; round 7: R7-1..R7-3 — all
+incorporated. Round 7 traced EVERY G cell end-to-end through the live
+filter chain: R7-1 rebuilt G5b's row-2 shape (a truly metadata-only
+candidate is dropped by `matchingBindings`' mandatory candidate-join
+before `selectedRows`, making the red cell unbuildable — the fixture
+now uses a source same-type candidate Y with an inactive candidates
+row, firing `exactActiveSet` pre-guard); R7-2 derived G4's one POSSIBLE
+shape (unjoinable candidateId, the H22 inert shape, with the
+G6/G7 `resolvedBindings`-only envelope rule); R7-3 added the producer
+`declaringType`/`producerMethod` fields to D2's emission spec).
+R6-1 verified correct and complete. The confidence ledger,
+sanctioned-edit list, RED/GREEN sequencing, and gate claims are
+unchanged under the accumulated edits.
 Round 5's implementer-dry-run cleared the plan end-to-end: D3's
 pin-channel paragraph agrees with the G-cell preamble, the harness
 feature set is coherently one-file, the G1 sidecar sketch authoring
