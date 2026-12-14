@@ -130,7 +130,64 @@ final class JavacMemberCorrelation {
       SourceMetadataScannerState.MethodInfo method) {
     return correlated(
         file, ownerType, method,
-        SourceMetadataScanner.methods(file), "method", method.name());
+        SourceMetadataScanner.methods(file), "method", method.name(), false);
+  }
+
+  /**
+   * #243 item 3 (C7vvL): the STRICT observer-key variant — identical
+   * to {@link #correlatedMethod} except it TOLERATES the
+   * {@code multi_type_file} abstention only ({@code singleTypeFile}
+   * counts every indexed type in the file, nested included, so an
+   * unrelated top-level Helper forces the abstention). Every other
+   * guard is unchanged: {@code comment_corrupted_parameters} fires
+   * first, {@code error_type_member} abstains, the unique-member
+   * path and the {@code JavacOverloadBijection} resolve the
+   * same-file owner- and name-scoped group, and the {@code windowed}
+   * offset-identity check wraps the WHOLE outcome. The caller
+   * (observerSignatureKey) retries through THIS method only when the
+   * STANDARD correlation abstained with {@code multi_type_file} on a
+   * non-build-failed index ({@code withSilencedEvidence} converts
+   * build-failed abstentions to EMPTY, so the trigger can never fire
+   * in the silenced case). A strict retry that ALSO abstains hands
+   * the member to the text-key arm — the K125 fallback.
+   */
+  JavacCorrelation correlatedMethodStrict(
+      SourceMetadataScannerState.SourceFile file,
+      String ownerType,
+      SourceMetadataScannerState.MethodInfo method) {
+    return correlated(
+        file, ownerType, method,
+        ownerScopedMethods(file, ownerType), "method", method.name(), true);
+  }
+
+  /**
+   * CodeRabbit round-1 CR-7 (on PR #253, cell K155 — a REGRESSION):
+   * the STRICT retry's textual-declaration list, filtered to the
+   * OWNER's own members. The bijection filters textual siblings by
+   * name and arity but NOT by owner — a one-file base+child where
+   * the child carries the override plus an extra TEXTUAL overload
+   * would compare three cross-owner siblings against two indexed
+   * members, abstain, keep the TEXT key, and RETAIN the extra
+   * inherited observer where the pre-retry text-to-text keys
+   * suppressed it. The owner filter restores the bijection's
+   * intended owner-scoped domain (the index-side group was already
+   * same-file owner-scoped; the STANDARD correlatedMethod keeps its
+   * pre-existing list — its behavior is the documented rounds'
+   * baseline, not a regression).
+   */
+  private List<SourceMetadataScannerState.MethodInfo> ownerScopedMethods(
+      SourceMetadataScannerState.SourceFile file,
+      String ownerType) {
+    List<SourceMetadataScannerState.MethodInfo> owners = new ArrayList<>();
+    for (SourceMetadataScannerState.MethodInfo candidate
+        : SourceMetadataScanner.methods(file)) {
+      if (scanner.typeContaining(
+              file, SourceMetadataScanner.declarationStart(file, candidate.start()))
+          .equals(ownerType)) {
+        owners.add(candidate);
+      }
+    }
+    return owners;
   }
 
   /**
@@ -145,7 +202,7 @@ final class JavacMemberCorrelation {
     return correlated(
         file, ownerType, constructor,
         SourceMetadataScanner.constructors(file), "constructor",
-        ownerType.substring(ownerType.lastIndexOf('.') + 1));
+        ownerType.substring(ownerType.lastIndexOf('.') + 1), false);
   }
 
   private JavacCorrelation correlated(
@@ -154,7 +211,8 @@ final class JavacMemberCorrelation {
       SourceMetadataScannerState.MethodInfo declaration,
       List<SourceMetadataScannerState.MethodInfo> declarations,
       String kind,
-      String indexName) {
+      String indexName,
+      boolean tolerantMultiTypeFile) {
     if (!JavacSourceSymbolIndex.enabled()) {
       return JavacCorrelation.empty();
     }
@@ -169,7 +227,7 @@ final class JavacMemberCorrelation {
     return withSilencedEvidence(index.orElseThrow(),
         windowed(declaration, identity,
             correlatedWithIndex(file, ownerType, declaration, declarations, kind, indexName,
-                index.orElseThrow())));
+                index.orElseThrow(), tolerantMultiTypeFile)));
   }
 
   /**
@@ -266,7 +324,8 @@ final class JavacMemberCorrelation {
       List<SourceMetadataScannerState.MethodInfo> declarations,
       String kind,
       String indexName,
-      JavacSourceSymbolIndex index) {
+      JavacSourceSymbolIndex index,
+      boolean tolerantMultiTypeFile) {
     int arity = SourceMetadataScanner.parameters(declaration.parameters()).size();
     String identity =
         JavacAbstentionEvidence.memberIdentity(ownerType, indexName, arity);
@@ -274,7 +333,7 @@ final class JavacMemberCorrelation {
       return JavacCorrelation.abstained(new JavacAbstentionEvidence(
           "comment_corrupted_parameters", identity, List.of()));
     }
-    if (!singleTypeFile(file)) {
+    if (!tolerantMultiTypeFile && !singleTypeFile(file)) {
       return JavacCorrelation.abstained(new JavacAbstentionEvidence(
           "multi_type_file", identity, List.of()));
     }

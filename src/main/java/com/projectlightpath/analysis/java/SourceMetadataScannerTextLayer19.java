@@ -181,49 +181,26 @@ static List<Parameter> parameters(SourceFile file, String source) {
       String cleaned = maskAnnotationArguments(stripComments(raw))
           .replaceAll("@[A-Za-z_][\\w.]*", " ").trim();
       cleaned = cleaned.replaceAll("\\b(final|volatile|transient)\\b", "").trim();
-      // CR-5 boundary shape: whitespace inside/around array brackets
-      // (`String args []`, `int grid[ ]`) collapses to the tight form
-      // BEFORE the type/name split — the retired C-style arm once
-      // admitted `args []` and the plain split would corrupt both
-      // fields (impl-review finding 4).
-      cleaned = cleaned.replaceAll("\\s*\\[\\s*\\]", "[]").trim();
-      // CR2-2 (PLAN-266 §6): the collapse can eat the type/name
-      // boundary (`String []args` → `String[]args`) — re-insert it
-      // whenever a `[]` or varargs `...` is immediately followed by an
-      // identifier character (`String[]args` and `String...args` are
-      // legal Java and previously dropped).
-      cleaned = cleaned.replaceAll("\\[\\](?=[A-Za-z_$\\p{L}])", "[] ");
-      cleaned = cleaned.replaceAll("\\.\\.\\.(?=[A-Za-z_$\\p{L}])", "... ");
       if (cleaned.isBlank()) {
         continue;
       }
-      // CR2-1: the split reads the last JAVA WHITESPACE — tabs and
-      // newlines separate a parameter's type and name too
-      // (`main(String\targs[])` lost its entrypoint under the
-      // ASCII-space split).
-      int separator = -1;
-      for (int index = cleaned.length() - 1; index >= 0; index--) {
-        if (Character.isWhitespace(cleaned.charAt(index))) {
-          separator = index;
-          break;
-        }
-      }
+      // CR3 §14.2 (round-10, 4917185133 — the tab-separated parameter
+      // class): the separator index is computed on a WHITESPACE-
+      // NORMALIZED length-preserving copy — every Java whitespace
+      // character separates the type from the name, never only the
+      // ASCII space (pre-fix `int\tx` was SKIPPED outright and
+      // `Child200h< T >\tthis` parsed the name as `>\tthis`, keeping
+      // the receiver and shipping the FALSE DEFINITE — the bot's
+      // step-by-step, reproduced by run). The replaceAll is
+      // single-char-for-single-char, so the ORIGINAL string's
+      // substring indexes stay aligned. Boundary-probed: tab inside
+      // type arguments, tab before the name, CRLF.
+      int separator = cleaned.replaceAll("\\s", " ").lastIndexOf(' ');
       if (separator < 0) {
         continue;
       }
       String type = cleaned.substring(0, separator).trim();
       String name = cleaned.substring(separator + 1).trim();
-      // CR-5 (#266, matrix row 21): fold name-side array dimensions
-      // into the effective type — `String args[]` parses as
-      // type `String[]`, name `args` (every rank; `int grid[][]` →
-      // `int[][] grid`). A C-style trailing [] is never meaningful
-      // name content, so the move is javac-correct for every consumer;
-      // a name-side-dim overload can then no longer masquerade as the
-      // scalar callback shape.
-      while (name.endsWith("[]")) {
-        name = name.substring(0, name.length() - 2);
-        type = type + "[]";
-      }
       if (type.endsWith("...")) {
         type = type.substring(0, type.length() - 3) + "[]";
       }

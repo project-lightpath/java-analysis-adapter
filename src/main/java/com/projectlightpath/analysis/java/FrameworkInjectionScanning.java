@@ -53,14 +53,21 @@ final class FrameworkInjectionScanning {
       // canonical identity (the three INJECTION_MARKER rows; the
       // per-item owner is the constructor's declaring type — a pure
       // hoist of the :64 computation, behavior-neutral).
+      // MERGE_FIX (#253, the #263 reconciliation): the consult is
+      // composed with the #243 arbitrated wildcard/spaced fallback
+      // (constructor points carry NO witness-lane arbitration
+      // downstream — BoundedFrameworkModel exempts the kind — so
+      // the fallback IS the final identity word here, and it is the
+      // exact leg set the field/method arbiter enforces).
       boolean explicit = constructors.stream()
-          .anyMatch(item -> AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-              file, scanner.typeContaining(file, item.start()), item.annotations()));
+          .anyMatch(item -> markerDeclared(
+              scanner, file, scanner.typeContaining(file, item.start()),
+              item.annotations()));
       List<InjectionPoint> result = new ArrayList<>();
       for (ConstructorInfo constructorInfo : constructors) {
         String owner = scanner.typeContaining(file, constructorInfo.start());
-        boolean annotated = AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-            file, owner, constructorInfo.annotations());
+        boolean annotated = markerDeclared(
+            scanner, file, owner, constructorInfo.annotations());
         boolean selected = framework == AnalysisContext.Framework.QUARKUS
             ? annotated
             : componentOrPath(scanner, framework, file)
@@ -118,6 +125,28 @@ final class FrameworkInjectionScanning {
         }
       }
       return result;
+    }
+
+    /**
+     * MERGE_FIX (#253, the #263 reconciliation): the constructor
+     * marker consult — the sibling registry's canonical-strict rows
+     * (single-type imports only) composed with the #243 arbitrated
+     * wildcard/spaced fallback, so the plain @Inject shapes the
+     * witness-lane arbiter has admitted since round 7 keep minting
+     * (k191/k194/k197/k203/k204/k205b/k206/k207). The masking
+     * mirrors the arbiter's canonical chain (comments, then
+     * literals, then annotation args) so a nested-VALUE or
+     * literal-carried token never feeds the fallback's occurrence
+     * conjunct.
+     */
+    private static boolean markerDeclared(
+        SourceMetadataScanner scanner, SourceFile file, String owner, String annotations) {
+      return AnnotationSurfaceRegistry.injectionAnnotationDeclared(file, owner, annotations)
+          || InheritedInjectionKeys.arbitratedSimpleInjectAdmit(
+              scanner, file, owner,
+              SourceMetadataScanner.maskAnnotationArguments(
+                  SourceMetadataScanner.maskStringLiterals(
+                      SourceMetadataScanner.stripComments(annotations))));
     }
 
     /**
@@ -235,6 +264,8 @@ final class FrameworkInjectionScanning {
         SourceFile file,
         String owner,
         java.util.Set<String> promotedTypes,
+        java.util.Set<String> producerEvidenceOwners,
+        java.util.function.BooleanSupplier witnessDefensesDecline,
         boolean anonymousPosition) {
       if (framework != AnalysisContext.Framework.QUARKUS) {
         return true;
@@ -295,19 +326,57 @@ final class FrameworkInjectionScanning {
       // K259a cover it; an ordinary top-level type has no proper
       // in-file ancestor, so the header guard's decline branch at
       // the file level is reachable only for compact-file shapes).
+      //
+      // #243 item 2 (C7vvC): the PRODUCER-EVIDENCE arm — a
+      // shape-eligible owner in the producer-evidence set (an
+      // INSTANCE @Produces declarer that survived the anonymous
+      // gate, FrameworkBeanScanning.producerEvidenceOwners) is an
+      // ArC @Dependent bean with real injection sites. The set is
+      // keyed on the DECLARING owner (never candidateId/factOwner —
+      // that names the file-top-level and would admit the OUTER
+      // type's own members, the r2-review outer-never-admitted
+      // defect). REACHABILITY (K176's receipt, implementation-
+      // review round-1 finding 4): the members of the FILE'S OWN
+      // top-level typeName return at the top-level arm above, so
+      // the owners that reach this arm are NESTED owners AND
+      // second-or-later TOP-LEVEL types of a multi-type file
+      // (owner != file.typeName() — K176's post-outer Factory
+      // admits here; the FILE-TYPE-NAME producer-declaring half
+      // stays declined, the residual as originally worded). ArC
+      // receipt: findBeans registers the unscoped producer declarer
+      // AS @Dependent; producers are not inherited (PLAN-243 §1
+      // item 2).
+      // CodeRabbit round-1 CR-3 + CR2 §6 (4905615057): the arm
+      // carries the witness point defenses (witnessDefensesDecline,
+      // the LAZY supplier — pure predicate, verdict-identical to the
+      // former eager boolean, but evaluated ONLY when the cheap set
+      // containment passes: the branch must not admit a STATIC or
+      // phantom member the candidate arms would fabricate through
+      // the #246 seam — the same @Inject static members the
+      // brand-new witness arm defends against, K158). The defenses
+      // gate THIS arm only — the other arms keep their pre-existing
+      // behavior (the bean-owner static fabrication is the #246
+      // seam's, reply-with-issue-link scope).
+      // MERGE (main af2993a9, #260 E-add-3): the @Path leg adopts
+      // the shared canonical policy (canonicalPathDeclared — the
+      // union with the branch's producer arm; the producer arm has
+      // no @Path involvement, so the canonical @Path policy does
+      // not reach it).
       return FrameworkEntrypointScanning.isArcBeanClassShape(
               scanner, file, owner)
-          && canonicalPathDeclared(
-              file,
-              owner,
-              // comments FIRST, then literals, then the mask (the
-              // full discipline — a two-literal shape no longer
-              // blanks the real @Path; K127/K124b).
-              SourceMetadataScanner.maskAnnotationArguments(
-                  SourceMetadataScanner.maskStringLiterals(
-                      SourceMetadataScanner.stripComments(
-                          FrameworkEntrypointScanning.declaringTypeAnnotationBlock(
-                              scanner, file, owner)))));
+          && (canonicalPathDeclared(
+                  file,
+                  owner,
+                  // comments FIRST, then literals, then the mask (the
+                  // full discipline — a two-literal shape no longer
+                  // blanks the real @Path; K127/K124b).
+                  SourceMetadataScanner.maskAnnotationArguments(
+                      SourceMetadataScanner.maskStringLiterals(
+                          SourceMetadataScanner.stripComments(
+                              FrameworkEntrypointScanning.declaringTypeAnnotationBlock(
+                                  scanner, file, owner)))))
+              || (producerEvidenceOwners.contains(owner)
+                  && !witnessDefensesDecline.getAsBoolean()));
     }
 
 

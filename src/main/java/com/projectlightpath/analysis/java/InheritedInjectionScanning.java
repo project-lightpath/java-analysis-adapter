@@ -1,0 +1,247 @@
+package com.projectlightpath.analysis.java;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Issue #243 item 1 (C7vu-): the inherited-INJECTION witness channel
+ * — the mirror of {@link InheritedObserverScanning}'s per-signature
+ * witness (#238 item 1), applied to the injection member filter.
+ * ArC 3.40.1 {@code Injection.forClassBean} recurses the superclass
+ * chain ({@code getClassByName(beanArchiveIndex, superName)}, ONE
+ * level of extends-clause resolution per
+ * {@link InheritedSuperclassResolution}) and harvests the ancestor's
+ * {@code @Inject} members into the SUBCLASS bean (first-hand receipt
+ * in PLAN-243 §1 item 1): FIELDS per declaration with NO visibility
+ * check (PRIVATE included) and NO cross-class dedup — static/final
+ * fields are warned-and-ignored by ArC's own
+ * {@code getAllInjectionPoints}; INITIALIZER METHODS deduped
+ * bottom-up by a seenMethods set over EVERY child method (annotated
+ * or not — the un-annotated override suppresses with nothing
+ * replacing it), performed top-down. A bean subclass therefore
+ * witnesses its base's fields wholesale and its base's initializers
+ * per-signature.
+ *
+ * <p>The base eligibility predicate mirrors the observer channel's
+ * exactly ({@link #isEligibleInjectionBase}): a class that is VETOED
+ * or ABSTRACT ∧ bean-annotated. The child bean-evidence kinds mirror
+ * the observer witness's (the merged auto-add-scope promotions plus
+ * the unified candidate predicate); a non-candidate child (abstract,
+ * non-static member, vetoed — K57/K50 discipline) witnesses nothing,
+ * and the map is never consulted while being built (non-circularity,
+ * the K20 pin).
+ *
+ * <p>ALL the key/identity/defense machinery lives in
+ * {@link InheritedInjectionKeys} (the two PMD-forced extractions —
+ * GodClass complexity, behavior-identical, placement documented per
+ * AGENTS): the point defenses, the identity key domain, the
+ * visibility tokens, and the per-child CLAIM decision.
+ */
+final class InheritedInjectionScanning {
+
+  /**
+   * The WITNESSED inherited-injection member keys of eligible bases:
+   * map base declaring type → the base's member keys witnessed by at
+   * least one single-level bean-evidence subclass, each key carrying
+   * its PER-KEY CLAIM-STATE classification (CR2 §2, {@link
+   * InheritedInjectionKeys.WitnessedMember}). Member key domains
+   * are STRUCTURALLY DISJOINT: a FIELD's key is its bare NAME; an
+   * INITIALIZER's key is the identity-domain key built by
+   * {@link InheritedInjectionKeys#initializerMemberKey}.
+   */
+  static Map<String, Set<InheritedInjectionKeys.WitnessedMember>> inheritedInjectionWitnesses(
+      SourceMetadataScanner scanner,
+      Set<String> promotedTypes,
+      Set<String> producerEvidenceOwners,
+      List<SourceMetadataScannerState.InjectionPoint> injectionPoints) {
+    Map<String, Set<InheritedInjectionKeys.DeclaredMemberKey>> membersByOwner =
+        InheritedInjectionKeys.memberKeysByOwner(scanner, injectionPoints);
+    Map<String, Set<InheritedInjectionKeys.WitnessedMember>> result = new HashMap<>();
+    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(file)) {
+        String typeName = scanner.typeContaining(file, type.start());
+        Set<InheritedInjectionKeys.DeclaredMemberKey> members = membersByOwner.get(typeName);
+        if (members == null || members.isEmpty()) {
+          continue;
+        }
+        if (!isEligibleInjectionBase(scanner, file, type, typeName)) {
+          continue;
+        }
+        Set<InheritedInjectionKeys.WitnessedMember> witnessed =
+            witnessedByBeanChild(scanner, typeName, members, promotedTypes,
+                producerEvidenceOwners);
+        if (!witnessed.isEmpty()) {
+          // Same-named bases across files are UNION-MERGED with
+          // CERTAIN-DOMINANCE on equal keys (the observer channel's
+          // union rule + CR2 §2's multi-witness rule — a
+          // put-overwrite would silently narrow the pre-existing
+          // over-approximation AND drop per-key state).
+          result.merge(typeName, witnessed,
+              InheritedInjectionKeys::unionWitnessed);
+        }
+      }
+    }
+    return Map.copyOf(result);
+  }
+
+  /**
+   * The base-eligibility predicate, byte-identical in shape to the
+   * observer channel's {@code isAbstractObservesBeanBase}: (class ∧
+   * vetoed) ∨ (class ∧ abstract ∧ cdi-bean-declared). A record
+   * cannot be extended; interfaces and enums cannot be superclasses.
+   */
+  private static boolean isEligibleInjectionBase(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type,
+      String typeName) {
+    if (!"class".equals(type.kind())) {
+      return false;
+    }
+    if (ArcVetoScanning.isArcVetoed(scanner, file, typeName)) {
+      return true;
+    }
+    return SourceMetadataScanner.hasModifier(
+            scanner.typeAnnotationBlock(file, type.start()), "abstract")
+        && FrameworkEntrypointScanning.cdiBeanDeclared(scanner, file, typeName);
+  }
+
+  /**
+   * The base's member keys WITNESSED by a bean-evidence child — see
+   * {@link InheritedInjectionKeys#unclaimedMethodKeys} for the
+   * per-child claim semantics and {@link
+   * InheritedInjectionKeys#classifyRetention} for the per-key
+   * claim-state classification. FIELD keys classify CERTAIN
+   * unconditionally (wholesale field witnessing never flows the
+   * claim machinery — the cap cannot fire on the C7vu- shape
+   * itself); METHOD keys carry the classification, with
+   * CERTAIN-DOMINANCE across children (a key rides the ladder
+   * CERTAIN iff at least one child's retention was CERTAIN).
+   * DOCUMENTED RESIDUAL (review round-1 finding 4,
+   * decline-direction): an @Path-annotated child is NOT in this
+   * evidence enumeration, mirroring the OBSERVER channel's own
+   * enumeration exactly; such a child's base members stay declined
+   * — a lost fact, never a fabrication. The map being built is
+   * never consulted here (non-circularity, K20).
+   */
+  private static Set<InheritedInjectionKeys.WitnessedMember> witnessedByBeanChild(
+      SourceMetadataScanner scanner,
+      String baseTypeName,
+      Set<InheritedInjectionKeys.DeclaredMemberKey> baseMembers,
+      Set<String> promotedTypes,
+      Set<String> producerEvidenceOwners) {
+    Set<InheritedInjectionKeys.DeclaredMemberKey> baseFieldKeys = new HashSet<>();
+    List<InheritedInjectionKeys.DeclaredMemberKey> baseMethodKeys =
+        new java.util.ArrayList<>();
+    for (InheritedInjectionKeys.DeclaredMemberKey key : baseMembers) {
+      if (key.key().indexOf('\u0000') >= 0) {
+        baseMethodKeys.add(key);
+      } else {
+        baseFieldKeys.add(key);
+      }
+    }
+    Set<String> baseMethodKeyTexts = new HashSet<>();
+    for (InheritedInjectionKeys.DeclaredMemberKey key : baseMethodKeys) {
+      baseMethodKeyTexts.add(key.key());
+    }
+    Set<String> baseNames = InheritedInjectionKeys.baseKeyNames(baseMethodKeyTexts);
+    InheritedInjectionKeys.BaseClaimSurvey survey =
+        InheritedInjectionKeys.BaseClaimSurvey.of(
+            scanner, baseTypeName, promotedTypes, producerEvidenceOwners,
+            baseMethodKeys, baseNames);
+    Map<String, Boolean> witnessedByCertainty = new HashMap<>();
+    boolean fieldWitness = false;
+    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(file)) {
+        String typeName = scanner.typeContaining(file, type.start());
+        Map<String, Boolean> unclaimed =
+            InheritedInjectionKeys.unclaimedMethodKeys(survey, file, type, typeName);
+        if (unclaimed == null) {
+          continue;
+        }
+        fieldWitness = true;
+        for (Map.Entry<String, Boolean> entry : unclaimed.entrySet()) {
+          // CR2 §2's multi-witness rule: CERTAIN dominates across
+          // children (and later across same-named-base merges via
+          // unionWitnessed).
+          witnessedByCertainty.merge(entry.getKey(), entry.getValue(),
+              Boolean::logicalOr);
+        }
+      }
+    }
+    Set<InheritedInjectionKeys.WitnessedMember> witnessed = new HashSet<>();
+    if (fieldWitness) {
+      for (InheritedInjectionKeys.DeclaredMemberKey field : baseFieldKeys) {
+        witnessed.add(
+            new InheritedInjectionKeys.WitnessedMember(field.key(), true));
+      }
+    }
+    for (Map.Entry<String, Boolean> entry : witnessedByCertainty.entrySet()) {
+      witnessed.add(
+          new InheritedInjectionKeys.WitnessedMember(entry.getKey(), entry.getValue()));
+    }
+    return Set.copyOf(witnessed);
+  }
+
+  /**
+   * The classified witness lookup (CR2 §2's threading head, bot
+   * 4904313834): the filter-side admission state of the point's
+   * (owner, member key) against the map built by
+   * {@link #inheritedInjectionWitnesses}. Fails closed on an absent
+   * or EMPTY entry; constructor points never consult the map. The
+   * key format is the SAME builder the witness uses; the LOOKUP
+   * re-runs the shared point defenses (CodeRabbit CR-6: a
+   * literal-twin observation sharing a real member's NAME must not
+   * mint through this lookup). The CERTAINTY STATE is read OFF THE
+   * PER-KEY CLASSIFICATION — the map value — NEVER off the point's
+   * own key (the round-2 reviewer's shortcut-catcher, K172: a
+   * text-identity child of a canonical base can never claim, the
+   * key retains, and reading "proved" off the point's key would
+   * ride the retention un-capped to DEFINITE).
+   */
+  enum WitnessedAdmission {
+    NOT_WITNESSED,
+    WITNESSED_CERTAIN,
+    WITNESSED_BY_ABSTENTION
+  }
+
+  static WitnessedAdmission witnessedAdmission(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.InjectionPoint point,
+      Map<String, Set<InheritedInjectionKeys.WitnessedMember>> witnesses) {
+    if (InheritedInjectionKeys.witnessPointDefensesDecline(scanner, point)) {
+      return WitnessedAdmission.NOT_WITNESSED;
+    }
+    Set<InheritedInjectionKeys.WitnessedMember> witnessed = witnesses.get(point.ownerType());
+    if (witnessed == null || witnessed.isEmpty()) {
+      return WitnessedAdmission.NOT_WITNESSED;
+    }
+    String lookupKey = null;
+    if ("field".equals(point.kind())) {
+      lookupKey = point.member();
+    } else if ("method".equals(point.kind())) {
+      lookupKey = InheritedInjectionKeys.initializerMemberKey(
+          scanner, point.file(), point.ownerType(), point.member(),
+          point.sourceOffset(), point.parameters(),
+          InheritedInjectionKeys.pointVisibilityToken(point));
+    }
+    if (lookupKey == null) {
+      return WitnessedAdmission.NOT_WITNESSED;
+    }
+    for (InheritedInjectionKeys.WitnessedMember member : witnessed) {
+      if (member.key().equals(lookupKey)) {
+        return member.certain()
+            ? WitnessedAdmission.WITNESSED_CERTAIN
+            : WitnessedAdmission.WITNESSED_BY_ABSTENTION;
+      }
+    }
+    return WitnessedAdmission.NOT_WITNESSED;
+  }
+
+  private InheritedInjectionScanning() {}
+}

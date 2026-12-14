@@ -255,9 +255,17 @@ final class InheritedSuperclassResolution {
    * resolve to the first declaring file; both over- and under-shadow
    * remain possible on that illegal input (the sibling arms abstain on
    * ambiguity; this lookup cannot, and the shapes are outside the
-   * compilable-input contract).
+   * compilable-input contract). ROUND 9 (§11.3): made PACKAGE-PRIVATE
+   * — InheritedInjectionKeys' static-import namespace resolution
+   * reuses it (behavior-identical placement, documented per AGENTS).
+   * The ROUND-9 residual (iv) rides its positional sibling: a
+   * top-level `Outer$Local` beside a nested `Outer.Local` (both legal)
+   * render the SAME `other.Outer$Local` through typeContaining, and
+   * the findFirst ordering may run the caller's checks on the member
+   * type while javac binds the import to the top-level identifier —
+   * contrived, receipted in PLAN-243-CR3 §12.
    */
-  private static Optional<SourceMetadataScannerState.SourceFile> selectedTypeFile(
+  static Optional<SourceMetadataScannerState.SourceFile> selectedTypeFile(
       SourceMetadataScanner scanner, String typeName) {
     for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
       // CR2-4 (#266): a compact unit's implicit class is not a textual

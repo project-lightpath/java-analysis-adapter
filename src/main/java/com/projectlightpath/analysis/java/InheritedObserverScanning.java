@@ -1,7 +1,9 @@
 package com.projectlightpath.analysis.java;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -45,7 +47,25 @@ import java.util.Set;
  * ({@code isQuarkusBeanCandidateDeclared}): a non-static-member
  * subclass (K57) or a vetoed subclass (K50) is not a bean candidate
  * and witnesses nothing.
+ *
+ * <p>PMD GodClass receipt (suppressed at class level, the
+ * InheritedInjectionKeys precedent): CR2 round-4's K183 guard added
+ * the shared text-key helper and the twin-map builder to this class
+ * (WMC=51, TCC=0%) — the TCC term is the STATELESS-UTILITY artifact
+ * (every method is a pure static function; there is no shared field
+ * state for method pairs to cohere around), and the WMC term counts
+ * the branch inventory of a deliberately complete observer-witness
+ * domain (map assembly, base eligibility, the per-child signature
+ * walk, the canonical/text key builder with its strict-retry arm,
+ * and now the same-file twin guard — a single cohesive key-domain
+ * contract shared by the map, the subclass collision check, and the
+ * gate-side lookup). Splitting the domain across further files would
+ * fragment a contract the K-series receipts pin as one; the K183
+ * placement-mandate review (PLAN-243-CR2 §6(C)) explicitly located
+ * the twin comparison INSIDE witnessedObserverSignatureKeys where
+ * its same-CU scope is structural.
  */
+@SuppressWarnings("PMD.GodClass")
 final class InheritedObserverScanning {
 
   /**
@@ -87,6 +107,7 @@ final class InheritedObserverScanning {
         if (!observesMethodSignatureKeys.isEmpty()) {
           Set<String> witnessed = witnessedObserverSignatureKeys(
               scanner, typeName, observesMethodSignatureKeys,
+              file, observesMethodTextTwinKey(scanner, file, typeName),
               consumeEventAutoAddScopeTypes, schedulerAutoAddScopeTypes);
           if (!witnessed.isEmpty()) {
             result.merge(typeName, witnessed, (a, b) -> {
@@ -179,36 +200,134 @@ final class InheritedObserverScanning {
       String typeName) {
     Set<String> result = new HashSet<>();
     for (SourceMetadataScannerState.MethodInfo method
+        : unshadowedCanonicalObservesMethods(scanner, file, typeName)) {
+      result.add(observerSignatureKey(scanner, file, method));
+    }
+    return result;
+  }
+
+  /**
+   * CR3 R6 (CPD receipt, the REFACTOR_243_R6_cpd commit): the
+   * base-key pass and the twin-map pass ran the IDENTICAL admit
+   * pipeline over the type's own methods — the owner pre-filter,
+   * the K190b shadow gate, then the canonical-@Observes occurrence
+   * test. ONE shared walk now feeds both passes
+   * (behavior-identical: same filters, same order, same admitted
+   * set). #246 item B: typeName is the occurrence's owner (the
+   * loop pre-filters on it — in-scope by construction).
+   * #238 seed S2 (thread C6BFi): strip comments BEFORE masking —
+   * the same order as the mint-side fix (the mask must never see
+   * comment content; matchingDelimiter pairs commented parens and
+   * can suppress an inherited-observer witness). #238 seed S2:
+   * maskStringLiterals interposed (the full C7vu5 discipline — a
+   * two-literal shape around the real @Observes no longer
+   * suppresses the witness mint, K127g).
+   * CR3 §5.3 (round-7 4907176356, K196): the K190b shadow gate is
+   * PER-OCCURRENCE, not per-method — the round-6 method-level gate
+   * declined a method carrying BOTH spellings under an inherited
+   * namesake wholesale, losing the QUALIFIED canonical fact. Under
+   * a namesake the walk blanks the SIMPLE spellings from the
+   * masked parameter window (the per-occurrence simple-spelling
+   * discrimination's mirror) and the
+   * canonical admit runs over the surviving QUALIFIED spellings; a
+   * simple-only window blanks to nothing and declines (the K190b
+   * pin), a qualified canonical occurrence still admits (K196),
+   * and a namesake-free window is byte-identical to the round-6
+   * pipeline.
+   */
+  private static List<SourceMetadataScannerState.MethodInfo>
+      unshadowedCanonicalObservesMethods(
+          SourceMetadataScanner scanner,
+          SourceMetadataScannerState.SourceFile file,
+          String typeName) {
+    boolean inheritedObservesNamesake =
+        InheritedSuperclassResolution.inheritedMemberTypeShadowsImportIncludingSelf(
+            scanner, file, "Observes", typeName);
+    List<SourceMetadataScannerState.MethodInfo> admitted
+        = new ArrayList<>();
+    for (SourceMetadataScannerState.MethodInfo method
         : SourceMetadataScanner.methods(file)) {
       if (!scanner.typeContaining(
               file, SourceMetadataScanner.declarationStart(file, method.start()))
           .equals(typeName)) {
         continue;
       }
+      String masked = SourceMetadataScanner.maskAnnotationArguments(
+          SourceMetadataScanner.maskStringLiterals(
+              SourceMetadataScanner.stripComments(method.parameters())));
+      String arbitrated =
+          inheritedObservesNamesake ? simpleObservesBlanked(masked) : masked;
       if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
               file,
-              // #246 item B: typeName is the occurrence's owner (the
-              // loop pre-filters on it — in-scope by construction).
-              // #238 seed S2 (thread C6BFi): strip comments BEFORE
-              // masking — the same order as the mint-side fix (the
-              // mask must never see comment content; matchingDelimiter
-              // pairs commented parens and can suppress an
-              // inherited-observer witness). #238 seed S2:
-              // maskStringLiterals interposed (the full C7vu5
-              // discipline — a two-literal shape around the real
-              // @Observes no longer suppresses the witness mint,
-              // K127g).
               typeName,
-              SourceMetadataScanner.maskAnnotationArguments(
-                  SourceMetadataScanner.maskStringLiterals(
-                      SourceMetadataScanner.stripComments(
-                          method.parameters()))),
+              arbitrated,
               "Observes", observesCanonicalNames(), false)
           .isEmpty()) {
-        result.add(observerSignatureKey(scanner, file, method));
+        admitted.add(method);
       }
     }
-    return result;
+    return admitted;
+  }
+
+  /**
+   * CR3 §5.3 (round-7 4907176356): blanks the SIMPLE
+   * {@code @Observes} spellings from the masked parameter window —
+   * an equal-length space fill, so the canonical admit that follows
+   * runs over the surviving QUALIFIED spellings only. The mint
+   * anchors at the '@', and a qualified spelling carries its dots
+   * before the simple name, so the literal "{@code @Observes}"
+   * never appears inside a qualified occurrence; annotation ARGS
+   * are already blanked by the caller's mask, so a nested
+   * {@code @Wrap(@Observes)} value cannot survive here.
+   */
+  private static String simpleObservesBlanked(String masked) {
+    // CR3 §11.1 REV 2 (round-9, the plan-review class-sweep fold): the
+    // SAME complete-identifier tail as the TextLayer09 seam — the old
+    // `@Observes\b` fired at the `$'/Unicode junction and blanked a
+    // LOOKALIKE annotation's prefix. Class-consistency only, NOT
+    // behavior-observable: a `$'-tailed lookalike is a DIFFERENT
+    // annotation and declines either way (pre-fix it was blanked from
+    // the window; post-fix the tail-blocked occurrence streams see
+    // nothing), and the genuine `@Observes(args)` is blanked by both
+    // tails ('(' is not an identifier part) — the receipt-why-no-pin
+    // record, PLAN-243-CR3 §11.1(a), the §5.11 discipline.
+    return java.util.regex.Pattern
+        .compile("@Observes(?![\\p{javaJavaIdentifierPart}])").matcher(masked)
+        .replaceAll(match -> " ".repeat(match.group().length()));
+  }
+
+  /**
+   * The CANONICAL base keys' TEXT twins (#243 round-4 4905615063,
+   * cell K183): one entry per observed method whose
+   * {@link #observerSignatureKey} took the canonical branch — the
+   * key mapped to the SAME method's plain TEXT rendering (built by
+   * the ONE shared {@link #textSignatureKey} helper, exactly what
+   * an uncorrelated declaration renders, comment contents blanked
+   * by the parameter extraction). A same-COMPILATION-UNIT child
+   * declaring the text twin suppresses the canonical base key (the
+   * pre-#243 text-text suppression, restored in-CU only); a
+   * hand-rolled twin (raw substring, comments left in, missing
+   * return type) would silently never match — hence the shared
+   * helper. Base methods that kept the TEXT key are NOT mapped:
+   * the text key itself is already their comparable form.
+   */
+  private static Map<String, String> observesMethodTextTwinKey(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String typeName) {
+    if (!JavacSourceSymbolIndex.enabled()) {
+      return Map.of();
+    }
+    Map<String, String> twins = new HashMap<>();
+    for (SourceMetadataScannerState.MethodInfo method
+        : unshadowedCanonicalObservesMethods(scanner, file, typeName)) {
+      String key = observerSignatureKey(scanner, file, method);
+      String twin = textSignatureKey(file, method);
+      if (!key.equals(twin)) {
+        twins.put(key, twin);
+      }
+    }
+    return twins;
   }
 
   /**
@@ -234,32 +353,28 @@ final class InheritedObserverScanning {
     return names;
   }
 
+
+
   /**
-   * The child's DECLARED signature-key set, precomputed once per
-   * child type per witnessed base (the map builder runs one pass per
-   * base; the #238 seed S2 precompute): the keys of every method the type itself
-   * declares — ArC's {@code Methods.isOverridden}-equivalent dedupe
-   * domain: name, parameter types, and return type, with visibility
-   * and staticness IGNORED (JLS override semantics do NOT apply — a
-   * private same-signature namesake still costs the key, a same-name
-   * OVERLOAD with a different signature does not). One pass per
-   * subclass replaces the former O(base_keys x child_methods) per-key
-   * {@code declaresSignature} probe: the set membership test has the
-   * same verdict as the per-key scan because a key is declared by
-   * the type exactly when some method contained in the type carries
-   * it. #238 seed S2 (C-p1N): the pass is pre-filtered by NAME —
-   * both key domains start {@code method.name() + '\u0000'}, so key
-   * equality implies name equality, and a child method whose name
-   * is not among the base keys' name prefixes (built once per base,
-   * fail-open on a malformed key) is skipped BEFORE the correlation
-   * walk.
+   * CR3 1.6 (4906532066, K192): the child's combined signature
+   * view — the declared key set PLUS, for every child method whose
+   * key took the canonical branch, the SAME shared textSignatureKey
+   * twin (canonical key to text twin). The child-side mirror
+   * suppresses a base when a declared CANONICAL key's text twin
+   * equals the base's TEXT key (same file only — the same-CU
+   * constraint both mirror directions carry).
    */
-  private static Set<String> declaredSignatureKeys(
+  private record ChildSignatureView(
+      Set<String> declared,
+      Map<String, String> canonicalTwinByCanonicalKey) {}
+
+  private static ChildSignatureView declaredSignatureView(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String typeName,
       Set<String> baseNames) {
     Set<String> declared = new HashSet<>();
+    Map<String, String> twins = new HashMap<>();
     for (SourceMetadataScannerState.MethodInfo method
         : SourceMetadataScanner.methods(file)) {
       // C-p1N: the cheap containment test runs FIRST; a method
@@ -274,9 +389,14 @@ final class InheritedObserverScanning {
           .equals(typeName)) {
         continue;
       }
-      declared.add(observerSignatureKey(scanner, file, method));
+      String key = observerSignatureKey(scanner, file, method);
+      declared.add(key);
+      String twin = textSignatureKey(file, method);
+      if (!key.equals(twin)) {
+        twins.put(key, twin);
+      }
     }
-    return declared;
+    return new ChildSignatureView(declared, twins);
   }
 
   /**
@@ -311,6 +431,8 @@ final class InheritedObserverScanning {
       SourceMetadataScanner scanner,
       String baseTypeName,
       Set<String> baseObserverSignatureKeys,
+      SourceMetadataScannerState.SourceFile baseDeclarationFile,
+      Map<String, String> textTwinKeyByCanonicalKey,
       Set<String> consumeEventAutoAddScopeTypes,
       Set<String> schedulerAutoAddScopeTypes) {
     // #238 seed S2 (C-p1N): one name-prefix set per BASE, shared by
@@ -351,16 +473,122 @@ final class InheritedObserverScanning {
         // name is not among the base keys' name prefixes can never
         // contribute a colliding key and is skipped BEFORE the
         // correlation walk (bounds the per-method walk C7vvP left).
-        Set<String> declared =
-            declaredSignatureKeys(scanner, file, typeName, baseNames);
+        ChildSignatureView view =
+            declaredSignatureView(scanner, file, typeName, baseNames);
+        Set<String> declared = view.declared();
         for (String key : baseObserverSignatureKeys) {
-          if (!declared.contains(key)) {
-            witnessed.add(key);
-          }
-        }
+          // #243 CodeRabbit round-4 4905615063 (K183): the SAME-FILE
+          // text-twin suppression. The strict retry canonicalizes the
+          // BASE's key while a comment-corrupted child override stays
+          // TEXT — the pre-#243 text-text suppression would have cost
+          // the base its key, and the cross-domain comparison cannot.
+          // Identical parameter text in ONE compilation unit binds
+          // identically (JLS 6.4.1 — one CU, one import context), so
+          // the child's declared TEXT twin suppresses the base key.
+          // NEVER cross-file: a same-spelled parameter can resolve to
+          // a DIFFERENT type in another CU (the K163 hazard) — hence
+          // the base-declaration file threaded here and the twin map
+          // built per (file, type) beside the base keys, never at the
+          // union-merge or the lookup (where a same-named base from
+          // another file could match a cross-file twin). The guard
+          // fires only for CANONICAL base keys (the textual fall-back
+          // arm is the text key itself and needs no twin).
+          // DOCUMENTED RESIDUAL (decline-direction, unpinned): an
+          // intra-CU member/local namesake (the K125 mechanism) can
+          // rebind an identical spelling in the child scope while its
+          // correlation abstains comment-corrupted — the twin still
+          // matches and the base's genuine observer is over-suppressed
+          // (a lost fact, contrived; every pinned obscuring cell —
+          // K125 — is cross-file). Any widening is follow-up scope.
+          // PMD CognitiveComplexity forced the comparison into ONE helper
+           // (textTwinSuppresses) — behavior identical, placement
+           // documented per AGENTS.
+            if (!declared.contains(key)
+                && !textTwinSuppresses(
+                    file, baseDeclarationFile, textTwinKeyByCanonicalKey, key, declared)
+                && !childSideTwinSuppresses(
+                    file, baseDeclarationFile,
+                    view.canonicalTwinByCanonicalKey(), key, declared)) {
+              witnessed.add(key);
+            }
+         }
+       }
+     }
+     return Set.copyOf(witnessed);
+   }
+
+  /**
+   * The K183 same-file text-twin test (one helper — the PMD
+   * CognitiveComplexity extraction): TRUE only when the child walk's
+   * file IS the base's declaring compilation unit AND the child's
+   * declared set contains the canonical base key's TEXT twin (an
+   * absent twin entry is a NON-suppression via the empty-string
+   * getOrDefault — a text twin is never the empty string because
+   * every key segment is non-empty by construction).
+   */
+  private static boolean textTwinSuppresses(
+      SourceMetadataScannerState.SourceFile childFile,
+      SourceMetadataScannerState.SourceFile baseDeclarationFile,
+      Map<String, String> textTwinKeyByCanonicalKey,
+      String key,
+      Set<String> declared) {
+    return childFile.path().equals(baseDeclarationFile.path())
+        && declared.contains(textTwinKeyByCanonicalKey.getOrDefault(key, ""));
+  }
+
+  /**
+   * CR3 1.6 (4906532066, K192): the CHILD-side mirror of the
+   * same-file text-twin guard — TRUE only when the child walk's
+   * file IS the base's declaring compilation unit AND the child
+   * declares a CANONICAL key whose TEXT twin equals the base's
+   * (text) key: the pre-retry text-text comparison suppressed the
+   * base there, and the retry's one-side canonicalization (the
+   * base's correlation abstaining while the child correlates)
+   * must not lose it. Same file only (the K153c cross-file
+   * boundary — the same-CU constraint both mirror directions
+   * carry); the base-side direction (4905615063) remains bounded
+   * by the documented residual's terms.
+   *
+   * <p>CR3 §8.10 (round-8, 4906532066's follow-up 4907579304 —
+   * the SYMMETRIC accepted residual, disposition (a)): this guard
+   * compares FILE PATH and TEXT KEYS, never parameter TYPES — an
+   * intra-CU namesake (the base's {@code Event} top-level, the
+   * child's {@code Child.Event} nested) can rebind the same
+   * spelling when the base correlation abstains and the child
+   * correlates, so the guard can suppress a genuine base observer.
+   * The residual is DECLINE-direction (over-suppression LOSES a
+   * fact, never fabricates a DEFINITE — the AGENTS primary-bug-
+   * class principle) and is the MIRROR of the bot's own accepted
+   * base-side case (4905615063: "I accept the intra-compilation-
+   * unit namesake case as a documented residual for this PR",
+   * 21:07) — the twin exists BECAUSE correlation abstains in
+   * exactly these shapes; the text twin IS the fallback when
+   * identity cannot be proven, and a metadata-based identity check
+   * would abstain on the same shapes (no metadata channel is live
+   * where the twin fires: in the bot's own example the CHILD
+   * correlates but the BASE does not, and without the namesake the
+   * twin is correct anyway). Boundary receipt: every pinned
+   * obscuring cell is cross-file (the K125 family — the obscuring
+   * nested types live in the CHILD file, relative to the base).
+   * Any identity-safeguard widening is #246/follow-up scope,
+   * cited, never in-PR.
+   */
+  private static boolean childSideTwinSuppresses(
+      SourceMetadataScannerState.SourceFile childFile,
+      SourceMetadataScannerState.SourceFile baseDeclarationFile,
+      Map<String, String> childCanonicalTwinByCanonicalKey,
+      String baseKey,
+      Set<String> declared) {
+    if (!childFile.path().equals(baseDeclarationFile.path())) {
+      return false;
+    }
+    for (Map.Entry<String, String> entry
+        : childCanonicalTwinByCanonicalKey.entrySet()) {
+      if (entry.getValue().equals(baseKey) && declared.contains(entry.getKey())) {
+        return true;
       }
     }
-    return Set.copyOf(witnessed);
+    return false;
   }
 
   /**
@@ -382,13 +610,21 @@ final class InheritedObserverScanning {
    * cross-domain collisions in any archive the scanner accepts; the
    * earlier un-tagged claim in this javadoc predates the tag and is
    * SUPERSEDED. The mixed-domain truth (per the #238 record:
-   * round 14, C-p1U): when only ONE side correlates, a GENUINE
-   * override compares across domains, falls OPEN, and the base
-   * keeps an EXTRA fact — emitted at POSSIBLE, never a false
-   * DEFINITE (the same one-side-correlated over-approximation K122
-   * pins for the un-correlated set; the decline-direction root loss
-   * was only half the truth; the tag still protects K125's obscured
-   * overload from the ArC-INCORRECT decline, a false collision).
+   * round 14, C-p1U; CORRECTED by #243 item 3 for the multi_type_file
+    * arm): when only ONE side correlates, a GENUINE override
+    * compares across domains and falls OPEN — the base keeps an
+    * EXTRA fact, emitted at POSSIBLE, never a false DEFINITE (the
+    * same one-side-correlated over-approximation K122 pins for the
+    * un-correlated set). Since #243 item 3 (C7vvL) the
+    * multi_type_file ABSTENTION no longer strands a side in the
+    * TEXT domain: the STRICT retry correlates it (K153), so the
+    * residual now covers only the OTHER abstention causes
+    * (comment-corrupted, error-typed, absent, window-mismatched —
+    * plus a strict retry that also abstains). The tag still
+    * protects K125's obscured overload — under the retry K125's
+    * child CORRELATES to the NESTED demo.Child125.java.lang.String
+    * and the keys stay genuinely different; the tag remains the
+    * fallback when the retry also abstains.
    * The #62 abstention channel never enters `scan.diagnostics()`
    * (JavacMemberCorrelation), so there is no DEFINITE-promotion blast
    * radius. OPT-OUT (`flpath.java.symbolindex=false`) keeps the
@@ -402,12 +638,30 @@ final class InheritedObserverScanning {
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.MethodInfo method) {
     if (JavacSourceSymbolIndex.enabled()) {
-      Optional<JavacSourceSymbolIndex.MemberInfo> correlated =
-          JavacMemberCorrelation.of(scanner)
-              .correlatedMethod(file, scanner.ownerTypeFor(file, method), method)
-              .memberOptional();
-      if (correlated.isPresent()) {
-        JavacSourceSymbolIndex.MemberInfo member = correlated.orElseThrow();
+      JavacMemberCorrelation correlation = JavacMemberCorrelation.of(scanner);
+      JavacCorrelation correlated =
+          correlation.correlatedMethod(file, scanner.ownerTypeFor(file, method), method);
+      // #243 item 3 (C7vvL): the STRICT observer-key retry — fired
+      // ONLY when the standard path abstained with multi_type_file
+      // (a non-build-failed index by construction: withSilencedEvidence
+      // converts build-failed abstentions to EMPTY, so the abstention
+      // code is absent there and the retry cannot fire). The retry
+      // keeps every other abstention guard and the windowed offset
+      // identity (JavacMemberCorrelation.correlatedMethodStrict); a
+      // retry that also abstains hands the member to the TEXT arm —
+      // the K125 fallback defense (the \u0001 tag then holds the
+      // cross-domain line exactly as it did before #243).
+      if (correlated.memberOptional().isEmpty()
+          && correlated.abstentionOptional()
+              .map(evidence -> evidence.code().equals("multi_type_file"))
+              .orElse(false)) {
+        correlated = correlation.correlatedMethodStrict(
+            file, scanner.ownerTypeFor(file, method), method);
+      }
+      Optional<JavacSourceSymbolIndex.MemberInfo> member =
+          correlated.memberOptional();
+      if (member.isPresent()) {
+        JavacSourceSymbolIndex.MemberInfo info = member.orElseThrow();
         // #238 item 1 (CR-D): the canonical key carries a \u0001
         // domain tag the text key cannot produce in a compiling
         // archive (U+0001 is not an identifier character and the
@@ -424,14 +678,30 @@ final class InheritedObserverScanning {
         // tagged section is never empty, so the untagged return
         // slot cannot complete a cross-domain string match).
         StringBuilder key = new StringBuilder(method.name()).append('\u0000');
-        for (String parameter : member.parameterTypes()) {
+        for (String parameter : info.parameterTypes()) {
           key.append('\u0001').append(parameter.replaceAll("\\s+", "")).append(',');
         }
         return key.append('\u0000')
-            .append(member.returnType().replaceAll("\\s+", ""))
+            .append(info.returnType().replaceAll("\\s+", ""))
             .toString();
       }
     }
+    return textSignatureKey(file, method);
+  }
+
+  /**
+   * The method's plain TEXT signature key — the fall-back arm of
+   * {@link #observerSignatureKey} and the twin builder of
+   * {@link #observesMethodTextTwinKey} (ONE shared rendering, so an
+   * uncorrelated declaration and a canonical key's twin compare
+   * byte-for-byte: parameters extracted over the declaration-masked
+   * source — comment interiors blanked — the {@code \\s+} strip,
+   * {@code \\u0000}, and the return type. Single-sourced by design;
+   * a hand-rolled variant silently never matches the twin).
+   */
+  private static String textSignatureKey(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method) {
     StringBuilder key = new StringBuilder(method.name()).append('\u0000');
     for (SourceMetadataScannerState.Parameter parameter
         : SourceMetadataScanner.parameters(file, method.parameters())) {
