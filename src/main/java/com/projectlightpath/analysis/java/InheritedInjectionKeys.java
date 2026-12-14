@@ -1210,7 +1210,8 @@ final class InheritedInjectionKeys {
     // run: nested `Map<String,List<String>>` and spaced `< T >`
     // arguments erase to the bare name; the empty `<>` receiver SHAPE
     // is illegal Java, probed exit 1, so no fixture carries it). The
-    // strip composes BEFORE simpleNameOf on BOTH sides' order.
+    // strip composes BEFORE the simpleNameOf last-segment compare on
+    // the receiver side (the declaring side is already a simple name).
     String receiverType = first.type().replaceAll("\\s+", "");
     String previous;
     do {
