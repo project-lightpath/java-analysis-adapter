@@ -583,8 +583,11 @@ final class InheritedInjectionKeys {
         // move): a SIBLING top-level holder in the same file WITH a
         // member type named the simple name, use site outside the
         // holder's body — javac binds the simple spelling to the
-        // canonical import there (the member type is out of scope),
-        // yet this branch declines the genuine admit; a sibling
+        // canonical import there (an INACCESSIBLE member type, e.g.
+        // private, is out of scope; a public one is itself imported
+        // file-wide by the single-static import, JLS 7.5.4, and the
+        // veto agrees with javac), yet this branch declines the
+        // genuine admit; a sibling
         // holder with only a FIELD now LIFTS (the move's intended
         // effect — the import binds the field).
         if (sameFile) {
