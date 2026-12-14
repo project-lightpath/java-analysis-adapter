@@ -1602,3 +1602,115 @@ topLevelKeywordIndex header check pinned (the raw form
 false-trips `class H<T extends Number>` into a needless,
 decline-safe veto). All REV 2 folds independently verified by
 the reviewer's own runs. PROCEED TO RED.
+
+## 14. Round-10 queue (three Minor findings, head at triage f9abb17a; review 6335878405)
+
+All three manifest on this PR's own machinery (the §11.3
+namespace resolution, the receiver-drop parameter parser, the
+K189/K189b fixture family) — all IN-PR. Each bot prompt is the
+canonical fix spec.
+
+### 14.1 Member-type ACCESSIBILITY in the static-import namespace
+resolution (4917185116 — the accessibility half of the §11.3
+class; K206 was the namespace half): if the holder declares a
+PUBLIC FIELD and a PRIVATE member type both named Inject
+(legal — different namespaces, JLS 6.4.2), a cross-package
+`import static p.Holder.Inject;` imports the FIELD only (the
+private type is not accessible, JLS 6.6) — the bot's standalone
+Java 17 probe: @Inject still resolves to jakarta under the
+wildcard; with a PUBLIC member annotation it resolves to the
+holder's type. Our member-type check treats the private type as
+importable and vetoes a genuine wildcard @Inject on both the
+inherited and producer-backed paths (and removes producer-owner
+evidence for a field named Produces).
+FIX (the bot's spec + the house PRECEDENT): the member-type
+bind check in holderMemberTypeCanBind gains the
+isInheritedIntoPackage accessibility form
+(InheritedSuperclassResolution:261-280, the K39/K40 precedent —
+scanner.typeAnnotationBlock + hasModifier): same FILE → veto
+(private is accessible inside its own top-level class,
+fail-closed); private member type from another file → LIFT
+(never accessible cross-CU); public/protected → veto (protected
+is the uncertain-safe direction — a subclass CU could access);
+package-private → veto iff the importing file's package equals
+the holder's, else LIFT. Unresolved holder → veto (unchanged).
+The no-extends/no-implements and own-members-only conditions
+are unchanged.
+RED cell K207 (two arms + two controls): (a) Inject —
+other/Holder207 declaring `public static int Inject = 1;` and
+`private @interface Inject { }` (compile-probed legal), base
+with `import jakarta.inject.*;` + the static import + plain
+@Inject field + bean child → 1 (pre-fix 0); (b) Produces — the
+holder shape with `public static int Produces` + a private
+`@interface Produces`, factory under the spaced wildcard + the
+static import + simple @Produces + genuine @Inject → 1 (pre-fix
+0). CONTROLS: a PUBLIC member type still vetoes (K202s/K203s
+re-green); a SAME-PACKAGE package-private member type vetoes
+(the holder in demo — the package conjunct's pin, 0 both sides).
+Mutation M35: kill the accessibility conjunct (treat every
+member type as accessible) → K207 reds (both arms).
+
+### 14.2 Tab-separated parameter names (4917185133 — the
+false-DEFINITE edge): TextLayer19.parameters splits the type
+from the name at the last ASCII SPACE only — a tab before the
+name is not a separator, so `Child200g< T >\tthis` parses the
+name as `>\tthis`, receiverDropped keeps the receiver, the
+child key has arity 2, the sibling cap is skipped, and exact
+selectors can assign DEFINITE. The same split SKIPS every
+tab-separated parameter outright (`int\tx` → separator < 0 →
+continue), corrupting textual arity everywhere.
+FIX (the bot's spec, the shared parameters seam — the canonical
+prompt names the parser itself): the separator index is
+computed on a whitespace-NORMALIZED copy
+(`cleaned.replaceAll("\\s", " ").lastIndexOf(' ')` —
+length-preserving, so the type/name substring indexes on the
+ORIGINAL stay aligned); every Java whitespace character now
+separates type from name. CLASS SWEEP (three `lastIndexOf(' ')`
+sites in main): (a) TextLayer19:186 — the fix site; (b)
+TextLayer02:83 parameterType — the SAME class (a tab parameter
+mangles the extracted type, `Helper\th` → `Helperh`) reachable
+through the javac-descriptor repair paths (JavacAnnotationAccess,
+JavacOverloadBijection) — the SAME one-line normalization rides
+the GREEN; (c) MethodSymbol:49 — OUT of the class: it parses
+SOOT SIGNATURES, machine-generated with no whitespace — receipt
+only. BLAST RADIUS receipt (the shared seam): no fixture in the
+tree separates a parameter's type from its name with a tab
+(verified by search), so no green relies on the mis-parse; the
+change only corrects previously-skipped or mangled shapes.
+RED cell K208: the tab-generic-receiver arm — Child200h<T>
+declaring `init(demo.Child200h< T >\tthis, Helper200 helper)`
+in a multi-type file against the arity-1 base → post-drop arity
+1==1 caps the retention at POSSIBLE (pre-fix the receiver is
+kept, the arity collision skips the cap, and the FALSE DEFINITE
+ships — the bot's step-by-step). BORN-GREEN pin: a new unit cell
+in JavacResolverAccuracyTest (parameterType's own test family)
+asserting `parameterType("String\tx")` = "String" (pre-fix
+"Stringx") and the TextLayer19 parse of `int\tx` — the direct
+pins for the two parser sites. Mutation M34: revert the
+normalization (both parser sites) → K208 reds and the unit pin
+reds (M34's cell list: K208 + the unit cell).
+
+### 14.3 K189's index assumption (4917185144 — the K189b
+sibling, the round-9 §11.7 pattern): with
+-Dflpath.java.symbolindex=false the absent advisory index
+cannot record javacCompetitorQualifierDeclined, and K189's
+UNRESOLVED interaction assertion cannot hold.
+FIX (sanctioned edit): `Assumptions.assumeTrue(
+JavacSourceSymbolIndex.enabled())` before K189's fixture is
+created (the line-13653 / K189b pattern); the JVM property is
+untouched; the flag-on assertions are unchanged.
+
+## 15. Round-10 sequence
+
+1. RED batch: K207 (§14.1), K208 + the unit pin (§14.2) — each
+   red verified by run (the secondary arms ride the M34/M35
+   kills, the round-9 receipt-why discipline); the §14.3
+   sanctioned edit rides the batch.
+2. GREEN with mutations M34/M35 (each red EXACTLY its named
+   cells, each reverted), boundary probes for the tab class
+   (tab in type arguments, tab before name, CRLF) by run.
+3. Gates: the full authoritative sequence (adapter-coverage →
+   adapter-test → java-lint).
+4. ONE adversarial implementation-review pass (>90); fold.
+5. EVIDENCE_243_R10 + ONE push; receipts on the three threads
+   (presence-checked, >=65s apart, pushed hashes only).
