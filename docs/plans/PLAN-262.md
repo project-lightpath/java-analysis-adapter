@@ -172,6 +172,34 @@ plan (the amendment's own process direction).
   canonical packages (fixture-provided annotations), not lookalikes.
   The one raw-string exception is AnnotationMarkerPolicyTest (handled
   above). GREEN's full `make adapter-test` is the final arbiter.
+  **GREEN-stage amendment (PLAN_262_10)**: the preflight swept @Path
+  but not the VERB spellings; two JavacFrameworkAnnotationMigrationTest
+  fixtures (`nestedArgumentsFallBackOnConditionsAndPaths` :768,
+  `quarkusFoldedPathIsResolvedFlagOnOnly` :948) spell `@POST` bare
+  with NO stub and NO import — an unresolved lookalike verb the
+  registry now correctly declines, killing their routes. The plan
+  SANCTIONS exactly this fixture normalization: add the
+  `jakarta/ws/rs/POST.java` stub + `import jakarta.ws.rs.POST;` to
+  those two fixtures, the exact shape their sibling cell
+  (`routeAfterANestedTypeResolvesItsFoldedPathThroughTheMirror`
+  :976-989) already uses. Assertions untouched — the cells' subject
+  (the mirror path answer) is preserved, and the incidental verb
+  spelling becomes canonically resolvable. No other test file is
+  touched (the :989/:1192 verb spellings are already canonical).
+  A THIRD fixture normalization rides the same sanction (GREEN
+  adapter-test round 2, the sootup lane):
+  `quarkusInjectionParametersPreserveNamedQualifier`
+  (JavaAnalysisAdapterTest:3673) uses `import jakarta.inject.*;` — an
+  ON-DEMAND import the canonical family deliberately declines (matrix
+  row 1, the family-wide explicit-imports residual). The wildcard was
+  incidental style; normalized to the explicit
+  `import jakarta.inject.Inject; import jakarta.inject.Named;`. The
+  cell's subject (CDI parameter qualifier preservation) is untouched.
+  The sweep receipt: it is the ONLY wildcard import of a pilot-row
+  canonical package in the suite (the other wildcard fixtures ride
+  seams this PR does not touch — cdiBean over-approximation, the FES
+  mechanism registry, Spring data/repository annotations — or pin the
+  wildcard decline itself, e2e wildcard-import-decline).
 - **Route cells' assertion mechanics** live in
   `JavaAnalysisAdapterTest` (route fixtures inline; symbols asserted at
   :164/:2817; qualified-spelling fixture at :3003); injection cells
