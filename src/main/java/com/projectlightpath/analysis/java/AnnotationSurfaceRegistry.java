@@ -8,8 +8,16 @@ import java.util.Set;
 
 /**
  * The #262 registry pilot: the declarative annotation-surface rows and
- * the three engine adapters over the existing binding engine
- * ({@code canonicalAnnotationOccurrences}, the #246-B guarded form).
+ * the engine adapters. Two adapters live here (the always-mask
+ * presence channel and the raw-block canonical occurrence channel for
+ * values and symbol evidence, with the two {@code *FromArguments}
+ * fallback extraction helpers); the MIRROR adapter (the
+ * set-parameterized {@code uniqueMirror} and the registry-pilot
+ * {@code pathValuesOutcome}/{@code valuesOutcome} forms) lives in
+ * {@code JavacFrameworkAnnotationValues}, filtering the javac mirror
+ * index by the rows' canonical sets. The occurrence side rides the
+ * existing binding engine ({@code canonicalAnnotationOccurrences}, the
+ * #246-B guarded form).
  *
  * <p>The owner's amendment (issuecomment-7682764177): the remaining
  * surface work adopts a REGISTRY-BASED architecture — rows carry

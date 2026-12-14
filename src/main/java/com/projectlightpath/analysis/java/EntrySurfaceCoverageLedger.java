@@ -98,7 +98,7 @@ final class EntrySurfaceCoverageLedger {
             "COVERED_LEGACY_SEAM",
             "#262",
             "Covered by canonicalSpringAnnotation (State:202-209 maps + the gates at"
-                + " FrameworkRouteScanning:77/:152), not yet registry rows — the"
+                + " FrameworkRouteScanning:84-85/:160), not yet registry rows — the"
                 + " amendment's migration discipline: families migrate opportunistically;"
                 + " a follow-up migrates the Spring route arm to rows."),
         // 5. Annotation-mechanism entrypoints (FES registries; not yet rows).
@@ -185,8 +185,11 @@ final class EntrySurfaceCoverageLedger {
             "#262",
             "The profile/condition lane runs SIMPLE-NAME identity under QUARKUS"
                 + " (FrameworkBeanScanning:150-156 passes !quarkus, so"
-                + " JavacFrameworkConditionValues:94/:124 read @ConditionalOnProperty/"
-                + " @Profile lookalikes raw) — a lookalike condition annotation on a"
+                + " JavacFrameworkConditionValues:94/:124 read the condition"
+                + " annotations (@ConditionalOnProperty-class) raw, and the @Profile"
+                + " arm reads raw at JavacFrameworkAnnotationValues:348-350 +"
+                + " FrameworkBeanScanning:175 scanner.profileValues) — a lookalike"
+                + " condition or profile annotation on a"
                 + " Quarkus bean mints bean-registration evidence today. Pre-existing,"
                 + " untouched by the registry pilot, outside the route/injection charter;"
                 + " a follow-up registry-row candidate (the Spring side is canonical)."));

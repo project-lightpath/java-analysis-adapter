@@ -288,8 +288,9 @@ deliberately ABSENT from the landed enum (impl-review round 1,
 finding 4: a future PARAMETER row requires an explicit enum
 addition — it cannot be silently added to a generator that has no
 harness for it; the landed shape is stricter than the round-3
-schema-live sketch, which §1.1's `OccurrenceScope` comment showed
-with a PARAMETER constant the landed schema omits).
+schema-live sketch, which at round 3 showed a PARAMETER constant —
+the sketch's own line-261 comment has since been aligned to the
+landed schema, so the absence is the record).
 
 ### 1.2 The engine adapters (one policy, all sites — the round-1/2 folds as invariants)
 
@@ -802,8 +803,11 @@ amendment):
 11. **The Quarkus condition/profile lane** (impl-review round 1,
    finding 5): simple-name identity under QUARKUS
    (FrameworkBeanScanning:150-156 passes !quarkus →
-   JavacFrameworkConditionValues:94/:124 raw reads) — a lookalike
-   @ConditionalOnProperty/@Profile mints bean-registration evidence
+   JavacFrameworkConditionValues:94/:124 raw reads on the condition
+   annotations; the @Profile arm reads raw at
+   JavacFrameworkAnnotationValues:348-350 +
+   FrameworkBeanScanning:175 scanner.profileValues) — a lookalike
+   condition or profile annotation mints bean-registration evidence
    today. Pre-existing, outside the route/injection charter; a
    follow-up registry-row candidate (the Spring side is canonical).
 
