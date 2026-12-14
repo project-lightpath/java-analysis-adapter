@@ -163,6 +163,109 @@ class E2eScenarioSidecarValidationTest {
     assertTrue(error.getMessage().contains("'id'"), error.getMessage());
   }
 
+  /** Residual cells (PLAN-271-review): the assertion-reader coercion class. */
+  @Test
+  void f1ExpectedAbsentCalleeMistypedRejected() {
+    ObjectNode absent = JSON.createObjectNode();
+    absent.put("relationshipType", "spring_bean_injection");
+    absent.put("callee", 123);
+    baseSidecar.putArray("expectedAbsent").add(absent);
+    IllegalStateException error =
+        assertThrows(IllegalStateException.class, () -> load());
+    assertTrue(error.getMessage().contains("must be textual"), error.getMessage());
+    assertTrue(error.getMessage().contains("'callee'"), error.getMessage());
+  }
+
+  @Test
+  void f2EvidenceAttributeValueMistypedRejected() {
+    ObjectNode evidence = JSON.createObjectNode();
+    evidence.put("kind", "bean_candidate");
+    evidence.putObject("attributes").put("candidateCount", 2);
+    factRow().putArray("evidence").add(evidence);
+    IllegalStateException error =
+        assertThrows(IllegalStateException.class, () -> load());
+    assertTrue(error.getMessage().contains("must be textual"), error.getMessage());
+    assertTrue(error.getMessage().contains("'candidateCount'"), error.getMessage());
+  }
+
+  @Test
+  void f3EvidenceAttributesNotObjectRejected() {
+    ObjectNode evidence = JSON.createObjectNode();
+    evidence.put("kind", "bean_candidate");
+    evidence.put("attributes", 123);
+    factRow().putArray("evidence").add(evidence);
+    IllegalStateException error =
+        assertThrows(IllegalStateException.class, () -> load());
+    assertTrue(error.getMessage().contains("must be an object"), error.getMessage());
+    assertTrue(error.getMessage().contains("'attributes'"), error.getMessage());
+  }
+
+  @Test
+  void f4ExpectedDiagnosticCodeMistypedRejected() {
+    ObjectNode diagnostic = JSON.createObjectNode();
+    diagnostic.put("code", 7);
+    baseSidecar.putArray("expectedDiagnostics").add(diagnostic);
+    IllegalStateException error =
+        assertThrows(IllegalStateException.class, () -> load());
+    assertTrue(error.getMessage().contains("must be textual"), error.getMessage());
+    assertTrue(error.getMessage().contains("'code'"), error.getMessage());
+  }
+
+  @Test
+  void f5ScenarioIdMistypedRejected() {
+    baseSidecar.put("scenarioId", 99);
+    IllegalStateException error =
+        assertThrows(IllegalStateException.class, () -> load());
+    assertTrue(error.getMessage().contains("must be textual"), error.getMessage());
+    assertTrue(error.getMessage().contains("'scenarioId'"), error.getMessage());
+  }
+
+  @Test
+  void c8ObjectArrayElementRejected() {
+    ArrayNode contracts = JSON.createArrayNode();
+    contracts.add(JSON.createObjectNode());
+    candidateRow().set("contracts", contracts);
+    IllegalStateException error =
+        assertThrows(IllegalStateException.class, () -> load());
+    assertTrue(error.getMessage().contains("must be textual"), error.getMessage());
+    assertTrue(error.getMessage().contains("'contracts'"), error.getMessage());
+  }
+
+  @Test
+  void g4EmptyStringFieldsLoadAndRoundTrip() throws IOException {
+    factRow().put("callee", "");
+    candidateRow().put("id", "");
+    Files.writeString(scenarioDir.resolve("expected-facts.json"),
+        baseSidecar.toString());
+    E2eScenarioSidecar sidecar = E2eScenarioSidecar.load(scenarioDir);
+    assertTrue(sidecar.frameworkBindingMetadata() != null,
+        "the loaded sidecar carries the envelope");
+    assertTrue(sidecar.frameworkBindingMetadata().path("candidates").get(0)
+        .path("id").asText().equals(""), "ids round-trip");
+  }
+
+  @Test
+  void g5RequiredFactFieldPresentButNullStillRejected() {
+    factRow().putNull("callee");
+    IllegalStateException error =
+        assertThrows(IllegalStateException.class, () -> load());
+    assertTrue(error.getMessage().contains("missing required field"),
+        error.getMessage());
+    assertTrue(error.getMessage().contains("'callee'"), error.getMessage());
+  }
+
+  @Test
+  void g6FactParseOrderPinsBeforeEnvelopeValidation() {
+    factRow().put("callee", 123);
+    candidateRow().put("id", 123);
+    IllegalStateException error =
+        assertThrows(IllegalStateException.class, () -> load());
+    // load() parses assertions before validating the envelope: the fact
+    // error must fire first, deterministically.
+    assertTrue(error.getMessage().contains("expectedFact"), error.getMessage());
+    assertTrue(error.getMessage().contains("'callee'"), error.getMessage());
+  }
+
   private void load() throws IOException {
     Files.writeString(scenarioDir.resolve("expected-facts.json"),
         baseSidecar.toString());
@@ -180,6 +283,10 @@ class E2eScenarioSidecarValidationTest {
 
   private ObjectNode bindingRow() {
     return (ObjectNode) envelope().path("resolvedBindings").get(0);
+  }
+
+  private ObjectNode factRow() {
+    return (ObjectNode) baseSidecar.path("expectedFacts").get(0);
   }
 
   /**
