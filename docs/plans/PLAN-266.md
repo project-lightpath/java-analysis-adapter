@@ -8,34 +8,43 @@ the worktree initially branched from the pre-pilot parent `dcb79f4e` and was
 reset to origin/main BEFORE any work — the pilot artifacts were absent from
 the stale base).
 
-CONFIDENCE: 0.92 post-round-5 (rounds 1-4: 0.88/0.82/0.78/0.90 → all
-folded; round 5: NEEDS-WORK 0.82 → one MAJOR + two minors folded; the
-§0 fact-base verified clean line-by-line across all five rounds; the
-RED mechanics, the round-4 reuse claim (traced end-to-end through
-TextLayer15/16/FileExtracts), the modifier gate's derived cells, the
-family-string pinning, and the charter's seven load-bearing items all
-verified clean in round 5). Round-5 folds: (a) the qualified-parameter
-cell is INVERTED to a positive pin — the composite resolver's
-offset-blind fallback ADMITS lowercase-initial qualified spellings
-(TextLayer14:67-68; the quartz Z-cells already rely on the arm), so
-the round-3/4 "false-decline residual" never existed; (b) §0 now
-distinguishes the REQUIRED-SURFACE inventory (moves with the flip)
-from the ANNOTATION-row inventories (zero-edit constraints); (c) the
-modifier gate cites the METHOD-side block (`MethodInfo.annotationBlock()`,
-TextLayer13:33-44 — the :108 pointer is type-side only).
-Round-4 folds stand: (a) the enum-constant-body decline REUSES the
+CONFIDENCE: 0.90 post-round-6 (rounds 1-5: 0.88/0.82/0.78/0.90/0.82 →
+all folded; round 6: NEEDS-WORK 0.80 → one MAJOR + four minors
+folded; the round-5 folds, the modifier-gate pointer, fact-id
+collision-safety, the symbols shape, every line pointer, the full
+§2.1 RED-prediction walk, and charter/AGENTS compliance verified
+clean in round 6). Round-6 folds: (a) the WILDCARD EXCLUSION is
+named and mechanized — the NEW rows admit simple clause spellings
+ONLY through the single-type-import arm (`importedTypes`-only, the
+#264 annotation-adapter discipline transplanted to type references;
+the on-demand arms of resolveReferenceType/resolveContractType are
+explicitly excluded; axis 8 pins it) — without this sentence every
+in-tree primitive would ARM the wildcard under the axis-8 fixture's
+compiling condition; (b) row 4b's mechanism cell reworded per HEADER
+mode's wiring; (c) the scanner facade seam is named
+(`SourceMetadataScanner.spiSuperTypeEntrypoints(framework)` →
+`SpiSuperTypeScanning`, the :88-90/:105-107 pattern); (d) row 16's
+uppercase parenthetical corrected (uppercase package segments are
+LEGAL Java — the decline is the resolver's lowercase-initial rule,
+not illegality); (e) the three new test classes are named
+(GeneratedSpiSuperTypeMatrixTest, SpiSuperTypeConsistencyTest,
+QuartzSpiMigrationPinTest) and pinned to the default (non-sootup)
+surefire lane. Round-5 folds stand: the qualified-parameter cell is a
+POSITIVE pin (the offset-blind fallback ADMITS lowercase-initial
+qualified spellings, TextLayer14:67-68); §0 distinguishes the
+REQUIRED-SURFACE inventory (moves with the flip) from the
+ANNOTATION-row inventories (zero-edit); the modifier gate cites the
+METHOD-side block (`MethodInfo.annotationBlock()`, TextLayer13:33-44).
+Round-4 folds stand: the enum-constant-body decline REUSES the
 existing anonymous-range machinery (`appendEnumConstantBodyRanges`,
-TextLayer15:161/:188-239 — literal-masked, depth/paren-aware; the
-ANONYMOUS_OWNER marker hits step 1's `isAnonymousOwner` skip; pinned
-by K59-K65/K71/P2.2e) — the round-3 new detector is RETIRED; the
-no-`;` shape is vacuous (JLS 8.9); (b) the member selector's MODIFIER
-GATE (private/static non-override members decline, matrix row 18,
-axis 9(m); `final` stays admitted); (c) the family binding is defined
-STRUCTURALLY (pass-through named for `java.lang.Throwable`;
-single-spelling degradation stated); (d) the six family strings are
-pinned (servlet, websocket-endpoint, websocket-handler, jms-listener,
-quartz-job, quartz-job-bean — six rows, six families); (e) the
-dual-stub fixture precondition is stated; (f) `service()` is visibly
+TextLayer15:161/:188-239; pinned by K59-K65/K71/P2.2e); the
+MODIFIER GATE (private/static non-override members decline, matrix
+row 18, axis 9(m); `final` stays admitted); the family binding is
+STRUCTURAL (pass-through named for `java.lang.Throwable`;
+single-spelling degradation stated); the six family strings pinned
+(servlet, websocket-endpoint, websocket-handler, jms-listener,
+quartz-job, quartz-job-bean — six rows, six families); the
+dual-stub fixture precondition stated; `service()` visibly
 dispositioned. Earlier rulings stand: gRPC DEFERS to #267
 (`bindService()` is final); the NEW rows use javac-accurate HEADER
 guards (`memberTypeShadowsImportForHeader` + inherited walk +
@@ -247,8 +256,21 @@ Design notes:
    `implementsNamedInterface`'s plain `keywordIndex` is preserved ONLY
    inside the LEGACY arm-A consult; the empirical probe list (§4
    RED_266_01) covers the reader's boundary shapes before GREEN.
+   WILDCARD EXCLUSION (round-6 finding 1, the row-7 mechanism): the
+   NEW rows admit a SIMPLE clause spelling ONLY through the
+   single-type-import arm (and a QUALIFIED spelling through the
+   canonical-equality arm) — the ON-DEMAND arms of
+   `resolveReferenceType`/`resolveContractType` (TL14:82-88) are
+   EXPLICITLY EXCLUDED at entry gates: the clause resolution performs
+   an explicit `importedTypes`-only check (the #264 annotation-adapter
+   discipline transplanted to type references), because every in-tree
+   resolution primitive would otherwise ARM the wildcard once the
+   canonical stub tree is among the selected files (exactly the axis-8
+   fixture's compiling condition). Axis 8 is the pin; the #264
+   family-wide strict-gate policy carries over verbatim.
 3. A row matches when a clause spelling resolves to one of the row's
-   `canonicalFqns` (fixed FQNs; a qualified spelling must EQUAL one).
+   `canonicalFqns` (fixed FQNs; a qualified spelling must EQUAL one)
+   under the step-2 guard composition and wildcard exclusion.
 4. The member selector: for the matched type, its OWN methods (the
    Quartz `declaringTypeOf` discipline) with `name` equal, parameter
    count equal, and each parameter resolving canonically to one of the
@@ -309,6 +331,11 @@ Design notes:
 `BoundedFrameworkModelEntrypointFacts` gains `spiSuperTypeFacts(context,
 scanner)` — the `listenerFacts` shape (the metadata-gated ladder via the
 shared `entrypointFact` builder), added to `entrypointFacts`' assembly.
+SCANNER FACADE (round-6 finding 3, the :88-90/:105-107 pattern):
+`SourceMetadataScanner` gains the facade method
+`spiSuperTypeEntrypoints(framework)` delegating to
+`SpiSuperTypeScanning.spiSuperTypeEntrypoints(this, framework)` — the
+`messageListenerMethods`/`quartzJobEntrypoints` shape.
 Fact kind `framework_entrypoint`; caller identity per row family ("servlet
 container (HTTP service method dispatch)" etc.); evidence kind
 `spi_super_type` with mechanism/kind attributes + the #160 channel:
@@ -471,8 +498,8 @@ pilot's consistency-test extension pattern):
   LEGACY mode, keeping the registrar-seam boundary sentence intact;
 - SPI row well-formedness + the ceiling machine-check (every SPI row
   declares POSSIBLE; emitted SPI facts never exceed it — a NEW
-  parallel cell in the NEW SPI consistency-test class, round-2
-  finding 7: the existing
+  parallel cell in the NEW `SpiSuperTypeConsistencyTest` class,
+  round-2 finding 7 / round-6 finding 5: the existing
   `emittedFactsNeverExceedTheirRowsCeiling` is NOT edited, zero-edit
   preserved);
 - the existing 17-row annotation inventories are UNTOUCHED (zero-edit).
@@ -491,10 +518,10 @@ Quartz/FLPATH-5124 machinery applied at the clause site:
 | 2 | Simple + canonical single-type import | the import | ADMIT (resolveKnownFrameworkType import arm) |
 | 3 | Simple + NONcanonical single-type import | the import | DECLINE (the import resolves first; binds elsewhere — ambiguity abstains empty) |
 | 4a | Simple + SAME-CU MEMBER namesake in the type's OWN body, WITH canonical import | the IMPORT (JDK-4901280: the own header is outside the member's scope; the javac-probed `memberTypeShadowsImportForHeader` form, TextLayer12:170-189) | ADMIT under HEADER mode (the NEW rows — javac-accurate); DECLINE under LEGACY arm-B (the body-scoped guard fires on self-members — the preserved over-decline, pinned axis 11) |
-| 4b | Simple + member namesake in an ENCLOSING type, or same-CU TOP-LEVEL namesake | the namesake | DECLINE (shadows the import, JLS 6.4.1/6.3 — the enclosing chain is in scope at the clause; `memberTypeShadowsImportFor` + top-level guard, the InheritedSuperclassResolution order) — both modes |
+| 4b | Simple + member namesake in an ENCLOSING type, or same-CU TOP-LEVEL namesake | the namesake | DECLINE (shadows the import, JLS 6.4.1/6.3 — the enclosing chain is in scope at the clause) — HEADER mode: `memberTypeShadowsImportForHeader` (its enclosing-chain arm) + the same-CU-top-level condition; LEGACY arm-B: `memberTypeShadowsImportFor` (round-6 finding 2: the body-scoped guard is never wired in HEADER mode) |
 | 5 | Simple + same-package namesake (any position, unique) | the namesake | DECLINE unless it IS the canonical FQN (pathological same-package canonical — family decline, ledger 9) |
 | 6 | Simple + inherited member namesake (single level, cross-file) | the inherited member | DECLINE (`inheritedMemberTypeShadowsImport` — the lived arm-B fabrication bug class) — both modes |
-| 7 | Simple + on-demand import of a canonical package | possibly the canonical type | DECLINE — entry gates stay strict family-wide (#264's four pins; the marker channel does not exist for facts) |
+| 7 | Simple + on-demand import of a canonical package | possibly the canonical type | DECLINE — the §1.2 step-2 wildcard exclusion: the NEW rows admit simple spellings ONLY through the single-type-import arm (`importedTypes`-only; the on-demand arms of resolveReferenceType/resolveContractType are excluded at entry gates, #264's strict-gate policy transplanted to type references; axis 8 pins it) |
 | 8 | Simple + no import, no namesake, no wildcard | unresolvable | DECLINE (resolveReferenceType abstains) |
 | 9 | LOCAL class declared type | n/a | vacuous by scope — local types are skipped (§1.2 step 1) and the guards exclude them (TextLayer12:97/:120-126); a local-class cell can never fire (JLS 6.3: the clause site's in-scope names are the file's, not the block's) — derived closed, not silently open |
 | 10 | Type-first-segment qualified spelling (`extends Other.Base`) | import-dependent | DECLINE (never a canonical FQN — the fixed-FQN row cannot match; the gRPC shape this used to cover is deferred, §1.4) |
@@ -503,7 +530,7 @@ Quartz/FLPATH-5124 machinery applied at the clause site:
 | 13 | ENUM/RECORD implementor (`enum X implements MessageListener`) | the interface | ADMIT for IMPLEMENTS rows (§1.2 step 1's kind gate; implicit staticity accepted); EXTENDS rows: impossible (enums/records cannot extend a class) — derived closed. Derived subcells: (13a) enum-constant body methods DECLINE via the EXISTING anonymous-range machinery (`appendEnumConstantBodyRanges`, TextLayer15:161/:188-239 — literal-masked, depth/paren-aware; the ANONYMOUS_OWNER marker hits step 1's `isAnonymousOwner` skip; pinned by K59-K65/K71/P2.2e); the enum-level member + constant-body override shape mints exactly ONCE; (13b) nested enum/record staticity is implicit — accepted without the textual modifier |
 | 14 | METHOD-PARAMETER position: a member/inherited namesake of the parameter type inside the matched type (`class Message` nested in the listener), with the canonical import present | the namesake (JLS 6.3 body scope at the method position) | DECLINE — the offset-aware `resolveReferenceType(type, file, method.start())` resolves the namesake first (TextLayer21 lexical precedence); an import-only resolution would FABRICATE the member match (the lived bug class; round-2 finding 2) |
 | 15 | CROSS-SPELLING OVERLOAD (`extends jakarta HttpServlet` + `doGet(javax..., jakarta...)`) | the overload — javac treats it as a NEW method, never an override; the container never dispatches it | DECLINE — the FAMILY BINDING (§1.2 step 4) intersects the parameter set with the matched clause FQN's package family (round-3 finding 2) |
-| 16 | QUALIFIED PARAMETER spelling, no import (`onMessage(jakarta.jms.Message m)`) | the named type | ADMIT (round-5 finding 1, inverted): the composite `resolveReferenceType` falls through to the offset-blind arm whose qualified-spelling rule returns the normalized FQN whenever the first character is lowercase (TextLayer14:67-68) — `jakarta.*`/`javax.*`/`org.*` all qualify, so the member match is javac-correct (a qualified spelling is unambiguous). A positive PIN cell (1 fact) names the fallback arm; only an uppercase-initial qualified spelling abstains (not a legal package form — nothing to state). The round-4 "false-decline residual" line is retired |
+| 16 | QUALIFIED PARAMETER spelling, no import (`onMessage(jakarta.jms.Message m)`) | the named type | ADMIT (round-5 finding 1, inverted): the composite `resolveReferenceType` falls through to the offset-blind arm whose qualified-spelling rule returns the normalized FQN whenever the first character is lowercase (TextLayer14:67-68) — `jakarta.*`/`javax.*`/`org.*` all qualify, so the member match is javac-correct (a qualified spelling is unambiguous). A positive PIN cell (1 fact) names the fallback arm. An uppercase-initial qualified spelling abstains through the resolver's own lowercase-initial rule (TL14:67-68) and declines via row 10 when the first segment is a type name — no residual (round-6 finding 4: uppercase package segments are LEGAL Java; the decline is the resolver's condition, not illegality) |
 | 17 | MULTI-INTERFACE implements clause (`implements Job, Serializable` / `implements A, B<C, D>`) | each clause element separately | the reader enumerates ALL clause elements (FrameworkLayer01:83's `typeNames` discipline, unlike the extends single-element read); cell pins admit-on-the-matching-element and decline-on-the-other (round-3 finding 6) |
 | 18 | PRIVATE/STATIC same-signature own member (`private doGet(...)`, `static onMessage(...)`) | a NEW method / hiding — javac never treats it as an override; the container never dispatches it | DECLINE — the modifier gate (§1.2 step 4, round-4 finding 2; the same non-override fabrication class as row 15). `final` stays admitted (a final override dispatches) |
 
@@ -574,10 +601,10 @@ applicable axis, one named dynamic test with a fresh fixture root:
 10. metadata ladder (one row): canonical fixture WITHOUT metadata
     observation → UNRESOLVED with the incomplete-metadata limitation;
     with → POSSIBLE (the #160 ladder cell).
-11. quartz regression pins (round-2 finding 5): a DEDICATED NEW test
-    class (e.g. `QuartzSpiMigrationPinTest`) with registrar-site
-    fixtures (the `quartzJobEntrypoints` early-return on empty sites
-    means the pin harness MUST build a registrar @Bean seam — the
+11. quartz regression pins (round-2 finding 5): the DEDICATED NEW test
+    class `QuartzSpiMigrationPinTest` (round-6 finding 5) with
+    registrar-site fixtures (the `quartzJobEntrypoints` early-return on
+    empty sites means the pin harness MUST build a registrar @Bean seam — the
     existing e2e quartz fixture shape), zero-edit preserved; the
     existing quartz cells stay green zero-edit. The pins assert the
     migrated gate's behavior-identity on BOTH legacy gaps — (a) the
@@ -599,7 +626,13 @@ canonical-held siblings. DUAL-STUB PRECONDITION (round-4 finding 4):
 cells 9(j)/(k) declare BOTH canonical stub packages (jakarta and
 javax servlet/http trees, or the qualified-parameter stub) in the same
 per-cell root — legal Java (separate package dirs) and required for
-the cross-spelling/qualified fixtures to compile.
+the cross-spelling/qualified fixtures to compile. LANE PLACEMENT
+(round-6 finding 5): the new test classes —
+`GeneratedSpiSuperTypeMatrixTest`, `SpiSuperTypeConsistencyTest`,
+`QuartzSpiMigrationPinTest` — live in the DEFAULT (non-sootup)
+surefire lane, no `@Tag("sootup")` (no cell builds a SootUp scene;
+in-JVM javac fixtures only, the five pilot Generated* classes'
+shape).
 
 ## 3. Boundary / residual ledger (decline-direction unless noted)
 
@@ -645,7 +678,9 @@ the cross-spelling/qualified fixtures to compile.
   for any lowercase-initial qualified spelling) — javac-correct, pinned
   POSITIVELY by axis 9(k); no false-silence residual exists here (the
   quartz Z-cell fixtures already rely on this arm,
-  FrameworkEntrypointFactsTest:4792).
+  FrameworkEntrypointFactsTest:4792). An uppercase-initial qualified
+  spelling abstains through the resolver's own lowercase-initial rule
+  and declines via row 10 — no residual (round-6 finding 4).
 - The `service()` dispatch member (round-4 finding 6): not a row member
   (container dispatch — inherited verbatim; an application override of
   the two-arg service is bounded out as the container's own dispatch
