@@ -350,6 +350,19 @@ textual channel governs: cells assert the occurrence-source spelling
 stays pinned by the existing Spring-side suites untouched. Profile
 values assert the literal string list (e.g. `["prod"]`).
 
+**Axis-10 stub exception (plan-review round 4, finding 1):** the
+mixed-set-sibling-answer cells REQUIRE value-bearing canonical
+mirrors, which the empty classpath cannot produce (the canonical
+import resolves to an error type → value-less mirror → unprovable
+conflict, not answer). Those cells — and ONLY those — carry
+fixture-root STUB annotation files
+(`org/springframework/boot/autoconfigure/condition/{Name}.java` with
+`String name() default "";` — the
+JavacValuesDeclineAuthorityTest:244-246/:655-658 pattern; the
+deliberately-absent-stub contrast at :595-619 is the mechanism's
+receipt). A blanket stub is forbidden: it would flip the wildcard
+cells into the mirror-answer arm and void axis 9's predictions.
+
 **Anti-vacuity guard (plan-review round 2, finding 6):** the
 `bean_candidate` evidence only materializes when an injection fact
 SELECTS the candidate, so EVERY cell first asserts the
@@ -414,18 +427,23 @@ never the `name =` attribute form the shared builder cannot compile.
    marker) and the in-file namesake controls (member + top-level, no
    value, no marker) — the PR-#263 round-3/5/6 control set, ported.
 10. **mixed-set-sibling-answer pin** (CONDITION rows — the pairwise
-    interaction, plan-review round 2, finding 4): TWO sub-cells —
-    (a) wildcard-bound: a wildcard-bound `@ConditionalOnProperty("x")`
-    BESIDE a mirror-answered canonical sibling condition on the same
-    bean → the sibling's evidence is present, the wildcard name's
-    evidence is absent, and NO marker fires (the set answered from
-    the mirror; the re-guess never ran) — pins the §3 mixed-set
-    FALSE_SILENCE residual; (b) lookalike-bound (round 3, finding 1):
-    a lookalike-only name BESIDE a mirror-answered canonical sibling →
-    the set answers from the mirror, NO `condition_mirror_unattributed`
-    abstention, the fact's certainty keeps its clean ladder answer —
-    pins the decline→skip reachability change (§1.3) so a revert of
-    the canonical presence fails loudly.
+    interaction, plan-review round 2, finding 4; stub roots per the
+    §2 exception, round 4 finding 1): TWO sub-cells — (a)
+    wildcard-bound: a wildcard-bound `@ConditionalOnProperty("x")`
+    BESIDE a stub-resolved canonical sibling condition on the same
+    bean → BOTH names' evidence is present (the wildcard name's own
+    value-bearing canonical mirror takes the `answeredConflict` arm,
+    JFCV:108-116 — its rendered canonical-FQN evidence emits) and NO
+    wildcard marker fires (the set answered from the mirror; the
+    marker's mirror-supplied-no-value gate, §1.4, blesses the
+    silence) — pins the §3 residual: the residual is the MISSING
+    MARKER, not missing evidence; (b) lookalike-bound (round 3,
+    finding 1): a lookalike-only name BESIDE a stub-resolved
+    canonical sibling → the set answers from the mirror, NO
+    `condition_mirror_unattributed` abstention, the fact's certainty
+    keeps its clean ladder answer — pins the decline→skip
+    reachability change (§1.4) so a revert of the canonical presence
+    fails loudly.
 
 Bespoke cells (outside the generator):
 - The #202 cap survival pin: a canonical @Profile Quarkus bean whose
@@ -464,10 +482,13 @@ scope cut.
   family residuals, inherited verbatim from the engine; recorded in
   RESOLUTION-268.
 - **Mixed-set sibling-answer wildcard masking** (axis 10, round 2
-  finding 4): a wildcard-bound condition name whose SIBLING condition
-  answers from the mirror drops the wildcard name's evidence with no
-  marker — the set answered, the re-guess never ran. FALSE_SILENCE
-  direction, pinned by axis 10; a per-name marker redesign is a
+  finding 4; wording corrected round 4 finding 1): when the set
+  answers from mirrors (a stub-resolved canonical sibling — or the
+  wildcard name's own value-bearing canonical mirror through the
+  `answeredConflict` arm), the wildcard marker NEVER FIRES — the
+  values are real and present, but the #264 cross-file-shadow
+  visibility is silently absent. FALSE_SILENCE (marker-only)
+  direction, pinned by axis 10(a); a per-name marker redesign is a
   follow-up candidate if the owner wants it closed.
 - **The lookalike decline→skip reachability change** (axis 10b,
   round 3 finding 1): canonical presence makes a lookalike-only name
@@ -580,7 +601,10 @@ keys, the honest cell budget (~160-176), and the mixed-set
 sibling-answer residual (axis 10); round 3 (4 findings, 0 blocking)
 folded the decline→skip reachability naming + its axis-10b pin, the
 raw-values-channel presence rationale, the re-guess aggregation pin,
-and axis 7's RED prediction. Residual risk: the wildcard
+and axis 7's RED prediction; round 4 (1 blocker) folded the axis-10
+stub exception (the JavacValuesDeclineAuthorityTest stub mechanism,
+scoped to the axis-10 roots) and corrected 10(a)'s prediction — the
+residual is the missing marker, not missing evidence. Residual risk: the wildcard
 markers' `BeanCandidate` threading (record growth) and the
 lane-budget cost of the generated fixtures — both empirical, both
 bounded by the RED run.
