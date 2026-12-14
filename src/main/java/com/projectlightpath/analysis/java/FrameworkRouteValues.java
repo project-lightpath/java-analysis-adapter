@@ -88,11 +88,14 @@ final class FrameworkRouteValues {
           // CodeRabbit round 2 (PR #263): the wildcard-ambiguity marker
           // rides the same visibility-only channel — a wildcard-bound
           // class value the canonical policy declined may be the REAL
-          // runtime value (mirror-disarmed window).
-          FrameworkRouteValues.firstPresent(
-              routeAbstention(file.typeName(), outcome.mirrorUnattributed()),
-              AnnotationSurfaceRegistry.wildcardAmbiguityEvidence(
-                  pathRow, file, file.typeName(), classBlock, file.typeName())));
+          // runtime value (mirror-disarmed window). Round 3: only when
+          // the mirror supplied no value.
+          outcome.value().isPresent()
+              ? routeAbstention(file.typeName(), outcome.mirrorUnattributed())
+              : FrameworkRouteValues.firstPresent(
+                  routeAbstention(file.typeName(), outcome.mirrorUnattributed()),
+                  AnnotationSurfaceRegistry.wildcardAmbiguityEvidence(
+                      pathRow, file, file.typeName(), classBlock, file.typeName())));
     }
     JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =
         JavacFrameworkAnnotationValues.argumentsOutcome(
@@ -238,15 +241,21 @@ final class FrameworkRouteValues {
     // media arms (visibility-only; null rows on the Spring arm).
     JavacAbstentionEvidence classWildcard = classRow == null
         ? JavacAbstentionEvidence.NONE
-        : AnnotationSurfaceRegistry.wildcardAmbiguityEvidence(
-            classRow, question.file(), question.file().typeName(),
-            classBlock, question.file().typeName());
+        : classOutcome.value().isPresent()
+            // CodeRabbit round 3: an authoritative mirror answer resolves
+            // the wildcard binding correctly — no abstention.
+            ? JavacAbstentionEvidence.NONE
+            : AnnotationSurfaceRegistry.wildcardAmbiguityEvidence(
+                classRow, question.file(), question.file().typeName(),
+                classBlock, question.file().typeName());
     JavacAbstentionEvidence methodWildcard = methodRow == null
         ? JavacAbstentionEvidence.NONE
-        : AnnotationSurfaceRegistry.wildcardAmbiguityEvidence(
-            methodRow, question.file(),
-            scanner.ownerTypeFor(question.file(), question.method()),
-            methodBlock, methodIdentity);
+        : methodOutcome.value().isPresent()
+            ? JavacAbstentionEvidence.NONE
+            : AnnotationSurfaceRegistry.wildcardAmbiguityEvidence(
+                methodRow, question.file(),
+                scanner.ownerTypeFor(question.file(), question.method()),
+                methodBlock, methodIdentity);
     return new MediaValues(
         scanner.overrideValues(classValues, methodValues),
         methodSelected

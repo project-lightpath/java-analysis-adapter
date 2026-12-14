@@ -203,7 +203,31 @@ final class GeneratedRouteMediaSurfaceMatrixTest {
         assertValues.accept(facts, CALLEE, List.of());
         assertEquals("route_values_wildcard_ambiguous",
             AnnotationSurfaceMatrixSupport.routeAbstentionCode(facts, CALLEE));
-        // Control: the explicit-import shape extracts the real value and
+        // Control (CodeRabbit round 3, the explicit-import refinement):
+        // a NONCANONICAL single-type import of the simple name provably
+        // wins the binding over the wildcard (JLS 6.4.1) — the value is
+        // genuinely non-canonical, not ambiguous: no marker, and the
+        // route carries no media value.
+        Path explicit = root(prefix, "wildcard-explicit-noncanonical");
+        write(explicit, "other/" + name + ".java",
+            "package other;\npublic @interface " + name
+            + " { String[] value() default {}; }\n");
+        write(explicit, "demo/Usage.java",
+            "package demo;\n"
+            + "import other." + name + ";\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/r\")\n"
+            + (classBlock ? "@" + name + "(\"text/csv\")\n" : "")
+            + "public class Usage {\n"
+            + (classBlock
+                ? "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+                : "  @" + name + "(\"text/csv\")\n"
+                    + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n")
+            + "}\n");
+        SemanticCallFacts explicitFacts = quarkusRoutes(temp, explicit);
+        assertValues.accept(explicitFacts, CALLEE, List.of());
+        assertEquals("", AnnotationSurfaceMatrixSupport.routeAbstentionCode(explicitFacts, CALLEE));
+        // Control 2: the explicit-import shape extracts the real value and
         // carries NO marker.
         Path control = root(prefix, "wildcard-control");
         write(control, "demo/Usage.java",

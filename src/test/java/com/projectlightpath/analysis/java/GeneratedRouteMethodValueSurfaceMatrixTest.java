@@ -153,7 +153,42 @@ final class GeneratedRouteMethodValueSurfaceMatrixTest {
         assertRoutePaths(facts, CALLEE, List.of("/api"));
         assertEquals("route_values_wildcard_ambiguous",
             routeAbstentionCode(facts, CALLEE));
-        // Control: the explicit-import shape extracts the real method
+        // Control 1 (CodeRabbit round 3, the mirror-answer refinement):
+        // with the jakarta.ws.rs.Path stub in the fixture root, the
+        // mirror answers the wildcard binding authoritatively — the
+        // route carries the CORRECT path and NO marker.
+        Path mirrored = root("wildcard-mirrored");
+        write(mirrored, "jakarta/ws/rs/Path.java",
+            "package jakarta.ws.rs;\npublic @interface Path { String value() default \"\"; }\n");
+        write(mirrored, "demo/Usage.java",
+            "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+            + " { return r; }\n"
+            + "}\n");
+        SemanticCallFacts mirroredFacts = quarkusRoutes(temp, mirrored);
+        assertRoutePaths(mirroredFacts, CALLEE, List.of("/api/items"));
+        assertEquals("", routeAbstentionCode(mirroredFacts, CALLEE));
+        // Control 2 (CodeRabbit round 3, the explicit-import refinement):
+        // a NONCANONICAL single-type import of the simple name provably
+        // wins the binding over the wildcard (JLS 6.4.1) — the value is
+        // genuinely non-canonical, not ambiguous: no marker.
+        Path explicit = root("wildcard-explicit-noncanonical");
+        write(explicit, "other/Path.java",
+            "package other;\npublic @interface Path { String value() default \"\"; }\n");
+        write(explicit, "demo/Usage.java",
+            "package demo;\n"
+            + "import other.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+            + " { return r; }\n"
+            + "}\n");
+        SemanticCallFacts explicitFacts = quarkusRoutes(temp, explicit);
+        assertRoutePaths(explicitFacts, CALLEE, List.of("/api"));
+        assertEquals("", routeAbstentionCode(explicitFacts, CALLEE));
+        // Control 3: the explicit-import shape extracts the real method
         // path and carries NO marker.
         Path control = root("wildcard-control");
         write(control, "demo/Usage.java",

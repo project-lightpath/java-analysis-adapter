@@ -293,6 +293,15 @@ final class AnnotationSurfaceRegistry {
     if (canonicalSimple) {
       return false;
     }
+    // CodeRabbit round 3 (PR #263): an EXPLICIT single-type import of the
+    // simple name — canonical or not — provably wins the binding over
+    // the on-demand import (JLS 6.4.1: single-type beats on-demand), so
+    // the wildcard is not the binding force and there is no ambiguity.
+    // (A canonical import already returned false above; a noncanonical
+    // one makes the binding provably NOT canonical — no marker.)
+    if (!SourceMetadataScanner.importedTypes(row.simpleName(), file).isEmpty()) {
+      return false;
+    }
     boolean simplePresent = SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())
         .stream()
         .anyMatch(occurrence -> SourceMetadataScanner.annotationType(occurrence.source())

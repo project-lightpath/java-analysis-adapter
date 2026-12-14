@@ -51,7 +51,7 @@ final class GeneratedRouteClassSurfaceMatrixTest {
     List<DynamicTest> tests = new ArrayList<>();
     for (RowSpec row : classRows()) {
       tests.add(cell(row, "lookalike-decline", () -> {
-        Path root = root("lookalike");
+        Path root = root(row, "lookalike");
         write(root, "demo/Path.java", lookalikeSource(row));
         write(root, "demo/Usage.java", """
             package demo;
@@ -62,7 +62,7 @@ final class GeneratedRouteClassSurfaceMatrixTest {
         assertRouteCount(quarkusRoutes(temp, root), CALLEE, 0);
       }));
       tests.add(cell(row, "canonical-admit", () -> {
-        Path root = root("canonical");
+        Path root = root(row, "canonical");
         write(root, "demo/Usage.java", """
             package demo;
             import jakarta.ws.rs.Path;
@@ -73,7 +73,7 @@ final class GeneratedRouteClassSurfaceMatrixTest {
         assertRoutePaths(quarkusRoutes(temp, root), CALLEE, List.of("/x"));
       }));
       tests.add(cell(row, "javax-admit", () -> {
-        Path root = root("javax");
+        Path root = root(row, "javax");
         write(root, "demo/Usage.java", """
             package demo;
             import javax.ws.rs.Path;
@@ -84,7 +84,7 @@ final class GeneratedRouteClassSurfaceMatrixTest {
         assertRoutePaths(quarkusRoutes(temp, root), CALLEE, List.of("/x"));
       }));
       tests.add(cell(row, "qualified-admit", () -> {
-        Path root = root("qualified");
+        Path root = root(row, "qualified");
         write(root, "demo/Usage.java", """
             package demo;
             @jakarta.ws.rs.Path("/x") public class Usage {
@@ -93,7 +93,7 @@ final class GeneratedRouteClassSurfaceMatrixTest {
             """);
         assertRoutePaths(quarkusRoutes(temp, root), CALLEE, List.of("/x"));
       }));
-      tests.add(cell(row, "header-scope-pin-and-sibling-namesake", () -> {        Path self = root("header-scope-self");
+      tests.add(cell(row, "header-scope-pin-and-sibling-namesake", () -> {        Path self = root(row, "header-scope-self");
         write(self, "demo/Usage.java", """
             package demo;
             import jakarta.ws.rs.Path;
@@ -105,7 +105,7 @@ final class GeneratedRouteClassSurfaceMatrixTest {
         // JDK-4901280: a self-member namesake does not shadow the import
         // at its own class header — the gate admits, the value extracts.
         assertRoutePaths(quarkusRoutes(temp, self), CALLEE, List.of("/x"));
-        Path sibling = root("header-scope-sibling");
+        Path sibling = root(row, "header-scope-sibling");
         write(sibling, "demo/Usage.java", """
             package demo;
             import jakarta.ws.rs.Path;
@@ -121,7 +121,7 @@ final class GeneratedRouteClassSurfaceMatrixTest {
         assertRoutePaths(quarkusRoutes(temp, sibling), CALLEE, List.of("/x"));
       }));
       tests.add(cell(row, "wildcard-ambiguity-visibility", () -> {
-        Path root = root("wildcard");
+        Path root = root(row, "wildcard");
         write(root, "demo/Usage.java",
             "package demo;\n"
             + "import jakarta.ws.rs.*;\n"
@@ -136,7 +136,7 @@ final class GeneratedRouteClassSurfaceMatrixTest {
       }));
       if (row.kind() == Kind.ROUTE_CLASS_GATE) {
         tests.add(cell(row, "nested-value-gate-decline", () -> {
-          Path root = root("nested-value");
+          Path root = root(row, "nested-value");
           write(root, "demo/WrapPath.java", """
               package demo;
               import jakarta.ws.rs.Path;
@@ -160,7 +160,7 @@ final class GeneratedRouteClassSurfaceMatrixTest {
       }
       if (row.kind() == Kind.ROUTE_CLASS_VALUE) {
         tests.add(cell(row, "mixed-occurrence-values", () -> {
-          Path root = root("mixed");
+          Path root = root(row, "mixed");
           write(root, "demo/Path.java", lookalikeSource(row));
           write(root, "demo/Usage.java", """
               package demo;
@@ -173,7 +173,7 @@ final class GeneratedRouteClassSurfaceMatrixTest {
           assertRoutePaths(quarkusRoutes(temp, root), CALLEE, List.of("/a"));
         }));
         tests.add(cell(row, "leak-pin", () -> {
-          Path root = root("leak");
+          Path root = root(row, "leak");
           write(root, "demo/WrapPath.java", """
               package demo;
               import jakarta.ws.rs.Path;
@@ -204,8 +204,12 @@ final class GeneratedRouteClassSurfaceMatrixTest {
         row.simpleName() + "/" + row.kind() + "/" + axis, body::run);
   }
 
-  private Path root(String label) {
-    return temp.resolve(label + "/src/main/java");
+  private Path root(RowSpec row, String label) {
+    // CodeRabbit round 3: the root includes the row kind — the two class
+    // rows must not share a fixture directory (a shared path is a
+    // truncation race under concurrent execution).
+    return temp.resolve(row.kind().name().toLowerCase() + "/" + label
+        + "/src/main/java");
   }
 
   @FunctionalInterface
