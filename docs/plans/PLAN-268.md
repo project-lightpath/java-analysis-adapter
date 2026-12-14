@@ -123,8 +123,10 @@ caps survive UNTOUCHED. Ledger entry 11 flips to rows.
   GeneratedInjectionSurfaceMatrixTest:80-91).
 - **`BeanCandidate` has exactly TWO production constructor call sites**
   (grep receipt: FrameworkBeanScanning:82 and :311) — adding the
-  wildcard-evidence field (§1.4) touches only these two plus the
-  compact constructor (State:674-689).
+  wildcard-evidence fields (§1.4) touches those two, the compact
+  constructor (State:674-689), AND the 3-arg convenience constructor's
+  positional delegation (State:651-672 — 17 positional args; a new
+  component breaks its compilation, compile-visible, no behavior risk).
 - **No existing test pins the raw Quarkus condition/profile behavior.**
   Swept: every `@Profile`/`@Conditional*` fixture in the suite runs
   under SPRING (JavacValuesDeclineAuthorityTest — Spring @Component
@@ -229,13 +231,16 @@ The Quarkus textual re-guess (`textualValues`) becomes:
 - The marker: `wildcardAmbiguityEvidence` generalizes its CODE by kind
   — `profile_values_wildcard_ambiguous` /
   `condition_values_wildcard_ambiguous` (the route code stays for
-  route rows) — and the marker rides a NEW `BeanCandidate` field
-  `JavacAbstentionEvidence valuesWildcard` (firstPresent-merged across
-  the class/method blocks in `producerValues`, the route-slot
-  precedent), rendered under VISIBILITY-ONLY keys
-  (`javacValuesWildcard` family, a new
-  `JavacAbstentionEvidence.keyedAttributes` consumer at
-  BoundedFrameworkModel:855-856's side). It NEVER enters
+  route rows) — and the markers ride TWO new `BeanCandidate` fields,
+  `profileWildcard` and `conditionWildcard` (mirroring the
+  `profileAbstention`/`conditionAbstention` pair; ONE merged field
+  would let a profile marker mask a condition marker on the same
+  candidate — the firstPresent-masking defect, plan-review round 1
+  finding 3). Per kind, the class/method blocks firstPresent-merge in
+  `producerValues` (the route-slot precedent), rendered under
+  VISIBILITY-ONLY keys (`javacProfileWildcard`/`javacConditionWildcard`
+  families — new `JavacAbstentionEvidence.keyedAttributes` consumers
+  beside BoundedFrameworkModel:855-856). They NEVER enter
   `profileAbstention`/`conditionAbstention`, so the #202 caps at
   BoundedFrameworkModel:469-473 fire exactly as before — the
   migration changes IDENTITY, not the abstention ladder. The marker
@@ -244,6 +249,14 @@ The Quarkus textual re-guess (`textualValues`) becomes:
 - The JavacAbstentionEvidence class javadoc gains the
   visibility-only `*_values_wildcard_ambiguous` family beside the
   `route_*` family paragraph.
+- **Signature threading (plan-review round 1, finding 9):**
+  `beanValues` and `textualValues` gain the block-form selector (the
+  row kind: PROFILE_CLASS vs PROFILE_METHOD / CONDITION_CLASS vs
+  CONDITION_METHOD) and the occurrence owner as parameters; the three
+  call sites pass them (`addTypeCandidate`: class header, owner
+  `file.typeName()`; `producerValues`' two calls: class block and
+  method annotation block with the method owner — the route-lane
+  `methodOwner` threading precedent).
 
 ### 1.5 What does NOT change
 
@@ -262,15 +275,51 @@ The Quarkus textual re-guess (`textualValues`) becomes:
 `GeneratedProfileSurfaceMatrixTest` +
 `GeneratedConditionSurfaceMatrixTest` (new test classes, `@TestFactory`
 over the production rows, the AnnotationSurfaceMatrixSupport pattern —
-its `Kind` enum gains the four constants; zero edits to existing test
-files). Harness: QUARKUS lane, an admitted canonical bean
-(`@ApplicationScoped` + `@Inject` field point, the
-GeneratedInjectionSurfaceMatrixTest `analyze` shape) minting
+its `Kind` enum gains the four constants; the sanctioned
+existing-file edits are enumerated in §4). Harness: QUARKUS lane, an
+admitted canonical bean (`@ApplicationScoped` + `@Inject` field point,
+the GeneratedInjectionSurfaceMatrixTest `analyze` shape) minting
 `dependency_injection` facts; assertions read the `profiles` /
 `conditions` attributes of the `bean_candidate` evidence. CLASS rows
 place the probed annotation on the bean class header; METHOD rows on
 a `@Produces` producer method (the producer site form). Per row ×
-axis, one fresh fixture root (the per-cell-root discipline):
+axis, one fresh fixture root (the per-cell-root discipline).
+
+**RED-stage row-spec source (plan-review round 1, finding 1 — the
+K127b vacuous-pass guard):** at RED the production registry still
+carries 17 pilot rows, so a generator filtering the new kinds would
+iterate ZERO rows. The RED commit therefore carries TEST-DECLARED
+row specs INSIDE the two new generator classes (a private
+`rowSpecs()` list — the same 16 (kind, simpleName, FQN, scope)
+tuples the production registry will carry, the PLAN-262 RED-stage
+shape); each generator asserts its spec list is non-empty and its
+cell count > 0 so a vacuous iteration fails loudly. At GREEN the
+private lists collapse into `AnnotationSurfaceRegistry.rows()` (the
+one-source-of-truth fold; the RED receipt lives in the commit
+message).
+
+**Assertion contract per channel (plan-review round 1, finding 7):**
+the conditions attribute carries two spellings depending on the
+channel — the mirror-armed path renders
+`@<canonicalFqn>(<args>)` (JFCV `conditionEvidence:159-164`), the
+textual paths carry the occurrence's source spelling
+(`@ConditionalOnProperty("x")` — the raw shape today, the canonical
+occurrence source post-GREEN; mixed/leak/wildcard cells can carry
+both a canonical and a lookalike source, only the canonical one
+survives). Matrix fixtures run with an EMPTY classpath (the index
+compiles the fixture root; spring-boot is absent), so the canonical
+annotation types are UNRESOLVED — mirrors are value-less and the
+textual channel governs: cells assert the occurrence-source spelling
+`@<Name>(...)` exactly, and the mirror-rendered canonical-FQN shape
+stays pinned by the existing Spring-side suites untouched. Profile
+values assert the literal string list (e.g. `["prod"]`).
+
+**Lookalike fixture shape (plan-review round 1, finding 8):** the
+condition lookalikes carry `String value() default "";` (the
+generator's own lookalike builder — `lookalikeSource` is
+verb-specialized and shared with the pilot rows) and the cells spell
+the VALUE form `@ConditionalOnProperty("x")` / `@Profile("prod")` —
+never the `name =` attribute form the shared builder cannot compile.
 
 1. **lookalike-decline** (all 16 rows): `demo/{Name}.java` lookalike +
    usage with NO canonical import → the `profiles`/`conditions`
@@ -287,11 +336,16 @@ axis, one fresh fixture root (the per-cell-root discipline):
    header-scope-pin axis covers them.
 6. **header-scope-pin + sibling-namesake** (CLASS_HEADER rows):
    self-member namesake at its own header ADMITS; a sibling
-   top-level namesake does NOT shadow (z23c10). PIN cells — green
-   before AND after only after the Quarkus arm carries the guarded
-   owner form (RED for the Quarkus seam: today the raw arm admits
-   ALL of these; the pin cells' expected values are the guarded
-   engine's, so they are RED-stage-failing cells like axis 5).
+   top-level namesake does NOT shadow (z23c10). Predicted PER
+   SUB-CELL (plan-review round 1, finding 6): the
+   self-member-at-own-header sub-cell ADMITS both before and after
+   (the raw arm admits; JDK-4901280 guarded admits) — a
+   green-at-both-stages PIN; the sibling sub-cell ADMITS today (the
+   raw arm ignores siblings) and ADMITS post-GREEN (z23c10 — the
+   guard does not shadow either) — also green at both stages,
+   pinning that the guarded Quarkus form does NOT over-decline; the
+   member-namesake DECLINE shape at header scope is unreachable
+   (JDK-4901280) and is covered at method scope by axis 5.
 7. **mixed-occurrence-values** (all rows): a block holding BOTH a
    qualified real occurrence AND a lookalike simple occurrence →
    only the canonical occurrence's values/evidence survive.
@@ -355,11 +409,28 @@ move in the same change: the row inventory grows to the 33 exact
 `kind/simpleName` identities, the required-surface inventory drops
 `quarkus-condition-profile-lane`, and `docs/entry-surface-coverage.md`
 re-renders (entry 11 removed; the coverage table carries the sixteen
-rows). The RED-stage commit carries the NEW expected inventories as
-test-declared specs only if the generator reads them before the
-production rows exist — otherwise both inventory edits land at GREEN
-(the #262 one-source-of-truth fold: the generator and inventories read
-production rows).
+rows).
+
+**Sanctioned existing-file edits (plan-review round 1, findings 2/5 —
+enumerated exhaustively; zero UNSANCTIONED edits to existing tests):**
+- `EntrySurfaceCoverageLedgerTest.java`: the row-identity inventory
+  (:92-118, 17 → 33 strings); the row count assertion
+  (`assertEquals(17, rows.size())` :129 → 33); the per-kind ceiling
+  ternary (:141-145 — gains the four new kinds on the DEFINITE arm);
+  the required-surface inventory (:162-183, drops the entry); the
+  "seventeen" javadoc/class-comment prose (:86).
+- `AnnotationSurfaceMatrixSupport.java`: the `Kind` enum gains the
+  four constants; the "seventeen" javadoc (:37) moves to the
+  thirty-three-row count.
+- `AnnotationSurfaceRegistry.java` (production javadoc, not a test):
+  the "seventeen pilot rows" prose (:30, :117) moves with the rows.
+- `BoundedFrameworkModel.java` evidence rendering (:855-856 side) and
+  `SourceMetadataScannerState.BeanCandidate` (record + both
+  constructors): the two wildcard fields (§1.4).
+
+The generators' RED-stage specs live INSIDE the two new test classes
+(§2); at GREEN they collapse into the production rows (the
+one-source-of-truth fold; both inventory edits land at GREEN).
 
 ## 5. TDD protocol and gates
 
@@ -368,11 +439,13 @@ production rows).
   fact-grounded), full fact-check of every §0 row and every cell
   against the tree; loop fresh reviewers until zero addressable
   findings and confidence >90%, else escalate.
-- **RED_268_01**: the two generators + the matrix-support `Kind`
-  constants + the #202-cap survival pin (tests only, zero production
-  edits). The RED run is the empirical probe: lookalike/namesake/
-  header-scope/wildcard-marker axes fail as predicted; canonical/
-  qualified/leak axes pass. Receipt in the commit message.
+- **RED_268_01**: the two generators (carrying their own test-declared
+  16-row specs, §2) + the matrix-support `Kind` constants + the
+  #202-cap survival pin (zero production edits; the §4 existing-file
+  edits are GREEN-only). The RED run is the empirical probe:
+  lookalike/namesake/wildcard-marker axes fail as predicted;
+  canonical/qualified/leak/header-scope axes pass. Receipt in the
+  commit message.
 - **GREEN_268_01**: the sixteen rows + the condition set-form + the
   @Profile set-form re-pointing + the trust-and-mark re-guess + the
   `valuesWildcard` channel + the §4 flip. Gates after (heavy-slot
@@ -400,7 +473,10 @@ production rows).
 **0.92** — the seam is small (two consult arms + one re-guess + two
 call sites), the pattern is twice-merged (#259, #262), every charter
 line receipt verified in-tree, and no existing Quarkus fixture pins
-the raw behavior. Residual risk: the wildcard marker's
+the raw behavior. Plan-review round 1 (9 findings, 3 blocking) folded:
+the RED-stage spec source, the sanctioned ledger-test edit list (incl.
+the ceiling ternary and the count/inventory/prose sites), and the
+per-kind wildcard-marker fields. Residual risk: the wildcard markers'
 `BeanCandidate` threading (record growth) and the lane-budget cost of
 ~90 generated javac fixtures — both empirical, both bounded by the
 RED run.
