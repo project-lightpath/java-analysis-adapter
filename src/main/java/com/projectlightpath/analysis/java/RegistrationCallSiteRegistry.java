@@ -12,7 +12,7 @@ import java.util.List;
  * <p>The row carries IDENTITY and CHANNEL data only: which mechanism
  * adapter discovers the sites ({@link Mechanism} — the textual
  * receiver-resolution arm in {@code RegistrationCallSiteTextualScanning},
- * or the javac-bound arm in {@code JavacServiceLoaderSiteResolver}),
+ * or the javac-bound arm in {@code JavacRegistrationCallSiteResolver}),
  * the argument shape the site binds, the enclosing-site admission
  * gate, and the fact channel with its certainty ceiling. The channel
  * is machine-checked: FRAMEWORK_ENTRYPOINT rows cap at POSSIBLE (the

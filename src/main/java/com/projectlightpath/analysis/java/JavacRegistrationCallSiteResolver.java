@@ -47,12 +47,18 @@ import javax.tools.SimpleJavaFileObject;
 import javax.tools.ToolProvider;
 
 /**
- * javac-backed ServiceLoader site discovery.
+ * javac-backed registration call-site discovery (#267 registry-c): the
+ * javac-bound rows (ServiceLoader + the two Router DSL variants) in ONE
+ * compile pass.
  *
- * <p>javac Trees is the only source-symbol authority. The source cache asks
- * this class for compiler-bound sites; there is no textual fallback.
+ * <p>javac Trees is the only source-symbol authority; there is no textual
+ * fallback. The ServiceLoader row keeps its exact pre-#267 behavior
+ * (the provider-lane DEFINITE ladder downstream is untouched); the
+ * Router rows add the javac-bound member correlation (#197 lineage).
+ * The REFACTOR_267_01 rename from JavacServiceLoaderSiteResolver is
+ * behavior-identical (PLAN-267 §4.2).
  */
-final class JavacServiceLoaderSiteResolver {
+final class JavacRegistrationCallSiteResolver {
   private static final String SERVICE_LOADER = "java.util.ServiceLoader";
   private static final String LOAD = "load";
 
@@ -82,7 +88,7 @@ final class JavacServiceLoaderSiteResolver {
   private static final String SPRING_BEAN_ANNOTATION =
       "org.springframework.context.annotation.Bean";
 
-  private JavacServiceLoaderSiteResolver() {}
+  private JavacRegistrationCallSiteResolver() {}
 
   /** A compile-wide failure that has no single source file. */
   record Failure(String code, String detail) {}
@@ -123,7 +129,7 @@ final class JavacServiceLoaderSiteResolver {
   }
 
   private static Optional<Analysis> analysis(SourceMetadataScanner scanner) {
-    return CACHE.computeIfAbsent(scanner, JavacServiceLoaderSiteResolver::resolveSites);
+    return CACHE.computeIfAbsent(scanner, JavacRegistrationCallSiteResolver::resolveSites);
   }
 
   private static Optional<Analysis> resolveSites(SourceMetadataScanner scanner) {

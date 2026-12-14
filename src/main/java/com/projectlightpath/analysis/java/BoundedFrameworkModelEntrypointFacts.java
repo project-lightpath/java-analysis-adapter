@@ -321,7 +321,7 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
       return List.of();
     }
     Optional<Map<Path, List<RouterRouteCallSite>>> sites =
-        JavacServiceLoaderSiteResolver.routerSites(scanner);
+        JavacRegistrationCallSiteResolver.routerSites(scanner);
     if (sites.isEmpty() || sites.get().isEmpty()) {
       return List.of();
     }

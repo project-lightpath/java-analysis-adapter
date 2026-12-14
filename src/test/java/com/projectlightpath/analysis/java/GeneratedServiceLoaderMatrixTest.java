@@ -58,7 +58,7 @@ final class GeneratedServiceLoaderMatrixTest {
               class Bridge { void audit() { ServiceLoader.load(Object.class); } }
               """);
           Optional<Map<Path, List<ServiceLoaderCallSite>>> sites =
-              JavacServiceLoaderSiteResolver.sites(scanner);
+              JavacRegistrationCallSiteResolver.sites(scanner);
           assertTrue(sites.isPresent());
           assertFalse(sites.get()
               .getOrDefault(file("canonical"), List.of()).isEmpty());
@@ -79,7 +79,7 @@ final class GeneratedServiceLoaderMatrixTest {
               }
               """));
           Optional<Map<Path, List<ServiceLoaderCallSite>>> sites =
-              JavacServiceLoaderSiteResolver.sites(scanner);
+              JavacRegistrationCallSiteResolver.sites(scanner);
           assertTrue(sites.isPresent());
           assertTrue(sites.get()
               .getOrDefault(file("lookalike"), List.of()).isEmpty());
@@ -95,7 +95,7 @@ final class GeneratedServiceLoaderMatrixTest {
               }
               """);
           Optional<Map<Path, List<ServiceLoaderCallSite>>> sites =
-              JavacServiceLoaderSiteResolver.sites(scanner);
+              JavacRegistrationCallSiteResolver.sites(scanner);
           assertTrue(sites.isPresent());
           assertTrue(sites.get()
               .getOrDefault(file("module-layer"), List.of()).isEmpty());
@@ -112,7 +112,7 @@ final class GeneratedServiceLoaderMatrixTest {
               }
               """);
           Optional<Map<Path, List<ServiceLoaderCallSite>>> sites =
-              JavacServiceLoaderSiteResolver.sites(scanner);
+              JavacRegistrationCallSiteResolver.sites(scanner);
           assertTrue(sites.isPresent());
           List<ServiceLoaderCallSite> found =
               sites.get().getOrDefault(file("classloader"), List.of());
@@ -131,7 +131,7 @@ final class GeneratedServiceLoaderMatrixTest {
               }
               """);
           Optional<Map<Path, List<ServiceLoaderCallSite>>> sites =
-              JavacServiceLoaderSiteResolver.sites(scanner);
+              JavacRegistrationCallSiteResolver.sites(scanner);
           assertTrue(sites.isPresent());
           assertTrue(sites.get()
               .getOrDefault(file("error-literal"), List.of()).isEmpty());
@@ -153,7 +153,7 @@ final class GeneratedServiceLoaderMatrixTest {
               }
               """));
           Optional<Map<Path, List<ServiceLoaderCallSite>>> sites =
-              JavacServiceLoaderSiteResolver.sites(scanner);
+              JavacRegistrationCallSiteResolver.sites(scanner);
           assertTrue(sites.isPresent());
           assertFalse(sites.get().getOrDefault(file("error-file"), List.of()).isEmpty());
           assertTrue(sites.get().getOrDefault(
