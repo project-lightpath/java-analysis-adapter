@@ -257,7 +257,9 @@ final class JavacRegistrationCallSiteResolver {
           safeRouter.put(entry.getKey(), entry.getValue());
         }
       }
-      return new Analysis(Map.copyOf(safe), Map.copyOf(safeRouter), Map.copyOf(errors), null);
+      return new Analysis(Map.copyOf(safe),
+          java.util.Collections.unmodifiableMap(new LinkedHashMap<>(safeRouter)),
+          Map.copyOf(errors), null);
     }
   }
 
@@ -345,13 +347,21 @@ final class JavacRegistrationCallSiteResolver {
     }
 
     Map<Path, List<RouterRouteCallSite>> sites() {
+      // DETERMINISTIC ORDER (implementation review round 3): the files are
+      // sorted by path and the per-file lists by line, so the downstream
+      // byHandler grouping, the anchor selection, and the fact-id digest
+      // inputs are contractual, never Map.copyOf hash-iteration order.
       Map<Path, List<RouterRouteCallSite>> result = new LinkedHashMap<>();
-      for (Map.Entry<Path, List<RouterRouteCallSite>> entry : sites.entrySet()) {
-        List<RouterRouteCallSite> sorted = new ArrayList<>(entry.getValue());
-        sorted.sort(Comparator.comparingInt(RouterRouteCallSite::line));
-        result.put(entry.getKey(), List.copyOf(sorted));
+      List<Path> files = new ArrayList<>(this.sites.keySet());
+      files.sort(Path::compareTo);
+      for (Path file : files) {
+        List<RouterRouteCallSite> sorted = new ArrayList<>(this.sites.get(file));
+        sorted.sort(Comparator.comparingInt(RouterRouteCallSite::line)
+            .thenComparing(site -> site.handlerMember())
+            .thenComparing(site -> site.receiverFqn()));
+        result.put(file, List.copyOf(sorted));
       }
-      return Map.copyOf(result);
+      return java.util.Collections.unmodifiableMap(result);
     }
 
     /** True when the invoked element is the row's receiver method (owner FQN + method name). */
