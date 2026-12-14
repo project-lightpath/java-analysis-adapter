@@ -90,7 +90,17 @@ static String parameterType(String parameter) {
         .trim();
     int nameSeparator = normalized.replaceAll("\\s", " ").lastIndexOf(' ');
     if (nameSeparator > 0) {
-      normalized = normalized.substring(0, nameSeparator).trim();
+      // #274 item 1 (4918885360): the post-name `[]` ranks belong to
+      // the type — the same relocation as TextLayer19.parameters, run
+      // on the discarded name tail before the varargs/whitespace
+      // normalizations compose.
+      String namePart = normalized.substring(nameSeparator + 1).trim();
+      java.util.regex.Matcher postNameDims = java.util.regex.Pattern
+          .compile("[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*((?:\\[\\])+)")
+          .matcher(namePart);
+      normalized = postNameDims.matches()
+          ? normalized.substring(0, nameSeparator).trim() + postNameDims.group(1)
+          : normalized.substring(0, nameSeparator).trim();
     }
     return normalized.replace("...", "[]").replaceAll("\\s+", "");
   }
