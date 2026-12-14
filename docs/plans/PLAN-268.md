@@ -214,6 +214,19 @@ The Spring boolean form keeps its exact signature and behavior (the
 JFCV:96 receipt); its callers (FrameworkBeanScanning's Spring arm,
 JavacFrameworkAnnotationValues:241-249 delegate) are untouched.
 
+**Presence rides the RAW VALUES channel, deliberately (plan-review
+round 3, finding 3):** presence is the canonical occurrence set over
+the RAW block (`surfaceOccurrenceArguments` non-empty) — NOT the
+masked `surfaceDeclared` PRESENCE adapter whose always-mask
+invariant ("a VALUE-nested occurrence never fires a gate") the
+#259 twins carry. At this seam a VALUE-nested canonical occurrence
+under `@Wrap(...)` DOES count as presence (drives the decline →
+re-guess) — required by axis 8's leak-pin "present before AND after"
+half, and the same deviation the route VALUE rows carry (PLAN-262
+§2.1 axis 7's scope note). A future refactor aligning this presence
+with `surfaceDeclared` would break the leak pin — recorded here so
+the alignment is a deliberate act, never a silent one.
+
 ### 1.4 The trust-and-mark fold on the re-guess arms (the #264 boundary)
 
 The Quarkus textual re-guess (`textualValues`) becomes:
@@ -228,7 +241,14 @@ The Quarkus textual re-guess (`textualValues`) becomes:
   probe — a new registry helper `wildcardTrustedSources(row, file,
   owner, rawBlock)` (the `wildcardTrustedArguments` probe, collecting
   `.source()` instead of `.arguments()`), falling back to the
-  canonical occurrence sources.
+  canonical occurrence sources. **Aggregation pinned (plan-review
+  round 3, finding 4):** the per-name lists concatenate in
+  CONDITION_ANNOTATION_NAMES order, per-name occurrence order, NO
+  dedup — byte-matching today's raw `conditionAnnotations(block)`
+  shape (TextLayer11:112-122), because the consumers are order- and
+  multiplicity-sensitive (`String.join(",", conditions)` at
+  BoundedFrameworkModel:847; the producer path's `mergeValues`
+  dedup is the existing seam behavior and stays).
 - The marker: `wildcardAmbiguityEvidence` generalizes its CODE by kind
   — `profile_values_wildcard_ambiguous` /
   `condition_values_wildcard_ambiguous` (the route code stays for
@@ -250,7 +270,22 @@ The Quarkus textual re-guess (`textualValues`) becomes:
 - The JavacAbstentionEvidence class javadoc gains the
   visibility-only `*_values_wildcard_ambiguous` family beside the
   `route_*` family paragraph.
-- **Signature threading (plan-review round 1, finding 9):**
+- **Decline→skip reachability change, named (plan-review round 3,
+finding 1):** today a LOOKALIKE-ONLY name takes the
+`present && mirror.isEmpty() → declined` branch (JFCV:119-121 with
+raw presence); with canonical presence the same name SKIPS
+(:117). In the shape lookalike-only name + sibling name whose mirror
+PROVABLY answers, today `conflictPresent && declined` (JFCV:64-67)
+fails the whole set closed (`condition_mirror_unattributed` → the
+#202 UNRESOLVED cap); post-GREEN the set answers from the mirror
+with NO abstention and the fact may stay DEFINITE. The direction is
+the charter's intent (the lookalike-driven abstention was itself the
+fabrication-adjacent false state), but the "controller UNTOUCHED"
+and "caps fire exactly as before" prose cover only the machinery,
+not this reachability; axis 10's lookalike half PINS the cell so the
+change is deliberate and loud.
+
+**Signature threading (plan-review round 1, finding 9):**
   `beanValues` and `textualValues` gain the block-form selector (the
   row kind: PROFILE_CLASS vs PROFILE_METHOD / CONDITION_CLASS vs
   CONDITION_METHOD) and the occurrence owner as parameters; the three
@@ -379,13 +414,18 @@ never the `name =` attribute form the shared builder cannot compile.
    marker) and the in-file namesake controls (member + top-level, no
    value, no marker) — the PR-#263 round-3/5/6 control set, ported.
 10. **mixed-set-sibling-answer pin** (CONDITION rows — the pairwise
-    interaction, plan-review round 2, finding 4): a wildcard-bound
-    `@ConditionalOnProperty("x")` BESIDE a mirror-answered canonical
-    sibling condition on the same bean → the sibling's evidence is
-    present, the wildcard name's evidence is absent, and NO marker
-    fires (the set answered from the mirror; the re-guess never
-    runs). PIN cell — pins the §3 mixed-set FALSE_SILENCE residual so
-    its closure fails loudly.
+    interaction, plan-review round 2, finding 4): TWO sub-cells —
+    (a) wildcard-bound: a wildcard-bound `@ConditionalOnProperty("x")`
+    BESIDE a mirror-answered canonical sibling condition on the same
+    bean → the sibling's evidence is present, the wildcard name's
+    evidence is absent, and NO marker fires (the set answered from
+    the mirror; the re-guess never ran) — pins the §3 mixed-set
+    FALSE_SILENCE residual; (b) lookalike-bound (round 3, finding 1):
+    a lookalike-only name BESIDE a mirror-answered canonical sibling →
+    the set answers from the mirror, NO `condition_mirror_unattributed`
+    abstention, the fact's certainty keeps its clean ladder answer —
+    pins the decline→skip reachability change (§1.3) so a revert of
+    the canonical presence fails loudly.
 
 Bespoke cells (outside the generator):
 - The #202 cap survival pin: a canonical @Profile Quarkus bean whose
@@ -429,6 +469,11 @@ scope cut.
   marker — the set answered, the re-guess never ran. FALSE_SILENCE
   direction, pinned by axis 10; a per-name marker redesign is a
   follow-up candidate if the owner wants it closed.
+- **The lookalike decline→skip reachability change** (axis 10b,
+  round 3 finding 1): canonical presence makes a lookalike-only name
+  SKIP where the raw arm DECLINED, so a mirror-answered sibling set
+  no longer fails closed — the false-abstention removal the charter
+  intends, pinned so the change is loud.
 - **The Spring arm's owner-null guard skip** (the recorded wrapper
   residual, TextLayer13:246): stays; the Quarkus arm's owner-passing
   form is strictly stricter, and the asymmetry is the route-seam
@@ -492,9 +537,10 @@ one-source-of-truth fold; both inventory edits land at GREEN).
   16-row specs, §2) + the matrix-support `Kind` constants + the
   #202-cap survival pin (zero production edits; the §4 existing-file
   edits are GREEN-only). The RED run is the empirical probe:
-  lookalike/namesake/wildcard-marker axes fail as predicted;
-  canonical/qualified/leak/header-scope axes pass. Receipt in the
-  commit message.
+  lookalike/namesake/mixed-occurrence(axis 7 — the raw re-guess
+  emits both sources today, round 3 finding 2)/wildcard-marker/
+  axis-10 axes fail as predicted; canonical/qualified/leak/
+  header-scope axes pass. Receipt in the commit message.
 - **GREEN_268_01**: the sixteen rows + the condition set-form + the
   @Profile set-form re-pointing + the trust-and-mark re-guess + the
   `valuesWildcard` channel + the §4 flip. Gates after (heavy-slot
@@ -531,7 +577,10 @@ wildcard-marker fields; round 2 (9 findings, 0 blocking) folded the
 exhaustiveness gaps (JavacAbstentionEvidence + the doc prose sites),
 the z23c10 sibling shape, the anti-vacuity guard, the per-kind marker
 keys, the honest cell budget (~160-176), and the mixed-set
-sibling-answer residual (axis 10). Residual risk: the wildcard
+sibling-answer residual (axis 10); round 3 (4 findings, 0 blocking)
+folded the decline→skip reachability naming + its axis-10b pin, the
+raw-values-channel presence rationale, the re-guess aggregation pin,
+and axis 7's RED prediction. Residual risk: the wildcard
 markers' `BeanCandidate` threading (record growth) and the
 lane-budget cost of the generated fixtures — both empirical, both
 bounded by the RED run.
