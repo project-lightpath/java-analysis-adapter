@@ -256,7 +256,16 @@ move verbatim):
   the ServiceLoader branch keeps its EXACT argument logic (class
   literal at index 0, module-layer overload skip, explicit class
   loader detection, anonymous-nesting decline) — moved verbatim,
-  keyed by ArgumentShape.FIRST_ARG_CLASS_LITERAL.
+  keyed by ArgumentShape.FIRST_ARG_CLASS_LITERAL. N=1 DISCLOSURE
+  (round-3 finding R3-3 — the §4.1 javac-arm analog): the
+  module-layer overload skip and the explicit-classloader
+  classification are facts about java.util.ServiceLoader.load's
+  OVERLOAD SET, not about "first argument is a class literal"
+  generically — they ride the shared shape as SL-row behavior,
+  acceptable at n=1 and documented here; a second
+  FIRST_ARG_CLASS_LITERAL row must re-derive its overload flags
+  (or they move into row data at that point), never inherit them
+  silently.
 - The Router branch (ArgumentShape.HANDLER_METHOD_REFERENCE): resolve
   the invoked executable; require exactly-2 parameters with the
   second parameter's `types.erasure` equal to the row's
@@ -445,11 +454,14 @@ admit (servlet + reactive fixtures, fact emitted, callee
 `demo.Handler#method`, POSSIBLE under observed metadata; UNRESOLVED
 without); lookalike RouterFunctions decline (owner FQN); lambda
 handler decline — PINNED residual; unresolvable/error-typed handler
-ref decline; missing spring-web classpath → fail-closed with the
-per-file/global diagnostics (never silent); @Bean/return-type gate
-negative cells (a helper method's route() call mints nothing);
-ceiling machine-check cell (emitted router facts never exceed
-POSSIBLE on the no-metadata fixture — the pilot's
+ref decline; classpath-origin handler decline — PINNED (round-3
+finding R3-4: a fixture whose handler lives only in
+applicationClasses/classpath mints nothing; the §4.2 provenance rule
+gets its pinning cell); missing spring-web classpath → fail-closed
+with the per-file/global diagnostics (never silent); @Bean/
+return-type gate negative cells (a helper method's route() call
+mints nothing); ceiling machine-check cell (emitted router facts
+never exceed POSSIBLE on the no-metadata fixture — the pilot's
 emittedFactsNeverExceedTheirRowsCeiling shape).
 
 Pairwise: gate × handler-kind (method-ref vs lambda), receiver
@@ -497,7 +509,8 @@ directories.
 - **Router lambda handlers**: `route(GET("/x"), req -> …)` binds an
   inline lambda — no member identity; DECLINE (false-silence
   direction, pinned cell). A follow-up may model lambda bodies as
-  anonymous members — out of charter.
+  anonymous members — out of charter; the follow-up ISSUE is filed
+  at RED and referenced here (round-3 finding R3-5).
 - **Router Builder DSL** (round-2 finding F6 — corrected): the
   BUILDER-STYLE forms are NOT discovered: `RouterFunctions.route()
   .GET("/x", handler::m).build()`, `Builder.route(...)`, and
@@ -509,13 +522,16 @@ directories.
   wrappers bind no handler themselves and need no rule. The pinned
   negative cell asserts the Builder forms ONLY; a pinned cell
   asserting composition-wrapped direct routes decline would FAIL
-  against the plan's own discovery.
+  against the plan's own discovery. The follow-up ISSUE is filed at
+  RED and referenced here.
 - **Classpath-origin handlers** (round-2 finding F3): a route site
   whose handler member resolves against a class-file element (jar or
   applicationClasses, not a selected source unit) DECLINES — no
   source anchor exists for the `handler_method` evidence. False-
-  silence direction, residual-annotated here; the follow-up shape is
-  a class-file evidence anchor, out of charter.
+  silence direction, residual-annotated here with its pinned cell
+  (§5, R3-4); the follow-up shape is a class-file evidence anchor,
+  out of charter; the follow-up ISSUE is filed at RED and referenced
+  here.
 - **The FLPATH-5124 inherited-member residual family flows into the
   quartz row** (round-2 finding F7b — the weakness-disposition
   enumeration, AGENTS): the simple receiver arm's
@@ -554,7 +570,30 @@ directories.
   row-declared specs in test code; ZERO production edits. Router
   cells RED (no facts mint today); quartz/SL generated cells are
   behavior-identity pins (pass today; a failure = a seam gap to fold
-  BEFORE GREEN, receipted). RED receipt in the commit message.
+  BEFORE GREEN, receipted). The e2e spring-webfn scenario AND its
+  three harness touchpoints land HERE, not at GREEN (round-3 finding
+  R3-1: a new e2e scenario asserting router facts is a failing test
+  at RED — legal and red-first; landing it at GREEN would be
+  test-after-the-fix, and it cannot even load at RED without the
+  KNOWN_CONTEXT_KINDS extension, E2eScenarioSidecar:104-106). The
+  RED sanctioned-edit set is therefore: the
+  `E2eScenarioSidecar.KNOWN_CONTEXT_KINDS` extension (:41-44), the
+  context switch in E2eScenarioSuiteTest (:92-119), the new
+  E2eFixtureSupport context method (spring-webfn, declaring only
+  `spring-router-function-registrations` — the springQuartzContext
+  precedent :520-524), the new spring-webfn scenario fixtures +
+  sidecars, the generated matrix classes, and the new
+  EntrySurfaceCoverageLedgerTest inventory cells (which are red-then-
+  green with the flip). RED CELL DISCIPLINE (round-3 finding R3-2 —
+  the residual path made explicit): a DECLINE-asserting cell that
+  fails at RED on an ADMIT-direction shape takes ONE of exactly two
+  receipted paths — (fold) the guard is extended and the cell goes
+  red→green with its decline assertion intact, or (residual) the
+  cell's expected value FLIPS TO THE ADMIT at RED (documenting the
+  fabrication window, passing from RED onward, cross-referencing its
+  §7 entry and follow-up issue) — an assertion edited mid-loop
+  outside this rule is an unsanctioned test edit. RED receipt in the
+  commit message.
 - **GREEN_267_01**: `RegistrationCallSiteRegistry` (rows +
   adapters), the quartz seam retirement (QuartzRegistrarSiteScanning
   deleted; QuartzJobRegistrationScanning consults the adapter), the
@@ -562,21 +601,13 @@ directories.
   the rename is REFACTOR below), the Router discovery +
   `routerFacts` minting, the ledger flip + doc + consistency-test
   extension (sanctioned edits only: the status vocabulary, the new
-  inventory cells, the two test-file repoints named in §4.2, and —
-  round-2 finding F4 — the e2e harness touchpoints for the new
-  `spring-webfn` context kind, sanctioned BY NAME: the
-  `E2eScenarioSidecar.KNOWN_CONTEXT_KINDS` extension
-  (E2eScenarioSidecar.java:41-44 — the fail-loud unknown-kind gate,
-  :104-106, forces the edit; a new kind is REQUIRED because no
-  existing kind declares `spring-router-function-registrations` —
-  springQuartzContext declares only the quartz family,
-  E2eFixtureSupport:520-524), the context switch in
-  E2eScenarioSuiteTest (:92-119), and the new E2eFixtureSupport
-  context method itself),
-  the e2e spring-webfn fixture harness
-  (stub org.springframework.{servlet,reactive} functional interfaces
-  — the springQuartzContext precedent; assertions pin certainty,
-  relationship, caller, evidence kinds — never snapshots).
+  inventory cells, and the two test-file repoints named in §4.2 —
+  the e2e harness touchpoints moved to RED per R3-1),
+  the e2e spring-webfn fixtures'
+  stub org.springframework.{servlet,reactive} functional interfaces
+  ride the RED harness (springQuartzContext precedent; assertions
+  pin certainty, relationship, caller, evidence kinds — never
+  snapshots).
   Gates after (heavy-slot protocol — wait helper FIRST, claim within
   2 minutes, lane foreground for its whole lifetime): `make
   adapter-test` (zero failures, ALL THREE executions green —
@@ -608,29 +639,29 @@ directories.
 
 ## 9. Confidence
 
-**0.90 post-round-2.** Round 1 (fresh adversarial reviewer,
+**0.92 post-round-3.** Round 1 (fresh adversarial reviewer,
 fact-grounded): NEEDS-WORK 0.82 — three MAJOR folds (rename/test
 sanctions, JLS 6.5 variable-family cells, the real arbiter name)
 landed in PLAN_267_02. Round 2 (fresh reviewer): NEEDS-WORK 0.88 —
-four MAJOR folds landed here: F1 the row record now CARRIES its
-own binding data (handlerInterfaceFqn/gateReturnFqn with compact-
-constructor validation), F2 routerFacts fact identity and grouping
-decided (one fact per handler member, per-file call-site evidence
-grouping, the entrypointFactId digest shape), F3 the
-classpath-origin handler decline rule, F4 the e2e harness edits
-sanctioned by name (E2eScenarioSidecar, E2eScenarioSuiteTest, the
-new E2eFixtureSupport method); the minor folds: F5 the reactive
-spike leg RUN (0 errors, both variants receipted empirically), F6
-the composition residual corrected to the Builder forms only (the
-old pinned cell would have failed at GREEN), F7a the
-same-package-other-CU cell and F7b the FLPATH-5124 enumeration
-added, F8 the generated cells pinned at the analyze level. Open
-design judgments for the loop, all now empirically decided at RED
-by probe cells rather than left to judgment: (a) the Router gate
-conjunction (@Configuration probe cell); (b) the reactive variant
-lands NOW (spike-receipted, same machinery — the residual option
-is closed); (c) COVERED_ROWS stands (round-1 verified the sole
-vocabulary consumer); (d) the textual adapter dispatch shape (n=1
-row today — the PMD fallback is pre-declared; the loop watches for
-an over-structuring finding). Escalate to the owner if any ruling
-materially changes scope.
+four MAJOR folds (F1 schema payload fields, F2 routerFacts identity/
+grouping, F3 the classpath-origin handler decline rule, F4 the e2e
+harness sanctions) plus four minors (the reactive spike RUN at 0
+errors, the composition residual corrected, the same-package-other-CU
+cell + FLPATH-5124 enumeration, analyze-level cell pinning) landed in
+PLAN_267_03. Round 3 (fresh reviewer): NEEDS-WORK 0.78 with five
+cheap folds, all landed here: R3-1 the e2e spring-webfn scenario +
+harness moved to RED (red-first discipline — it is a failing test at
+RED and cannot load at RED without the KNOWN_CONTEXT_KINDS
+extension), R3-2 the residual-vs-fold cell path made explicit
+(a residual-pinned ADMIT-direction cell flips its expectation at
+RED, cross-referencing §7 — never a mid-loop assertion edit),
+R3-3 the javac arm's n=1 overload-flag disclosure, R3-4 the
+classpath-origin decline gets its pinning cell, R3-5 the three
+unlinked residuals now carry follow-up-issue commitments (filed at
+RED). Round 3 also verified clean: the reachability consumers ride
+generically (no consumer edits), the SPRING_BOOT gate is right for
+WebFlux, and the metadata-family declaration mechanism needs only
+the one new family id. Remaining open items are all RED-stage
+empirical probes, not plan defects: the @Configuration gate probe,
+the seam-gap cells (axes 6/8), and the follow-up issue filings.
+Escalate to the owner if any RED probe materially changes scope.
