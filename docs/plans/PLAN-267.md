@@ -673,7 +673,9 @@ measured, documented fold, never a scope cut.
   JavacServiceLoaderSiteResolver → JavacRegistrationCallSiteResolver
   under green tests, with the SANCTIONED test-file repoints
   (JavacServiceLoaderSiteResolverTest, ServiceLoaderCallSiteSourceTest
-  :111 — name moves only, assertions untouched).
+  :111, and the RED-committed GeneratedServiceLoaderMatrixTest —
+  which references the resolver by name and repoints with them;
+  assertions untouched, name moves only).
   GATES after (round-5 finding F2 — AGENTS "gates after every item";
   the rename can trigger PMD findings that would otherwise surface
   only at PR time): `make adapter-test` (zero failures, all three

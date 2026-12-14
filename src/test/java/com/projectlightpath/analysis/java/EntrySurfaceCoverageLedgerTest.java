@@ -212,6 +212,24 @@ final class EntrySurfaceCoverageLedgerTest {
     }
   }
 
+  /**
+   * The #267 registry-c flip (PLAN-267 §6): ledger entry 2
+   * (registration-call-site-surfaces) flips from COVERED_LEGACY_SEAM
+   * to COVERED_ROWS when the four rows land. RED stage: this cell is
+   * RED on the unchanged tree (the entry still carries the legacy
+   * status) and goes green at the GREEN flip — the status assertion
+   * moves with the behavior (the COVERED_ROWS vocabulary extension
+   * itself lands at GREEN, as an edit to the well-formedness cell
+   * above, per the RED/GREEN partition).
+   */
+  @Test
+  void registrationCallSiteSurfacesFlipToCoveredRows() {
+    assertTrue(EntrySurfaceCoverageLedger.entries().stream()
+        .anyMatch(entry -> entry.surface().equals("registration-call-site-surfaces")
+            && entry.residualStatus().equals("COVERED_ROWS")),
+        "ledger entry 2 must carry the COVERED_ROWS status (the #267 registry-c flip)");
+  }
+
   // ------------------------------------------------------------------
   // K262m1 — Quarkus inherited-handler miss (pinned, issue #262).
   // ------------------------------------------------------------------
