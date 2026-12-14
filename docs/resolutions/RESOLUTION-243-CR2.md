@@ -526,8 +526,7 @@ JavacProducerSignatureCapTest 3, JavacInjectionContractMigrationTest
 - §5.9: the $-AWARE simpleNameOf (last segment after '.' OR '$') + the
   JLS 8.4.1/8.8.1 citation fixes (receiverDropped javadoc +
   PLAN-243-CR3 §1.2; §5.9's plan text was already corrected).
-- §5.17: the stale R5 residual paragraph replaced, the @Observes half
-  retained verbatim. §5.18: the superseded #246 note points at the R6
+- §5.17: the stale R5 residual paragraph replaced, the @Observes half retained in substance, reorganized (round-8 §8.12(c): the GREEN message and this record's former "retained verbatim" wording corrected — the @Observes half's normative content carried over, the prose restructured). §5.18: the superseded #246 note points at the R6
   receipt. §5.11/§5.20: receiverTolerantArity's unused scanner
   parameter dropped, its javadoc corrected (its OWN tolerant form,
   never receiverDropped; a defensive site).
@@ -626,3 +625,148 @@ point (a bounded extra POSSIBLE fact at receiver-bearing @Inject
 initializers — the SourceMetadataScanner.parameters seam the §1.2 fix
 deliberately never touches; receipted at K188b).
 
+
+## Round 8 (CR3 §8; commit lineage RED d4af919f -> GREEN 7b01331b
++ the implreview fold RED a050b871 -> GREEN e295318e; the five round-8
+findings all Minor, trend 11->12->5; PLAN-SOUND@93 closed REV 4)
+
+- §8.1 (4907557151 PRIORITY + 4906532061's follow-up 4907570775, ONE
+  RED/GREEN pair receipting BOTH threads): receiverDropped's type
+  conjunct compares the receiver type's LAST SEGMENT after '.' or '$'
+  (whitespace stripped, the §5.9 split composed on BOTH sides) against
+  the declaring type's simple name. K200 (ONE cell so M22 is an
+  exactly-one kill; FOUR arms) red by run pre-fix — every arm shipped
+  DEFINITE: the fully-qualified com.demo.Child200f this, the
+  type-qualified demo.Child200t this, the $-literal top-level Foo$Bar
+  and the $-bearing nested Kid$Extra. The dollar arms are the §5.9
+  residuals (i)/(ii) CLOSED (4907176338's follow-up 4908091543, the
+  AGENTS empirical boundary-probe rule — the probe decided PIN, not
+  extend); the receiverDropped/simpleNameOf javadoc receipts rewritten
+  in the same change. Remaining documented residuals: the non-`this`
+  NAME spelling and the inner-class CONSTRUCTOR receiver (JLS 8.8.1
+  'Outer.this' name — the #246 constructor-kind seam's reach is the
+  boundary receipt). Implrev finding 4 folded: the javadoc's FOUR-sites
+  carry-over corrected to THREE (ownerMethodOrNull reads
+  receiverTolerantArity, the §5.11 defensive-site receipt).
+- §8.2 (4907557123): the walk-local spaced admit arm
+  (spacedWildcardProducerAdmits) with the FULL conjunct set (the
+  whitespace-tolerant wildcard-is-admitting-path incl. the
+  no-single-type conjunct, the simple occurrence, the member shadow,
+  the same-CU TOP-LEVEL shadow via the extracted cuTopLevelNamesake,
+  the inherited shadow, the same-package shadow, the §8.3 static
+  conjunct). Divergence receipted: the bot's fix prompt asked to widen
+  the SHARED importsCdiProducer; the closed plan keeps the shared seam
+  #246-scoped (§5.5(c)/(d)/(e)) and fixes the walk-local reachable
+  arms. The implreview fold added the ANY-SPELLING
+  foreign-single-type-Produces decline conjunct (implrev finding 1,
+  the MAJOR: compact wildcard + spaced `import other . Produces ;`
+  fabricated producer evidence — K201x, RED a050b871 / GREEN e295318e,
+  M27 reds it exactly). The SPACED canonical single-type import's
+  lost-producer residual RECEIPTED decline-direction (finding 7).
+- §8.3 (4907557134): the static-import conjunct in the
+  spelling-scoped simple-admit disjunction, backed by the shared
+  staticImportShadowsSimpleName (anchored final-identifier regex,
+  canonical-excluding — the implreview fold made the canonical test
+  LIVE and correct: the capture group composes the final identifier
+  back, finding 2; the FIELD and $-identifier overmatches receipted,
+  finding 3 — the '$' stays in the capture class deliberately,
+  excluding it would fabricate).
+- §8.4 (4907557144): the Inject wildcard leg's static conjunct (same
+  anchored form over Inject). Divergence receipted: the bot's
+  optional-'static' clause-(c) one-liner would decline the on-demand
+  static import — the plan's conjunct is JLS-6.4.1-precise.
+- §8.5 (4907557141): K196's positive containment assertion on the
+  evidence symbols — by run the symbol renders
+  '@jakarta.enterprise.event.Observes' and BOTH spellings land (the
+  §5.19 same-file-only-guard seam's manifestation, receipted, never
+  asserted as 'NO bare Observes'). Divergence receipted: the prompt's
+  emitter-filtering + 'only' assertion adjudicated to the
+  fixture-strength form.
+- §8.6 (4907176330's follow-up): the born-green GRADE pin K195b
+  (POSSIBLE by run on the plain-metadata harness).
+- §8.7: receipt-only (the K174 Map<String,String> erasure-clash
+  constraint; the R7 GREEN already carries the spelling).
+- §8.8 (4906532040's follow-up 4907575014): the INHERITED-FIELD site
+  arm K189b born-green by run (UNRESOLVED, the producer row + the
+  qualifier row + javacCompetitorQualifierDeclined=true). SITE (b)
+  UNREACHABLE by run: the producer row never joins a non-bean
+  factory point's matches (the plan's own anticipated conditional) —
+  receipted, NO cell; the M10 cell list is K186 + K189 + K189b.
+- §8.9 (4906532069's follow-up): the resolution's §5.14 record
+  verified against the by-run facts (it matches; the M14 exemption
+  was ANTICIPATED, not realized).
+- §8.10 (4906532066's follow-up 4907579304, disposition (a)): the
+  SYMMETRIC accepted-residual javadoc on childSideTwinSuppresses —
+  the twin exists BECAUSE correlation abstains; no metadata channel
+  is live where the twin fires; decline-direction; the mirror of the
+  bot's accepted base-side case (4905615063, 21:07); every pinned
+  obscuring cell cross-file (the K125 family); identity-safeguard
+  widening stays #246/follow-up scope.
+- §8.11: characterized BY RUN (namesake-free mixed window): exactly
+  ONE fact emits — the field's GENUINE jakarta identity at POSSIBLE;
+  no distinct foreign-annotation fact is observable (the fact identity
+  is field-level). The suspected namesake-free false-DEFINITE vector
+  is NOT LIVE; neither step-2 branch fires; the plan's mandated kill
+  cannot red a count that never changes — receipted, probe dropped,
+  no escalation point.
+- §8.12: the three dangling isSimpleObserves references reworded,
+  K193's javadoc indent aligned, PLAN §5.14's erratum note added, the
+  'retained verbatim' wording corrected.
+
+Mutation program (each applied on the GREEN tree, focused runs, each
+red EXACTLY its named cells, each reverted; verified by run):
+- M22 (revert the last-segment match) -> k200 reds EXACTLY (1 failure
+  per 4; K188/K188b/K199 green).
+- M23 (kill the spaced admit arm) -> k201 reds (main arm); K198 green.
+- M24 (kill the static-Produces conjunct) -> k202; M25 (kill the
+  static-Inject conjunct) -> k203; each exactly, controls green.
+- M26 (the guard's qualified-arm EXEMPTION kill, accounted like M14)
+  -> k195 AND k195b BOTH red — both reds are the proof.
+- M10 extension (the pre-reorder cap order restored) -> k186 + k189 +
+  k189b ALL red.
+- The k201 per-conjunct kills, each by run: member=201a, CU-top=201b,
+  same-package=201c, no-single-type=201d (after the kill-proofness
+  correction), static-Produces=M24.
+- 201e (the simple-occurrence kill) reds NOTHING by run, RECEIPTED-WHY
+  per the §8.2 REV 3 discipline — and the implreview pass refined the
+  mechanism (finding 6): a COMPACT qualified-only window never reaches
+  the spaced arm (the compact admit's QUALIFIED arm already admits
+  it, import-independent); a SPACED qualified occurrence is invisible
+  to the shared compact occurrence seam and its genuine producer is
+  lost either way — decline-direction on both branches, the conclusion
+  stands.
+- M27 (kill the any-spelling foreign-single-type conjunct) -> the
+  K201x mixed-spacing arm reds EXACTLY (the R8b fold's own slot).
+- K201 kill-proofness correction (the R7 K193 precedent class): the
+  spaced-foreign-single-type control first spelled the @Inject import
+  SPACED — correctly declined by the §5.5(e) compact seam, making the
+  control kill-proof for the wrong reason (the 201d kill reded
+  nothing); corrected to a compact @Inject import and by run the
+  control is green at GREEN and the 201d kill reds EXACTLY it.
+
+Adversarial implementation review: pass 1 returned REVISE-FIRST 88
+(1 MAJOR + 4 MINOR + 3 NIT); findings 1-7 folded as the RED a050b871
+-> GREEN e295318e pair with their own mutation slot, finding 8 (the
+EVIDENCE commit) closed by this section. The second pass closed the
+loop (the pass-2 verdict rides the push receipt).
+
+Gates (the authoritative sequence, by run through the heavy-lift
+ticket on the final tree e295318e):
+- make adapter-coverage: exit 0 — phase 1 default Tests run: 1664,
+  Failures: 0; large-archive 1/0; sootup 321/0; the JDK-25 append
+  14/0 with the -Dmaven.main.skip and before/after digest guards
+  passed; check@coverage-floor: "All coverage checks have been met"
+  (bundle >= 0.85, the mixed-JVM union).
+- make adapter-test: exit 0 — default 1664/0, large-archive 1/0,
+  sootup 321/0. Zero failures across all executions.
+- make java-lint: exit 0 — analysis JVM 17.0.21.1 (pinned); PMD new
+  findings: 0; resolved baseline findings: 2; CPD new duplications: 0;
+  "java lint gate: PASS (no findings outside the reviewed baseline)".
+- Lane observation (pre-existing, receipted in round 7): the SOE
+  diagnostic in the logs is the DELIBERATE crash-probe fixture
+  (AdvisoryJavacMemberLookupTest).
+
+The round-8 #246 ledger: nothing new beyond §8.10's boundary citation;
+the K201 divergence receipts (the shared importsCdiProducer seam),
+the §8.5 emitter-filtering channel, and the §8.11 fact-identity
+observation join the standing seam receipts.

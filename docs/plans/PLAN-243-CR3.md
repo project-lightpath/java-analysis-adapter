@@ -592,7 +592,15 @@ it and both arms die), and `Sibling193`'s same-name `(Integer)`
 overload is RETAINED (not required for the kill discrimination —
 2-vs-1 also abstains — but it IS the K155 shape the cell javadoc
 names). The ownerScopedMethods-kill mutation must red the cell BY RUN,
-then revert.
+then revert. ERRATUM (round-8 §8.12(d), riding the round-8 batch's documentation
+ commit — this premise was never re-REV'd after the by-run correction):
+ the "2-vs-1 also abstains" clause above is DISPROVED by run
+ (RESOLUTION-243-CR2's K193 shape correction): a CROSS-owner one-member
+ group correlates through the unique-member path without ever consulting
+ the textual sibling list, so the (Integer) overload was moved INSIDE
+ Child193 to make the bijection run; the K193 cell javadoc and the
+ resolution record carry the corrected mechanics, and this note aligns
+ the plan text without reopening the closed round-7 contract.
 
 ### 5.15 K189 must assert the PRODUCER ROW SURVIVED (4907176369):
 a lone UNRESOLVED fact proves no selection. FIXTURE FIX: the cell
