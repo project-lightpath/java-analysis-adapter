@@ -228,11 +228,13 @@ final class GeneratedRouteMediaSurfaceMatrixTest {
         assertValues.accept(explicitFacts, CALLEE, List.of());
         assertEquals("", AnnotationSurfaceMatrixSupport.routeAbstentionCode(explicitFacts, CALLEE));
         // Control (CodeRabbit round 5, the trust-path shadow Major): the
-        // in-file namesake shadows provably win over the wildcard — a
-        // MEMBER namesake for the method rows (the occurrence owner's
-        // body), a same-CU TOP-LEVEL namesake for the class rows (the
-        // whole CU). The trusted extraction must NOT fabricate their
-        // values: no media value, NO marker.
+        // in-file namesake shadows provably win over the wildcard. The
+        // namesake forms, per the round-6 coverage ask: a MEMBER
+        // @interface namesake for the method rows (the occurrence
+        // owner's body) and a same-CU TOP-LEVEL @interface namesake —
+        // annotation-typed, at class and method sites. The trusted
+        // extraction must NOT fabricate their values: no media value,
+        // NO marker.
         Path namesakeRoot = root(prefix, "wildcard-namesake-shadow");
         if (classBlock) {
           write(namesakeRoot, "demo/Usage.java",
@@ -243,7 +245,7 @@ final class GeneratedRouteMediaSurfaceMatrixTest {
               + "public class Usage {\n"
               + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
               + "}\n"
-              + "interface " + name + " { String[] value(); }\n");
+              + "@interface " + name + " { String[] value(); }\n");
         } else {
           write(namesakeRoot, "demo/Usage.java",
               "package demo;\n"
@@ -257,6 +259,23 @@ final class GeneratedRouteMediaSurfaceMatrixTest {
         SemanticCallFacts namesakeFacts = quarkusRoutes(temp, namesakeRoot);
         assertValues.accept(namesakeFacts, CALLEE, List.of());
         assertEquals("", AnnotationSurfaceMatrixSupport.routeAbstentionCode(namesakeFacts, CALLEE));
+        // The top-level @interface namesake for the METHOD rows (round 6:
+        // both namesake kinds at both sites).
+        if (!classBlock) {
+          Path topLevelRoot = root(prefix, "wildcard-top-level-namesake");
+          write(topLevelRoot, "demo/Usage.java",
+              "package demo;\n"
+              + "import jakarta.ws.rs.*;\n"
+              + "@jakarta.ws.rs.Path(\"/r\") public class Usage {\n"
+              + "  @" + name + "(\"text/csv\")\n"
+              + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+              + "}\n"
+              + "@interface " + name + " { String[] value(); }\n");
+          SemanticCallFacts topLevelFacts = quarkusRoutes(temp, topLevelRoot);
+          assertValues.accept(topLevelFacts, CALLEE, List.of());
+          assertEquals("",
+              AnnotationSurfaceMatrixSupport.routeAbstentionCode(topLevelFacts, CALLEE));
+        }
         // Control 2: the explicit-import shape extracts the real value and
         // carries NO marker.
         Path control = root(prefix, "wildcard-control");

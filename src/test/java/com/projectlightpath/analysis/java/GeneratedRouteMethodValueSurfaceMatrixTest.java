@@ -217,7 +217,7 @@ final class GeneratedRouteMethodValueSurfaceMatrixTest {
             + "  @Path(\"/not-a-route\") @jakarta.ws.rs.GET public String h(String r)"
             + " { return r; }\n"
             + "}\n"
-            + "interface Path { String value(); }\n");
+            + "@interface Path { String value(); }\n");
         SemanticCallFacts topLevelFacts = quarkusRoutes(temp, topLevelNamesake);
         assertEquals(List.of("/api"),
             topLevelFacts.frameworkFacts().stream()
