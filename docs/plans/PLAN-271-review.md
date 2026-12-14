@@ -1,198 +1,164 @@
 # PLAN-271-review — CodeRabbit review follow-up on PR #271 (#258 part B)
 
-Trigger: the first full CodeRabbit review landed 2026-12-14 22:49Z
-(review 6341039799, run `deb96cb5-22d1-4557-bde6-f103d0243a69`, profile
-CHILL). One inline finding and one pre-merge check warning. This plan
-triages both, fixes the actionable one under the repo's TDD gates, and
-records the disposition of the non-actionable one.
+Status: RESIDUAL scope, round 2. The CodeRabbit finding's envelope-row
+fix (RED_271CR1 d10652eb / GREEN_271CR1 e700e2fc / fold 9d4e9181,
+plan `docs/plans/PLAN-271.md`) is COMPLETE and pushed by the parallel
+#271 follow-up lane. This plan covers the remaining, complementary
+work: closing the coercion class that PLAN-271's own fold commit
+recorded as the successor-plan candidate ("the same asText() coercion
+class remains in the sidecar's assertion-entry readers
+(requiredText/optionalText/ExpectedEvidence.attributes/scenarioId)"),
+plus the coverage cells this plan's adversarial review rounds found
+missing from the committed matrix.
 
-## Triage
+Trigger record: the first full CodeRabbit review landed 2026-12-14
+22:49Z (review 6341039799, CHILL, run `deb96cb5…`): one inline finding
+(comment 4921444184, `E2eScenarioSidecar.java:204-206` + :223 —
+textual fields and array elements validated for presence/shape only,
+then silently coerced via `asText()`) and one pre-merge
+"Linked Issues check" warning.
 
-### CR-1 (inline comment 4921444184, `E2eScenarioSidecar.java:206`) — VALID, NEW, FIX
+## Triage (unchanged by the parallel work)
 
-**Finding (Minor / Functional Correctness / Quick win):** "Validate
-textual fields and array elements before conversion." `requireField`
-checks only presence: `candidates[0].id = 123` passes validation and
-`E2eFixtureSupport` then silently coerces it via `asText()`. Likewise
-`"contracts": [123]` passes the is-array check; a numeric (or null,
-boolean, object) array element becomes a bogus text value downstream.
+- **CR-1 (inline 4921444184)** — VALID; the envelope-row scope is
+  DONE by PLAN-271 (verify: `validateBindingRow` now type-checks
+  textual scalars and every array element). The weakness-disposition
+  sweep (AGENTS: audit EVERY caller and path through the weak code)
+  extends to the sidecar's assertion-entry readers, where the same
+  silent-coercion class remains OPEN:
+  - `requiredText`/`optionalText` (ExpectedFact relationshipType/
+    caller/callee, ExpectedEvidence kind/path, ExpectedAbsent
+    relationshipType/callee/caller, ExpectedDiagnostic code/path/
+    detail) coerce via `asText()`. Worst manifestation: a mistyped
+    `expectedAbsent.callee`/`caller` coerces to `"123"`, matches no
+    fact, and the absence pin passes VACUOUSLY — a silent green, the
+    exact defect class AGENTS names ("mistyped suite input must be
+    visible").
+  - `ExpectedEvidence.attributes` values coerce via `asText()` (the
+    matching side is `Map<String,String>`, so a coerced `"2"` can
+    false-match a `"2"` attribute), and a NON-OBJECT `attributes`
+    node yields zero fields via `fields()` — silently loosening the
+    match to any same-kind evidence.
+  - Top-level `scenarioId` coerces via `asText(default)`.
+  - Attribute KEYS are JSON-object keys, hence strings by
+    construction; a typo'd key fails loud in `matches()` — no guard
+    needed (disposition).
+  - `certainty`/`status` mistyped scalars already fail loudly via
+    `Enum.valueOf(asText(...))` (`IllegalArgumentException`) — loud is
+    loud; documented residual, not widened.
+  - `schemaVersion` non-textual fails loudly by construction (no
+    scalar type stringifies to `"0.1.0"`). Documented residual.
+  - `matrixProvenance` and `analysisContext.note` are raw-`JsonNode`
+    passthroughs — never coerced. Disposition: no guard needed.
+- **CR-2 (Linked Issues warning)** — stack scope; acceptance spans
+  the stacked PRs (#269 capture harness, #272 demo wiring) per
+  PLAN-258 D4/F11; dispositioned in the PR thread 2026-12-14 23:20Z.
+  Not actionable in #271. (PLAN-258.md/RESOLUTION-258.md live on the
+  part-A branch and arrive with #269.)
 
-**Triage against the record:** the PLAN-258 review record (R3-6
-"sidecar grammar discipline") established the fail-loud grammar
-(unknown-field rejection, kind guard, `schemaVersion "0.1.0"`), and a
-later implementation-review round ("review finding 5", cited in the
-code comment at the type-discipline block) added type checks for the
-fields whose Jackson coercions flip grading invisibly: booleans
-(`asBoolean` → false), list-shaped fields, and `parameterIndex`. The
-TEXTUAL fields were never covered, and a workspace sweep (all branches
-of the #258 stack) finds no negative validation cell exercising the
-envelope grammar at all — the finding is a real, unaddressed gap in
-the carrier's stated fail-loud contract ("nothing else parses").
+## Residual fix (this plan)
 
-**Severity direction:** test-support code only (`E2eScenarioSidecar` /
-`E2eFixtureSupport` are harness classes; no production grading path
-reads the sidecar). The risk is a mistyped scenario fixture silently
-passing green — the exact "stale/mistyped suite input must be visible"
-defect class AGENTS.md names. Safe direction is fail-loud rejection.
+All changes in `E2eScenarioSidecar.java` (harness source, additive)
+plus edits to the EXISTING `E2eScenarioSidecarValidationTest` (a test
+class — this plan sanctions the edit explicitly, AGENTS zero-edit
+rule; new cells are namespaced f*/c8/g4+ to avoid colliding with the
+committed g1-g3/c1-c7 cells).
 
-### CR-2 (pre-merge "Linked Issues check", warning) — NOT ACTIONABLE IN #271
+Empirical collateral sweep (2026-12-14, Python probe over all 87
+committed sidecars): zero non-textual scalars, array elements,
+attribute values, non-object `attributes`, or non-textual
+`scenarioId` anywhere — the tightening breaks no existing fixture.
 
-CodeRabbit flags that #258's acceptance (capture real
-spring-boot-example metadata, `proven_by_composition` /
-`unique_candidate_wiring` demo-chain tests) is not fully covered by the
-stack it can see (#271 + #272; it rates #269 "Uncertain" because it is
-not in the stack review evidence). The #258 work is deliberately split
-across the stacked PRs — #269 (part A, capture harness +
-`SpringBindingMetadataCaptureTest`), #271 (part B, D3 guard + carrier +
-red scenarios), #272 (characterization) — per PLAN-258's D4 ruling that
-acceptance spans multiple PRs, with the demo-repo `run-demo.sh` merge
-step a named follow-up. Nothing in #271 can close that gap; the warning
-is the stack's, not this PR's. Disposition: reply inline citing
-PLAN-258 D4 and the #269 evidence; no code change.
+### Changes
 
-## Fix plan for CR-1
+1. **Shared helper** `textualOrNull(JsonNode node, String field, Path
+   scenarioDirectory, String entryKind)`: returns `null` for
+   missing/JSON-null; requires `isTextual()` otherwise and throws
+   `invalid sidecar <dir>: <entryKind> field '<f>' must be textual,
+   got <NodeType>` (the committed envelope wording — one discipline,
+   one message family; review round 2, finding 2).
+2. **`requiredText(node, field, dir, entryKind)`**: reworked to route
+   through the helper; missing/JSON-null throws the standard
+   `… <entryKind> entry is missing required field '<f>'` (replacing
+   the divergent context-free `sidecar field is required: <f>`
+   message — review round 2, finding 4; nothing pinned the old
+   wording). All four parse sites pass `dir` + entry kind
+   (`expectedFact`, `evidence`, `expectedAbsent`, `expectedDiagnostic`).
+3. **`optionalText`**: same routing, null for absent/JSON-null.
+4. **`ExpectedEvidence.parse`**: `attributes` must be an OBJECT when
+   present-non-null (`… field 'attributes' must be an object, got …`);
+   every VALUE must be textual. Keys: string by construction.
+5. **`scenarioId`**: present-non-null must be textual
+   (`… field 'scenarioId' must be textual, got …`); absent keeps the
+   directory-name default.
+6. **No `E2eFixtureSupport` change** (its coercions run only on
+   envelope rows already type-checked by `validateBindingRow`; sole
+   caller behind `E2eScenarioSidecar.load`).
+7. **Production loader stays out of scope** (verified disposition,
+   review round 2): `AnalysisContextLoaderLayer02` binds the VPE
+   handoff via Jackson databind `String` fields + `required()` null
+   checks + `contextDigest`; a coerced id degrades to no-match →
+   abstention — the safe direction. Not a #271 change.
 
-Scope ruling (plan-review round 1, finding 1 — accepted): the flagged
-weakness is the SIDECAR GRAMMAR's text handling, not one row type.
-Per AGENTS.md's weakness-disposition rule (close the class, not the
-site), the fix extends the textual discipline to every sidecar site
-that coerces a scalar via `asText()` / `requiredText` / `optionalText`.
-An empirical sweep of ALL 87 committed sidecars (2026-12-14, Python
-probe over `src/test/resources/e2e/**/expected-facts.json`) found ZERO
-non-textual scalars or array elements anywhere — the tightening breaks
-no existing fixture.
+### Test matrix (RED first; cells added to the existing class)
 
-### Changes (all in `E2eScenarioSidecar.java`, additive)
+- **f1** `expectedAbsent[0].callee = 123` → throws `must be textual`
+  (the vacuous-green closure).
+- **f2** `expectedFacts[0].evidence[0].attributes = {"candidateCount": 2}`
+  → throws (attribute VALUE number).
+- **f3** `evidence[0].attributes = 123` → throws `must be an object`.
+- **f4** `expectedDiagnostics[0].code = 7` → throws.
+- **f5** `scenarioId = 99` → throws.
+- **c8** `candidates[0].contracts = [{}]` (OBJECT element) → throws
+  `must be textual` — the one element type the committed c5-c7 cells
+  do not pin (number/boolean/null are pinned; the code path is
+  uniform, so c8 pins it).
+- **g4** boundary/control: empty-string required textual fields load
+  (`callee: ""` on the fact AND `id: ""` on the envelope candidate —
+  empty component boundary; `isTextual("")` is true, distinct from
+  absent/null), and the loaded sidecar ROUND-TRIPS
+  (`frameworkBindingMetadata()` non-null, ids preserved) so the
+  control pins the preserved rules rather than merely not throwing
+  (review round 1, finding 3c).
+- **g5** `expectedFacts[0].callee = null` → throws the standard
+  `missing required field` message — pins the null vs mistyped
+  message distinctness on the fact side (review rounds 1-2).
+- **g6** parse-order pin: one sidecar with BOTH a mistyped fact
+  `callee` and a mistyped envelope `id` asserts the FACT error fires
+  first — `load()` parses assertions before validating the envelope;
+  deterministic, both loud (review round 2, finding 5).
 
-1. **Shared textual helper**: `textualOrNull(JsonNode, String field,
-   Path scenarioDirectory, String entryKind)` — returns `null` for
-   missing/JSON-null, requires `isTextual()` otherwise, and throws the
-   existing error style: `invalid sidecar <dir>: <entryKind> field
-   '<f>' must be a string, got <NodeType>`.
-2. **Envelope rows** (`validateBindingRow`): required fields (`id`,
-   `candidateType`, `kind`; `id`, `injectionOwner`, `injectionType`,
-   `candidateId`) must be textual after the presence check; optional
-   nullable textual fields (`declaringType`, `producerMethod`,
-   `producerSignature`, `injectionMember`, `selectionReason`) throw
-   when present, non-null, and not textual (absent/JSON-null keep
-   parsing to `null` — nullable rules preserved); every element of
-   `contracts`, `qualifiers`, `profiles`, `conditions` must be textual
-   (numbers, booleans, nulls, objects, arrays all throw
-   `… element of field '<f>' must be a string, got <NodeType>`).
-3. **Fact-grammar rows**: `requiredText`/`optionalText` are reworked to
-   route through `textualOrNull` (they gain the `scenarioDirectory` +
-   entry-kind parameters; all four parse sites — ExpectedFact,
-   ExpectedEvidence, ExpectedAbsent, ExpectedDiagnostic — keep
-   behavior for well-formed input). This closes the worst sibling
-   manifestation: a mistyped `expectedAbsent.callee`/`caller` used to
-   coerce to `"123"`, match nothing, and pass vacuously — a silent
-   green. Evidence `attributes` VALUES must be textual too (the
-   matching side is `Map<String,String>`, so a coerced `"123"` could
-   false-match a `"123"` attribute).
-4. **No `E2eFixtureSupport` change**: the suite path is the only
-   caller and always goes through `E2eScenarioSidecar.load`, which
-   validates first; `springBindingMetadataContext` is package-private
-   test support invoked solely by the suite's `spring-binding-metadata`
-   arm. (Verified by sweep: no other caller on the branch.)
-
-### Dispositions (reviewed, no code change)
-
-- **Production loader is out of scope** (plan-review round 1, finding
-  2): `AnalysisContextLoaderLayer02.bindingMetadata` binds the VPE
-  handoff via Jackson databind with `required()` null checks and a
-  `contextDigest` cross-check; a numeric id coerces to a non-matching
-  candidate id, which degrades to abstention — the SAFE direction per
-  AGENTS (a false DEFINITE is the primary bug class; here the failure
-  direction is a lost fact, visible as an unresolved/absent fact, not a
-  fabricated one). The sidecar is the TEST grammar; the handoff is the
-  PRODUCTION grammar with its own validation surface. Not a #271
-  change; no follow-up needed beyond this record.
-- **`certainty`/`status` mistyped scalars** already fail loudly via
-  `Enum.valueOf(asText(...))` → `IllegalArgumentException`. A different
-  exception family than the grammar's `IllegalStateException`, but loud
-  is loud — a harness-load failure either way. Documented residual;
-  not widened (a valueOf-tightening would add a check the enum parse
-  already enforces).
-- **`schemaVersion` non-textual** fails loudly by construction: no
-  scalar type stringifies to `"0.1.0"`, so the equality check rejects
-  it (message says "must be \"0.1.0\"", which is accurate about the
-  value even when the complaint is really the type). Documented
-  residual.
-- **PLAN-258 citation dependency**: `docs/plans/PLAN-258.md` and
-  RESOLUTION-258 live on the stack's part-A branch
-  (`issue-258-spring-binding-metadata`, PR #269) and are not on this
-  branch; they arrive when #269 merges. The R3-6/D4 citations above
-  refer to that record.
-
-### Test matrix (RED first — new class, default fast lane)
-
-New `E2eScenarioSidecarValidationTest` (no sootup tag: it builds no
-scene, only loads sidecar JSON from temp dirs). Each negative cell
-writes a minimal valid sidecar (`expectedFacts` non-empty, kind
-`spring-binding-metadata` where the envelope is probed, `plain`
-otherwise) with exactly one mistyped field and asserts
-`IllegalStateException` from `E2eScenarioSidecar.load`:
-
-Envelope rows:
-- R1 `candidates[0].id = 123` (required, NUMBER)
-- R2 `candidates[0].kind = true` (required, BOOLEAN)
-- R3 `resolvedBindings[0].candidateId = 12.5` (required, number)
-- R4 `candidates[0].declaringType = 42` (optional textual, NUMBER)
-- R5 `resolvedBindings[0].injectionMember = false` (optional textual)
-- R6 `candidates[0].contracts = ["demo.A", 7]` (element NUMBER)
-- R7 `candidates[0].contracts = [true]` (element BOOLEAN)
-- R8 `candidates[0].profiles = [{}]` (element OBJECT)
-- R9 `resolvedBindings[0].qualifiers = [null]` (element NULL)
-
-Fact grammar:
-- F1 `expectedAbsent[0].callee = 123` (the vacuous-green cell)
-- F2 `expectedFacts[0].evidence[0].attributes {"candidateCount": 2}`
-  (attribute value NUMBER)
-- F3 `expectedDiagnostics[0].code = 7` (requiredText site)
-
-Controls and boundaries:
-- C1 a fully valid envelope loads AND round-trips:
-  `sidecar.frameworkBindingMetadata()` non-null, candidate/binding ids
-  preserved as loaded — pins the nullable rules (absent + JSON-null
-  optionals) rather than just "doesn't throw" (review round 1,
-  finding 3c). Includes a required textual field as EMPTY STRING
-  (empty component boundary: `isTextual()` is true for `""`, so empty
-  text stays legal — distinct from absent/null).
-- C2 a required textual field present as JSON `null` throws the
-  EXISTING "missing required field" message — pins that the null and
-  non-textual failure modes stay distinguishable by message (review
-  round 1, finding 5).
+RED proof: f1-f5 fail today (the readers coerce silently); c8/g4/g5/g6
+pass or fail as analyzed (g5 already passes — it pins existing
+`requireField` behavior on the fact side; c8 already throws — the
+committed element loop is type-uniform; both are regression pins, per
+the committed G-cell precedent of pinning existing rules).
 
 ### Commit sequence and gates
 
-- Documentation commit: this plan (no red-first cell needed — docs are
-  ordinary commits, owner direction 2026-12-08).
-- `RED_271` commit: the validation-test class only (compiles; every
-  negative cell fails against the current validator, which accepts the
-  mistyped rows; C1/C2 behavior as analyzed).
-- `GREEN_271` commit: the `validateBindingRow` extension above — the
-  minimal change that turns the RED cells green.
-- Gates after each code commit: `make adapter-test` (zero failures),
-  `make java-lint` (zero findings). No production file is touched, so
-  the adapter-coverage floor is unaffected by construction; the new
-  class carries no `@Tag("sootup")` and stays out of the 6 GB lane.
-- Zero edits to existing tests: the only existing file touched is
-  `E2eScenarioSidecar.java` (harness source, not a test), extended
-  additively inside `validateBindingRow` and the `requiredText`/
-  `optionalText` helpers — sanctioned by this plan and already
-  sanctioned additively by PLAN-258's R3-6 discipline.
+- This plan revision: ordinary documentation commit.
+- `RED_271R2`: the f1-f5, c8, g4-g6 cells only (compiles; the f-cells
+  fail against the current readers).
+- `GREEN_271R2`: changes 1-5 above — the minimal change turning the
+  RED cells green without loosening any committed cell.
+- Gates after the GREEN item (RED cells fail the suite by design;
+  the RED proof is the class-level run showing exactly the f-cells
+  red): `make adapter-test` (zero failures), `make java-lint` (zero
+  findings). No production file touched; the class stays in the
+  default fast lane (no sootup tag); adapter-coverage unaffected by
+  construction (bundle covers main classes only).
+- Adversarial implementation review after GREEN; loop until
+  confidence >90%; push (no force); reply inline to comment
+  4921444184 with actions; no comment resolution without
+  authorization.
 
-### Adversarial loop
+### Adversarial loop record
 
-Plan review subagent (full-tree sweep, CodeRabbit-style, grounded in
-the repo record) before implementation; round 1 (2026-12-14) returned
-6 findings (2 major, 2 minor, 2 nit) at 78% confidence — all six
-addressed above: class-scope extension (finding 1), production-loader
-disposition (2), matrix cells for BOOLEAN/OBJECT elements, explicit
-empty-string and null-required boundary cells, and a round-tripping
-control (3), PLAN-258 dependency note (4), message-distinctness cell
-(5), schemaVersion disposition (6). Loop continues until zero
-actionable findings and confidence >90%. Implementation review
-subagent after GREEN; loop until confidence >90%; then push and reply
-inline to comment 4921444184 (actions only — no resolution without
-authorization).
+- Round 1 (this plan, original scope): 6 findings (2 major, 2 minor,
+  2 nit), 78% — class-scope extension, production disposition,
+  matrix/boundary cells, citation dependency.
+- Round 2 (against the parallel implementation): 5 findings
+  (1 major — the plan contradicted the tree the parallel lane had
+  built; 3 minor — message wording, attributes shape, C2 site
+  accuracy; 1 nit — parse-order masking), 70%. This residual
+  revision incorporates all of them.
