@@ -19923,6 +19923,155 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K210 (#273 item 1, 4918885335 — the field-only static SELF-IMPORT):
+   * the same-file check fired BEFORE the member-type scan, so a holder
+   * declared in the importing compilation unit that declares ONLY a
+   * field named the simple name was still vetoed — yet javac 17.0.21.1
+   * accepts `import static demo.Base210.Inject;` when Base210 declares
+   * a public static `Inject` field and NO member annotation type
+   * (probe B: javap shows `Ljakarta/inject/Inject;` — the import binds
+   * the FIELD, and the genuine jakarta admit under the wildcard must
+   * survive). GREEN: the same-file check moves INTO the matching
+   * member-type branch (composed order: same-file → private →
+   * public/protected → interface → package-private), so a same-file
+   * holder with only a FIELD falls through to the lift. K207f (same
+   * file WITH a private member type) keeps its veto — pinned by the
+   * direct unit ORDER cell below (the e2e cannot witness it: 0 both
+   * sides). Arms: the Inject walk (K210a, red by run pre-fix), the
+   * Produces compact-wildcard arm (K210p, the unscoped-nested-Factory
+   * helper-count surface), and the unit cells (K207f-shape == true is
+   * the order pin; K210a-shape == false is the RED).
+   */
+  @Test
+  void k210FieldOnlySelfImportDoesNotVeto() throws IOException {
+    // the INJECT arm (red by run pre-fix: the same-file early veto
+    // declined the genuine jakarta admit).
+    Path root = quarkusRoot("quarkus-k210a/src/main/java");
+    write(root, "demo/Helper210.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper210 { }
+        """);
+    write(root, "demo/Base210.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static demo.Base210.Inject;
+        @ApplicationScoped
+        public abstract class Base210 {
+          public static int Inject = 1;
+          @Inject Helper210 foreign;
+        }
+        """);
+    write(root, "demo/Child210.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child210 extends Base210 { }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = injectionsFor(facts);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base210#foreign"))
+            .count(),
+        "the same-file holder declares ONLY a field named Inject — the "
+            + "static import binds the FIELD (probe B, javac 17.0.21.1), "
+            + "the plain @Inject under the wildcard still binds jakarta, "
+            + "and the genuine inherited fact must admit (pre-fix the "
+            + "same-file early veto declined it — 4918885335); facts: "
+            + injections);
+    // the PRODUCES arm (compact wildcard; the unscoped-nested-Factory
+    // helper-count surface — pre-fix the veto kills the producer, the
+    // Factory drops out of producerEvidenceOwners, and the helper fact
+    // disappears).
+    Path producerRoot = quarkusRoot("quarkus-k210p/src/main/java");
+    write(producerRoot, "demo/Helper210p.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper210p { }
+        """);
+    write(producerRoot, "demo/Widget210p.java", """
+        package demo;
+        public class Widget210p { }
+        """);
+    write(producerRoot, "demo/Host210p.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import jakarta.inject.Inject;
+        import static demo.Host210p.Produces;
+        public class Host210p {
+          public static int Produces = 1;
+          public static class Factory {
+            @Produces Widget210p make() { return null; }
+            @Inject Helper210p helper;
+          }
+        }
+        """);
+    SemanticCallFacts producer = analyze(AnalysisContext.Framework.QUARKUS,
+        producerRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(producer).stream()
+            .filter(item -> item.caller().contains("Host210p$Factory#helper"))
+            .count(),
+        "the field-only self-import named Produces binds the FIELD — the "
+            + "wildcard must KEEP admitting the genuine producer and the "
+            + "Factory's @Inject member with it (pre-fix the same-file "
+            + "veto killed the producer evidence and the helper fact "
+            + "with it — 4918885333); facts: " + injectionsFor(producer));
+  }
+
+  /**
+   * K210 unit pins (#273 item 1): direct staticImportShadowsSimpleName
+   * calls pin the same-file composition order. The K210a-shape
+   * field-only self-import must return FALSE (pre-fix TRUE — the RED);
+   * the K207f-shape self-import WITH a private member type must return
+   * TRUE — the ORDER pin (placing the same-file check after the
+   * private branch would return false here and reopen the same-CU
+   * false-admit the round-10 REV-2 fold closed, while every e2e cell
+   * stays green — only this direct call discriminates).
+   */
+  @Test
+  void k210UnitPinsSameFileOrder() throws IOException {
+    Path fieldOnlyRoot = quarkusRoot("quarkus-k210a-unit");
+    write(fieldOnlyRoot, "src/main/java/demo/Holder210.java", """
+        package demo;
+        import jakarta.inject.*;
+        import static demo.Holder210.Inject;
+        public class Holder210 {
+          public static int Inject = 1;
+        }
+        """);
+    write(fieldOnlyRoot, "src/main/java/demo/Use210.java", """
+        package demo;
+        public class Use210 { }
+        """);
+    assertFalse(staticImportShadows(fieldOnlyRoot, "demo/Holder210.java", "Inject"),
+        "the field-only self-import binds the FIELD — no type shadow, the "
+            + "veto must LIFT (pre-fix the same-file early return made it "
+            + "true — red by run)");
+    Path memberTypeRoot = quarkusRoot("quarkus-k210f-unit");
+    write(memberTypeRoot, "src/main/java/demo/Holder210f.java", """
+        package demo;
+        import jakarta.inject.*;
+        import static demo.Holder210f.Inject;
+        public class Holder210f {
+          private @interface Inject { }
+        }
+        """);
+    write(memberTypeRoot, "src/main/java/demo/Use210f.java", """
+        package demo;
+        public class Use210f { }
+        """);
+    assertTrue(staticImportShadows(memberTypeRoot, "demo/Holder210f.java", "Inject"),
+        "the same-file holder WITH a member type named Inject keeps the "
+            + "fail-closed veto (the K207f composition pin — the same-file "
+            + "check must precede the private branch; a mis-ordering "
+            + "returns false here while every e2e cell stays green)");
+  }
+
+  /**
    * K208 (#243 round-10 §14.2, 4917185133 — the tab-separated
    * receiver, the false-DEFINITE edge): TextLayer19.parameters split
    * the type from the name at the last ASCII SPACE only, so
