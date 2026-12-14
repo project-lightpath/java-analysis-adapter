@@ -1,7 +1,9 @@
 package com.projectlightpath.analysis.java;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -198,6 +200,37 @@ final class InheritedObserverScanning {
       String typeName) {
     Set<String> result = new HashSet<>();
     for (SourceMetadataScannerState.MethodInfo method
+        : unshadowedCanonicalObservesMethods(scanner, file, typeName)) {
+      result.add(observerSignatureKey(scanner, file, method));
+    }
+    return result;
+  }
+
+  /**
+   * CR3 R6 (CPD receipt, the REFACTOR_243_R6_cpd commit): the
+   * base-key pass and the twin-map pass ran the IDENTICAL admit
+   * pipeline over the type's own methods — the owner pre-filter,
+   * the K190b shadow gate, then the canonical-@Observes occurrence
+   * test. ONE shared walk now feeds both passes
+   * (behavior-identical: same filters, same order, same admitted
+   * set). #246 item B: typeName is the occurrence's owner (the
+   * loop pre-filters on it — in-scope by construction).
+   * #238 seed S2 (thread C6BFi): strip comments BEFORE masking —
+   * the same order as the mint-side fix (the mask must never see
+   * comment content; matchingDelimiter pairs commented parens and
+   * can suppress an inherited-observer witness). #238 seed S2:
+   * maskStringLiterals interposed (the full C7vu5 discipline — a
+   * two-literal shape around the real @Observes no longer
+   * suppresses the witness mint, K127g).
+   */
+  private static List<SourceMetadataScannerState.MethodInfo>
+      unshadowedCanonicalObservesMethods(
+          SourceMetadataScanner scanner,
+          SourceMetadataScannerState.SourceFile file,
+          String typeName) {
+    List<SourceMetadataScannerState.MethodInfo> admitted
+        = new ArrayList<>();
+    for (SourceMetadataScannerState.MethodInfo method
         : SourceMetadataScanner.methods(file)) {
       if (!scanner.typeContaining(
               file, SourceMetadataScanner.declarationStart(file, method.start()))
@@ -209,17 +242,6 @@ final class InheritedObserverScanning {
       }
       if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
               file,
-              // #246 item B: typeName is the occurrence's owner (the
-              // loop pre-filters on it — in-scope by construction).
-              // #238 seed S2 (thread C6BFi): strip comments BEFORE
-              // masking — the same order as the mint-side fix (the
-              // mask must never see comment content; matchingDelimiter
-              // pairs commented parens and can suppress an
-              // inherited-observer witness). #238 seed S2:
-              // maskStringLiterals interposed (the full C7vu5
-              // discipline — a two-literal shape around the real
-              // @Observes no longer suppresses the witness mint,
-              // K127g).
               typeName,
               SourceMetadataScanner.maskAnnotationArguments(
                   SourceMetadataScanner.maskStringLiterals(
@@ -227,10 +249,10 @@ final class InheritedObserverScanning {
                           method.parameters()))),
               "Observes", observesCanonicalNames(), false)
           .isEmpty()) {
-        result.add(observerSignatureKey(scanner, file, method));
+        admitted.add(method);
       }
     }
-    return result;
+    return admitted;
   }
 
   /**
@@ -291,28 +313,11 @@ final class InheritedObserverScanning {
     }
     Map<String, String> twins = new HashMap<>();
     for (SourceMetadataScannerState.MethodInfo method
-        : SourceMetadataScanner.methods(file)) {
-      if (!scanner.typeContaining(
-              file, SourceMetadataScanner.declarationStart(file, method.start()))
-          .equals(typeName)) {
-        continue;
-      }
-      if (!observesNotShadowed(scanner, file, typeName, method)) {
-        continue;
-      }
-      if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
-              file, typeName,
-              SourceMetadataScanner.maskAnnotationArguments(
-                  SourceMetadataScanner.maskStringLiterals(
-                      SourceMetadataScanner.stripComments(
-                          method.parameters()))),
-              "Observes", observesCanonicalNames(), false)
-          .isEmpty()) {
-        String key = observerSignatureKey(scanner, file, method);
-        String twin = textSignatureKey(file, method);
-        if (!key.equals(twin)) {
-          twins.put(key, twin);
-        }
+        : unshadowedCanonicalObservesMethods(scanner, file, typeName)) {
+      String key = observerSignatureKey(scanner, file, method);
+      String twin = textSignatureKey(file, method);
+      if (!key.equals(twin)) {
+        twins.put(key, twin);
       }
     }
     return twins;
