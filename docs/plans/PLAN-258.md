@@ -370,10 +370,20 @@ cells; a same-shape twin would pin nothing):
 - G5c two AGREEING duplicate rows selecting the same candidate →
   DEFINITE pre-guard (`matches=[X]`, `exactCandidateSelection` fires —
   R3-7), POSSIBLE post-guard; the guard's second red cell.
-  **Join channel (R5-1):** the two rows select the SAME joinable
+  **Join channel (R5-1, R6-1):** the two rows select the SAME joinable
   candidate X — either X is the source candidate and both rows carry
   `candidateId` = X's `candidateId` (direct arm), or the envelope
-  carries X's candidates row (metadata arm). G1's envelope likewise
+  carries X's candidates row (metadata arm). In BOTH shapes the
+  envelope must ALSO carry X's `candidates` row with `active: true` —
+  `exactCandidateSelection` requires
+  `matchingCandidateMetadata(X).size() == 1` with active TRUE
+  (`BoundedFrameworkModel.java:552-566`), and neither `exactBindingSelection`
+  (needs `selectedRows.size() == 1`) nor `exactActiveSet` (needs
+  `metadataCoversTypeMatches`) can produce the pre-guard DEFINITE
+  without it — so a direct-arm-only envelope is a born-green red cell;
+  the direct/metadata choice governs only the binding rows'
+  `candidateId` spelling (direct: X's source candidateId; metadata: the
+  candidates-row id). G1's envelope likewise
   carries the repository bean's candidates row (harness spelling:
   `candidateId` = bean name joins only through the metadata arm —
   the source candidate's id is the interface FQCN, so a direct-arm
@@ -428,12 +438,13 @@ cells; a same-shape twin would pin nothing):
 
 ## Confidence score
 
-**0.95** after five adversarial plan-review rounds (round 1: F1-F11;
+**0.96** after six adversarial plan-review rounds (round 1: F1-F11;
 round 2: R2-1..R2-8; round 3: R3-1..R3-7; round 4: R4-1..R4-6; round 5:
-R5-1 plus three INFO notes, all incorporated — the G5c/G1 join channels
-spelled out (duplicate rows must select a joinable candidate or the red
-cell is born green), the candidateType/type alias wording corrected, and
-the stub-compilation wording aligned with the reflection-only rule).
+R5-1 plus three INFO notes; round 6: R6-1 — all incorporated. R6-1
+closed the last born-green hole: G5c's pre-guard DEFINITE rides
+`exactCandidateSelection`, which requires X's candidates row with
+`active: true` in BOTH join shapes — the direct/metadata choice
+governs only the binding rows' `candidateId` spelling).
 Round 5's implementer-dry-run cleared the plan end-to-end: D3's
 pin-channel paragraph agrees with the G-cell preamble, the harness
 feature set is coherently one-file, the G1 sidecar sketch authoring
