@@ -511,9 +511,18 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       if (producerSignatureMatchUnproven(request)) {
         return SemanticCallFacts.Certainty.UNRESOLVED;
       }
+      // PLAN-258 D3 guard: binding rows carrying MORE THAN ONE selected
+      // candidate for one injection point are an inconsistent observation
+      // (contradictory selections, or agreeing duplicates that are
+      // indistinguishable from contradiction without row identity
+      // semantics) — the metadata does not select one candidate, so the
+      // metadata-only arms do not fire. exactBindingSelection already
+      // requires selectedRows.size() == 1, and the selectedRows.isEmpty()
+      // case is untouched so existing metadata-only cells are unchanged.
+      boolean metadataSelectsOneCandidate = request.selectedRows().size() <= 1;
       return exactBindingSelection(request)
-              || exactCandidateSelection(request)
-              || exactActiveSet(request)
+              || metadataSelectsOneCandidate
+                  && (exactCandidateSelection(request) || exactActiveSet(request))
           ? SemanticCallFacts.Certainty.DEFINITE
           : SemanticCallFacts.Certainty.POSSIBLE;
     }
