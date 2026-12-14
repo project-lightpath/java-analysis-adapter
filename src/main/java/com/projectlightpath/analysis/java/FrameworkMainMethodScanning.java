@@ -585,11 +585,13 @@ final class FrameworkMainMethodScanning {
     // The #267 shared simple-receiver guards (implementation-review
     // round 1 MAJOR: the sibling-site sweep — the quartz folds must not
     // stay site-scoped): a same-CU TOP-LEVEL namesake + the canonical
-    // import is a JLS 7.5.1 compile-time conflict, and a LAMBDA
-    // parameter named Quarkus in the body is invisible to the composite
-    // scope walk — both ADMIT-direction fabrications from uncompilable
-    // code, declined whole-body (the over-decline-in-the-safe-direction
-    // precedent; follow-up #277).
+    // import is a JLS 7.5.1 compile-time conflict (uncompilable source,
+    // declined); and a LAMBDA parameter named Quarkus anywhere in the
+    // body makes the whole-body simple arm decline — a deliberate
+    // SUPERSET of the JLS 6.3 lambda-body scope (this path has no
+    // composite scope walk, and the pinned cell's call sits OUTSIDE the
+    // lambda body, so the decline is an over-decline in the safe
+    // direction, not a fabrication fix — follow-up #277).
     if (!scanner.importedTypes("Quarkus", file).contains("io.quarkus.runtime.Quarkus")
         || SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
             file, "Quarkus", runnerOwner)

@@ -582,6 +582,16 @@ measured, documented fold, never a scope cut.
   `RequestMappingHandlerMapping` registration, etc.) remain declared
   NOT covered inside entry 2's rationale — the rows are the coverage,
   the entry is the enumeration.
+- **The annotation-identity family's top-level-namesake gap** (implementation
+  review round 2, the sibling-sweep residue): the canonical-import arm of
+  `canonicalAnnotationOccurrences` (TextLayer12:56-84) admits a same-CU
+  top-level namesake + canonical import — the same JLS 7.5.1 fabrication
+  class the axis-6 fold declines for quartz and Quarkus.run. Consumers:
+  ArcVetoScanning:88-92 and AnnotationSurfaceRegistry:315-323. OUT of this
+  issue's registry-c charter (annotation-identity is the #262 pilot's
+  family); follow-up issue #281 carries the guard-fold decision with the
+  per-consumer cells and the regression sweep over the pilot's
+  header-scope/sibling-namesake pins.
 - **Quartz/ServiceLoader behavior identity**: any Z-scenario or
   provider-lane red at GREEN is a migration defect, not a residual.
 

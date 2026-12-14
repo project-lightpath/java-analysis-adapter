@@ -182,11 +182,11 @@ final class GeneratedQuartzRegistrarMatrixTest {
       assertNoEntrypoint(quartzFacts(temp, root), JOB_CALLEE);
     }));
     tests.add(cell(row, "6-same-cu-top-level-namesake-decline", () -> {
-      // RED probe (PLAN-267 §5 axis 6): a JLS 7.5.1 compile-time conflict —
+      // Axis 6 (PLAN-267 §5): a JLS 7.5.1 compile-time conflict —
       // the CU imports org.quartz.JobBuilder AND declares a top-level
-      // JobBuilder. Uncompilable source; the guard skips top-level
-      // declarations today, so the simple arm ADMITS — the cell asserts
-      // the DECLINE the GREEN fold delivers.
+      // JobBuilder. Uncompilable source; the GREEN fold's
+      // sameFileTopLevelNamesake guard declines the simple arm (the
+      // RED-stage probe receipt showed the pre-fold seam admitting).
       Path root = root("top-level-namesake");
       write(root, "demo/Config.java", """
           package demo;

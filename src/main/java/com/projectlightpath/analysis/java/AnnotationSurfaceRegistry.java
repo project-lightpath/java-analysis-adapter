@@ -340,7 +340,8 @@ final class AnnotationSurfaceRegistry {
     //     chain — the #246-B guard, body-scoped for method blocks,
     //     header-scoped for class headers (JDK-4901280: a SELF-member
     //     namesake does not shadow at its own header).
-    if (sameFileTopLevelNamesake(file, row.simpleName())) {
+    if (RegistrationCallSiteTextualScanning.sameFileTopLevelNamesake(
+        file, row.simpleName())) {
       return false;
     }
     if (row.scope() == Scope.CLASS_HEADER
@@ -371,19 +372,7 @@ final class AnnotationSurfaceRegistry {
    */
   private static boolean sameFileTopLevelNamesake(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
-    java.util.List<SourceMetadataScannerState.TypeInfo> declarations =
-        SourceMetadataScanner.typeDeclarations(file);
-    for (SourceMetadataScannerState.TypeInfo type : declarations) {
-      if (!simpleName.equals(type.name())) {
-        continue;
-      }
-      boolean nested = declarations.stream()
-          .anyMatch(other -> other.start() < type.start() && type.start() < other.end());
-      if (!nested) {
-        return true;
-      }
-    }
-    return false;
+    return RegistrationCallSiteTextualScanning.sameFileTopLevelNamesake(file, simpleName);
   }
 
   /**

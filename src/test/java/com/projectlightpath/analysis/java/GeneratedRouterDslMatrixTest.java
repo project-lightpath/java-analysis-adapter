@@ -82,21 +82,24 @@ final class GeneratedRouterDslMatrixTest {
       }));
       tests.add(cell(row, "4-lookalike-receiver-decline", () -> {
         Path root = root(variant, pkg, "lookalike");
-        // The lookalike carries the REAL route signature (the
-        // implementation-review round-1 finding: a route(Object, Object)
-        // lookalike would also decline on the handler-interface erasure
-        // check, so the cell would keep passing if the owner-FQN check
-        // silently regressed — with the real signature ONLY the owner
-        // check is load-bearing).
+        // The lookalike carries the REAL route signature AND the cell
+        // mirrors the ADMIT shape exactly (RouterFunction return under
+        // @Bean/@Configuration, an uncast method-reference handler) —
+        // so ONLY the receiver-FQN check can decline it (round-1 fold,
+        // round-2 correction: a TypeCast handler or an Object return
+        // would let the argument-shape and gate checks co-decline,
+        // masking an owner-check regression; the K127b/K123
+        // pins-nothing lesson).
         write(root, "demo/RouterFunctions.java", """
             package demo;
             public final class RouterFunctions {
-              public static <T> Object route(
-                  Object predicate, %s.HandlerFunction<T> handler) {
+              public static <T> %s.RouterFunction<T> route(
+                  %s.RequestPredicates.RequestPredicate predicate,
+                  %s.HandlerFunction<T> handler) {
                 return null;
               }
             }
-            """.formatted(pkg));
+            """.formatted(pkg, pkg, pkg));
         write(root, "demo/RequestPredicates.java", """
             package demo;
             public final class RequestPredicates {
@@ -109,20 +112,18 @@ final class GeneratedRouterDslMatrixTest {
             package demo;
             import demo.RequestPredicates;
             import demo.RouterFunctions;
-            import %s.HandlerFunction;
+            import %s.RouterFunction;
             import org.springframework.context.annotation.Bean;
             import org.springframework.context.annotation.Configuration;
             @Configuration
             public class RouteConfig {
               private final DemoHandler handler = new DemoHandler();
               @Bean
-              public Object routes() {
-                return RouterFunctions.route(
-                    RequestPredicates.GET("/x"),
-                    (%s.HandlerFunction<String>) handler::handle);
+              public RouterFunction<String> routes() {
+                return RouterFunctions.route(RequestPredicates.GET("/x"), handler::handle);
               }
             }
-            """.formatted(pkg, pkg));
+            """.formatted(pkg));
         assertNoEntrypoint(routerFacts(temp, root, true), HANDLER_CALLEE);
       }));
       tests.add(cell(row, "5-lambda-handler-decline", () -> {
