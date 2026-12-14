@@ -209,8 +209,9 @@ QuartzRegistrarSiteScanning is DELETED; QuartzJobRegistrationScanning
 consults the registry's adapter (its only caller today — grep receipt:
 `QuartzRegistrarSiteScanning.registrarSites` has exactly one
 production caller, QuartzJobRegistrationScanning:48). Behavior
-identical: the Z-scenario e2e suite (SCENARIOS_166B parts) is the
-green arbiter, ZERO test edits.
+identical: the arbiter is E2eScenarioSuiteTest's directory-discovered
+`src/test/resources/e2e/quartz-registrar/*` scenarios plus the
+FrameworkEntrypointFactsTest Z-cells (:4529+), ZERO test edits.
 
 ### 4.2 JAVAC_BOUND (the ServiceLoader + Router rows; the generalized seam)
 
@@ -235,20 +236,42 @@ move verbatim):
   The ROUTER_BEAN_RETURN gate: the enclosing method's return-type
   erasure resolves to the row's RouterFunction FQN AND the enclosing
   method passes the canonical Spring @Bean annotation check
-  (canonicalSpringAnnotation — the already-canonical #259-era seam;
-  the quartz gate structure, decline-safe direction). The gate keeps
-  helper/test-file route() calls from minting entrypoint roots.
+  (canonicalSpringAnnotation — the already-canonical #259-era seam)
+  AND the declaring type passes the `springComponent` gate (the
+  quartz gate structure, decline-safe direction — round-1 finding 5
+  resolved: the gate mirrors QuartzRegistrarSiteScanning:75-88 in
+  full, not just @Bean + return). PROBE CELL (the plan's flagged
+  risk (a), now explicit): WebFlux.fn router configs canonically
+  live in `@Configuration` classes — a generated cell verifies
+  `springComponent` admits `@Configuration` BEFORE GREEN relies on
+  it; if the probe shows @Configuration is NOT admitted, the gate
+  drops the component axis for the router rows (recorded in the
+  commit message) rather than over-declining the canonical idiom —
+  the decision is empirical, made at RED, receipted. The gate keeps
+  helper/test-file route() calls from minting entrypoint roots; an
+  @Bean method in a plain non-configuration class that
+  springComponent declines is over-declined by design (safe
+  direction).
 - Output: the resolver returns per-row site lists. The ServiceLoader
   row's output keeps the exact ServiceLoaderCallSite shape (its
-  downstream readers are untouched — zero-edit boundary); the Router
-  rows' output is a new RouterRouteCallSite record (file, line,
-  handlerMember, handlerFile-display identity, receiver row id).
-- JavacServiceLoaderSiteResolver is RENAMED
-  JavacRegistrationCallSiteResolver (behavior-identical; its two
-  callers — ServiceLoaderSourceCache, ServiceLoaderDescriptorScanner
-  .withSourceDiagnostics — repoint; the sites/errors/failure API
-  keeps its shapes so the provider lane's fail-closed diagnostics are
-  byte-identical).
+  downstream readers are untouched — zero-edit boundary; verified:
+  ServiceLoaderSourceCache depends only on the public `sites(scanner)`
+  shape, :40-42); the Router rows' output is a new RouterRouteCallSite
+  record (file, line, handlerMember, handlerFile-display identity,
+  receiver row id).
+- The class RENAME (`JavacServiceLoaderSiteResolver` →
+  `JavacRegistrationCallSiteResolver`) is a REFACTOR_267 commit, NOT
+  GREEN (round-1 review finding 1 + AGENTS: REFACTOR commits never
+  mix into GREEN). The rename forces test-file repoints that the
+  plan SANCTIONS BY NAME: `JavacServiceLoaderSiteResolverTest.java`
+  (the whole class references the name and its
+  `sourcePath`/`hasUnaddressableError` statics — :33, :58, :76, :94,
+  :114, :189-190, :292, :344) and `ServiceLoaderCallSiteSourceTest
+  .java:111`; assertions are untouched, only the type name moves.
+  Its two production callers (ServiceLoaderSourceCache:40,
+  ServiceLoaderDescriptorScanner:38-40) repoint at the same commit;
+  the sites/errors/failure API keeps its shapes so the provider
+  lane's fail-closed diagnostics are byte-identical.
 
 ### 4.3 The fact channels (per row, named)
 
@@ -275,24 +298,58 @@ move verbatim):
 ## 5. The trust matrix (per binding mechanism — generated + bespoke)
 
 **TEXTUAL_RECEIVER (Quartz row):** the receiver-name-resolution
-matrix, from the #264-boundary rules. Existing Z-scenario e2e cells
-already pin: cross-file registrar positive (Z1), arm-B contract (Z3),
-arm-B-wins + #execute absence pin (Z13), nested static job binary
-name (Z10), sibling-method decoy body containment (Z23b), job-gate
-lookalikes (Z5/Z6). The plan AUDITS this inventory against the full
-matrix and adds the missing generated cells (per row × axis,
+matrix, from the #264-boundary rules. Existing coverage already pins:
+cross-file registrar positive (Z1), arm-B contract (Z3), arm-B-wins +
+#execute absence pin (Z13), nested static job binary name (Z10),
+sibling-method decoy body containment (Z23b), job-gate lookalikes
+(Z5/Z6) — the Z-cells live in FrameworkEntrypointFactsTest (:4529+)
+and the e2e suite is the directory-discovered
+`src/test/resources/e2e/quartz-registrar/*` scenarios under
+E2eScenarioSuiteTest. The plan AUDITS this inventory against the
+FULL JLS 6.4.1/6.5 matrix and adds generated cells (per row × axis,
 @TestFactory over the row's data, the pilot's harness discipline):
-qualified receiver admit; simple + canonical explicit import admit;
-simple + NO import decline; simple + ON-DEMAND import decline (the
-explicit-imports family residual, #264 boundary — decline, never
-silent trust; a textual receiver has no javac mirror authority);
-member/local/inherited/variable namesake declines (existing guard
-behavior, newly generated as matrix cells); whitespace-qualified
-decline; receiver-tail lookalike (`MyJobBuilder`, `πJobBuilder`)
-decline. RED: the generated cells that today's seam already satisfies
-pass at RED (they pin the migration is behavior-identical); any cell
-that FAILS at RED is a seam gap the plan folds before GREEN (the RED
-run is the empirical probe, receipt in the commit message).
+1. qualified receiver admit;
+2. simple + canonical explicit import admit;
+3. simple + NO import decline;
+4. simple + NON-CANONICAL single-type import
+   (`import demo.JobBuilder;`) decline (round-1 finding 3: a distinct
+   cell from axis 3 — today it declines via the
+   `contains(QUARTZ_JOB_BUILDER)` import check, :54-56; pinned as a
+   matrix cell, not left to a happens-to);
+5. simple + ON-DEMAND import decline (the explicit-imports family
+   residual, #264 boundary — decline, never silent trust; a textual
+   receiver has no javac mirror authority);
+6. SAME-CU TOP-LEVEL namesake + canonical import (round-1 finding 3:
+   a JLS 7.5.1 compile-time conflict — uncompilable source; the guard
+   `memberTypeShadowsImportFor` deliberately skips top-level
+   declarations, TextLayer12:138-158, so today's simple arm ADMITS —
+   an ADMIT-direction fabrication from uncompilable code; RED probes
+   it, GREEN folds the guard or pins it as a residual with an issue
+   link per the decline-direction rule);
+7. member/local/inherited namesake declines (existing guard behavior,
+   newly generated as matrix cells);
+8. the JLS 6.5 VARIABLE FAMILY in full (round-1 finding 2): the guard
+   `hasVisibleValueNamed` (SourceMetadataScannerReflectionLayer03:
+   97-103) covers parameter/local/field ONLY — catch parameters
+   (span the catch block only), lambda parameters (span the lambda
+   body only), for-each variables (span the for statement), and
+   try-with-resources variables (span the try block) are NOT seen;
+   a `catch (… JobBuilder …)` or lambda parameter named JobBuilder
+   in scope at the call is not declined today — the call would not
+   compile (a variable cannot carry a static invocation), so the
+   shape is an ADMIT-direction fabrication from uncompilable code;
+   one generated cell per variable form, scope-correct per JLS 6.3
+   (in-scope-at-call vs out-of-scope control shapes); RED probes,
+   GREEN folds the guard extension or pins residuals with issue
+   links;
+9. whitespace-qualified decline;
+10. receiver-tail lookalike (`MyJobBuilder`, `πJobBuilder`) decline.
+RED discipline: the generated cells that today's seam already
+satisfies pass at RED (they pin the migration is
+behavior-identical); any cell that FAILS at RED is a seam gap the
+plan folds before GREEN or pins as a residual with an issue link
+(the RED run is the empirical probe; every fold/residual decision
+is receipted in the commit message).
 
 **JAVAC_BOUND, FIRST_ARG_CLASS_LITERAL (ServiceLoader row):** javac
 is the binding authority — the annotation-JLS axes are MOOT; the
@@ -318,8 +375,19 @@ POSSIBLE on the no-metadata fixture — the pilot's
 emittedFactsNeverExceedTheirRowsCeiling shape).
 
 Pairwise: gate × handler-kind (method-ref vs lambda), receiver
-variant (servlet vs reactive) × admit, gate × component-ness,
-overload × handler position.
+variant (servlet vs reactive) × admit, gate × component-ness
+(@Configuration vs plain class vs non-component helper), overload ×
+handler position.
+
+**Green-arbiter set (all lanes):** the quartz migration's behavior
+identity and the provider lane's preserved ladder must hold in the
+default execution, the large-archive execution, AND the sootup
+execution (ServiceLoaderSafetyLifetimeTest is @Tag("sootup") and
+exercises the provider lane end-to-end under the fixed 6 GB heap;
+the sootup execution carries the JaCoCo agent, so the new Router
+discovery code is coverage-measured there — AGENTS #206 lane
+convention). A green `make adapter-test` spans all three report
+directories.
 
 ## 6. The ledger flip (Track 2 moves with the rows)
 
@@ -387,19 +455,34 @@ overload × handler position.
 - **GREEN_267_01**: `RegistrationCallSiteRegistry` (rows +
   adapters), the quartz seam retirement (QuartzRegistrarSiteScanning
   deleted; QuartzJobRegistrationScanning consults the adapter), the
-  javac resolver generalization + rename, the Router discovery +
+  javac resolver generalization (row-driven matching, NO rename —
+  the rename is REFACTOR below), the Router discovery +
   `routerFacts` minting, the ledger flip + doc + consistency-test
-  extension (sanctioned edits only: the status vocabulary and the
-  new inventory cells), the e2e spring-webfn fixture harness
+  extension (sanctioned edits only: the status vocabulary, the new
+  inventory cells, and the two test-file repoints named in §4.2),
+  the e2e spring-webfn fixture harness
   (stub org.springframework.{servlet,reactive} functional interfaces
   — the springQuartzContext precedent; assertions pin certainty,
   relationship, caller, evidence kinds — never snapshots).
   Gates after (heavy-slot protocol — wait helper FIRST, claim within
   2 minutes, lane foreground for its whole lifetime): `make
-  adapter-test` (zero failures), `make java-lint` (zero findings,
-  digest-pinned Temurin 17; PMD headroom on the new classes and every
-  grown class — BoundedFrameworkModelEntrypointFacts and the
-  resolver are GodClass watchpoints), checked against the baseline.
+  adapter-test` (zero failures, ALL THREE executions green —
+  default, large-archive, sootup, §5's arbiter set), `make java-lint`
+  (zero findings, digest-pinned Temurin 17; PMD headroom on the new
+  classes and every grown class — BoundedFrameworkModelEntrypointFacts
+  and the resolver are GodClass watchpoints; PMD FALLBACK for the new
+  registry pre-declared: if GodClass/CouplingBetweenObjects forces a
+  split, the row record + enums stay in RegistrationCallSiteRegistry
+  and the two mechanism adapters become sibling classes
+  (RegistrationCallSiteTextualScanning — the absorbed quartz seam —
+  and the resolver's row-driven scanner already is one); the
+  placement decision is made once, at lint time, and documented in
+  the commit message per AGENTS), checked against the baseline.
+- **REFACTOR_267_01**: the behavior-identical rename
+  JavacServiceLoaderSiteResolver → JavacRegistrationCallSiteResolver
+  under green tests, with the SANCTIONED test-file repoints
+  (JavacServiceLoaderSiteResolverTest, ServiceLoaderCallSiteSourceTest
+  :111 — name moves only, assertions untouched).
 - **REVIEW**: fresh adversarial implementation review (full-tree
   sweeps: every sibling site of the retired constants, prose-claim
   audit, fixture pins-nothing audit); loop to IMPL-SOUND >90% or
@@ -412,18 +495,24 @@ overload × handler position.
 
 ## 9. Confidence
 
-**0.84 pre-review.** The mechanism facts are probed and receipted
-(§0, the javac spike), the boundaries are charter-explicit, and the
-pilot's schema/adapter/ledger shape transfers directly. The residual
-risk sits in five design judgments the plan review loop must rule on:
-(a) the Router gate's @Bean + return-type conjunction (decline-safe
-but possibly over-strict for WebFlux.fn idioms);
+**0.86 post-round-1.** Round 1 (fresh adversarial reviewer,
+fact-grounded): verdict NEEDS-WORK 0.82 — every §0 receipt verified;
+three MAJOR plan defects folded: the rename's unsanctioned test-file
+edits (now a REFACTOR_267_01 commit with the two test files
+sanctioned by name), the missing JLS 6.5 variable-family +
+same-CU-top-level-namesake + non-canonical-import matrix cells (now
+§5 axes 4/6/8), and the invented "SCENARIOS_166B" arbiter name
+(corrected to the e2e quartz-registrar/* scenarios + the
+FrameworkEntrypointFactsTest Z-cells). The minor folds: the sootup
+lane named in the arbiter set, the ROUTER_BEAN_RETURN component-axis
+ruling with its @Configuration probe cell, and the PMD fallback
+pre-declared. Open design judgments remaining for the loop:
+(a) the Router gate conjunction (probe cell decides at RED);
 (b) the reactive-variant row landing now vs residual;
 (c) the COVERED_ROWS vocabulary extension vs reusing an existing
 status;
 (d) the textual adapter absorbing the quartz site gate's CONTENT
 (one textual row today — is the dispatch shape the right
-generalization, or over-structuring for n=1?);
-(e) the resolver rename riding GREEN vs a separate REFACTOR commit
-(methodology prefers REFACTOR separation — the loop rules).
+generalization, or over-structuring for n=1?).
+(e) is RESOLVED (rename = REFACTOR commit, round-1 ruling).
 Escalate to the owner if any ruling materially changes scope.
