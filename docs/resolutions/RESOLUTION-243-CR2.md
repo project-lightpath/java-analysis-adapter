@@ -331,8 +331,18 @@ Mutation program (each mutation red EXACTLY its named cell(s),
 each reverted):
 - M8: kill the producer-evidence shape gate → K187 reds.
 - M9: kill the receiver drop → K188 reds (the RED cell's pre-fix
-  state IS the mutation state) + the control's regression pin
-  (site (iii)'s kill reds the control).
+  state IS the mutation state) + the control's regression pin.
+  ROUND-7 CORRECTION (§5.11, implrev-9 — the by-run receipt wins):
+  the site-(iii)-only mutation (ownerMethodOrNull's tolerant-arity
+  conjunct removed, the raw compare restored) reds NOTHING on the
+  round-7 tree — the windowed declaration-identity check abstains
+  receiver-bearing correlations deterministically, so the locator's
+  tolerant arity is a DEFENSIVE site with no current shape
+  discriminating it (the round-7 full-class probe, 474 cells, zero
+  failures under the kill; same for the site-(iv)-only kill — a
+  receiver on the BASE makes its own key TEXT, the retention is
+  leg-2 BY-ABSTENTION, and the sibling cap's arity is never
+  consulted; receipted at K188b).
 - M10a: kill the cap reorder → K186 + K189 red. M10b: the
   witness-cap-after-UNRESOLVED placement → K186 red.
 - M11a: kill the evidence-walk inherited-member conjunct → K190
@@ -396,3 +406,223 @@ Gates (the authoritative sequence, by run on HEAD 5541a670):
   outside the reviewed baseline)": PMD new findings: 0; resolved
   baseline findings: 2; CPD new duplications: 0; resolved
   baseline duplications: 0.
+
+## Round 7 (PLAN-243-CR3 §5 — commits 726a5d08 RED -> 5efb6e7f GREEN,
+## gates on 5efb6e7f; the twelve round-7 bot findings + the R6
+## implementation-review folds, all in-PR per the scope rule)
+
+RED batch (726a5d08; focused full-class runs, Tests run: 474,
+Failures: 7 — EXACTLY the seven RED cells):
+- K194 (§5.1, 4907176332 + implrev-1, the false-DEFINITE class): the
+  wildcard leg's five clauses are all FILE-level; the FOREIGN-QUALIFIED
+  @other.Inject point in a wildcard-importing file ADMITTED through the
+  witness arm (1 false fact for demo.Base194#foreign where 0 is
+  required; the plain-jakarta control admits, K191's re-green arm; the
+  args-masked @Wrap(@Inject) arm closed by the same conjunct).
+- K195 (§5.2, 4907176330): the QUALIFIED CANONICAL
+  @jakarta.inject.Inject under a cross-file member-@interface-Inject
+  namesake was LOST (0 facts where 1 required); the combined
+  foreign-qualified-under-namesake arm declines both sides (born
+  green); K191i re-greens.
+- K196 (§5.3, 4907176356): a base method carrying BOTH spellings under
+  an inherited member @interface Observes was declined WHOLESALE by the
+  method-level gate (0 facts for the qualified observer where 1
+  required; the simple-only in-cell control stays declined).
+- K190 (§5.4, 4907176327 + implrev-11): the QUALIFIED control now
+  EXTENDS ShadowBase190 — the unscoped inherited-member conjunct lost
+  the genuine @jakarta.enterprise.inject.Produces producer under the
+  shadow base (0 facts where 1 required; the Factory simple arm stays
+  green).
+- K197 (§5.5(a), 4907176335): 'import jakarta . inject . * ;' is
+  equivalent Java (JLS 7.5.2) and the compact regex missed it (0
+  facts where 1 required).
+- K198 (§5.8, implrev-3): the same-package top-level @interface
+  Produces in another CU bound the wildcard-imported producer child's
+  simple spelling (JLS 6.5.5) — its @Inject member emitted the FALSE
+  inherited fact through the witness arm (1 where 0 required; the
+  no-namesake control stays admitted, its OWN fixture root per the
+  one-case-per-root lesson).
+- K199 (§5.9, 4907176338 + implrev-7): the '.'-only simpleNameOf read
+  demo.Host199$Kid as 'Host199$Kid', missed the legal 'Kid this'
+  receiver drop, and the arity collision shipped the FALSE DEFINITE
+  ArC's receiver-free descriptor disproves (DEFINITE where the
+  post-drop sibling cap's POSSIBLE is required).
+- Born-green pin arms (§5.6 member-namesake, §5.7 wildcard+foreign-
+  single-type, §5.10 receiver-bearing BASE — k188b as a NEW cell, the
+  K188 method untouched per the edit sanction): all green by run; the
+  K191 javadoc's five-decline-controls enumeration corrected; the
+  string-continuation artifacts in the K192/K193 javadocs removed
+  (§5.20; the plan named the class, the K192 artifact is the same NIT
+  family).
+- Fixture-strength repairs verified by run: K189's Compet189 escape
+  spelling repaired with @interface Foo in demo/Foo.java (§5.12(b)),
+  the cell green on the clean index with the §5.15 producer-row
+  assertions (candidateMetadataId=makeRow, producer=true,
+  targetDescriptor=(Ljava/lang/String;)Ldemo/Shared189;) and the §5.16
+  boolean javacCompetitorQualifierDeclined=true + the qualifier row
+  (Named:w) on the injection_point evidence; K174's §5.12(a) probe
+  REPRODUCED under the pinned Temurin 17.0.21.1 at --release 17 (see
+  the probe receipts); the K193 rename (§5.13) landed with the
+  redesign (§5.14).
+
+K174 probe receipts (§5.12(a), by run, the pinned Temurin 17.0.21.1):
+- The round-6 fixture REPRODUCES the defect: javac exit 1, "name
+  clash: init(Box174<String,String>) in Child174 and init(Box174) in
+  Base174 have the same erasure, yet neither overrides the other" —
+  the R6 cell NEVER compiled and rode a build-failed index (the bot's
+  4907176361 confirmed, not a Corretto divergence).
+- Also illegal by probe: a generic base METHOD (<T, U> void
+  init(Box174<T, U>)) against the parameterized child — the same name
+  clash; and any parameterized spelling on the BASE's own @Inject
+  parameter abstains by design through the #210 generic-identity
+  machinery (probed by run: UNRESOLVED no-match, "No active bounded
+  bean candidate matches").
+- The repair is the plan's COMPILABLE GENERIC OVERLOAD: the base keeps
+  the RAW canonical init(Box174) (the row match intact) while the
+  multi-type child declares the same-name generic OVERLOAD
+  init(java.util.Map<String, String>) — one parameter, TWO commas, a
+  genuinely different erasure ArC does not suppress; the child's
+  multi-type abstention keeps the identity un-provable and the
+  metadata-arity cap pins POSSIBLE (cell green by run on the compiling
+  fixture, javac exit 0).
+
+§5.9 probe receipts (by run, the pinned Temurin): 'Kid this' in a
+static nested class COMPILES; 'Foo$Bar this' in a top-level Foo$Bar
+COMPILES (file Foo$Bar.java); 'Bar this' REJECTED (cannot find symbol)
+— a this-named first parameter is ALWAYS a genuine receiver, the
+$-split can never false-drop a formal parameter; both $-miss residuals
+(top-level Foo$Bar; a nested simple name containing '$') receipted in
+receiverDropped's javadoc.
+
+GREEN (5efb6e7f; Tests run: 474, Failures: 0 on the batch class, plus
+the seam-consumer classes — JavacQualifierDeclineAuthorityTest 2+6,
+JavacProducerSignatureCapTest 3, JavacInjectionContractMigrationTest
+3+38, E2eScenarioSuiteTest 86 — all green):
+- §5.1: the wildcard leg's WINDOW-LEVEL simple-spelling occurrence
+  conjunct + the FALSE rationalizing comment replaced.
+- §5.2: the PRE-NAMESAKE qualified-canonical test (source carries '.'
+  AND annotationType in CANONICAL_INJECT_ANNOTATIONS); the single-type
+  arm BELOW the namesake gate UNCHANGED; the qualified-canonical x
+  {member, top-level, same-package, foreign-single-type} equivalence
+  class closed by receipt.
+- §5.3: the per-OCCURRENCE observer filter (simpleObservesBlanked, the
+  equal-length space fill; observesNotShadowed/isSimpleObserves
+  removed; behavior byte-identical without a namesake).
+- §5.4(a): the evidence walk's shadow conjuncts SPELLING-SCOPED (fire
+  only when the block carries no qualified-canonical Produces
+  occurrence).
+- §5.5(a)(b): the whitespace-tolerant matchers
+  (sourceWideWildcardInjectImport, singleTypeInjectImportPresent;
+  audited by run); the shared seams untouched (#246 receipts).
+- §5.8: the same-package Produces arbitration walk-LOCAL in
+  isProducerOnMaskedAnnotationBlock, composed with §5.4(a) as ONE
+  spelling-scoped simple-admit arbitration; wildcardIsAdmittingProducer-
+  Import (whitespace-tolerant; a single-type jakarta import beats
+  same-package per JLS 6.4.1 and keeps admitting — stated in the
+  javadoc); samePackageTopLevelInject PARAMETERIZED
+  (samePackageTopLevelTypeNamesake) — never the private
+  samePackageTypeName, never the shared cdiProducerAnnotation/
+  importsCdiProducer.
+- §5.9: the $-AWARE simpleNameOf (last segment after '.' OR '$') + the
+  JLS 8.4.1/8.8.1 citation fixes (receiverDropped javadoc +
+  PLAN-243-CR3 §1.2; §5.9's plan text was already corrected).
+- §5.17: the stale R5 residual paragraph replaced, the @Observes half
+  retained verbatim. §5.18: the superseded #246 note points at the R6
+  receipt. §5.11/§5.20: receiverTolerantArity's unused scanner
+  parameter dropped, its javadoc corrected (its OWN tolerant form,
+  never receiverDropped; a defensive site).
+
+Mutation program (each applied on the GREEN tree, focused full-class
+runs, each red EXACTLY its named cell, each reverted):
+- M15 kill the §5.1 conjunct -> K194. M16 kill the §5.2 pre-gate ->
+  K195 (and only K195). M17 restore the §5.3 method-level gate ->
+  K196. M18 kill the §5.4 spelling scope -> K190's Qualified arm. M19
+  revert the §5.5(a) regex -> K197. M20 kill the §5.8 conjunct ->
+  K198. M21 revert the $-split -> K199 (and only K199 — K188's owners
+  are $-free, verified by run). All seven: 1 failure per 474.
+- §5.6 pin kill (the leg's memberTypeShadowsImportFor conjunct) ->
+  K191's member arm reds. §5.7 pin kill (singleTypeInjectImportPresent
+  -> false) -> K191's foreign-single arm reds.
+- M10 re-verified on the REPAIRED K189 root (§5.12(b)): the cap-order
+  kill (the #200 POSSIBLE cap restored above the #211 UNRESOLVED cap)
+  -> K189 reds EXACTLY (1 failure per 474) — the repaired root's index
+  builds clean and still discriminates the reorder.
+- §5.11 site-(iii)-only mutation (ownerMethodOrNull's tolerant-arity
+  conjunct removed) -> reds NOTHING by run (474/474 green): the
+  windowed declaration-identity check abstains receiver-bearing
+  correlations deterministically — a defensive site, no current shape
+  discriminates. The M9 receipt prose above CORRECTED accordingly (the
+  round-7 protocol's required edit).
+- §5.10 site-(iv)-only mutation (memberKeysByOwner's point-side drop
+  removed) -> reds NOTHING by run (474/474 green): a receiver on the
+  BASE's own initializer makes the base's own correlation ABSTAIN at
+  the windowed check, the retention is leg-2 BY-ABSTENTION, and the
+  sibling cap's arity is never consulted — k188b's rationale corrected
+  by run to the verified mechanism (the pin holds the observed
+  POSSIBLE outcome; the K188-control by-run-evidence precedent).
+- §5.14 ownerScopedMethods kill (correlatedMethodStrict's textual list
+  unscoped) -> K193 reds EXACTLY (1 failure per 474) — AFTER the
+  by-run correction of the cell's shape (below). K155 and every other
+  cell stay green: K155's decline is MASKED by its identical-spelling
+  text twin through the K183 same-file guard (receipted; the M14
+  exemption anticipated reding multiple cells, the by-run reality is
+  the cleaner exactly-one).
+
+K193 shape correction (riding the GREEN batch, the R6 K191-rewrite
+precedent — a verified kill-proofness defect caught by run): the
+§5.14 shape as planned (the overload in a CROSS-owner sibling) is
+kill-proof BY CONSTRUCTION — the index-side memberGroup is
+OWNER-scoped and a one-member group correlates through the
+UNIQUE-MEMBER path without ever consulting the textual sibling list
+(probed by run: the planned kill reded NOTHING; the plan's "2-vs-1
+also abstains" premise is disproved). The (Integer) overload moved
+INSIDE Child193 (the K155 CR-7 shape): the child's two-member group
+reaches the bijection, the owner filter is load-bearing, and the kill
+reds exactly K193; the respelled override (java.lang.String vs the
+base's String) keeps the K183 twin guard from masking the abstention
+(the round-6 cell's kill-proofness). The three-top-level-type
+multi-type structure and Sibling193's overload retained per the plan.
+
+Gates (the authoritative sequence, by run through the heavy-lift
+ticket on HEAD 5efb6e7f):
+- make adapter-coverage: exit 0 — phase 1 (the 17-pinned suite with
+  the agent): default Tests run: 1658, Failures: 0, Skipped: 4;
+  large-archive Tests run: 1, Failures: 0; sootup Tests run: 321,
+  Failures: 0; the java25 phase (the digest-pinned JDK 25 append,
+  -Dmaven.main.skip + the before/after target/classes digest guards
+  passed): Java25EndToEndTest 7/0 + Java25ResolverAccuracyTest 7/0;
+  the jacoco report + check@coverage-floor reported "All coverage
+  checks have been met" (bundle line ratio >= 0.85, the mixed-JVM
+  union).
+- make adapter-test: exit 0 — default Tests run: 1658, Failures: 0,
+  Skipped: 1; large-archive Tests run: 1, Failures: 0; sootup Tests
+  run: 321, Failures: 0. Zero failures across all executions.
+- make java-lint: exit 0 — "java lint gate: PASS (no findings outside
+  the reviewed baseline)": analysis JVM 17.0.21.1 (pinned); PMD new
+  findings: 0; resolved baseline findings: 2; CPD new duplications: 0;
+  resolved baseline duplications: 0. No REFACTOR needed.
+- Lane observation (pre-existing, receipted): the in-test javac
+  17.0.21.1 StackOverflowError diagnostic printed during the parallel
+  default execution is the DELIBERATE crash-probe fixture
+  (AdvisoryJavacMemberLookupTest's preParseFailureIsContainedAndVisible
+  — 50,000 nested parentheses, "the SOE trigger is depth-dependent,
+  the cell pins the CONTAINMENT contract"); decline-safe handling,
+  zero failures, untouched by this round.
+
+The round-7 #246 ledger (§6, all four receipts):
+(1) the sibling canonicalAnnotationOccurrences consumers (§5.19:
+FrameworkEntrypointScanning @Observes arms, FrameworkInjectionScanning
+@Path, ArcVetoScanning, SourceMetadataScannerConfigurationLayer,
+SourceMetadataScannerRepositoryLayer, AutoAddScopeTypesScanning,
+TextLayer13) — the same-file-only shadow-guard class on pre-existing
+seams; (2) wildcardCdiImporter (§5.5(d), shared with
+cdiProducerAnnotation); (3) extractImportedNames (§5.5(e) — a spaced
+single-type import makes canonicalImport false and silently declines
+pre-existing canonical admits, decline-safe on a pre-existing seam);
+(4) the pre-existing demo/Math.java JLS 7.6 violation at
+FrameworkEntrypointFactsTest:2165 (§5.13). Plus the round-7-discovered
+manifestation: the mint counting a receiver parameter as an injection
+point (a bounded extra POSSIBLE fact at receiver-bearing @Inject
+initializers — the SourceMetadataScanner.parameters seam the §1.2 fix
+deliberately never touches; receipted at K188b).
+
