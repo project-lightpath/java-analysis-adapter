@@ -390,7 +390,10 @@ final class InheritedInjectionKeys {
    * unit (ROUND 10 §14.1, 4917185116 — a PRIVATE member type
    * beside a public field of the same name is never importable
    * cross-package, JLS 6.6; the holderMemberTypeCanBind
-   * accessibility table and the same-file composition order). Then the
+   * accessibility table and the same-file DEFENSE-IN-DEPTH order —
+   * the in-body admit is already declined by the member-shadow
+   * conjunct; the sibling-class false-decline residual is receipted
+   * there). Then the
    * imported member is a field/method — JLS 6.4.2, a DIFFERENT
    * namespace — and the import never shadows the annotation type
    * (K206). ANY miss keeps the veto (fail-closed: an empty header,
@@ -496,10 +499,20 @@ final class InheritedInjectionKeys {
     SourceMetadataScannerState.SourceFile file = resolved.get();
     if (file.path().equals(importingFile.path())) {
       // Same FILE (the holder is declared in the importing
-      // compilation unit): the private branch must not run —
-      // fail-closed, the composition fold's backstop (the
-      // member-shadow conjunct already declines the in-scope
-      // namesake at the use site; this veto is defense-in-depth).
+      // compilation unit): fail-closed DEFENSE-IN-DEPTH — the
+      // in-body use-site bind is already declined independently on
+      // BOTH paths by the member-shadow conjunct
+      // (memberTypeShadowsImportFor / clause (e), the impl-review
+      // round-10 record), so this veto never PREVENTS an admit the
+      // gate would otherwise make; it only keeps the private branch
+      // from ever seeing a same-CU shape. RECEIPTED RESIDUAL
+      // (decline-direction, contrived): a holder plus a SIBLING
+      // top-level class in the same file, use site outside the
+      // holder's body — javac binds the simple spelling to the
+      // canonical import there (the private member type is out of
+      // scope), yet this branch declines the genuine admit; the
+      // same-CU self-import shape is contrived and
+      // decline-direction, follow-up scope.
       return true;
     }
     String header = SourceMetadataScanner.maskStringLiterals(
