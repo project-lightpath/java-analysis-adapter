@@ -268,7 +268,7 @@ final class InheritedInjectionKeys {
       SourceMetadataScannerState.SourceFile file) {
     return java.util.regex.Pattern
         .compile(
-            "(?m)\\bimport\\s+(?:[A-Za-z_$][\\w$]*\\s*\\.\\s*)*Inject\\s*;")
+            "(?m)\\bimport\\s+(?:\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}]*\\s*\\.\\s*)*Inject\\s*;")
         .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource())
         .find();
   }
@@ -304,14 +304,19 @@ final class InheritedInjectionKeys {
    * and FABRICATE — decline is the safe direction). A single-TYPE canonical import SHADOWS the
    * single-static-import (JLS 6.4.1), so the conjunct is always
    * wildcard-path-gated by its callers (a single-type import
-   * present means the wildcard is not the admitting path).
+   * present means the wildcard is not the admitting path). Review
+   * pass 2 finding 1: the capture class reads
+   * javaJavaIdentifierPart (never ASCII \w), so Unicode-identifier
+   * imports ({@code import static café.H.NAME;}) are read too —
+   * the anchored \b is Unicode-aware, which also keeps the
+   * tail-suffix non-match for Unicode spellings.
    */
   static boolean staticImportShadowsSimpleName(
       SourceMetadataScannerState.SourceFile file,
       String simpleName,
       java.util.Set<String> canonicalNames) {
     java.util.regex.Matcher staticImport = java.util.regex.Pattern
-        .compile("(?m)\\bimport\\s+static\\s+([\\w$\\s.]*)\\b" + simpleName + "\\s*;")
+        .compile("(?m)\\bimport\\s+static\\s+([\\p{javaJavaIdentifierPart}\\s.]*)\\b" + simpleName + "\\s*;")
         .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     while (staticImport.find()) {
       // Round-8 implrev finding 2: the capture group EXCLUDES the

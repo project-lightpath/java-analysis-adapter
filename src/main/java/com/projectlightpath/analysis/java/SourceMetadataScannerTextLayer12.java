@@ -263,7 +263,7 @@ static boolean hasModifier(String block, String modifier) {
         + "(?!\\p{javaJavaIdentifierPart})").matcher(structural).find();
   }
 
-    /**
+  /**
    * CR3 §8.2 (round-8, 4907557123 — the CPD-safe extraction, a
    * behavior-identical REFACTOR of cdiProducerAnnotation's inline
    * chain, now shared with the producer walk's LOCAL spaced admit
@@ -289,7 +289,7 @@ static boolean hasModifier(String block, String modifier) {
                 && type.start() < outer.end()));
   }
 
-/**
+  /**
    * Recognizes only the CDI producer annotation, not JAX-RS response
    * producers. #246 item B (ENCLOSING-SCOPED namesake completion): the
    * simple {@code @Produces} spelling admits only when the name BINDS

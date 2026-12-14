@@ -518,8 +518,11 @@ final class FrameworkBeanScanning {
      * holds for the COMPACT spelling only — a SPACED single-type
      * canonical import is missed by the shared compact seam, so a
      * file carrying ONLY that spelling loses its genuine producer
-     * evidence (with a wildcard present the wildcard still admits
-     * correctly, the binding being identical). Lost fact, never
+     * evidence (with a COMPACT wildcard present the wildcard still
+     * admits correctly, the binding being identical; a SPACED
+     * wildcard plus the spaced canonical single-type import declines
+     * BOTH arms — the genuine producer is lost either way, always
+     * decline-direction — review pass 2 finding 2). Lost fact, never
      * fabricated; follow-up scope with the shared seam.
      */
     private static boolean wildcardIsAdmittingProducerImport(SourceFile file) {
@@ -533,7 +536,7 @@ final class FrameworkBeanScanning {
         return false;
       }
       java.util.regex.Matcher singleType = java.util.regex.Pattern
-          .compile("(?m)\\bimport\\s+((?:[A-Za-z_$][\\w$]*\\s*\\.\\s*)*Produces)\\s*;")
+          .compile("(?m)\\bimport\\s+((?:\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}]*\\s*\\.\\s*)*Produces)\\s*;")
           .matcher(masked);
       boolean explicitCdi = false;
       boolean explicitOther = false;
@@ -562,12 +565,17 @@ final class FrameworkBeanScanning {
      * path when compact — and the SPACED canonical single-type
      * spelling is the receipted DECLINE-direction mirror residual,
      * implrev finding 7: the shared compact seam misses it, the
-     * genuine producer is lost, never fabricated).
+     * genuine producer is lost, never fabricated). ANY spelling now
+     * means it (review pass 2 finding 1): compact, spaced, AND
+     * Unicode-identifier — the capture classes read
+     * javaJavaIdentifierStart/Part, never ASCII \\w (the shared
+     * seams stay ASCII; the unicode blindness there joins the #246
+     * ledger — the reachable walk arms are closed walk-locally).
      */
     private static boolean foreignSingleTypeProducesImportPresent(
         SourceFile file) {
       java.util.regex.Matcher singleType = java.util.regex.Pattern
-          .compile("(?m)\\bimport\\s+((?:[A-Za-z_$][\\w$]*\\s*\\.\\s*)*Produces)\\s*;")
+          .compile("(?m)\\bimport\\s+((?:\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}]*\\s*\\.\\s*)*Produces)\\s*;")
           .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
       while (singleType.find()) {
         String imported = singleType.group(1).replaceAll("\\s+", "");
