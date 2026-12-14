@@ -100,8 +100,9 @@ tools instead; every §0 fact below cites file:line in THIS tree.
   executable reports exactly-2 parameters; `types.erasure` of the
   second parameter prints
   `org.springframework.web.reactive.function.server.HandlerFunction`
-  (the §3 overload check verified against the REAL API shape —
-  neither variant exposes a 1-arg route overload); instance-qualified
+  (the §3 overload check's real-API basis is the ROUND-2 JAVADOC
+  VERIFICATION — neither variant exposes a 1-arg route overload —
+  NOT the stub, round-4 finding); instance-qualified
   `handler::handle` → bound member `demo.ReactiveHandler#handle`;
   the handler owner's SOURCE POSITION is retrievable via
   `trees.getPath(element)` (the provenance probe the §4.2 decline
@@ -288,25 +289,32 @@ move verbatim):
   resolve from the classpath — the decline keeps the evidence anchor
   defined). Declined-by-provenance sites are residual-annotated in
   §7, not silent.
-  The ROUTER_BEAN_RETURN gate: the enclosing method's return-type
-  erasure resolves to the row's gateReturnFqn AND the enclosing
-  method passes the canonical Spring @Bean annotation check
-  (canonicalSpringAnnotation — the already-canonical #259-era seam)
-  AND the declaring type passes the `springComponent` gate (the
-  quartz gate structure, decline-safe direction — round-1 finding 5
-  resolved: the gate mirrors QuartzRegistrarSiteScanning:75-88 in
-  full, not just @Bean + return). PROBE CELL (the plan's flagged
-  risk (a), now explicit): WebFlux.fn router configs canonically
-  live in `@Configuration` classes — a generated cell verifies
-  `springComponent` admits `@Configuration` BEFORE GREEN relies on
-  it; if the probe shows @Configuration is NOT admitted, the gate
-  drops the component axis for the router rows (recorded in the
-  commit message) rather than over-declining the canonical idiom —
-  the decision is empirical, made at RED, receipted. The gate keeps
-  helper/test-file route() calls from minting entrypoint roots; an
-  @Bean method in a plain non-configuration class that
-  springComponent declines is over-declined by design (safe
-  direction).
+  The ROUTER_BEAN_RETURN gate runs INSIDE the javac pass via element
+  mirrors (round-4 finding F4-R4 — the engine is named; the
+  text-seam helpers canonicalSpringAnnotation/springComponent are the
+  QUARTZ gate's machinery and stay there): from the site's TreePath,
+  the enclosing executable's Element gives (a) the return type, whose
+  `types.erasure` must equal the row's gateReturnFqn, (b) the
+  annotation mirrors, which must include
+  `org.springframework.context.annotation.Bean` — an FQN mirror match
+  is canonical identity BY CONSTRUCTION (the #197 javac-bound
+  lineage; no textual name resolution), and (c) the enclosing type
+  element's annotation mirrors for the Spring component family
+  (@Component/@Configuration/@Bean-bearing @Configuration — the
+  probe cell below decides the exact set). PROBE CELL (the plan's
+  flagged risk (a), now explicit): WebFlux.fn router configs
+  canonically live in `@Configuration` classes — a generated cell
+  verifies the component-family mirror check admits `@Configuration`
+  BEFORE GREEN relies on it; if the probe shows it is NOT admitted,
+  the gate drops the component axis for the router rows (recorded in
+  the commit message) rather than over-declining the canonical
+  idiom — the decision is empirical, made at RED, receipted. The
+  gate keeps helper/test-file route() calls from minting entrypoint
+  roots; an @Bean method in a plain non-configuration class the
+  component family declines is over-declined by design (safe
+  direction). The fixtures' stub classpath must therefore carry the
+  spring-context annotation types (the springQuartzContext stub
+  precedent).
 - Output: the resolver returns per-row site lists. The ServiceLoader
   row's output keeps the exact ServiceLoaderCallSite shape (its
   downstream readers are untouched — zero-edit boundary; verified:
@@ -479,6 +487,21 @@ discovery code is coverage-measured there — AGENTS #206 lane
 convention). A green `make adapter-test` spans all three report
 directories.
 
+**Parallelism and budget (the pilot's round-3 finding 8 discipline,
+restated — round-4 finding):** a single @TestFactory's dynamic tests
+serialize, so the generated cells SPLIT across ONE TEST CLASS PER
+HARNESS — three classes (quartz-textual, ServiceLoader, Router —
+the mechanism arms, not the four rows) — so junit-platform's
+class-level parallelism parallelizes the load. Estimated inventory:
+~40-60 analyze-level cells (textual axes 1-10 + 4b with axis 8's
+four variable forms × in/out-of-scope shapes; ~7 SL mechanism axes;
+~8 Router cell kinds × 2 rows + 6 pairwise), each an in-JVM compile
+with the javac-bound rows paying the full javac pass — plausibly
+comparable to the pilot's ~116. If the RED run shows the lane budget
+exploding, the per-row axes may batch into one dynamic test per
+row × axis GROUP (still generated, still named per row × axis) — a
+measured, documented fold, never a scope cut.
+
 ## 6. The ledger flip (Track 2 moves with the rows)
 
 - Ledger entry 2: status COVERED_LEGACY_SEAM → **COVERED_ROWS** (a
@@ -583,8 +606,14 @@ directories.
   `spring-router-function-registrations` — the springQuartzContext
   precedent :520-524), the new spring-webfn scenario fixtures +
   sidecars, the generated matrix classes, and the new
-  EntrySurfaceCoverageLedgerTest inventory cells (which are red-then-
-  green with the flip). RED CELL DISCIPLINE (round-3 finding R3-2 —
+  EntrySurfaceCoverageLedgerTest STATUS-FLIP cells only (the
+  COVERED_ROWS vocabulary extension + the entry-2 status assertion —
+  cells referencing the EXISTING EntrySurfaceCoverageLedger, red
+  until the GREEN flip; the registry-c row-inventory and per-channel
+  ceiling machine-check cells reference production classes that do
+  not exist at RED and LAND AT GREEN per the pilot's own precedent,
+  EntrySurfaceCoverageLedgerTest:26-27 / PLAN-262:846-850 — round-4
+  finding F4-R4). RED CELL DISCIPLINE (round-3 finding R3-2 —
   the residual path made explicit): a DECLINE-asserting cell that
   fails at RED on an ADMIT-direction shape takes ONE of exactly two
   receipted paths — (fold) the guard is extended and the cell goes
@@ -592,16 +621,21 @@ directories.
   cell's expected value FLIPS TO THE ADMIT at RED (documenting the
   fabrication window, passing from RED onward, cross-referencing its
   §7 entry and follow-up issue) — an assertion edited mid-loop
-  outside this rule is an unsanctioned test edit. RED receipt in the
-  commit message.
+  outside this rule is an unsanctioned test edit. GATE at RED
+  (round-4 finding, AGENTS "gates after every item"): `make
+  java-lint` (zero findings; adapter-test is impossible at RED by
+  design — the RED cells assert against seams that GREEN deletes).
+  RED receipt in the commit message.
 - **GREEN_267_01**: `RegistrationCallSiteRegistry` (rows +
   adapters), the quartz seam retirement (QuartzRegistrarSiteScanning
   deleted; QuartzJobRegistrationScanning consults the adapter), the
   javac resolver generalization (row-driven matching, NO rename —
   the rename is REFACTOR below), the Router discovery +
   `routerFacts` minting, the ledger flip + doc + consistency-test
-  extension (sanctioned edits only: the status vocabulary, the new
-  inventory cells, and the two test-file repoints named in §4.2 —
+  extension (sanctioned edits only: the status vocabulary, the
+  registry-c row-inventory and per-channel ceiling machine-check
+  cells — GREEN-only per the RED partition, F4-R4 — and the two
+  test-file repoints named in §4.2 —
   the e2e harness touchpoints moved to RED per R3-1),
   the e2e spring-webfn fixtures'
   stub org.springframework.{servlet,reactive} functional interfaces
@@ -639,29 +673,28 @@ directories.
 
 ## 9. Confidence
 
-**0.92 post-round-3.** Round 1 (fresh adversarial reviewer,
-fact-grounded): NEEDS-WORK 0.82 — three MAJOR folds (rename/test
-sanctions, JLS 6.5 variable-family cells, the real arbiter name)
-landed in PLAN_267_02. Round 2 (fresh reviewer): NEEDS-WORK 0.88 —
-four MAJOR folds (F1 schema payload fields, F2 routerFacts identity/
-grouping, F3 the classpath-origin handler decline rule, F4 the e2e
-harness sanctions) plus four minors (the reactive spike RUN at 0
-errors, the composition residual corrected, the same-package-other-CU
-cell + FLPATH-5124 enumeration, analyze-level cell pinning) landed in
-PLAN_267_03. Round 3 (fresh reviewer): NEEDS-WORK 0.78 with five
-cheap folds, all landed here: R3-1 the e2e spring-webfn scenario +
-harness moved to RED (red-first discipline — it is a failing test at
-RED and cannot load at RED without the KNOWN_CONTEXT_KINDS
-extension), R3-2 the residual-vs-fold cell path made explicit
-(a residual-pinned ADMIT-direction cell flips its expectation at
-RED, cross-referencing §7 — never a mid-loop assertion edit),
-R3-3 the javac arm's n=1 overload-flag disclosure, R3-4 the
-classpath-origin decline gets its pinning cell, R3-5 the three
-unlinked residuals now carry follow-up-issue commitments (filed at
-RED). Round 3 also verified clean: the reachability consumers ride
-generically (no consumer edits), the SPRING_BOOT gate is right for
-WebFlux, and the metadata-family declaration mechanism needs only
-the one new family id. Remaining open items are all RED-stage
-empirical probes, not plan defects: the @Configuration gate probe,
-the seam-gap cells (axes 6/8), and the follow-up issue filings.
-Escalate to the owner if any RED probe materially changes scope.
+**0.93 post-round-4.** Four adversarial rounds, all findings folded:
+round 1 NEEDS-WORK 0.82 (rename/test sanctions, JLS 6.5 variable
+family, the real arbiter name); round 2 NEEDS-WORK 0.88 (schema
+payload fields, routerFacts identity/grouping, the provenance
+decline rule, e2e harness sanctions, the reactive spike RUN, the
+composition residual fix, matrix cells, analyze-level pinning);
+round 3 NEEDS-WORK 0.78 (e2e scenario moved to RED, the
+residual-vs-fold cell path, the n=1 overload-flag disclosure, the
+provenance pinning cell, follow-up-issue commitments); round 4
+NEEDS-WORK 0.86, five one-sentence folds landed here: the
+ledger-test cells PARTITIONED (status-flip cells at RED;
+registry-referencing inventory/ceiling cells at GREEN per the
+pilot's own precedent), the ROUTER_BEAN_RETURN gate's ENGINE named
+(javac element mirrors inside the pass — return erasure, @Bean FQN
+mirror, component-family mirrors; the text-seam helpers stay with
+the quartz gate), the §0 real-API claim provenance-labeled (round-2
+javadoc verification, not the stub), the @TestFactory
+parallelism/budget discipline restated (~40-60 cells, three harness
+classes, measured-batching fallback), and the RED gate added
+(`make java-lint`). Round 4 verified clean: internal consistency,
+all six charter boundaries, line-cites, and the §7 issue links.
+Remaining open items are RED-stage empirical probes, not plan
+defects: the @Configuration gate probe, the seam-gap cells (axes
+6/8), and the follow-up issue filings. Escalate to the owner if any
+RED probe materially changes scope.
