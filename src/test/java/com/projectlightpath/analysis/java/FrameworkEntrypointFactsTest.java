@@ -17141,6 +17141,12 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k189CapOrderingUnderHiddenDeclinedCompetitor() throws IOException {
+    // Round-10 §14.3 (4917185144): this cell pins the INDEX-dependent
+    // javacCompetitorQualifierDeclined record and must not run (let
+    // alone fail) when the JVM has opted out of the advisory index —
+    // the K189b pattern. No JVM property is touched; the assumption
+    // precedes the fixture.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path project = quarkusRoot("quarkus-k189");
     Path sourceRoot = project.resolve("src/main/java");
     Path classes = Files.createDirectories(project.resolve("classes"));
@@ -19333,6 +19339,321 @@ final class FrameworkEntrypointFactsTest {
             + "plan-review BLOCKER pin: the lift requires the holder's "
             + "header to carry NO extends clause); facts: "
             + inheritedInjections);
+  }
+
+  /**
+   * K207 (#243 round-10 §14.1, 4917185116 — member-type ACCESSIBILITY
+   * in the static-import namespace resolution, the accessibility half
+   * of the §11.3 class; K206 was the namespace half): if the holder
+   * declares a PUBLIC FIELD and a PRIVATE member type both named
+   * Inject (legal — different namespaces, JLS 6.4.2), a cross-package
+   * {@code import static p.Holder.Inject;} imports the FIELD only —
+   * the private type is not accessible (JLS 6.6), and the bot's
+   * standalone Java 17 probe confirms {@code @Inject} still resolves
+   * to jakarta under the wildcard. The round-9 check treated the
+   * private type as importable and vetoed the genuine fact (pre-fix 0
+   * where 1 is required, the RED). GREEN: the member-type bind check
+   * composes the isInheritedIntoPackage accessibility form (the
+   * K39/K40 precedent) — SAME-FILE veto FIRST (the plan-review
+   * composition fold: a same-CU shape never reaches the private
+   * branch), then private-from-another-file lifts, public/protected
+   * veto, package-private vetoes iff the importing file's package
+   * equals the holder's. Mutation M35: kill the accessibility
+   * conjunct → the main arms red (the run-observed red is the Inject
+   * arm; the Produces arm and the controls behind it are
+   * kill-attributed, the round-9 receipt-why discipline).
+   */
+  @Test
+  void k207InaccessibleMemberTypeDoesNotShadow() throws IOException {
+    // the INJECT arm: pre-fix 0, the run-observed RED.
+    Path root = quarkusRoot("quarkus-k207a/src/main/java");
+    write(root, "other/Holder207.java", """
+        package other;
+        public class Holder207 {
+          public static int Inject = 1;
+          private @interface Inject { }
+        }
+        """);
+    write(root, "demo/Helper207.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper207 { }
+        """);
+    write(root, "demo/Base207.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static other.Holder207.Inject;
+        @ApplicationScoped
+        public abstract class Base207 {
+          @Inject Helper207 foreign;
+        }
+        """);
+    write(root, "demo/Child207.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child207 extends Base207 { }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base207#foreign"))
+            .count(),
+        "the PRIVATE member type is not importable cross-package (JLS 6.6) "
+            + "— the static import binds the public FIELD, the plain "
+            + "@Inject under the wildcard still binds jakarta (the bot's "
+            + "javac probe), and the genuine inherited fact admits "
+            + "(pre-fix the accessibility-blind member-type check vetoed "
+            + "it — 4917185116); facts: " + injections);
+    // the PRODUCES arm (kill-attributed red): the holder shape with a
+    // field named Produces — the producer-owner evidence must survive.
+    Path producerRoot = quarkusRoot("quarkus-k207p/src/main/java");
+    write(producerRoot, "other/Holder207p.java", """
+        package other;
+        public class Holder207p {
+          public static int Produces = 2;
+          private @interface Produces { }
+        }
+        """);
+    write(producerRoot, "demo/Helper207.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper207 { }
+        """);
+    write(producerRoot, "demo/Widget207.java", """
+        package demo;
+        public class Widget207 { }
+        """);
+    write(producerRoot, "demo/Host207.java", """
+        package demo;
+        import jakarta . enterprise . inject . * ;
+        import jakarta.inject.Inject;
+        import static other.Holder207p.Produces;
+        public class Host207 {
+          public static class Factory {
+            @Produces Widget207 make() { return null; }
+            @Inject Helper207 helper;
+          }
+        }
+        """);
+    SemanticCallFacts producer = analyze(AnalysisContext.Framework.QUARKUS,
+        producerRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(producer).stream()
+            .filter(item -> item.caller().contains("demo.Host207$Factory#helper"))
+            .count(),
+        "the PRIVATE member type named Produces is not importable — the "
+            + "static import binds the FIELD, the wildcard admit survives, "
+            + "and the genuine producer evidence keeps the fact (pre-fix "
+            + "the veto removed it — 4917185116); facts: "
+            + injectionsFor(producer));
+    // the CROSS-PACKAGE package-private control (the plan-review REV 2
+    // fold — the open four-outcome cell): a package-private member
+    // type beside the field LIFTS cross-package (the import binds the
+    // field; the type is inaccessible outside the holder's package).
+    Path crossRoot = quarkusRoot("quarkus-k207x/src/main/java");
+    write(crossRoot, "other/Holder207x.java", """
+        package other;
+        public class Holder207x {
+          public static int Inject = 3;
+          @interface Inject { }
+        }
+        """);
+    write(crossRoot, "demo/Helper207.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper207 { }
+        """);
+    write(crossRoot, "demo/Base207.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static other.Holder207x.Inject;
+        @ApplicationScoped
+        public abstract class Base207 {
+          @Inject Helper207 foreign;
+        }
+        """);
+    write(crossRoot, "demo/Child207.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child207 extends Base207 { }
+        """);
+    SemanticCallFacts cross = analyze(AnalysisContext.Framework.QUARKUS, crossRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> crossInjections = cross.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, crossInjections.stream()
+            .filter(item -> item.caller().contains("demo.Base207#foreign"))
+            .count(),
+        "the PACKAGE-PRIVATE member type is inaccessible from demo "
+            + "(JLS 6.6) — the import binds the field and the genuine "
+            + "jakarta fact admits (the package-equality code path's own "
+            + "pin; pre-fix the veto fired — the plan-review REV 2 "
+            + "control); facts: " + crossInjections);
+    // the SAME-PACKAGE package-private control: the veto STANDS (0 both
+    // sides).
+    Path sameRoot = quarkusRoot("quarkus-k207s/src/main/java");
+    write(sameRoot, "demo/Holder207s.java", """
+        package demo;
+        public class Holder207s {
+          public static int Inject = 4;
+          @interface Inject { }
+        }
+        """);
+    write(sameRoot, "demo/Helper207.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper207 { }
+        """);
+    write(sameRoot, "demo/Base207.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static demo.Holder207s.Inject;
+        @ApplicationScoped
+        public abstract class Base207 {
+          @Inject Helper207 foreign;
+        }
+        """);
+    write(sameRoot, "demo/Child207.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child207 extends Base207 { }
+        """);
+    SemanticCallFacts same = analyze(AnalysisContext.Framework.QUARKUS, sameRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> sameInjections = same.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, sameInjections.stream()
+            .filter(item -> item.caller().contains("demo.Base207#foreign"))
+            .count(),
+        "the SAME-PACKAGE package-private member type IS accessible — "
+            + "the import binds the TYPE and the veto STANDS (the "
+            + "package conjunct's pin, 0 both sides); facts: "
+            + sameInjections);
+    // the SAME-FILE composition control (the plan-review REV 2 fold —
+    // finding 1): the base NESTED inside the holder's own top-level
+    // class; the private member type is in scope at the use site, the
+    // member-shadow conjunct declines it, and the same-file veto is
+    // the fail-closed backstop — 0 both sides.
+    Path selfRoot = quarkusRoot("quarkus-k207f/src/main/java");
+    write(selfRoot, "demo/Helper207.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper207 { }
+        """);
+    write(selfRoot, "demo/Holder207f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static demo.Holder207f.Inject;
+        @ApplicationScoped
+        public class Holder207f {
+          public static int Inject = 1;
+          private @interface Inject { }
+          @ApplicationScoped
+          public abstract static class Base {
+            @Inject Helper207 foreign;
+          }
+        }
+        """);
+    write(selfRoot, "demo/Child207.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child207 extends Holder207f.Base { }
+        """);
+    SemanticCallFacts self = analyze(AnalysisContext.Framework.QUARKUS, selfRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> selfInjections = self.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, selfInjections.stream()
+            .filter(item -> item.caller().contains("Holder207f$Base#foreign"))
+            .count(),
+        "the SAME-FILE shape: the private member type is IN SCOPE at the "
+            + "nested base's use site (the member-shadow conjunct "
+            + "declines it), the import binds the public field, and the "
+            + "same-file veto is the fail-closed backstop — the private "
+            + "branch must never see a same-file shape (the plan-review "
+            + "composition pin, 0 both sides); facts: " + selfInjections);
+  }
+
+  /**
+   * K208 (#243 round-10 §14.2, 4917185133 — the tab-separated
+   * receiver, the false-DEFINITE edge): TextLayer19.parameters split
+   * the type from the name at the last ASCII SPACE only, so
+   * {@code demo.Child200h< T >\tthis} parsed the name as
+   * {@code >\tthis} — receiverDropped kept the receiver, the child
+   * key had arity 2, the same-arity sibling cap was skipped, and
+   * the FALSE DEFINITE shipped (the bot's step-by-step). GREEN: the
+   * separator is computed on a whitespace-NORMALIZED length-
+   * preserving copy, so every Java whitespace character separates
+   * type from name (the same fix restores the arity of every
+   * tab-separated parameter at the shared seam). Mutation M34:
+   * revert the normalization (both parser sites) → this cell reds.
+   */
+  @Test
+  void k208TabSeparatedReceiverDropped() throws IOException {
+    Path root = quarkusRoot("quarkus-k208/src/main/java");
+    write(root, "demo/Helper200.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper200 { }
+        """);
+    write(root, "demo/Base200h.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base200h {
+          @Inject public void init(Helper200 helper) { }
+        }
+        """);
+    write(root, "demo/Child200h.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child200h<T> extends Base200h {
+          public void init(demo.Child200h< T >\tthis, Helper200 helper) { }
+        }
+        class Side200h { }
+        """);
+
+    SemanticCallFacts facts = analyzeVerified(root, new AnalysisContext.BindingCandidateMetadata(
+        "demo.Helper200", "demo.Helper200", List.of("demo.Helper200"), List.of(),
+        "class", Boolean.TRUE, false, false));
+    List<SemanticCallFacts.Fact> injections = injectionsFor(facts);
+    List<SemanticCallFacts.Fact> tabReceiver = injections.stream()
+        .filter(item -> item.caller().contains("demo.Base200h#init"))
+        .toList();
+    assertEquals(1, tabReceiver.size(),
+        "the tab-receiver arm's base initializer is retained; facts: "
+            + injections);
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, tabReceiver.get(0).certainty(),
+        "the TAB-SEPARATED generic receiver "
+            + "(demo.Child200h< T >\\tthis — legal Java, compile-probed "
+            + "under --release 17) is DROPPED — the whitespace-normalized "
+            + "separator parses the name as `this', the post-drop arity "
+            + "1==1 enters the sibling cap, and the retention is "
+            + "BY-ABSTENTION at POSSIBLE (pre-fix the ASCII-space-only "
+            + "split parsed the name as `>\\tthis', the receiver was kept, "
+            + "the raw arity 2-vs-1 collision SKIPPED the cap, and the "
+            + "FALSE DEFINITE shipped — 4917185133); facts: " + injections);
   }
 
   /**

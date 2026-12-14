@@ -203,6 +203,24 @@ class JavacResolverAccuracyTest {
     assertEquals("(value=1)String", SourceMetadataScanner.parameterType("@Ann(value = 1) String value"));
   }
 
+  /**
+   * K208's unit pin (#243 round-10 §14.2, 4917185133): the textual
+   * parameter-type extractor must split type from name on ANY Java
+   * whitespace — an ASCII-space-only split parses `String\tx` as one
+   * token (rendering `Stringx`) and leaves a tab-separated `final`
+   * unstripped (`finalString`). The two parser arms of the class:
+   * the TextLayer19 separator (via the K208 cell) and TextLayer02's
+   * parameterType + its `final\s+` modifier strip (here). Mutation
+   * M34 reds this cell together with K208.
+   */
+  @Test
+  void tabSeparatedParameterNamesSplit() {
+    assertEquals("String", SourceMetadataScanner.parameterType("String\tx"));
+    assertEquals("String", SourceMetadataScanner.parameterType("final\tString\tx"));
+    assertEquals("String", SourceMetadataScanner.parameterType("final String x"));
+    assertEquals("Helper", SourceMetadataScanner.parameterType("Helper\th"));
+  }
+
   @Test
   void newFamilyCellsMeetGoThresholds() throws IOException {
     JavacResolverAccuracyHarness.Report report =
