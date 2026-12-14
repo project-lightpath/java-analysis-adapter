@@ -76,11 +76,19 @@ static int quotedArgumentEnd(String source, int start, int closing) {
   }
 
 static String parameterType(String parameter) {
+    // CR3 §14.2 (round-10, 4917185133 — the tab-separated parameter
+    // class, the TextLayer02 arm): the separator index is computed
+    // on a whitespace-normalized length-preserving copy, and the
+    // `final` modifier strip is whitespace-tolerant (`final\s+`) —
+    // the former ASCII-space literals left `String\tx` rendering as
+    // `Stringx` and `final\tString\tx` as `finalString`, corrupting
+    // the javac-descriptor repair paths (JavacAnnotationAccess,
+    // JavacOverloadBijection).
     String normalized = parameter.trim()
         .replaceAll("@[A-Za-z_][\\w.]*", "")
-        .replace("final ", "")
+        .replaceAll("\\bfinal\\s+", "")
         .trim();
-    int nameSeparator = normalized.lastIndexOf(' ');
+    int nameSeparator = normalized.replaceAll("\\s", " ").lastIndexOf(' ');
     if (nameSeparator > 0) {
       normalized = normalized.substring(0, nameSeparator).trim();
     }

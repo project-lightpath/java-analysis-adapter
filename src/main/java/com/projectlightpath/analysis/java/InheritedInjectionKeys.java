@@ -386,7 +386,11 @@ final class InheritedInjectionKeys {
    * false-LIFT the first draft would have shipped is closed by
    * construction, probe-verified compilable shape pinned at K206's
    * BLOCKER control), and it declares NO own member TYPE named the
-   * simple name (typeDeclarations + typeContaining). Then the
+   * simple name that is ACCESSIBLE from the importing compilation
+   * unit (ROUND 10 §14.1, 4917185116 — a PRIVATE member type
+   * beside a public field of the same name is never importable
+   * cross-package, JLS 6.6; the holderMemberTypeCanBind
+   * accessibility table and the same-file composition order). Then the
    * imported member is a field/method — JLS 6.4.2, a DIFFERENT
    * namespace — and the import never shadows the annotation type
    * (K206). ANY miss keeps the veto (fail-closed: an empty header,
@@ -440,10 +444,11 @@ final class InheritedInjectionKeys {
       }
       // CR3 §11.3 (round-9, 4914576232): resolve the imported
       // member's NAMESPACE before rejecting — the holder is the
-      // composed name minus the final `.`-segment.
+      // composed name minus the final `.`-segment. The IMPORTING
+      // FILE rides along for the round-10 accessibility conjunct.
       String holder =
           imported.substring(0, imported.length() - simpleName.length() - 1);
-      if (holderMemberTypeCanBind(scanner, holder, simpleName)) {
+      if (holderMemberTypeCanBind(scanner, file, holder, simpleName)) {
         return true;
       }
     }
@@ -458,17 +463,45 @@ final class InheritedInjectionKeys {
    * field/method, JLS 6.4.2 — a different namespace, never a type
    * shadow). FAIL-CLOSED: an unresolvable holder, an unreadable
    * header, an extends/implements clause (inherited member types
-   * are not walked — the plan-review BLOCKER hole), or an own
-   * member type named the simple name all keep the veto.
+   * are not walked — the plan-review BLOCKER hole), or an OWN
+   * member type named the simple name all keep the veto — EXCEPT
+   * the member type itself is NOT ACCESSIBLE from the importing
+   * compilation unit (round-10 §14.1, 4917185116 — the
+   * isInheritedIntoPackage K39/K40 precedent's modifier form):
+   * a holder declaring a public FIELD and a PRIVATE member type
+   * both named the simple name imports the FIELD only (JLS 6.6),
+   * and the genuine jakarta/canonical admit must survive.
+   * COMPOSITION ORDER (the plan-review REV 2 fold): the SAME-FILE
+   * veto fires FIRST — the K39/K40 precedent's unconditional
+   * private-never-inherits is a DIFFERENT-file context; a same-CU
+   * shape (the holder declared in the importing file, its private
+   * member type in scope at a nested use site) must never reach
+   * the private branch, or a member javac actually binds would
+   * lift the veto — the false-ADMIT direction. Then: private from
+   * another file → LIFT (never accessible cross-CU, JLS 6.6.1);
+   * public/protected → veto (protected is the uncertain-safe
+   * direction — a subclass CU could access); package-private →
+   * veto iff the importing file's package equals the holder's.
    */
   private static boolean holderMemberTypeCanBind(
-      SourceMetadataScanner scanner, String holder, String simpleName) {
-    java.util.Optional<SourceMetadataScannerState.SourceFile> holderFile =
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile importingFile,
+      String holder,
+      String simpleName) {
+    java.util.Optional<SourceMetadataScannerState.SourceFile> resolved =
         InheritedSuperclassResolution.selectedTypeFile(scanner, holder);
-    if (holderFile.isEmpty()) {
+    if (resolved.isEmpty()) {
       return true;
     }
-    SourceMetadataScannerState.SourceFile file = holderFile.get();
+    SourceMetadataScannerState.SourceFile file = resolved.get();
+    if (file.path().equals(importingFile.path())) {
+      // Same FILE (the holder is declared in the importing
+      // compilation unit): the private branch must not run —
+      // fail-closed, the composition fold's backstop (the
+      // member-shadow conjunct already declines the in-scope
+      // namesake at the use site; this veto is defense-in-depth).
+      return true;
+    }
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.typeHeader(file, holder));
     if (header.isBlank()
@@ -486,7 +519,18 @@ final class InheritedInjectionKeys {
       if (simpleName.equals(type.name())
           && scanner.typeContaining(file, type.start())
               .equals(holder + "$" + simpleName)) {
-        return true;
+        // ROUND 10 (§14.1, 4917185116): the member type must be
+        // ACCESSIBLE from the importing compilation unit to shadow
+        // — the isInheritedIntoPackage K39/K40 precedent's form.
+        String annotations =
+            scanner.typeAnnotationBlock(file, type.start());
+        if (SourceMetadataScanner.hasModifier(annotations, "private")) {
+          // Never accessible from another compilation unit.
+          return false;
+        }
+        boolean accessible = SourceMetadataScanner.hasModifier(annotations, "public")
+            || SourceMetadataScanner.hasModifier(annotations, "protected");
+        return accessible || file.packageName().equals(importingFile.packageName());
       }
     }
     return false;

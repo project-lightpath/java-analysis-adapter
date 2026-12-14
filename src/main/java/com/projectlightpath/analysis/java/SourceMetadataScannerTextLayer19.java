@@ -184,7 +184,18 @@ static List<Parameter> parameters(SourceFile file, String source) {
       if (cleaned.isBlank()) {
         continue;
       }
-      int separator = cleaned.lastIndexOf(' ');
+      // CR3 §14.2 (round-10, 4917185133 — the tab-separated parameter
+      // class): the separator index is computed on a WHITESPACE-
+      // NORMALIZED length-preserving copy — every Java whitespace
+      // character separates the type from the name, never only the
+      // ASCII space (pre-fix `int\tx` was SKIPPED outright and
+      // `Child200h< T >\tthis` parsed the name as `>\tthis`, keeping
+      // the receiver and shipping the FALSE DEFINITE — the bot's
+      // step-by-step, reproduced by run). The replaceAll is
+      // single-char-for-single-char, so the ORIGINAL string's
+      // substring indexes stay aligned. Boundary-probed: tab inside
+      // type arguments, tab before the name, CRLF.
+      int separator = cleaned.replaceAll("\\s", " ").lastIndexOf(' ');
       if (separator < 0) {
         continue;
       }
