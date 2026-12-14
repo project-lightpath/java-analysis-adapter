@@ -1627,16 +1627,25 @@ FIX (the bot's spec + the house PRECEDENT): the member-type
 bind check in holderMemberTypeCanBind gains the
 isInheritedIntoPackage accessibility form
 (InheritedSuperclassResolution:261-280, the K39/K40 precedent —
-scanner.typeAnnotationBlock + hasModifier): same FILE → veto
+scanner.typeAnnotationBlock + hasModifier). COMPOSITION ORDER
+(REV 2 — the plan review's finding 1, the same-file trap: the
+precedent returns false for private UNCONDITIONALLY because
+its K39/K40 context is always a DIFFERENT file, but a legal
+same-CU self-import resolves through selectedTypeFile to the
+importing file itself — copying the form verbatim would LIFT
+the veto on a same-file private member javac actually binds,
+the primary bug class): the SAME-FILE veto fires FIRST
 (private is accessible inside its own top-level class,
-fail-closed); private member type from another file → LIFT
-(never accessible cross-CU); public/protected → veto (protected
-is the uncertain-safe direction — a subclass CU could access);
+fail-closed), THEN the private branch lifts (never accessible
+cross-CU), then public/protected → veto (protected is the
+uncertain-safe direction — a subclass CU could access), then
 package-private → veto iff the importing file's package equals
 the holder's, else LIFT. Unresolved holder → veto (unchanged).
 The no-extends/no-implements and own-members-only conditions
-are unchanged.
-RED cell K207 (two arms + two controls): (a) Inject —
+are unchanged (implicit supertypes declare no Inject/Produces
+member types — the inherited-accessible-type hole is closed,
+probe-verified round 9).
+RED cell K207 (two arms + four controls): (a) Inject —
 other/Holder207 declaring `public static int Inject = 1;` and
 `private @interface Inject { }` (compile-probed legal), base
 with `import jakarta.inject.*;` + the static import + plain
@@ -1646,7 +1655,19 @@ holder shape with `public static int Produces` + a private
 static import + simple @Produces + genuine @Inject → 1 (pre-fix
 0). CONTROLS: a PUBLIC member type still vetoes (K202s/K203s
 re-green); a SAME-PACKAGE package-private member type vetoes
-(the holder in demo — the package conjunct's pin, 0 both sides).
+(the holder in demo — the package conjunct's pin, 0 both
+sides); a CROSS-PACKAGE package-private member type LIFTS
+(REV 2 — the plan review's finding 2, the one open
+four-outcome cell: holder in other with a package-private
+`@interface Inject` and NO field — hmm, with no field the
+import is unresolvable javac-side; the shape carries the
+FIELD too (`public static int Inject` + a package-private
+`@interface Inject`), so the import binds the field and the
+genuine jakarta fact admits → 1, the package-equality code
+path's own pin); a SAME-FILE self-import vetoes (REV 2 —
+finding 1's composition pin: the base file itself declares the
+holder with a private member type and self-imports it — 0 both
+sides, the private branch must never see a same-file shape).
 Mutation M35: kill the accessibility conjunct (treat every
 member type as accessible) → K207 reds (both arms).
 
@@ -1666,17 +1687,30 @@ computed on a whitespace-NORMALIZED copy
 length-preserving, so the type/name substring indexes on the
 ORIGINAL stay aligned); every Java whitespace character now
 separates type from name. CLASS SWEEP (three `lastIndexOf(' ')`
-sites in main): (a) TextLayer19:186 — the fix site; (b)
+sites in main): (a) TextLayer19:186 — the fix site (its
+modifier strip is already \\b-anchored and tab-safe); (b)
 TextLayer02:83 parameterType — the SAME class (a tab parameter
 mangles the extracted type, `Helper\th` → `Helperh`) reachable
 through the javac-descriptor repair paths (JavacAnnotationAccess,
 JavacOverloadBijection) — the SAME one-line normalization rides
-the GREEN; (c) MethodSymbol:49 — OUT of the class: it parses
-SOOT SIGNATURES, machine-generated with no whitespace — receipt
-only. BLAST RADIUS receipt (the shared seam): no fixture in the
-tree separates a parameter's type from its name with a tab
-(verified by search), so no green relies on the mis-parse; the
-change only corrects previously-skipped or mangled shapes.
+the GREEN, AND (REV 2 — the plan review's finding 3) its
+`replace("final ", "")` literal at :81 carries an ASCII SPACE
+that never matches a tab: `final\tString\tx` would render
+`finalString` even post-fix — the modifier strip becomes
+whitespace-tolerant (`final\s+`) in the same change, and the
+unit pin gains that arm; (c) MethodSymbol:49 — OUT of the
+class: it parses SOOT SIGNATURES, machine-generated with no
+whitespace — receipt only. BLAST RADIUS receipt (the shared
+seam): no fixture in the tree separates a parameter's type
+from its name with a tab (verified by search), so no green
+relies on the mis-parse; the change only corrects
+previously-skipped or mangled shapes. The M34 receipt names
+every site whose behavior moves (the plan review's finding 6):
+receiverDropped, declaredInitializerKeys, memberKeysByOwner,
+receiverTolerantArity (InheritedInjectionKeys:1253 — the
+`this`-name compare silently inherits the mis-parse pre-fix),
+textSignatureKey, and the receiver-as-injection-point mint —
+all consumers of the shared parameters seam.
 RED cell K208: the tab-generic-receiver arm — Child200h<T>
 declaring `init(demo.Child200h< T >\tthis, Helper200 helper)`
 in a multi-type file against the arity-1 base → post-drop arity
@@ -1702,10 +1736,18 @@ untouched; the flag-on assertions are unchanged.
 
 ## 15. Round-10 sequence
 
-1. RED batch: K207 (§14.1), K208 + the unit pin (§14.2) — each
-   red verified by run (the secondary arms ride the M34/M35
-   kills, the round-9 receipt-why discipline); the §14.3
-   sanctioned edit rides the batch.
+1. RED batch: K207 (§14.1), K208 + the unit pin (§14.2) — the
+   run-observed reds are K207's Inject arm and K208 (each
+   method's first-failing assertion); the kill-attributed arms
+   (K207's Produces arm and the controls behind it, the
+   born-green unit pin, the K202s/K203s re-greens) ride the
+   M34/M35 kills — the round-9 receipt-why discipline, named
+   per the plan review's finding 4; the §14.3 sanctioned edit
+   rides the batch. The javadoc rewrites for
+   staticImportShadowsSimpleName and holderMemberTypeCanBind
+   (the round-9 "own member type → veto" reasoning that the
+   accessibility conjunct changes) are FRONT-LOADED into the
+   GREEN commit, never left to implrev (finding 5).
 2. GREEN with mutations M34/M35 (each red EXACTLY its named
    cells, each reverted), boundary probes for the tab class
    (tab in type arguments, tab before name, CRLF) by run.
@@ -1714,3 +1756,21 @@ untouched; the flag-on assertions are unchanged.
 4. ONE adversarial implementation-review pass (>90); fold.
 5. EVIDENCE_243_R10 + ONE push; receipts on the three threads
    (presence-checked, >=65s apart, pushed hashes only).
+
+ROUND-10 PLAN-REVIEW RECORD (verdict REVISE-FIRST@88, six
+findings, all folded as REV 2; no BLOCKER, no redesign):
+finding 1 -> §14.1 REV 2 (the same-file-before-private
+composition order pinned with its own control cell — the
+K39/K40 precedent's unconditional-private is a DIFFERENT-file
+context; a verbatim copy would false-ADMIT a same-file
+self-import); finding 2 -> §14.1 REV 2 (the cross-package
+package-private LIFT control — the one open four-outcome
+cell); finding 3 -> §14.2 REV 2 (TextLayer02's
+`replace("final ", "")` ASCII-space literal — the modifier
+strip becomes `final\s+`-tolerant, the unit pin gains the arm);
+finding 4 -> §15.1 REV 2 (run-observed vs kill-attributed arms
+named); finding 5 -> §15.1 REV 2 (the javadoc rewrites
+front-loaded into GREEN); finding 6 -> §14.2 REV 2 (the M34
+receipt names every moving site, receiverTolerantArity
+included). All three production designs verified sound by the
+reviewer's own code reads and searches; PROCEED TO RED.
