@@ -414,12 +414,30 @@ final class FrameworkBeanScanning {
               && InheritedInjectionKeys.staticImportShadowsSimpleName(
                   file, "Produces",
                   SourceMetadataScannerState.CDI_PRODUCER_ANNOTATIONS);
+      // Round-8 implrev finding 1 (the MIXED-SPACING cell, K201x): a
+      // FOREIGN single-type .Produces import of ANY spelling binds the
+      // simple spelling per JLS 6.4.1 and must decline the walk's
+      // simple admit. The shared importsCdiProducer's explicitOther
+      // arm reads only the COMPACT spelling (#246 receipt, §5.5(c)),
+      // so the SPACED form disarmed that decline AND every
+      // wildcard-gated walk gate (wildcardIsAdmittingProducerImport
+      // returned false) while the compact wildcard kept admitting
+      // through the shared cdiWildcard arm — the false-evidence
+      // vector, probe-verified legal Java. Walk-LOCAL,
+      // WHITESPACE-TOLERANT (the §5.5(b) singleTypeInjectImportPresent
+      // tolerance transposed to Produces), NOT wildcard-gated (the
+      // single-type import binds the simple name regardless of the
+      // wildcard), spelling-scoped by the !qualifiedCanonicalProduces
+      // envelope above.
+      boolean foreignSingleTypeImport =
+          foreignSingleTypeProducesImportPresent(file);
       boolean declinedByShadow = !qualifiedCanonicalProduces
           && (InheritedSuperclassResolution
                   .inheritedMemberTypeShadowsImportIncludingSelf(
                       scanner, file, "Produces", owner)
               || samePackageShadow
-              || staticImportShadow);
+              || staticImportShadow
+              || foreignSingleTypeImport);
       boolean compactAdmit = !declinedByShadow
           && scanner.cdiProducerAnnotation(file, owner, maskedBlock);
       // CR3 §8.2 (round-8, 4907557123): the walk-local SPACED admit
@@ -494,7 +512,15 @@ final class FrameworkBeanScanning {
      * (importsCdiProducer's explicitOther arm) — in both cases the
      * wildcard is NOT the admitting path. Walk-LOCAL: the shared
      * importsCdiProducer keeps serving the candidate walk unchanged
-     * (#246 scope, the K190 placement discipline).
+     * (#246 scope, the K190 placement discipline). RECEIPT
+     * (round-8 implrev finding 7, decline-direction): the
+     * "single-type jakarta import ... keeps admitting" precedence
+     * holds for the COMPACT spelling only — a SPACED single-type
+     * canonical import is missed by the shared compact seam, so a
+     * file carrying ONLY that spelling loses its genuine producer
+     * evidence (with a wildcard present the wildcard still admits
+     * correctly, the binding being identical). Lost fact, never
+     * fabricated; follow-up scope with the shared seam.
      */
     private static boolean wildcardIsAdmittingProducerImport(SourceFile file) {
       String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
@@ -520,6 +546,36 @@ final class FrameworkBeanScanning {
         }
       }
       return !explicitCdi && !explicitOther;
+    }
+
+    /**
+     * CR3 §8.2 (round-8 implrev finding 1, the mixed-spacing cell):
+     * whether a FOREIGN single-type .Produces import of ANY spelling
+     * exists — compact or spaced. JLS 6.4.1: the single-type import
+     * binds the simple spelling away from the on-demand import, so the
+     * walk's simple admit must decline; the shared
+     * importsCdiProducer's explicitOther arm is COMPACT-only (#246
+     * receipt §5.5(c)), so the SPACED spelling must be read
+     * walk-locally (the §5.5(b) singleTypeInjectImportPresent
+     * tolerance transposed to Produces). A CANONICAL single-type
+     * import never fires it (those keep admitting through the compact
+     * path when compact — and the SPACED canonical single-type
+     * spelling is the receipted DECLINE-direction mirror residual,
+     * implrev finding 7: the shared compact seam misses it, the
+     * genuine producer is lost, never fabricated).
+     */
+    private static boolean foreignSingleTypeProducesImportPresent(
+        SourceFile file) {
+      java.util.regex.Matcher singleType = java.util.regex.Pattern
+          .compile("(?m)\\bimport\\s+((?:[A-Za-z_$][\\w$]*\\s*\\.\\s*)*Produces)\\s*;")
+          .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
+      while (singleType.find()) {
+        String imported = singleType.group(1).replaceAll("\\s+", "");
+        if (!SourceMetadataScannerState.CDI_PRODUCER_ANNOTATIONS.contains(imported)) {
+          return true;
+        }
+      }
+      return false;
     }
 
     private static BeanCandidate producerCandidate(

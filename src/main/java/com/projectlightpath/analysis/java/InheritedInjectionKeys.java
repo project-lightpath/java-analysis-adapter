@@ -287,11 +287,21 @@ final class InheritedInjectionKeys {
    * anchored NAME only {@code \s*;} may follow — and per JLS
    * 6.4.1 an on-demand static import never shadows anything, so
    * declining it would LOSE a genuine canonical admit. A static
-   * import resolving to a CANONICAL name admits (it binds the
-   * simple name TO the canonical annotation); the
-   * decline-direction overmatch — a FIELD named NAME imported
-   * statically (JLS 6.4.2, a different namespace) — is receipted
-   * here. A single-TYPE canonical import SHADOWS the
+   * import resolving to a CANONICAL name admits (the capture
+   * group EXCLUDES the final identifier by construction, so the
+   * canonical test composes it back — implrev finding 2; the
+   * top-level canonical shapes are illegal Java anyway,
+   * probe-verified, so the branch is defensive);
+   * RECEIPTED OVERMATCHES (decline-direction, the AGENTS
+   * enumeration rule): (a) a FIELD named NAME imported statically
+   * (JLS 6.4.2, a different namespace) — the textual layer cannot
+   * see the namespace; (b) an identifier CONTAINING '$' whose
+   * tail is NAME ({@code import static p.A.Holder$NAME;} — a
+   * member literally named {@code Holder$NAME}, JLS 3.8) imports
+   * WITHOUT binding the simple name yet matches (the '$' stays in
+   * the capture class DELIBERATELY: excluding it would MISS the
+   * contrived {@code import static other.My$Holder.NAME;} shape
+   * and FABRICATE — decline is the safe direction). A single-TYPE canonical import SHADOWS the
    * single-static-import (JLS 6.4.1), so the conjunct is always
    * wildcard-path-gated by its callers (a single-type import
    * present means the wildcard is not the admitting path).
@@ -304,7 +314,14 @@ final class InheritedInjectionKeys {
         .compile("(?m)\\bimport\\s+static\\s+([\\w$\\s.]*)\\b" + simpleName + "\\s*;")
         .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     while (staticImport.find()) {
-      String imported = staticImport.group(1).replaceAll("\\s+", "");
+      // Round-8 implrev finding 2: the capture group EXCLUDES the
+      // final identifier by construction, so the canonical test
+      // composes it back — "jakarta.enterprise.inject." + "Produces"
+      // == the canonical name; the former code compared a
+      // permanently-non-canonical prefix and the branch was dead
+      // (probe-verified), silently declining a canonical resolution.
+      String imported =
+          staticImport.group(1).replaceAll("\\s+", "") + simpleName;
       if (!canonicalNames.contains(imported)) {
         return true;
       }
@@ -961,11 +978,14 @@ final class InheritedInjectionKeys {
    * construction, probe-verified). javac/jandex exclude the
    * receiver from method parameters, so the textual key machinery
    * (which counts it) diverges from ArC's true override decision.
-   * FOUR sites consult this: the point-side TEXT arm
+   * THREE sites consult this (round-8 implrev finding 4, the
+   * stale round-7 carry-over corrected): the point-side TEXT arm
    * (initializerMemberKey), the child-side
-   * declaredInitializerKeys, ownerMethodOrNull's locator-arity
-   * comparison, and the point-side metadata arity in
-   * memberKeysByOwner. CR3 §5.9 (round-7 4907176338 + implrev-7):
+   * declaredInitializerKeys, and the point-side metadata arity in
+   * memberKeysByOwner — the locator-arity comparison
+   * (ownerMethodOrNull) deliberately reads receiverTolerantArity
+   * instead (its own javadoc: never receiverDropped, a defensive
+   * site — the §5.11 by-run receipt). CR3 §5.9 (round-7 4907176338 + implrev-7):
    * the simple name is the last segment after '.' OR '$' (a
    * static-nested owner demo.Host$Kid renders Kid — the legal
    * 'Kid this' receiver drops, K199). CR3 §8.1 (round-8,

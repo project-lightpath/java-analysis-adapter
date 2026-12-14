@@ -263,23 +263,7 @@ static boolean hasModifier(String block, String modifier) {
         + "(?!\\p{javaJavaIdentifierPart})").matcher(structural).find();
   }
 
-  /**
-   * Recognizes only the CDI producer annotation, not JAX-RS response
-   * producers. #246 item B (ENCLOSING-SCOPED namesake completion): the
-   * simple {@code @Produces} spelling admits only when the name BINDS
-   * to the imported canonical annotation at the method's scope — a
-   * MEMBER type named Produces shadows the SINGLE-TYPE import inside
-   * its enclosing type's body ({@link #memberTypeShadowsImportFor},
-   * JLS 6.4.1; a namesake in a SIBLING type is out of scope, the
-   * z23c10 rule; K142). The ON-DEMAND import form is shadowed CU-WIDE
-   * by any same-CU TOP-LEVEL type named Produces (JLS 6.4.1 — the
-   * weakest declaration form; file-level scope is CORRECT for
-   * top-level, K143). The top-level arm uses anyMatch, NOT noneMatch:
-   * a file with NO Produces declaration has an EMPTY stream and
-   * noneMatch returns true vacuously, rejecting every valid
-   * wildcard-import producer (the DDbGR inversion, K143's first half).
-   */
-  /**
+    /**
    * CR3 §8.2 (round-8, 4907557123 — the CPD-safe extraction, a
    * behavior-identical REFACTOR of cdiProducerAnnotation's inline
    * chain, now shared with the producer walk's LOCAL spaced admit
@@ -305,6 +289,22 @@ static boolean hasModifier(String block, String modifier) {
                 && type.start() < outer.end()));
   }
 
+/**
+   * Recognizes only the CDI producer annotation, not JAX-RS response
+   * producers. #246 item B (ENCLOSING-SCOPED namesake completion): the
+   * simple {@code @Produces} spelling admits only when the name BINDS
+   * to the imported canonical annotation at the method's scope — a
+   * MEMBER type named Produces shadows the SINGLE-TYPE import inside
+   * its enclosing type's body ({@link #memberTypeShadowsImportFor},
+   * JLS 6.4.1; a namesake in a SIBLING type is out of scope, the
+   * z23c10 rule; K142). The ON-DEMAND import form is shadowed CU-WIDE
+   * by any same-CU TOP-LEVEL type named Produces (JLS 6.4.1 — the
+   * weakest declaration form; file-level scope is CORRECT for
+   * top-level, K143). The top-level arm uses anyMatch, NOT noneMatch:
+   * a file with NO Produces declaration has an EMPTY stream and
+   * noneMatch returns true vacuously, rejecting every valid
+   * wildcard-import producer (the DDbGR inversion, K143's first half).
+   */
   static boolean cdiProducerAnnotation(
       SourceFile file, String ownerTypeName, String block) {
     // #246 §CR1 P4 (CR-6): ONE import parser for both decisions —
