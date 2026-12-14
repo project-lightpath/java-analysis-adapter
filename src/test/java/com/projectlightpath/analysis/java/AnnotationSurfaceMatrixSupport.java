@@ -33,68 +33,18 @@ final class AnnotationSurfaceMatrixSupport {
   record RowSpec(String simpleName, List<String> canonicalFqns, Scope scope, Kind kind,
       String rationale) {}
 
-  private static final List<String> WS_RS_PATH = List.of("jakarta.ws.rs.Path", "javax.ws.rs.Path");
-  private static final List<String> WS_RS_CONSUMES =
-      List.of("jakarta.ws.rs.Consumes", "javax.ws.rs.Consumes");
-  private static final List<String> WS_RS_PRODUCES =
-      List.of("jakarta.ws.rs.Produces", "javax.ws.rs.Produces");
-
-  private static List<String> verbSet(String verb) {
-    return List.of("jakarta.ws.rs." + verb, "javax.ws.rs." + verb);
-  }
-
   /**
-   * The seventeen pilot rows (one row per consumed site form), with
-   * per-row rationale (the javadoc-preservation rule).
+   * The seventeen pilot rows — GREEN form: delegated to the production
+   * {@link AnnotationSurfaceRegistry} (one source of truth; the RED
+   * stage's test-declared specs collapsed into the production
+   * declaration).
    */
   static List<RowSpec> rows() {
-    return List.of(
-        new RowSpec("Path", WS_RS_PATH, Scope.CLASS_HEADER, Kind.ROUTE_CLASS_GATE,
-            "#262: the Quarkus class route gate — jakarta/javax-only identity (the K81"
-                + " lookalike family, route edition; the #259 seam-wide precedent)."),
-        new RowSpec("Path", WS_RS_PATH, Scope.CLASS_HEADER, Kind.ROUTE_CLASS_VALUE,
-            "#262: the Quarkus class @Path value fallback (FRV:75) — canonical identity."),
-        new RowSpec("Path", WS_RS_PATH, Scope.METHOD_BLOCK, Kind.ROUTE_METHOD_VALUE,
-            "#262: the Quarkus method @Path values (FRS:276-278) + the :344 presence"
-                + " (methodPathsAllowed) — canonical identity, body-scoped guard."),
-        new RowSpec("GET", verbSet("GET"), Scope.METHOD_BLOCK, Kind.ROUTE_VERB,
-            "#262: the REST verb gate — jakarta/javax-only identity."),
-        new RowSpec("POST", verbSet("POST"), Scope.METHOD_BLOCK, Kind.ROUTE_VERB,
-            "#262: the REST verb gate — jakarta/javax-only identity."),
-        new RowSpec("PUT", verbSet("PUT"), Scope.METHOD_BLOCK, Kind.ROUTE_VERB,
-            "#262: the REST verb gate — jakarta/javax-only identity."),
-        new RowSpec("PATCH", verbSet("PATCH"), Scope.METHOD_BLOCK, Kind.ROUTE_VERB,
-            "#262: the REST verb gate — jakarta/javax-only identity."),
-        new RowSpec("DELETE", verbSet("DELETE"), Scope.METHOD_BLOCK, Kind.ROUTE_VERB,
-            "#262: the REST verb gate — jakarta/javax-only identity."),
-        new RowSpec("HEAD", verbSet("HEAD"), Scope.METHOD_BLOCK, Kind.ROUTE_VERB,
-            "#262: the REST verb gate — jakarta/javax-only identity."),
-        new RowSpec("OPTIONS", verbSet("OPTIONS"), Scope.METHOD_BLOCK, Kind.ROUTE_VERB,
-            "#262: the REST verb gate — jakarta/javax-only identity."),
-        new RowSpec("Consumes", WS_RS_CONSUMES, Scope.CLASS_HEADER, Kind.ROUTE_MEDIA_CLASS,
-            "#262: the media value arms (FRV:170-178) — canonical identity; the"
-                + " 'ALL REST annotation-identity sites' charter reading."),
-        new RowSpec("Consumes", WS_RS_CONSUMES, Scope.METHOD_BLOCK, Kind.ROUTE_MEDIA_METHOD,
-            "#262: the media value arms (FRV:170-178) — canonical identity."),
-        new RowSpec("Produces", WS_RS_PRODUCES, Scope.CLASS_HEADER, Kind.ROUTE_MEDIA_CLASS,
-            "#262: the media value arms (FRV:170-178) — canonical identity."),
-        new RowSpec("Produces", WS_RS_PRODUCES, Scope.METHOD_BLOCK, Kind.ROUTE_MEDIA_METHOD,
-            "#262: the media value arms (FRV:170-178) — canonical identity."),
-        new RowSpec("Inject",
-            List.of("jakarta.inject.Inject", "javax.inject.Inject"),
-            Scope.METHOD_BLOCK, Kind.INJECTION_MARKER,
-            "#262 (issuecomment-7682242120): the injection markers gain canonical"
-                + " identity beside the E-add-1 mask primitive."),
-        new RowSpec("Autowired",
-            List.of("org.springframework.beans.factory.annotation.Autowired"),
-            Scope.METHOD_BLOCK, Kind.INJECTION_MARKER,
-            "#262 (issuecomment-7682242120): the injection markers gain canonical"
-                + " identity; Autowired has no javax spelling."),
-        new RowSpec("Resource",
-            List.of("jakarta.annotation.Resource", "javax.annotation.Resource"),
-            Scope.METHOD_BLOCK, Kind.INJECTION_MARKER,
-            "#262 (issuecomment-7682242120): the injection markers gain canonical"
-                + " identity."));
+    return AnnotationSurfaceRegistry.rows().stream()
+        .map(row -> new RowSpec(row.simpleName(), row.canonicalFqns(),
+            Scope.valueOf(row.scope().name()), Kind.valueOf(row.kind().name()),
+            row.rationale()))
+        .toList();
   }
 
   /** The row's first (jakarta-flavored) canonical FQN — the qualified-spelling fixtures use it. */

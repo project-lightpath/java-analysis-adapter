@@ -127,7 +127,6 @@ final class GeneratedInjectionSurfaceMatrixTest {
               "package demo;\npublic @interface Autowired { }\n");
           write(root, "demo/Bean.java", """
               package demo;
-              import org.springframework.beans.factory.annotation.Autowired;
               import org.springframework.web.bind.annotation.RestController;
               @RestController public class Bean {
                 public Bean() { }
@@ -135,11 +134,17 @@ final class GeneratedInjectionSurfaceMatrixTest {
                 private Helper helper;
               }
               """);
-          write(root, "demo/Helper.java", "package demo;\npublic class Helper { }\n");
+          write(root, "demo/Helper.java", """
+              package demo;
+              import org.springframework.stereotype.Service;
+              @Service public class Helper { }
+              """);
           // RED-exempt documented-behavior cell: today the lookalike
-          // constructor mints (explicit=true, annotated=true); post-GREEN
-          // the canonical gate makes explicit=false and the multi-
-          // constructor shape declines.
+          // constructor mints (explicit=true, annotated=true) an EMITTED
+          // resolved-binding fact; post-GREEN the canonical gate makes
+          // explicit=false and the multi-constructor shape declines —
+          // nothing is selected, so nothing emits (Helper is an admitted
+          // bean, so a mint would resolve EMITTED — the cell discriminates).
           assertInjectionCount(springInjections(temp, root), "Bean", 0);
         }));
     return tests;

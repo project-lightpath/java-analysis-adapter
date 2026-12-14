@@ -1,0 +1,252 @@
+package com.projectlightpath.analysis.java;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * The #262 registry pilot: the declarative annotation-surface rows and
+ * the three engine adapters over the existing binding engine
+ * ({@code canonicalAnnotationOccurrences}, the #246-B guarded form).
+ *
+ * <p>The owner's amendment (issuecomment-7682764177): the remaining
+ * surface work adopts a REGISTRY-BASED architecture — rows carry
+ * identity (simpleName → canonical FQN set), occurrence scope (the
+ * header/body-scoped guard decision), gate, co-annotations, certainty
+ * ceiling, and per-row rationale (the javadoc-preservation rule); the
+ * scanners consult rows instead of hardcoding names. Existing bespoke
+ * scanners stay untouched (the migration discipline: families migrate
+ * opportunistically); the Quarkus REST family and the three injection
+ * markers are the pilot's seventeen rows.
+ *
+ * <p>The generated trust mechanism: the JLS matrix (lookalike decline,
+ * canonical admit, javax admit, qualified admit, namesake-shadow
+ * decline, header-scope pin, nested-value gate decline,
+ * mixed-occurrence values, leak pin) is generated per row by
+ * {@code Generated*SurfaceMatrixTest} — no family can skip a matrix
+ * cell.
+ *
+ * <p>{@code gate} and {@code coAnnotations} are MIGRATION-SCHEMA-ONLY
+ * in the pilot (declared for the registry-b/c consumers and future
+ * family migrations; no adapter consumes them — the explicit inert
+ * marker, never silent). {@code ceiling} is machine-checked: the
+ * consistency test asserts emitted facts never exceed their row's
+ * ceiling, so the coverage declaration cannot silently drift.
+ */
+final class AnnotationSurfaceRegistry {
+
+  /** The occurrence scope forms the pilot's rows use (schema-live; PARAMETER machinery deferred). */
+  enum Scope { CLASS_HEADER, METHOD_BLOCK }
+
+  /** The engine-adapter + generated-cell harness selector. */
+  enum Kind { ROUTE_CLASS_GATE, ROUTE_CLASS_VALUE, ROUTE_METHOD_VALUE, ROUTE_VERB,
+    ROUTE_MEDIA_CLASS, ROUTE_MEDIA_METHOD, INJECTION_MARKER }
+
+  /**
+   * The declaring-type qualification for one scan (the FES Gate shape,
+   * re-declared here — FES's own enum is private and stays untouched).
+   * MIGRATION-SCHEMA-ONLY in the pilot: rows supply IDENTITY; the
+   * scanners retain their flow-control.
+   */
+  enum Gate { BEAN, DECLARED, BEAN_OR_DECLARED }
+
+  /** A class-level co-annotation requirement (any-of; the FES record shape, re-declared). */
+  record CoAnnotation(String simpleName, List<String> canonicalNames) {}
+
+  /** One declarative annotation-surface row: all fields are load-bearing data. */
+  record AnnotationSurfaceRow(
+      String simpleName,
+      List<String> canonicalFqns,
+      Scope scope,
+      Kind kind,
+      Gate gate,
+      List<CoAnnotation> coAnnotations,
+      SemanticCallFacts.Certainty ceiling,
+      String rationale) {
+
+    AnnotationSurfaceRow {
+      if (simpleName == null || simpleName.isBlank()
+          || canonicalFqns == null || canonicalFqns.isEmpty()
+          || scope == null || kind == null || gate == null
+          || coAnnotations == null || ceiling == null
+          || rationale == null || rationale.isBlank()) {
+        throw new IllegalArgumentException("malformed surface row: " + simpleName);
+      }
+      canonicalFqns = List.copyOf(canonicalFqns);
+      coAnnotations = List.copyOf(coAnnotations);
+    }
+  }
+
+  private static final List<String> WS_RS_PATH = List.of("jakarta.ws.rs.Path", "javax.ws.rs.Path");
+  private static final List<String> WS_RS_CONSUMES =
+      List.of("jakarta.ws.rs.Consumes", "javax.ws.rs.Consumes");
+  private static final List<String> WS_RS_PRODUCES =
+      List.of("jakarta.ws.rs.Produces", "javax.ws.rs.Produces");
+  private static final SemanticCallFacts.Certainty ROUTE_CEILING =
+      SemanticCallFacts.Certainty.POSSIBLE;
+
+  private static List<String> verbSet(String verb) {
+    return List.of("jakarta.ws.rs." + verb, "javax.ws.rs." + verb);
+  }
+
+  private static List<String> verbs() {
+    return List.of("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS");
+  }
+
+  /** The seventeen pilot rows: one row per consumed site form. */
+  static List<AnnotationSurfaceRow> rows() {
+    List<AnnotationSurfaceRow> result = new ArrayList<>();
+    result.add(new AnnotationSurfaceRow("Path", WS_RS_PATH, Scope.CLASS_HEADER,
+        Kind.ROUTE_CLASS_GATE, Gate.DECLARED, List.of(), ROUTE_CEILING,
+        "#262: the Quarkus class route gate — jakarta/javax-only identity (the K81"
+            + " lookalike family, route edition; the #259 seam-wide precedent)."));
+    result.add(new AnnotationSurfaceRow("Path", WS_RS_PATH, Scope.CLASS_HEADER,
+        Kind.ROUTE_CLASS_VALUE, Gate.DECLARED, List.of(), ROUTE_CEILING,
+        "#262: the Quarkus class @Path value fallback (FRV:75) — canonical identity."));
+    result.add(new AnnotationSurfaceRow("Path", WS_RS_PATH, Scope.METHOD_BLOCK,
+        Kind.ROUTE_METHOD_VALUE, Gate.DECLARED, List.of(), ROUTE_CEILING,
+        "#262: the Quarkus method @Path values (FRS:276-278) + the :344 presence"
+            + " (methodPathsAllowed) — canonical identity, body-scoped guard."));
+    for (String verb : verbs()) {
+      result.add(new AnnotationSurfaceRow(verb, verbSet(verb), Scope.METHOD_BLOCK,
+          Kind.ROUTE_VERB, Gate.DECLARED, List.of(), ROUTE_CEILING,
+          "#262: the REST verb gate — jakarta/javax-only identity."));
+    }
+    result.add(new AnnotationSurfaceRow("Consumes", WS_RS_CONSUMES, Scope.CLASS_HEADER,
+        Kind.ROUTE_MEDIA_CLASS, Gate.DECLARED, List.of(), ROUTE_CEILING,
+        "#262: the media value arms (FRV:170-178) — canonical identity; the"
+            + " 'ALL REST annotation-identity sites' charter reading."));
+    result.add(new AnnotationSurfaceRow("Consumes", WS_RS_CONSUMES, Scope.METHOD_BLOCK,
+        Kind.ROUTE_MEDIA_METHOD, Gate.DECLARED, List.of(), ROUTE_CEILING,
+        "#262: the media value arms (FRV:170-178) — canonical identity."));
+    result.add(new AnnotationSurfaceRow("Produces", WS_RS_PRODUCES, Scope.CLASS_HEADER,
+        Kind.ROUTE_MEDIA_CLASS, Gate.DECLARED, List.of(), ROUTE_CEILING,
+        "#262: the media value arms (FRV:170-178) — canonical identity."));
+    result.add(new AnnotationSurfaceRow("Produces", WS_RS_PRODUCES, Scope.METHOD_BLOCK,
+        Kind.ROUTE_MEDIA_METHOD, Gate.DECLARED, List.of(), ROUTE_CEILING,
+        "#262: the media value arms (FRV:170-178) — canonical identity."));
+    result.add(new AnnotationSurfaceRow("Inject",
+        List.of("jakarta.inject.Inject", "javax.inject.Inject"),
+        Scope.METHOD_BLOCK, Kind.INJECTION_MARKER, Gate.BEAN, List.of(), ROUTE_CEILING,
+        "#262 (issuecomment-7682242120): the injection markers gain canonical"
+            + " identity beside the E-add-1 mask primitive."));
+    result.add(new AnnotationSurfaceRow("Autowired",
+        List.of("org.springframework.beans.factory.annotation.Autowired"),
+        Scope.METHOD_BLOCK, Kind.INJECTION_MARKER, Gate.BEAN, List.of(), ROUTE_CEILING,
+        "#262 (issuecomment-7682242120): the injection markers gain canonical"
+            + " identity; Autowired has no javax spelling."));
+    result.add(new AnnotationSurfaceRow("Resource",
+        List.of("jakarta.annotation.Resource", "javax.annotation.Resource"),
+        Scope.METHOD_BLOCK, Kind.INJECTION_MARKER, Gate.BEAN, List.of(), ROUTE_CEILING,
+        "#262 (issuecomment-7682242120): the injection markers gain canonical"
+            + " identity."));
+    return List.copyOf(result);
+  }
+
+  /** One row by kind + simple name (the site-consult key). */
+  static AnnotationSurfaceRow row(Kind kind, String simpleName) {
+    return rows().stream()
+        .filter(row -> row.kind() == kind && row.simpleName().equals(simpleName))
+        .findFirst()
+        .orElseThrow(() -> new IllegalArgumentException(
+            "no surface row for " + kind + "/" + simpleName));
+  }
+
+  /** The row's canonical set (the mirror-identity filter). */
+  static Set<String> canonicalSet(AnnotationSurfaceRow row) {
+    return Set.copyOf(row.canonicalFqns());
+  }
+
+  // ------------------------------------------------------------------
+  // Adapter 1 — PRESENCE: always mask, then the guarded canonical
+  // check (the #259 twin discipline as a structural invariant: a
+  // @Wrap(@Name(...)) VALUE never fires a gate).
+  // ------------------------------------------------------------------
+
+  /** True when the (masked) block declares a REAL canonical occurrence binding at {@code owner}'s scope. */
+  static boolean surfaceDeclared(
+      AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock) {
+    String masked = SourceMetadataScanner.maskAnnotationArguments(rawBlock);
+    return !SourceMetadataScanner.canonicalAnnotationOccurrences(
+        file, owner, masked, row.simpleName(), canonicalSet(row),
+        row.scope() == Scope.CLASS_HEADER).isEmpty();
+  }
+
+  /** The injection-marker consult: any of the three marker rows declaring canonically. */
+  static boolean injectionAnnotationDeclared(
+      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
+    for (String marker : List.of("Inject", "Autowired", "Resource")) {
+      if (surfaceDeclared(row(Kind.INJECTION_MARKER, marker), file, owner, rawBlock)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // ------------------------------------------------------------------
+  // Adapter 2 — VALUES: the guarded canonical occurrences over the RAW
+  // block (arguments preserved). The VALUE-nested leak (a canonical
+  // import + @Wrap(@Name("/leak"))) is the RESIDUAL_PINNED boundary —
+  // occurrences carry no positions, so nested values cannot be
+  // excluded without the raw-slicing redesign (ledger entry 10).
+  // ------------------------------------------------------------------
+
+  /** The canonical occurrences' argument texts, in order (the value channel's per-occurrence input). */
+  static List<String> surfaceOccurrenceArguments(
+      AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock) {
+    return SourceMetadataScanner.canonicalAnnotationOccurrences(
+            file, owner, rawBlock, row.simpleName(), canonicalSet(row),
+            row.scope() == Scope.CLASS_HEADER)
+        .stream()
+        .map(SourceMetadataScannerState.AnnotationOccurrence::arguments)
+        .toList();
+  }
+
+  /** The canonical occurrences' source spellings (the symbol-evidence channel; rendering NOT masked). */
+  static List<String> surfaceOccurrenceSources(
+      AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock) {
+    return SourceMetadataScanner.canonicalAnnotationOccurrences(
+            file, owner, rawBlock, row.simpleName(), canonicalSet(row),
+            row.scope() == Scope.CLASS_HEADER)
+        .stream()
+        .map(SourceMetadataScannerState.AnnotationOccurrence::source)
+        .toList();
+  }
+
+  /**
+   * The Quarkus path-value fallback over the canonical occurrences'
+   * arguments — the per-occurrence semantics of the former
+   * {@code pathValues} preserved verbatim (all-or-nothing on
+   * non-literal values, the TextLayer16:149-160 decline shape).
+   */
+  static List<String> pathValuesFromArguments(List<String> arguments) {
+    List<String> result = new ArrayList<>();
+    for (String args : arguments) {
+      String selected = SourceMetadataScanner.selectedValue(args, "value");
+      Optional<List<String>> literals = SourceMetadataScanner.literalPathValues(selected);
+      if (literals.isEmpty()) {
+        return List.of();
+      }
+      result.addAll(literals.get());
+    }
+    return List.copyOf(new LinkedHashSet<>(result));
+  }
+
+  /**
+   * The Quarkus media-value fallback over the canonical occurrences'
+   * arguments — the per-occurrence union semantics of the former
+   * {@code mediaValues} preserved verbatim (skip-blank, raw
+   * non-literal fallback, the MediaType constant map).
+   */
+  static List<String> mediaValuesFromArguments(List<String> arguments) {
+    return SourceMetadataScanner.mediaValues(
+        SourceMetadataScanner.values(arguments, null));
+  }
+
+  private AnnotationSurfaceRegistry() {}
+}

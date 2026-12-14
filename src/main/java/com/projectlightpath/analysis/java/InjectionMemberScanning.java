@@ -60,7 +60,14 @@ final class InjectionMemberScanning {
       // texts on the masked input carry blanked literal contents).
       String annotations = raw.substring(matcher.start(1), matcher.end(1));
       String trailingModifiers = raw.substring(matcher.start(2), matcher.end(2));
-      if (!scanner.hasInjectionAnnotation(annotations)) {
+      // #262 registry pilot: the marker consult gains canonical identity
+      // (the three INJECTION_MARKER rows; the E-add-1 mask lives inside
+      // the adapter). The owner hoist is behavior-neutral (a pure
+      // function; the in-header-literal shape still dies at the
+      // innermost check below).
+      String owner = scanner.typeContaining(file, matcher.start());
+      if (!AnnotationSurfaceRegistry.injectionAnnotationDeclared(
+          file, owner, annotations)) {
         continue;
       }
       // #246 item C (CDI 4.1 §3.6) + §CR1 P2/P8: an injected field is
@@ -107,7 +114,6 @@ final class InjectionMemberScanning {
           || "interface".equals(innermost.kind())) {
         continue;
       }
-      String owner = scanner.typeContaining(file, matcher.start());
       if (SourceMetadataScanner.isAnonymousOwner(owner)) {
         // #246 item A: an anonymous class is never a bean — its
         // members are not injection points in ANY framework's
@@ -146,8 +152,13 @@ final class InjectionMemberScanning {
       JavacFrameworkAnnotations javac) {
     List<InjectionPoint> result = new ArrayList<>();
     for (MethodInfo method : SourceMetadataScanner.methods(file)) {
+      // #262 registry pilot: the owner is hoisted (behavior-neutral —
+      // the #77/#90 declarationStart normalization is a pure function)
+      // for the canonical marker consult.
+      String owner = scanner.ownerTypeFor(file, method);
       if (method.name().equals(file.simpleTypeName())
-          || !scanner.hasInjectionAnnotation(method.annotationBlock())) {
+          || !AnnotationSurfaceRegistry.injectionAnnotationDeclared(
+              file, owner, method.annotationBlock())) {
         continue;
       }
       // #246 item C (CDI 4.1 §3.6): only a NON-STATIC method can be an
@@ -160,7 +171,6 @@ final class InjectionMemberScanning {
       // a member declared after a nested type is owned by its true
       // declaring type, not the nested type the raw extraction
       // start anchored on.
-      String owner = scanner.ownerTypeFor(file, method);
       if (SourceMetadataScanner.isAnonymousOwner(owner)) {
         // #246 item A: an anonymous class is never a bean — an
         // initializer method in an anonymous body is not an

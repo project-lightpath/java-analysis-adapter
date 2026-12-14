@@ -67,12 +67,23 @@ final class FrameworkRouteValues {
       String classBlock,
       List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors) {
     if (framework == AnalysisContext.Framework.QUARKUS) {
+      // #262 registry pilot: the Path class-value row supplies BOTH the
+      // canonical textual parity set and the canonical mirror set — a
+      // lookalike mirror is never adopted and a lookalike occurrence
+      // never extracts (the row-filtered value channel).
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow pathRow =
+          AnnotationSurfaceRegistry.row(
+              AnnotationSurfaceRegistry.Kind.ROUTE_CLASS_VALUE, "Path");
+      List<String> classPathArguments = AnnotationSurfaceRegistry
+          .surfaceOccurrenceArguments(pathRow, file, file.typeName(), classBlock);
       JavacFrameworkAnnotationValues.PathValuesOutcome outcome =
           JavacFrameworkAnnotationValues.pathValuesOutcome(
-              classMirrors, classBlock, "Path");
+              classMirrors, "Path", classPathArguments,
+              AnnotationSurfaceRegistry.canonicalSet(pathRow));
       return new ClassValues(
           outcome.value()
-              .orElseGet(() -> scanner.pathValues(classBlock, "Path")),
+              .orElseGet(() -> AnnotationSurfaceRegistry
+                  .pathValuesFromArguments(classPathArguments)),
           SourceMetadataScanner.SUPPORTED_HTTP_METHODS,
           routeAbstention(file.typeName(), outcome.mirrorUnattributed()));
     }
@@ -168,14 +179,30 @@ final class FrameworkRouteValues {
     JavacFrameworkAnnotationValues.ValuesOutcome classOutcome;
     JavacFrameworkAnnotationValues.ValuesOutcome methodOutcome;
     if (question.framework() == AnalysisContext.Framework.QUARKUS) {
+      // #262 registry pilot: the media rows supply the canonical textual
+      // parity sets (class block header form, method block body form)
+      // and the canonical mirror set — both value channels row-filtered.
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow classRow =
+          AnnotationSurfaceRegistry.row(
+              AnnotationSurfaceRegistry.Kind.ROUTE_MEDIA_CLASS, classAnnotation);
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow methodRow =
+          AnnotationSurfaceRegistry.row(
+              AnnotationSurfaceRegistry.Kind.ROUTE_MEDIA_METHOD, classAnnotation);
+      List<String> classArguments = AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
+          classRow, question.file(), question.file().typeName(), classBlock);
+      List<String> methodArguments = AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
+          methodRow, question.file(),
+          scanner.ownerTypeFor(question.file(), question.method()), methodBlock);
       classOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
-          question.classMirrors(), question.file(), classBlock, classAnnotation, null, false);
+          question.classMirrors(), classAnnotation, null, classArguments,
+          AnnotationSurfaceRegistry.canonicalSet(classRow));
       methodOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
-          question.methodMirrors(), question.file(), methodBlock, classAnnotation, null, false);
+          question.methodMirrors(), classAnnotation, null, methodArguments,
+          AnnotationSurfaceRegistry.canonicalSet(methodRow));
       classValues = classOutcome.value()
-          .orElseGet(() -> scanner.mediaValues(classBlock, classAnnotation, null));
+          .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(classArguments));
       methodValues = methodOutcome.value()
-          .orElseGet(() -> scanner.mediaValues(methodBlock, classAnnotation, null));
+          .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(methodArguments));
     } else {
       classOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
           question.classMirrors(), question.file(), classBlock, "RequestMapping", attribute, true);

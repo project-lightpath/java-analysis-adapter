@@ -92,6 +92,26 @@ final class JavacFrameworkAnnotationValues {
         false);
   }
 
+  /**
+   * The #262 registry-pilot form (the Quarkus media arms): the
+   * pre-computed canonical textual set + the row's canonical mirror
+   * set — see {@link #argumentsOutcome(List, String, List, Set)}.
+   */
+  static ValuesOutcome valuesOutcome(
+      List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
+      String annotation,
+      String attribute,
+      List<String> textual,
+      java.util.Set<String> canonicalSet) {
+    ArgumentsOutcome args = argumentsOutcome(mirrors, annotation, textual, canonicalSet);
+    if (args.mirrorUnattributed()) {
+      return new ValuesOutcome(Optional.empty(), true);
+    }
+    return new ValuesOutcome(
+        args.value().map(arg -> SourceMetadataScanner.values(List.of(arg), attribute)),
+        false);
+  }
+
   /** Spring mapping paths (value/path attributes) from the index. */
   static Optional<List<String>> mappingPaths(
       List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
@@ -152,16 +172,24 @@ final class JavacFrameworkAnnotationValues {
    * caller's textual re-guess is known-contaminated
    * ({@code mirrorUnattributable}).
    */
+  /**
+   * QUARKUS literal path values, with the issue #209 conflict flag —
+   * the #262 registry-pilot form: the caller supplies the canonical
+   * occurrence arguments (the row-filtered textual parity set) and
+   * the row's canonical mirror set. On the count-parity conflict the
+   * seam first tries the mirror-answer (a value-bearing SET-MATCHING
+   * mirror, usable render, literals present); when the mirror cannot
+   * yield a usable answer the conflict is UNPROVABLE and the caller's
+   * textual re-guess is known-contaminated ({@code mirrorUnattributable}).
+   */
   static PathValuesOutcome pathValuesOutcome(
       List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
-      String block,
-      String annotation) {
-    List<String> textual = SourceMetadataScanner.annotationArguments(block, annotation);
-    // Occurrence-count parity, as in arguments(): the textual consumers
-    // union over every occurrence; the index answers from one mirror.
+      String annotation,
+      List<String> textual,
+      java.util.Set<String> canonicalSet) {
     if (textual.size() != 1) {
       Optional<JavacSourceSymbolIndex.AnnotationInfo> mirror =
-          uniqueMirror(mirrors, annotation, false);
+          uniqueMirror(mirrors, annotation, canonicalSet);
       if (mirror.isPresent() && mirrorCovers(mirror.orElseThrow(), textual)) {
         Optional<List<String>> answered = mirrorPathAnswer(mirror.orElseThrow());
         if (answered.isPresent()) {
@@ -172,7 +200,7 @@ final class JavacFrameworkAnnotationValues {
       return PathValuesOutcome.DECLINED;
     }
     return new PathValuesOutcome(
-        uniqueMirror(mirrors, annotation, false)
+        uniqueMirror(mirrors, annotation, canonicalSet)
             .filter(mirror -> mirrorCovers(mirror, textual))
             // CR-round follow-up F1 (PR #216): sentinel-bearing mirrors
             // decline on the clean arm.
@@ -276,6 +304,45 @@ final class JavacFrameworkAnnotationValues {
   }
 
   /**
+   * The #262 registry-pilot form: the textual parity set is
+   * PRE-COMPUTED by the caller (the canonical occurrence arguments of
+   * the surface row) and the mirror filter is the row's canonical SET
+   * (a {@code demo.Path} lookalike mirror is never adopted; a
+   * canonical REST mirror stays VALUES-authoritative). The Quarkus
+   * value arms use this form.
+   */
+  static ArgumentsOutcome argumentsOutcome(
+      List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
+      String annotation,
+      List<String> textual,
+      java.util.Set<String> canonicalSet) {
+    // Occurrence-count parity, as in the boolean form: the textual
+    // consumers union over every occurrence (a nested @Name inside
+    // another annotation's arguments counts), while the index path
+    // answers from the one declaration mirror — any count other than
+    // exactly one declines.
+    if (textual.size() != 1) {
+      Optional<JavacSourceSymbolIndex.AnnotationInfo> mirror =
+          uniqueMirror(mirrors, annotation, canonicalSet);
+      if (mirror.isPresent() && mirrorCovers(mirror.orElseThrow(), textual)) {
+        Optional<String> answered = mirrorAnswer(mirror.orElseThrow());
+        if (answered.isPresent()) {
+          return new ArgumentsOutcome(answered, false);
+        }
+        return new ArgumentsOutcome(Optional.empty(), true);
+      }
+      return ArgumentsOutcome.DECLINED;
+    }
+    return new ArgumentsOutcome(
+        uniqueMirror(mirrors, annotation, canonicalSet)
+            .filter(mirror -> mirrorCovers(mirror, textual))
+            .filter(JavacFrameworkAnnotationValues::mirrorReadable)
+            .map(JavacFrameworkAnnotations::renderedArguments)
+            .filter(JavacFrameworkAnnotations::renderIsUsable),
+        false);
+  }
+
+  /**
    * Returns the unique gate-matching mirror's arguments, or declines
    * (issue #209: the package-private outcome surface for the route
    * callers, which need the unprovable-conflict flag to mark their
@@ -336,16 +403,31 @@ final class JavacFrameworkAnnotationValues {
         false);
   }
 
+  /**
+   * Returns the unique gate-accepted mirror for one annotation name
+   * (#262 registry pilot): the SET-parameterized form. {@code null}
+   * keeps the pre-pilot no-filter behavior; a set adopts only mirrors
+   * whose canonical name it contains.
+   */
+  static Optional<JavacSourceSymbolIndex.AnnotationInfo> uniqueMirror(
+      List<JavacSourceSymbolIndex.AnnotationInfo> mirrors, String name,
+      java.util.Set<String> canonicalSet) {
+    List<JavacSourceSymbolIndex.AnnotationInfo> matches = mirrors.stream()
+        .filter(mirror -> JavacFrameworkAnnotations.simpleName(mirror).equals(name))
+        .filter(mirror -> canonicalSet == null
+            || canonicalSet.contains(mirror.canonicalName()))
+        .toList();
+    return matches.size() == 1 ? Optional.of(matches.get(0)) : Optional.empty();
+  }
+
   /** Returns the unique mirror for one gate-accepted annotation name. */
   static Optional<JavacSourceSymbolIndex.AnnotationInfo> uniqueMirror(
       List<JavacSourceSymbolIndex.AnnotationInfo> mirrors, String name, boolean canonical) {
-    List<JavacSourceSymbolIndex.AnnotationInfo> matches = mirrors.stream()
-        .filter(mirror -> JavacFrameworkAnnotations.simpleName(mirror).equals(name))
-        .filter(mirror -> !canonical
-            || SourceMetadataScanner.canonicalSpringAnnotationTypes(name)
-                .contains(mirror.canonicalName()))
-        .toList();
-    return matches.size() == 1 ? Optional.of(matches.get(0)) : Optional.empty();
+    // The boolean form delegates: canonical=true resolves the MERGED
+    // Spring set (route+proxy+bean maps — the condition lane's
+    // JFCV:96 semantics stay byte-identical); false keeps no filter.
+    return uniqueMirror(mirrors, name,
+        canonical ? SourceMetadataScanner.canonicalSpringAnnotationTypes(name) : null);
   }
 
   /**

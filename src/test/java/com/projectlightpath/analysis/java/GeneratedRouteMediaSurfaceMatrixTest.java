@@ -183,9 +183,13 @@ final class GeneratedRouteMediaSurfaceMatrixTest {
             : "  @" + name + "(\"application/json\")\n"
                 + "  @Wrap" + name + "(@" + name + "(\"text/csv\"))\n"
                 + "  @jakarta.ws.rs.GET public String h(String r) { return r; }";
-        write(root, "demo/Usage.java", usage(classBlock, block, method));
+        write(root, "demo/Usage.java",
+            usage(classBlock, block, method).replace("package demo;\n",
+                "package demo;\nimport jakarta.ws.rs." + name + ";\n"));
         // Matrix row 10 (RESIDUAL_PINNED, ledger entry 10): the
-        // VALUE-nested media value still extracts after GREEN.
+        // VALUE-nested media value still extracts after GREEN (the
+        // canonical import makes BOTH the direct and the nested
+        // occurrence bind canonically — the leak premise).
         assertValues.accept(quarkusRoutes(temp, root), CALLEE,
             List.of("application/json", "text/csv"));
       }));

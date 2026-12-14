@@ -108,14 +108,20 @@ static String computeTypeContaining(SourceFile file, int index) {
   }
 
 static List<String> routeAnnotations(
-      SourceFile file, String block, AnalysisContext.Framework framework) {
+      SourceFile file, String owner, String block, AnalysisContext.Framework framework) {
     List<String> candidates = framework == AnalysisContext.Framework.QUARKUS
         ? List.of("POST", "GET", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
         : List.of("PostMapping", "GetMapping", "PutMapping", "PatchMapping", "DeleteMapping", "RequestMapping");
     List<String> result = new ArrayList<>();
     for (String name : candidates) {
       if (framework == AnalysisContext.Framework.QUARKUS
-          ? hasAnnotation(block, name)
+          // #262 registry pilot: the verb gate consults the ROUTE_VERB
+          // rows (the adapter masks internally — the RAW block flows in;
+          // a lookalike @GET or a @Wrap(@GET) VALUE never admits).
+          ? AnnotationSurfaceRegistry.surfaceDeclared(
+              AnnotationSurfaceRegistry.row(
+                  AnnotationSurfaceRegistry.Kind.ROUTE_VERB, name),
+              file, owner, block)
           : canonicalSpringAnnotation(file, block, name)) {
         result.add(name);
       }
@@ -166,23 +172,66 @@ static boolean hasExplicitMappingPath(SourceFile file, String block, String anno
 
 static List<String> routeSymbols(
       SourceFile file,
+      String classOwner,
+      String methodOwner,
       String classBlock,
       String methodBlock,
       AnalysisContext.Framework framework,
       String annotationName) {
     List<String> symbols = new ArrayList<>();
     if (framework == AnalysisContext.Framework.QUARKUS) {
-      addSymbols(symbols, classBlock, "Path", "Consumes", "Produces");
-      addSymbols(symbols, methodBlock, "Path", "Consumes", "Produces");
+      // #262 registry pilot: the QUARKUS symbol arms take the canonical
+      // occurrences' sources over the RAW blocks (rendering deliberately
+      // NOT masked — the zero-edit symbol-contract boundary note; a
+      // lookalike spelling never renders as route evidence).
+      addSurfaceSymbols(symbols, file, classOwner, classBlock,
+          AnnotationSurfaceRegistry.Scope.CLASS_HEADER, "Path", "Consumes", "Produces");
+      addSurfaceSymbols(symbols, file, methodOwner, methodBlock,
+          AnnotationSurfaceRegistry.Scope.METHOD_BLOCK, "Path", "Consumes", "Produces");
     } else {
       addCanonicalSymbols(symbols, file, classBlock, "RequestMapping", "RestController");
     }
     if (framework == AnalysisContext.Framework.QUARKUS) {
-      addSymbols(symbols, methodBlock, annotationName);
+      addSurfaceSymbols(symbols, file, methodOwner, methodBlock,
+          AnnotationSurfaceRegistry.Scope.METHOD_BLOCK, annotationName);
     } else {
       addCanonicalSymbols(symbols, file, methodBlock, annotationName);
     }
     return List.copyOf(symbols);
+  }
+
+  /** Adds one registry row's canonical occurrence sources (the QUARKUS symbol arm). */
+  private static void addSurfaceSymbols(
+      List<String> symbols,
+      SourceFile file,
+      String owner,
+      String block,
+      AnnotationSurfaceRegistry.Scope scope,
+      String... names) {
+    for (String name : names) {
+      for (String source : AnnotationSurfaceRegistry.surfaceOccurrenceSources(
+          AnnotationSurfaceRegistry.row(symbolKind(name, scope), name),
+          file, owner, block)) {
+        symbols.add(source);
+      }
+    }
+  }
+
+  /** The row kind serving one symbol name at one scope form. */
+  private static AnnotationSurfaceRegistry.Kind symbolKind(
+      String name, AnnotationSurfaceRegistry.Scope scope) {
+    boolean classHeader = scope == AnnotationSurfaceRegistry.Scope.CLASS_HEADER;
+    if ("Path".equals(name)) {
+      return classHeader
+          ? AnnotationSurfaceRegistry.Kind.ROUTE_CLASS_GATE
+          : AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE;
+    }
+    if ("Consumes".equals(name) || "Produces".equals(name)) {
+      return classHeader
+          ? AnnotationSurfaceRegistry.Kind.ROUTE_MEDIA_CLASS
+          : AnnotationSurfaceRegistry.Kind.ROUTE_MEDIA_METHOD;
+    }
+    return AnnotationSurfaceRegistry.Kind.ROUTE_VERB;
   }
 
   /** Recognizes the bounded Spring component stereotype subset. */

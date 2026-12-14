@@ -81,6 +81,61 @@ final class EntrySurfaceCoverageLedgerTest {
   }
 
   // ------------------------------------------------------------------
+  // The GREEN-stage registry checks (the full rows-vs-ledger form):
+  // row well-formedness and the ceiling machine-check.
+  // ------------------------------------------------------------------
+
+  @Test
+  void registryRowsAreWellFormedAndUnique() {
+    List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> rows =
+        AnnotationSurfaceRegistry.rows();
+    assertEquals(17, rows.size(), "the pilot's seventeen rows (one per consumed site form)");
+    Set<String> identities = rows.stream()
+        .map(row -> row.kind() + "/" + row.simpleName())
+        .collect(Collectors.toSet());
+    assertEquals(rows.size(), identities.size(), "row identity (kind, simpleName) must be unique");
+    for (AnnotationSurfaceRegistry.AnnotationSurfaceRow row : rows) {
+      assertFalse(row.canonicalFqns().isEmpty(), "canonical set required: " + row);
+      assertFalse(row.rationale().isBlank(), "per-row rationale required: " + row);
+      assertEquals(SemanticCallFacts.Certainty.POSSIBLE, row.ceiling(),
+          "the pilot's rows cap at POSSIBLE (BFMRF:53-55 / the injection ladder): " + row);
+      assertTrue(row.coAnnotations().isEmpty(),
+          "coAnnotations are MIGRATION-SCHEMA-ONLY in the pilot (documented inert marker): "
+              + row);
+    }
+  }
+
+  /**
+   * The ceiling machine-check: every route/injection fact emitted from
+   * a canonical fixture stays at or below its rows' ceiling — a
+   * drifted ceiling makes the coverage declaration wrong while tests
+   * stay green; this cell makes it fail loudly instead.
+   */
+  @Test
+  void emittedFactsNeverExceedTheirRowsCeiling() throws IOException {
+    Path sourceRoot = temp.resolve("ceiling-check/quarkus/src/main/java");
+    write(sourceRoot, "demo/Usage.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.GET;
+        import jakarta.ws.rs.Path;
+        @Path("/x") public class Usage {
+          @Inject public Usage(Helper helper) { }
+          @GET public String h(String r) { return r; }
+        }
+        """);
+    write(sourceRoot, "demo/Helper.java", "package demo;\npublic class Helper { }\n");
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, sourceRoot);
+    assertFalse(facts.frameworkFacts().isEmpty(), "the canonical fixture must emit facts");
+    for (SemanticCallFacts.Fact fact : facts.frameworkFacts()) {
+      assertTrue(
+          fact.certainty() == SemanticCallFacts.Certainty.POSSIBLE
+              || fact.certainty() == SemanticCallFacts.Certainty.UNRESOLVED,
+          "fact exceeds the pilot rows' POSSIBLE ceiling: " + fact);
+    }
+  }
+
+  // ------------------------------------------------------------------
   // K262m1 — Quarkus inherited-handler miss (pinned, issue #262).
   // ------------------------------------------------------------------
 
