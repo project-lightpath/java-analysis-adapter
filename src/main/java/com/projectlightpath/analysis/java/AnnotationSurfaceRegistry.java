@@ -21,10 +21,10 @@ import java.util.Set;
  * opportunistically); the Quarkus REST family and the three injection
  * markers are the pilot's seventeen rows.
  *
- * <p>The generated trust mechanism: the JLS matrix (lookalike decline,
- * canonical admit, javax admit, qualified admit, namesake-shadow
- * decline, header-scope pin, nested-value gate decline,
- * mixed-occurrence values, leak pin) is generated per row by
+ * <p>The trust mechanism is generated from each row: the JLS matrix
+ * (lookalike decline, canonical admit, javax admit, qualified admit,
+ * namesake-shadow decline, header-scope pin, nested-value gate
+ * decline, mixed-occurrence values, leak pin) is generated per row by
  * {@code Generated*SurfaceMatrixTest} — no family can skip a matrix
  * cell.
  *
@@ -32,12 +32,18 @@ import java.util.Set;
  * in the pilot (declared for the registry-b/c consumers and future
  * family migrations; no adapter consumes them — the explicit inert
  * marker, never silent). {@code ceiling} is machine-checked: the
- * consistency test asserts emitted facts never exceed their row's
- * ceiling, so the coverage declaration cannot silently drift.
+ * consistency test asserts every row declares the pilot's POSSIBLE
+ * ceiling and that emitted facts never exceed it, so the coverage
+ * declaration cannot silently drift.
  */
 final class AnnotationSurfaceRegistry {
 
-  /** The occurrence scope forms the pilot's rows use (schema-live; PARAMETER machinery deferred). */
+  /**
+   * The occurrence scope forms the pilot's rows use. PARAMETER is
+   * deliberately ABSENT (round-3 finding 6): a future PARAMETER row
+   * requires an explicit enum addition — it cannot be silently added
+   * to a generator that has no harness for it.
+   */
   enum Scope { CLASS_HEADER, METHOD_BLOCK }
 
   /** The engine-adapter + generated-cell harness selector. */

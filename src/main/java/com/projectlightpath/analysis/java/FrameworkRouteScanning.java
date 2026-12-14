@@ -172,9 +172,10 @@ final class FrameworkRouteScanning {
       MethodInfo method = request.method();
       JavacFrameworkAnnotations javac = JavacFrameworkAnnotations.of(scanner);
       // #262: the method owner (the $-form runtime name, the same value
-      // the mirror lookup uses) is computed ONCE and threads through
-      // the verb gate, the value arms, the :344 presence, and the
-      // symbol adds.
+      // the mirror lookup uses) is computed ONCE for the verb gate, the
+      // value arms, and the :344 presence; routeVariants recomputes it
+      // for the symbol adds (a pure function, the plan-sanctioned
+      // recompute-at-the-call-site shape).
       String methodOwner = scanner.ownerTypeFor(file, method);
       List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors =
           javac.typeAnnotations(file).orElse(List.of());

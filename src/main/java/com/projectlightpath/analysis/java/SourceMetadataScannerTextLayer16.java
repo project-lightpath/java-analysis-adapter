@@ -151,20 +151,6 @@ static List<String> requestMappingHttpMethods(SourceFile file, String block) {
     return List.copyOf(new LinkedHashSet<>(result));
   }
 
-  /** Extracts literal route path values from an annotation. */
-static List<String> pathValues(String block, String annotation) {
-    List<String> result = new ArrayList<>();
-    for (String args : annotationArguments(block, annotation)) {
-      String selected = selectedValue(args, "value");
-      Optional<List<String>> literals = literalPathValues(selected);
-      if (literals.isEmpty()) {
-        return List.of();
-      }
-      result.addAll(literals.get());
-    }
-    return List.copyOf(new LinkedHashSet<>(result));
-  }
-
 static boolean hasExplicitMappingPath(SourceFile file, String block, String annotation) {
     return annotationArguments(file, block, annotation).stream()
         .anyMatch(args -> attributeValue(args, "value") != null || attributeValue(args, "path") != null);

@@ -164,15 +164,6 @@ final class JavacFrameworkAnnotationValues {
   }
 
   /**
-   * QUARKUS literal path values from the index, with the issue #209
-   * conflict flag. On the count-parity conflict the seam first tries
-   * the mirror-answer (value-bearing mirror, usable render, literals
-   * present — the same chain a clean site uses); when the mirror
-   * cannot yield a usable answer the conflict is UNPROVABLE and the
-   * caller's textual re-guess is known-contaminated
-   * ({@code mirrorUnattributable}).
-   */
-  /**
    * QUARKUS literal path values, with the issue #209 conflict flag —
    * the #262 registry-pilot form: the caller supplies the canonical
    * occurrence arguments (the row-filtered textual parity set) and
