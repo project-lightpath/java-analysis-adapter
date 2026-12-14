@@ -42,7 +42,7 @@ NEW ADDRESSABLE FINDINGS).
   attributes) together with PLAN-102's existing C2 cell.
 - **Without metadata it still grades `unique_candidate_wiring`**: the
   `spring-binding-absent` scenario (full pipeline) plus PLAN-102's C1.
-- **Tests cover both cases**: H1–H22/H16b (26 harness-lane cells against
+- **Tests cover both cases**: H1–H22/H16b plus two R1 boundary cells (28 harness-lane cells against
   the test-owned mini bean factory) and G1–G8 (11 new e2e scenarios).
 
 ## EVIDENCE_258 receipts (scratch run, outside the tree)

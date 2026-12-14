@@ -56,7 +56,10 @@ runtime classpath and runs it with that classpath:
 ```
 javac -cp <app-classes:app-runtime-classpath> -d <out> SpringBindingMetadataCapture.java
 java  -cp <out>:<app-classes:app-runtime-classpath> SpringBindingMetadataCapture \
-      <app-main-class> --output=<bindings.json> [--spring.args=...]
+      <app-main-class> --output=<bindings.json> --app-packages=com.example
+
+Unknown `--` options abort with usage (fail closed: a typo'd flag must
+not pass silently, impl-review R1-4).
 ```
 
 The harness boots the application via `org.springframework.boot.SpringApplication#run`
@@ -90,8 +93,16 @@ the live `ConfigurableListableBeanFactory`, and writes the
   `repository`) — with `declaringType` and `producerMethod` on producer
   rows (R7-3; the contract and `candidateMetadataMatches` read both) —
   `active` per the instantiation rule below, `primary`
-  from the bean definition, `profiles` /
-  `qualifiers` when the definition carries them.
+  from the bean definition. **Definition-level qualifier/profile
+  evidence is a declared abstention (impl-review R1-1):** the
+  bean-definition surface the harness reads does not carry
+  annotation-declared qualifiers or profiles, so the rows emit NO
+  qualifier/profile fields and the adapter's empty-list wildcard
+  semantics apply (an absent qualifier list never filters a candidate;
+  `resolvedQualifiersCompatible` treats empty as wildcard on BOTH
+  sides). Non-public constructors are likewise a declared abstention
+  (Spring autowires package-private constructors; the harness walks
+  public ones only — impl-review R1-2).
 - **Resolved bindings.** For every app bean, reflect the bean class's
   injection points (the single constructor, or the `@Autowired`-annotated
   constructor/field/setter — member names read reflectively;
