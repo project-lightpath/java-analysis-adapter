@@ -201,6 +201,22 @@ static List<Parameter> parameters(SourceFile file, String source) {
       }
       String type = cleaned.substring(0, separator).trim();
       String name = cleaned.substring(separator + 1).trim();
+      // #274 item 1 (4918885360): post-name array dimension ranks
+      // belong to the TYPE — `Helper\th[]` is Helper[]/h (the [] may
+      // follow the declarator name, JLS 8.4.1). The relocation runs on
+      // the NAME token only (Unicode identifier classes, compact []
+      // groups): `Helper[]\th` keeps its type-side ranks, the overlap
+      // `Helper[]\th[]` composes to Helper[][]/h, and receiver/scalar
+      // shapes are untouched. The ranks previously stayed on the name
+      // and parameter.type() corrupted the emitted evidence and the
+      // javac-descriptor repair paths.
+      java.util.regex.Matcher postNameDims = java.util.regex.Pattern
+          .compile("([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)((?:\\[\\])+)")
+          .matcher(name);
+      if (postNameDims.matches()) {
+        type = type + postNameDims.group(2);
+        name = postNameDims.group(1);
+      }
       if (type.endsWith("...")) {
         type = type.substring(0, type.length() - 3) + "[]";
       }
