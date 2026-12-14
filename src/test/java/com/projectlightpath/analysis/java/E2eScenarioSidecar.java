@@ -196,7 +196,7 @@ final class E2eScenarioSidecar {
     }
   }
 
-  /** Fail-loud row check: unknown fields and missing required fields both throw. */
+  /** Fail-loud row check: unknown fields, missing required fields, and wrong field TYPES all throw. */
   private static void validateBindingRow(JsonNode row, Path scenarioDirectory,
       String listField, Set<String> allowedFields, Set<String> requiredFields) {
     rejectUnknownFields(row, scenarioDirectory,
@@ -204,6 +204,34 @@ final class E2eScenarioSidecar {
     for (String required : requiredFields) {
       requireField(row, scenarioDirectory,
           "frameworkBindingMetadata." + listField + " row", required);
+    }
+    // Type discipline (review finding 5): a mistyped boolean silently
+    // becomes false via asBoolean, flipping a G-cell's arm invisibly.
+    String rowLabel = "frameworkBindingMetadata." + listField + " row";
+    for (String booleanField : new String[] {"active", "selected",
+        "alternative", "primary", "included"}) {
+      JsonNode value = row.path(booleanField);
+      if (!value.isMissingNode() && !value.isNull() && !value.isBoolean()) {
+        throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+            + ": " + rowLabel + " field '" + booleanField + "' must be a boolean, got "
+            + value.getNodeType());
+      }
+    }
+    for (String listField2 : new String[] {"contracts", "qualifiers",
+        "profiles", "conditions"}) {
+      JsonNode value = row.path(listField2);
+      if (!value.isMissingNode() && !value.isArray()) {
+        throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+            + ": " + rowLabel + " field '" + listField2 + "' must be an array, got "
+            + value.getNodeType());
+      }
+    }
+    JsonNode parameterIndex = row.path("parameterIndex");
+    if (!parameterIndex.isMissingNode() && !parameterIndex.isNull()
+        && !parameterIndex.isInt()) {
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": " + rowLabel + " field 'parameterIndex' must be an integer, got "
+          + parameterIndex.getNodeType());
     }
   }
 

@@ -100,8 +100,17 @@ NEW ADDRESSABLE FINDINGS).
   `spring-binding-identity-claim`; follow-up candidate: an
   identity-vs-type cross-check at the join.
 - **Harness abstentions (declared, pinned):** inherited-superclass
-  injection points, `@Resource`/`@Inject` members, non-singleton
-  scopes, `ObjectProvider`/`Provider` and collection shapes.
+  injection points, `@Resource`/`@Inject` members, non-public
+  constructors, non-singleton scopes, `ObjectProvider`/`Provider` and
+  collection shapes, and definition-level qualifier/profile evidence
+  (not observable through the bean-definition surface; emitted rows
+  carry no qualifier/profile fields and the adapter's empty-list
+  wildcard semantics apply).
+- **Binding-row digest identity (impl-review R1-6):** the row id
+  digests owner/member/parameterIndex, so two same-named setter
+  overloads (parameterIndex null both) share an id; the join filters
+  by injectionType so each injection point still sees one row. Benign
+  today (no setter overloads in the demo); revisit if one appears.
 - **Demo-repo wiring** (`run-demo.sh` capture step + 0.2.0 context) is
   the named follow-up PR in project-lightpath/
   java-analysis-adapter-demo; acceptance closure spans the two repos

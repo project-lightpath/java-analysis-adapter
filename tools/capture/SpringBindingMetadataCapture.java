@@ -39,11 +39,18 @@ import java.util.Set;
  * and returns non-zero.
  *
  * <p>Declared abstentions (PLAN-258 D2): inherited-superclass injection
- * points, {@code @Resource}/{@code @Inject} members, non-singleton-scoped
- * beans, {@code ObjectProvider}/{@code Provider} shapes, and
- * collection/array/map injection emit no rows. The
+ * points, {@code @Resource}/{@code @Inject} members, non-public
+ * constructors, non-singleton-scoped beans,
+ * {@code ObjectProvider}/{@code Provider} shapes, collection/array/map
+ * injection, and definition-level qualifier/profile evidence emit no
+ * claims — qualifier and profile attributes are not observable through
+ * the bean-definition surface the harness reads, so the emitted rows
+ * carry no qualifier/profile fields and the adapter's empty-list
+ * wildcard semantics apply (an ABSENT qualifier list never filters a
+ * candidate; review finding 1). The
  * {@code --app-packages} gate fails closed: an empty list matches
- * nothing and default-package (dot-less) class names are outside it.
+ * nothing, an unknown {@code --} option aborts with usage, and
+ * default-package (dot-less) class names are outside the gate.
  */
 public final class SpringBindingMetadataCapture {
 
@@ -64,7 +71,15 @@ public final class SpringBindingMetadataCapture {
         output = arg.substring("--output=".length());
       } else if (arg.startsWith("--app-packages=")) {
         appPackages = arg.substring("--app-packages=".length());
-      } else if (!arg.startsWith("--")) {
+      } else if (arg.startsWith("--")) {
+        // Fail closed on unknown options: a typo'd flag (or a typo'd
+        // --app-packages value writing a valid-looking zero-row envelope)
+        // must not pass silently (review finding 4).
+        System.err.println("capture: unknown option '" + arg + "'");
+        System.err.println("usage: SpringBindingMetadataCapture <app-main-class>"
+            + " --output=<file> --app-packages=a,b");
+        return 2;
+      } else {
         mainClass = arg;
       }
     }

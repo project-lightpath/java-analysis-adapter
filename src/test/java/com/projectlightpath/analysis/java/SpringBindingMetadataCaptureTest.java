@@ -317,6 +317,39 @@ class SpringBindingMetadataCaptureTest {
     assertEquals("a.B", envelope.path("candidates").get(0).path("candidateType").asText());
   }
 
+  /** R1-3: the gate's own package-prefix boundary, probed empirically. */
+  @Test
+  void h11PackagePrefixOverlapExcludes() throws Exception {
+    JsonNode shorter = capture(new Fixture()
+        .bean("x", "demo.X", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public class X {}\n")
+        .appPackages("dem"));
+    assertEquals(0, shorter.path("candidates").size(),
+        "'dem' must not match package 'demo' (startsWith('dem.') is false)");
+
+    JsonNode longer = capture(new Fixture()
+        .bean("y", "demox.Y", new String[0])
+        .sources(
+            "package demox;\n"
+                + "public class Y {}\n")
+        .appPackages("demo"));
+    assertEquals(0, longer.path("candidates").size(),
+        "'demo' must not match package 'demox' (prefix without the dot boundary)");
+  }
+
+  /** R1-4: an unknown -- option aborts with usage instead of passing silently. */
+  @Test
+  void h11UnknownOptionFailsClosed() throws Exception {
+    CaptureRun run = compileAndBoot(new Fixture()
+        .sources("package demo;\npublic class Application {}\n")
+        .appPackages("demo")
+        .extraArgs("--app-package=demo"));
+    assertEquals(2, run.exitCode());
+    assertFalse(Files.exists(run.outputFile()));
+  }
+
   @Test
   void h11BeanNameThatIsAPackagePrefixOfAnotherBeanEmitsBothRows() throws Exception {
     JsonNode envelope = capture(new Fixture()
@@ -600,7 +633,7 @@ class SpringBindingMetadataCaptureTest {
             "status": "observed",
             "path": "src/main/java"
           }],
-          "frameworkBindingMetadata": %s,
+          "frameworkBindingMetadata": @ENVELOPE@,
           "dependencyClasspath": [],
           "dependencyClasspathRequired": false,
           "applicationClasses": "%s",
@@ -622,7 +655,8 @@ class SpringBindingMetadataCaptureTest {
           },
           "limitations": ["manual run"]
         }
-        """.formatted(temp, temp, sourceRoot, envelope.toString(), classes);
+        """.formatted(temp, temp, sourceRoot, classes)
+            .replace("@ENVELOPE@", envelope.toString());
   }
 
   // ---------------------------------------------------------------------
@@ -637,6 +671,7 @@ class SpringBindingMetadataCaptureTest {
     private final List<Object[]> beans = new ArrayList<>();
     private String appPackages = "demo";
     private boolean contextNull;
+    private final List<String> extraArgs = new ArrayList<>();
 
     Fixture sources(String... files) {
       sources.addAll(List.of(files));
@@ -655,6 +690,11 @@ class SpringBindingMetadataCaptureTest {
 
     Fixture contextNull(boolean value) {
       contextNull = value;
+      return this;
+    }
+
+    Fixture extraArgs(String... args) {
+      extraArgs.addAll(List.of(args));
       return this;
     }
 
@@ -768,11 +808,14 @@ class SpringBindingMetadataCaptureTest {
     try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(null, null, null)) {
       var units = fileManager.getJavaFileObjectsFromFiles(
           sources.stream().map(Path::toFile).toList());
+      // --release 8 pins the harness's Java-8 source floor mechanically
+      // (the plan's R8-8 language rule): a record, text block, or switch
+      // expression sneaking into the harness fails THIS compile.
       boolean compiled = compiler.getTask(
           null,
           fileManager,
           null,
-          List.of("--release", "17", "-d", classes.toString()),
+          List.of("--release", "8", "-d", classes.toString()),
           null,
           units).call();
       assertTrue(compiled, "capture lane compilation failed");
@@ -822,9 +865,13 @@ class SpringBindingMetadataCaptureTest {
     // test methods, so stderr is not captured mechanically.
     Method runCapture = loader.loadClass("SpringBindingMetadataCapture")
         .getMethod("runCapture", String[].class);
+    List<String> allArgs = new ArrayList<>();
+    allArgs.add("demo.Application");
+    allArgs.add("--output=" + outputFile);
+    allArgs.add("--app-packages=" + fixture.appPackages);
+    allArgs.addAll(fixture.extraArgs);
     int exit = (Integer) runCapture.invoke(null,
-        (Object) new String[] {"demo.Application", "--output=" + outputFile,
-            "--app-packages=" + fixture.appPackages});
+        (Object) allArgs.toArray(new String[0]));
     return new CaptureRun(exit, outputFile);
   }
 
