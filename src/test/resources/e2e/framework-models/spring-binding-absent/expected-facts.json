@@ -1,0 +1,31 @@
+{
+  "scenarioId": "framework-models/spring-binding-absent",
+  "matrixProvenance": {
+    "caseId": "spring-binding-absent",
+    "expectedRelationship": null,
+    "note": "G2: the same demo shape WITHOUT binding rows keeps the source-only POSSIBLE grade (PLAN-258 acceptance: unique-candidate wiring stays possible)."
+  },
+  "analysisContext": {
+    "kind": "spring-binding-metadata",
+    "note": "G2: the same demo shape WITHOUT binding rows keeps the source-only POSSIBLE grade (PLAN-258 acceptance: unique-candidate wiring stays possible)."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "dependency_injection",
+      "caller": "spring:injection:demo.AccountService#<init>(AccountRepository)",
+      "callee": "demo.AccountRepository#<init>",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "bean_candidate",
+          "attributes": {
+            "candidateCount": "1",
+            "candidateType": "demo.AccountRepository"
+          }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}
