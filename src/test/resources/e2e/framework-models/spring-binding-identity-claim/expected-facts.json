@@ -1,0 +1,46 @@
+{
+  "scenarioId": "framework-models/spring-binding-identity-claim",
+  "matrixProvenance": {
+    "caseId": "spring-binding-identity-claim",
+    "expectedRelationship": null,
+    "note": "G8 (declared residual, R9-1): a single binding row selecting the source candidate Y by exact candidateId joins through the direct arm with no candidates rows \u2014 exactBindingSelection grades DEFINITE. The candidateId is a trusted registration identity per the capture contract; guard scope is contradictory rows only."
+  },
+  "analysisContext": {
+    "kind": "spring-binding-metadata",
+    "note": "G8 (declared residual, R9-1): a single binding row selecting the source candidate Y by exact candidateId joins through the direct arm with no candidates rows \u2014 exactBindingSelection grades DEFINITE. The candidateId is a trusted registration identity per the capture contract; guard scope is contradictory rows only.",
+    "frameworkBindingMetadata": {
+      "resolvedBindings": [
+        {
+          "id": "binding-identity",
+          "injectionOwner": "demo.AccountService",
+          "injectionMember": "<init>",
+          "injectionType": "demo.AccountRepository",
+          "parameterIndex": 0,
+          "candidateId": "demo.InMemoryAccountRepository",
+          "selected": true,
+          "active": true,
+          "selectionReason": "runtime-observed container binding"
+        }
+      ]
+    }
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "dependency_injection",
+      "caller": "spring:injection:demo.AccountService#<init>(AccountRepository)",
+      "callee": "demo.InMemoryAccountRepository#<init>",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "bean_candidate",
+          "attributes": {
+            "candidateCount": "2",
+            "candidateId": "demo.InMemoryAccountRepository"
+          }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}
