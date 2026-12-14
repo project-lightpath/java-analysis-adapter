@@ -519,14 +519,18 @@ final class InheritedInjectionKeys {
    * a holder declaring a public FIELD and a PRIVATE member type
    * both named the simple name imports the FIELD only (JLS 6.6),
    * and the genuine jakarta/canonical admit must survive.
-   * COMPOSITION ORDER (the plan-review REV 2 fold): the SAME-FILE
-   * veto fires FIRST — the K39/K40 precedent's unconditional
-   * private-never-inherits is a DIFFERENT-file context; a same-CU
-   * shape (the holder declared in the importing file, its private
-   * member type in scope at a nested use site) must never reach
-   * the private branch, or a member javac actually binds would
-   * lift the veto — the false-ADMIT direction. Then: private from
-   * another file → LIFT (never accessible cross-CU, JLS 6.6.1);
+    * COMPOSITION ORDER (#273 item 1, 4918885335 — the same-file
+    * veto fires inside the MATCHING MEMBER-TYPE branch, FIRST):
+    * the K39/K40 precedent's unconditional private-never-inherits
+    * is a DIFFERENT-file context; a same-CU shape (the holder
+    * declared in the importing file, its private member type in
+    * scope at a nested use site) must never reach the private
+    * branch, or a member javac actually binds would lift the veto —
+    * the false-ADMIT direction; a same-file holder with ONLY a
+    * FIELD named the simple name (no member type) falls through to
+    * the LIFT — javac binds the field, JLS 6.4.2, and the genuine
+    * jakarta/canonical admit must survive (probe B). Then: private
+    * from another file → LIFT (never accessible cross-CU, JLS 6.6.1);
     * public/protected → veto (protected is the uncertain-safe
     * direction — a subclass CU could access); an INTERFACE holder →
     * veto (#273 item 2, 4918885353: the member type is implicitly
@@ -545,24 +549,7 @@ final class InheritedInjectionKeys {
       return true;
     }
     SourceMetadataScannerState.SourceFile file = resolved.get();
-    if (file.path().equals(importingFile.path())) {
-      // Same FILE (the holder is declared in the importing
-      // compilation unit): fail-closed DEFENSE-IN-DEPTH — the
-      // in-body use-site bind is already declined independently on
-      // BOTH paths by the member-shadow conjunct
-      // (memberTypeShadowsImportFor / clause (e), the impl-review
-      // round-10 record), so this veto never PREVENTS an admit the
-      // gate would otherwise make; it only keeps the private branch
-      // from ever seeing a same-CU shape. RECEIPTED RESIDUAL
-      // (decline-direction, contrived): a holder plus a SIBLING
-      // top-level class in the same file, use site outside the
-      // holder's body — javac binds the simple spelling to the
-      // canonical import there (the private member type is out of
-      // scope), yet this branch declines the genuine admit; the
-      // same-CU self-import shape is contrived and
-      // decline-direction, follow-up scope.
-      return true;
-    }
+    boolean sameFile = file.path().equals(importingFile.path());
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.typeHeader(file, holder));
     if (header.isBlank()
@@ -580,6 +567,29 @@ final class InheritedInjectionKeys {
       if (simpleName.equals(type.name())
           && scanner.typeContaining(file, type.start())
               .equals(holder + "$" + simpleName)) {
+        // #273 item 1 (4918885335): the SAME-FILE veto fires here,
+        // FIRST in the branch — only when a member type named the
+        // simple name actually exists. A same-file holder with only
+        // a FIELD never matches the loop and falls through to the
+        // LIFT (javac binds the field, the genuine admit survives —
+        // probe B); a same-file holder WITH the member type keeps
+        // the fail-closed DEFENSE-IN-DEPTH veto (the in-body
+        // use-site bind is already declined independently on BOTH
+        // paths by the member-shadow conjunct — this veto only
+        // keeps the private branch from ever seeing a same-CU
+        // shape; the mis-ordering is pinned by the K207f-shape
+        // direct unit cell, the e2e cannot witness it). RECEIPTED
+        // RESIDUAL (decline-direction, contrived — narrowed by this
+        // move): a SIBLING top-level holder in the same file WITH a
+        // member type named the simple name, use site outside the
+        // holder's body — javac binds the simple spelling to the
+        // canonical import there (the member type is out of scope),
+        // yet this branch declines the genuine admit; a sibling
+        // holder with only a FIELD now LIFTS (the move's intended
+        // effect — the import binds the field).
+        if (sameFile) {
+          return true;
+        }
         // ROUND 10 (§14.1, 4917185116): the member type must be
         // ACCESSIBLE from the importing compilation unit to shadow
         // — the isInheritedIntoPackage K39/K40 precedent's form.
