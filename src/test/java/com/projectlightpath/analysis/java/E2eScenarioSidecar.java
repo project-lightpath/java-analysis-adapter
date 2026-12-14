@@ -142,6 +142,15 @@ final class E2eScenarioSidecar {
           + " expectedAbsent, and expectedDiagnostics are all empty — a mistyped"
           + " key would otherwise pass green): " + scenarioDirectory);
     }
+    // Textual discipline (PLAN-271-review): a numeric scenarioId would
+    // silently coerce via asText and name the run wrongly.
+    JsonNode scenarioIdNode = root.path("scenarioId");
+    if (!scenarioIdNode.isMissingNode() && !scenarioIdNode.isNull()
+        && !scenarioIdNode.isTextual()) {
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": sidecar field 'scenarioId' must be textual, got "
+          + scenarioIdNode.getNodeType());
+    }
     return new E2eScenarioSidecar(
         root.path("scenarioId").asText(scenarioDirectory.getFileName().toString()),
         root.path("analysisContext").path("kind").asText("plain"),
@@ -367,9 +376,9 @@ final class E2eScenarioSidecar {
         evidence.add(ExpectedEvidence.parse(it.next(), scenarioDirectory));
       }
       return new ExpectedFact(
-          requiredText(node, "relationshipType"),
-          optionalText(node, "caller"),
-          optionalText(node, "callee"),
+          requiredText(node, "relationshipType", scenarioDirectory, "expectedFact"),
+          optionalText(node, "caller", scenarioDirectory, "expectedFact"),
+          optionalText(node, "callee", scenarioDirectory, "expectedFact"),
           node.hasNonNull("certainty")
               ? SemanticCallFacts.Certainty.valueOf(node.path("certainty").asText()) : null,
           node.hasNonNull("status")
@@ -418,10 +427,29 @@ final class E2eScenarioSidecar {
           Set.of("kind", "path", "attributes"));
       requireField(node, scenarioDirectory, "evidence", "kind");
       Map<String, String> attributes = new java.util.LinkedHashMap<>();
-      node.path("attributes").fields()
-          .forEachRemaining(entry -> attributes.put(entry.getKey(), entry.getValue().asText()));
+      JsonNode attributeRows = node.path("attributes");
+      if (!attributeRows.isMissingNode() && !attributeRows.isNull()
+          && !attributeRows.isObject()) {
+        throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+            + ": evidence field 'attributes' must be an object, got "
+            + attributeRows.getNodeType());
+      }
+      // Textual discipline (PLAN-271-review): a coerced attribute value
+      // ("2" from 2) can false-match a "2" attribute on the fact side;
+      // keys are strings by JSON construction (a typo'd key fails loud
+      // in matches()).
+      attributeRows.fields().forEachRemaining(entry -> {
+        JsonNode value = entry.getValue();
+        if (!value.isTextual()) {
+          throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+              + ": evidence field '" + entry.getKey() + "' must be textual, got "
+              + value.getNodeType());
+        }
+        attributes.put(entry.getKey(), value.asText());
+      });
       return new ExpectedEvidence(
-          requiredText(node, "kind"), optionalText(node, "path"), attributes);
+          requiredText(node, "kind", scenarioDirectory, "evidence"),
+          optionalText(node, "path", scenarioDirectory, "evidence"), attributes);
     }
 
     boolean matches(SemanticCallFacts.Evidence item) {
@@ -478,9 +506,9 @@ final class E2eScenarioSidecar {
         }
       }
       return new ExpectedAbsent(
-          requiredText(node, "relationshipType"),
-          optionalText(node, "callee"),
-          optionalText(node, "caller"),
+          requiredText(node, "relationshipType", scenarioDirectory, "expectedAbsent"),
+          optionalText(node, "callee", scenarioDirectory, "expectedAbsent"),
+          optionalText(node, "caller", scenarioDirectory, "expectedAbsent"),
           certainty);
     }
 
@@ -526,9 +554,9 @@ final class E2eScenarioSidecar {
           Set.of("code", "path", "detail"));
       requireField(node, scenarioDirectory, "expectedDiagnostic", "code");
       return new ExpectedDiagnostic(
-          requiredText(node, "code"),
-          optionalText(node, "path"),
-          optionalText(node, "detail"));
+          requiredText(node, "code", scenarioDirectory, "expectedDiagnostic"),
+          optionalText(node, "path", scenarioDirectory, "expectedDiagnostic"),
+          optionalText(node, "detail", scenarioDirectory, "expectedDiagnostic"));
     }
 
     boolean matches(SemanticCallFacts.Diagnostic diagnostic) {
@@ -565,14 +593,39 @@ final class E2eScenarioSidecar {
     }
   }
 
-  private static String requiredText(JsonNode node, String field) {
+  private static String requiredText(JsonNode node, String field, Path scenarioDirectory,
+      String entryKind) {
     if (!node.hasNonNull(field)) {
-      throw new IllegalStateException("sidecar field is required: " + field);
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": " + entryKind + " entry is missing required field '" + field + "'");
     }
-    return node.path(field).asText();
+    return textualOrNull(node, field, scenarioDirectory, entryKind);
   }
 
-  private static String optionalText(JsonNode node, String field) {
-    return node.hasNonNull(field) ? node.path(field).asText() : null;
+  private static String optionalText(JsonNode node, String field, Path scenarioDirectory,
+      String entryKind) {
+    return textualOrNull(node, field, scenarioDirectory, entryKind);
+  }
+
+  /**
+   * Textual discipline for the assertion-entry readers (PLAN-271-review,
+   * the CodeRabbit PR #271 finding's class): {@code asText()} silently
+   * coerces a JSON number/boolean/object into its string form, so a
+   * mistyped field would flow into the entry (or, worse, match nothing
+   * and pass vacuously). Missing and JSON-null stay null — the nullable
+   * rules are preserved.
+   */
+  private static String textualOrNull(JsonNode node, String field, Path scenarioDirectory,
+      String entryKind) {
+    JsonNode value = node.path(field);
+    if (value.isMissingNode() || value.isNull()) {
+      return null;
+    }
+    if (!value.isTextual()) {
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": " + entryKind + " field '" + field + "' must be textual, got "
+          + value.getNodeType());
+    }
+    return value.asText();
   }
 }
