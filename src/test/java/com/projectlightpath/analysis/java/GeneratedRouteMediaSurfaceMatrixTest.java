@@ -1,5 +1,6 @@
 package com.projectlightpath.analysis.java;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.Kind;
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.RowSpec;
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.assertRouteConsumes;
@@ -180,6 +181,45 @@ final class GeneratedRouteMediaSurfaceMatrixTest {
         // occurrence bind canonically — the leak premise).
         assertValues.accept(quarkusRoutes(temp, root), CALLEE,
             List.of("application/json", "text/csv"));
+      }));
+      tests.add(cell(row, "wildcard-ambiguity-visibility", () -> {
+        Path root = root(prefix, "wildcard");
+        write(root, "demo/Usage.java",
+            "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/r\")\n"
+            + (classBlock ? "@" + name + "(\"text/csv\")\n" : "")
+            + "public class Usage {\n"
+            + (classBlock
+                ? "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+                : "  @" + name + "(\"text/csv\")\n"
+                    + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n")
+            + "}\n");
+        SemanticCallFacts facts = quarkusRoutes(temp, root);
+        // CodeRabbit round 2 (PR #263): the wildcard-bound media value is
+        // declined by the canonical policy — the route carries no media
+        // value (the false-silence side) and the
+        // route_values_wildcard_ambiguous marker makes it LOUD.
+        assertValues.accept(facts, CALLEE, List.of());
+        assertEquals("route_values_wildcard_ambiguous",
+            AnnotationSurfaceMatrixSupport.routeAbstentionCode(facts, CALLEE));
+        // Control: the explicit-import shape extracts the real value and
+        // carries NO marker.
+        Path control = root(prefix, "wildcard-control");
+        write(control, "demo/Usage.java",
+            "package demo;\n"
+            + "import jakarta.ws.rs." + name + ";\n"
+            + "@jakarta.ws.rs.Path(\"/r\")\n"
+            + (classBlock ? "@" + name + "(\"text/csv\")\n" : "")
+            + "public class Usage {\n"
+            + (classBlock
+                ? "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+                : "  @" + name + "(\"text/csv\")\n"
+                    + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n")
+            + "}\n");
+        SemanticCallFacts controlFacts = quarkusRoutes(temp, control);
+        assertValues.accept(controlFacts, CALLEE, List.of("text/csv"));
+        assertEquals("", AnnotationSurfaceMatrixSupport.routeAbstentionCode(controlFacts, CALLEE));
       }));
     }
     return tests;

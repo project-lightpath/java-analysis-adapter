@@ -154,7 +154,16 @@ final class EntrySurfaceCoverageLedger {
             "RESIDUAL_DECLINE",
             "#262",
             "On-demand imports (import jakarta.ws.rs.*; + simple spelling declines —"
-                + " importedTypes reads explicit imports only, family-wide),"
+                + " importedTypes reads explicit imports only, family-wide): BOTH"
+                + " directions (CodeRabbit round 2, PR #263) — the GATE decline is"
+                + " false silence (the class is unrouted), and a wildcard-bound VALUE"
+                + " on a qualified-rooted class mints the route at the WRONG path in"
+                + " the mirror-disarmed window (the wildcard-bound annotation is NOT"
+                + " error-typed when the framework is on the classpath); the"
+                + " route_values_wildcard_ambiguous marker (visibility-only, the"
+                + " #209 javacRouteAbstention channel) makes the value-side"
+                + " manifestation loud, pinned by the generated"
+                + " wildcard-ambiguity-visibility axis. Also:"
                 + " whitespace-qualified spellings/imports (PLAN-250 §10.3: no occurrence"
                 + " at all / invisible imports), same-package-canonical files (pathological),"
                 + " and cross-file inherited member namesake (FLPATH-5124 — the #246-B guard"

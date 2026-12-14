@@ -267,5 +267,58 @@ final class AnnotationSurfaceRegistry {
         SourceMetadataScanner.values(arguments, null));
   }
 
+  /**
+   * The wildcard-canonical ambiguity probe (CodeRabbit round 2,
+   * PR #263): TRUE when a simple-spelling occurrence of the row's name
+   * is present in the raw block, the canonical policy DECLINED it (no
+   * simple-bound canonical occurrence), and the file carries an
+   * on-demand import of one of the row's canonical packages — the
+   * simple name MAY bind canonically at runtime (JLS 6.4.1: a
+   * same-package namesake wins over an on-demand import, so the
+   * binding is genuinely ambiguous to the textual seam). A
+   * wildcard-bound value is NOT error-typed when the framework is on
+   * the compilation classpath: the runtime value is real, and a
+   * mirror-disarmed fallback that drops it mints the route at the
+   * WRONG path — the marker below makes that manifestation loud.
+   */
+  static boolean wildcardCanonicalAmbiguity(
+      AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock) {
+    boolean canonicalSimple = SourceMetadataScanner.canonicalAnnotationOccurrences(
+            file, owner, rawBlock, row.simpleName(), canonicalSet(row),
+            row.scope() == Scope.CLASS_HEADER)
+        .stream()
+        .anyMatch(occurrence -> SourceMetadataScanner.annotationType(occurrence.source())
+            .equals(row.simpleName()));
+    if (canonicalSimple) {
+      return false;
+    }
+    boolean simplePresent = SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())
+        .stream()
+        .anyMatch(occurrence -> SourceMetadataScanner.annotationType(occurrence.source())
+            .equals(row.simpleName()));
+    if (!simplePresent) {
+      return false;
+    }
+    return row.canonicalFqns().stream()
+        .map(fqn -> fqn.substring(0, fqn.lastIndexOf('.')))
+        .anyMatch(SourceMetadataScanner.onDemandImportPackages(file)::contains);
+  }
+
+  /**
+   * The wildcard-ambiguity abstention evidence for one value-arm site
+   * (NONE when unambiguous). Visibility-only by the #209
+   * javacRouteAbstention channel contract: the marked facts keep their
+   * textual values, certainty, status, limitation, and ID.
+   */
+  static JavacAbstentionEvidence wildcardAmbiguityEvidence(
+      AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock, String memberIdentity) {
+    return wildcardCanonicalAmbiguity(row, file, owner, rawBlock)
+        ? new JavacAbstentionEvidence(
+            "route_values_wildcard_ambiguous", memberIdentity, List.of())
+        : JavacAbstentionEvidence.NONE;
+  }
+
   private AnnotationSurfaceRegistry() {}
 }

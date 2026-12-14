@@ -1,10 +1,12 @@
 package com.projectlightpath.analysis.java;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.Kind;
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.RowSpec;
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.assertRoutePaths;
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.lookalikeSource;
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.quarkusRoutes;
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.routeAbstentionCode;
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.rows;
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.write;
 
@@ -131,6 +133,39 @@ final class GeneratedRouteMethodValueSurfaceMatrixTest {
         // Matrix row 10 (RESIDUAL_PINNED, ledger entry 10): the
         // VALUE-nested method @Path still extracts after GREEN.
         assertRoutePaths(quarkusRoutes(temp, root), CALLEE, List.of("/r/a", "/r/leak"));
+      }));
+      tests.add(cell(row, "wildcard-ambiguity-visibility", () -> {
+        Path root = root("wildcard");
+        write(root, "demo/Usage.java",
+            "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+            + " { return r; }\n"
+            + "}\n");
+        SemanticCallFacts facts = quarkusRoutes(temp, root);
+        // CodeRabbit round 2 (PR #263): the wildcard-bound method @Path
+        // is NOT error-typed when the framework is on the classpath —
+        // the runtime route is /api/items. The canonical policy declines
+        // the simple spelling, so the mirror-disarmed fallback mints the
+        // route at the WRONG path (the class root) — and the
+        // route_values_wildcard_ambiguous marker makes it LOUD.
+        assertRoutePaths(facts, CALLEE, List.of("/api"));
+        assertEquals("route_values_wildcard_ambiguous",
+            routeAbstentionCode(facts, CALLEE));
+        // Control: the explicit-import shape extracts the real method
+        // path and carries NO marker.
+        Path control = root("wildcard-control");
+        write(control, "demo/Usage.java",
+            "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+            + " { return r; }\n"
+            + "}\n");
+        SemanticCallFacts controlFacts = quarkusRoutes(temp, control);
+        assertRoutePaths(controlFacts, CALLEE, List.of("/api/items"));
+        assertEquals("", routeAbstentionCode(controlFacts, CALLEE));
       }));
     }
     return tests;

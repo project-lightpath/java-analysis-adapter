@@ -131,19 +131,26 @@ Five actionable comments (1 Major + 4 Minor), all dispositioned:
   declared POSSIBLE. Per-kind ceilings landed.
 - **D (independent inventory, MINOR)**: VALID — the consistency test
   now asserts the ledger covers an independent required-surface
-  inventory exactly (a missing entry fails).
+  inventory exactly (a missing entry fails); round 2 added the
+  registry-row counterpart (the exact 17 kind/simpleName identities,
+  so a renamed or replaced row fails too).
 - **A (qualifier residual, MINOR)**: VALID — promoted PLAN §3's
   family-audit receipt to machine-checked ledger entry 12 (a
   lookalike @Resource/@Named on an admitted injection point
   fabricates default-name qualifier evidence, TL19 + JFQF).
-- **B (wildcard/unresolved identity, MAJOR)**: DISPOSITIONED without
-  code — the wildcard-import request is the documented family-wide
-  decline residual (matrix row 1; a lane-only wildcard arm would
-  fork the canonical family's rigor, the #259 no-forking
-  precedent; the family-wide wildcard resolution is a follow-up
-  charter candidate); the unresolved-Path propagation matches
-  runtime semantics (an error-typed annotation is absent at
-  runtime; the decline is the safe direction per the charter).
+- **B (wildcard/unresolved identity, MAJOR)**: round 1 dispositioned
+  the deferral; round 2 sharpened it with a valid correction — a
+  wildcard-bound annotation is NOT error-typed when the framework is
+  on the classpath, so the mirror-disarmed fallback mints the route
+  at the WRONG path (a fabrication regression the diff introduced).
+  Folded: the route_values_wildcard_ambiguous marker
+  (visibility-only, the #209 channel) attaches to all six value arms
+  when a declined simple spelling may bind canonically through an
+  on-demand import; the generated wildcard-ambiguity-visibility axis
+  pins it (RED receipt: exactly 5 marker failures pre-fix). The
+  family-wide wildcard RESOLUTION remains a follow-up charter
+  candidate; ledger entry 9 now records the residual's BOTH
+  directions.
 
 ## Follow-up ledger (the registry's own future)
 

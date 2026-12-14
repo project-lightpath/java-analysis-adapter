@@ -894,5 +894,17 @@ sequencing block: Track 2 DECLARES (does not fix) that residual.
   is absent at runtime; the route rides the class root — the
   decline-safe direction); the family-wide wildcard follow-up is
   recorded as a charter candidate, not silently ignored.
+  **CodeRabbit round 2 folds**: (W) the wildcard residual's
+  VALUE-side manifestation is NOT an abstention — a wildcard-bound
+  @Path/@Consumes/@Produces is NOT error-typed when the framework is
+  on the classpath, so a mirror-disarmed fallback that drops it mints
+  the route at the WRONG path (a fabrication regression the diff
+  introduced; pre-pilot simple-name extraction got it right). The
+  route_values_wildcard_ambiguous marker (visibility-only, the #209
+  javacRouteAbstention channel) makes it loud; the generated
+  wildcard-ambiguity-visibility axis pins it per value row (RED
+  receipt: exactly 5 marker-assertion failures pre-fix). (R) the
+  registry rows also get an INDEPENDENT row-identity inventory
+  (count+uniqueness cannot pin WHICH seventeen rows exist).
 - Labels per item; docs land as ordinary commits alongside the items
   they document.

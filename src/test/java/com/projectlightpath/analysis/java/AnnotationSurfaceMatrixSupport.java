@@ -205,7 +205,7 @@ final class AnnotationSurfaceMatrixSupport {
         httpMethod + " route count for " + callee + "; facts: " + found);
   }
 
-  /** The dependency-injection facts whose callee/caller mentions the member. */
+  /** The injection facts (framework_entrypoint) whose callee/caller mentions the member. */
   static List<SemanticCallFacts.Fact> injectionsMentioning(SemanticCallFacts facts,
       String memberFragment) {
     return facts.frameworkFacts().stream()
@@ -220,6 +220,20 @@ final class AnnotationSurfaceMatrixSupport {
     List<SemanticCallFacts.Fact> found = injectionsMentioning(facts, memberFragment);
     assertEquals(expected, found.size(),
         "injection facts mentioning " + memberFragment + "; facts: " + found);
+  }
+
+  /**
+   * The javacRouteAbstention evidence code carried by one callee's route
+   * facts ("" when absent) — the wildcard-ambiguity visibility assert
+   * (CodeRabbit round 2, PR #263).
+   */
+  static String routeAbstentionCode(SemanticCallFacts facts, String callee) {
+    return routes(facts, callee).stream()
+        .flatMap(item -> item.evidence().stream())
+        .filter(evidence -> evidence.attributes().containsKey("javacRouteAbstention"))
+        .map(evidence -> evidence.attributes().get("javacRouteAbstention"))
+        .findFirst()
+        .orElse("");
   }
 
 

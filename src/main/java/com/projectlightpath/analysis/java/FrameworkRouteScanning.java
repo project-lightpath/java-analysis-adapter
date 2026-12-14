@@ -304,6 +304,14 @@ final class FrameworkRouteScanning {
                 .pathValuesFromArguments(methodPathArguments));
         methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
             FrameworkRouteValues.routeAbstention(methodIdentity, outcome.mirrorUnattributed()));
+        // CodeRabbit round 2 (PR #263): the wildcard-ambiguity marker —
+        // a wildcard-bound method @Path the canonical policy declined
+        // mints the route at the WRONG path (the class root) in the
+        // mirror-disarmed window; the marker makes it loud.
+        methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
+            AnnotationSurfaceRegistry.wildcardAmbiguityEvidence(
+                methodPathRow, file, request.methodOwner(),
+                method.annotationBlock(), methodIdentity));
       } else {
         JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =
             JavacFrameworkAnnotationValues.argumentsOutcome(

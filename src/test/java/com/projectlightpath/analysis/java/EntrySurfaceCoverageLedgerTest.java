@@ -80,6 +80,43 @@ final class EntrySurfaceCoverageLedgerTest {
         "the pinned route-selection miss must cite its pin cells");
   }
 
+  /**
+   * CodeRabbit round 2 (PR #263): the registry rows also get their
+   * INDEPENDENT inventory — count and uniqueness cannot pin WHICH
+   * seventeen rows exist; a renamed or replaced row would pass silently.
+   * This list is the reviewed row-identity inventory; the registry must
+   * match it exactly.
+   */
+  @Test
+  void registryRowsMatchTheIndependentRowInventory() {
+    Set<String> expected = Set.of(
+        "ROUTE_CLASS_GATE/Path",
+        "ROUTE_CLASS_VALUE/Path",
+        "ROUTE_METHOD_VALUE/Path",
+        "ROUTE_VERB/GET",
+        "ROUTE_VERB/POST",
+        "ROUTE_VERB/PUT",
+        "ROUTE_VERB/PATCH",
+        "ROUTE_VERB/DELETE",
+        "ROUTE_VERB/HEAD",
+        "ROUTE_VERB/OPTIONS",
+        "ROUTE_MEDIA_CLASS/Consumes",
+        "ROUTE_MEDIA_METHOD/Consumes",
+        "ROUTE_MEDIA_CLASS/Produces",
+        "ROUTE_MEDIA_METHOD/Produces",
+        "INJECTION_MARKER/Inject",
+        "INJECTION_MARKER/Autowired",
+        "INJECTION_MARKER/Resource");
+    Set<String> actual = AnnotationSurfaceRegistry.rows().stream()
+        .map(row -> row.kind() + "/" + row.simpleName())
+        .collect(Collectors.toSet());
+    assertEquals(expected, actual,
+        "the registry must match the independent row-identity inventory exactly"
+            + " (missing: " + expected.stream().filter(name -> !actual.contains(name)).toList()
+            + "; extra: " + actual.stream().filter(name -> !expected.contains(name)).toList()
+            + ")");
+  }
+
   // ------------------------------------------------------------------
   // The GREEN-stage registry checks (the full rows-vs-ledger form):
   // row well-formedness and the ceiling machine-check.

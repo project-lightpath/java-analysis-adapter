@@ -120,6 +120,20 @@ final class GeneratedRouteClassSurfaceMatrixTest {
         // another type's own header — admits.
         assertRoutePaths(quarkusRoutes(temp, sibling), CALLEE, List.of("/x"));
       }));
+      tests.add(cell(row, "wildcard-ambiguity-visibility", () -> {
+        Path root = root("wildcard");
+        write(root, "demo/Usage.java",
+            "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@Path(\"/x\") public class Usage {\n"
+            + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+            + "}\n");
+        // The wildcard-bound class @Path is declined by the canonical
+        // policy — the GATE declines with it, so the class is unrouted
+        // (the false-silence side of the residual; no route fact exists
+        // to carry the marker).
+        assertRouteCount(quarkusRoutes(temp, root), CALLEE, 0);
+      }));
       if (row.kind() == Kind.ROUTE_CLASS_GATE) {
         tests.add(cell(row, "nested-value-gate-decline", () -> {
           Path root = root("nested-value");
