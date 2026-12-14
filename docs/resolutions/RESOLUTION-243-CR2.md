@@ -1015,3 +1015,149 @@ helper javadocs and PLAN-243-CR3 §12.
 4914576183 → 34f37d37 (the AGENTS doc commit);
 4907557144 follow-up 4914638912 → GREEN 388b6a9c (both comment
 corrections).
+
+## Round-10 (CodeRabbit review 6335878405 on the f9abb17a push —
+## three Minor findings; plan REV 2, impl review 93
+## IMPLEMENTATION-SOUND)
+
+Commits (this round): ed57ca98 (plan §14-§15), ec033ca7 (plan
+REV 2 folds), 58ed6e8f (RED), 286625c6 (GREEN), 72cb07fe
+(REFACTOR — the impl-review javadoc fold), and this EVIDENCE
+commit.
+
+### The fixes (each bot prompt canonical)
+
+- 4917185116 (member-type ACCESSIBILITY — the accessibility half
+  of the §11.3 class; K206 was the namespace half):
+  holderMemberTypeCanBind composes the isInheritedIntoPackage
+  K39/K40 precedent's modifier form in the plan-review REV 2
+  order — SAME-FILE veto first (fail-closed defense-in-depth:
+  the in-body use-site bind is already declined by the
+  member-shadow conjunct on BOTH paths; the sibling-class
+  false-decline residual — holder + sibling top-level class,
+  use site outside the holder body — is receipted in the
+  javadoc, decline-direction, contrived), then
+  private-from-another-file LIFTS (never accessible cross-CU,
+  JLS 6.6.1), public/protected veto (protected uncertain-safe,
+  RECEIPTED UNPINNED — the one open four-outcome cell, a
+  born-green protected control is a follow-up), package-private
+  veto iff the importing file's package equals the holder's.
+  K207 pins the table: the Inject arm (run-observed red,
+  expected 1 was 0), the Produces arm, the cross-package
+  package-private LIFT control (the REV 2 fold), the same-file
+  composition control (0 both sides), the same-package
+  package-private control (0 both sides).
+- 4917185133 (tab-separated parameters): BOTH parser arms of
+  the class — TextLayer19.parameters' separator computed on a
+  whitespace-normalized LENGTH-PRESERVING copy (every Java
+  whitespace separates type from name; `int\tx` was SKIPPED
+  outright pre-fix, `Child200h< T >\tthis` parsed the name as
+  `>\tthis` and shipped the FALSE DEFINITE — K208's run-observed
+  red, the bot's step-by-step reproduced), and
+  TextLayer02.parameterType the same normalization plus a
+  whitespace-tolerant `final\s+` strip (the plan-review REV 2
+  fold: the `'final '` ASCII-space literal would have left
+  `finalString` even post-fix — the unit pin's second arm).
+  MethodSymbol receipted out of the class (Soot signatures,
+  machine-generated). BOUNDARY PROBES by run (the §15.2
+  receipt): tab inside type arguments, tab before the name,
+  CRLF+tab, `final\tString\tx` — all correct on the fixed
+  parsers; `replaceAll("\\s"," ")` verified length-preserving
+  for every JLS whitespace char.
+- 4917185144 (K189's index assumption): the cell gains
+  Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled())
+  before its fixture (the K189b pattern); no JVM property
+  touched.
+
+### Mutation ledger (each applied on the GREEN tree, focused
+13-test runs including every round-9 K-cell, each reverted;
+verified by run)
+
+- M34 (revert both parser normalizations) → reds k208 + the
+  JavacResolverAccuracyTest unit pin EXACTLY (2 per 13); the
+  other 11 cells green (whitespace-irrelevant shapes).
+- M35 (kill the accessibility conjunct) → reds k207 EXACTLY
+  (1 per 13 — the Inject arm; the Produces arm and the
+  controls behind it kill-attributed, the round-9 receipt-why
+  discipline).
+
+### The M34 moving-site list (the impl-review finding 1 fold —
+the FULL consumer set of the shared parameters seam, every
+shift correction-direction, no pre-existing fixture uses a
+tab, searched)
+
+The K188 key family: receiverDropped, declaredInitializerKeys,
+memberKeysByOwner, receiverTolerantArity, textSignatureKey,
+the receiver-as-injection-point mint. Beyond it:
+JavacMemberCorrelation (arity in correlation identity),
+JavacOverloadBijection (arity + textual type),
+JavacRepositoryContractCorrelation, QuartzJobRegistrationScanning
+(parameters.size()==1), SourceMetadataScannerReflectionLayer00
+(parameter NAME equality — the pre-fix `>\tthis` name now
+becomes `this`), SourceMetadataScannerRepositoryLayer,
+SourceMetadataScannerFrameworkLayer00 (type tokens),
+BoundedFrameworkModelCandidateMetadata (per-parameter JVM
+descriptors). All previously-skipped-or-mangled shapes
+become correct; no green moves.
+
+### The adversarial passes
+
+- Plan review: REVISE-FIRST@88, six findings — the
+  same-file-before-private composition order (+ its control
+  cell), the cross-package package-private LIFT control,
+  TextLayer02's `final ` literal, the run-observed/kill-
+  attributed naming, the front-loaded javadoc rewrites, the
+  M34 moving-site list — all folded as REV 2 (ec033ca7,
+  commit ec033ca7); no BLOCKER, no redesign; the compile
+  probes (the field+private-type holder, the tab-receiver
+  shape, CRLF+tab) run before the plan review.
+- Implementation review: 93 IMPLEMENTATION-SOUND — the three
+  production changes verified against the contract, the
+  split-site/tab-fixture/member-type-fixture sweeps closed
+  with no counterexample; the folds: finding 1 (the
+  moving-site list, above), finding 2 (the same-file branch's
+  inverted rationale corrected + the sibling-class residual
+  receipted — landed as the doc-only 72cb07fe), findings 3-5
+  receipted here (protected unpinned; the plan's unit-pin
+  label corrected — the unit pin was a RUN-OBSERVED red,
+  `expected String was Stringx`, not born-green; the boundary
+  probes receipted above). No second pass owed (no production
+  finding).
+
+### Gates (the authoritative sequence, by run on the FINAL
+tree — 72cb07fe; the round-9 discipline)
+
+- make adapter-coverage: BUILD SUCCESS — default + large-archive
+  + sootup zero failures (sootup 321/0), the JDK-25 append
+  14/0, and check@coverage-floor: "All coverage checks have
+  been met". RECEIPT (the transient): the round's FIRST gate
+  run failed the floor at ratio 0.01 — the merged exec's
+  sessions matched NO current classes (every warned class
+  mismatched); the immediate rerun with the identical recipe
+  passed, and the final-tree run passed again, the exec size
+  identical (678,368 bytes) in the passing runs — a one-off
+  orphaned-exec transient, never reproduced, receipted here
+  rather than root-caused (three passing runs vs one
+  non-reproducible failure on an unchanged tree).
+- make adapter-test: BUILD SUCCESS — zero failures across the
+  default, large-archive, and sootup executions (321/0
+  visible; the full default lane green in the log).
+- make java-lint: PASS — analysis JVM 17.0.21.1 (pinned), PMD
+  new findings 0 (resolved baseline 2), CPD new duplications
+  0.
+- The heavy-lift queue helper remained unavailable (the app
+  bundle's module is gone); all gate runs direct, receipted
+  (round-9's receipt carries the discovery).
+
+### Round-10 #246 ledger: nothing new (the plan review and the
+impl review both confirmed — all three findings manifest on
+this PR's round-9-introduced machinery; the sibling-class
+same-file residual and the unpinned protected cell are
+decline-direction follow-ups, receipted in the javadoc).
+
+### Thread receipts (one per round-10 thread, pushed hashes
+only)
+
+4917185116 → RED 58ed6e8f / GREEN 286625c6 (K207);
+4917185133 → RED 58ed6e8f / GREEN 286625c6 (K208 + the unit
+pin, M34); 4917185144 → RED 58ed6e8f (the assumption).
