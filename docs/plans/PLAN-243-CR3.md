@@ -786,7 +786,13 @@ namesake → 0 (the third conjunct's pin — K143's compact-wildcard
 cell rides the SHARED helper's arm and cannot pin the walk-local
 disjunct; without this control, killing the walk-local CU-top
 conjunct reds nothing). Each conjunct's kill-check is verified by
-run. RED cell K201: the spaced wildcard import + a genuine
+run, naming its discriminating cell per conjunct at GREEN time
+(member/CU-top/same-package = the three controls; wildcard+simple
+= the main arm; the §8.3 conjunct = K202; the
+no-single-type-import conjunct on the spaced path = a
+spaced-wildcard + spaced foreign-single-type control arm — and if
+its kill reds nothing, the §8.11 receipt-why discipline applies).
+RED cell K201: the spaced wildcard import + a genuine
 producer child — LOST pre-fix, admitted post-fix; the compact
 control re-greens; the three shadow controls decline. Mutation
 M23: kill the tolerance → K201 reds.
@@ -1074,6 +1080,9 @@ resolution).
    receipts unreachable, the list is K186 + K189 + the
    inherited-field arm and the unreachability is receipted — the
    conditional count settled by run, never left ambiguous).
+   The §8.11 arm: characterized by run FIRST — born-green pin
+   under step 2(b), RED fix cell with its own mutation slot under
+   step 2(a) (the slot is §8.11's own commitment).
 3. Gates: the full authoritative sequence (adapter-coverage →
    adapter-test → java-lint), heavy tickets.
 4. EVIDENCE append + push (ONE push for the whole batch: the R7
