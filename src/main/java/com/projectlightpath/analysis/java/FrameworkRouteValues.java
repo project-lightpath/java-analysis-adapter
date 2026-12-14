@@ -81,15 +81,13 @@ final class FrameworkRouteValues {
               classMirrors, "Path", classPathArguments,
               AnnotationSurfaceRegistry.canonicalSet(pathRow));
       return new ClassValues(
+          // The trust-and-mark fold (#263; follow-up #264): trusted
+          // wildcard arguments when the probe passes, the marker below.
           outcome.value()
-              .orElseGet(() -> AnnotationSurfaceRegistry
-                  .pathValuesFromArguments(classPathArguments)),
+              .orElseGet(() -> AnnotationSurfaceRegistry.pathValuesFromArguments(
+                  trustedOrDefault(pathRow, file, file.typeName(), classBlock,
+                      classPathArguments))),
           SourceMetadataScanner.SUPPORTED_HTTP_METHODS,
-          // CodeRabbit round 2 (PR #263): the wildcard-ambiguity marker
-          // rides the same visibility-only channel — a wildcard-bound
-          // class value the canonical policy declined may be the REAL
-          // runtime value (mirror-disarmed window). Round 3: only when
-          // the mirror supplied no value.
           outcome.value().isPresent()
               ? routeAbstention(file.typeName(), outcome.mirrorUnattributed())
               : FrameworkRouteValues.firstPresent(
@@ -130,6 +128,20 @@ final class FrameworkRouteValues {
   static JavacAbstentionEvidence firstPresent(
       JavacAbstentionEvidence first, JavacAbstentionEvidence second) {
     return first.present() ? first : second;
+  }
+
+  /**
+   * The trust-and-mark fold's argument selection (#263; follow-up #264):
+   * the trusted wildcard arguments when the probe passes, else the
+   * canonical occurrence arguments.
+   */
+  private static List<String> trustedOrDefault(
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
+      List<String> canonicalArguments) {
+    List<String> trusted = AnnotationSurfaceRegistry.wildcardTrustedArguments(
+        row, file, owner, rawBlock);
+    return trusted != null ? trusted : canonicalArguments;
   }
 
   /**
@@ -211,10 +223,18 @@ final class FrameworkRouteValues {
       methodOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
           question.methodMirrors(), classAnnotation, null, methodArgs,
           AnnotationSurfaceRegistry.canonicalSet(methodRow));
+      final AnnotationSurfaceRegistry.AnnotationSurfaceRow cRow = classRow;
+      final AnnotationSurfaceRegistry.AnnotationSurfaceRow mRow = methodRow;
+      final String methodOwner = scanner.ownerTypeFor(question.file(), question.method());
       classValues = classOutcome.value()
-          .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(classArgs));
+          .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(
+              // The trust-and-mark fold (#263; follow-up #264).
+              trustedOrDefault(cRow, question.file(), question.file().typeName(),
+                  classBlock, classArgs)));
       methodValues = methodOutcome.value()
-          .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(methodArgs));
+          .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(
+              trustedOrDefault(mRow, question.file(), methodOwner,
+                  methodBlock, methodArgs)));
     } else {
       classOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
           question.classMirrors(), question.file(), classBlock, "RequestMapping", attribute, true);

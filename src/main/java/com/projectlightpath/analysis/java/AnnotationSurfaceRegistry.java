@@ -268,6 +268,34 @@ final class AnnotationSurfaceRegistry {
   }
 
   /**
+   * The trust-and-mark value fallback's argument list (the owner
+   * direction, PR #263; the follow-up charter is #264), or NULL when the
+   * probe declines: when the wildcard probe's in-file shadowing checks
+   * pass, the simple occurrences bind the ONE canonical package — their
+   * arguments (plus the qualified-canonical ones') are TRUSTED for
+   * value extraction instead of dropped. The caller keeps the
+   * {@code route_values_wildcard_ambiguous} marker: the cross-file
+   * same-package/inherited shadow (the fragment boundary, #264) can
+   * still flip the binding.
+   */
+  static List<String> wildcardTrustedArguments(
+      AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock) {
+    if (!wildcardCanonicalAmbiguity(row, file, owner, rawBlock)) {
+      return null;
+    }
+    List<String> result = new ArrayList<>();
+    for (SourceMetadataScannerState.AnnotationOccurrence occurrence
+        : SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())) {
+      String type = SourceMetadataScanner.annotationType(occurrence.source());
+      if (type.equals(row.simpleName()) || canonicalSet(row).contains(type)) {
+        result.add(occurrence.arguments());
+      }
+    }
+    return result;
+  }
+
+  /**
    * The wildcard-canonical ambiguity probe (CodeRabbit round 2,
    * PR #263): TRUE when a simple-spelling occurrence of the row's name
    * is present in the raw block, the canonical policy DECLINED it (no

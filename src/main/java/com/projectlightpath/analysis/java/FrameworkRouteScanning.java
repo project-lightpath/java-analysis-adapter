@@ -299,18 +299,26 @@ final class FrameworkRouteScanning {
             JavacFrameworkAnnotationValues.pathValuesOutcome(
                 methodMirrors, "Path", methodPathArguments,
                 AnnotationSurfaceRegistry.canonicalSet(methodPathRow));
+        // The trust-and-mark fold (#263 owner direction; follow-up #264):
+        // when the probe's in-file checks pass, the wildcard-bound
+        // method @Path's value is TRUSTED — the route carries the
+        // CORRECT path — and the marker below stays for the cross-file
+        // shadow residual.
+        List<String> trustedMethodPathArguments =
+            AnnotationSurfaceRegistry.wildcardTrustedArguments(
+                methodPathRow, file, request.methodOwner(), method.annotationBlock());
+        List<String> effectiveMethodPathArguments =
+            trustedMethodPathArguments != null
+                ? trustedMethodPathArguments
+                : methodPathArguments;
         methodPaths = outcome.value()
             .orElseGet(() -> AnnotationSurfaceRegistry
-                .pathValuesFromArguments(methodPathArguments));
+                .pathValuesFromArguments(effectiveMethodPathArguments));
         methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
             FrameworkRouteValues.routeAbstention(methodIdentity, outcome.mirrorUnattributed()));
-        // CodeRabbit round 2 (PR #263): the wildcard-ambiguity marker —
-        // a wildcard-bound method @Path the canonical policy declined
-        // mints the route at the WRONG path (the class root) in the
-        // mirror-disarmed window; the marker makes it loud. Round 3: the
-        // marker fires only when the MIRROR supplied no value — an
-        // authoritative mirror answer resolves the wildcard binding
-        // correctly and needs no abstention.
+        // The marker fires only when the MIRROR supplied no value (round
+        // 3): an authoritative mirror answer resolves the wildcard
+        // binding correctly and needs no abstention.
         if (outcome.value().isEmpty()) {
           methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
               AnnotationSurfaceRegistry.wildcardAmbiguityEvidence(

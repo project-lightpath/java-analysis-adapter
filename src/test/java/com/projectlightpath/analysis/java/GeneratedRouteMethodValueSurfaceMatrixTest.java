@@ -144,13 +144,14 @@ final class GeneratedRouteMethodValueSurfaceMatrixTest {
             + " { return r; }\n"
             + "}\n");
         SemanticCallFacts facts = quarkusRoutes(temp, root);
-        // CodeRabbit round 2 (PR #263): the wildcard-bound method @Path
-        // is NOT error-typed when the framework is on the classpath —
-        // the runtime route is /api/items. The canonical policy declines
-        // the simple spelling, so the mirror-disarmed fallback mints the
-        // route at the WRONG path (the class root) — and the
-        // route_values_wildcard_ambiguous marker makes it LOUD.
-        assertRoutePaths(facts, CALLEE, List.of("/api"));
+        // The trust-and-mark fold (owner direction; the follow-up charter
+        // is #264): when the probe's in-file shadowing checks pass, the
+        // wildcard-bound method @Path is TRUSTED — the route carries the
+        // CORRECT /api/items (not the wrong class-only path) — and the
+        // route_values_wildcard_ambiguous marker stays, because the
+        // cross-file same-package/inherited shadow (the fragment
+        // boundary, #264) can still flip the binding.
+        assertRoutePaths(facts, CALLEE, List.of("/api/items"));
         assertEquals("route_values_wildcard_ambiguous",
             routeAbstentionCode(facts, CALLEE));
         // Control 1 (CodeRabbit round 3, the mirror-answer refinement):

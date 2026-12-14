@@ -157,7 +157,13 @@ Five actionable comments (1 Major + 4 Minor), all dispositioned:
   SpringDataDelegationLadderTest, the listener-lane decline pins in
   FrameworkEntrypointFactsTest); flipping them would accept
   ADMIT-direction fabrications (the charter's primary bug class).
-  Receipted in PLAN-262 §3.
+  Receipted in PLAN-262 §3. The owner's final direction: the
+  TRUST-AND-MARK fold landed (follow-up #264 filed) — the route value
+  arms trust the wildcard binding when the probe's in-file shadowing
+  checks pass, the marker stays on every trusted value, the admission
+  gates stay strict, and the four contract pins are untouched. The
+  wrong-path window is closed for every case the fragment model can
+  see; the residual narrows to the cross-file shadow (#264).
 
 ## Follow-up ledger (the registry's own future)
 

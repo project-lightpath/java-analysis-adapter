@@ -196,11 +196,11 @@ final class GeneratedRouteMediaSurfaceMatrixTest {
                     + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n")
             + "}\n");
         SemanticCallFacts facts = quarkusRoutes(temp, root);
-        // CodeRabbit round 2 (PR #263): the wildcard-bound media value is
-        // declined by the canonical policy — the route carries no media
-        // value (the false-silence side) and the
-        // route_values_wildcard_ambiguous marker makes it LOUD.
-        assertValues.accept(facts, CALLEE, List.of());
+        // The trust-and-mark fold (owner direction; follow-up #264): the
+        // wildcard-bound media value is TRUSTED when the probe's in-file
+        // shadowing checks pass — the route carries the real value — and
+        // the marker stays for the cross-file-shadow residual (#264).
+        assertValues.accept(facts, CALLEE, List.of("text/csv"));
         assertEquals("route_values_wildcard_ambiguous",
             AnnotationSurfaceMatrixSupport.routeAbstentionCode(facts, CALLEE));
         // Control (CodeRabbit round 3, the explicit-import refinement):
