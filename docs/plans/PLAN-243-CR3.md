@@ -778,12 +778,18 @@ same-package shadow, and the §8.3 conjunct — so a spaced-wildcard
 file with a same-CU member/top-level Produces namesake admits
 NOTHING (a bare "wildcard + simple + !declinedByShadow" disjunct
 would bypass both same-CU shadows and re-open the K190/K143-class
-false evidence). SPACED SHADOW CONTROLS ride K201: spaced wildcard
-+ member namesake → 0; spaced wildcard + same-package top-level →
-0. RED cell K201: the spaced wildcard import + a genuine producer
-child — LOST pre-fix, admitted post-fix; the compact control
-re-greens; the two shadow controls decline. Mutation M23: kill
-the tolerance → K201 reds.
+false evidence). SPACED SHADOW CONTROLS ride K201 (REV 3 — the
+closure pass's finding 2 closes the control hole): spaced
+wildcard + member namesake → 0; spaced wildcard + same-package
+top-level → 0; AND spaced wildcard + same-CU TOP-LEVEL Produces
+namesake → 0 (the third conjunct's pin — K143's compact-wildcard
+cell rides the SHARED helper's arm and cannot pin the walk-local
+disjunct; without this control, killing the walk-local CU-top
+conjunct reds nothing). Each conjunct's kill-check is verified by
+run. RED cell K201: the spaced wildcard import + a genuine
+producer child — LOST pre-fix, admitted post-fix; the compact
+control re-greens; the three shadow controls decline. Mutation
+M23: kill the tolerance → K201 reds.
 
 ### 8.3 A single-static-import of a FOREIGN Produces must block
 the wildcard admit (4907557134): JLS 6.4.1/7.5.3/7.5.4 — a
@@ -843,10 +849,21 @@ COUNT only; the emitted fact must identify WHICH annotation
 carries the observer. The entrypoint attributes carry only the
 metadata FAMILY id — the identity lives in the evidence SYMBOLS,
 which preserve source spellings.
-FIXTURE FIX: assert on `evidence.symbols()` — the fact's
-evidence contains `jakarta.enterprise.event.Observes` and NO
-bare `Observes` (the qualified spelling carries the observer,
-not the shadow-bound simple one). Verified by run.
+FIXTURE FIX (REV 3 — the closure pass's finding 1: the negative
+clause is provably RED at HEAD): the K196 fact's evidence
+symbols come from the SHARED symbols walk
+(FrameworkEntrypointScanning:315-322), whose
+canonicalAnnotationOccurrences guard is same-file ONLY — under
+K196's CROSS-file namesake BOTH spellings land in the symbols at
+HEAD (the simple occurrence admits via the single-type import;
+the §5.3 per-occurrence filter lives only in the WITNESS
+machinery). So the assertion is the POSITIVE containment only —
+the fact's evidence.symbols() CONTAINS
+`jakarta.enterprise.event.Observes` (born-green, discriminating
+against wholesale-decline and wrong-annotation regressions) —
+and the both-spellings symbols behavior is RECEIPTED as the
+§5.19 seam's manifestation (the #246-receipted same-file-only
+guard), never asserted as "NO bare Observes". Verified by run.
 
 ### 8.6 The qualified-@jakarta.inject.Inject-under-namesake PIN cell
 (the owner's addendum; the bot's follow-up on thread 4907176330 —
@@ -861,10 +878,15 @@ EXTENSION of K195's fixture family (a separate one-case-per-root
 arm, zero edits to existing assertions — the AGENTS zero-edits
 rule honored), born-green at HEAD (green at HEAD, red only under
 the kill — the §7 finding-9 relabel), asserting the fact's
-GRADE at its documented value on the
+GRADE at its named, by-run-documented value (REV 3 — the
+closure pass's finding 4: the grade is ESTABLISHED BY RUN and
+written into the cell javadoc as a NAMED value, never "whatever
+the run produces" — the §5.2 receipt's documented grade for the
+qualified-under-namesake admit) on the
 qualified-spelling-under-namesake shape. M26 is the EXEMPTION
-kill, accounted like M14/M22: killing the guard's qualified arm
-REMOVal-direction reds BOTH the pin's grade assertion AND
+kill, accounted like M14 alone (REV 3: M22 is an exactly-one
+kill, NOT an exemption precedent): killing the guard's qualified arm
+REMOVAL-direction reds BOTH the pin's grade assertion AND
 K195's count assertion — both reds are the proof, never a
 violation; the pin's MARGINAL value over K195 is the ALTERATION
 direction (a silent grade downgrade with the count kept — the
@@ -905,7 +927,9 @@ producer-only nested factory may not ride the qualifier-request
 path), receipt the unreachability explicitly instead of a
 born-green cell. Mutations: the M10 kill must red all three site
 arms (the accounting extends M10's cell list — same mutation,
-three cells).
+three cells; REV 3: see §10's PINNED list — the three site cells
+are K189 + the two new arms, K186 rides the shared reorder; the
+list, not the count, is authoritative).
 
 ### 8.9 The K193 mutation receipt verified (the bot's follow-up on
 thread 4906532069, reply 4907574533 — read in full; REV 2 — the
@@ -960,22 +984,39 @@ cross-file); any identity-safeguard widening stays #246/follow-up
 scope, cited. If the bot refuses the symmetric disposition, that
 is an owner-escalation point, never a silent drop.
 
-### 8.11 The mixed-brand window under a namesake — pin or receipt
-(the R7 implementation review's finding 1, folded here per its
-disposition): the §5.2 pre-gate is WINDOW-level
-(`anyMatch` over the window's occurrences), so two minted points
-sharing one declaration window (`@jakarta.inject.Inject
-@other.Inject Helper x;`) gate together — under an inherited
-member-Inject namesake the FOREIGN point's inherited fact can
-emit (the contrived false-DEFINITE class). The window
+### 8.11 The mixed-brand window under a namesake — characterize BY
+RUN, then pin or re-triage (the R7 implementation review's
+finding 1, folded here per its disposition; REV 3 — the closure
+pass's finding 3 makes it decision-complete): the §5.2 pre-gate
+is WINDOW-level (`anyMatch` over the window's occurrences), so
+two minted points sharing one declaration window
+(`@jakarta.inject.Inject @other.Inject Helper x;`) gate together.
+STEP 1 — CHARACTERIZE BY RUN before any disposition: which mixed
+shape (qualified-jakarta co-occurrence or simple-jakarta
+co-occurrence) emits the FOREIGN point's fact, through which
+arm, and whether the inherited namesake is load-bearing AT ALL
+(mechanically suspect: for the qualified mixed window the
+pre-gate fires on the jakarta occurrence with NO namesake
+involved — the foreign point's fact may be live namesake-FREE,
+which would make this a NEW LIVE FALSE-FACT VECTOR, not a
+contrived residual).
+STEP 2 — DISPOSITION BY THE BY-RUN FACT: (a) if the shape emits
+namesake-FREE through the pre-gate, RE-TRIAGE as a fix candidate
+(occurrence-level gating in the pre-gate, RED cell first, its
+own mutation slot); (b) if it emits only under the namesake,
+PIN it beside §8.6 (the same fixture family) with the assertion
+target NAMED (the foreign point's fact count/grade at its
+by-run value) and a kill-check (the pre-gate's window-to-
+occurrence tightening must red the pin; if no kill reds it,
+receipt why and drop the pin — never a pins-nothing cell).
+ESCALATION CLAUSE (the §8.10 sibling's discipline): any
+FALSE-DEFINITE-direction residual left open here is an
+owner-escalation point, never a silent drop. The window
 granularity pre-exists in the R5 single-type arm and the R7
 wildcard conjunct, and the REV 3 contract specified the
-`anyMatch` form — NOT a contract violation. DISPOSITION: pin the
-mixed-brand-under-namesake arm beside the §8.6 pin (same fixture
-family) if the arm discriminates by run; else receipt the
-contrived residual with the §5.2 equivalence-class closure
-pattern. Sits naturally beside §8.1/§8.6's qualified-spelling
-work.
+`anyMatch` form — a faithful-implementation observation, but
+the round-8 fix (if step 2(a) fires) tightens it
+occurrence-level.
 
 ### 8.12 The R7 implementation review's prose NITs (fold-along,
 per the §5.20 convention): (a) three dangling references to the
