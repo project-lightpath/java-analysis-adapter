@@ -738,13 +738,21 @@ stripped) against the declaring type's simple name — a
 `this`-named first parameter is ALWAYS a genuine receiver (the
 name is reserved; probe-verified in the plan review), so the
 last-segment match closes the QUALIFIED-DECLARING-TYPE spelling
-without any formal-parameter false-drop. RESIDUAL ACCOUNTING
-(updated): this closes the qualified-declaring-type spelling the
-plan-review round enumerated; the INNER-CLASS `ClassName` NAME
-spelling residual REMAINS documented (decline-direction on the
-key-identity half — javadoc receipt unchanged); a receiver whose
-type denotes a DIFFERENT class is illegal Java (javac-rejected)
-and decline-safe by the name-reserved argument.
+without any formal-parameter false-drop. RESIDUAL ACCOUNTING (REV 2 — the plan review's finding 3: the
+last-segment form CLOSES both §5.9 $-miss residuals): top-level
+`Foo$Bar`'s legal receiver `Foo$Bar this` renders tail `Bar` ==
+simpleNameOf tail, and nested `Kid$Extra`'s receiver
+`Kid$Extra this` renders tail `Extra` == simpleNameOf tail — BOTH
+§5.9 residuals (i)/(ii) close, so the committed javadoc receipts
+(receiverDropped, simpleNameOf) are rewritten in the SAME change
+(probe by run first); the non-`this` NAME-spelling (inner-class
+`ClassName`) residual REMAINS documented decline-direction.
+CONSTRUCTOR residual (REV 2, finding 10): an inner-class
+constructor receiver `Inner(Outer Outer.this)` has NAME
+`Outer.this`, never matches the `this` conjunct, and javac
+excludes it — receipt (by code reading + run if reachable) that
+constructor parameters never reach the four drop sites, else add
+the javadoc residual (the §1.2 fix itself cites JLS 8.8.1).
 RED cell K200: the qualified-receiver child
 (`init(com.demo.Child188 this, Helper188 h)` in a multi-type
 file, the K188 harness) — pre-fix DEFINITE (the arity collision),
@@ -760,12 +768,22 @@ reads the compact spelling, so a spaced
 `import jakarta . enterprise . inject . *;` file never admits
 its genuine producer (a lost fact, decline-direction, but the
 admit and the decline must read the SAME language).
-FIX: one whitespace-tolerant wildcard test used by BOTH the
-admit and the arbitration conjuncts in the walk-local path
-(never the shared importsCdiProducer — #246). RED cell K201:
-the spaced wildcard import + a genuine producer child — LOST
-pre-fix, admitted post-fix; the compact control re-greens.
-Mutation M23: kill the tolerance → K201 reds.
+FIX (REV 2, the plan review's finding 2 — the FULL conjunct set,
+never a bare spaced disjunct): the walk-local spaced ADMIT
+enumerates every conjunct the compact admit's arbitration carries
+— the simple occurrence, no single-type Produces import, the
+member shadow (memberTypeShadowsImportFor), the CU-top-level
+shadow (topLevelProduces-pattern), the inherited shadow, the
+same-package shadow, and the §8.3 conjunct — so a spaced-wildcard
+file with a same-CU member/top-level Produces namesake admits
+NOTHING (a bare "wildcard + simple + !declinedByShadow" disjunct
+would bypass both same-CU shadows and re-open the K190/K143-class
+false evidence). SPACED SHADOW CONTROLS ride K201: spaced wildcard
++ member namesake → 0; spaced wildcard + same-package top-level →
+0. RED cell K201: the spaced wildcard import + a genuine producer
+child — LOST pre-fix, admitted post-fix; the compact control
+re-greens; the two shadow controls decline. Mutation M23: kill
+the tolerance → K201 reds.
 
 ### 8.3 A single-static-import of a FOREIGN Produces must block
 the wildcard admit (4907557134): JLS 6.4.1/7.5.3/7.5.4 — a
@@ -774,14 +792,32 @@ on-demand import for the simple spelling, so a file carrying
 BOTH `import jakarta.enterprise.inject.*;` (or the spaced form)
 AND a static import of a foreign same-named annotation must NOT
 admit the jakarta producer on the simple spelling.
-FIX: the walk-local wildcard admit gains the conjunct "no
-single-static-import of a type whose simple name is Produces"
-(regex over the literal-masked source, whitespace-tolerant);
-the QUALIFIED jakarta spelling is immune (closed by the §5.2
-receipt pattern). RED cell K202: wildcard + static foreign
+FIX (REV 2, the plan review's findings 1/6/8): the static-import
+conjunct folds into the SAME spelling-scoped simple-admit
+disjunction (`!qualifiedCanonicalProduces && (inherited ||
+samePackage || staticImport)`, wildcard-path-gated) — NEVER a
+whole-admit conjunct (unscoped it would lose a genuine QUALIFIED
+producer through the unguarded canonical disjunct, the
+twice-fixed class §5.4(a)/§5.8 REV 3 closed); a single-TYPE
+jakarta Produces import SHADOWS the single-static-import (JLS
+6.4.1), so with one present the conjunct must not fire; the
+regex ANCHORS the final identifier (`import\s+static\s+[\w.\s]*\b(Produces)\s*;`)
+so it does NOT block the on-demand static imports
+(`import static ...Produces.*;` — never shadows per JLS 6.4.1)
+or member imports (`...Produces.MEMBER;`), and the
+decline-direction overmatch (a FIELD named Produces — JLS 6.4.2,
+a different namespace) is receipted in the javadoc.
+FIXTURE LEGALITY (finding 6 — the Compet189/§5.12(b) class): a
+single-static-import imports a MEMBER of a type (JLS 7.5.3), so
+`import static other.Produces;` against a TOP-LEVEL `@interface`
+in package other is ILLEGAL — both fixtures (this and §8.4)
+spell the static import against a HOLDER class
+(`other/Holder.java` with the nested `@interface Produces`),
+compile-verified by run under --release 17.
+RED cell K202: wildcard + the holder-based static foreign
 Produces + simple @Produces on a producer child — pre-fix the
-false evidence fact, post-fix 0; the qualified control admits.
-Mutation M24: kill the conjunct → K202 reds.
+false evidence fact, post-fix 0; the QUALIFIED control admits
+(finding 1's arm). Mutation M24: kill the conjunct → K202 reds.
 
 ### 8.4 The INJECT gate's static-import leg, spaced spelling
 (4907557144 — the Inject transpose of §8.3): the wildcard leg's
@@ -789,23 +825,28 @@ clauses do not cover a single-static-import of a foreign Inject
 (`import static other.Inject;` + `jakarta . inject . *`), and the
 spaced wildcard spelling interacts with the clause set.
 FIX: the wildcard leg gains the static-import conjunct (the same
-regex form as §8.3 over "Inject"); the clause-(a) matcher is
-already whitespace-tolerant (§5.5(a)); the leg's simple-occurrence
-conjunct (§5.1) is unchanged — a simple @Inject under a static
-foreign import binds the FOREIGN one and must decline. RED cell
-K203: wildcard + static foreign Inject + plain @Inject on a
-witnessed base — pre-fix the false inherited fact, post-fix 0;
-the jakarta-qualified control admits (the §5.2 pre-gate).
+anchored, holder-legality-aware regex form as §8.3 over "Inject");
+the clause-(a) matcher is already whitespace-tolerant (§5.5(a));
+the leg's simple-occurrence conjunct (§5.1) is unchanged — a
+simple @Inject under a static foreign import binds the FOREIGN
+one and must decline. FIXTURE: the holder-class form (§8.3's
+finding-6 rule; `import static other.Holder.Inject;`).
+RED cell K203: wildcard + static foreign Inject + plain @Inject
+on a witnessed base — pre-fix the false inherited fact, post-fix
+0; the jakarta-qualified control admits (the §5.2 pre-gate).
 Mutation M25: kill the conjunct → K203 reds.
 
 ### 8.5 K196 must assert the OBSERVER ANNOTATION IDENTITY
-(4907557141, fixture-strength): the mixed-spelling cell asserts
-fact COUNT only; the emitted fact's evidence must identify WHICH
-annotation carries the observer (the qualified jakarta spelling,
-not the shadow-bound simple one).
-FIXTURE FIX: assert the annotation identity in the emitted
-fact's evidence (the fact dump's annotation attribute), not just
-the count. Verified by run.
+(4907557141, fixture-strength; REV 2 — the plan review's finding
+9 names the real channel): the mixed-spelling cell asserts fact
+COUNT only; the emitted fact must identify WHICH annotation
+carries the observer. The entrypoint attributes carry only the
+metadata FAMILY id — the identity lives in the evidence SYMBOLS,
+which preserve source spellings.
+FIXTURE FIX: assert on `evidence.symbols()` — the fact's
+evidence contains `jakarta.enterprise.event.Observes` and NO
+bare `Observes` (the qualified spelling carries the observer,
+not the shadow-bound simple one). Verified by run.
 
 ### 8.6 The qualified-@jakarta.inject.Inject-under-namesake PIN cell
 (the owner's addendum; the bot's follow-up on thread 4907176330 —
@@ -814,18 +855,21 @@ that the qualified spelling's behavior under an inherited
 simple-namesake shadow is INTENTIONAL, yet no cell goes red if
 the guard's qualified arm is removed or altered — the documented
 grade changes silently.
-FIX: a RED-verified pin cell on the shape the receipt names (the
-inherited member `@interface Inject` from a cross-file
-superclass + a QUALIFIED `@jakarta.inject.Inject` on the
-witnessed base): the fact's GRADE is asserted at its documented
-value, and the kill mutation — disabling the guard's qualified
-arm — must RED the cell's grade assertion (the fact's grade
-shifts), then revert. The cell composes with K195's admit arm
-(the pre-gate admits the qualified canonical spelling) and with
-K191i's simple-spelling decline (the same fixture family,
-one-case-per-root). Mutation M26: kill the qualified arm → the
-pin reds. Receipted inline on thread 4907176330 with the RED/GREEN
-commits.
+FIX (REV 2 — the plan review's finding 5: the M26 accounting and
+the pin's marginal value re-specified): the pin is a sanctioned
+EXTENSION of K195's fixture family (a separate one-case-per-root
+arm, zero edits to existing assertions — the AGENTS zero-edits
+rule honored), born-green at HEAD (green at HEAD, red only under
+the kill — the §7 finding-9 relabel), asserting the fact's
+GRADE at its documented value on the
+qualified-spelling-under-namesake shape. M26 is the EXEMPTION
+kill, accounted like M14/M22: killing the guard's qualified arm
+REMOVal-direction reds BOTH the pin's grade assertion AND
+K195's count assertion — both reds are the proof, never a
+violation; the pin's MARGINAL value over K195 is the ALTERATION
+direction (a silent grade downgrade with the count kept — the
+pin's grade assertion catches what the count cannot). Receipt it
+inline on thread 4907176330 with the RED/GREEN commits.
 
 ### 8.7 The K174 follow-up — receipt-only, the thread RESOLVED by
 the bot (4906532085, reply 4907571571 — read in full by run): the
@@ -864,19 +908,24 @@ arms (the accounting extends M10's cell list — same mutation,
 three cells).
 
 ### 8.9 The K193 mutation receipt verified (the bot's follow-up on
-thread 4906532069, reply 4907574533 — read in full): the bot
-ACCEPTS the revised cell (respelled override + the overload moved
-inside Child193 — the unique-member path no longer bypasses the
-textual bijection) and references the documented mutation run
-without rerunning it. The R7 GREEN's by-run receipt: the
-ownerScopedMethods kill reds K193 exactly within the batch class
-(the M14 exemption accounting stands: shared production code,
-every strict-retry consumer reds tree-wide). DISPOSITION: verify
-the RESOLUTION-243-CR2 round-7 section's M14/M26 wording matches
-the by-run facts (the corrected cell, the overload placement, the
-exact-red scope) and complete/correct it if it still carries the
-pre-correction shape; answer inline on the thread citing the
-corrected receipt.
+thread 4906532069, reply 4907574533 — read in full; REV 2 — the
+plan review's finding 4 corrects the record §8.9 must verify
+against): the bot ACCEPTS the revised cell (respelled override +
+the overload moved inside Child193 — the unique-member path no
+longer bypasses the textual bijection) and references the
+documented mutation run without rerunning it. THE BY-RUN RECORD
+(RESOLUTION-243-CR2:563-569 — §8.9's first draft MISSTATED it):
+the ownerScopedMethods kill reds K193 EXACTLY (1 failure per
+474); K155 and every other cell stay GREEN — K155's decline is
+MASKED by its identical-spelling text twin through the K183
+same-file guard; the M14 exemption ANTICIPATED reding multiple
+cells, and the by-run reality is the cleaner exactly-one (the
+exemption was anticipated, NOT realized; the round-7 section
+records the kill un-numbered — M26 belongs to round-8 §8.6, not
+the round-7 record). DISPOSITION: verify the resolution's
+wording matches these by-run facts exactly (it does — the
+correction here records the pin's scope); answer inline on the
+thread citing the receipt verbatim.
 
 ### 8.10 The child-side twin identity residual — the SYMMETRIC
 DISPOSITION (the bot's follow-up on thread 4906532066, reply
@@ -911,6 +960,37 @@ cross-file); any identity-safeguard widening stays #246/follow-up
 scope, cited. If the bot refuses the symmetric disposition, that
 is an owner-escalation point, never a silent drop.
 
+### 8.11 The mixed-brand window under a namesake — pin or receipt
+(the R7 implementation review's finding 1, folded here per its
+disposition): the §5.2 pre-gate is WINDOW-level
+(`anyMatch` over the window's occurrences), so two minted points
+sharing one declaration window (`@jakarta.inject.Inject
+@other.Inject Helper x;`) gate together — under an inherited
+member-Inject namesake the FOREIGN point's inherited fact can
+emit (the contrived false-DEFINITE class). The window
+granularity pre-exists in the R5 single-type arm and the R7
+wildcard conjunct, and the REV 3 contract specified the
+`anyMatch` form — NOT a contract violation. DISPOSITION: pin the
+mixed-brand-under-namesake arm beside the §8.6 pin (same fixture
+family) if the arm discriminates by run; else receipt the
+contrived residual with the §5.2 equivalence-class closure
+pattern. Sits naturally beside §8.1/§8.6's qualified-spelling
+work.
+
+### 8.12 The R7 implementation review's prose NITs (fold-along,
+per the §5.20 convention): (a) three dangling references to the
+deleted `isSimpleObserves` (InheritedInjectionKeys:201,
+InheritedObserverScanning:229, FrameworkEntrypointFactsTest:17312)
+reworded to "the per-occurrence simple-spelling discrimination";
+(b) K193's javadoc opener indentation aligned to the file's
+3-space convention; (c) the GREEN message and resolution's
+"retained verbatim" corrected to "retained in substance,
+reorganized" (the §5.17 @Observes half); (d) PLAN §5.14's
+never-re-REV'd "2-vs-1 also abstains" premise — the resolution
+and cell javadoc already carry the by-run correction (the
+in-child overload placement); a one-line plan erratum note rides
+this batch's documentation commit.
+
 ## 9. Round-8 boundary dispositions
 
 All five bot findings are IN-PR (every one manifests on this PR's
@@ -918,23 +998,41 @@ receiver-drop, walk-local admit, or wildcard-leg machinery, or
 its own fixture cells). The follow-up folds: §8.8 two site arms
 (in-PR cells), §8.9 receipt verification (prose), §8.10 the
 symmetric residual disposition (javadoc prose + the #246/follow-up
-boundary citation for identity-safeguard widening), §8.7
-receipt-only. No #246 additions this round beyond §8.10's
-boundary citation and the R7-subagent's mint-level
-receiver-as-injection-point ledger item (carried in the round-7
+boundary citation), §8.7 receipt-only, §8.11 pin-or-receipt.
+CLASS-SWEEP CLOSURE RECEIPTS (the R8 plan review's finding 11):
+(a) the static-import precedence across the OTHER canonical
+gates: the @Observes gates admit via single-type imports only
+(no wildcard leg), and a single-TYPE import SHADOWS a
+single-static-import (JLS 6.4.1) — no false-DEFINITE vector
+exists there; (b) §8.10's "every pinned obscuring cell
+cross-file" — the obscuring cells the boundary receipt names are
+the K125 family (FrameworkEntrypointFactsTest:13706-13710, the
+obscuring nested types live in the CHILD file — cross-file
+relative to the base) — named in the javadoc receipt and
+verified by run. The #246 ledger adds nothing new this round
+beyond §8.10's boundary citation and the R7 mint-level
+receiver-as-injection-point item (carried in the round-7
 resolution).
 
 ## 10. Round-8 sequence
 
-1. RED batch: K200-K203 (§8.1-8.4) + the §8.6 pin cell + the
-   §8.8 site arms + the §8.5 fixture assertion (§8.9/§8.10/§8.7
-   are prose/receipt items riding the batch); lane lessons stand
-   (release<=17, import+@ApplicationScoped, one-case-per-root,
-   filename/type match).
-2. GREEN with mutations M22-M26 (each red EXACTLY its named
-   cell, each reverted; M26 is the §8.6 qualified-arm kill; M10's
-   cell list extends to the three §8.8 site arms — one kill,
-   three cells, accounted like M10a's pair).
+1. RED batch: K200-K203 (§8.1-8.4) + the §8.8 site arms + the
+   §8.5 fixture assertion; the §8.6 pin and the §8.11 arm are
+   BORN-GREEN pins (green at HEAD, red only under their kills —
+   the §7 finding-9 relabel precedent); §8.9/§8.10/§8.12 are
+   prose/receipt items riding the batch; §8.7 is receipt-only.
+   Lane lessons stand (release<=17, import+@ApplicationScoped,
+   one-case-per-root, filename/type match).
+2. GREEN with mutations M22-M25 (each red EXACTLY its named
+   cell, each reverted) and the two EXEMPTION kills accounted
+   like M14: M26 (the §8.6 qualified-arm kill — reds the pin's
+   grade assertion AND K195's count assertion; both reds are the
+   proof), M10's cell list extended to the §8.8 site arms (one
+   kill; the list PINNED: K186 + K189 + the inherited-field arm
+   + the producer-only-factory arm IF reachable — if site (b)
+   receipts unreachable, the list is K186 + K189 + the
+   inherited-field arm and the unreachability is receipted — the
+   conditional count settled by run, never left ambiguous).
 3. Gates: the full authoritative sequence (adapter-coverage →
    adapter-test → java-lint), heavy tickets.
 4. EVIDENCE append + push (ONE push for the whole batch: the R7
