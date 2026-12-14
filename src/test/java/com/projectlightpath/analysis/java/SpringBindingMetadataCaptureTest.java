@@ -542,24 +542,32 @@ class SpringBindingMetadataCaptureTest {
     Files.createDirectories(sourceRoot);
     Files.writeString(sourceRoot.resolve("Application.java"),
         "package demo; class Application {}\n");
+    Path classes = temp.resolve("classes");
+    Files.createDirectories(classes);
+    Path dependency = temp.resolve("dependency.jar");
+    Files.writeString(dependency, "dependency");
     Path contextFile = temp.resolve("analysis-context.json");
-    Files.writeString(contextFile, minimalContextDocument(envelope, sourceRoot));
+    Files.writeString(contextFile,
+        minimalContextDocument(envelope, sourceRoot, classes, dependency));
 
     AnalysisContext context = AnalysisContextLoader.load(contextFile);
 
     assertEquals(2, context.bindingCandidates().size());
     assertEquals(1, context.resolvedBindings().size());
-    assertEquals("accountRepository", context.bindingCandidates().get(0).candidateId());
-    assertEquals("demo.AccountRepository",
-        context.bindingCandidates().get(0).candidateType());
-    assertEquals("accountRepository",
-        context.resolvedBindings().get(0).candidateId());
-    assertEquals("demo.AccountService",
-        context.resolvedBindings().get(0).injectionOwner());
+    AnalysisContext.BindingCandidateMetadata repository = context.bindingCandidates().stream()
+        .filter(row -> "accountRepository".equals(row.candidateId()))
+        .findFirst().orElseThrow();
+    assertEquals("demo.AccountRepository", repository.candidateType());
+    assertEquals("repository", repository.kind());
+    AnalysisContext.ResolvedBindingMetadata binding = context.resolvedBindings().get(0);
+    assertEquals("accountRepository", binding.candidateId());
+    assertEquals("demo.AccountService", binding.injectionOwner());
+    assertEquals("runtime-observed container binding", binding.selectionReason());
   }
 
   /** A minimal but complete 0.2.0 context document embedding the envelope. */
-  private String minimalContextDocument(JsonNode envelope, Path sourceRoot) {
+  private String minimalContextDocument(JsonNode envelope, Path sourceRoot, Path classes,
+      Path dependency) {
     return """
         {
           "schemaVersion": "0.2.0",
@@ -593,6 +601,9 @@ class SpringBindingMetadataCaptureTest {
             "path": "src/main/java"
           }],
           "frameworkBindingMetadata": %s,
+          "dependencyClasspath": [],
+          "dependencyClasspathRequired": false,
+          "applicationClasses": "%s",
           "provenance": {
             "sourceRepository": "https://github.com/example/app.git",
             "sourceReference": "0123456789012345678901234567890123456789",
@@ -611,7 +622,7 @@ class SpringBindingMetadataCaptureTest {
           },
           "limitations": ["manual run"]
         }
-        """.formatted(temp, temp, sourceRoot, envelope.toString());
+        """.formatted(temp, temp, sourceRoot, envelope.toString(), classes);
   }
 
   // ---------------------------------------------------------------------
