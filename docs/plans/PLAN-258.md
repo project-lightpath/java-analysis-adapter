@@ -72,31 +72,58 @@ the live `ConfigurableListableBeanFactory`, and writes the
   application's own packages (the harness takes `--app-packages=` — for
   Lightwell, `com.redhat.lightwell`): emit a `candidates` row with
   `id` = bean name, `candidateType` = the observed bean class FQCN (for
-  Spring Data repository beans: the repository INTERFACE FQCN, read from
-  the observed bean's implemented interfaces that are declared in the app
-  packages — the proxy class itself is framework-generated and never a
-  source candidate), `kind` (`component` / `producer` /
-  `repository`), `active: true` (the container instantiated it — that IS
-  the observation), `primary` from the bean definition, `profiles` /
+  Spring Data repository beans: the repository INTERFACE FQCN — selected
+  as the app-package interface assignable to
+  `org.springframework.data.repository.Repository` when that gate is
+  available, else `beanFactory.getType(beanName)` when it already
+  resolves to the interface; when more than one app-package interface
+  qualifies and none satisfies the Repository gate, ABSTAIN (emit no
+  candidates row) rather than guess — review F5: a Spring Data proxy
+  implements every superinterface, and the wrong pick silently degrades
+  the join; the proxy class itself is framework-generated and never a
+  source candidate; every emitted name is `$`-normalized per F4), `kind`
+  (`component` / `producer` /
+  `repository`), `active` per the instantiation rule below, `primary`
+  from the bean definition, `profiles` /
   `qualifiers` when the definition carries them.
 - **Resolved bindings.** For every app bean, reflect the bean class's
   injection points (the single constructor, or the `@Autowired`-annotated
   constructor/field/setter — member names read reflectively;
-  constructors are spelled `<init>`). For each injection point, resolve
-  the bound bean via Spring's own recorded dependency edges
-  (`getDependenciesForBean`, cross-checked with
-  `getBeanNamesForType(parameterType)`; where several candidates match a
-  type, the recorded dependent-bean edge is the selection evidence).
-  Emit one `resolvedBindings` row per (owner, member, parameter):
-  `injectionOwner` = owner FQCN (source `.`-spelling via `Class.getName`),
+  constructors are spelled `<init>`; inherited-superclass injection
+  points and `@Resource`/`@Inject` members are DECLARED ABSTENTIONS —
+  the harness reflects declared-class members only, and an abstained
+  injection point simply keeps its source-only grade). For each
+  injection point, resolve the bound bean via Spring's own recorded
+  dependency edges — restricted to edge evidence that is
+  injection-point-attributable (review F3): the edge is used only when
+  the parameter's type-match set (`getBeanNamesForType(parameterType)`
+  intersected with `getDependenciesForBean(owner)`) is a singleton;
+  `getDependenciesForBean` alone is NOT selection evidence (it returns
+  `@DependsOn`, BeanPostProcessor, and Aware edges too). Emit one
+  `resolvedBindings` row per (owner, member, parameter):
+  `id` = stable digest of owner/member/parameterIndex (loader-required,
+  review F7), `injectionOwner` = owner FQCN in source `.`-spelling
+  (`Class.getName()` with `$` normalized to `.`, review F4 — the exact
+  arm of `metadataTypeMatches` never sees a `$`-spelled nested name and
+  the simple-name arm is gated on "no dot"),
   `injectionMember` = `<init>` or field/setter name, `injectionType` =
-  erased parameter type FQCN, `parameterIndex`, `candidateId` = the bound
-  bean's candidates-row id, `selected: true`, `active: true`,
-  `selectionReason: "runtime-observed container binding"`.
+  erased parameter type FQCN (same `$`→`.` normalization),
+  `parameterIndex`, `candidateId` = the bound bean's candidates-row id,
+  `selected: true`, `active: true`,
+  `selectionReason: "runtime-observed container binding"`. The envelope
+  carries `schemaVersion: "0.1.0"` — the loader rejects any other value
+  wholesale (`AnalysisContextLoaderLayer02`), and a rejected envelope
+  fails the whole scan.
+- **`active` means instantiated, not defined** (review F6): a candidates
+  row is `active: true` only when the singleton instance is present
+  (`containsSingleton`/`getSingleton` non-null); a `@Lazy` bean defined
+  but never requested emits `active: false`. The container
+  instantiating a bean IS the observation; a definition alone is not.
 - **Abstention.** Where the harness cannot observe a single bound bean
-  (no recorded edge, ambiguous type match, `ObjectProvider`/`Provider`
-  shapes, collection/array/map injection), it emits NO row for that
-  injection point — an absent row keeps the adapter's existing POSSIBLE
+  (no recorded edge that survives the F3 restriction, ambiguous type
+  match, `ObjectProvider`/`Provider` shapes, collection/array/map
+  injection), it emits NO row for that injection point — an absent row
+  keeps the adapter's existing POSSIBLE
   grade (fail-open is forbidden by the issue; absence is the abstention).
 - **No synthesis.** The harness emits only what the live container
   reports. It never derives a binding the container did not create, never
@@ -104,25 +131,44 @@ the live `ConfigurableListableBeanFactory`, and writes the
   if the context fails to refresh — a failed capture must never produce
   a partial file that looks complete.
 
-### D3 — Adapter-side change: only tests (grading is already correct)
+### D3 — Adapter-side change: one minimal grading guard, plus tests
 
-No production grading change. The ladder already satisfies the issue's
-"grades DEFINITE only when that metadata selects one candidate." This PR
-proves it on the demo shape:
+The ladder already grades DEFINITE from metadata that selects one
+candidate via `exactBindingSelection`. The adversarial plan review (F2)
+exposed ONE contradiction-blind arm: `exactCandidateSelection` and
+`exactActiveSet` never inspect `selectedRows`, so binding rows carrying
+TWO selected candidates for one injection point (an inconsistent
+observation) do not block promotion. Issue #258's scope bullet — "grades
+DEFINITE only when that metadata selects one candidate" — sanctions
+exactly this guard and nothing more:
 
-- New e2e-style fixture test (E2eFixtureSupport context grammar) on the
-  Lightwell-shaped chain: DI fact `AccountService#<init>(AccountRepository)`
-  with `candidateCount=1` + a selected+active `resolvedBindings` row for
-  the repository proxy candidate → the DI fact grades DEFINITE and the
-  `SimpleJpaRepository#save` chain grades `proven_by_composition`;
-  the same context WITHOUT the binding row grades `unique_candidate_wiring`
-  (pinning both acceptance cells).
-- Harness unit tests: the emitter's join-relevant spelling decisions
-  (owner/member/type spelling, repository-interface identity, `<init>`,
-  erased generics, abstention cells) tested by compiling the harness in a
-  test lane against minimal Spring-shaped stub classes (the same
-  stub-at-canonical-FQN doctrine the e2e fixtures use — no Spring
-  dependency enters the pom).
+- **Guard (minimal production change):** in
+  `BoundedFrameworkModel.InjectionScanning.certainty`, when
+  `selectedRows.size() > 1` for an injection point (contradictory
+  selection), `exactCandidateSelection` and `exactActiveSet` do not fire;
+  the fact stays POSSIBLE (abstention direction; `exactBindingSelection`
+  already requires `selectedRows.size() == 1`, and the
+  `selectedRows.isEmpty()` case is untouched so all existing
+  metadata-only cells are unchanged). Zero diagnostics added — no
+  scan-global blast radius.
+- Everything else in the ladder is unchanged. New tests prove the demo
+  shape both ways:
+
+  - New e2e-style fixture test (E2eFixtureSupport context grammar) on the
+    Lightwell-shaped chain: DI fact `AccountService#<init>(AccountRepository)`
+    with `candidateCount=1` + a selected+active `resolvedBindings` row for
+    the repository proxy candidate → the DI fact grades DEFINITE and the
+    `SimpleJpaRepository#save` chain grades `proven_by_composition`;
+    the same context WITHOUT the binding row grades `unique_candidate_wiring`
+    (pinning both acceptance cells).
+  - Harness unit tests: the emitter's join-relevant spelling decisions
+    (owner/member/type spelling, repository-interface identity, `<init>`,
+    erased generics, abstention cells) tested by compiling the harness in a
+    test lane against minimal Spring-shaped stub classes (the same
+    stub-at-canonical-FQN doctrine the e2e fixtures use — no Spring
+    dependency enters the pom). The test lane compiles the harness into a
+    scratch directory OUTSIDE `target/` (review F9) so the JaCoCo bundle
+    denominator is provably unaffected.
 
 ### D4 — Demo wiring is a demo-repo change (out of scope here, named)
 
@@ -130,7 +176,11 @@ The `run-demo.sh` step that captures and merges `frameworkBindingMetadata`
 into `context.json` belongs to project-lightpath/java-analysis-adapter-demo
 (separate repo, PLAN-102 precedent). This PR's EVIDENCE step runs the demo
 locally with the harness merged in a scratch context to demonstrate the
-acceptance; the demo-repo PR is a named follow-up.
+acceptance; the demo-repo PR is a named follow-up. Acceptance therefore
+spans TWO PRs: this one closes the capture mechanism and the grading
+proof in-repo (G1/G2) plus the scratch EVIDENCE run; the shippable
+`run-demo.sh` grades `proven_by_composition` only after the demo-repo
+follow-up lands (F11).
 
 ## Test matrix (equivalence classes)
 
@@ -139,7 +189,8 @@ New `SpringBindingMetadataCaptureTest` (harness emitter, stub-backed):
 - H1 boot+dump happy path: one service bean with single-constructor
   repository injection → one candidates row (repository kind, interface
   FQCN identity), one selected+active binding row with `<init>`,
-  parameterIndex 0, selectionReason present.
+  parameterIndex 0, selectionReason present, envelope
+  `schemaVersion: "0.1.0"` and per-row `id` (loader round-trip, F7).
 - H2 component bean: candidates row `kind=component`, id=bean name,
   candidateType=class FQCN.
 - H3 producer (@Bean) bean: `kind=producer`, declaringType +
@@ -154,39 +205,72 @@ New `SpringBindingMetadataCaptureTest` (harness emitter, stub-backed):
 - H10 context refresh failure: non-zero exit, no output file.
 - H11 boundary probes (AGENTS boundary rule): empty app-packages match,
   single-char names, bean name that equals a package prefix of another
-  bean, default-package classes.
+  bean, bean name that equals a source type's FQCN
+  (`@Bean(name="com.x.AccountRepository")` — F10.5: this must not
+  mis-join through the direct candidateId arm), default-package classes.
+- H13 `@DependsOn` edge to a same-interface bean + real constructor
+  injection: no binding row for the unattributable edge (F3).
+- H14 nested owner class (`com.x.Outer$Inner`): emitted owner is
+  `.`-spelled `com.x.Outer.Inner` (F4).
+- H15 nested candidate class: candidates-row `candidateType` is
+  `.`-spelled (F4).
+- H16 repository extending a custom app-package interface: the
+  Repository-assignable gate picks `AccountRepository`, not the custom
+  base (F5).
+- H17 `@Lazy` defined-but-uninstantiated bean: candidates row
+  `active: false`, and no binding row referencing it (F6).
 - H12 output envelope passes the context loader: the harness's JSON loads
   through `AnalysisContextLoader` into `bindingCandidates` /
   `resolvedBindings` with the expected identities (the round-trip cell).
 
 Adapter grading cells (new e2e fixture scenario, e.g. `spring-binding-metadata/`):
 
-- G1 demo shape WITH observed binding rows → DI fact DEFINITE
+- G1 demo shape WITH observed binding rows (context carries the
+  `spring-bean-annotations` OBSERVED marker — F8: without it
+  `uncertainMetadata` caps every cell at UNRESOLVED) → DI fact DEFINITE
   (`container_selected_candidate`), chain `proven_by_composition`.
 - G2 demo shape WITHOUT binding rows → DI fact POSSIBLE, chain
   `unique_candidate_wiring` (already pinned by PLAN-102 C1 at the query
   level; G2 pins it through the full adapter pipeline).
-- G3 binding row present but `selected:false` → POSSIBLE (no upgrade
-  from a present-but-unselected row).
+- G3 binding row `selected:false` for the only candidate → UNRESOLVED
+  no-match fact (F1: `applyBindingSelection` collapses all-deselected
+  rows to empty, and the empty-matches path emits UNRESOLVED — a
+  deselected row is AUTHORITATIVE evidence, not a failed upgrade).
+- G3b binding row `selected:true, active:false` → UNRESOLVED (same arm).
 - G4 binding row for a DIFFERENT candidate (wrong identity) → POSSIBLE.
-- G5 two selected rows for one injection point → POSSIBLE (the ladder's
-  `exactBindingSelection` requires exactly one).
+- G5a two selected rows, no candidates row → POSSIBLE.
+- G5b two selected rows + the harness's active candidates row → POSSIBLE
+  under the D3 guard (this is the guard's RED cell; before the guard the
+  ladder graded DEFINITE through `exactCandidateSelection` — review F2).
+- G6 qualifier interaction: binding row carrying a qualifier that
+  conflicts with the injection point's requested qualifiers → row
+  dropped by `resolvedQualifiersCompatible` → POSSIBLE (F10.1).
+- G7 parameterIndex mismatch: row `parameterIndex=1` at a 2-arg
+  constructor's index 0 → row dropped → POSSIBLE (F10.2).
+- Declared harness abstentions (D2, tested at the harness level only):
+  inherited-superclass injection points and `@Resource`/`@Inject`
+  members emit no binding rows (F10.3, F10.4).
 
 ## TDD sequencing and gates
 
-- **RED_258**: H1–H12 + G1, G3–G5 failing (G2 may already pass — that is
-  a characterization cell, allowed).
-- **GREEN_258**: harness file + fixture scenarios, minimal.
+- **RED_258**: H1–H17 (harness, against a compile-stub) + G1, G3, G3b,
+  G4, G5a, G5b, G6, G7 failing (G2 may already pass — that is
+  a characterization cell, allowed). G5b is the D3 guard's red cell.
+- **GREEN_258**: harness file + fixture scenarios + the D3
+  contradiction guard, minimal.
 - **REFACTOR_258** if the harness grows past one cohesive emitter.
 - **EVIDENCE_258**: run the Lightwell demo (scratch checkout, outside the
-  tree) with the harness output merged into a scratch context; verify the
+  tree) with the harness output merged into a scratch context that still
+  carries the `spring-bean-annotations` OBSERVED marker (F8); verify the
   `SimpleJpaRepository#save` chains grade `proven_by_composition`;
   gates re-run; `docs/resolutions/RESOLUTION-258.md`.
 - Gates after every item (binding): `make adapter-test` (zero failures),
   `make java-lint` (zero findings). Coverage floor 85% applies; the
-  harness file lives in `tools/capture/` (outside the JaCoCo denominator,
-  like ManualAnalysisMain), its logic measured only through the test lane
-  that compiles it — stated so the floor is not silently eroded.
+  harness file lives in `tools/capture/` (outside the JaCoCo denominator
+  by not being compiled by Maven — note this is a DIFFERENT mechanism
+  than ManualAnalysisMain's pom exclude, F9), and the H-lane test
+  compiles it into a scratch directory outside `target/` so the bundle
+  denominator is provably unaffected.
 
 ## Out of scope
 
@@ -199,14 +283,25 @@ Adapter grading cells (new e2e fixture scenario, e.g. `spring-binding-metadata/`
 
 ## Confidence score
 
-**0.90** — high on the consuming seam (preflight verified the ladder,
-the join grammar, and the repository-candidate identity against source),
-high on the two-grade acceptance being testable in-repo, medium on the
-harness's runtime-boot mechanics for the real Lightwell app (evidence-step
-risk, not gate risk: the app boots a web server; `web-application-type=none`
-is the standard headless boot, but a profile-gated bean or runner could
-block refresh — the harness must exit non-zero rather than emit partial
-metadata, and the EVIDENCE step surfaces any such blocker before merge).
+**0.92** after one adversarial plan-review round (11 findings, all
+incorporated: F1/F2 corrected two wrong expected-grade cells and
+sanctioned the single D3 guard — the ladder's contradiction-blind
+`exactCandidateSelection`/`exactActiveSet` arms; F3 restricted edge
+evidence to injection-point-attributable singletons; F4 `$`→`.`
+normalization for nested classes; F5 the Repository-assignable interface
+gate; F6 instantiation-based `active`; F7 loader-required `id` and
+`schemaVersion`; F8 the `spring-bean-annotations` OBSERVED precondition;
+F9 the scratch-dir compile to protect the coverage denominator; F10 five
+added matrix cells and two declared abstentions; F11 the two-PR
+acceptance note). High on the consuming seam (the review re-verified the
+ladder, the join grammar, and the repository-candidate identity against
+source), high on the two-grade acceptance being testable in-repo, medium
+on the harness's runtime-boot mechanics for the real Lightwell app
+(evidence-step risk, not gate risk: the app boots a web server;
+`web-application-type=none` is the standard headless boot, but a
+profile-gated bean or runner could block refresh — the harness must exit
+non-zero rather than emit partial metadata, and the EVIDENCE step
+surfaces any such blocker before merge).
 Escalation to the VPE team is NOT required: the interface between the
 repos (the frameworkBindingMetadata contract and the reachability
 composition output) is fixed and unchanged; VPE #38 consumes the existing
