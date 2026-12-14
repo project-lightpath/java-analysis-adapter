@@ -1102,3 +1102,458 @@ resolution).
    catch-up receipts for the round-7 threads (the twelve
    4907176xxx, >=61s apart), ping the owner, re-arm the PR
    watch.
+
+## 11. Round-9 queue (eight findings + one resolved-thread prose correction; head at triage a76514c4, the owner's AGENTS doc commit — never amended, all round-9 commits stack on top)
+
+Round 9 reviewed the R8-folded head (CI green). One MAJOR
+(false-DEFINITE class, PRIORITY) + six Minor + one AGENTS.md
+prose item + the bot's own correction on resolved thread
+4907557144 (4914638912, prose-only). Scope rule unchanged: every
+finding manifests on this PR's own machinery (the
+annotation-occurrence seam, the walk-local producer admit, the
+wildcard Inject leg, the static-import conjunct, the receiver
+drop) or its own fixture cells — all IN-PR, no #246 routing this
+round. The bot's per-finding "Prompt to fix issue" text is the
+canonical fix spec; divergences are receipted.
+
+### 11.1 The truncated-occurrence class — complete identifier
+boundary in `annotationOccurrences` (4914576221, MAJOR,
+PRIORITY — the false-DEFINITE class): TextLayer09's occurrence
+regex ends at `\b`, which FIRES at the `$`/non-ASCII-word
+junction, so `@Produces$Other` matches as `@Produces` (and
+`@Inject$Other` as `@Inject`; the R8c unicode-tail class rides
+the same seam — `@Injecté` also matched). With a CDI wildcard
+import present (the bot probes the SPACED spelling through the
+walk-local admit; the COMPACT path reaches the same truncated
+occurrence through cdiProducerAnnotation), an otherwise
+unscoped static Factory's `@Produces$Other Widget make()` enters
+`producerEvidenceOwners` and its genuine `@jakarta.inject.Inject`
+fields gain injection facts with NO CDI producer — the
+false-DEFINITE class. On the Inject side a plain
+`@Inject$Other` field mints through the brand-blind mint and
+admits through the wildcard leg's simple-occurrence conjunct on
+a witnessed base.
+FIX (the bot's spec names the seam itself): the regex tail
+`\b` becomes a COMPLETE-Java-identifier boundary —
+`(?![\p{javaJavaIdentifierPart}])` — never an ASCII `\b`.
+CLASS SWEEP (REV 2 — the plan-review pass corrected the
+sweep's FIRST draft): TextLayer09.annotationOccurrences is
+the only SHARED annotation-occurrence seam, and every consumer
+the bot names flows through it — the compact producer check
+(cdiProducerAnnotation → hasAnnotation/annotationOccurrences),
+the canonical Inject checks (canonicalAnnotationOccurrences,
+directCanonicalInjectAbsent's pre-gate + wildcard-leg conjunct),
+the walk-local spaced admit (spacedWildcardProducerAdmits), the
+mint (hasInjectionAnnotation → hasAnnotation), and the @Observes
+occurrence streams. TWO INDEPENDENT regexes of the same
+truncated-tail class exist outside the seam (the full-tree
+sweep, verified by search): (a) `simpleObservesBlanked`
+(InheritedObserverScanning:284, `@Observes\b` — THIS PR's §5.3
+machinery) — IN-PR one-line fix with the same
+complete-identifier tail; the change is class-consistency, not
+behavior-observable (a `$`/Unicode-tailed lookalike is a
+DIFFERENT annotation and declines either way: pre-fix it is
+blanked from the window, post-fix the occurrence streams —
+already tail-blocked by the seam fix — see nothing; no kill
+reds any cell, so NO pin is added — the §5.11 receipt-why
+discipline, receipted in the GREEN message); (b)
+`bareQuerySpelling` (SourceMetadataScannerRepositoryLayer:198,
+`@Query\b`, whose javadoc contract "not a lookalike name" the
+`$`-tail violates, ADMIT-direction) — a PRE-EXISTING Spring
+seam unreachable without this PR's arms → #246 RECEIPT +
+ledger (§12), never fixed in-PR. Import regexes with
+`NAME\s*;` tails are anchored at the ';' and cannot truncate;
+the `\b`-anchored KEYWORD regex family (`\bstatic\b` etc.,
+TextLayer15/18/19, ReflectionLayer01, TextLayer04's
+keywordIndex where `extends$Foo` false-trips) is NOT
+annotation-name matching — named and routed to the #246 ledger
+as the keyword-boundary family note. The seam change is
+DECLINE-direction (fewer occurrences match); no fixture in the
+tree spells a `$`/Unicode-tailed annotation, so no green relies
+on the overmatch. BOUNDARY PROBE (AGENTS): by-run probe of the
+new tail on `@Produces$Other`, `@Produces(`, `@Produces x`,
+`@Produces;`, `@jakarta.enterprise.inject.Produces`, and the
+Unicode tail `@Producesé` BEFORE the GREEN commit (RUN:
+all six shapes confirmed — truncated tails blocked, genuine
+forms kept).
+RED cell K204 (two arms, one cell): (a) the PRODUCER arm —
+Host204 with static nested Factory, spaced wildcard
+`import jakarta . enterprise . inject . * ;`, a nested
+`@interface Produces$Other` (member type, so the fixture
+compiles standalone under --release 17), a
+`@Produces$Other Widget204 make()` method, and a genuine
+`@Inject Helper204 helper` field → 0 facts for
+`demo.Host204$Factory#helper` (pre-fix 1); (b) the INJECT arm —
+witnessed base under `import jakarta.inject.*;` with a nested
+`@interface Inject$Other` and field
+`@Inject$Other Helper204 other;` + bean child → 0 facts for the
+base field (pre-fix 1; the mint itself declines post-fix).
+CONTROLS: the genuine simple `@Produces` under the same spaced
+wildcard still admits (K201 re-green) and the plain `@Inject`
+wildcard admit stays (K197/K191 re-green). Mutation M29: revert
+the tail to `\b` → K204 reds (both arms).
+
+### 11.2 A canonical single-type import must not negate the
+spaced admit (4914576207): `wildcardIsAdmittingProducerImport`
+returns false when ANY single-type Produces import exists —
+including the CANONICAL one — so a file carrying the SPACED
+wildcard AND the SPACED
+`import jakarta . enterprise . inject . Produces ;` declines
+BOTH arms (the compact seams miss both spellings) and loses its
+genuine producer evidence (the receipted round-8 implrev-7
+residual, now the bot's finding). A canonical single-type import
+ADMITTING (JLS 6.4.1 — it binds the simple spelling to the same
+canonical annotation) must not negate the wildcard's admission.
+FIX (walk-local in FrameworkBeanScanning, the bot's spec):
+extract the tolerant wildcard presence and add a tolerant
+canonical-single-type Produces detector (the existing tolerant
+single-type loop's composed-name form); the walk-local spaced
+admit now admits on EITHER import path: (i) wildcard-only (no
+single-type at all — the current five-shadow conjunct set,
+unchanged) or (ii) a canonical single-type import (any
+spelling), carrying the shadows that BEAT a single-type import
+per JLS 6.4.1 — member, same-CU top-level, inherited — and
+SKIPPING the same-package and single-static shadows (a
+canonical single-type import binds the simple spelling to the
+same canonical annotation, so those shadows cannot rebind it —
+REV 2 CITATION CORRECTION, the plan review's finding 3: the
+former "a single-type import SHADOWS the single-static-import
+per JLS 6.4.1" claim is WRONG — javac rejects the combination
+outright ("a type with the same simple name is already defined
+by the single-type-import", probe-verified), a compile
+CONFLICT, not 6.4.1 shadowing; for every LEGAL input the
+operative behavior — skip the single-static veto when the
+canonical single-type binds — is unchanged, and the same
+correction lands in the committed comments
+(FrameworkBeanScanning's §8.3 note and the K202 javadoc) with
+this round's §11.9 prose pass). A FOREIGN single-type import of
+any spelling still declines both paths
+(foreignSingleTypeProducesImportPresent, pinned by K201x). The
+compact path (cdiProducerAnnotation) is untouched. The
+same-package/static conjuncts in isProducerOnMaskedAnnotationBlock
+keep their wildcardIsAdmittingProducerImport gate (correct
+there: they must not fire when a single-type import binds).
+SHADOW ASYMMETRY stated once (the plan review's note): the
+Produces path (ii) carries the same-CU-top-level shadow while
+the Inject transpose below does not — the compact-arm
+alignment receipt plus the conflict-error receipt above (a
+same-CU namesake beside a canonical single-type import is
+legal and DOES beat the import, the #246-receipted compact-arm
+gap, never widened here).
+INJECT TRANSPOSE (the AGENTS class-closure rule — the same
+class on the wildcard Inject leg of directCanonicalInjectAbsent):
+a SPACED `import jakarta . inject . Inject ;` is missed by the
+compact single-type arm (extractImportedNames, §5.5(e) #246
+receipt) AND declines the wildcard leg through clause (c), so
+the plain @Inject is lost either way. Walk-local in
+directCanonicalInjectAbsent, BELOW the inherited-namesake gate
+(the shared shadow applies to both arms): a canonical
+single-type Inject import of ANY spelling (composed name in
+CANONICAL_INJECT_ANNOTATIONS, tolerant matcher) with no foreign
+single-type Inject import admits the simple spelling when the
+window carries a simple occurrence and the member shadow is
+absent — the compact single-type arm's own conjunct set
+(memberTypeShadowsImportFor), aligned with its behavior; the
+same-CU-top-level gap is the compact arm's own pre-existing
+seam (#246 receipt, never widened here). The leg does not
+require the wildcard (the single-type import alone binds —
+this closes the §5.5(e) decline residual on the THIS-PR arm).
+RED cells: K205 (producer arm — K202q's shape with the simple
+spelling + the two spaced canonical imports → 1 fact, pre-fix
+0), K205b (Inject arm, WITH wildcard — K197's shape plus the
+spaced canonical single-type → 1, pre-fix 0), K205c (Inject
+arm, wildcard-FREE — the spaced canonical single-type alone →
+1, pre-fix 0). CONTROLS: a foreign single-type of any spelling
+declines (K201x / K203v re-green); a member-namesake shadow
+declines on the single-type path (K205's own control arm: the
+spaced imports + a member `@interface Produces` in the
+factory's enclosing body → 0); the K202s/K203s type-holder
+static imports still decline (re-green). Mutation M30: kill the
+single-type spaced paths (both files) → K205/K205b/K205c red.
+
+### 11.3 An imported FIELD named Inject/Produces is not an
+annotation-type shadow (4914576232): `staticImportShadowsSimpleName`
+vetoes on `import static other.Constants.Inject;` even when the
+imported member is an int FIELD — JLS 6.4.2: fields and types
+are DIFFERENT namespaces; the import binds the field namespace
+and never shadows the annotation type, so the genuine inherited
+fact is lost (decline-direction, but the bot's javac probe
+confirmed the annotation still resolves to the Jakarta
+descriptor — the decline is WRONG, not safe).
+FIX (REV 2 — the plan-review BLOCKER redesign; the first
+draft's "declares NO member TYPE" lift could FALSE-LIFT on an
+INHERITED member type: `import static other.Derived.Inject;`
+legally imports a static member type declared in Derived's
+SUPERCLASS — probe-verified compilable — and the lifted veto
+would fabricate the false DEFINITE the AGENTS primary-bug-class
+rule forbids): the veto is lifted ONLY when the holder is
+PROVABLY type-clean — the helper gains the SCANNER (its THREE
+call sites hold one: InheritedInjectionKeys' wildcard leg and
+FrameworkBeanScanning's two producer conjuncts — REV 2, the
+plan review's finding 4: three sites, not four), and for a
+matched non-canonical static import: (1) resolve the HOLDER
+(the composed name minus the final `.`-segment) against the
+selected files (InheritedSuperclassResolution.selectedTypeFile,
+made package-private — behavior-identical placement, documented
+per AGENTS); (2) the holder type's own header carries NO
+extends AND NO implements clause (implicit supertypes are
+safe: Object, Enum, Record declare no Inject/Produces member
+types — receipted; header extraction failure fails CLOSED to
+the veto); (3) the holder declares NO member TYPE named
+simpleName (typeDeclarations + typeContaining, own members —
+with no extends/implements there are NO inherited members
+beyond the implicit supertypes, so own-members completeness is
+sufficient — the BLOCKER hole closed by construction). All
+three hold → the imported member is a field/method (or
+unresolvable, in which case the annotation binds jakarta either
+way) — the import does NOT shadow (skip the veto). ANY miss →
+the veto STANDS. RECEIPTED RESIDUALS (all decline-direction,
+all follow-up scope): (i) holders WITH an extends/implements
+clause (even a plain field holder) keep the veto — the
+ancestor chain is not walked; (ii) dotted nested-holder
+spellings (`other.Holder.Nested`) never match the $-qualified
+selectedTypeFile lookup — veto; (iii) dependency-jar holders —
+veto. Applied to BOTH Inject and Produces through the shared
+helper. Extraction trust receipted: the member-type lookup
+rides the same typeDeclarations machinery the sibling arms
+trust; a member type the extractor missed would flip a veto to
+an admit — the same trust the same-CU and same-package arms
+already carry, receipted in the javadoc.
+RED cell K206 (two arms): (a) Inject — witnessed base with
+`import jakarta.inject.*;` + `import static other.Constants206.Inject;`
+(other/Constants206.java declaring
+`public static final int Inject = 1;`) + plain `@Inject` field →
+1 fact (pre-fix 0); (b) Produces — Factory with the (spaced)
+CDI wildcard + `import static other.Constants206.Produces;`
+(the same holder declaring
+`public static final int Produces = 1;`) + simple `@Produces`
+producer + genuine `@Inject` field → 1 fact (pre-fix 0).
+CONTROLS: the TYPE-holder imports still decline (K202s/K203s
+re-green in the same push); the no-static-import control admits
+(K197/K201 re-green); a BLOCKER-pin control — the INHERITED
+member-type shape (`import static other.Derived206.Inject;`
+where Derived206 extends a base declaring
+`public @interface Inject {}` — probe-verified compilable)
+keeps the veto → 0 facts, BOTH sides of the fix (the
+false-DEFINITE the first draft would have shipped; the kill
+M31 lifts the whole resolution and reds only K206's main
+arms, the pin is green both sides by construction).
+Mutation M31: kill the namespace
+resolution (always veto) → K206 reds (both main arms).
+
+### 11.4 The generic receiver `demo.Child200t<T> this` must drop
+(4914576261, the false-DEFINITE edge): receiverDropped compares
+the receiver type WITH its type arguments attached, so a legal
+generic receiver never matches the declaring simple name — the
+receiver stays in the child key, the 2-vs-1 arity collision
+skips the sibling cap, and the base injection grades
+CERTAIN/DEFINITE although ArC does not inject the overridden
+base method.
+FIX (the bot's suggested diff): strip generic type arguments
+from the receiver type before the simple-name compare — a
+fixpoint loop of `replaceAll("<[^<>]*>", "")` over the
+whitespace-stripped spelling (nested type arguments erase
+innermost-first). The drop sites, the `this`-name conjunct, and
+the §8.1 last-segment split are unchanged. BOUNDARY PROBE
+(REV 2, the plan review's finding 5 — AGENTS name-arithmetic
+rule; RUN): nested type arguments
+(`demo.Child200g<Map<String,List<String>>>` → Child200g),
+spaced (`demo . Child200g< T >` → Child200g), empty `<>`,
+and the strip-then-split ORDER (strip before simpleNameOf)
+all confirmed by run.
+RED arm: the K200 cell GAINS a generic pair (Base200g /
+Child200g — `public class Child200g<T> extends Base200g` with
+`public void init(demo.Child200g<T> this, Helper200 helper)`),
+asserting the base retention caps at POSSIBLE (pre-fix the
+receiver is not dropped and the FALSE DEFINITE ships). The
+bot's own javac probe receipts that the spelling is legal;
+fixture compile-verified under --release 17. Mutation M32:
+revert the strip → the K200g arm reds (M22's exactly-one
+accounting extends: the other K200 arms stay green — their
+receivers carry no type arguments).
+
+### 11.5 The `$`-prefixed static-import matcher overmatch
+(4914576275): `staticImportShadowsSimpleName`'s capture class
+accepts `$` immediately before the anchored name, so
+`import static other.Holder.$Produces;` (a member literally
+named `$Produces` — imports WITHOUT binding the simple name)
+vetoes the wildcard admit and removes genuine evidence
+(K202's Factory#helper; the `$Inject` spelling rejects the real
+inherited field in K203's shape).
+FIX (the bot's spec: require a dot before the COMPLETE final
+identifier, keeping identifier characters INCLUDING `$` in the
+holder segments): the capture becomes
+`((?:[\p{javaJavaIdentifierPart}\s]*\.\s*)+)` — each
+repetition ends in a literal `.`, so the char before the final
+identifier is ALWAYS a dot: `other.My$Holder.Produces` still
+matches (the veto stands, a genuine type-member bind),
+`other.Holder.$Produces` never matches (the member's name is
+`$Produces`, not `Produces`), and the on-demand
+(`...Inject.*;`) and member (`...Inject.MEMBER;`) forms stay
+non-matching (anchored `\s*;` tail, unchanged). The composed
+canonical test is unchanged (group + simpleName). BOUNDARY
+PROBE by run before GREEN (RUN): the four shapes above plus the
+spaced `other . Holder . Inject;` and the Unicode
+`café.Holder.Inject;` confirmed; the new capture also NO
+LONGER matches the THIRD receipted overmatch
+(`import static p.A.XéProduces;` — the Unicode-tail shape,
+probed) — REV 2 (the plan review's finding 6): the helper's
+THREE receipted overmatches ((a) the field-namespace import,
+(b) the `$`-tail member, (c) the Unicode tail) are ALL closed
+or narrowed by this round's fixes ((a) by §11.3's namespace
+resolution, (b) by this capture, (c) by this capture), so the
+helper's javadoc receipts are REWRITTEN in the GREEN commit
+(the stale receipts removed, the remaining residuals —
+extends/implements holders, dotted nested spellings, jar
+holders — restated per §11.3).
+FIXTURE: positive controls in the K202 and K203 cells —
+holders declaring `public @interface $Produces { }` /
+`public @interface $Inject { }` and files importing
+`import static other.HolderX.$Produces;` /
+`...$Inject;` beside the wildcard and the simple annotation →
+the fact ADMITS (1) — pre-fix 0 (the veto fired), post-fix 1
+(the `$`-named member does not bind the simple name). The
+existing foreign-annotation negatives stay in place.
+Mutation M33: revert the capture class → the two $-controls
+red. ONE helper, all THREE call sites covered (REV 2 —
+InheritedInjectionKeys' wildcard leg and FrameworkBeanScanning's
+two producer conjuncts; the plan review's finding 4 corrected
+the count from four).
+
+### 11.6 K200f's receiver spelling is invalid Java (4914576244,
+fixture hygiene — the §5.12 lane class): the fixture declares
+package `demo` but the receiver names `com.demo.Child200f` —
+javac rejects `package com.demo does not exist`; the adapter
+keeps scanning after the error, so a green K200 does not
+establish a valid override arm.
+FIXTURE FIX (sanctioned edit): the receiver becomes
+`demo . Child200f this` (the bot's probe: both `demo.Child200f
+this` and `demo . Child200f this` compile; the SPACED spelling
+keeps the arm distinct from the compact K200t control) and the
+assertion message's `com.demo.Child200f renders Child200f`
+corrected to the spaced spelling. Fixture compile-verified
+under --release 17.
+
+### 11.7 K189b must skip when the advisory index is disabled
+(4914576290): with `-Dflpath.java.symbolindex=false` the index
+lookup returns empty, `producerSignatureMatchUnproven` returns
+false, and K189b's UNRESOLVED interaction assertion cannot
+hold — the cell would fail (not skip) on an opt-out JVM.
+FIXTURE FIX (sanctioned edit, the line-13653 pattern):
+`Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled())`
+BEFORE the fixture is created; the JVM property is not
+touched. No production change; the cell's flag-on behavior is
+unchanged (the parallel-lane K116 note's own discipline).
+
+### 11.8 AGENTS.md: the blocking-defect route (4914576183,
+prose — the owner's PR-granularity section lacks it): the
+stacked-PR bullet requires a merged predecessor and the split
+rule forbids moving work out of an active loop, so an agent
+following the text has no stated route for a BLOCKING defect
+found on an OPEN PR.
+FIX (the bot's spec): one sentence added to the PR-granularity
+section — blocking defects found while a PR is open are fixed
+on that SAME PR before merge (fix commits in the review loop);
+stacked PRs are reserved for follow-up work after the
+predecessor merges. Documentation commit, no red-first cell
+(AGENTS TDD rule); the file is amended FORWARD on top of the
+owner's a76514c4, never rebased.
+
+### 11.9 The K203 comment repeats the bot's corrected claim
+(4914638912 on resolved 4907557144, prose-only): the K203
+javadoc's divergence receipt says the bot's proposed
+optional-`static` broadening of clause (c) "would decline the
+on-demand static import too" — the bot's own correction: that
+regex requires only whitespace and `;` after `Inject`, so it
+does NOT match `import static other.Inject.*;`; the production
+comment in InheritedInjectionKeys (the wildcard leg's §8.4
+note) carries the same incorrect claim.
+PROSE FIX (sanctioned edits, no behavior change): both
+comments are reworded to the corrected record — the closed
+plan's conjunct form remains the chosen shape for its
+JLS-6.4.1-precise walk-local placement and its member-import
+anchoring, NOT for excluding the on-demand form (which the
+proposed form also excludes); the §8.4 divergence receipt's
+real basis (the closed round-8 plan contract) is stated
+without the disproved example. REV 2 EXTENSION (the plan
+review's finding 3 rides the same prose pass): the "a
+single-TYPE jakarta Produces import SHADOWS the
+single-static-import (JLS 6.4.1)" claim — committed at
+FrameworkBeanScanning's §8.3 note, the K202 javadoc, and
+restated in §11.2 above — is corrected to the javac-verified
+CONFLICT record (the combination is illegal Java, a compile
+error, never 6.4.1 shadowing; the operative skip-the-veto
+behavior for legal inputs is unchanged).
+
+## 12. Round-9 boundary dispositions
+
+All eight round-9 findings are IN-PR (each manifests on this
+PR's occurrence seam, walk-local admits, wildcard leg,
+static-import conjunct, receiver drop, or its own fixture
+cells). #246 LEDGER ADDITIONS this round (REV 2 — the plan
+review's finding 2): (1) `bareQuerySpelling`
+(SourceMetadataScannerRepositoryLayer:198, `@Query\b`) — the
+truncated-tail class on a PRE-EXISTING Spring seam,
+admit-direction, unreachable without this PR's arms; (2) the
+`\b`-anchored KEYWORD regex family (TextLayer15/18/19,
+ReflectionLayer01, TextLayer04 keywordIndex) — named, never
+annotation-name matching, the keyword-boundary note. Other
+#246-family residuals receipted, not widened: the
+jar/dotted/extends-holder namespace residual (§11.3) is the
+§5.5(e)-family decline-direction seam; the compact single-type
+arm's same-CU-top-level gap (§11.2's Inject transpose) is the
+compact arm's own pre-existing seam.
+
+## 13. Round-9 sequence
+
+1. RED batch: K204 (§11.1), K205/K205b/K205c (§11.2), K206
+   (§11.3), the K200g arm (§11.4), the K202/K203 $-controls
+   (§11.5) — each red verified by run; the sanctioned fixture
+   edits (§11.6, §11.7) and prose items (§11.8, §11.9) ride
+   the batch (§11.8 as its own documentation commit). Lane
+   lessons: --release <= 17 in-test compiles, import AND
+   @ApplicationScoped on every child, one-case-per-root for
+   same-package shapes, filenames match public types,
+   fixtures COMPILE standalone.
+2. GREEN per fix with mutations M29-M33 (each red EXACTLY its
+   named cells, each reverted; M32 extends M22's exactly-one
+   accounting to the K200 arms), the §11.1 boundary probe and
+   the §11.5 regex probe receipts (already RUN — both folded),
+   the §11.1(a) `simpleObservesBlanked` one-line class-fix
+   riding GREEN with its receipt-why note (no pin reds, the
+   §5.11 discipline), and the §11.5 helper-javadoc receipt
+   rewrite.
+3. Gates: the full authoritative sequence through heavy-lift
+   tickets — make adapter-coverage (JaCoCo floor), make
+   adapter-test (zero failures), make java-lint (zero
+   findings).
+4. ONE adversarial implementation-review subagent pass (>90,
+   full-tree sweep per AGENTS); fold actionable findings as
+   RED/GREEN.
+5. EVIDENCE_243_R9 commit + ONE push.
+6. Inline receipts on the eight round-9 threads + the K203
+   correction on 4907557144 (>=65s apart, presence VERIFIED
+   before posting, one receipt per thread, pushed hashes only).
+   The owner fires the @coderabbitai full review.
+
+PLAN-REVIEW ROUND-9 RECORD (verdict REVISE-FIRST@84, eight
+findings, all folded as REV 2; the fold probes RUN and
+receipted above): finding 1 (BLOCKER, §11.3 REV 2) -> the
+no-extends/no-implements + own-members-only lift design (the
+inherited-member-type false-LIFT compiled and verified by run;
+the pin control added to K206); finding 2 (§11.1 REV 2) -> the
+class-sweep claim corrected (simpleObservesBlanked in-PR
+one-line fix with the receipt-why no-pin note;
+bareQuerySpelling + the keyword family to the §12 #246
+ledger); finding 3 (§11.2/§11.9 REV 2) -> the single-type-vs-
+single-static JLS citation corrected to the javac-verified
+CONFLICT record (TYPE-vs-type probed exit 1; TYPE-vs-FIELD
+probed to COEXIST — the namespace split, §11.3's own premise);
+finding 4 -> the three-call-site count; finding 5 (§11.4 REV
+2) -> the boundary probe RUN (nested/spaced generics, the
+strip-then-split order; the empty `<>` receiver probed
+ILLEGAL Java — no fixture shape); finding 6 (§11.5 REV 2) ->
+the THREE receipted overmatches all closed/narrowed, the
+helper javadoc receipts rewritten in GREEN; findings 7-8 ->
+the asymmetry stated once (§11.2 REV 2), the holder residual
+reworded (§11.3 REV 2 residuals (i)-(iii)).
