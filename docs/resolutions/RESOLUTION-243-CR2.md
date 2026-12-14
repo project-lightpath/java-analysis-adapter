@@ -744,11 +744,40 @@ red EXACTLY its named cells, each reverted; verified by run):
   nothing); corrected to a compact @Inject import and by run the
   control is green at GREEN and the 201d kill reds EXACTLY it.
 
-Adversarial implementation review: pass 1 returned REVISE-FIRST 88
-(1 MAJOR + 4 MINOR + 3 NIT); findings 1-7 folded as the RED a050b871
--> GREEN e295318e pair with their own mutation slot, finding 8 (the
-EVIDENCE commit) closed by this section. The second pass closed the
-loop (the pass-2 verdict rides the push receipt).
+Adversarial implementation review, THREE passes, each folded before
+the next:
+- Pass 1 returned REVISE-FIRST 88 (1 MAJOR + 4 MINOR + 3 NIT);
+  findings 1-7 folded as the RED a050b871 -> GREEN e295318e pair
+  with their own mutation slot (M27, the mixed-spacing conjunct),
+  finding 8 (the EVIDENCE commit) closed by this section.
+- Pass 2 verified all seven pass-1 folds CLOSED and returned
+  REVISE-FIRST 80 with one blocking MINOR: the UNICODE-IDENTIFIER
+  class — every walk-local import regex read ASCII \w, so a foreign
+  import spelled with a Unicode identifier (legal Java, JLS 3.8 —
+  `import café.Produces;`) was invisible to the decline gates while
+  the compact wildcard admitted (the false-DEFINITE class, neither
+  closed nor receipted, over-claimed by the fold's "any spelling"
+  prose); plus two NITs (the finding-7 parenthetical's compact-only
+  scope; the relocated javadoc indents). Folded as RED f488173d ->
+  GREEN (amended) with FOUR RED arms — K201y (unicode foreign
+  single-type Produces), K202u (unicode single-static foreign
+  Produces), K203u (unicode single-static foreign Inject), K203v
+  (unicode single-type foreign Inject, clause (c)) — and the four
+  walk-local capture classes switched to
+  javaJavaIdentifierStart/javaJavaIdentifierPart (the shared seams
+  stay ASCII — the unicode blindness there joins the #246 ledger;
+  canonical imports are always ASCII jakarta/javax, so no legitimate
+  admit is lost; the anchored \b is Unicode-aware, keeping the
+  tail-suffix non-match). Mutation M28 (revert the four capture
+  classes) reds the four arms exactly, verified by run.
+- Pass 3 (the closure pass on the R8c fold) rides the push receipt.
+
+The round-8 mutation ledger, complete: M22-M26 (each red exactly its
+named cells), the M10 extension (k186 + k189 + k189b), M27 (K201x),
+M28 (the four unicode arms), the five K201 per-conjunct kills with
+the 201e receipt-why, and the two by-run fixture corrections (the
+K201s control's compact @Inject import; the fold patches'
+byte-matching).
 
 Gates (the authoritative sequence, by run through the heavy-lift
 ticket on the final tree e295318e):
