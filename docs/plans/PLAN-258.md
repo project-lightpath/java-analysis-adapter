@@ -63,8 +63,9 @@ not pass silently, impl-review R1-4).
 ```
 
 The harness boots the application via `org.springframework.boot.SpringApplication#run`
-(reflectively, `web-application-type=none`, `server.port=0` passed as
-default properties so no port is taken), waits for context refresh, walks
+(reflectively; `spring.main.web-application-type=none` is the ONLY
+property the harness sets — no web server starts, so no port is
+taken), waits for context refresh, walks
 the live `ConfigurableListableBeanFactory`, and writes the
 `frameworkBindingMetadata` envelope JSON. It never touches adapter classes.
 

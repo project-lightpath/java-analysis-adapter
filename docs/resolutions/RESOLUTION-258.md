@@ -84,6 +84,11 @@ NEW ADDRESSABLE FINDINGS).
   `AccountRepository#<unresolved-bean>` callee spelling (G3/G3b).
 - The G6 requested qualifier filters the SOURCE side too; the fixture
   carries a `@Qualifier("primary")` implementor as the surviving match.
+- H10 pins the exit code and the absent file, not the stderr message:
+  a process-global `System.err` swap would race the parallel test
+  methods (impl-review R3-4; the plan's "stderr carries the message"
+  requirement is met by the harness printing to stderr, visible in the
+  surefire log, but not asserted mechanically).
 - The demo's committed `0.1.0` context template is rejected by the
   current loader — the scratch context is 0.2.0 (manifest rows with
   per-entry fingerprints outside the repo root, build object, order

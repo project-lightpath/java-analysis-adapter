@@ -221,11 +221,18 @@ class SpringBindingMetadataCaptureTest {
 
   @Test
   void h7ProviderParameterAbstains() throws Exception {
+    // R3-2: the fixture registers a type-matching instantiated singleton
+    // AND the dependency edge, so ONLY isBindableShape's provider rule
+    // prevents the binding row.
     JsonNode envelope = capture(new Fixture()
-        .bean("providerService", "demo.ProviderService", new String[0])
+        .bean("providerService", "demo.ProviderService",
+            new String[] {"providerImpl"})
+        .bean("providerImpl", "demo.ProviderImpl", new String[0])
         .sources(
             "package demo;\n"
                 + "public interface Provider {}\n",
+            "package demo;\n"
+                + "public class ProviderImpl implements Provider {}\n",
             "package demo;\n"
                 + "public class ProviderService {\n"
                 + "  public ProviderService(Provider provider) {}\n"
@@ -237,7 +244,9 @@ class SpringBindingMetadataCaptureTest {
   @Test
   void h8CollectionParameterAbstains() throws Exception {
     JsonNode envelope = capture(new Fixture()
-        .bean("listService", "demo.ListService", new String[0])
+        .bean("listService", "demo.ListService",
+            new String[] {"itemList"})
+        .bean("itemList", "java.util.ArrayList", new String[0])
         .sources(
             "package demo;\n"
                 + "import java.util.List;\n"
@@ -499,13 +508,19 @@ class SpringBindingMetadataCaptureTest {
 
   @Test
   void h18InheritedSuperclassInjectionPointAbstains() throws Exception {
+    // R3-2: a type-matching bean AND the edge exist, so ONLY the
+    // declared-class reflection rule (the inherited field is invisible)
+    // prevents the binding row.
     JsonNode envelope = capture(new Fixture()
-        .bean("subService", "demo.SubService", new String[0])
+        .bean("subService", "demo.SubService", new String[] {"repository"})
+        .bean("repository", "demo.Repository", new String[0])
         .sources(
+            "package demo;\n"
+                + "public interface Repository {}\n",
             "package demo;\n"
                 + "import org.springframework.beans.factory.annotation.Autowired;\n"
                 + "public class SuperService {\n"
-                + "  @Autowired Object repository;\n"
+                + "  @Autowired Repository repository;\n"
                 + "}\n",
             "package demo;\n"
                 + "public class SubService extends SuperService {}\n")
@@ -515,13 +530,19 @@ class SpringBindingMetadataCaptureTest {
 
   @Test
   void h19ResourceAnnotatedMemberAbstains() throws Exception {
+    // R3-2: same discrimination — a type-matching bean and an edge exist;
+    // only the @Autowired-only rule prevents the row.
     JsonNode envelope = capture(new Fixture()
-        .bean("resourceService", "demo.ResourceService", new String[0])
+        .bean("resourceService", "demo.ResourceService",
+            new String[] {"repository"})
+        .bean("repository", "demo.Repository", new String[0])
         .sources(
+            "package demo;\n"
+                + "public interface Repository {}\n",
             "package demo;\n"
                 + "import jakarta.annotation.Resource;\n"
                 + "public class ResourceService {\n"
-                + "  @Resource Object repository;\n"
+                + "  @Resource Repository repository;\n"
                 + "}\n")
         .appPackages("demo"));
     assertEquals(0, envelope.path("resolvedBindings").size());

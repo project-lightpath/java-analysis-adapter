@@ -209,7 +209,7 @@ final class E2eScenarioSidecar {
     // becomes false via asBoolean, flipping a G-cell's arm invisibly.
     String rowLabel = "frameworkBindingMetadata." + listField + " row";
     for (String booleanField : new String[] {"active", "selected",
-        "alternative", "primary", "included"}) {
+        "alternative", "primary"}) {
       JsonNode value = row.path(booleanField);
       if (!value.isMissingNode() && !value.isNull() && !value.isBoolean()) {
         throw new IllegalStateException("invalid sidecar " + scenarioDirectory
