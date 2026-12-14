@@ -183,22 +183,30 @@ final class E2eScenarioSidecar {
         "id", "candidateType", "contracts", "qualifiers", "kind", "declaringType",
         "producerMethod", "producerSignature", "profiles", "conditions", "active",
         "alternative", "primary");
+    Set<String> candidateTextualFields = Set.of(
+        "id", "candidateType", "kind", "declaringType",
+        "producerMethod", "producerSignature");
     Set<String> bindingFields = Set.of(
         "id", "injectionOwner", "injectionMember", "injectionType", "parameterIndex",
         "qualifiers", "candidateId", "selected", "active", "selectionReason");
+    Set<String> bindingTextualFields = Set.of(
+        "id", "injectionOwner", "injectionType", "candidateId",
+        "injectionMember", "selectionReason");
     for (Iterator<JsonNode> it = envelope.path("candidates").elements(); it.hasNext();) {
       validateBindingRow(it.next(), scenarioDirectory, "candidates", candidateFields,
-          Set.of("id", "candidateType", "kind"));
+          Set.of("id", "candidateType", "kind"), candidateTextualFields);
     }
     for (Iterator<JsonNode> it = envelope.path("resolvedBindings").elements(); it.hasNext();) {
       validateBindingRow(it.next(), scenarioDirectory, "resolvedBindings", bindingFields,
-          Set.of("id", "injectionOwner", "injectionType", "candidateId"));
+          Set.of("id", "injectionOwner", "injectionType", "candidateId"),
+          bindingTextualFields);
     }
   }
 
   /** Fail-loud row check: unknown fields, missing required fields, and wrong field TYPES all throw. */
   private static void validateBindingRow(JsonNode row, Path scenarioDirectory,
-      String listField, Set<String> allowedFields, Set<String> requiredFields) {
+      String listField, Set<String> allowedFields, Set<String> requiredFields,
+      Set<String> textualFields) {
     rejectUnknownFields(row, scenarioDirectory,
         "frameworkBindingMetadata." + listField + " row", allowedFields);
     for (String required : requiredFields) {
@@ -217,6 +225,17 @@ final class E2eScenarioSidecar {
             + value.getNodeType());
       }
     }
+    // Textual discipline (CodeRabbit PR #271, PLAN-271): asText() silently
+    // coerces a JSON number/boolean/null into its string form, so a mistyped
+    // field would flow into the AnalysisContext binding records invisibly.
+    for (String textualField : textualFields) {
+      JsonNode value = row.path(textualField);
+      if (!value.isMissingNode() && !value.isNull() && !value.isTextual()) {
+        throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+            + ": " + rowLabel + " field '" + textualField + "' must be textual, got "
+            + value.getNodeType());
+      }
+    }
     for (String listField2 : new String[] {"contracts", "qualifiers",
         "profiles", "conditions"}) {
       JsonNode value = row.path(listField2);
@@ -224,6 +243,20 @@ final class E2eScenarioSidecar {
         throw new IllegalStateException("invalid sidecar " + scenarioDirectory
             + ": " + rowLabel + " field '" + listField2 + "' must be an array, got "
             + value.getNodeType());
+      }
+      // On resolvedBindings rows this element check only ever sees
+      // 'qualifiers' in practice: contracts/profiles/conditions are absent
+      // from the resolvedBindings allowlist, so rejectUnknownFields fires
+      // first. The loop stays uniform over the four fields for shape.
+      if (value.isArray()) {
+        for (int i = 0; i < value.size(); i++) {
+          JsonNode element = value.get(i);
+          if (!element.isTextual()) {
+            throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+                + ": " + rowLabel + " field '" + listField2 + "' element [" + i
+                + "] must be textual, got " + element.getNodeType());
+          }
+        }
       }
     }
     JsonNode parameterIndex = row.path("parameterIndex");
