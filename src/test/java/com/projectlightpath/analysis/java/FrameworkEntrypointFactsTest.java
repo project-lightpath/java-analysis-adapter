@@ -19593,6 +19593,336 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K209 (#273 item 2, 4918885353 — DATA INTEGRITY, the implicit-public
+   * interface member-type FALSE-ADMIT): a member type declared in an
+   * interface is implicitly PUBLIC (JLS 17 §9.5 — protected prohibited,
+   * private an illegal combination; probe-verified twice, javac rejects
+   * `private @interface P { }` inside an interface at --release 17 AND
+   * 21 with "illegal combination of modifiers: public and private"), but
+   * typeAnnotationBlock returns source text only, so the round-10 branch
+   * read the unmodified member as INACCESSIBLE, lifted the veto, and
+   * admitted the foreign annotation through the wildcard gate (probe A:
+   * javac binds Lother/Holder$Inject; for this exact shape — the false
+   * injection fact). GREEN: the holder's interface-ness makes the member
+   * accessible (isInterfaceType; kind "interface" also covers @interface
+   * holders via the JLS 9.6 identity — the K209u unit pin). Arms: the
+   * Inject admit walk (K209a, red by run pre-fix), the
+   * producer-evidence walk through BOTH wildcard spellings (K209p
+   * spaced pins :424+:545; K209p2 compact pins :424 with the post-fix
+   * :545 fall-through), the explicit-public control (K209x attributes
+   * the M37 kill), each with a same-root genuinely-admitting control
+   * (non-vacuity). Mutation M37: remove the interface conjunct →
+   * K209a/p/p2 red (the false admits reappear).
+   */
+  @Test
+  void k209ImplicitInterfaceMemberTypeIsPublic() throws IOException {
+    // the INJECT arm (the false-admit edge, the run-observed RED).
+    Path root = quarkusRoot("quarkus-k209a/src/main/java");
+    write(root, "other/Holder209.java", """
+        package other;
+        public interface Holder209 {
+          @interface Inject { }
+        }
+        """);
+    write(root, "demo/Helper209.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper209 { }
+        """);
+    write(root, "demo/Base209.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static other.Holder209.Inject;
+        @ApplicationScoped
+        public abstract class Base209 {
+          @Inject Helper209 foreign;
+        }
+        """);
+    write(root, "demo/Child209.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child209 extends Base209 { }
+        """);
+    write(root, "demo/RealBase209.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class RealBase209 {
+          @Inject Helper209 real;
+        }
+        """);
+    write(root, "demo/RealChild209.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class RealChild209 extends RealBase209 { }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = injectionsFor(facts);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Base209#foreign"))
+            .count(),
+        "the IMPLICITLY PUBLIC interface member type IS importable (JLS "
+            + "9.5) — the veto must stand and the foreign @Inject must "
+            + "NOT admit through the wildcard (pre-fix the member read "
+            + "as inaccessible, the veto lifted, and the FALSE admit "
+            + "shipped — 4918885353); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.RealBase209#real"))
+            .count(),
+        "the non-vacuity control: the explicit single-type "
+            + "jakarta.inject.Inject import admits the genuine inherited "
+            + "fact (a bare-0 could otherwise pass for an unrelated "
+            + "decline); facts: " + injections);
+    // the PRODUCES arm, SPACED wildcard (pins :424 AND :545 — the
+    // spaced admit only reaches the evidence walk through :545,
+    // compactAdmit misses the spaced spelling).
+    Path spacedRoot = quarkusRoot("quarkus-k209p/src/main/java");
+    write(spacedRoot, "other/Holder209p.java", """
+        package other;
+        public interface Holder209p {
+          @interface Produces { }
+        }
+        """);
+    write(spacedRoot, "demo/Helper209p.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper209p { }
+        """);
+    write(spacedRoot, "demo/Widget209p.java", """
+        package demo;
+        public class Widget209p { }
+        """);
+    write(spacedRoot, "demo/Host209p.java", """
+        package demo;
+        import jakarta . enterprise . inject . * ;
+        import jakarta.inject.Inject;
+        import static other.Holder209p.Produces;
+        public class Host209p {
+          public static class Factory209p {
+            @Produces Widget209p make() { return null; }
+            @Inject Helper209p helper;
+          }
+        }
+        """);
+    write(spacedRoot, "demo/RealBase209p.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class RealBase209p {
+          @Inject Helper209p real;
+        }
+        """);
+    write(spacedRoot, "demo/RealChild209p.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class RealChild209p extends RealBase209p { }
+        """);
+    SemanticCallFacts spaced = analyze(AnalysisContext.Framework.QUARKUS,
+        spacedRoot, List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> spacedInjections = injectionsFor(spaced);
+    assertEquals(0, spacedInjections.stream()
+            .filter(item -> item.caller().contains("Host209p$Factory209p#helper"))
+            .count(),
+        "the implicitly public member type named Produces is importable — "
+            + "the veto must stand, the wildcard cannot admit the foreign "
+            + "@Produces, the Factory drops out of producerEvidenceOwners, "
+            + "and its @Inject member is not admitted as real injection "
+            + "(pre-fix the false producer-owner evidence shipped the "
+            + "helper fact — 4918885353); facts: " + spacedInjections);
+    assertEquals(1, spacedInjections.stream()
+            .filter(item -> item.caller().contains("demo.RealBase209p#real"))
+            .count(),
+        "the non-vacuity control (spaced root); facts: " + spacedInjections);
+    // the PRODUCES arm, COMPACT wildcard (pins :424; post-fix the
+    // decline falls through to :545 as well).
+    Path compactRoot = quarkusRoot("quarkus-k209p2/src/main/java");
+    write(compactRoot, "other/Holder209p2.java", """
+        package other;
+        public interface Holder209p2 {
+          @interface Produces { }
+        }
+        """);
+    write(compactRoot, "demo/Helper209p2.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper209p2 { }
+        """);
+    write(compactRoot, "demo/Widget209p2.java", """
+        package demo;
+        public class Widget209p2 { }
+        """);
+    write(compactRoot, "demo/Host209p2.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import jakarta.inject.Inject;
+        import static other.Holder209p2.Produces;
+        public class Host209p2 {
+          public static class Factory209p2 {
+            @Produces Widget209p2 make() { return null; }
+            @Inject Helper209p2 helper;
+          }
+        }
+        """);
+    write(compactRoot, "demo/RealBase209p2.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class RealBase209p2 {
+          @Inject Helper209p2 real;
+        }
+        """);
+    write(compactRoot, "demo/RealChild209p2.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class RealChild209p2 extends RealBase209p2 { }
+        """);
+    SemanticCallFacts compact = analyze(AnalysisContext.Framework.QUARKUS,
+        compactRoot, List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> compactInjections = injectionsFor(compact);
+    assertEquals(0, compactInjections.stream()
+            .filter(item -> item.caller().contains("Host209p2$Factory209p2#helper"))
+            .count(),
+        "the COMPACT-wildcard mirror of the Produces arm (the :424 gate "
+            + "is whitespace-tolerant, both spellings reach it); facts: "
+            + compactInjections);
+    assertEquals(1, compactInjections.stream()
+            .filter(item -> item.caller().contains("demo.RealBase209p2#real"))
+            .count(),
+        "the non-vacuity control (compact root); facts: " + compactInjections);
+    // the EXPLICIT-PUBLIC control (born-green: the round-10 branch
+    // already vetoes the explicit modifier; the arm attributes the M37
+    // kill — the fix is the implicit-public conjunct, not a blanket
+    // interface veto).
+    Path explicitRoot = quarkusRoot("quarkus-k209x/src/main/java");
+    write(explicitRoot, "other/Holder209x.java", """
+        package other;
+        public interface Holder209x {
+          public @interface Inject { }
+        }
+        """);
+    write(explicitRoot, "demo/Helper209x.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper209x { }
+        """);
+    write(explicitRoot, "demo/Base209x.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static other.Holder209x.Inject;
+        @ApplicationScoped
+        public abstract class Base209x {
+          @Inject Helper209x foreign;
+        }
+        """);
+    write(explicitRoot, "demo/Child209x.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child209x extends Base209x { }
+        """);
+    SemanticCallFacts explicit = analyze(AnalysisContext.Framework.QUARKUS,
+        explicitRoot, List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> explicitInjections = injectionsFor(explicit);
+    assertEquals(0, explicitInjections.stream()
+            .filter(item -> item.caller().contains("demo.Base209x#foreign"))
+            .count(),
+        "the EXPLICITLY public interface member type vetoes at the "
+            + "round-10 branch already — both forms must veto (the "
+            + "kill-attribution control for M37); facts: "
+            + explicitInjections);
+  }
+
+  /**
+   * K209 unit pins (#273 item 2): direct staticImportShadowsSimpleName
+   * calls pin the interface-holder veto without the e2e pipeline — the
+   * K209a-shape interface holder and the K209u @interface holder both
+   * return TRUE (pre-fix both FALSE — red by run), pinning the
+   * isInterfaceType conjunct including the @interface → kind
+   * "interface" parsing arm (JLS 9.6: an annotation type IS an
+   * interface; the declaration regex matches @interface through its
+   * interface alternative). canonicalNames is empty so the canonical
+   * skip never short-circuits the probe.
+   */
+  @Test
+  void k209UnitPinsImplicitPublicInterfaceMembers() throws IOException {
+    Path ifaceRoot = quarkusRoot("quarkus-k209a-unit");
+    write(ifaceRoot, "src/main/java/other/Holder209.java", """
+        package other;
+        public interface Holder209 {
+          @interface Inject { }
+        }
+        """);
+    write(ifaceRoot, "src/main/java/demo/Use209.java", """
+        package demo;
+        import static other.Holder209.Inject;
+        public class Use209 { }
+        """);
+    assertTrue(staticImportShadows(ifaceRoot, "demo/Use209.java", "Inject"),
+        "the implicitly public interface member type binds the simple "
+            + "name — the shadow veto must fire (pre-fix the branch read "
+            + "the member as inaccessible and returned false — red by "
+            + "run)");
+    Path annotationTypeRoot = quarkusRoot("quarkus-k209u");
+    write(annotationTypeRoot, "src/main/java/other/Holder209u.java", """
+        package other;
+        public @interface Holder209u {
+          @interface Inject { }
+        }
+        """);
+    write(annotationTypeRoot, "src/main/java/demo/Use209u.java", """
+        package demo;
+        import static other.Holder209u.Inject;
+        public class Use209u { }
+        """);
+    assertTrue(staticImportShadows(annotationTypeRoot, "demo/Use209u.java", "Inject"),
+        "the @interface holder's member types are implicitly public too "
+            + "(JLS 9.6 → 9.5; kind \"interface\" covers @interface) — "
+            + "the veto must fire (pre-fix false — red by run)");
+  }
+
+  /** K209/K210 unit-cell harness: a direct scanner over one fixture root. */
+  private static boolean staticImportShadows(
+      Path project, String relative, String simpleName) {
+    Path sourceRoot = project.resolve("src/main/java");
+    AnalysisContext context = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(17)
+        .repositoryRoot(project)
+        .applicationClasses(project.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    SourceMetadataScannerState.SourceFile file = scanner.files().stream()
+        .filter(candidate -> candidate.path().endsWith(relative))
+        .findFirst()
+        .orElseThrow();
+    return InheritedInjectionKeys.staticImportShadowsSimpleName(
+        scanner, file, simpleName, Set.of());
+  }
+
+  /**
    * K208 (#243 round-10 §14.2, 4917185133 — the tab-separated
    * receiver, the false-DEFINITE edge): TextLayer19.parameters split
    * the type from the name at the last ASCII SPACE only, so
