@@ -26,7 +26,7 @@ owner's fold directive). Every site in §0 was read in THIS tree
 (line numbers are this tree's); round-1's full receipt-check passed
 on the pre-amendment design and the folds carry over. NEW residual
 risk introduced by the amendment: (a) the generated-cell vehicle
-(@TestFactory over rows × axes, ~75-90 in-JVM compilation fixtures)
+(@TestFactory over rows × axes, ~116 in-JVM compilation fixtures)
 is new machinery at this scale — the RED run measures the lane
 budget and §2.1's batching fold governs; (b) the row schema's
 exact shape (which fields the pilot's adapters actually consume vs
@@ -328,7 +328,7 @@ in the pre-amendment design (single-caller signatures; the
 field, the FRS:19-28 pattern; `RouteVariantsRequest` ALSO gains it —
 `routeSymbols` is invoked at FRS:387 inside `routeVariants`
 (round-2 review finding 7), so the owner must thread through or be
-recomputed at the call site).). `fixedHttpMethod`/`httpMethods`/
+recomputed at the call site). `fixedHttpMethod`/`httpMethods`/
 `intersectHttpMethods` untouched (derived from the admitted name).
 Spring arms untouched.
 
@@ -572,14 +572,17 @@ canonical bean (`@ApplicationScoped`), lookalike only the probed
 marker (the issue comment's own derived-cell shape).
 Positive-control axes (canonical-admit, the media `MediaType`
 shape) import the ROW'S canonical spelling freely in their own
-isolated roots (round-3 finding 10: "jakarta import" means the row's
-canonical import — Autowired has no jakarta spelling).
+isolated roots ("the row's canonical import" — Autowired has no
+jakarta spelling; the earlier draft's "jakarta import" wording was
+over-narrow, the round-2/round-3 fixture-rule folds).
 
-**Budget note:** 17 rows × 4-7 applicable axes (axis 5 and 6 are
-scope-disjoint; a gate row takes neither 8 nor 9; the injection rows
-take 6 axes × 3 site forms) ≈ 100-120 small
-in-JVM-compilation fixtures — comparable to the existing suite's
-scale (1602 tests). PARALLELISM (round-3 finding 8): a single
+**Budget note:** 17 rows × 4-7 applicable axes ≈ 116 small
+in-JVM-compilation fixtures (round-6 finding 4's careful count:
+Path gate 6 + Path class-value 7 + Path method-value 7 + media 28
++ verbs 42 + injection 26 — the injection rows take 5 applicable
+axes (Autowired: 4, no javax spelling), two of which run at each of
+the three site forms) — comparable to the existing suite's scale
+(1602 tests). PARALLELISM (round-3 finding 8): a single
 @TestFactory's dynamic tests serialize; the generator therefore
 SPLITS its factories across ONE TEST CLASS PER HARNESS (five
 classes: class-rows, verb, method-value, media, injection — round-4
@@ -596,17 +599,18 @@ per-row matrix):
 - The ledger consistency test asserts every `OutOfCoverageEntry` is
   well-formed across ALL FIVE fields — name, direction-of-failure,
   residual status, issue link, AND rationale (round-5 finding 9: a
-  blank rationale must fail the COVER-SAFE check too).
+  blank rationale must fail the COVER-SAFE check too) — and
+  cross-checks the pin-the-miss cells' ledger citations (§4.2).
 - K262m1 (Quarkus inherited-handler miss), K262m2 (Spring inherited
   handler, `Base` itself `@RestController @GetMapping` so the split
   is not vacuous), K262m3 (nested-resource miss, cross-referencing
   the existing inline pin at JavaAnalysisAdapterTest:2828) — green
   before and after; boundary comments + issue links; they pin
   route-selection coverage, not identity (§4.2).
-- The ledger consistency test (§4.1): every entry in the
-  out-of-coverage ledger is well-formed (name, direction-of-failure,
-  residual status, issue link), and the three pin-the-miss cells'
-  boundary comments cite their ledger entries.
+- (The earlier four-field consistency-test bullet is superseded by
+  the all-five-fields bullet above — round-6 finding 2; the
+  pin-citation cross-check moved there to avoid stating the
+  contract twice.)
 
 ## 3. Boundary / residual ledger (decline-direction unless noted; never fixed in-PR)
 
@@ -671,9 +675,11 @@ per-row matrix):
 The registry IS the coverage declaration: every surface is a ROW
 (covered, ceiling declared, rationale cited) or an explicit
 OUT-OF-COVERAGE LEDGER ENTRY (machine-checkable). The ledger is a
-production-visible declaration (part of the registry class, its
-`OutOfCoverageEntry` records: surface name, direction-of-failure,
-residual status, issue link, rationale), asserted well-formed by the
+production-visible declaration (a STANDALONE class,
+`EntrySurfaceCoverageLedger` — NOT part of the registry class, per
+LEDGER HOME below; its `OutOfCoverageEntry` records: surface name,
+direction-of-failure, residual status, issue link, rationale),
+asserted well-formed by the
 ledger consistency test (§2.1 bespoke cells). The prose rendering
 `docs/entry-surface-coverage.md` cites rows and ledger entries and
 carries the consumer contract at the top: every entry-surface class
