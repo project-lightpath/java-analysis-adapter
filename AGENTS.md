@@ -3,6 +3,21 @@
 Guidance for AI agents reviewing and changing this repository. This is a
 living document: when a review cycle reveals a new failure class, add it here.
 
+## PR granularity (lesson from #243, 2026-12-14)
+A multi-item issue split into ONE PR accumulates its TDD receipts
+(RED/GREEN/REFACTOR/EVIDENCE per finding) across every review round:
+#243 reached 117 commits and nine CodeRabbit rounds before merging.
+The per-finding commit discipline is correct and stays — the PR SCOPE
+was too big. Chunk instead:
+- One PR per heavy lift (the plan's own item numbering is the split).
+- Review-round follow-up batches as stacked PRs against the merged
+  previous one, not as further commits on the same PR.
+- The repo squash-merges, so a PR branch's commit count is reviewable
+  history only — but every extra round on a big PR re-reads the whole
+  diff against the bot's per-PR Fair-Usage budget.
+- Never split a PR mid-review-loop: the bot's thread resolutions and
+  receipts are anchored to the PR and cannot move.
+
 ## What this codebase must not do
 - The adapter's purpose is accurate call facts with explicit certainty. A
   false DEFINITE (a fabricated provider/framework fact) is the primary bug
