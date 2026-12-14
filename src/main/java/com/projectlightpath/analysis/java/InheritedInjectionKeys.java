@@ -527,9 +527,12 @@ final class InheritedInjectionKeys {
    * the private branch, or a member javac actually binds would
    * lift the veto — the false-ADMIT direction. Then: private from
    * another file → LIFT (never accessible cross-CU, JLS 6.6.1);
-   * public/protected → veto (protected is the uncertain-safe
-   * direction — a subclass CU could access); package-private →
-   * veto iff the importing file's package equals the holder's.
+    * public/protected → veto (protected is the uncertain-safe
+    * direction — a subclass CU could access); an INTERFACE holder →
+    * veto (#273 item 2, 4918885353: the member type is implicitly
+    * public, JLS 17 §9.5, regardless of the source text's
+    * modifiers); package-private → veto iff the importing file's
+    * package equals the holder's.
    */
   private static boolean holderMemberTypeCanBind(
       SourceMetadataScanner scanner,
@@ -586,8 +589,21 @@ final class InheritedInjectionKeys {
           // Never accessible from another compilation unit.
           return false;
         }
+        // #273 item 2 (4918885353 — DATA INTEGRITY): a member type
+        // declared in an INTERFACE is implicitly PUBLIC (JLS 17 §9.5;
+        // protected prohibited, private an illegal combination — the
+        // Java-9 private addition, §9.4, covered METHODS only,
+        // probe-verified: javac rejects `private @interface P { }`
+        // inside an interface at --release 17 AND 21). The annotation
+        // block is SOURCE TEXT ONLY, so an unmodified member read as
+        // inaccessible and the veto LIFTED for a type javac CAN bind
+        // — the false-admit edge (probe A: `Lother/Holder$Inject;`).
+        // kind "interface" covers @interface holders too (the JLS
+        // 9.6 identity; the declaration regex matches @interface
+        // through its interface alternative) — K209u pins that arm.
         boolean accessible = SourceMetadataScanner.hasModifier(annotations, "public")
-            || SourceMetadataScanner.hasModifier(annotations, "protected");
+            || SourceMetadataScanner.hasModifier(annotations, "protected")
+            || SourceMetadataScanner.isInterfaceType(file, holder);
         return accessible || file.packageName().equals(importingFile.packageName());
       }
     }
