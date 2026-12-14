@@ -91,8 +91,25 @@ tools instead; every §0 fact below cites file:line in THIS tree.
     `T handle(ServerRequest)`) does NOT compile — javac fails it, so
     the shape cannot appear in valid analyzed code;
   - errors: 0 on the compiling fixture.
+  **Reactive leg (round-2 finding F5, same discipline — probed, not
+  assumed)**: the same scanner over stub
+  `org.springframework.web.reactive.function.server` classes
+  (RouterFunctions/RequestPredicates/HandlerFunction/ServerRequest/
+  RouterFunction with a functional method) resolves: receiver FQN
+  `…reactive.function.server.RouterFunctions`; the resolved
+  executable reports exactly-2 parameters; `types.erasure` of the
+  second parameter prints
+  `org.springframework.web.reactive.function.server.HandlerFunction`
+  (the §3 overload check verified against the REAL API shape —
+  neither variant exposes a 1-arg route overload); instance-qualified
+  `handler::handle` → bound member `demo.ReactiveHandler#handle`;
+  the handler owner's SOURCE POSITION is retrievable via
+  `trees.getPath(element)` (the provenance probe the §4.2 decline
+  rule keys on — a class-file-origin element has no source path);
+  errors: 0.
   This is the #197-lineage javac-bound member correlation, empirically
-  proven for the Router DSL before any production line is written.
+  proven for BOTH Router DSL variants before any production line is
+  written.
 
 ## 1. The boundaries (charter items, load-bearing)
 
@@ -149,10 +166,24 @@ record RegistrationCallSiteRow(
     Mechanism mechanism,       // TEXTUAL_RECEIVER | JAVAC_BOUND
     ArgumentShape argument,    // FIRST_ARG_CLASS_LITERAL | HANDLER_METHOD_REFERENCE
     SiteGate siteGate,         // QUARTZ_REGISTRAR_BEAN | NONE | ROUTER_BEAN_RETURN (the enclosing-site admission gate)
+    String handlerInterfaceFqn,// ROUTER rows: the handler functional interface the overload's 2nd param must erase to; NULL otherwise
+    String gateReturnFqn,      // ROUTER_BEAN_RETURN rows: the RouterFunction FQN the enclosing method's return type must erase to; NULL otherwise
     Channel channel,           // FRAMEWORK_ENTRYPOINT | PROVIDER_LANE
     SemanticCallFacts.Certainty ceiling,  // POSSIBLE (entrypoint channel) | DEFINITE (provider lane)
     String rationale) {}
 ```
+
+The two NULLABLE payload fields (round-2 finding F1: §3's overload
+disambiguation and §4.2's gate consume per-row FQNs the round-1
+record had no home for) are validated in the compact constructor
+against the enums: a HANDLER_METHOD_REFERENCE row REQUIRES
+handlerInterfaceFqn, a SiteGate.ROUTER_BEAN_RETURN row REQUIRES
+gateReturnFqn, and every other combination REQUIRES both null — a
+malformed row fails at construction, never silently at scan time.
+The quartz row puts null in both; the ServiceLoader row likewise;
+the two Router rows carry their variant's HandlerFunction and
+RouterFunction FQNs (the variant-specific payload IS the reactive
+row's data).
 
 Row identity = (receiverFqn, method) — one row per consumed receiver ×
 method. The row carries NO binding logic: the two mechanism adapters
@@ -227,14 +258,29 @@ move verbatim):
   loader detection, anonymous-nesting decline) — moved verbatim,
   keyed by ArgumentShape.FIRST_ARG_CLASS_LITERAL.
 - The Router branch (ArgumentShape.HANDLER_METHOD_REFERENCE): resolve
-  the invoked executable; require the 2-arg overload with the
-  handler-interface second parameter (§3); the handler argument must
+  the invoked executable; require exactly-2 parameters with the
+  second parameter's `types.erasure` equal to the row's
+  handlerInterfaceFqn (spike receipt, §0 — the erased binary name
+  prints as the interface FQN; the real servlet and reactive
+  RouterFunctions expose exactly `route()` (Builder) and the 2-arg
+  `route(RequestPredicate, HandlerFunction<T>)`, so the 2-param check
+  is not vacuous); the handler argument must
   be a MemberReferenceTree whose `trees.getElement` is an
   ExecutableElement METHOD with a resolvable enclosing TypeElement →
   bound member `ownerBinaryName#methodName` (spike receipt, §0);
   lambdas and null/error-typed elements DECLINE (no site).
+  HANDLER PROVENANCE RULE (round-2 finding F3): the handler's
+  enclosing TypeElement must resolve to a compiled SOURCE unit among
+  the scanner's selected files — a class-file/jar-origin element or
+  an unselected source file yields no source anchor, so the SITE
+  DECLINES (the safe direction; the resolver compiles selected
+  sources against `dependencyClasspath + applicationClasses`,
+  JavacServiceLoaderSiteResolver:216-221, so a handler CAN legally
+  resolve from the classpath — the decline keeps the evidence anchor
+  defined). Declined-by-provenance sites are residual-annotated in
+  §7, not silent.
   The ROUTER_BEAN_RETURN gate: the enclosing method's return-type
-  erasure resolves to the row's RouterFunction FQN AND the enclosing
+  erasure resolves to the row's gateReturnFqn AND the enclosing
   method passes the canonical Spring @Bean annotation check
   (canonicalSpringAnnotation — the already-canonical #259-era seam)
   AND the declaring type passes the `springComponent` gate (the
@@ -257,8 +303,8 @@ move verbatim):
   downstream readers are untouched — zero-edit boundary; verified:
   ServiceLoaderSourceCache depends only on the public `sites(scanner)`
   shape, :40-42); the Router rows' output is a new RouterRouteCallSite
-  record (file, line, handlerMember, handlerFile-display identity,
-  receiver row id).
+  record (file, line, handlerMember, handlerSourceFile, receiver row
+  id).
 - The class RENAME (`JavacServiceLoaderSiteResolver` →
   `JavacRegistrationCallSiteResolver`) is a REFACTOR_267 commit, NOT
   GREEN (round-1 review finding 1 + AGENTS: REFACTOR commits never
@@ -287,13 +333,28 @@ move verbatim):
   `framework_entrypoint`, mechanism `router_dsl`, metadata family
   `spring-router-function-registrations` (a new row in the #160
   ceiling table javadoc — POSSIBLE, the entrypoint-ladder ceiling),
-  caller "Spring WebFlux/WebMvc.fn RouterFunctions registration";
-  evidence: one `router_registration_call_site` (file, spelling,
-  line, attributes) + one `handler_method` evidence anchored on the
-  handler's own file when selected; certainty metadataAvailable ?
-  POSSIBLE : UNRESOLVED (the quartzFacts ladder, :238-240 verbatim);
-  limitation sentence naming the residual (bean conditions, route
-  composition, builder DSL out of model).
+  caller "Spring WebFlux/WebMvc.fn RouterFunctions registration".
+  FACT IDENTITY AND GROUPING (round-2 finding F2 — the quartz
+  analog, decided here): ONE FACT PER HANDLER MEMBER per scan (NOT
+  per route site): N `router_registration_call_site` evidences
+  grouped per file — the first carrying the fact attributes — plus
+  ONE `handler_method` evidence anchored on the handler's own
+  source file (the provenance rule, §4.2, guarantees it is a
+  selected file). Two `route()` sites binding the SAME handler
+  member contribute two call-site evidences to the ONE fact (the
+  quartzFacts per-file grouping shape, :242-265); a servlet-row and
+  a reactive-row site binding the same member are two site
+  evidences on the same fact (same callee; the attributes name the
+  row's receiver). Fact id = the `entrypointFactId` shape
+  (:339-354) over the handler entry — framework, kind
+  `framework_entrypoint`, mechanism `router_dsl`, the handler's
+  declaringType, the handler file's display path, the handler
+  method's signature and start-position digest — so regeneration is
+  stable and the e2e sidecar matching works. certainty
+  metadataAvailable ? POSSIBLE : UNRESOLVED (the quartzFacts
+  ladder, :238-240 verbatim); limitation sentence naming the
+  residual (bean conditions, route composition, builder DSL out of
+  model).
 
 ## 5. The trust matrix (per binding mechanism — generated + bespoke)
 
@@ -315,6 +376,14 @@ FULL JLS 6.4.1/6.5 matrix and adds generated cells (per row × axis,
    (`import demo.JobBuilder;`) decline (round-1 finding 3: a distinct
    cell from axis 3 — today it declines via the
    `contains(QUARTZ_JOB_BUILDER)` import check, :54-56; pinned as a
+   matrix cell, not left to a happens-to);
+4b. SAME-PACKAGE type declared in ANOTHER compilation unit
+   (round-2 finding F7a — JLS 6.4.1: ranks above an on-demand import,
+   below a single-type import; the adversarial shape: the caller's own
+   package contains a `JobBuilder` in an unselected CU, no import at
+   all — the simple name binds the same-package type, NOT
+   `org.quartz.JobBuilder`, so the site must DECLINE; today it does
+   via the import-required check, :54-56 — pinned as an explicit
    matrix cell, not left to a happens-to);
 5. simple + ON-DEMAND import decline (the explicit-imports family
    residual, #264 boundary — decline, never silent trust; a textual
@@ -344,6 +413,10 @@ FULL JLS 6.4.1/6.5 matrix and adds generated cells (per row × axis,
    links;
 9. whitespace-qualified decline;
 10. receiver-tail lookalike (`MyJobBuilder`, `πJobBuilder`) decline.
+All generated cells pin behavior AT THE ANALYZE LEVEL (round-2
+finding F8 — end-to-end through the adapter pipeline, the pilot's
+Generated*SurfaceMatrixTest precedent; never against the retiring
+seam's own outputs, which are deleted at GREEN).
 RED discipline: the generated cells that today's seam already
 satisfies pass at RED (they pin the migration is
 behavior-identical); any cell that FAILS at RED is a seam gap the
@@ -359,8 +432,13 @@ owner-FQN check declines); module-layer overload skip; explicit
 class-loader overload; error-typed literal decline; javac-unavailable
 fail-closed; per-file error fail-closed (the scan-global diagnostic
 blast radius — AGENTS). The existing provider-lane suite is the green
-arbiter (ZERO edits); the generated cells assert row-driven behavior
-equality against the seam's outputs on the same fixtures.
+arbiter (ZERO edits); the generated cells pin the row-driven
+behavior AT THE ANALYZE LEVEL (round-2 finding F8: end-to-end through
+the adapter pipeline — the pilot's GeneratedRouteClassSurfaceMatrixTest
+:62-73 `quarkusRoutes(temp, root)` precedent — NEVER against the
+seam's own outputs, which are deleted at GREEN; a cell that must call
+the retiring seam is an unsanctioned existing-test edit smuggled in
+through cell design).
 
 **JAVAC_BOUND, HANDLER_METHOD_REFERENCE (Router rows):** canonical
 admit (servlet + reactive fixtures, fact emitted, callee
@@ -420,11 +498,36 @@ directories.
   inline lambda — no member identity; DECLINE (false-silence
   direction, pinned cell). A follow-up may model lambda bodies as
   anonymous members — out of charter.
-- **Router Builder DSL**: `RouterFunctions.route().GET("/x",
-  handler::m).build()` and `nest`/`path` composition chains are NOT
-  discovered (only the direct 2-arg route overload); the inner
-  handler refs inside composition ARE missed — declared miss, pinned
-  cell, false-silence direction.
+- **Router Builder DSL** (round-2 finding F6 — corrected): the
+  BUILDER-STYLE forms are NOT discovered: `RouterFunctions.route()
+  .GET("/x", handler::m).build()`, `Builder.route(...)`, and
+  `RouterFunction.andRoute(...)` (owner `RouterFunction`, method ≠
+  `route`). A DIRECT 2-arg `RouterFunctions.route(pred, handler::m)`
+  nested inside `nest(...)`/`andOther(...)` composition IS the 2-arg
+  static overload and IS discovered (owner FQN, method, argument
+  shape, and the enclosing @Bean gate all pass) — the composition
+  wrappers bind no handler themselves and need no rule. The pinned
+  negative cell asserts the Builder forms ONLY; a pinned cell
+  asserting composition-wrapped direct routes decline would FAIL
+  against the plan's own discovery.
+- **Classpath-origin handlers** (round-2 finding F3): a route site
+  whose handler member resolves against a class-file element (jar or
+  applicationClasses, not a selected source unit) DECLINES — no
+  source anchor exists for the `handler_method` evidence. False-
+  silence direction, residual-annotated here; the follow-up shape is
+  a class-file evidence anchor, out of charter.
+- **The FLPATH-5124 inherited-member residual family flows into the
+  quartz row** (round-2 finding F7b — the weakness-disposition
+  enumeration, AGENTS): the simple receiver arm's
+  `inheritedMemberTypeShadowsImportIncludingSelf` guard
+  (QuartzRegistrarSiteScanning:118-120, moving verbatim) inherits the
+  recorded residual scope — multi-level inheritance chains,
+  implements clauses and superinterfaces after the first listed
+  extends name, nested-type-qualified superclass references, and
+  superclasses outside the selected file set are NOT followed —
+  ADMIT-direction, issue link FLPATH-5124 (the #246-B boundary the
+  guard documents); each manifestation is enumerated here, not just
+  the flagged instance.
 - **Router bean-implementation surface**: `implements RouterFunction`
   beans are #266's SPI super-type rows (the dependency call, §1.5).
 - **Unresolvable classpath**: javac-bound rows decline sites whose
@@ -459,7 +562,17 @@ directories.
   the rename is REFACTOR below), the Router discovery +
   `routerFacts` minting, the ledger flip + doc + consistency-test
   extension (sanctioned edits only: the status vocabulary, the new
-  inventory cells, and the two test-file repoints named in §4.2),
+  inventory cells, the two test-file repoints named in §4.2, and —
+  round-2 finding F4 — the e2e harness touchpoints for the new
+  `spring-webfn` context kind, sanctioned BY NAME: the
+  `E2eScenarioSidecar.KNOWN_CONTEXT_KINDS` extension
+  (E2eScenarioSidecar.java:41-44 — the fail-loud unknown-kind gate,
+  :104-106, forces the edit; a new kind is REQUIRED because no
+  existing kind declares `spring-router-function-registrations` —
+  springQuartzContext declares only the quartz family,
+  E2eFixtureSupport:520-524), the context switch in
+  E2eScenarioSuiteTest (:92-119), and the new E2eFixtureSupport
+  context method itself),
   the e2e spring-webfn fixture harness
   (stub org.springframework.{servlet,reactive} functional interfaces
   — the springQuartzContext precedent; assertions pin certainty,
@@ -495,24 +608,29 @@ directories.
 
 ## 9. Confidence
 
-**0.86 post-round-1.** Round 1 (fresh adversarial reviewer,
-fact-grounded): verdict NEEDS-WORK 0.82 — every §0 receipt verified;
-three MAJOR plan defects folded: the rename's unsanctioned test-file
-edits (now a REFACTOR_267_01 commit with the two test files
-sanctioned by name), the missing JLS 6.5 variable-family +
-same-CU-top-level-namesake + non-canonical-import matrix cells (now
-§5 axes 4/6/8), and the invented "SCENARIOS_166B" arbiter name
-(corrected to the e2e quartz-registrar/* scenarios + the
-FrameworkEntrypointFactsTest Z-cells). The minor folds: the sootup
-lane named in the arbiter set, the ROUTER_BEAN_RETURN component-axis
-ruling with its @Configuration probe cell, and the PMD fallback
-pre-declared. Open design judgments remaining for the loop:
-(a) the Router gate conjunction (probe cell decides at RED);
-(b) the reactive-variant row landing now vs residual;
-(c) the COVERED_ROWS vocabulary extension vs reusing an existing
-status;
-(d) the textual adapter absorbing the quartz site gate's CONTENT
-(one textual row today — is the dispatch shape the right
-generalization, or over-structuring for n=1?).
-(e) is RESOLVED (rename = REFACTOR commit, round-1 ruling).
-Escalate to the owner if any ruling materially changes scope.
+**0.90 post-round-2.** Round 1 (fresh adversarial reviewer,
+fact-grounded): NEEDS-WORK 0.82 — three MAJOR folds (rename/test
+sanctions, JLS 6.5 variable-family cells, the real arbiter name)
+landed in PLAN_267_02. Round 2 (fresh reviewer): NEEDS-WORK 0.88 —
+four MAJOR folds landed here: F1 the row record now CARRIES its
+own binding data (handlerInterfaceFqn/gateReturnFqn with compact-
+constructor validation), F2 routerFacts fact identity and grouping
+decided (one fact per handler member, per-file call-site evidence
+grouping, the entrypointFactId digest shape), F3 the
+classpath-origin handler decline rule, F4 the e2e harness edits
+sanctioned by name (E2eScenarioSidecar, E2eScenarioSuiteTest, the
+new E2eFixtureSupport method); the minor folds: F5 the reactive
+spike leg RUN (0 errors, both variants receipted empirically), F6
+the composition residual corrected to the Builder forms only (the
+old pinned cell would have failed at GREEN), F7a the
+same-package-other-CU cell and F7b the FLPATH-5124 enumeration
+added, F8 the generated cells pinned at the analyze level. Open
+design judgments for the loop, all now empirically decided at RED
+by probe cells rather than left to judgment: (a) the Router gate
+conjunction (@Configuration probe cell); (b) the reactive variant
+lands NOW (spike-receipted, same machinery — the residual option
+is closed); (c) COVERED_ROWS stands (round-1 verified the sole
+vocabulary consumer); (d) the textual adapter dispatch shape (n=1
+row today — the PMD fallback is pre-declared; the loop watches for
+an over-structuring finding). Escalate to the owner if any ruling
+materially changes scope.
