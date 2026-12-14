@@ -1,9 +1,11 @@
 package com.projectlightpath.analysis.java;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Issue #84: emits framework_entrypoint facts for message listeners,
@@ -57,6 +59,12 @@ import java.util.Map;
  *       the job fires nor that it does not; an unobserved Trigger is
  *       absence of evidence, not evidence of absence</td>
  *       <td>POSSIBLE</td></tr>
+ *   <tr><td>spring-router-function-registrations</td><td>observed
+ *       RouterFunctions.route call site + the @Bean router-config
+ *       gate + the bound handler member (the #267 registry-c row —
+ *       javac-bound member correlation)</td><td>bean conditions; the
+ *       route composition tree; Builder-DSL forms are out of model
+ *       (#275)</td><td>POSSIBLE</td></tr>
  * </table>
  *
  * <p>The ceiling is scoped to the entrypoint (and route) families: the
@@ -88,8 +96,13 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
   private static final String CDI_OBSERVER_METADATA = "quarkus-cdi-observer-annotations";
   private static final String CONSUME_EVENT_METADATA = "quarkus-consume-event-annotations";
   private static final String QUARTZ_JOB_METADATA = "spring-quartz-job-registrations";
+  /** The #267 Router DSL registration family (the #160 ceiling table row: POSSIBLE). */
+  private static final String ROUTER_FUNCTION_METADATA =
+      "spring-router-function-registrations";
+  private static final String ROUTER_CALLER =
+      "Spring WebFlux/WebMvc.fn RouterFunctions registration";
 
-  /** Emits listener, scheduled, main, and Quartz job entrypoint facts. */
+  /** Emits listener, scheduled, main, Quartz job, and Router DSL handler entrypoint facts. */
   List<SemanticCallFacts.Fact> entrypointFacts(
       AnalysisContext context, SourceMetadataScanner scanner) {
     List<SemanticCallFacts.Fact> facts = new ArrayList<>();
@@ -97,6 +110,7 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
     facts.addAll(scheduledFacts(context, scanner));
     facts.addAll(mainFacts(context, scanner));
     facts.addAll(quartzFacts(context, scanner));
+    facts.addAll(routerFacts(context, scanner));
     return List.copyOf(facts);
   }
 
@@ -287,6 +301,120 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
                       + " scheduler startup remain runtime container state.")));
     }
     return facts;
+  }
+
+  /**
+   * Emits Router DSL handler entrypoint facts (#267 registry-c). ONE
+   * FACT PER HANDLER MEMBER per scan — N route sites binding the same
+   * handler contribute N {@code router_registration_call_site}
+   * evidences grouped per config file (the first carrying the fact
+   * attributes), plus one {@code handler_method} evidence anchored on
+   * the handler's own file (the provenance rule guarantees it is a
+   * selected source unit). Certainty is the quartzFacts ladder
+   * (:238-240 verbatim): metadata-gated POSSIBLE, never DEFINITE —
+   * the #160 entrypoint-ladder ceiling (registration is a declaration
+   * of intent runtime container state can invalidate).
+   */
+  private List<SemanticCallFacts.Fact> routerFacts(
+      AnalysisContext context, SourceMetadataScanner scanner) {
+    if (framework != AnalysisContext.Framework.SPRING_BOOT) {
+      return List.of();
+    }
+    Optional<Map<Path, List<RouterRouteCallSite>>> sites =
+        JavacServiceLoaderSiteResolver.routerSites(scanner);
+    if (sites.isEmpty() || sites.get().isEmpty()) {
+      return List.of();
+    }
+    boolean metadataAvailable = context.metadataObserved(ROUTER_FUNCTION_METADATA);
+    Map<String, List<RouterRouteCallSite>> byHandler = new LinkedHashMap<>();
+    for (List<RouterRouteCallSite> fileSites : sites.get().values()) {
+      for (RouterRouteCallSite site : fileSites) {
+        byHandler.computeIfAbsent(site.handlerMember(), ignored -> new ArrayList<>())
+            .add(site);
+      }
+    }
+    List<SemanticCallFacts.Fact> facts = new ArrayList<>();
+    for (Map.Entry<String, List<RouterRouteCallSite>> entry : byHandler.entrySet()) {
+      String handlerMember = entry.getKey();
+      Map<Path, List<RouterRouteCallSite>> byFile = new LinkedHashMap<>();
+      for (RouterRouteCallSite site : entry.getValue()) {
+        byFile.computeIfAbsent(site.file(), ignored -> new ArrayList<>()).add(site);
+      }
+      RouterRouteCallSite anchor = entry.getValue().get(0);
+      SemanticCallFacts.Certainty certainty = metadataAvailable
+          ? SemanticCallFacts.Certainty.POSSIBLE
+          : SemanticCallFacts.Certainty.UNRESOLVED;
+      List<SemanticCallFacts.Evidence> evidences = new ArrayList<>();
+      boolean first = true;
+      for (List<RouterRouteCallSite> fileSites : byFile.values()) {
+        Map<String, String> attributes = new LinkedHashMap<>();
+        if (first) {
+          attributes.put("mechanism", "router_dsl");
+          attributes.put("kind", "router_handler");
+          attributes.put("registrationMetadata", ROUTER_FUNCTION_METADATA);
+          attributes.put("registrationMetadataObserved",
+              Boolean.toString(metadataAvailable));
+          first = false;
+        }
+        evidences.add(new SemanticCallFacts.Evidence(
+            "router_registration_call_site",
+            displayPath(scanner, fileSites.get(0).file()),
+            fileSites.stream().map(RouterRouteCallSite::spelling).toList(),
+            fileSites.get(0).line(),
+            attributes));
+      }
+      evidences.add(new SemanticCallFacts.Evidence(
+          "handler_method",
+          displayPath(scanner, anchor.handlerSourceFile()),
+          List.of(handlerMember),
+          anchor.handlerLine(),
+          Map.of()));
+      facts.add(SemanticCallFacts.Fact.framework(
+          routerFactId(handlerMember, anchor),
+          context,
+          new SemanticCallFacts.Fact.FrameworkInput(
+              ROUTER_CALLER,
+              handlerMember,
+              "framework_entrypoint",
+              certainty,
+              "spring-router-function",
+              evidences,
+              certainty == SemanticCallFacts.Certainty.UNRESOLVED
+                  ? "Router handler declarations were found, but the selected"
+                      + " source/framework metadata is incomplete."
+                  : "Router function registration is bounded to the direct"
+                      + " RouterFunctions.route @Bean seam; bean conditions, route"
+                      + " composition, and the Builder DSL remain runtime"
+                      + " container state out of model.")));
+    }
+    return facts;
+  }
+
+  /** The display path of one scanned source file (the sidecar-facing rendering). */
+  private static String displayPath(
+      SourceMetadataScanner scanner, java.nio.file.Path path) {
+    java.nio.file.Path normalized = path.toAbsolutePath().normalize();
+    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
+      if (file.path().toAbsolutePath().normalize().equals(normalized)) {
+        return file.displayPath();
+      }
+    }
+    return normalized.toString();
+  }
+
+  /** Stable identity for one Router DSL handler root: framework, mechanism, member, anchor. */
+  private String routerFactId(String handlerMember, RouterRouteCallSite anchor) {
+    String identity = String.join("\u0000",
+        framework.id(),
+        "router_handler",
+        "router_dsl",
+        handlerMember,
+        anchor.receiverFqn(),
+        String.valueOf(anchor.handlerSourceFile()),
+        Integer.toString(anchor.handlerLine()));
+    String readable = slug(handlerMember + "-router-dsl");
+    return framework.id() + "-entrypoint-" + readable + "-"
+        + digest(identity).substring(0, 16);
   }
 
   /** Named inputs for one entrypoint fact, so callers cannot swap fields. */

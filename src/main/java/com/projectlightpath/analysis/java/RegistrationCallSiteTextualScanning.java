@@ -6,27 +6,63 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Issue #94 §2: extraction of the Quartz registrar call sites — the
- * canonical Spring {@code @Bean} methods, declared in Spring components,
- * returning {@code org.quartz.JobDetail}, whose bodies contain a
- * canonically-resolved {@code JobBuilder.newJob(X.class)}. Split from
- * {@link QuartzJobRegistrationScanning} under the PMD GodClass ceiling;
- * behavior identical (the REFACTOR_94Q placement change).
+ * The registry-c TEXTUAL_RECEIVER mechanism adapter (#267): the
+ * Quartz registrar-site discovery, generalized from the retired
+ * {@code QuartzRegistrarSiteScanning} seam — the receiver identity
+ * (receiver FQN + method + first-arg class literal) is now ROW DATA
+ * from {@link RegistrationCallSiteRegistry}, while the receiver
+ * name-resolution guards (the shadow family, the qualification-dot
+ * decline, the masked-view body containment) are generic machinery
+ * kept verbatim from the seam. The QUARTZ_REGISTRAR_BEAN site gate
+ * (@Bean + JobDetail return + Spring component) is quartz-scoped
+ * CONTENT dispatched from the row's {@code SiteGate} value — the
+ * pilot's migration discipline: rows are consulted, not substituted;
+ * only one textual row exists today, and the adapter's shape keeps a
+ * second textual row from forking a new scanner.
+ *
+ * <p>GREEN folds (the #267 RED probes, both ADMIT-direction
+ * fabrications from uncompilable code, now declined):
+ * (a) axis 6 — a same-compilation-unit TOP-LEVEL namesake + the
+ * canonical single-type import is a JLS 7.5.1 compile-time conflict;
+ * the guard {@code memberTypeShadowsImportFor} deliberately skips
+ * top-level declarations (TextLayer12:104-106), so the simple arm
+ * previously admitted the shape; the whole-method decline closes it
+ * (follow-up: #277).
+ * (b) axis 8b — a LAMBDA PARAMETER named like the receiver is in
+ * scope inside the lambda body (JLS 6.3) and invisible to
+ * {@code hasVisibleValueNamed} (which covers parameter/local/field
+ * declarations with type spellings — a bare lambda parameter has
+ * none); the whole-method decline is a deliberate SUPERSET of the
+ * JLS scope (the local-class guard precedent), javac-receipted by
+ * the generated cells (follow-up: #277). The catch/for-each/resource
+ * variable forms are already covered — their {@code Type name}
+ * declarations are seen by the composite scope walk (RED receipt).
  */
-final class QuartzRegistrarSiteScanning {
+final class RegistrationCallSiteTextualScanning {
 
+  private static final RegistrationCallSiteRegistry.RegistrationCallSiteRow ROW =
+      RegistrationCallSiteRegistry.rows().stream()
+          .filter(row -> row.mechanism()
+              == RegistrationCallSiteRegistry.Mechanism.TEXTUAL_RECEIVER)
+          .findFirst()
+          .orElseThrow();
+
+  private static final String RECEIVER_SIMPLE_NAME =
+      RegistrationCallSiteRegistry.simpleName(ROW);
   private static final String QUARTZ_JOB_DETAIL = "org.quartz.JobDetail";
-  private static final String QUARTZ_JOB_BUILDER = "org.quartz.JobBuilder";
 
   /**
-   * Qualified registrar receiver. The left guard rejects Java
-   * identifier-part characters — including Unicode letters, since
-   * unflagged {@code \w} is ASCII-only — and dots, so user-package tails
-   * like {@code xorg.quartz.JobBuilder}, suffix overlaps like
-   * {@code MyJobBuilder} and {@code πJobBuilder} never match.
+   * Qualified registrar receiver, built from the row's receiver FQN. The
+   * left guard rejects Java identifier-part characters — including
+   * Unicode letters, since unflagged {@code \w} is ASCII-only — and
+   * dots, so user-package tails like {@code xorg.quartz.JobBuilder},
+   * suffix overlaps like {@code MyJobBuilder} and {@code πJobBuilder}
+   * never match.
    */
   private static final Pattern QUALIFIED_REGISTRAR = Pattern.compile(
-      "(?<![\\p{javaJavaIdentifierPart}.])org\\.quartz\\.JobBuilder\\s*\\.\\s*newJob\\s*\\(");
+      "(?<![\\p{javaJavaIdentifierPart}.])"
+          + Pattern.quote(ROW.receiverFqn())
+          + "\\s*\\.\\s*" + ROW.method() + "\\s*\\(");
 
   /**
    * Simple registrar receiver; requires the canonical explicit import and
@@ -36,29 +72,44 @@ final class QuartzRegistrarSiteScanning {
    * Java identifier-part characters, Unicode included.
    */
   private static final Pattern SIMPLE_REGISTRAR = Pattern.compile(
-      "(?<![\\p{javaJavaIdentifierPart}.])(?:(\\.)\\s*)?JobBuilder\\s*\\.\\s*newJob\\s*\\(");
+      "(?<![\\p{javaJavaIdentifierPart}.])(?:(\\.)\\s*)?"
+          + RECEIVER_SIMPLE_NAME + "\\s*\\.\\s*" + ROW.method() + "\\s*\\(");
 
-  /** First-argument class literal: the complete argument, then the paren.
+  /**
+   * First-argument class literal: the complete argument, then the paren.
    * The name accepts Java identifier tokens — Unicode letters and a
    * leading {@code $} included, since unflagged {@code \w} is ASCII-only —
    * and whitespace (or a comment, blanked to whitespace in the masked
-   * view) may separate the dot from {@code class}. */
+   * view) may separate the dot from {@code class}.
+   */
   private static final Pattern CLASS_LITERAL_ARGUMENT = Pattern.compile(
       "\\(\\s*([\\p{L}$_][\\p{javaJavaIdentifierPart}.$]*)\\s*\\.\\s*class\\s*\\)");
+
+  /**
+   * The axis-8b fold (#267, follow-up #277): a lambda parameter list
+   * naming the receiver. A lambda parameter is the one JLS 6.5 variable
+   * form with NO type spelling, so the composite scope walk cannot see
+   * it; a whole-method decline is a deliberate SUPERSET of the JLS 6.3
+   * lambda-body scope (the local-class guard precedent).
+   */
+  private static final Pattern LAMBDA_PARAMETER_NAMESAKE = Pattern.compile(
+      "\\(\\s*(?:[\\p{L}$_][\\p{javaJavaIdentifierPart}]*\\s*,\\s*)*"
+          + RECEIVER_SIMPLE_NAME
+          + "\\s*(?:\\s*,\\s*[\\p{L}$_][\\p{javaJavaIdentifierPart}]*\\s*)*\\)\\s*->");
 
   /** Collects the canonical {@code JobBuilder.newJob(X.class)} registrar sites. */
   static List<SourceMetadataScannerState.RegistrarSite> registrarSites(
       SourceMetadataScanner scanner) {
     List<SourceMetadataScannerState.RegistrarSite> result = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
-      boolean canonicalBuilderImport =
-          SourceMetadataScanner.importedTypes("JobBuilder", file)
-              .contains(QUARTZ_JOB_BUILDER);
+      boolean canonicalReceiverImport =
+          SourceMetadataScanner.importedTypes(RECEIVER_SIMPLE_NAME, file)
+              .contains(ROW.receiverFqn());
       String masked =
           SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
       for (SourceMetadataScannerState.MethodInfo method
           : SourceMetadataScanner.methods(file)) {
-        collectFromMethod(scanner, file, masked, method, canonicalBuilderImport, result);
+        collectFromMethod(scanner, file, masked, method, canonicalReceiverImport, result);
       }
     }
     return List.copyOf(result);
@@ -70,7 +121,7 @@ final class QuartzRegistrarSiteScanning {
       SourceMetadataScannerState.SourceFile file,
       String masked,
       SourceMetadataScannerState.MethodInfo method,
-      boolean canonicalBuilderImport,
+      boolean canonicalReceiverImport,
       List<SourceMetadataScannerState.RegistrarSite> result) {
     if (!scanner.springBeanAnnotation(file, method.annotationBlock())
         || method.returnType().isBlank()) {
@@ -104,8 +155,10 @@ final class QuartzRegistrarSiteScanning {
     // local namesake rebound the simple arm and fabricated a quartz
     // registration javac would never make).
     boolean simpleArmAllowed =
-        !SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
-            file, "JobBuilder", declaringType)
+        !sameFileTopLevelNamesake(file)
+        && !lambdaParameterNamesakeInMethodBody(masked, method, bodyEnd)
+        && !SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+            file, RECEIVER_SIMPLE_NAME, declaringType)
         && !localRegistrarTypeInMethodBody(scanner, file, method)
         // P2.15 post-impl round-2 MAJOR: members INHERITED into the
         // declaring type (or an enclosing type) shadow the canonical
@@ -117,13 +170,56 @@ final class QuartzRegistrarSiteScanning {
         // members too.
         && !InheritedSuperclassResolution
             .inheritedMemberTypeShadowsImportIncludingSelf(
-                scanner, file, "JobBuilder", declaringType);
+                scanner, file, RECEIVER_SIMPLE_NAME, declaringType);
     collect(scanner, file, masked, method.end(), bodyEnd,
         QUALIFIED_REGISTRAR.matcher(masked), declaringType, result);
-    if (canonicalBuilderImport && simpleArmAllowed) {
+    if (canonicalReceiverImport && simpleArmAllowed) {
       collect(scanner, file, masked, method.end(), bodyEnd,
           SIMPLE_REGISTRAR.matcher(masked), declaringType, result);
     }
+  }
+
+  /**
+   * The axis-6 fold (#267, follow-up #277): TRUE when this file
+   * declares a TOP-LEVEL type named like the receiver. With the
+   * canonical single-type import that shape is a JLS 7.5.1
+   * compile-time conflict (uncompilable source); without an import
+   * the simple arm never runs and this guard is inert. The
+   * {@code memberTypeShadowsImportFor} guard deliberately skips
+   * top-level declarations (its enclosing-owner returns null for
+   * them), so this check stands beside it.
+   */
+  private static boolean sameFileTopLevelNamesake(
+      SourceMetadataScannerState.SourceFile file) {
+    List<SourceMetadataScannerState.TypeInfo> declarations =
+        SourceMetadataScanner.typeDeclarations(file);
+    for (SourceMetadataScannerState.TypeInfo type : declarations) {
+      if (!RECEIVER_SIMPLE_NAME.equals(type.name())) {
+        continue;
+      }
+      boolean nested = declarations.stream()
+          .anyMatch(other -> other.start() < type.start()
+              && type.start() < other.end());
+      if (!nested) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The axis-8b fold (#267, follow-up #277): TRUE when the method body
+   * contains a lambda parameter list naming the receiver — a
+   * deliberate whole-body SUPERSET of the JLS 6.3 lambda-body scope
+   * (a lambda declared after the call, or in a sibling block, still
+   * suppresses — the local-class guard's bounded-approximation
+   * precedent; over-decline is the safe direction).
+   */
+  private static boolean lambdaParameterNamesakeInMethodBody(
+      String masked, SourceMetadataScannerState.MethodInfo method, int bodyEnd) {
+    Matcher matcher =
+        LAMBDA_PARAMETER_NAMESAKE.matcher(masked).region(method.end(), bodyEnd);
+    return matcher.find();
   }
 
   /**
@@ -148,7 +244,7 @@ final class QuartzRegistrarSiteScanning {
       SourceMetadataScannerState.MethodInfo method) {
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
-      if ("JobBuilder".equals(type.name())
+      if (RECEIVER_SIMPLE_NAME.equals(type.name())
           && scanner.isLocalType(file, type)
           && SourceMetadataScanner.methodContains(file, method, type.start())) {
         return true;
@@ -159,7 +255,7 @@ final class QuartzRegistrarSiteScanning {
 
   /**
    * True when the occurrence's innermost containing type is the @Bean
-   * method's declaring type or one of its `$`-ancestors — the scopes the
+   * method's declaring type or one of its {@code $}-ancestors — the scopes the
    * composite binding primitive can walk. Anonymous bodies yield
    * the non-collidable anonymous marker (#246 item A) and local-class
    * bodies yield {@code pkg.Config$1Local}-style names, both outside —
@@ -225,7 +321,7 @@ final class QuartzRegistrarSiteScanning {
       // predicate; the descendant prefix would pass local-class
       // spellings and re-open the fabrication direction).
       if (receiver.groupCount() > 0
-          && (scanner.hasVisibleValueNamed(file, "JobBuilder", receiver.start())
+          && (scanner.hasVisibleValueNamed(file, RECEIVER_SIMPLE_NAME, receiver.start())
               || !typeInDeclaringScope(
                   scanner, file, receiver.start(), declaringType))) {
         continue;
@@ -249,5 +345,5 @@ final class QuartzRegistrarSiteScanning {
     }
   }
 
-  private QuartzRegistrarSiteScanning() {}
+  private RegistrationCallSiteTextualScanning() {}
 }

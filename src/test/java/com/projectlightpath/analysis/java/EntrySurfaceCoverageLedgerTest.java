@@ -60,10 +60,14 @@ final class EntrySurfaceCoverageLedgerTest {
       assertFalse(entry.residualStatus().isBlank());
       assertFalse(entry.issueLink().isBlank());
       assertFalse(entry.rationale().isBlank());
-      // The residual statuses the declaration defines.
+      // The residual statuses the declaration defines (COVERED_ROWS:
+      // the #267 registry-c flip — surfaces carried by registration
+      // call-site ROWS, with the remaining residuals enumerated in the
+      // entry rationale).
       assertTrue(
           List.of("NOT_COVERED", "NOT_COVERED_PINNED", "COVERED_LEGACY_SEAM",
-              "RESIDUAL_DECLINE", "RESIDUAL_PINNED").contains(entry.residualStatus()),
+              "COVERED_ROWS", "RESIDUAL_DECLINE", "RESIDUAL_PINNED")
+              .contains(entry.residualStatus()),
           "unknown residual status on " + entry.surface() + ": " + entry.residualStatus());
       // The failure directions the declaration defines.
       assertTrue(
@@ -228,6 +232,51 @@ final class EntrySurfaceCoverageLedgerTest {
         .anyMatch(entry -> entry.surface().equals("registration-call-site-surfaces")
             && entry.residualStatus().equals("COVERED_ROWS")),
         "ledger entry 2 must carry the COVERED_ROWS status (the #267 registry-c flip)");
+  }
+
+  /**
+   * The #267 registry-c INDEPENDENT row inventory (the pilot's
+   * registryRowsMatchTheIndependentRowInventory shape): count and
+   * uniqueness cannot pin WHICH four rows exist; this reviewed
+   * inventory can. The registry must match it exactly.
+   */
+  @Test
+  void registrationCallSiteRowsMatchTheIndependentRowInventory() {
+    Set<String> expected = Set.of(
+        "TEXTUAL_RECEIVER/org.quartz.JobBuilder/newJob",
+        "JAVAC_BOUND/java.util.ServiceLoader/load",
+        "JAVAC_BOUND/org.springframework.web.servlet.function.RouterFunctions/route",
+        "JAVAC_BOUND/org.springframework.web.reactive.function.server.RouterFunctions/route");
+    Set<String> actual = RegistrationCallSiteRegistry.rows().stream()
+        .map(row -> row.mechanism() + "/" + row.receiverFqn() + "/" + row.method())
+        .collect(Collectors.toSet());
+    assertEquals(expected, actual,
+        "the registry-c rows must match the independent row-identity inventory exactly"
+            + " (missing: " + expected.stream().filter(name -> !actual.contains(name)).toList()
+            + "; extra: " + actual.stream().filter(name -> !expected.contains(name)).toList()
+            + ")");
+  }
+
+  /**
+   * The #267 per-channel ceiling machine-check (PLAN-267 §6): every
+   * FRAMEWORK_ENTRYPOINT-channel row declares the metadata-gated
+   * POSSIBLE ceiling (the #160 entrypoint ladder — quartzFacts:238-240
+   * precedent); the PROVIDER_LANE row keeps the DEFINITE ceiling the
+   * javac-bound uniqueness gate legitimately reaches
+   * (ServiceLoaderDescriptorScanner:157) — NEVER downgraded (attestation
+   * chains require DEFINITE roots).
+   */
+  @Test
+  void registrationCallSiteRowsDeclareTheirPerChannelCeilings() {
+    for (RegistrationCallSiteRegistry.RegistrationCallSiteRow row
+        : RegistrationCallSiteRegistry.rows()) {
+      assertEquals(
+          row.channel() == RegistrationCallSiteRegistry.Channel.PROVIDER_LANE
+              ? SemanticCallFacts.Certainty.DEFINITE
+              : SemanticCallFacts.Certainty.POSSIBLE,
+          row.ceiling(),
+          "the per-channel ceiling: " + row);
+    }
   }
 
   // ------------------------------------------------------------------

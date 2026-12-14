@@ -2,6 +2,7 @@ package com.projectlightpath.analysis.java;
 
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.ExpressionTree;
+import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.Tree;
@@ -30,6 +31,7 @@ import java.util.WeakHashMap;
 import java.util.stream.Collectors;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
@@ -54,6 +56,32 @@ final class JavacServiceLoaderSiteResolver {
   private static final String SERVICE_LOADER = "java.util.ServiceLoader";
   private static final String LOAD = "load";
 
+  /**
+   * The #267 registry-c javac-bound rows: the ServiceLoader row (the
+   * retired hardcoded matching — behavior identical) plus the two
+   * Router DSL rows (the new HANDLER_METHOD_REFERENCE arm). One
+   * compile pass discovers every javac-bound row's sites.
+   */
+  private static final List<RegistrationCallSiteRegistry.RegistrationCallSiteRow>
+      JAVAC_ROWS = RegistrationCallSiteRegistry.rows().stream()
+          .filter(row -> row.mechanism()
+              == RegistrationCallSiteRegistry.Mechanism.JAVAC_BOUND)
+          .toList();
+
+  /**
+   * The Spring component-family annotation FQNs the ROUTER_BEAN_RETURN
+   * gate admits on the declaring type's mirrors (the @Configuration
+   * probe cell receipt: both @Component and @Configuration are the
+   * canonical router-config idioms; @Configuration is meta-annotated
+   * @Component in real Spring, but a mirror check sees only the direct
+   * annotation, so both FQNs are listed).
+   */
+  private static final List<String> ROUTER_COMPONENT_FAMILY = List.of(
+      "org.springframework.stereotype.Component",
+      "org.springframework.context.annotation.Configuration");
+  private static final String SPRING_BEAN_ANNOTATION =
+      "org.springframework.context.annotation.Bean";
+
   private JavacServiceLoaderSiteResolver() {}
 
   /** A compile-wide failure that has no single source file. */
@@ -62,6 +90,7 @@ final class JavacServiceLoaderSiteResolver {
   /** Compiler-bound sites plus the files javac rejected, keyed by source path. */
   private record Analysis(
       Map<Path, List<ServiceLoaderCallSite>> sites,
+      Map<Path, List<RouterRouteCallSite>> routerSites,
       Map<Path, String> errors,
       Failure failure) {}
 
@@ -75,6 +104,12 @@ final class JavacServiceLoaderSiteResolver {
    */
   static Optional<Map<Path, List<ServiceLoaderCallSite>>> sites(SourceMetadataScanner scanner) {
     return analysis(scanner).map(Analysis::sites);
+  }
+
+  /** Returns compiler-bound Router DSL registration sites per source file (the #267 rows). */
+  static Optional<Map<Path, List<RouterRouteCallSite>>> routerSites(
+      SourceMetadataScanner scanner) {
+    return analysis(scanner).map(Analysis::routerSites);
   }
 
   /** Returns the source files javac rejected and the reason recorded for each. */
@@ -95,8 +130,19 @@ final class JavacServiceLoaderSiteResolver {
     try {
       return Optional.of(compile(scanner));
     } catch (IOException | IllegalArgumentException error) {
-      return Optional.of(new Analysis(Map.of(), Map.of(), new Failure(
+      return Optional.of(new Analysis(Map.of(), Map.of(), Map.of(), new Failure(
           "javac_source_error", "javac could not analyze the selected sources")));
+    } catch (IllegalStateException error) {
+      // Fail-closed on javac-INTERNAL errors (the #267 receipt: a corrupt
+      // .jar classpath entry makes JavacTaskImpl.analyze throw an
+      // IllegalStateException wrapping an internal NPE — AnalysisContext
+      // LoaderTest.loadsVpeContextAndPreservesBuildAndProvenanceHandoff).
+      // The resolver's contract is fail-closed, never crash-the-scan: an
+      // empty sites map plus the failure diagnostic keeps the miss
+      // visible (the SL lane downgrades to POSSIBLE; routerFacts mints
+      // nothing) — the incomplete-scan-visibility rule.
+      return Optional.of(new Analysis(Map.of(), Map.of(), Map.of(), new Failure(
+          "javac_source_error", "javac failed internally; call sites are unavailable")));
     }
   }
 
@@ -112,11 +158,11 @@ final class JavacServiceLoaderSiteResolver {
   private static Analysis compile(SourceMetadataScanner scanner) throws IOException {
     JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
     if (compiler == null) {
-      return new Analysis(Map.of(), Map.of(), new Failure(
+      return new Analysis(Map.of(), Map.of(), Map.of(), new Failure(
           "javac_unavailable", "javac is not available; ServiceLoader sites cannot be resolved"));
     }
     if (scanner.files().isEmpty()) {
-      return new Analysis(Map.of(), Map.of(), null);
+      return new Analysis(Map.of(), Map.of(), Map.of(), null);
     }
     DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
     try (StandardJavaFileManager manager =
@@ -135,11 +181,11 @@ final class JavacServiceLoaderSiteResolver {
           .anyMatch(item -> item.getKind() == Diagnostic.Kind.ERROR && item.getSource() == null);
       boolean unaddressableError = hasUnaddressableError(capturedDiagnostics);
       if (globalError) {
-        return new Analysis(Map.of(), Map.of(), new Failure(
+        return new Analysis(Map.of(), Map.of(), Map.of(), new Failure(
             "javac_global_error", "javac reported a global error; ServiceLoader sites are unavailable"));
       }
       if (unaddressableError) {
-        return new Analysis(Map.of(), Map.of(), new Failure(
+        return new Analysis(Map.of(), Map.of(), Map.of(), new Failure(
             "javac_source_error",
             "javac reported an error in a classpath entry; ServiceLoader sites are unavailable"));
       }
@@ -156,7 +202,10 @@ final class JavacServiceLoaderSiteResolver {
       Trees trees = Trees.instance(task);
       Types types = task.getTypes();
       Elements elements = task.getElements();
-      SiteScanner siteScanner = new SiteScanner(trees, types, elements);
+      java.util.Set<Path> selectedPaths = scanner.files().stream()
+          .map(file -> file.path().toAbsolutePath().normalize())
+          .collect(Collectors.toSet());
+      SiteScanner siteScanner = new SiteScanner(trees, types, elements, selectedPaths);
       for (CompilationUnitTree unit : parsed) {
         siteScanner.scan(unit, null);
       }
@@ -166,7 +215,14 @@ final class JavacServiceLoaderSiteResolver {
           safe.put(entry.getKey(), entry.getValue());
         }
       }
-      return new Analysis(Map.copyOf(safe), Map.copyOf(errors), null);
+      Map<Path, List<RouterRouteCallSite>> safeRouter = new LinkedHashMap<>();
+      for (Map.Entry<Path, List<RouterRouteCallSite>> entry
+          : siteScanner.routerSites().entrySet()) {
+        if (!errors.containsKey(entry.getKey())) {
+          safeRouter.put(entry.getKey(), entry.getValue());
+        }
+      }
+      return new Analysis(Map.copyOf(safe), Map.copyOf(safeRouter), Map.copyOf(errors), null);
     }
   }
 
@@ -223,6 +279,221 @@ final class JavacServiceLoaderSiteResolver {
     return List.copyOf(options);
   }
 
+
+  /**
+   * The #267 Router DSL arm (the HANDLER_METHOD_REFERENCE rows): the
+   * 2-arg route overload whose second parameter erases to the row's
+   * handler functional interface, bound to a TYPE-QUALIFIED method
+   * reference (an inline lambda binds no member identity — the pinned
+   * residual, #275). The handler's enclosing type must originate from
+   * a SELECTED source unit (the provenance rule — a class-file element
+   * has no source anchor for the handler_method evidence, #276) and
+   * the ROUTER_BEAN_RETURN gate must pass (the enclosing method's
+   * return erasure, the @Bean mirror, the component-family mirror).
+   * PMD-fallback placement (PLAN-267 §8): the router logic is its own
+   * class, beside the SiteScanner, so neither trips the GodClass
+   * ceiling.
+   */
+  private static final class RouterSiteCollector {
+    private final Trees trees;
+    private final Types types;
+    private final Elements elements;
+    private final java.util.Set<Path> selectedPaths;
+    private final Map<Path, List<RouterRouteCallSite>> sites = new LinkedHashMap<>();
+
+    RouterSiteCollector(Trees trees, Types types, Elements elements,
+        java.util.Set<Path> selectedPaths) {
+      this.trees = trees;
+      this.types = types;
+      this.elements = elements;
+      this.selectedPaths = selectedPaths;
+    }
+
+    Map<Path, List<RouterRouteCallSite>> sites() {
+      Map<Path, List<RouterRouteCallSite>> result = new LinkedHashMap<>();
+      for (Map.Entry<Path, List<RouterRouteCallSite>> entry : sites.entrySet()) {
+        List<RouterRouteCallSite> sorted = new ArrayList<>(entry.getValue());
+        sorted.sort(Comparator.comparingInt(RouterRouteCallSite::line));
+        result.put(entry.getKey(), List.copyOf(sorted));
+      }
+      return Map.copyOf(result);
+    }
+
+    /** True when the invoked element is the row's receiver method (owner FQN + method name). */
+    static boolean isReceiverMethod(
+        Element method, RegistrationCallSiteRegistry.RegistrationCallSiteRow row) {
+      if (method == null
+          || method.getKind() != ElementKind.METHOD
+          || !method.getSimpleName().contentEquals(row.method())) {
+        return false;
+      }
+      Element owner = method.getEnclosingElement();
+      return owner instanceof TypeElement type
+          && row.receiverFqn().contentEquals(type.getQualifiedName());
+    }
+
+    void route(MethodInvocationTree node, TreePath path, Element invoked,
+        RegistrationCallSiteRegistry.RegistrationCallSiteRow row) {
+      if (!(invoked instanceof ExecutableElement executable)
+          || executable.getParameters().size() != 2
+          || !row.handlerInterfaceFqn().equals(
+              types.erasure(executable.getParameters().get(1).asType()).toString())) {
+        return;
+      }
+      if (node.getArguments().size() != 2
+          || !(node.getArguments().get(1)
+              instanceof MemberReferenceTree reference)) {
+        return;
+      }
+      ExecutableElement handler = handlerElement(path, reference);
+      if (handler == null || !(handler.getEnclosingElement()
+          instanceof TypeElement handlerOwner)) {
+        return;
+      }
+      TreePath handlerPath = handlerPath(handlerOwner);
+      if (handlerPath == null) {
+        return;
+      }
+      Path handlerSource = handlerSource(handlerPath);
+      if (handlerSource == null || !selectedPaths.contains(handlerSource)) {
+        return;
+      }
+      if (!routerBeanReturnGate(path, row)) {
+        return;
+      }
+      addSite(node, path, row, handler, handlerOwner, handlerPath, handlerSource);
+    }
+
+    private ExecutableElement handlerElement(TreePath path, MemberReferenceTree reference) {
+      Element element = trees.getElement(new TreePath(path, reference));
+      if (!(element instanceof ExecutableElement handler)
+          || handler.getKind() != ElementKind.METHOD) {
+        return null;
+      }
+      return handler;
+    }
+
+    /**
+     * The provenance rule: only a SELECTED source unit anchors the
+     * handler_method evidence; a class-file/jar-origin element has no
+     * Trees path (javac's getPath is source-only — the defensive catch
+     * follows the AdvisoryJavac* precedent for javac-internal throws).
+     */
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
+    private TreePath handlerPath(TypeElement handlerOwner) {
+      try {
+        return trees.getPath(handlerOwner);
+      } catch (RuntimeException error) {
+        return null;
+      }
+    }
+
+    private Path handlerSource(TreePath handlerPath) {
+      try {
+        return Path.of(handlerPath.getCompilationUnit()
+            .getSourceFile().toUri()).toAbsolutePath().normalize();
+      } catch (IllegalArgumentException error) {
+        return null;
+      }
+    }
+
+    /**
+     * The ROUTER_BEAN_RETURN gate (the quartz gate structure,
+     * decline-safe direction): the enclosing method's return-type
+     * erasure equals the row's RouterFunction FQN, the method carries
+     * the canonical Spring @Bean annotation (an FQN mirror match is
+     * canonical identity BY CONSTRUCTION — the #197 javac-bound
+     * lineage), and the declaring type carries a component-family
+     * annotation. Helper/test-file route() calls mint nothing.
+     */
+    private boolean routerBeanReturnGate(
+        TreePath invocationPath,
+        RegistrationCallSiteRegistry.RegistrationCallSiteRow row) {
+      TreePath current = enclosingMethod(invocationPath);
+      if (current == null) {
+        return false;
+      }
+      Element methodElement = trees.getElement(current);
+      if (!(methodElement instanceof ExecutableElement method)) {
+        return false;
+      }
+      if (!row.gateReturnFqn().equals(
+          types.erasure(method.getReturnType()).toString())) {
+        return false;
+      }
+      if (!hasAnnotation(method, SPRING_BEAN_ANNOTATION)) {
+        return false;
+      }
+      return method.getEnclosingElement() instanceof TypeElement owner
+          && owner.getAnnotationMirrors().stream()
+              .anyMatch(mirror -> ROUTER_COMPONENT_FAMILY.contains(
+                  mirror.getAnnotationType().toString()));
+    }
+
+    private static TreePath enclosingMethod(TreePath invocationPath) {
+      TreePath current = invocationPath;
+      while (current != null && !(current.getLeaf()
+          instanceof com.sun.source.tree.MethodTree)) {
+        current = current.getParentPath();
+      }
+      return current;
+    }
+
+    private static boolean hasAnnotation(ExecutableElement method, String annotationFqn) {
+      return method.getAnnotationMirrors().stream()
+          .anyMatch(mirror -> annotationFqn.equals(
+              mirror.getAnnotationType().toString()));
+    }
+
+    private void addSite(
+        MethodInvocationTree node,
+        TreePath path,
+        RegistrationCallSiteRegistry.RegistrationCallSiteRow row,
+        ExecutableElement handler,
+        TypeElement handlerOwner,
+        TreePath handlerPath,
+        Path handlerSource) {
+      long position = trees.getSourcePositions()
+          .getStartPosition(path.getCompilationUnit(), path.getLeaf());
+      if (position < 0) {
+        return;
+      }
+      String binaryName = elements.getBinaryName(handlerOwner).toString();
+      if (binaryName.isEmpty()) {
+        return;
+      }
+      CompilationUnitTree unit = path.getCompilationUnit();
+      Path file = Path.of(unit.getSourceFile().toUri()).normalize();
+      int line = (int) unit.getLineMap().getLineNumber(position);
+      String spelling = spelling(node, path, position, row);
+      com.sun.source.tree.MethodTree handlerTree = trees.getTree(handler);
+      int handlerLine = handlerTree == null ? 0
+          : (int) handlerPath.getCompilationUnit().getLineMap().getLineNumber(
+              trees.getSourcePositions().getStartPosition(
+                  handlerPath.getCompilationUnit(), handlerTree));
+      sites.computeIfAbsent(file, ignored -> new ArrayList<>())
+          .add(new RouterRouteCallSite(
+              file, line, spelling, binaryName + "#" + handler.getSimpleName(),
+              handlerSource, handlerLine, row.receiverFqn()));
+    }
+
+    private String spelling(
+        MethodInvocationTree node, TreePath path, long position,
+        RegistrationCallSiteRegistry.RegistrationCallSiteRow row) {
+      long endPosition = trees.getSourcePositions()
+          .getEndPosition(path.getCompilationUnit(), path.getLeaf());
+      try {
+        return endPosition > position
+            ? path.getCompilationUnit().getSourceFile().getCharContent(true)
+                .subSequence((int) position, (int) endPosition).toString()
+                .replaceAll("\\s+", " ")
+            : row.method();
+      } catch (IOException error) {
+        return row.method();
+      }
+    }
+  }
+
   private static final class TextSource extends SimpleJavaFileObject {
     private final String source;
 
@@ -242,11 +513,15 @@ final class JavacServiceLoaderSiteResolver {
     private final Types types;
     private final Elements elements;
     private final Map<Path, List<ServiceLoaderCallSite>> sites = new LinkedHashMap<>();
+    private final RouterSiteCollector routerCollector;
 
-    SiteScanner(Trees trees, Types types, Elements elements) {
+    SiteScanner(Trees trees, Types types, Elements elements,
+        java.util.Set<Path> selectedPaths) {
       this.trees = trees;
       this.types = types;
       this.elements = elements;
+      this.routerCollector = new RouterSiteCollector(
+          trees, types, elements, selectedPaths);
     }
 
     Map<Path, List<ServiceLoaderCallSite>> sites() {
@@ -259,15 +534,50 @@ final class JavacServiceLoaderSiteResolver {
       return Map.copyOf(result);
     }
 
+    Map<Path, List<RouterRouteCallSite>> routerSites() {
+      return routerCollector.sites();
+    }
+
     @Override
     public Void visitMethodInvocation(MethodInvocationTree node, Void unused) {
       TreePath path = getCurrentPath();
       ExpressionTree select = node.getMethodSelect();
-      if (!(select instanceof MemberSelectTree memberSelect)
-          || !memberSelect.getIdentifier().contentEquals(LOAD)
-          || !isServiceLoaderLoad(trees.getElement(new TreePath(path, select)))) {
+      if (!(select instanceof MemberSelectTree memberSelect)) {
         return super.visitMethodInvocation(node, unused);
       }
+      // The registry-c javac-bound rows (the #267 generalization): the
+      // ServiceLoader branch keeps its exact pre-#267 logic (behavior
+      // identity); the Router rows add the HANDLER_METHOD_REFERENCE arm.
+      Element invoked = null;
+      boolean serviceLoaderCall =
+          memberSelect.getIdentifier().contentEquals(LOAD);
+      if (serviceLoaderCall) {
+        invoked = trees.getElement(new TreePath(path, select));
+        serviceLoaderCall = isServiceLoaderLoad(invoked);
+      }
+      if (serviceLoaderCall) {
+        visitServiceLoaderLoad(node, path);
+        return super.visitMethodInvocation(node, unused);
+      }
+      for (RegistrationCallSiteRegistry.RegistrationCallSiteRow row
+          : JAVAC_ROWS) {
+        if (row.argument()
+                != RegistrationCallSiteRegistry.ArgumentShape.HANDLER_METHOD_REFERENCE
+            || !memberSelect.getIdentifier().contentEquals(row.method())) {
+          continue;
+        }
+        if (invoked == null) {
+          invoked = trees.getElement(new TreePath(path, select));
+        }
+        if (RouterSiteCollector.isReceiverMethod(invoked, row)) {
+          routerCollector.route(node, path, invoked, row);
+        }
+      }
+      return super.visitMethodInvocation(node, unused);
+    }
+
+    /** The pre-#267 ServiceLoader.load site logic, kept verbatim (behavior identity). */
+    private void visitServiceLoaderLoad(MethodInvocationTree node, TreePath path) {
       String serviceType = null;
       int classLiteralIndex = -1;
       for (int index = 0; index < node.getArguments().size(); index++) {
@@ -279,11 +589,11 @@ final class JavacServiceLoaderSiteResolver {
       }
       if (classLiteralIndex != 0) {
         // The module-layer overload does not discover classpath providers.
-        return super.visitMethodInvocation(node, unused);
+        return;
       }
       long position = startPosition(path);
       if (position < 0) {
-        return super.visitMethodInvocation(node, unused);
+        return;
       }
       CompilationUnitTree unit = path.getCompilationUnit();
       Path file = Path.of(unit.getSourceFile().toUri()).normalize();
@@ -292,7 +602,6 @@ final class JavacServiceLoaderSiteResolver {
           && classLiteralType(path, List.of(node.getArguments().get(0))) != null;
       sites.computeIfAbsent(file, ignored -> new ArrayList<>()).add(new ServiceLoaderCallSite(
           serviceType, explicitClassLoader, (int) position, line));
-      return super.visitMethodInvocation(node, unused);
     }
 
     private long startPosition(TreePath path) {

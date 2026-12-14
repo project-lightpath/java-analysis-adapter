@@ -62,41 +62,25 @@ final class RegistrationCallSiteMatrixSupport {
   }
 
   /**
-   * The four registry-c rows — RED form: test-declared (GREEN re-points
-   * at the production {@code RegistrationCallSiteRegistry}).
+   * The four registry-c rows — GREEN form: delegated to the production
+   * {@link RegistrationCallSiteRegistry} (one source of truth; the RED
+   * stage's test-declared specs collapsed into the production
+   * declaration — the AnnotationSurfaceMatrixSupport precedent).
    */
   static List<RowSpec> rows() {
-    return List.of(
-        new RowSpec("org.quartz.JobBuilder", "newJob",
-            Mechanism.TEXTUAL_RECEIVER, ArgumentShape.FIRST_ARG_CLASS_LITERAL,
-            SiteGate.QUARTZ_REGISTRAR_BEAN, null, null,
-            Channel.FRAMEWORK_ENTRYPOINT, SemanticCallFacts.Certainty.POSSIBLE,
-            "#267: the Quartz registrar seam retires into the textual row"
-                + " (behavior identical; the Z-cell + e2e quartz-registrar arbiter)."),
-        new RowSpec("java.util.ServiceLoader", "load",
-            Mechanism.JAVAC_BOUND, ArgumentShape.FIRST_ARG_CLASS_LITERAL,
-            SiteGate.NONE, null, null,
-            Channel.PROVIDER_LANE, SemanticCallFacts.Certainty.DEFINITE,
-            "#267: the javac-bound ServiceLoader discovery retires into the row;"
-                + " the provider-lane DEFINITE ladder (isUnique:136-151) is preserved,"
-                + " never downgraded — attestation chains require DEFINITE roots."),
-        new RowSpec(
-            "org.springframework.web.servlet.function.RouterFunctions", "route",
-            Mechanism.JAVAC_BOUND, ArgumentShape.HANDLER_METHOD_REFERENCE,
-            SiteGate.ROUTER_BEAN_RETURN,
-            "org.springframework.web.servlet.function.HandlerFunction",
-            "org.springframework.web.servlet.function.RouterFunction",
-            Channel.FRAMEWORK_ENTRYPOINT, SemanticCallFacts.Certainty.POSSIBLE,
-            "#267: the Router DSL-referenced handlers (the #266 hybrid-fit call:"
-                + " bean IMPLEMENTATIONS stay registry-b's SPI super-type rows)."),
-        new RowSpec(
-            "org.springframework.web.reactive.function.server.RouterFunctions", "route",
-            Mechanism.JAVAC_BOUND, ArgumentShape.HANDLER_METHOD_REFERENCE,
-            SiteGate.ROUTER_BEAN_RETURN,
-            "org.springframework.web.reactive.function.server.HandlerFunction",
-            "org.springframework.web.reactive.function.server.RouterFunction",
-            Channel.FRAMEWORK_ENTRYPOINT, SemanticCallFacts.Certainty.POSSIBLE,
-            "#267: the reactive Router DSL row (the spike receipt, both variants)."));
+    return RegistrationCallSiteRegistry.rows().stream()
+        .map(row -> new RowSpec(
+            row.receiverFqn(),
+            row.method(),
+            Mechanism.valueOf(row.mechanism().name()),
+            ArgumentShape.valueOf(row.argument().name()),
+            SiteGate.valueOf(row.siteGate().name()),
+            row.handlerInterfaceFqn(),
+            row.gateReturnFqn(),
+            Channel.valueOf(row.channel().name()),
+            row.ceiling(),
+            row.rationale()))
+        .toList();
   }
 
   /** The receiver simple name ("JobBuilder") of one row. */
