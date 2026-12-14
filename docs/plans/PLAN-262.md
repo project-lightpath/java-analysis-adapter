@@ -134,7 +134,7 @@ plan (the amendment's own process direction).
   scope — it needs a per-item
   `typeContaining(file, item.start())`; the per-constructor
   `annotated` (FIS:56) precedes the owner at :64. All four hoists are
-  behavior-neutral (owner computation has no side effects); §1I
+  behavior-neutral (owner computation has no side effects); §1.4
   states each hoist.
 - **No jakarta/javax.ws.rs canonical spelling for the route lane exists
   in src/main** (only `SPRING_ROUTE_ANNOTATION_TYPES`, State:202-209;
@@ -151,7 +151,7 @@ plan (the amendment's own process direction).
   (field), `:150` (method), `FrameworkInjectionScanning:53`
   (constructor explicit-arm) and `:56` (per-constructor `annotated`).
   Owner availability is a REORDERING at all four sites (the §0
-  bullet above; §1I).
+  bullet above; §1.4).
 - **Zero-edit protection for the marker helper**:
   `AnnotationMarkerPolicyTest` calls `hasInjectionAnnotation(String)`
   directly on raw blocks to pin the MASKER boundary (the unclosed-paren
@@ -644,6 +644,14 @@ per-row matrix):
   InjectionMemberScanning:55-62 precedent, is follow-up work). ADMIT-
   direction; loud PIN cell K262q; boundary sentence in RESOLUTION-262;
   follow-up issue at close-out.
+- **The Quarkus value arms' internal textual parity scans stay
+  simple-name post-GREEN** (round-3 finding 9): `pathValuesOutcome`'s
+  and `argumentsOutcome`'s parity scans (JavacFrameworkAnnotationValues:
+  290-292) keep the simple-name textual read while mirror identity
+  goes set-based — benign in every walked shape (lookalike mirrors
+  are excluded on both arms, so the disarmed fallback governs), but
+  a NEW asymmetry worth this boundary sentence; RESOLUTION-262
+  inherits it.
 - **cdiBean bean-scope markers**: simple-name by DOCUMENTED
   over-approximation (PLAN-84 §3.1, PLAN-167 scenario 6c) — the audit
   re-derives nothing; stays decline-safe unless a future issue
