@@ -18291,6 +18291,51 @@ final class FrameworkEntrypointFactsTest {
             + "never saw the spaced import, the compact wildcard kept "
             + "admitting, and the FALSE evidence fact shipped through "
             + "the witness arm); facts: " + injectionsFor(mixed));
+    // the UNICODE-IDENTIFIER control (review pass 2, finding 1 — the
+    // false-DEFINITE class): a foreign single-type import spelled with
+    // a Unicode identifier (`import café.Produces;`, legal Java, JLS
+    // 3.8) is invisible to every ASCII-\\w import regex — the shared
+    // seams AND the walk-local conjuncts missed it and the compact
+    // wildcard admitted a non-CDI producer through the witness arm.
+    Path unicodeRoot = quarkusRoot("quarkus-k201y/src/main/java");
+    write(unicodeRoot, "café/Produces.java", """
+        package café;
+        public @interface Produces { }
+        """);
+    write(unicodeRoot, "demo/Helper201.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper201 { }
+        """);
+    write(unicodeRoot, "demo/Widget201.java", """
+        package demo;
+        public class Widget201 { }
+        """);
+    write(unicodeRoot, "demo/Host201.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import jakarta.inject.Inject;
+        import café.Produces;
+        public class Host201 {
+          public static class Factory {
+            @Produces Widget201 make() { return null; }
+            @Inject Helper201 helper;
+          }
+        }
+        """);
+    SemanticCallFacts unicode = analyze(AnalysisContext.Framework.QUARKUS,
+        unicodeRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(unicode).stream()
+            .filter(item -> item.caller().contains("demo.Host201$Factory#helper"))
+            .count(),
+        "the UNICODE-IDENTIFIER shape: `import café.Produces;` binds the "
+            + "simple spelling per JLS 6.4.1 — the walk-local "
+            + "foreign-single-type conjunct must read "
+            + "java-identifier-part classes, not ASCII \\\\w (pre-fix the "
+            + "ASCII regex missed the import and the compact wildcard "
+            + "admitted the non-CDI producer through the witness arm); "
+            + "facts: " + injectionsFor(unicode));
   }
 
   /**
@@ -18402,6 +18447,51 @@ final class FrameworkEntrypointFactsTest {
             + "shadow (JLS 6.4.1 binds simple names only) — the producer "
             + "evidence admits and the witness arm keeps the genuine "
             + "injection; facts: " + injectionsFor(qualifiedFacts));
+    // the UNICODE-IDENTIFIER control (review pass 2, finding 1): a
+    // single-static import through a Unicode-named package/member
+    // (`import static café.Holder.Produces;`, legal Java) is invisible
+    // to the ASCII-\\w capture class — the conjunct missed it and the
+    // wildcard admitted the non-CDI producer.
+    Path unicodeStaticRoot = quarkusRoot("quarkus-k202u/src/main/java");
+    write(unicodeStaticRoot, "café/Holder.java", """
+        package café;
+        public class Holder {
+          public @interface Produces { }
+        }
+        """);
+    write(unicodeStaticRoot, "demo/Helper202.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper202 { }
+        """);
+    write(unicodeStaticRoot, "demo/Widget202.java", """
+        package demo;
+        public class Widget202 { }
+        """);
+    write(unicodeStaticRoot, "demo/Host202u.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import jakarta.inject.Inject;
+        import static café.Holder.Produces;
+        public class Host202u {
+          public static class Factory {
+            @Produces Widget202 make() { return null; }
+            @Inject Helper202 helper;
+          }
+        }
+        """);
+    SemanticCallFacts unicodeStatic = analyze(AnalysisContext.Framework.QUARKUS,
+        unicodeStaticRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(unicodeStatic).stream()
+            .filter(item -> item.caller().contains("demo.Host202u$Factory#helper"))
+            .count(),
+        "the UNICODE static-import shape: `import static "
+            + "café.Holder.Produces;` binds the simple spelling (JLS "
+            + "6.4.1) — the conjunct's capture class must read "
+            + "java-identifier-part characters, not ASCII \\\\w (pre-fix "
+            + "the regex missed it and the FALSE evidence fact shipped); "
+            + "facts: " + injectionsFor(unicodeStatic));
   }
 
   /**
@@ -18510,6 +18600,90 @@ final class FrameworkEntrypointFactsTest {
             + "shadow — the pre-namesake qualified-canonical test admits "
             + "it (the K195 control's arm on the static-import shape); "
             + "facts: " + injectionsFor(qualifiedFacts));
+    // the UNICODE-IDENTIFIER controls (review pass 2, finding 1 — the
+    // Inject legs of the same class): a single-static import through a
+    // Unicode-named holder and a Unicode single-type foreign Inject
+    // import are both invisible to the ASCII-\\w regexes — clause (c)
+    // and the static conjunct missed them and the wildcard leg
+    // admitted the false inherited fact.
+    Path unicodeStaticRoot = quarkusRoot("quarkus-k203u/src/main/java");
+    write(unicodeStaticRoot, "café/Holder.java", """
+        package café;
+        public class Holder {
+          public @interface Inject { }
+        }
+        """);
+    write(unicodeStaticRoot, "demo/Helper203.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper203 { }
+        """);
+    write(unicodeStaticRoot, "demo/Base203u.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static café.Holder.Inject;
+        @ApplicationScoped
+        public abstract class Base203u {
+          @Inject Helper203 foreign;
+        }
+        """);
+    write(unicodeStaticRoot, "demo/Child203u.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child203u extends Base203u { }
+        """);
+    SemanticCallFacts unicodeStatic = analyze(AnalysisContext.Framework.QUARKUS,
+        unicodeStaticRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(unicodeStatic).stream()
+            .filter(item -> item.caller().contains("demo.Base203u#foreign"))
+            .count(),
+        "the UNICODE static-import shape: `import static "
+            + "café.Holder.Inject;` binds the simple spelling (JLS 6.4.1) "
+            + "— the static conjunct's capture class must read "
+            + "java-identifier-part characters (pre-fix the ASCII regex "
+            + "missed it and the FALSE inherited fact emitted); facts: "
+            + injectionsFor(unicodeStatic));
+    Path unicodeSingleRoot = quarkusRoot("quarkus-k203v/src/main/java");
+    write(unicodeSingleRoot, "café/Inject.java", """
+        package café;
+        public @interface Inject { }
+        """);
+    write(unicodeSingleRoot, "demo/Helper203.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper203 { }
+        """);
+    write(unicodeSingleRoot, "demo/Base203v.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import café.Inject;
+        @ApplicationScoped
+        public abstract class Base203v {
+          @Inject Helper203 foreign;
+        }
+        """);
+    write(unicodeSingleRoot, "demo/Child203v.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child203v extends Base203v { }
+        """);
+    SemanticCallFacts unicodeSingle = analyze(AnalysisContext.Framework.QUARKUS,
+        unicodeSingleRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(unicodeSingle).stream()
+            .filter(item -> item.caller().contains("demo.Base203v#foreign"))
+            .count(),
+        "the UNICODE single-type shape: `import café.Inject;` binds the "
+            + "simple spelling and beats the wildcard (JLS 6.4.1) — "
+            + "clause (c)'s matcher must read java-identifier-part "
+            + "characters (pre-fix the ASCII regex missed it, every "
+            + "other clause passed, and the FALSE inherited fact "
+            + "emitted); facts: " + injectionsFor(unicodeSingle));
   }
 
   /**
