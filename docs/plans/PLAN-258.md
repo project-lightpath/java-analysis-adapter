@@ -113,7 +113,23 @@ the live `ConfigurableListableBeanFactory`, and writes the
   `selectionReason: "runtime-observed container binding"`. The envelope
   carries `schemaVersion: "0.1.0"` — the loader rejects any other value
   wholesale (`AnalysisContextLoaderLayer02`), and a rejected envelope
-  fails the whole scan.
+  fails the whole scan. The OUTPUT FILE is the BARE envelope
+  `{schemaVersion, candidates, resolvedBindings}` using the primary key
+  spellings only (`id`, `candidateType`, `candidates`, `resolvedBindings`
+  — no loader aliases; review R2-5); the demo merge inserts that object
+  as the `frameworkBindingMetadata` value of `context.json`, which takes
+  precedence over legacy top-level keys per `bindingMetadata`'s
+  envelope-first branch, and H12 round-trips the file as written.
+- **Harness shape (review R2-4):** the entry point is
+  `static int runCapture(String... args)` — returns the exit code and
+  writes the output file ONLY on success — with `main` as a thin
+  `System.exit(runCapture(args))` wrapper, so the test lane can assert
+  non-zero exits in-process (H10) without killing the surefire fork.
+- **Language level (review R2-8):** the harness compiles against the
+  TARGET app's toolchain at capture time (the demo builds under JDK 17,
+  but the harness must not assume it), so its source is
+  Java-8-compatible syntax: no records, no switch expressions, no text
+  blocks.
 - **`active` means instantiated, not defined** (review F6): a candidates
   row is `active: true` only when the singleton instance is present
   (`containsSingleton`/`getSingleton` non-null); a `@Lazy` bean defined
@@ -150,25 +166,59 @@ exactly this guard and nothing more:
   already requires `selectedRows.size() == 1`, and the
   `selectedRows.isEmpty()` case is untouched so all existing
   metadata-only cells are unchanged). Zero diagnostics added — no
-  scan-global blast radius.
+  scan-global blast radius. The `> 1` arm also catches AGREEING
+  duplicate rows (two rows selecting the same candidate); without row
+  identity semantics duplicates are indistinguishable from
+  contradiction, and abstention is the safe direction — deliberate,
+  pinned by a G cell (review R2-6).
 - Everything else in the ladder is unchanged. New tests prove the demo
   shape both ways:
 
-  - New e2e-style fixture test (E2eFixtureSupport context grammar) on the
-    Lightwell-shaped chain: DI fact `AccountService#<init>(AccountRepository)`
-    with `candidateCount=1` + a selected+active `resolvedBindings` row for
-    the repository proxy candidate → the DI fact grades DEFINITE and the
+  - New e2e fixture scenarios (context kind `spring-binding-metadata`)
+    on the Lightwell-shaped chain: DI fact
+    `AccountService#<init>(AccountRepository)` with `candidateCount=1`
+    + a selected+active `resolvedBindings` row for the repository proxy
+    candidate → the DI fact grades DEFINITE and the
     `SimpleJpaRepository#save` chain grades `proven_by_composition`;
-    the same context WITHOUT the binding row grades `unique_candidate_wiring`
-    (pinning both acceptance cells).
+    the same context WITHOUT the binding row grades
+    `unique_candidate_wiring` (pinning both acceptance cells).
+    **Carrier (review R2-1):** the scenario sidecar's `analysisContext`
+    object gains a `frameworkBindingMetadata` field (bare envelope:
+    `candidates` / `resolvedBindings`), added to
+    `E2eScenarioSidecar`'s allowed-field set and parsed alongside the
+    existing fields; a new `spring-binding-metadata` context kind is
+    added to `KNOWN_CONTEXT_KINDS`, and its
+    `E2eFixtureSupport` builder (built ON the existing
+    `springQuartzContext`-style Spring base so the
+    `spring-bean-annotations` OBSERVED marker is present, F8) reads the
+    sidecar's rows into
+    `AnalysisContext.FrameworkBindingMetadata`. This EXPLICITLY
+    SANCTIONS edits to the existing test files
+    `E2eScenarioSidecar.java`, `E2eScenarioSuiteTest.java`, and
+    `E2eFixtureSupport.java` (AGENTS zero-edit rule) — additive only;
+    every existing scenario's parse and context shape is unchanged.
+    The new scenarios run inside `E2eScenarioSuiteTest`, which is
+    class-tagged `@Tag("sootup")` — the cells land in the fixed
+    6 GB / parallelism-2 sootup execution by design (#206 lane rule,
+    review R2-7) and their number is budgeted there.
   - Harness unit tests: the emitter's join-relevant spelling decisions
     (owner/member/type spelling, repository-interface identity, `<init>`,
     erased generics, abstention cells) tested by compiling the harness in a
-    test lane against minimal Spring-shaped stub classes (the same
-    stub-at-canonical-FQN doctrine the e2e fixtures use — no Spring
-    dependency enters the pom). The test lane compiles the harness into a
-    scratch directory OUTSIDE `target/` (review F9) so the JaCoCo bundle
-    denominator is provably unaffected.
+    test lane against stub `org.springframework.*` classes
+    (no Spring dependency enters the pom). These stubs are BEHAVIORAL,
+    not the e2e fixtures' inert annotation stubs (review R2-3): the stub
+    `SpringApplication#run` boots a test-implemented mini
+    `ConfigurableListableBeanFactory` (one support class, owned by the
+    test lane) that registers beans and records dependency edges per
+    the scenario, so the harness's reflection runs unchanged against
+    real semantics — `getBeanNamesForType`, `getDependenciesForBean`,
+    `getType`, `containsSingleton`/`getSingleton`, bean-definition
+    iteration. The test lane compiles the harness into a scratch
+    directory under `java.io.tmpdir` OUTSIDE `target/` (reviews F9,
+    R2-7 — the AGENTS ephemeral-file hygiene rule) so the JaCoCo bundle
+    denominator is provably unaffected; `tools/capture/` is not a Maven
+    source root, so in-process PMD (`make java-lint`) never analyzes it
+    either.
 
 ### D4 — Demo wiring is a demo-repo change (out of scope here, named)
 
@@ -202,7 +252,8 @@ New `SpringBindingMetadataCaptureTest` (harness emitter, stub-backed):
 - H8 collection/array/map injection: no binding row.
 - H9 generics: parameter `CrudRepository<Account,Long>` erased to
   `CrudRepository`.
-- H10 context refresh failure: non-zero exit, no output file.
+- H10 context refresh failure: `runCapture` returns non-zero, stderr
+  carries the message, and no output file exists (R2-4).
 - H11 boundary probes (AGENTS boundary rule): empty app-packages match,
   single-char names, bean name that equals a package prefix of another
   bean, bean name that equals a source type's FQCN
@@ -238,10 +289,18 @@ Adapter grading cells (new e2e fixture scenario, e.g. `spring-binding-metadata/`
   deselected row is AUTHORITATIVE evidence, not a failed upgrade).
 - G3b binding row `selected:true, active:false` → UNRESOLVED (same arm).
 - G4 binding row for a DIFFERENT candidate (wrong identity) → POSSIBLE.
-- G5a two selected rows, no candidates row → POSSIBLE.
-- G5b two selected rows + the harness's active candidates row → POSSIBLE
-  under the D3 guard (this is the guard's RED cell; before the guard the
-  ladder graded DEFINITE through `exactCandidateSelection` — review F2).
+- G5a two selected rows referencing two ACTIVE candidates → POSSIBLE
+  both pre- and post-guard (`applyBindingSelection` keeps both matches,
+  so no exact arm fires — a characterization cell, R2-2).
+- G5b the guard's RED cell, with the exact row shape that realizes the
+  F2 window (R2-2): row 1 selects candidate X (active, with an active
+  candidates row), row 2 selects a candidate that is INACTIVE or absent
+  from the active set, so `matches` collapses to `[X]`,
+  `eligibleCandidateCount == 1`, `candidateMetadataActive(X) == TRUE`,
+  `metadata.size() == 1` — DEFINITE pre-guard via
+  `exactCandidateSelection`, POSSIBLE post-guard.
+- G5c two AGREEING duplicate rows selecting the same candidate →
+  POSSIBLE post-guard (R2-6: duplicates abstain by design).
 - G6 qualifier interaction: binding row carrying a qualifier that
   conflicts with the injection point's requested qualifiers → row
   dropped by `resolvedQualifiersCompatible` → POSSIBLE (F10.1).
@@ -253,9 +312,9 @@ Adapter grading cells (new e2e fixture scenario, e.g. `spring-binding-metadata/`
 
 ## TDD sequencing and gates
 
-- **RED_258**: H1–H17 (harness, against a compile-stub) + G1, G3, G3b,
-  G4, G5a, G5b, G6, G7 failing (G2 may already pass — that is
-  a characterization cell, allowed). G5b is the D3 guard's red cell.
+- **RED_258**: H1–H17 (harness, against the mini-container stubs) +
+  G1, G3, G3b, G4, G5b, G6, G7 failing; G2 and G5a are characterization
+  cells that may already pass (allowed). G5b is the D3 guard's red cell.
 - **GREEN_258**: harness file + fixture scenarios + the D3
   contradiction guard, minimal.
 - **REFACTOR_258** if the harness grows past one cohesive emitter.
@@ -283,20 +342,18 @@ Adapter grading cells (new e2e fixture scenario, e.g. `spring-binding-metadata/`
 
 ## Confidence score
 
-**0.92** after one adversarial plan-review round (11 findings, all
-incorporated: F1/F2 corrected two wrong expected-grade cells and
-sanctioned the single D3 guard — the ladder's contradiction-blind
-`exactCandidateSelection`/`exactActiveSet` arms; F3 restricted edge
-evidence to injection-point-attributable singletons; F4 `$`→`.`
-normalization for nested classes; F5 the Repository-assignable interface
-gate; F6 instantiation-based `active`; F7 loader-required `id` and
-`schemaVersion`; F8 the `spring-bean-annotations` OBSERVED precondition;
-F9 the scratch-dir compile to protect the coverage denominator; F10 five
-added matrix cells and two declared abstentions; F11 the two-PR
-acceptance note). High on the consuming seam (the review re-verified the
-ladder, the join grammar, and the repository-candidate identity against
-source), high on the two-grade acceptance being testable in-repo, medium
-on the harness's runtime-boot mechanics for the real Lightwell app
+**0.91** after two adversarial plan-review rounds (round 1: F1-F11;
+round 2: R2-1..R2-8, all incorporated — the scenario-carrier seam and
+its sanctioned test-file edits, the G5b row shape that makes the guard's
+red cell real, behavioral mini-container stubs for the H lane, the
+`runCapture` entry-point shape, the bare-envelope output contract,
+the duplicate-rows abstention note, sootup lane placement and PMD
+scope, and the Java-8 harness language floor). Round 2 verified the D3
+guard is sound and non-regressive against every existing test that
+builds selected rows (the only multi-selected-row test uses different
+parameterIndex values, so each injection point sees one row). High on
+the consuming seam and the grading guard; medium on the harness's
+runtime-boot mechanics for the real Lightwell app
 (evidence-step risk, not gate risk: the app boots a web server;
 `web-application-type=none` is the standard headless boot, but a
 profile-gated bean or runner could block refresh — the harness must exit
