@@ -97,12 +97,52 @@ final class EntrySurfaceCoverageLedgerTest {
     for (AnnotationSurfaceRegistry.AnnotationSurfaceRow row : rows) {
       assertFalse(row.canonicalFqns().isEmpty(), "canonical set required: " + row);
       assertFalse(row.rationale().isBlank(), "per-row rationale required: " + row);
-      assertEquals(SemanticCallFacts.Certainty.POSSIBLE, row.ceiling(),
-          "the pilot's rows cap at POSSIBLE (BFMRF:53-55 / the injection ladder): " + row);
+      // CodeRabbit finding (PR #263): the ceilings are PER-KIND — route
+      // facts cap at POSSIBLE (BFMRF:53-55); injection facts legitimately
+      // reach DEFINITE through exact binding/candidate selection
+      // (BoundedFrameworkModel certainty:516-518).
+      assertEquals(
+          row.kind() == AnnotationSurfaceRegistry.Kind.INJECTION_MARKER
+              ? SemanticCallFacts.Certainty.DEFINITE
+              : SemanticCallFacts.Certainty.POSSIBLE,
+          row.ceiling(), "the per-kind ceiling: " + row);
       assertTrue(row.coAnnotations().isEmpty(),
           "coAnnotations are MIGRATION-SCHEMA-ONLY in the pilot (documented inert marker): "
               + row);
     }
+  }
+
+  /**
+   * CodeRabbit finding (PR #263): the INDEPENDENT required-surface
+   * inventory — a missing ledger entry must fail even when the
+   * remaining entries are unique and well formed. This list is the
+   * reviewed inventory of the adapter's entry-surface families; the
+   * ledger must cover it exactly (a new surface moves BOTH lists in
+   * one change, or this cell fails).
+   */
+  @Test
+  void ledgerCoversTheIndependentRequiredSurfaceInventory() {
+    Set<String> required = Set.of(
+        "spi-super-type-surfaces",
+        "registration-call-site-surfaces",
+        "route-selection-inherited-and-nested-handlers",
+        "spring-route-identity",
+        "annotation-mechanism-entrypoints",
+        "main-method-entrypoints",
+        "quartz-job-entrypoints",
+        "spring-lifecycle-callbacks",
+        "canonical-family-residuals",
+        "value-nested-extraction-residual",
+        "quarkus-condition-profile-lane",
+        "injection-qualifier-enrichment-residual");
+    Set<String> declared = EntrySurfaceCoverageLedger.entries().stream()
+        .map(EntrySurfaceCoverageLedger.OutOfCoverageEntry::surface)
+        .collect(Collectors.toSet());
+    assertEquals(required, declared,
+        "the ledger must cover the independent required-surface inventory exactly"
+            + " (missing: " + required.stream().filter(name -> !declared.contains(name)).toList()
+            + "; extra: " + declared.stream().filter(name -> !required.contains(name)).toList()
+            + ")");
   }
 
   /**
@@ -131,7 +171,7 @@ final class EntrySurfaceCoverageLedgerTest {
       assertTrue(
           fact.certainty() == SemanticCallFacts.Certainty.POSSIBLE
               || fact.certainty() == SemanticCallFacts.Certainty.UNRESOLVED,
-          "fact exceeds the pilot rows' POSSIBLE ceiling: " + fact);
+          "fact exceeds its rows' ceilings on the no-binding-metadata fixture: " + fact);
     }
   }
 

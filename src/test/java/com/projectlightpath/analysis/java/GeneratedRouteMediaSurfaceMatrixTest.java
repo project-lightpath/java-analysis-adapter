@@ -59,23 +59,19 @@ final class GeneratedRouteMediaSurfaceMatrixTest {
         Path root = root(prefix, "lookalike");
         write(root, "demo/" + name + ".java", lookalikeSource(row));
         write(root, "demo/Usage.java",
-            usage(classBlock,
-                "@jakarta.ws.rs.Path(\"/r\")\n@" + name + "(\"text/csv\")",
-                "  @jakarta.ws.rs.GET public String h(String r) { return r; }"));
+            mediaUsage(classBlock, "@" + name + "(\"text/csv\")", ""));
         // The lookalike media value never extracts: the route carries
-        // no fabricated media value.
+        // no fabricated media value. The media annotation sits on the
+        // probed block (class header for class rows, method for method
+        // rows) — CodeRabbit finding: the former shared fixture placed
+        // method-row media on the class, probing the wrong arm.
         assertValues.accept(quarkusRoutes(temp, root), CALLEE, List.of());
       }));
       tests.add(cell(row, "canonical-admit", () -> {
         Path root = root(prefix, "canonical");
         write(root, "demo/Usage.java",
-            usage(classBlock,
-                "@jakarta.ws.rs.Path(\"/r\")\n@" + name
-                    + "(MediaType.APPLICATION_JSON)",
-                "  @jakarta.ws.rs.GET public String h(String r) { return r; }")
-                .replace("package demo;\n",
-                    "package demo;\nimport jakarta.ws.rs." + name
-                        + ";\nimport jakarta.ws.rs.core.MediaType;\n"));
+            mediaUsage(classBlock, "@" + name + "(MediaType.APPLICATION_JSON)",
+                "import jakarta.ws.rs." + name + ";\nimport jakarta.ws.rs.core.MediaType;\n"));
         // The MediaType constant-map pin (finding-3 semantics): the
         // non-literal value answers exactly as today.
         assertValues.accept(quarkusRoutes(temp, root), CALLEE, List.of("application/json"));
@@ -83,22 +79,14 @@ final class GeneratedRouteMediaSurfaceMatrixTest {
       tests.add(cell(row, "javax-admit", () -> {
         Path root = root(prefix, "javax");
         write(root, "demo/Usage.java",
-            usage(classBlock,
-                "@jakarta.ws.rs.Path(\"/r\")\n@" + name
-                    + "(MediaType.APPLICATION_JSON)",
-                "  @jakarta.ws.rs.GET public String h(String r) { return r; }")
-                .replace("package demo;\n",
-                    "package demo;\nimport javax.ws.rs." + name
-                        + ";\nimport javax.ws.rs.core.MediaType;\n"));
+            mediaUsage(classBlock, "@" + name + "(MediaType.APPLICATION_JSON)",
+                "import javax.ws.rs." + name + ";\nimport javax.ws.rs.core.MediaType;\n"));
         assertValues.accept(quarkusRoutes(temp, root), CALLEE, List.of("application/json"));
       }));
       tests.add(cell(row, "qualified-admit", () -> {
         Path root = root(prefix, "qualified");
         write(root, "demo/Usage.java",
-            usage(classBlock,
-                "@jakarta.ws.rs.Path(\"/r\")\n@jakarta.ws.rs." + name
-                    + "(\"application/json\")",
-                "  @jakarta.ws.rs.GET public String h(String r) { return r; }"));
+            mediaUsage(classBlock, "@jakarta.ws.rs." + name + "(\"application/json\")", ""));
         assertValues.accept(quarkusRoutes(temp, root), CALLEE, List.of("application/json"));
       }));
       if (classBlock) {
@@ -195,6 +183,29 @@ final class GeneratedRouteMediaSurfaceMatrixTest {
       }));
     }
     return tests;
+  }
+
+  /**
+   * One media fixture: the class gate stays canonical (qualified
+   * {@code @jakarta.ws.rs.Path} on the class — arm isolation) and the
+   * probed media annotation sits on the probed block (the class header
+   * for class rows, the method for method rows — the CodeRabbit
+   * finding's placement rule).
+   */
+  private static String mediaUsage(boolean classBlock, String mediaSpelling, String imports) {
+    String classLines = classBlock
+        ? "@jakarta.ws.rs.Path(\"/r\")\n" + mediaSpelling
+        : "@jakarta.ws.rs.Path(\"/r\")";
+    String methodLines = classBlock
+        ? "  @jakarta.ws.rs.GET public String h(String r) { return r; }"
+        : "  " + mediaSpelling + "\n"
+            + "  @jakarta.ws.rs.GET public String h(String r) { return r; }";
+    return "package demo;\n"
+        + imports
+        + classLines + "\n"
+        + "public class Usage {\n"
+        + methodLines + "\n"
+        + "}\n";
   }
 
   /** One usage fixture: class block lines + body lines. */

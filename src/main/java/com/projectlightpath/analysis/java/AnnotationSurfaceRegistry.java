@@ -40,9 +40,11 @@ import java.util.Set;
  * in the pilot (declared for the registry-b/c consumers and future
  * family migrations; no adapter consumes them — the explicit inert
  * marker, never silent). {@code ceiling} is machine-checked: the
- * consistency test asserts every row declares the pilot's POSSIBLE
- * ceiling and that emitted facts never exceed it, so the coverage
- * declaration cannot silently drift.
+ * consistency test asserts every row declares its PER-KIND ceiling
+ * (routes POSSIBLE, BFMRF:53-55; injections DEFINITE —
+ * exactBindingSelection/exactCandidateSelection,
+ * BoundedFrameworkModel certainty:516-518) and that emitted facts
+ * never exceed it, so the coverage declaration cannot silently drift.
  */
 final class AnnotationSurfaceRegistry {
 
@@ -100,6 +102,9 @@ final class AnnotationSurfaceRegistry {
       List.of("jakarta.ws.rs.Produces", "javax.ws.rs.Produces");
   private static final SemanticCallFacts.Certainty ROUTE_CEILING =
       SemanticCallFacts.Certainty.POSSIBLE;
+  /** CodeRabbit finding (PR #263): injection facts legitimately reach DEFINITE through exactBindingSelection/exactCandidateSelection (BoundedFrameworkModel certainty:516-518) — the per-kind ceiling. */
+  private static final SemanticCallFacts.Certainty INJECTION_CEILING =
+      SemanticCallFacts.Certainty.DEFINITE;
 
   private static List<String> verbSet(String verb) {
     return List.of("jakarta.ws.rs." + verb, "javax.ws.rs." + verb);
@@ -143,17 +148,17 @@ final class AnnotationSurfaceRegistry {
         "#262: the media value arms (FRV:170-178) — canonical identity."));
     result.add(new AnnotationSurfaceRow("Inject",
         List.of("jakarta.inject.Inject", "javax.inject.Inject"),
-        Scope.METHOD_BLOCK, Kind.INJECTION_MARKER, Gate.BEAN, List.of(), ROUTE_CEILING,
+        Scope.METHOD_BLOCK, Kind.INJECTION_MARKER, Gate.BEAN, List.of(), INJECTION_CEILING,
         "#262 (issuecomment-7682242120): the injection markers gain canonical"
             + " identity beside the E-add-1 mask primitive."));
     result.add(new AnnotationSurfaceRow("Autowired",
         List.of("org.springframework.beans.factory.annotation.Autowired"),
-        Scope.METHOD_BLOCK, Kind.INJECTION_MARKER, Gate.BEAN, List.of(), ROUTE_CEILING,
+        Scope.METHOD_BLOCK, Kind.INJECTION_MARKER, Gate.BEAN, List.of(), INJECTION_CEILING,
         "#262 (issuecomment-7682242120): the injection markers gain canonical"
             + " identity; Autowired has no javax spelling."));
     result.add(new AnnotationSurfaceRow("Resource",
         List.of("jakarta.annotation.Resource", "javax.annotation.Resource"),
-        Scope.METHOD_BLOCK, Kind.INJECTION_MARKER, Gate.BEAN, List.of(), ROUTE_CEILING,
+        Scope.METHOD_BLOCK, Kind.INJECTION_MARKER, Gate.BEAN, List.of(), INJECTION_CEILING,
         "#262 (issuecomment-7682242120): the injection markers gain canonical"
             + " identity."));
     return List.copyOf(result);

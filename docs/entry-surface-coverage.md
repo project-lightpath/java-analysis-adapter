@@ -51,6 +51,7 @@ values, leak pin) — no family can skip a cell.
 | 9 | Canonical-family residuals (on-demand imports, whitespace spellings, same-package canonicals, cross-file namesakes/FLPATH-5124) | both | RESIDUAL_DECLINE | per-entry |
 | 10 | VALUE-nested extraction leak + FES schema boundary | fabrication | RESIDUAL_PINNED | raw-slicing redesign |
 | 11 | Quarkus condition/profile lane (simple-name identity — lookalike conditions mint bean-registration evidence) | fabrication | NOT_COVERED | registry-row candidate |
+| 12 | Injection qualifier enrichment (a lookalike @Resource/@Named on an admitted point still fabricates default-name qualifier evidence — TL19 + JFQF) | fabrication | NOT_COVERED | registry-row candidate |
 
 ## Boundary sentences (both directions, never silent)
 

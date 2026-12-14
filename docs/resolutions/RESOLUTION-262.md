@@ -37,7 +37,8 @@ the textual fallback extracted).
 **GREEN_262_01** — `AnnotationSurfaceRegistry` (the 17 rows: Path ×3
 site forms, 7 verbs, media ×4, 3 injection markers; per-row rationale;
 `gate`/`coAnnotations` declared MIGRATION-SCHEMA-ONLY with the
-explicit inert marker; `ceiling` POSSIBLE, machine-checked); the
+explicit inert marker; `ceiling` PER-KIND — routes POSSIBLE, injections DEFINITE —
+  machine-checked; the CodeRabbit PR-#263 fold); the
 engine adapters (two in the registry — the ALWAYS-MASK presence
 channel and the raw-block canonical occurrence channel with the
 verbatim-semantics `*FromArguments` fallbacks — plus the MIRROR
@@ -117,6 +118,32 @@ by the pilot (ledger entry 9 records the closure).
 - Dedication: the plan loop's eight rounds, the implementation
   review's three rounds (IMPL-SOUND 0.93), and all lane receipts are
   recorded above and in the commit messages.
+
+## The CodeRabbit PR-#263 round (dispositions with receipts)
+
+Five actionable comments (1 Major + 4 Minor), all dispositioned:
+- **E (media placement, MINOR)**: VALID — the method-row media cells
+  probed the class arm; fixed with the placement-aware fixture
+  builder (`mediaUsage`).
+- **C (injection ceiling, MINOR)**: VALID — injection facts reach
+  DEFINITE through exactBindingSelection/exactCandidateSelection
+  (BoundedFrameworkModel certainty:516-518); the rows wrongly
+  declared POSSIBLE. Per-kind ceilings landed.
+- **D (independent inventory, MINOR)**: VALID — the consistency test
+  now asserts the ledger covers an independent required-surface
+  inventory exactly (a missing entry fails).
+- **A (qualifier residual, MINOR)**: VALID — promoted PLAN §3's
+  family-audit receipt to machine-checked ledger entry 12 (a
+  lookalike @Resource/@Named on an admitted injection point
+  fabricates default-name qualifier evidence, TL19 + JFQF).
+- **B (wildcard/unresolved identity, MAJOR)**: DISPOSITIONED without
+  code — the wildcard-import request is the documented family-wide
+  decline residual (matrix row 1; a lane-only wildcard arm would
+  fork the canonical family's rigor, the #259 no-forking
+  precedent; the family-wide wildcard resolution is a follow-up
+  charter candidate); the unresolved-Path propagation matches
+  runtime semantics (an error-typed annotation is absent at
+  runtime; the decline is the safe direction per the charter).
 
 ## Follow-up ledger (the registry's own future)
 

@@ -192,6 +192,20 @@ final class EntrySurfaceCoverageLedger {
                 + " condition or profile annotation on a"
                 + " Quarkus bean mints bean-registration evidence today. Pre-existing,"
                 + " untouched by the registry pilot, outside the route/injection charter;"
-                + " a follow-up registry-row candidate (the Spring side is canonical)."));
+                + " a follow-up registry-row candidate (the Spring side is canonical)."),
+        // 12. Qualifier enrichment on admitted injection points (CodeRabbit, PR #263).
+        new OutOfCoverageEntry(
+            "injection-qualifier-enrichment-residual",
+            "FABRICATION",
+            "NOT_COVERED",
+            "#262",
+            "On an ALREADY-ADMITTED injection point, a lookalike @Resource/@Named"
+                + " still fabricates default-name QUALIFIER evidence from the raw block"
+                + " (TextLayer19:143-165 + JavacFrameworkQualifierFamilies:123/:132 —"
+                + " the javac-correlated qualifier seam, #197 lineage): the point's"
+                + " markers pass the canonical gate, but the qualifier families read"
+                + " simple names. Pre-existing, outside the pilot's marker-identity"
+                + " charter; the family-audit receipt lives in PLAN-262 §3; a follow-up"
+                + " registry-row candidate."));
   }
 }

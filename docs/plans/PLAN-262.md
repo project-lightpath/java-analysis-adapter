@@ -411,10 +411,12 @@ review finding 3 — the inert-fields ruling): the pilot does NOT
 re-express working gate logic as data — the rows supply IDENTITY
 (sets + scope + kind); the scanner retains its flow-control
 (migration discipline: existing scanners stay; rows are consulted,
-not substituted). Therefore: `ceiling` is MACHINE-CHECKED — the
-consistency test asserts every route fact's certainty ≤ its row's
-ceiling (routes: POSSIBLE, BFMRF:53-55) and the injection rows'
-ceiling against the existing injection ladder, so a drifted ceiling
+not substituted). Therefore: `ceiling` is MACHINE-CHECKED and PER-KIND (the
+CodeRabbit PR-#263 fold): the consistency test asserts every row
+declares its kind's ceiling — routes POSSIBLE (BFMRF:53-55),
+injections DEFINITE (exactBindingSelection/exactCandidateSelection,
+BoundedFrameworkModel certainty:516-518) — and that emitted facts
+never exceed it, so a drifted ceiling
 fails loudly (the coverage declaration cannot silently go wrong);
 `gate`/`coAnnotations` are MIGRATION-SCHEMA-ONLY, documented as such
 in the row javadoc (declared for the registry-b/c consumers and
@@ -873,5 +875,24 @@ sequencing block: Track 2 DECLARES (does not fix) that residual.
 - Push, PR, `@coderabbitai full review`, disposition findings
   (rate-limit windows via timers), PR watch via wait.start —
   NOT merging without the owner's word.
+- **CodeRabbit PR-#263 folds (the review's 5 actionable comments)**:
+  (E) the media harness's method-row cells placed the probed
+  annotation on the CLASS (the shared `usage()` helper ignored the
+  row kind) — fixed with the placement-aware `mediaUsage` builder;
+  (C) the injection rows' ceiling corrected to DEFINITE (the ladder
+  reaches it through exact binding/candidate selection — the rows
+  wrongly declared POSSIBLE); (D) an INDEPENDENT required-surface
+  inventory added to the consistency test (a missing ledger entry
+  now fails); (A) ledger entry 12 — the qualifier-enrichment
+  residual on admitted injection points (TL19 + JFQF, the §3
+  family-audit receipt promoted to a machine-checked entry);
+  (B — the Major) DISPOSITIONED WITHOUT code: the wildcard-import
+  request is the documented family-wide residual (matrix row 1,
+  ledger entry 9; #259's no-forking rationale — a lane-only
+  wildcard arm is the partial-fix class), and the unresolved-Path
+  propagation matches runtime semantics (an error-typed annotation
+  is absent at runtime; the route rides the class root — the
+  decline-safe direction); the family-wide wildcard follow-up is
+  recorded as a charter candidate, not silently ignored.
 - Labels per item; docs land as ordinary commits alongside the items
   they document.
