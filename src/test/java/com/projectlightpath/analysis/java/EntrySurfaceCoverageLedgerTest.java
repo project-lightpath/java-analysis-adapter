@@ -82,10 +82,10 @@ final class EntrySurfaceCoverageLedgerTest {
 
   /**
    * CodeRabbit round 2 (PR #263): the registry rows also get their
-   * INDEPENDENT inventory — count and uniqueness cannot pin WHICH
-   * seventeen rows exist; a renamed or replaced row would pass silently.
-   * This list is the reviewed row-identity inventory; the registry must
-   * match it exactly.
+   * INDEPENDENT inventory — count and uniqueness cannot pin WHICH rows
+   * exist; a renamed or replaced row would pass silently. This list is
+   * the reviewed row-identity inventory (#268 folded the sixteen
+   * condition/profile rows in); the registry must match it exactly.
    */
   @Test
   void registryRowsMatchTheIndependentRowInventory() {
@@ -106,7 +106,23 @@ final class EntrySurfaceCoverageLedgerTest {
         "ROUTE_MEDIA_METHOD/Produces",
         "INJECTION_MARKER/Inject",
         "INJECTION_MARKER/Autowired",
-        "INJECTION_MARKER/Resource");
+        "INJECTION_MARKER/Resource",
+        "PROFILE_CLASS/Profile",
+        "PROFILE_METHOD/Profile",
+        "CONDITION_CLASS/Conditional",
+        "CONDITION_METHOD/Conditional",
+        "CONDITION_CLASS/ConditionalOnBean",
+        "CONDITION_METHOD/ConditionalOnBean",
+        "CONDITION_CLASS/ConditionalOnMissingBean",
+        "CONDITION_METHOD/ConditionalOnMissingBean",
+        "CONDITION_CLASS/ConditionalOnClass",
+        "CONDITION_METHOD/ConditionalOnClass",
+        "CONDITION_CLASS/ConditionalOnMissingClass",
+        "CONDITION_METHOD/ConditionalOnMissingClass",
+        "CONDITION_CLASS/ConditionalOnProperty",
+        "CONDITION_METHOD/ConditionalOnProperty",
+        "CONDITION_CLASS/ConditionalOnExpression",
+        "CONDITION_METHOD/ConditionalOnExpression");
     Set<String> actual = AnnotationSurfaceRegistry.rows().stream()
         .map(row -> row.kind() + "/" + row.simpleName())
         .collect(Collectors.toSet());
@@ -126,7 +142,9 @@ final class EntrySurfaceCoverageLedgerTest {
   void registryRowsAreWellFormedAndUnique() {
     List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> rows =
         AnnotationSurfaceRegistry.rows();
-    assertEquals(17, rows.size(), "the pilot's seventeen rows (one per consumed site form)");
+    assertEquals(33, rows.size(),
+        "the #262 pilot's seventeen rows + the #268 lane's sixteen"
+            + " (one per consumed site form)");
     Set<String> identities = rows.stream()
         .map(row -> row.kind() + "/" + row.simpleName())
         .collect(Collectors.toSet());
@@ -137,9 +155,15 @@ final class EntrySurfaceCoverageLedgerTest {
       // CodeRabbit finding (PR #263): the ceilings are PER-KIND — route
       // facts cap at POSSIBLE (BFMRF:53-55); injection facts legitimately
       // reach DEFINITE through exact binding/candidate selection
-      // (BoundedFrameworkModel certainty:516-518).
+      // (BoundedFrameworkModel certainty:516-518). #268: the
+      // condition/profile rows ride bean_candidate evidence of
+      // injection facts — DEFINITE, the injection-kind precedent.
       assertEquals(
           row.kind() == AnnotationSurfaceRegistry.Kind.INJECTION_MARKER
+              || row.kind() == AnnotationSurfaceRegistry.Kind.PROFILE_CLASS
+              || row.kind() == AnnotationSurfaceRegistry.Kind.PROFILE_METHOD
+              || row.kind() == AnnotationSurfaceRegistry.Kind.CONDITION_CLASS
+              || row.kind() == AnnotationSurfaceRegistry.Kind.CONDITION_METHOD
               ? SemanticCallFacts.Certainty.DEFINITE
               : SemanticCallFacts.Certainty.POSSIBLE,
           row.ceiling(), "the per-kind ceiling: " + row);
@@ -170,7 +194,6 @@ final class EntrySurfaceCoverageLedgerTest {
         "spring-lifecycle-callbacks",
         "canonical-family-residuals",
         "value-nested-extraction-residual",
-        "quarkus-condition-profile-lane",
         "injection-qualifier-enrichment-residual");
     Set<String> declared = EntrySurfaceCoverageLedger.entries().stream()
         .map(EntrySurfaceCoverageLedger.OutOfCoverageEntry::surface)

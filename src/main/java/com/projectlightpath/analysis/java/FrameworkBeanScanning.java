@@ -27,10 +27,6 @@ import java.util.stream.Stream;
 
 /** Responsibility layer for bounded framework source scanning. */
 final class FrameworkBeanScanning {
-  private static final List<String> CONDITION_ANNOTATION_NAMES = List.of(
-      "Conditional", "ConditionalOnBean", "ConditionalOnMissingBean", "ConditionalOnClass",
-      "ConditionalOnMissingClass", "ConditionalOnProperty", "ConditionalOnExpression");
-
   private FrameworkBeanScanning() {}
 
     static List<BeanCandidate> beanCandidates(
@@ -75,10 +71,16 @@ final class FrameworkBeanScanning {
       // Issue #202 slice 2: the values declines are authoritative too
       // — fail closed per kind, evidence under the values_* family
       // (member identity is the type, the qualifierOutcome precedent).
-      BlockValues profiles = beanValues(
-          scanner, framework, file, block, mirrors, "profile");
-      BlockValues conditions = beanValues(
-          scanner, framework, file, block, mirrors, "condition");
+      FrameworkConditionProfileValues.BlockValues profiles =
+          FrameworkConditionProfileValues.beanValues(
+              scanner, framework, mirrors, "profile",
+              new FrameworkConditionProfileValues.ValuesSite(
+                  file, block, file.typeName(), false, file.typeName()));
+      FrameworkConditionProfileValues.BlockValues conditions =
+          FrameworkConditionProfileValues.beanValues(
+              scanner, framework, mirrors, "condition",
+              new FrameworkConditionProfileValues.ValuesSite(
+                  file, block, file.typeName(), false, file.typeName()));
       result.add(new BeanCandidate(
           file,
           scanner.contracts(file),
@@ -96,17 +98,13 @@ final class FrameworkBeanScanning {
           JavacAbstentionEvidence.NONE,
           JavacAbstentionEvidence.NONE,
           outcome.abstention(),
-          valuesAbstention(profiles, "profile_mirror_unattributed", file.typeName()),
-          valuesAbstention(conditions, "condition_mirror_unattributed", file.typeName()),
+          FrameworkConditionProfileValues.valuesAbstention(
+              profiles, "profile_mirror_unattributed", file.typeName()),
+          FrameworkConditionProfileValues.valuesAbstention(
+              conditions, "condition_mirror_unattributed", file.typeName()),
+          profiles.wildcard(),
+          conditions.wildcard(),
           file.typeName()));
-    }
-
-    /** The fail-closed abstention for one conflicted values block. */
-    private static JavacAbstentionEvidence valuesAbstention(
-        BlockValues values, String code, String member) {
-      return values.unattributed()
-          ? new JavacAbstentionEvidence(code, member, List.of())
-          : JavacAbstentionEvidence.NONE;
     }
 
     /** Qualifier families plus the decline evidence (issue #197 slice 1). */
@@ -130,54 +128,13 @@ final class FrameworkBeanScanning {
           "qualifier_mirror_unattributed", file.typeName(), List.of()));
     }
 
-    /**
-     * One annotation-block values answer plus the issue #202 conflict
-     * flag: on {@code unattributed} the block's answer is fail-closed
-     * empty (no textual re-guess); otherwise the seam answer or — on a
-     * non-conflict decline — the textual re-guess (the flag-off path).
-     */
-    private record BlockValues(List<String> values, boolean unattributed) {}
-
-    /** Extracts one bean annotation-value family, index first. */
-    private static BlockValues beanValues(
-        SourceMetadataScanner scanner,
-        AnalysisContext.Framework framework,
-        SourceFile file,
-        String block,
-        Optional<List<JavacSourceSymbolIndex.AnnotationInfo>> mirrors,
-        String kind) {
-      boolean quarkus = framework == AnalysisContext.Framework.QUARKUS;
-      JavacFrameworkAnnotationValues.ValuesOutcome outcome =
-          kind.equals("profile")
-              ? JavacFrameworkAnnotationValues.valuesOutcome(
-                  mirrors.orElse(List.of()), file, block, "Profile", null, !quarkus)
-              : JavacFrameworkAnnotationValues.conditionAnnotationsOutcome(
-                  mirrors.orElse(List.of()), file, block,
-                  CONDITION_ANNOTATION_NAMES, !quarkus);
-      if (outcome.mirrorUnattributed()) {
-        return new BlockValues(List.of(), true);
-      }
-      return new BlockValues(outcome.value()
-          .orElseGet(() -> textualValues(scanner, framework, file, block, kind)),
-          false);
-    }
-
-    /** The textual re-guess for one non-conflict decline (flag-off path). */
-    private static List<String> textualValues(
-        SourceMetadataScanner scanner,
-        AnalysisContext.Framework framework,
-        SourceFile file,
-        String block,
-        String kind) {
-      boolean quarkus = framework == AnalysisContext.Framework.QUARKUS;
-      return kind.equals("profile")
-          ? quarkus
-              ? scanner.profileValues(block)
-              : scanner.profileValues(file, block)
-          : quarkus
-              ? scanner.conditionAnnotations(block)
-              : scanner.conditionAnnotations(file, block);
-    }
+    // #268: the bean-values seam (the BlockValues outcome with the
+    // trust-and-mark wildcard field, the values abstention, both
+    // framework arms, and the Quarkus registry-row consults) lives in
+    // {@link FrameworkConditionProfileValues} — a PMD-forced,
+    // behavior-identical extraction (FrameworkBeanScanning's WMC
+    // crossed the GodClass threshold when the lane's Quarkus arm
+    // landed; placement documented per AGENTS).
 
     private static boolean primary(
         SourceMetadataScanner scanner, AnalysisContext.Framework framework,
@@ -328,6 +285,8 @@ final class FrameworkBeanScanning {
           qualifierOutcome.abstention(),
           profiles.abstention(),
           conditions.abstention(),
+          profiles.wildcard(),
+          conditions.wildcard(),
           ownerType);
     }
 
@@ -376,7 +335,8 @@ final class FrameworkBeanScanning {
 
     /** One producer-kind values outcome: merged values plus evidence. */
     private record ProducerValues(
-        List<String> values, JavacAbstentionEvidence abstention) {}
+        List<String> values, JavacAbstentionEvidence abstention,
+        JavacAbstentionEvidence wildcard) {}
 
     /**
      * The per-block producer values merge (issue #202 slice 2): the
@@ -391,12 +351,22 @@ final class FrameworkBeanScanning {
         ProducerSite site,
         String kind,
         String code) {
-      BlockValues classValues = beanValues(
-          scanner, framework, site.file(), site.classBlock(),
-          site.classMirrors(), kind);
-      BlockValues methodValues = beanValues(
-          scanner, framework, site.file(), site.method().annotationBlock(),
-          site.methodMirrors(), kind);
+      String methodIdentity = JavacAbstentionEvidence.memberIdentity(
+          site.file().typeName(), site.method().name(),
+          JavacFrameworkAnnotations.parameterArity(site.method().parameters()));
+      FrameworkConditionProfileValues.BlockValues classValues =
+          FrameworkConditionProfileValues.beanValues(
+              scanner, framework, site.classMirrors(), kind,
+              new FrameworkConditionProfileValues.ValuesSite(
+                  site.file(), site.classBlock(), site.file().typeName(),
+                  false, site.file().typeName()));
+      FrameworkConditionProfileValues.BlockValues methodValues =
+          FrameworkConditionProfileValues.beanValues(
+              scanner, framework, site.methodMirrors(), kind,
+              new FrameworkConditionProfileValues.ValuesSite(
+                  site.file(), site.method().annotationBlock(),
+                  scanner.ownerTypeFor(site.file(), site.method()),
+                  true, methodIdentity));
       JavacAbstentionEvidence abstention;
       if (classValues.unattributed()) {
         abstention = new JavacAbstentionEvidence(
@@ -414,7 +384,14 @@ final class FrameworkBeanScanning {
       }
       return new ProducerValues(
           scanner.mergeValues(classValues.values(), methodValues.values()),
-          abstention);
+          abstention,
+          firstPresent(classValues.wildcard(), methodValues.wildcard()));
+    }
+
+    /** The route-slot precedent: the first-present marker wins (per kind). */
+    private static JavacAbstentionEvidence firstPresent(
+        JavacAbstentionEvidence first, JavacAbstentionEvidence second) {
+      return first.present() ? first : second;
     }
 
     private static boolean producerPrimary(

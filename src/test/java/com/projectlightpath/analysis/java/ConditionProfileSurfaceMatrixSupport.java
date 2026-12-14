@@ -56,22 +56,35 @@ final class ConditionProfileSurfaceMatrixSupport {
     return "org.springframework.boot.autoconfigure.condition." + name;
   }
 
-  /** The two PROFILE rows (class header + producer method block). */
+  /**
+   * The PROFILE rows — GREEN form: delegated to the production registry
+   * (one source of truth; the RED stage's test-declared specs collapsed
+   * into the production declaration).
+   */
   static List<RowSpec> profileRows() {
-    return List.of(
-        new RowSpec("Profile", PROFILE_FQN, "PROFILE_CLASS", false),
-        new RowSpec("Profile", PROFILE_FQN, "PROFILE_METHOD", true));
+    return AnnotationSurfaceRegistry.rows().stream()
+        .filter(row -> row.kind() == AnnotationSurfaceRegistry.Kind.PROFILE_CLASS
+            || row.kind() == AnnotationSurfaceRegistry.Kind.PROFILE_METHOD)
+        .map(row -> new RowSpec(row.simpleName(), row.canonicalFqns().get(0),
+            row.kind().name(),
+            row.scope() == AnnotationSurfaceRegistry.Scope.METHOD_BLOCK))
+        .toList();
   }
 
   /**
-   * The fourteen CONDITION rows (seven names × class header + producer
-   * method block), in CONDITION_ANNOTATION_NAMES order.
+   * The CONDITION rows — GREEN form: delegated to the production registry
+   * (one source of truth), in CONDITION_ANNOTATION_NAMES order.
    */
   static List<RowSpec> conditionRows() {
-    return CONDITION_NAMES.stream()
+    return AnnotationSurfaceRegistry.CONDITION_NAMES.stream()
         .flatMap(name -> java.util.stream.Stream.of(
-            new RowSpec(name, conditionFqn(name), "CONDITION_CLASS", false),
-            new RowSpec(name, conditionFqn(name), "CONDITION_METHOD", true)))
+            AnnotationSurfaceRegistry.row(
+                AnnotationSurfaceRegistry.Kind.CONDITION_CLASS, name),
+            AnnotationSurfaceRegistry.row(
+                AnnotationSurfaceRegistry.Kind.CONDITION_METHOD, name)))
+        .map(row -> new RowSpec(row.simpleName(), row.canonicalFqns().get(0),
+            row.kind().name(),
+            row.scope() == AnnotationSurfaceRegistry.Scope.METHOD_BLOCK))
         .toList();
   }
 
