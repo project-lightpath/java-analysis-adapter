@@ -199,14 +199,30 @@ final class InheritedInjectionKeys {
         // exists because the mint minted it" — was FALSE: the
         // brand-blind mint also mints qualified spellings). The
         // window must carry a SIMPLE-spelling @Inject occurrence
-        // (a source with no '.', the isSimpleObserves mirror).
+        // (a source with no '.', the per-occurrence simple-spelling
+        // discrimination's Inject mirror).
         && SourceMetadataScanner.annotationOccurrences(window, "Inject").stream()
             .anyMatch(occurrence -> !occurrence.source().contains("."))
         && !singleTypeInjectImportPresent(point.file())
         && !samePackageTopLevelInject(scanner, point.file(), point.ownerType())
         && !sameCompilationUnitTopLevelInject(point.file())
         && !SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
-            point.file(), "Inject", point.ownerType())) {
+            point.file(), "Inject", point.ownerType())
+        // CR3 §8.4 (round-8, 4907557144): the STATIC-IMPORT
+        // conjunct — a single-static-import of a foreign Inject
+        // (`import static other.Holder.Inject;` + the wildcard,
+        // compact or spaced) binds the simple spelling per JLS
+        // 6.4.1 and must decline the plain @Inject (pre-fix the
+        // static keyword escaped every clause of the leg — clause
+        // (c) matches only the `import <segments>.Inject;` form).
+        // The anchored form never declines the ON-DEMAND static
+        // import (`import static other.Inject.*;` — never shadows,
+        // JLS 6.4.1), unlike the bot's suggested optional-`static`
+        // broadening of clause (c), which would lose that genuine
+        // admit; a jakarta-qualified occurrence is immune anyway
+        // (the pre-gate above, K203's qualified control).
+        && !staticImportShadowsSimpleName(
+            point.file(), "Inject", CANONICAL_INJECT_ANNOTATIONS)) {
       // The wildcard canonical import exists, the window's direct
       // token is the SIMPLE spelling, and every JLS 6.4.1
       // precedence shadow that could rebind the simple spelling is
@@ -255,6 +271,45 @@ final class InheritedInjectionKeys {
             "(?m)\\bimport\\s+(?:[A-Za-z_$][\\w$]*\\s*\\.\\s*)*Inject\\s*;")
         .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource())
         .find();
+  }
+
+  /**
+   * CR3 §8.3/§8.4 (round-8, 4907557134 + 4907557144): whether a
+   * SINGLE-STATIC-IMPORT binds the simple name AWAY from the
+   * canonical import — JLS 6.4.1/7.5.3: a single-static-import
+   * beats the on-demand import for the simple spelling, so a file
+   * carrying BOTH the canonical wildcard AND a static import of a
+   * foreign same-named annotation must not admit the simple
+   * spelling. The regex ANCHORS the final identifier
+   * ({@code import\s+static\s+[\w$.\s]*\b(NAME)\s*;}): an
+   * on-demand static import ({@code ...NAME.*;}) and a member
+   * import ({@code ...NAME.MEMBER;}) never match — after the
+   * anchored NAME only {@code \s*;} may follow — and per JLS
+   * 6.4.1 an on-demand static import never shadows anything, so
+   * declining it would LOSE a genuine canonical admit. A static
+   * import resolving to a CANONICAL name admits (it binds the
+   * simple name TO the canonical annotation); the
+   * decline-direction overmatch — a FIELD named NAME imported
+   * statically (JLS 6.4.2, a different namespace) — is receipted
+   * here. A single-TYPE canonical import SHADOWS the
+   * single-static-import (JLS 6.4.1), so the conjunct is always
+   * wildcard-path-gated by its callers (a single-type import
+   * present means the wildcard is not the admitting path).
+   */
+  static boolean staticImportShadowsSimpleName(
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName,
+      java.util.Set<String> canonicalNames) {
+    java.util.regex.Matcher staticImport = java.util.regex.Pattern
+        .compile("(?m)\\bimport\\s+static\\s+([\\w$\\s.]*)\\b" + simpleName + "\\s*;")
+        .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
+    while (staticImport.find()) {
+      String imported = staticImport.group(1).replaceAll("\\s+", "");
+      if (!canonicalNames.contains(imported)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -897,49 +952,60 @@ final class InheritedInjectionKeys {
   /**
    * CR3 1.2 (4906532061, K188): drops a LEADING receiver parameter
    * from the TEXTUAL parameter list — a parameter NAMED `this`
-   * whose type matches the declaring type's simple name (JLS
-   * 8.4.1, and 8.8.1 for constructors: the receiver parameter's
-   * name IS `this`; a formal parameter can never be named `this`,
-   * a reserved literal — so a this-named leading parameter is
-   * ALWAYS a genuine receiver, and the type conjunct can never
-   * FALSE-drop a formal parameter; the key-identity half is
-   * decline-safe by construction, probe-verified). javac/jandex
-   * exclude the receiver from method parameters, so the textual
-   * key machinery (which counts it) diverges from ArC's true
-   * override decision. FOUR sites consult this: the point-side TEXT
-   * arm (initializerMemberKey), the child-side declaredInitializerKeys,
-   * ownerMethodOrNull's locator-arity comparison, and the point-side
-   * metadata arity in memberKeysByOwner. CR3 §5.9 (round-7
-   * 4907176338 + implrev-7): the simple name is the last segment
-   * after '.' OR '$' — a static-nested owner demo.Host$Kid renders
-   * Kid, so the legal 'Kid this' receiver drops (K199; probed by
-   * run under the pinned Temurin: 'Kid this' in a static nested
-   * class COMPILES, 'Foo$Bar this' in a top-level Foo$Bar COMPILES
-   * while 'Bar this' is REJECTED — cannot find symbol). RESIDUALS
-   * (BOTH $-miss manifestations receipted, the decline-safe miss
-   * class; follow-up scope, never in-PR): (i) a top-level class
-   * literally named Foo$Bar — its legal receiver 'Foo$Bar this'
-   * does not match the split tail 'Bar' → missed drop → the
-   * contrived arity-half false-DEFINITE residual (the §1.2
-   * residual-(a) class); (ii) a nested class whose simple name
-   * itself contains '$' (Outer.Kid$Extra — legal receiver
-   * 'Kid$Extra this' ≠ split tail 'Extra') → missed drop, same
-   * class. Also NOT dropped: the inner-class `ClassName` spelling
-   * and any receiver whose TYPE spelling is not the bare simple
-   * name (`com.demo.Child188 this`) — a formal parameter may
-   * legally carry such a name, the textual layer cannot
-   * disambiguate, and the key-identity half is decline-safe
-   * (leg-2 abstention) while the ARITY half is a CONTRIVED
-   * FALSE-DEFINITE residual (never called decline-safe); the
-   * OBSERVER channel's textSignatureKey reads the same textual
-   * list — decline-direction only there (a lost suppression = an
-   * extra observer fact, the documented one-side
-   * over-approximation; no ladder interaction). The RECEIVER
-   * PARAMETER's OWN minted injection point (a receiver on the
-   * BASE's @Inject initializer mints a point for it) is the
-   * METADATA-seam residual of the shared
-   * SourceMetadataScanner.parameters seam this fix deliberately
-   * never touches — a bounded extra POSSIBLE fact,
+   * whose type matches the declaring type (JLS 8.4.1, and 8.8.1
+   * for constructors: the receiver parameter's name IS `this`; a
+   * formal parameter can never be named `this`, a reserved
+   * literal — so a this-named leading parameter is ALWAYS a
+   * genuine receiver, and the type conjunct can never FALSE-drop
+   * a formal parameter; the key-identity half is decline-safe by
+   * construction, probe-verified). javac/jandex exclude the
+   * receiver from method parameters, so the textual key machinery
+   * (which counts it) diverges from ArC's true override decision.
+   * FOUR sites consult this: the point-side TEXT arm
+   * (initializerMemberKey), the child-side
+   * declaredInitializerKeys, ownerMethodOrNull's locator-arity
+   * comparison, and the point-side metadata arity in
+   * memberKeysByOwner. CR3 §5.9 (round-7 4907176338 + implrev-7):
+   * the simple name is the last segment after '.' OR '$' (a
+   * static-nested owner demo.Host$Kid renders Kid — the legal
+   * 'Kid this' receiver drops, K199). CR3 §8.1 (round-8,
+   * 4907557151 + 4906532061's follow-up 4907570775 — the PRIORITY
+   * round-8 finding): the type conjunct compares the receiver
+   * type's LAST SEGMENT after '.' or '$' (whitespace stripped,
+   * the §5.9 split composed on BOTH sides) against the declaring
+   * type's simple name — a QUALIFIED receiver spelling
+   * (`init(com.demo.Child this, ...)` or `init(demo.Child this,
+   * ...)`) is legal Java and MUST drop (K200; pre-fix the bare-
+   * name comparison missed it, the 2-vs-1 arity collision skipped
+   * the sibling cap, and the FALSE DEFINITE shipped). The
+   * last-segment form CLOSES both §5.9 $-miss residuals (K200b /
+   * K200c, probed by run): a top-level class literally named
+   * Foo$Bar drops its legal `Foo$Bar this` receiver (both sides
+   * render Bar), and a nested class whose simple name itself
+   * contains '$' (Outer.Kid$Extra) drops its legal `Kid$Extra
+   * this` receiver (both sides render Extra). RESIDUALS
+   * (documented, decline-direction or contrived, follow-up scope,
+   * never in-PR): (i) the non-`this` NAME spelling — an
+   * inner-class receiver spelled by its bare type name
+   * (`ClassName`) never matches the reserved-name conjunct; (ii)
+   * the inner-class CONSTRUCTOR receiver `Inner(Outer
+   * Outer.this)` (JLS 8.8.1) has NAME `Outer.this`, never matches
+   * the `this` conjunct, and javac excludes it — any constructor
+   * parameter reaching these sites leaves such a receiver
+   * un-dropped (the #246 constructor-kind seam's reach is the
+   * boundary receipt); (iii) a receiver whose type spelling's
+   * last segment coincides with the declaring simple name while
+   * denoting a DIFFERENT type is impossible for a legal receiver
+   * (javac type-checks the receiver against the declaring type),
+   * so no false-drop class exists. The OBSERVER channel's
+   * textSignatureKey reads the same textual list —
+   * decline-direction only there (a lost suppression = an extra
+   * observer fact, the documented one-side over-approximation; no
+   * ladder interaction). The RECEIVER PARAMETER's OWN minted
+   * injection point (a receiver on the BASE's @Inject initializer
+   * mints a point for it) is the METADATA-seam residual of the
+   * shared SourceMetadataScanner.parameters seam this fix
+   * deliberately never touches — a bounded extra POSSIBLE fact,
    * decline-direction, #246 family (receipted at K188b). CLASS
    * PRECEDENT (AGENTS): receiverParameterAbstains
    * (JavacInjectionContractMigrationTest, CodeRabbit 4724039702) is
@@ -954,7 +1020,8 @@ final class InheritedInjectionKeys {
     }
     SourceMetadataScannerState.Parameter first = parameters.get(0);
     if ("this".equals(first.name())
-        && first.type().replaceAll("\\s+", "").equals(declaringTypeSimpleName)) {
+        && simpleNameOf(first.type().replaceAll("\\s+", ""))
+            .equals(simpleNameOf(declaringTypeSimpleName))) {
       return parameters.subList(1, parameters.size());
     }
     return parameters;
@@ -992,11 +1059,15 @@ final class InheritedInjectionKeys {
   }
 
   private static String simpleNameOf(String typeName) {
-    // CR3 §5.9: the last segment after '.' OR '$' — a static-nested
-    // owner demo.Host$Kid renders Kid (the legal receiver spelling),
-    // while a $-literal top-level name or a nested name CONTAINING '$'
-    // misses the drop (both manifestations receipted in
-    // receiverDropped's javadoc — the decline-safe miss class).
+    // CR3 §5.9 + §8.1 (round-8 4907557151): the last segment after
+    // '.' OR '$' — a static-nested owner demo.Host$Kid renders Kid
+    // (the legal receiver spelling). The round-8 receiver-drop fix
+    // composes this split on BOTH sides of the type conjunct, so
+    // the two former $-miss residuals (a top-level Foo$Bar and a
+    // nested Kid$Extra simple name) now MATCH and drop (K200b /
+    // K200c, probed by run) — the former miss-class receipts are
+    // superseded; the non-`this` NAME-spelling residual remains
+    // (receiverDropped's javadoc, decline-direction).
     int cut = Math.max(typeName.lastIndexOf('.'), typeName.lastIndexOf('$'));
     return cut < 0 ? typeName : typeName.substring(cut + 1);
   }

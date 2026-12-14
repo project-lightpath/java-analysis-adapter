@@ -18200,7 +18200,12 @@ final class FrameworkEntrypointFactsTest {
     // the SPACED FOREIGN SINGLE-TYPE control: the no-single-type
     // conjunct on the spaced path (a compact foreign single-type is
     // caught by the compact path; only this arm discriminates the
-    // spaced arm's own conjunct).
+    // spaced arm's own conjunct). The @Inject import stays COMPACT:
+    // the first draft spelled it spaced, which the Inject machinery
+    // correctly declines (the §5.5(e) compact extractImportedNames
+    // seam), making the helper fact unreachable and the control
+    // KILL-PROOF for the wrong reason — caught by run at the 201d
+    // kill (receipted; the R7 K193 kill-proofness-correction class).
     Path spacedSingleRoot = quarkusRoot("quarkus-k201s/src/main/java");
     write(spacedSingleRoot, "other/Produces.java", """
         package other;
@@ -18219,7 +18224,7 @@ final class FrameworkEntrypointFactsTest {
     write(spacedSingleRoot, "demo/Host201.java", """
         package demo;
         import jakarta . enterprise . inject . * ;
-        import jakarta . inject . Inject ;
+        import jakarta.inject.Inject;
         import other . Produces ;
         public class Host201 {
           public static class Factory {

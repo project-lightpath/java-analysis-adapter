@@ -396,13 +396,91 @@ final class FrameworkBeanScanning {
           wildcardIsAdmittingProducerImport(file)
               && InheritedInjectionKeys.samePackageTopLevelTypeNamesake(
                   scanner, file, owner, "Produces");
+      // CR3 §8.3 (round-8, 4907557134): the STATIC-IMPORT conjunct
+      // folds into the SAME spelling-scoped simple-admit
+      // disjunction — a single-static-import of a FOREIGN Produces
+      // (`import static other.Holder.Produces;`, JLS 6.4.1/7.5.3)
+      // BEATS the on-demand import for the simple spelling, so the
+      // producer evidence declines. WILDCARD-path-gated (a
+      // single-TYPE jakarta Produces import shadows the
+      // single-static-import per JLS 6.4.1 and keeps admitting; a
+      // foreign single-type declines outright — both suppress the
+      // conjunct through wildcardIsAdmittingProducerImport). NEVER
+      // a whole-admit conjunct (unscoped it would lose a genuine
+      // QUALIFIED producer through the unguarded canonical
+      // disjunct, the twice-fixed class §5.4(a)/§5.8 REV 3).
+      boolean staticImportShadow =
+          wildcardIsAdmittingProducerImport(file)
+              && InheritedInjectionKeys.staticImportShadowsSimpleName(
+                  file, "Produces",
+                  SourceMetadataScannerState.CDI_PRODUCER_ANNOTATIONS);
       boolean declinedByShadow = !qualifiedCanonicalProduces
           && (InheritedSuperclassResolution
                   .inheritedMemberTypeShadowsImportIncludingSelf(
                       scanner, file, "Produces", owner)
-              || samePackageShadow);
-      return !declinedByShadow
+              || samePackageShadow
+              || staticImportShadow);
+      boolean compactAdmit = !declinedByShadow
           && scanner.cdiProducerAnnotation(file, owner, maskedBlock);
+      // CR3 §8.2 (round-8, 4907557123): the walk-local SPACED admit
+      // arm — the shadow DECLINE read the spaced spelling since
+      // §5.8, but the final ADMIT still read the compact spelling
+      // through the shared cdiProducerAnnotation/importsCdiProducer
+      // seams, so a spaced
+      // `import jakarta . enterprise . inject . * ;` file LOST its
+      // genuine producer evidence. The arm enumerates EVERY
+      // conjunct the compact admit's arbitration carries (never a
+      // bare spaced disjunct that would bypass the same-CU shadows
+      // and re-open the K190/K143 false-evidence class); the shared
+      // seams stay untouched (the #246 receipts, §5.5(c)/(d)/(e) —
+      // the plan review adjudicated the bot's shared-seam widening
+      // prompt to the walk-local form).
+      boolean spacedAdmit = !compactAdmit
+          && spacedWildcardProducerAdmits(scanner, file, owner, maskedBlock);
+      return compactAdmit || spacedAdmit;
+    }
+
+    /**
+     * CR3 §8.2 (round-8, 4907557123): the walk-local SPACED admit
+     * arm — true only when EVERY conjunct the compact admit's
+     * arbitration carries holds under the whitespace-tolerant
+     * reading: the wildcard is the file's PRODUCER-admitting import
+     * path (spaced-tolerant, and no single-type Produces import of
+     * any spelling exists — wildcardIsAdmittingProducerImport), the
+     * block carries a SIMPLE Produces occurrence, and every JLS
+     * 6.4.1 precedence shadow that could rebind the simple spelling
+     * is absent: the member shadow (memberTypeShadowsImportFor),
+     * the same-CU TOP-LEVEL shadow (the cuTopLevelNamesake
+     * extraction — the shared helper's compact-wildcard arm cannot
+     * pin this walk-local conjunct, K201's third control), the
+     * inherited shadow, the same-package shadow, and the §8.3
+     * static-import conjunct. Walk-LOCAL by construction: the
+     * shared seams keep serving the candidate walk unchanged
+     * (#246 scope, the K190 placement discipline).
+     */
+    private static boolean spacedWildcardProducerAdmits(
+        SourceMetadataScanner scanner, SourceFile file, String owner,
+        String maskedBlock) {
+      if (!wildcardIsAdmittingProducerImport(file)) {
+        return false;
+      }
+      boolean simpleOccurrence = SourceMetadataScanner.annotationOccurrences(
+              maskedBlock, "Produces").stream()
+          .anyMatch(occurrence -> !occurrence.source().contains("."));
+      if (!simpleOccurrence) {
+        return false;
+      }
+      return !SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+              file, "Produces", owner)
+          && !SourceMetadataScannerTextLayer12.cuTopLevelNamesake(file, "Produces")
+          && !InheritedSuperclassResolution
+              .inheritedMemberTypeShadowsImportIncludingSelf(
+                  scanner, file, "Produces", owner)
+          && !InheritedInjectionKeys.samePackageTopLevelTypeNamesake(
+              scanner, file, owner, "Produces")
+          && !InheritedInjectionKeys.staticImportShadowsSimpleName(
+              file, "Produces",
+              SourceMetadataScannerState.CDI_PRODUCER_ANNOTATIONS);
     }
 
     /**

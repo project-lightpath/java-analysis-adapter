@@ -227,7 +227,8 @@ final class InheritedObserverScanning {
    * declined a method carrying BOTH spellings under an inherited
    * namesake wholesale, losing the QUALIFIED canonical fact. Under
    * a namesake the walk blanks the SIMPLE spellings from the
-   * masked parameter window (the isSimpleObserves mirror) and the
+   * masked parameter window (the per-occurrence simple-spelling
+   * discrimination's mirror) and the
    * canonical admit runs over the surviving QUALIFIED spellings; a
    * simple-only window blanks to nothing and declines (the K190b
    * pin), a qualified canonical occurrence still admits (K196),
@@ -536,6 +537,30 @@ final class InheritedObserverScanning {
    * boundary — the same-CU constraint both mirror directions
    * carry); the base-side direction (4905615063) remains bounded
    * by the documented residual's terms.
+   *
+   * <p>CR3 §8.10 (round-8, 4906532066's follow-up 4907579304 —
+   * the SYMMETRIC accepted residual, disposition (a)): this guard
+   * compares FILE PATH and TEXT KEYS, never parameter TYPES — an
+   * intra-CU namesake (the base's {@code Event} top-level, the
+   * child's {@code Child.Event} nested) can rebind the same
+   * spelling when the base correlation abstains and the child
+   * correlates, so the guard can suppress a genuine base observer.
+   * The residual is DECLINE-direction (over-suppression LOSES a
+   * fact, never fabricates a DEFINITE — the AGENTS primary-bug-
+   * class principle) and is the MIRROR of the bot's own accepted
+   * base-side case (4905615063: "I accept the intra-compilation-
+   * unit namesake case as a documented residual for this PR",
+   * 21:07) — the twin exists BECAUSE correlation abstains in
+   * exactly these shapes; the text twin IS the fallback when
+   * identity cannot be proven, and a metadata-based identity check
+   * would abstain on the same shapes (no metadata channel is live
+   * where the twin fires: in the bot's own example the CHILD
+   * correlates but the BASE does not, and without the namesake the
+   * twin is correct anyway). Boundary receipt: every pinned
+   * obscuring cell is cross-file (the K125 family — the obscuring
+   * nested types live in the CHILD file, relative to the base).
+   * Any identity-safeguard widening is #246/follow-up scope,
+   * cited, never in-PR.
    */
   private static boolean childSideTwinSuppresses(
       SourceMetadataScannerState.SourceFile childFile,
