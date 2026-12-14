@@ -768,7 +768,7 @@ the next:
   stay ASCII — the unicode blindness there joins the #246 ledger;
   canonical imports are always ASCII jakarta/javax, so no legitimate
   admit is lost — REVIEW PASS 3 CORRECTION: the former "the anchored
-   is Unicode-aware" claim was INVERTED — Java's  is ASCII-based
+  \b is Unicode-aware" claim was INVERTED — Java's \b is ASCII-based
   by default and FIRES at the Unicode/non-ASCII-word junction, so the
   widened flat capture class gains a THIRD receipted overmatch: an
   identifier whose TAIL is the simple name behind a non-ASCII
@@ -780,7 +780,7 @@ the next:
   classes) reds the four arms exactly, verified by run.
 - Pass 3 (REVISE-FIRST 76 — behavior verified sound by probe and by
   construction; four prose/receipt findings) folded as
-  EVIDENCE_243_R8d: the inverted  claim corrected (this section and
+  EVIDENCE_243_R8d: the inverted \b claim corrected (this section and
   the helper's javadoc), the javadoc's regex summary aligned with the
   code, the gates paragraph re-anchored to the actual final tree, and
   the fixture-corrections ledger named precisely.
@@ -792,8 +792,10 @@ the 201e receipt-why, and the by-run fixture corrections (the K201s
 control's compact @Inject import — kill-proof for the wrong reason
 until the 201d kill caught it; the fold patches' count-assertions
 caught two byte-mismatched javadoc anchors and the corrective reruns
-re-applied them — the R8b-fold2 and R8c2 scripts, receipted in their
-commit messages).
+re-applied them — the R8b-fold2 and R8c2 scripts, receipted HERE:
+each corrective rerun's run log recorded the failed count-assertion
+and the re-applied patch, and the fold's narrative lives in this
+section rather than in any reachable commit message).
 
 Gates (the authoritative sequence, by run through the heavy-lift
 ticket; FIRST run on e295318e, then RE-RUN on the fully folded
