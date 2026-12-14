@@ -82,22 +82,34 @@ final class GeneratedRouterDslMatrixTest {
       }));
       tests.add(cell(row, "4-lookalike-receiver-decline", () -> {
         Path root = root(variant, pkg, "lookalike");
+        // The lookalike carries the REAL route signature (the
+        // implementation-review round-1 finding: a route(Object, Object)
+        // lookalike would also decline on the handler-interface erasure
+        // check, so the cell would keep passing if the owner-FQN check
+        // silently regressed — with the real signature ONLY the owner
+        // check is load-bearing).
         write(root, "demo/RouterFunctions.java", """
             package demo;
             public final class RouterFunctions {
-              public static Object route(Object predicate, Object handler) { return null; }
+              public static <T> Object route(
+                  Object predicate, %s.HandlerFunction<T> handler) {
+                return null;
+              }
             }
-            """);
+            """.formatted(pkg));
         write(root, "demo/RequestPredicates.java", """
             package demo;
             public final class RequestPredicates {
-              public static Object GET(String pattern) { return null; }
+              public static %s.RequestPredicates.RequestPredicate GET(String pattern) {
+                return null;
+              }
             }
-            """);
+            """.formatted(pkg));
         write(root, "demo/RouteConfig.java", """
             package demo;
             import demo.RequestPredicates;
             import demo.RouterFunctions;
+            import %s.HandlerFunction;
             import org.springframework.context.annotation.Bean;
             import org.springframework.context.annotation.Configuration;
             @Configuration
@@ -105,10 +117,12 @@ final class GeneratedRouterDslMatrixTest {
               private final DemoHandler handler = new DemoHandler();
               @Bean
               public Object routes() {
-                return RouterFunctions.route(RequestPredicates.GET("/x"), handler::handle);
+                return RouterFunctions.route(
+                    RequestPredicates.GET("/x"),
+                    (%s.HandlerFunction<String>) handler::handle);
               }
             }
-            """);
+            """.formatted(pkg, pkg));
         assertNoEntrypoint(routerFacts(temp, root, true), HANDLER_CALLEE);
       }));
       tests.add(cell(row, "5-lambda-handler-decline", () -> {
@@ -147,6 +161,29 @@ final class GeneratedRouterDslMatrixTest {
               }
             }
             """.formatted(pkg, pkg, pkg));
+        assertNoEntrypoint(routerFacts(temp, root, true), HANDLER_CALLEE);
+      }));
+      tests.add(cell(row, "7b-wrong-return-type-decline", () -> {
+        // The gate's return-erasure axis (implementation review round 1):
+        // @Bean present, RouterFunction return absent — a helper-shaped
+        // return must decline, so the erasure check is load-bearing.
+        Path root = root(variant, pkg, "wrong-return");
+        write(root, "demo/RouteConfig.java", """
+            package demo;
+            import %s.RequestPredicates;
+            import %s.RouterFunctions;
+            import org.springframework.context.annotation.Bean;
+            import org.springframework.context.annotation.Configuration;
+            @Configuration
+            public class RouteConfig {
+              private final DemoHandler handler = new DemoHandler();
+              @Bean
+              public String routes() {
+                RouterFunctions.route(RequestPredicates.GET("/x"), handler::handle);
+                return "x";
+              }
+            }
+            """.formatted(pkg, pkg));
         assertNoEntrypoint(routerFacts(temp, root, true), HANDLER_CALLEE);
       }));
       tests.add(cell(row, "8-error-typed-handler-decline", () -> {

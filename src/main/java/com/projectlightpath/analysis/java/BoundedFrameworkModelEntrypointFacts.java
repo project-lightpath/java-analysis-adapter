@@ -341,6 +341,7 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
         byFile.computeIfAbsent(site.file(), ignored -> new ArrayList<>()).add(site);
       }
       RouterRouteCallSite anchor = entry.getValue().get(0);
+      String handlerDisplayPath = displayPath(scanner, anchor.handlerSourceFile());
       SemanticCallFacts.Certainty certainty = metadataAvailable
           ? SemanticCallFacts.Certainty.POSSIBLE
           : SemanticCallFacts.Certainty.UNRESOLVED;
@@ -365,12 +366,12 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
       }
       evidences.add(new SemanticCallFacts.Evidence(
           "handler_method",
-          displayPath(scanner, anchor.handlerSourceFile()),
+          handlerDisplayPath,
           List.of(handlerMember),
           anchor.handlerLine(),
           Map.of()));
       facts.add(SemanticCallFacts.Fact.framework(
-          routerFactId(handlerMember, anchor),
+          routerFactId(handlerMember, anchor, handlerDisplayPath),
           context,
           new SemanticCallFacts.Fact.FrameworkInput(
               ROUTER_CALLER,
@@ -402,15 +403,22 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
     return normalized.toString();
   }
 
-  /** Stable identity for one Router DSL handler root: framework, mechanism, member, anchor. */
-  private String routerFactId(String handlerMember, RouterRouteCallSite anchor) {
+  /**
+   * Stable identity for one Router DSL handler root: framework,
+   * mechanism, member, anchor — the display path (repo-relative, the
+   * entrypointFactId precedent), never the absolute checkout path, so
+   * regeneration is stable across checkouts (implementation review
+   * round 1).
+   */
+  private String routerFactId(
+      String handlerMember, RouterRouteCallSite anchor, String handlerDisplayPath) {
     String identity = String.join("\u0000",
         framework.id(),
         "router_handler",
         "router_dsl",
         handlerMember,
         anchor.receiverFqn(),
-        String.valueOf(anchor.handlerSourceFile()),
+        handlerDisplayPath,
         Integer.toString(anchor.handlerLine()));
     String readable = slug(handlerMember + "-router-dsl");
     return framework.id() + "-entrypoint-" + readable + "-"

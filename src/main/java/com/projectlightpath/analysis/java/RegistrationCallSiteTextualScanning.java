@@ -85,18 +85,6 @@ final class RegistrationCallSiteTextualScanning {
   private static final Pattern CLASS_LITERAL_ARGUMENT = Pattern.compile(
       "\\(\\s*([\\p{L}$_][\\p{javaJavaIdentifierPart}.$]*)\\s*\\.\\s*class\\s*\\)");
 
-  /**
-   * The axis-8b fold (#267, follow-up #277): a lambda parameter list
-   * naming the receiver. A lambda parameter is the one JLS 6.5 variable
-   * form with NO type spelling, so the composite scope walk cannot see
-   * it; a whole-method decline is a deliberate SUPERSET of the JLS 6.3
-   * lambda-body scope (the local-class guard precedent).
-   */
-  private static final Pattern LAMBDA_PARAMETER_NAMESAKE = Pattern.compile(
-      "\\(\\s*(?:[\\p{L}$_][\\p{javaJavaIdentifierPart}]*\\s*,\\s*)*"
-          + RECEIVER_SIMPLE_NAME
-          + "\\s*(?:\\s*,\\s*[\\p{L}$_][\\p{javaJavaIdentifierPart}]*\\s*)*\\)\\s*->");
-
   /** Collects the canonical {@code JobBuilder.newJob(X.class)} registrar sites. */
   static List<SourceMetadataScannerState.RegistrarSite> registrarSites(
       SourceMetadataScanner scanner) {
@@ -155,8 +143,9 @@ final class RegistrationCallSiteTextualScanning {
     // local namesake rebound the simple arm and fabricated a quartz
     // registration javac would never make).
     boolean simpleArmAllowed =
-        !sameFileTopLevelNamesake(file)
-        && !lambdaParameterNamesakeInMethodBody(masked, method, bodyEnd)
+        !sameFileTopLevelNamesake(file, RECEIVER_SIMPLE_NAME)
+        && !lambdaParameterNamesake(
+            masked.substring(method.end(), bodyEnd), RECEIVER_SIMPLE_NAME)
         && !SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
             file, RECEIVER_SIMPLE_NAME, declaringType)
         && !localRegistrarTypeInMethodBody(scanner, file, method)
@@ -180,21 +169,23 @@ final class RegistrationCallSiteTextualScanning {
   }
 
   /**
-   * The axis-6 fold (#267, follow-up #277): TRUE when this file
-   * declares a TOP-LEVEL type named like the receiver. With the
-   * canonical single-type import that shape is a JLS 7.5.1
-   * compile-time conflict (uncompilable source); without an import
-   * the simple arm never runs and this guard is inert. The
+   * The axis-6 fold (#267, follow-up #277), SHARED with the other
+   * simple-receiver sites (the implementation-review round-1 MAJOR: the
+   * sibling-site sweep — fixes must not stay site-scoped): TRUE when
+   * this file declares a TOP-LEVEL type named {@code simpleName}. With
+   * the canonical single-type import that shape is a JLS 7.5.1
+   * compile-time conflict (uncompilable source); without an import the
+   * simple arm never runs and this guard is inert. The
    * {@code memberTypeShadowsImportFor} guard deliberately skips
-   * top-level declarations (its enclosing-owner returns null for
-   * them), so this check stands beside it.
+   * top-level declarations (its enclosing-owner returns null for them),
+   * so this check stands beside it.
    */
-  private static boolean sameFileTopLevelNamesake(
-      SourceMetadataScannerState.SourceFile file) {
+  static boolean sameFileTopLevelNamesake(
+      SourceMetadataScannerState.SourceFile file, String simpleName) {
     List<SourceMetadataScannerState.TypeInfo> declarations =
         SourceMetadataScanner.typeDeclarations(file);
     for (SourceMetadataScannerState.TypeInfo type : declarations) {
-      if (!RECEIVER_SIMPLE_NAME.equals(type.name())) {
+      if (!simpleName.equals(type.name())) {
         continue;
       }
       boolean nested = declarations.stream()
@@ -208,18 +199,22 @@ final class RegistrationCallSiteTextualScanning {
   }
 
   /**
-   * The axis-8b fold (#267, follow-up #277): TRUE when the method body
-   * contains a lambda parameter list naming the receiver — a
-   * deliberate whole-body SUPERSET of the JLS 6.3 lambda-body scope
-   * (a lambda declared after the call, or in a sibling block, still
-   * suppresses — the local-class guard's bounded-approximation
-   * precedent; over-decline is the safe direction).
+   * The axis-8b fold (#267, follow-up #277), SHARED with the other
+   * simple-receiver sites (the implementation-review round-1 MAJOR):
+   * TRUE when the masked body contains a lambda parameter list naming
+   * {@code simpleName}. A lambda parameter is the one JLS 6.5 variable
+   * form with NO type spelling, so the composite scope walk cannot see
+   * it; a whole-body decline is a deliberate SUPERSET of the JLS 6.3
+   * lambda-body scope (the local-class guard precedent; over-decline is
+   * the safe direction).
    */
-  private static boolean lambdaParameterNamesakeInMethodBody(
-      String masked, SourceMetadataScannerState.MethodInfo method, int bodyEnd) {
-    Matcher matcher =
-        LAMBDA_PARAMETER_NAMESAKE.matcher(masked).region(method.end(), bodyEnd);
-    return matcher.find();
+  static boolean lambdaParameterNamesake(String maskedBody, String simpleName) {
+    return Pattern.compile(
+        "\\(\\s*(?:[\\p{L}$_][\\p{javaJavaIdentifierPart}]*\\s*,\\s*)*"
+            + Pattern.quote(simpleName)
+            + "\\s*(?:\\s*,\\s*[\\p{L}$_][\\p{javaJavaIdentifierPart}]*\\s*)*\\)\\s*->")
+        .matcher(maskedBody)
+        .find();
   }
 
   /**

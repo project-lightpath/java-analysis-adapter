@@ -761,6 +761,67 @@ final class FrameworkEntrypointFactsTest {
     assertEquals("jvm-main-entrypoint", fact.modelRule());
   }
 
+  /**
+   * #267 implementation-review round 1 MAJOR (the sibling-site sweep):
+   * the quartz folds' top-level-namesake guard applies to the
+   * Quarkus.run simple arm too — a same-CU top-level Quarkus + the
+   * canonical import is a JLS 7.5.1 compile-time conflict; the runner
+   * arm declines and the main stays a plain jvm-main-entrypoint.
+   */
+  @Test
+  void quarkusRunWithSameCuTopLevelNamesakeIsNotRunner() throws IOException {
+    Path root = quarkusRoot("main-quarkus-top-level-namesake/src/main/java");
+    write(root, "demo/QuarkusApp.java", """
+        package demo;
+        import io.quarkus.runtime.Quarkus;
+        import io.quarkus.runtime.QuarkusApplication;
+        public class QuarkusApp implements QuarkusApplication {
+          public static void main(String[] args) {
+            Quarkus.run(QuarkusApp.class, args);
+          }
+          @Override
+          public int run(String... args) { return 0; }
+        }
+        class Quarkus {
+          public static void run(Class<?> app, String[] args) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, List.of());
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.QuarkusApp#main");
+    assertEquals("jvm-main-entrypoint", fact.modelRule());
+  }
+
+  /**
+   * #267 implementation-review round 1 MAJOR (the sibling-site sweep):
+   * the lambda-parameter-namesake guard applies to the Quarkus.run
+   * simple arm too — a lambda parameter named Quarkus is invisible to
+   * the composite scope walk; the runner arm declines whole-body (the
+   * over-decline-in-the-safe-direction precedent, follow-up #277).
+   */
+  @Test
+  void quarkusRunWithLambdaParameterNamesakeIsNotRunner() throws IOException {
+    Path root = quarkusRoot("main-quarkus-lambda-namesake/src/main/java");
+    write(root, "demo/QuarkusApp.java", """
+        package demo;
+        import io.quarkus.runtime.Quarkus;
+        import io.quarkus.runtime.QuarkusApplication;
+        import java.util.function.Consumer;
+        public class QuarkusApp implements QuarkusApplication {
+          public static void main(String[] args) {
+            Consumer<String[]> ignored = (Quarkus) -> { };
+            Quarkus.run(QuarkusApp.class, args);
+          }
+          @Override
+          public int run(String... args) { return 0; }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, List.of());
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.QuarkusApp#main");
+    assertEquals("jvm-main-entrypoint", fact.modelRule());
+  }
+
   /** M6: two mains in one scan are two distinct bounded candidates. */
   @Test
   void twoMainsEmitTwoDistinctCandidates() throws IOException {

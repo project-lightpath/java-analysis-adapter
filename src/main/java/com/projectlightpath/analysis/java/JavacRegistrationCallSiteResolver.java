@@ -74,6 +74,24 @@ final class JavacRegistrationCallSiteResolver {
               == RegistrationCallSiteRegistry.Mechanism.JAVAC_BOUND)
           .toList();
 
+  static {
+    // The machine-checked row/constants drift guard (implementation
+    // review round 1): the ServiceLoader arm below is a fast path keyed
+    // on the private constants; the registry row it retires must match
+    // them exactly, or the "retired hardcoded matching" claim silently
+    // drifts. Fail at class init, never at scan time.
+    boolean slRowMatches = JAVAC_ROWS.stream()
+        .anyMatch(row -> row.argument()
+                == RegistrationCallSiteRegistry.ArgumentShape.FIRST_ARG_CLASS_LITERAL
+            && SERVICE_LOADER.equals(row.receiverFqn())
+            && LOAD.equals(row.method()));
+    if (!slRowMatches) {
+      throw new IllegalStateException(
+          "the registry's ServiceLoader row no longer matches the resolver's"
+              + " discovery constants (java.util.ServiceLoader/load)");
+    }
+  }
+
   /**
    * The Spring component-family annotation FQNs the ROUTER_BEAN_RETURN
    * gate admits on the declaring type's mirrors (the @Configuration
@@ -143,10 +161,21 @@ final class JavacRegistrationCallSiteResolver {
       // .jar classpath entry makes JavacTaskImpl.analyze throw an
       // IllegalStateException wrapping an internal NPE — AnalysisContext
       // LoaderTest.loadsVpeContextAndPreservesBuildAndProvenanceHandoff).
-      // The resolver's contract is fail-closed, never crash-the-scan: an
-      // empty sites map plus the failure diagnostic keeps the miss
-      // visible (the SL lane downgrades to POSSIBLE; routerFacts mints
-      // nothing) — the incomplete-scan-visibility rule.
+      // DELIBERATE BREADTH (implementation review round 1, receipted): the
+      // catch wraps the whole compile pass, including the SiteScanner/
+      // RouterSiteCollector extraction — an IllegalStateException thrown
+      // by THIS adapter's own scanning code would also land here and
+      // present as the environmental fail-closed diagnostic rather than
+      // a crash. That is the safe direction (fail-closed, the miss stays
+      // visible), and the generated matrix cells keep scanning-code
+      // regressions from hiding here; narrowing to the javac-internal
+      // calls alone would re-open a crash path for javac throws raised
+      // DURING extraction (trees.getPath/getElement), which are
+      // javac-internal too. The resolver's contract is fail-closed,
+      // never crash-the-scan: an empty sites map plus the failure
+      // diagnostic keeps the miss visible (the SL lane downgrades to
+      // POSSIBLE; routerFacts mints nothing) — the incomplete-scan-
+      // visibility rule.
       return Optional.of(new Analysis(Map.of(), Map.of(), Map.of(), new Failure(
           "javac_source_error", "javac failed internally; call sites are unavailable")));
     }

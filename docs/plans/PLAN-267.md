@@ -683,7 +683,13 @@ measured, documented fold, never a scope cut.
 - **REVIEW**: fresh adversarial implementation review (full-tree
   sweeps: every sibling site of the retired constants, prose-claim
   audit, fixture pins-nothing audit); loop to IMPL-SOUND >90% or
-  escalate.
+  escalate. REVIEW-fold sanctions (round 1): FrameworkEntrypointFactsTest
+  gains two Quarkus-runner sibling-site cells (the top-level-namesake
+  and lambda-parameter guards shared from the quartz folds — the
+  implementation-review round-1 MAJOR; assertions mirror the M4/M5
+  shape, no existing cell touched); GeneratedRouterDslMatrixTest's
+  lookalike cell strengthened (the real route signature) and the
+  7b wrong-return-type gate cell added.
 - **EVIDENCE_267**: `make adapter-coverage` (85% floor) receipt;
   RESOLUTION-267.md; commit the resolution record.
 - Push, PR, `@coderabbitai full review`, disposition findings with
