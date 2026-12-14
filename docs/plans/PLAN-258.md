@@ -130,8 +130,9 @@ the live `ConfigurableListableBeanFactory`, and writes the
   `{schemaVersion, candidates, resolvedBindings}` using the
   contract-primary key spellings (`id`, `candidateType` — the
   loader-accepted alias of the record's `type` field — `candidates`,
-  `resolvedBindings`
-  — no other loader aliases; review R2-5); the demo merge inserts that object
+  `resolvedBindings` — the HARNESS emits no other loader aliases
+  (the loader itself accepts more — `beanCandidates`, `bindings`,
+  `candidateId`, `beanType` — review R2-5, R10-2); the demo merge inserts that object
   as the `frameworkBindingMetadata` value of `context.json`, which takes
   precedence over legacy top-level keys per `bindingMetadata`'s
   envelope-first branch, and H12 round-trips the file as written.
@@ -462,8 +463,9 @@ cells; a same-shape twin would pin nothing):
 
 - **RED_258**: H1–H22 (harness, against the mini-container stubs) +
   the D3 guard's red cells G5b and G5c (grading DEFINITE pre-guard);
-  G1, G3, G3b, G4, G6, G7 pin existing ladder behavior and are
-  characterization cells (they pass as soon as the carrier exists);
+  G1, G3, G3b, G4, G6, G7, G8 pin existing ladder behavior and are
+  characterization cells (they pass as soon as the carrier exists — G8
+  pins the alias-identity DEFINITE the guard does not touch);
   G2 and G5a are likewise characterization.
 - **GREEN_258**: harness file + fixture scenarios + the D3
   contradiction guard, minimal.
@@ -492,20 +494,16 @@ cells; a same-shape twin would pin nothing):
 
 ## Confidence score
 
-**0.96** after nine adversarial plan-review rounds (round 1: F1-F11;
+**0.97** after ten adversarial plan-review rounds (round 1: F1-F11;
 round 2: R2-1..R2-8; round 3: R3-1..R3-7; round 4: R4-1..R4-6; round 5:
 R5-1 plus three INFO notes; round 6: R6-1; round 7: R7-1..R7-3; round 8:
-R8-1..R8-2; round 9: R9-1..R9-2 — all incorporated. R9-1 re-scoped
-H11's alias probe to the emitted spelling and added the G8
-declared-residual policy cell: a binding row whose candidateId equals a
-source type's FQCN claims that identity BY CONTRACT and grades DEFINITE
-— a declared false-DEFINITE residual (capture names a bean after a
-foreign type), recorded for the follow-up identity-vs-type cross-check,
-not closed by the D3 guard. R9-2 added G5b's candidates-row
-type-discrimination conjunct (both rows carrying the parameter type
-collapses `matchingCandidateMetadata(X)` to size 2 and born-greens the
-cell). Round 9 verified D1, D4, the TDD/gates paragraph, out-of-scope,
-EVIDENCE feasibility, and the ledger clean.
+R8-1..R8-2; round 9: R9-1..R9-2; round 10: R10-1 (G8 added to the
+characterization enumeration) plus one INFO re-wording — all
+incorporated. Round 10 re-verified every load-bearing code trace —
+G8's DEFINITE trace, G5b's type-discrimination conjunct (including
+the second born-green path through `candidateMetadataActive(Y)` null),
+G5c's candidates-row precondition, the carrier/loader mechanics, and
+the ledger — and held clean apart from the enumeration gap.
 Round 5's implementer-dry-run cleared the plan end-to-end: D3's
 pin-channel paragraph agrees with the G-cell preamble, the harness
 feature set is coherently one-file, the G1 sidecar sketch authoring
