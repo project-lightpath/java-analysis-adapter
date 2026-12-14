@@ -8,15 +8,21 @@ the worktree initially branched from the pre-pilot parent `dcb79f4e` and was
 reset to origin/main BEFORE any work — the pilot artifacts were absent from
 the stale base).
 
-CONFIDENCE: 0.83 pre-review. Every §0 site was read in THIS tree at the
-pilot-merged base. Residual risks the review loop must rule on: (a) the
-gRPC pattern selector's admit conditions (application-specific generated
-FQNs — the fabrication/abstention trade is a judgment call, §1.4); (b) the
-framework-applicability shape (§1.2); (c) the Quartz gate migration's
-behavior-identity proof surface (§1.6 — zero-edit on existing tests is the
-binding constraint); (d) implements-clause shadow-guard scope forms (§2
-row 4 — the extends precedent's guard pair must be re-derived for the
-implements site, not assumed).
+CONFIDENCE: 0.88 post-round-1 (review round 1: NEEDS-WORK, four MAJORs
+folded; §0 verified clean line-by-line). The round-1 folds: (a) gRPC
+DEFERS to the ledger — the generated base's only stable member
+`bindService()` is `public final` in `*ImplBase`, so an own-method
+selector can never match and a pattern row would be silently inert
+(AGENTS forbids; the honest home is #267's call-site rows) — the schema
+lands FIXED-FQN only, no pattern-selector field; (b) the NEW rows use
+the javac-accurate HEADER-scoped guard at clause sites (JDK-4901280:
+a self-member namesake does NOT shadow at its own header → ADMIT),
+while the quartz migration pins today's LEGACY guard forms behind an
+explicit guard-mode API (§1.6); (c) the arm-A implements-clause shadow
+gap is ADMIT/fabrication-direction (misclassified in round 0 as
+decline-direction) — preserved behavior-identically for quartz, pinned,
+never silently inherited by the new rows; (d) enum/record implements
+shapes and the local-class vacuous cell are derived in §2.
 
 ## 0. Preflight facts (verified in the tree, 2026-12-14, base 37fe0fe7)
 
@@ -124,18 +130,28 @@ Design notes:
 - `canonicalFqns` is a SET (jakarta + javax spellings) exactly like the
   annotation rows; a qualified-clause spelling must equal one of them.
 - `ClauseForm` is per-row because the charter's surfaces split cleanly:
-  HttpServlet/Endpoint/gRPC bases are EXTENDS; WebSocketHandler/JMS
-  MessageListener/Quartz Job are IMPLEMENTS. A row whose base can be BOTH
-  is expressed as two rows sharing the family id (the one-row-per-site-form
-  discipline, PLAN-262 §1.1's round-3 finding 1).
+  HttpServlet/Endpoint are EXTENDS; WebSocketHandler/JMS MessageListener/
+  Quartz Job are IMPLEMENTS. A row whose base can be BOTH is expressed as
+  two rows sharing the family id (the one-row-per-site-form discipline,
+  PLAN-262 §1.1's round-3 finding 1).
+- **The schema is FIXED-FQN only** (round-1 finding 4): no
+  pattern/selector field. The gRPC surface (application-specific
+  generated FQNs) CANNOT be expressed without a selector, and its only
+  stable base member `bindService()` is `public final` in generated
+  `*ImplBase` — an own-method member selector can never match it, so a
+  pattern row would be silently inert (the primary AGENTS inert-field
+  prohibition). gRPC therefore stays a LEDGER sub-entry routed to #267's
+  call-site rows (§1.7), where `bindService()` CALL SITES are the honest
+  evidence shape. A pattern-selector field is a future schema extension
+  that must land WITH a row whose member selector provably mints.
 - `frameworks` is a list of framework ids ("spring-boot", "quarkus"): the
   engine mints only when the active framework is in the row's list.
   jakarta/javax standard surfaces list both; Spring-specific bases
   (WebSocketHandler, QuartzJobBean) list spring-boot only.
-- The gRPC pattern row adds a `MatchSelector` field? NO — the pattern is
-  a SCHEMA-FIT decision the charter routes to plan review: §1.4 rules it
-  as a separate `endsWith` selector field ONLY IF the ruling lands it
-  (see below); the default schema above stays fixed-FQN.
+- The row carries NO gate/co-annotation fields: every field above is
+  consumed by the engine or the consistency tests (the pilot's
+  inert-field discipline — if a future row needs a field, the field
+  lands with it).
 
 ### 1.2 The engine (rows, never per-family scanners)
 
@@ -143,29 +159,57 @@ Design notes:
 
 1. For each selected file, each declared type (the Quartz loop shape:
    `typeDeclarations` × `typeContaining`): skip anonymous owners
-   (`isAnonymousOwner`, the k155 decline), skip non-class kinds for
-   EXTENDS rows (an interface cannot extend a class; IMPLEMENTS rows
-   accept class kinds only too — interfaces implementing an interface
-   transitively still need a concrete class at runtime; bounded: classes
-   only, documented), skip local types, skip abstract (the Quartz shape
-   gate — abstract-base false-silence recorded §3), require static-member
-   evidence when nested (JLS 8.5, the Quartz helper).
-2. Resolve the clause spelling(s) through the §2 matrix (the guards
-   reuse `InheritedSuperclassResolution.extendedSuperclass` machinery
-   for EXTENDS and a parallel implements-clause reader for IMPLEMENTS;
-   both consult the SAME guard set — see §2).
+   (`isAnonymousOwner`, the k155 decline), skip local types (a local
+   class's header sits inside a method block; JLS 6.3 scope makes the
+   clause-matrix cells for locals vacuous by construction — the guards
+   exclude locals too, TextLayer12:97/:120-126 — so the skip IS the
+   derived cell, not a silent gap), skip abstract (the Quartz shape
+   gate — abstract-base false-silence recorded §3), require
+   static-member evidence when nested (JLS 8.5, the Quartz helper).
+   KIND GATE (round-1 finding 5): EXTENDS rows accept kind "class" only
+   (an enum cannot extend a class; a record cannot; an interface's
+   `extends` lists interfaces, never a class). IMPLEMENTS rows accept
+   class, enum, AND record — `enum X implements MessageListener` and
+   `record X(Message m) implements MessageListener` (with an explicit
+   own `onMessage`) are real runtime listener shapes; interfaces
+   DECLINE (an interface extending the contract is not a runtime
+   instance; the concrete implementor matches in its own right —
+   documented bounded call, one clause level).
+2. Resolve the clause spelling(s) through the §2 matrix in one of TWO
+   guard modes (the round-1 finding-2/3/6 ruling):
+   - `HEADER` (the NEW rows): javac-accurate — the type's OWN member
+     namesake does NOT shadow at its own clause (JDK-4901280, the
+     `memberTypeShadowsImportForHeader` form, TextLayer12:170-189,
+     javac-probed), while enclosing-chain member namesakes and
+     inherited member namesakes DO (body-scoped guard +
+     `inheritedMemberTypeShadowsImport`), same-CU top-level and
+     same-package namesakes per rows 4b/5, wildcard per row 7.
+   - `LEGACY` (the quartz consult only, §1.6): today's exact forms —
+     arm-B: the body-scoped `memberTypeShadowsImportFor` (fires on
+     self-members — the documented over-decline, pinned §2.1 axis 11);
+     arm-A: `implementsNamedInterface` verbatim (NO guards — the
+     ADMIT-direction gap, pinned §2.1 axis 11).
+   The implements-clause reader uses the depth-aware
+   `topLevelKeywordIndex`/`keywordIndexAfter` machinery (the extends
+   precedent) with `permits` termination — the existing
+   `implementsNamedInterface`'s plain `keywordIndex` is preserved ONLY
+   inside the LEGACY arm-A consult; the empirical probe list (§4
+   RED_266_01) covers the reader's boundary shapes before GREEN.
 3. A row matches when a clause spelling resolves to one of the row's
-   `canonicalFqns` (or the §1.4 pattern rule for gRPC).
+   `canonicalFqns` (fixed FQNs; a qualified spelling must EQUAL one).
 4. The member selector: for the matched type, its OWN methods (the
-   Quartz `declaringTypeOf` discipline) with `name` equal and parameter
-   count equal and each parameter resolving canonically
-   (`resolveKnownFrameworkType` with the member's per-parameter set) to
-   the expected FQN — the `execute(JobExecutionContext)` precedent
-   (entryMethod 186-208). Inherited or differently-shaped overloads are
+   Quartz `declaringTypeOf` discipline) with `name` equal, parameter
+   count equal, and each parameter resolving canonically to one of the
+   member's expected FQNs — GENERIC STRIPPING RULING (round-1 finding
+   7): `resolveKnownFrameworkType` already strips balanced generic
+   arguments (`stripBalancedGenericArguments`, FrameworkLayer00:158),
+   so `WebSocketMessage<?>` matches `WebSocketMessage` — the probe
+   list verifies `<?>`, nested generics, and whitespace-qualified
+   generics empirically. Inherited or differently-shaped overloads are
    not followed (documented false-silence, §3).
-5. Emit `FrameworkEntrypointMethod` roots: kind = row family (e.g.
-   "servlet"), mechanism = the member name, symbols = the resolved
-   clause spelling + member signature; consumed by the fact channel.
+5. Emit `FrameworkEntrypointMethod` roots: kind = row family, mechanism
+   = the member name, symbols = the resolved clause spelling + the
+   member signature; consumed by the fact channel.
 
 ### 1.3 The fact channel
 
@@ -174,37 +218,41 @@ scanner)` — the `listenerFacts` shape (the metadata-gated ladder via the
 shared `entrypointFact` builder), added to `entrypointFacts`' assembly.
 Fact kind `framework_entrypoint`; caller identity per row family ("servlet
 container (HTTP service method dispatch)" etc.); evidence kind
-`spi_super_type` with attributes mechanism/kind + annotationMetadata? NO —
-the #160 channel: `metadataId` per row (a NEW family id per row family,
-e.g. "servlet-entrypoints", "websocket-endpoint-entrypoints",
-"websocket-handler-entrypoints", "jms-message-listener-entrypoints",
-"grpc-service-base-entrypoints", and the EXISTING
-"spring-quartz-job-registrations" for the migrated quartz rows); the
-limitation text states the runtime-container gap per family. Ceiling
-POSSIBLE when the family metadata is observed, UNRESOLVED otherwise —
-never DEFINITE (the #160 table; provider-lane DEFINITE ladders are out
-of scope).
+`spi_super_type` with mechanism/kind attributes + the #160 channel:
+`metadataId` per row (a NEW family id per row family —
+"servlet-entrypoints", "websocket-endpoint-entrypoints",
+"websocket-handler-entrypoints", "jms-message-listener-entrypoints"; the
+quartz rows keep the EXISTING "spring-quartz-job-registrations" and are
+EXCLUDED from this generic minting — their facts flow through
+`quartzFacts` only, §1.6); the limitation text states the
+runtime-container gap per family. Ceiling POSSIBLE when the family
+metadata is observed, UNRESOLVED otherwise — never DEFINITE (the #160
+table; provider-lane DEFINITE ladders are out of scope). GREEN TASK
+(round-1 finding 8): the new family ids are added to the #160 ceiling
+table in the BFMRF javadoc (:28-60) — the contract declaration surface
+must move with the rows that consume it.
 
-### 1.4 The gRPC pattern ruling (the charter's schema-fit call)
+### 1.4 The gRPC ruling (round-1 findings 1+4: DEFERRAL)
 
-Proposed ruling (plan-review rules): the gRPC row uses a conservative
-`ends-with` selector on the EXTENDS-clause spelling, admitted when BOTH
-(a) the spelling matches `*Grpc.*ImplBase` (qualified nested form, both
-segments — a bare `*ImplBase` simple spelling never matches), and (b)
-the simple-spelling shadow guards of §2 all decline (no single-type
-import conflict, no same-CU/same-package/inherited namesake) — the
-generated outer class is application-specific, so canonical-FQN identity
-is impossible by construction. The base's own package is unresolvable in
-the fragment when generated sources are unselected: the row trusts the
-qualified nested SPELLING pattern (admit-direction, bounded by the
-pattern's two-segment shape), ceiling metadata-gated POSSIBLE with the
-limitation naming the pattern trust. Fabrication risk: an application
-class coincidentally matching `XxxGrpc.XxxImplBase` that is not a gRPC
-base — accepted as a bounded POSSIBLE with the limitation stated
-(abstention-safe: the row cannot be DEFINITE and the pattern is
-two-segment constrained). If review rejects this, the fallback is a
-ledger sub-entry deferring gRPC (the schema then lands without the
-selector field and gRPC stays declared-not-covered).
+The gRPC surface stays a LEDGER sub-entry, routed to #267. Grounds:
+(a) the base FQNs are application-specific (`GreeterGrpc.GreeterImplBase`),
+  so fixed-FQN identity is impossible by construction, and a
+  pattern/ends-with selector cannot be validated against a canonical
+  set — the qualified spelling's first segment is itself a name subject
+  to JLS 6.4.1 (round-1 finding 9: a lookalike `import other.GreeterGrpc;`
+  rebinds the whole spelling), so the admit conditions would be
+  trust-the-spelling with no canonical anchor;
+(b) the member selector cannot mint: the generated base's only stable
+  member `bindService()` is `public final` in `*ImplBase`, so an
+  application subclass can never override it — the own-method
+  discipline yields zero matches and the row would be silently inert
+  (AGENTS's primary prohibition);
+(c) the application's service methods are named by the generated
+  `bindService()` CALL SITE (the DSL/registry-c shape), which is #267's
+  chartered seam.
+The revised ledger entry (§1.8) carries gRPC with the #267 link and
+these grounds; a future pattern-selector schema extension must land
+together with a member selector that provably mints.
 
 ### 1.5 The first rows
 
@@ -212,9 +260,8 @@ selector field and gRPC stays declared-not-covered).
   `javax.servlet.http.HttpServlet`; members doGet/doPost/doPut/doDelete/
   doHead/doOptions/doTrace ×(HttpServletRequest, HttpServletResponse —
   jakarta+javax sets per parameter); both frameworks. (service() is the
-  container's final dispatch entry — deliberately NOT a row member: it
-  is inherited from HttpServlet verbatim and a user override is the
-  container's own dispatch, not an application surface; review rules.)
+  container's own dispatch, not an application surface; bounded out,
+  documented in the row rationale.)
 - **websocket Endpoint** (EXTENDS): `jakarta.websocket.Endpoint` +
   `javax.websocket.Endpoint`; members onOpen(Session, EndpointConfig),
   onClose(Session, CloseReason), onError(Session, Throwable) — jakarta +
@@ -222,59 +269,54 @@ selector field and gRPC stays declared-not-covered).
 - **websocket handler** (IMPLEMENTS):
   `org.springframework.web.socket.WebSocketHandler`; members
   afterConnectionEstablished(Session), handleMessage(Session,
-  WebSocketMessage), afterConnectionClosed(Session, CloseStatus),
-  handleTransportError(Session, Throwable); spring-boot only.
+  WebSocketMessage — generic `<?>` stripped per §1.2 step 4),
+  afterConnectionClosed(Session, CloseStatus), handleTransportError(
+  Session, Throwable); spring-boot only.
 - **JMS listener** (IMPLEMENTS): `jakarta.jms.MessageListener` +
   `javax.jms.MessageListener`; member onMessage(Message); both
-  frameworks. (Spring-Kafka/AWSSQS MessageListener interfaces are NOT
-  covered — distinct packages, separate rows if chartered; §3.)
-- **gRPC service base** (EXTENDS, pattern — §1.4): members are
-  bindService()? NO — the APPLICATION surface is the generated base's
-  abstract methods (e.g. `sayHello`), whose names are application-
-  specific: the member selector for the pattern row is the type's own
-  methods that OVERRIDE a base member — unprovable in the fragment. The
-  bounded member selector: the type's own `bindService()` override plus
-  … ruling needed: the row mints the TYPE-level entrypoint evidence
-  (the extends match) and lists as symbols the extends spelling; the
-  member-level fact is minted only for methods the fragment CAN prove
-  are overrides: NONE today → the row's member list is EMPTY and the
-  fact anchors on the type's own no-arg … NO. Decision: the gRPC row
-  anchors the framework_entrypoint fact on the class-level declaration
-  with an EMPTY member list is not expressible in
-  `FrameworkEntrypointMethod` (method is required). RULING: the gRPC
-  row mints facts ONLY for the type's own methods annotated
-  `@io.grpc.stub.annotations.RpcMethod` — also generated-specific. The
-  honest bounded call: gRPC member selection requires call-site
-  evidence (registry-c's bindService() call sites, #267's natural
-  shape). gRPC therefore lands as: the ROW schema carries the pattern
-  selector; the row is DECLARED but its member selector is the type's
-  own `bindService()` (the one base member with a stable name) —
-  minting a fact for `X#bindService` as the reachable surface, with the
-  limitation naming that service methods are minted by #267's
-  call-site rows. Review rules this; fallback = ledger deferral (§1.4).
-- **quartz migration** (owned boundary, §1.6): `org.quartz.Job`
+  frameworks; accepts class/enum/record implementors (§1.2 step 1).
+  (Spring-Kafka/AWSSQS MessageListener interfaces are NOT covered —
+  distinct packages, separate rows if chartered; §3.)
+- **quartz migration rows** (owned boundary, §1.6): `org.quartz.Job`
   (IMPLEMENTS, member execute(JobExecutionContext)) and
   `org.springframework.scheduling.quartz.QuartzJobBean` (EXTENDS,
-  member executeInternal(JobExecutionContext)), spring-boot only.
+  member executeInternal(JobExecutionContext)), spring-boot only —
+  landed as REGISTRY DATA consulted by the existing gate in LEGACY
+  guard mode; excluded from the generic fact minting.
 
 ### 1.6 The Quartz boundary migration (behavior-identical, zero-edit)
 
-`QuartzJobRegistrationScanning`'s arm-A/B gate consults the SPI engine's
-clause resolution (the two quartz rows), replacing `extendsQuartzJobBean`'s
-inline resolution and the `implementsNamedInterface` arm-A consult — the
-registrar-site DISCOVERY (`QuartzRegistrarSiteScanning.registrarSites`),
-the registrar matching (`jobNameMatches`), and the `quartzFacts` evidence
-shape are UNTOUCHED (#267's seam). The quartz facts keep their richer
-registrar evidence and DO NOT gain a second fact through
-`spiSuperTypeFacts` — the quartz rows are EXCLUDED from the generic fact
-minting (their facts flow through quartzFacts only; the engine's row set
-for fact-minting is the non-quartz rows). Existing quartz tests stay
-green zero-edit; the migration is REFACTOR-grade (behavior-identical),
-landing under green tests as its own commit. Arm-A's shadow-guard gap
-(§0: implementsNamedInterface has no guards) is PRESERVED for arm-A in
-the migration (behavior-identity) and the matrix cell (§2 row 4) pins it
-as a documented decline-direction residual — closing it is a behavior
-change that needs its own charter note (review ruling).
+The two quartz rows land as REGISTRY DATA and `QuartzJobRegistrationScanning`'s
+arm-A/B gate consults the engine's clause resolution in **LEGACY guard mode**
+(§1.2 step 2): arm-B's consult reproduces `extendsQuartzJobBean` exactly
+(body-scoped `memberTypeShadowsImportFor` + the inherited-namesake guard +
+`resolveKnownFrameworkType` against the one-FQN set), arm-A's consult
+reproduces `implementsNamedInterface` verbatim (NO guards — the
+ADMIT-direction gap, round-1 finding 3). ARM PRECEDENCE (round-1 finding 6):
+the arm-B-wins-when-both-match rule STAYS in the quartz scanner's own flow
+(it consults the engine twice — the arm-B row first, arm-A only on arm-B
+decline — so no engine precedence field exists); the engine is a clause
+resolver, not a precedence engine. The registrar-site DISCOVERY
+(`QuartzRegistrarSiteScanning.registrarSites`), the registrar matching
+(`jobNameMatches`), and the `quartzFacts` evidence shape are UNTOUCHED
+(#267's seam). The quartz facts keep their richer registrar evidence and DO
+NOT gain a second fact through `spiSuperTypeFacts` — the quartz rows are
+EXCLUDED from the generic fact minting (their facts flow through
+quartzFacts only; the engine's row set for fact-minting is the non-quartz
+rows). Existing quartz tests stay green zero-edit; the migration is
+REFACTOR-grade (behavior-identical), landing under green tests as its own
+commit. BOTH legacy gaps are pinned as cells with boundary comments +
+issue links (§2.1 axis 11), so closing either is a loud, deliberate
+behavior change:
+- the arm-A implements-clause gap is ADMIT/fabrication-direction: a
+  member/inherited namesake `Job` binds the clause under javac while the
+  gate admits `org.quartz.Job` — fact-level fabrication still requires a
+  `jobNameMatches` registrar hit (the bounded seam), but the GATE-level
+  match is fabricated; the primary bug class per AGENTS, preserved ONLY
+  under the zero-edit constraint, owner-noted at review;
+- the arm-B self-member over-decline (body-scoped guard fires on the
+  type's own member namesake; javac binds the import per JDK-4901280) is
+  FALSE-SILENCE-direction, likewise preserved behavior-identically.
 
 ### 1.7 The hybrid dispositions (the charter's plan-review calls)
 
@@ -298,9 +340,11 @@ change that needs its own charter note (review ruling).
 
 Ledger entry 1 flips: `spi-super-type-surfaces` (NOT_COVERED) is REPLACED
 by `spi-super-type-hybrid-surfaces` (FALSE_SILENCE, NOT_COVERED,
-rationale naming RouterFunction→#267, @ApplicationPath's two halves,
-@ServerEndpoint's annotation half, Spring-Kafka MessageListener, and the
-member-selector residuals of §3). The independent required-surface
+rationale naming RouterFunction→#267, gRPC service bases→#267 (the §1.4
+deferral grounds: application-specific FQNs + the `final` bindService
+member), @ApplicationPath's two halves, @ServerEndpoint's annotation
+half, Spring-Kafka MessageListener, and the member-selector residuals
+of §3). The independent required-surface
 inventory in `ledgerCoversTheIndependentRequiredSurfaceInventory` moves
 with it (one change, per its own contract). NEW machine checks (the
 pilot's consistency-test extension pattern):
@@ -325,23 +369,29 @@ Quartz/FLPATH-5124 machinery applied at the clause site:
 | 1 | Qualified spelling (`extends jakarta.servlet.http.HttpServlet`, `implements jakarta.jms.MessageListener`) | the named type | ADMIT when the FQN is in the row's canonical set; DECLINE otherwise (a qualified lookalike package never matches) |
 | 2 | Simple + canonical single-type import | the import | ADMIT (resolveKnownFrameworkType import arm) |
 | 3 | Simple + NONcanonical single-type import | the import | DECLINE (the import resolves first; binds elsewhere — ambiguity abstains empty) |
-| 4 | Simple + same-CU namesake (member or top-level) | the namesake | DECLINE at the clause (shadows the import, JLS 6.4.1; the member guard `memberTypeShadowsImportFor` + top-level guard, the InheritedSuperclassResolution order) |
+| 4a | Simple + SAME-CU MEMBER namesake in the type's OWN body, WITH canonical import | the IMPORT (JDK-4901280: the own header is outside the member's scope; the javac-probed `memberTypeShadowsImportForHeader` form, TextLayer12:170-189) | ADMIT under HEADER mode (the NEW rows — javac-accurate); DECLINE under LEGACY arm-B (the body-scoped guard fires on self-members — the preserved over-decline, pinned axis 11) |
+| 4b | Simple + member namesake in an ENCLOSING type, or same-CU TOP-LEVEL namesake | the namesake | DECLINE (shadows the import, JLS 6.4.1/6.3 — the enclosing chain is in scope at the clause; `memberTypeShadowsImportFor` + top-level guard, the InheritedSuperclassResolution order) — both modes |
 | 5 | Simple + same-package namesake (any position, unique) | the namesake | DECLINE unless it IS the canonical FQN (pathological same-package canonical — family decline, ledger 9) |
-| 6 | Simple + inherited member namesake (single level, cross-file) | the inherited member | DECLINE (`inheritedMemberTypeShadowsImport` — the lived arm-B fabrication bug class) |
+| 6 | Simple + inherited member namesake (single level, cross-file) | the inherited member | DECLINE (`inheritedMemberTypeShadowsImport` — the lived arm-B fabrication bug class) — both modes |
 | 7 | Simple + on-demand import of a canonical package | possibly the canonical type | DECLINE — entry gates stay strict family-wide (#264's four pins; the marker channel does not exist for facts) |
 | 8 | Simple + no import, no namesake, no wildcard | unresolvable | DECLINE (resolveReferenceType abstains) |
-| 9 | Type-first-segment qualified spelling (`extends GreeterGrpc.GreeterImplBase`) | import-dependent | gRPC pattern row only: the §1.4 ruling; fixed-FQN rows DECLINE (never a canonical FQN) |
-| 10 | Whitespace-qualified spelling | — | no occurrence (family residual, PLAN-250 §10.3) |
-| 11 | Same-package CANONICAL file (`package jakarta.servlet.http;` declaring HttpServlet) | the same-package type | DECLINE (family-wide pathological, ledger 9) |
+| 9 | LOCAL class declared type | n/a | vacuous by scope — local types are skipped (§1.2 step 1) and the guards exclude them (TextLayer12:97/:120-126); a local-class cell can never fire (JLS 6.3: the clause site's in-scope names are the file's, not the block's) — derived closed, not silently open |
+| 10 | Type-first-segment qualified spelling (`extends Other.Base`) | import-dependent | DECLINE (never a canonical FQN — the fixed-FQN row cannot match; the gRPC shape this used to cover is deferred, §1.4) |
+| 11 | Whitespace-qualified spelling | — | no occurrence (family residual, PLAN-250 §10.3) |
+| 12 | Same-package CANONICAL file (`package jakarta.servlet.http;` declaring HttpServlet) | the same-package type | DECLINE (family-wide pathological, ledger 9) |
+| 13 | ENUM/RECORD implementor (`enum X implements MessageListener`) | the interface | ADMIT for IMPLEMENTS rows (§1.2 step 1's kind gate); EXTENDS rows: impossible (enums/records cannot extend a class) — derived closed |
 
 Pairwise interactions probed per row: namesake × import (rows 3/4 — the
 import present vs absent), namesake × clause form (extends vs implements),
 namesake × nesting (top-level subclass vs nested — the enclosing-chain
-walk), wildcard × namesake (row 7 with each namesake present — the
-wildcard never arms the gate regardless), qualified × lookalike (row 1
-against a same-package `demo.HttpServlet`-style spelling), member-shape ×
-clause (matched clause + wrong member shape declines; unmatched clause +
-right member shape declines).
+walk), SELF-member × guard mode (row 4a: HEADER admits, LEGACY arm-B
+declines — the mode split IS the interaction), wildcard × namesake (row 7
+with each namesake present — the wildcard never arms the gate
+regardless), qualified × lookalike (row 1 against a same-package
+`demo.HttpServlet`-style spelling), member-shape × clause (matched
+clause + wrong member shape declines; unmatched clause + right member
+shape declines), kind × clause (enum/record implementor admits on
+IMPLEMENTS rows, row 13).
 
 ## 2.1 Cells — GENERATED per row (the mandatory trust mechanism)
 
@@ -362,8 +412,12 @@ applicable axis, one named dynamic test with a fresh fixture root:
    mechanism = member name.
 3. javax-admit (rows with javax spellings).
 4. qualified-admit (all rows): fully qualified clause spelling, no import.
-5. same-CU-namesake-decline (all rows): canonical import + member/top-level
-   namesake → 0 facts.
+5. same-CU-namesake-decline (all rows): canonical import + member in an
+   ENCLOSING type / same-CU top-level namesake → 0 facts. Plus the
+   SELF-member header-scope PIN (row 4a, HEADER mode): canonical import
+   + a member namesake in the type's OWN body → ADMITS (1 fact) — green
+   only after GREEN (the JDK-4901280 pin; RED-exempt as a
+   documented-behavior cell, noted in the commit message).
 6. same-package-namesake-decline: same-package lookalike file, no import →
    0 facts (pre-GREEN trivially green; post-GREEN load-bearing).
 7. inherited-namesake-decline: enclosing type's superclass contributes the
@@ -372,21 +426,25 @@ applicable axis, one named dynamic test with a fresh fixture root:
    0 facts (the #264 strict-gate pin, SPI edition).
 9. member-shape cells (all rows): matched clause + (a) no own member,
    (b) wrong parameter type, (c) wrong arity, (d) inherited member only,
-   (e) abstract type → 0 facts; own correctly-shaped member → 1 fact.
+   (e) abstract type → 0 facts; own correctly-shaped member → 1 fact;
+   (f) generic parameter spelling (`WebSocketMessage<?>`) → 1 fact (the
+   §1.2 step-4 stripping ruling, empirically probed).
 10. metadata ladder (one row): canonical fixture WITHOUT metadata
     observation → UNRESOLVED with the incomplete-metadata limitation;
     with → POSSIBLE (the #160 ladder cell).
 11. quartz regression pins (migration, §1.6): the existing quartz cells
     stay green zero-edit; NEW pins assert the migrated gate's
-    behavior-identity on the arm-A shadow gap (§1.6) — a lookalike
-    member namesake at the implements clause of a Job impl STILL admits
-    arm-A today (the gap) → the pin asserts today's behavior with a
-    boundary comment + issue link, so closing the gap later fails
+    behavior-identity on BOTH legacy gaps — (a) the arm-A shadow gap: a
+    member/inherited namesake `Job` at the implements clause of a Job
+    impl STILL admits arm-A today (ADMIT-direction, the fabrication
+    gap); (b) the arm-B self-member over-decline: a `QuartzJobBean`
+    member namesake in the type's own body STILL declines arm-B today
+    (FALSE-SILENCE-direction). Both pins assert today's behavior with
+    boundary comments + issue links, so closing either gap later fails
     loudly (the pin-the-miss discipline).
 
 Per-kind harness: servlet/websocket/jms rows assert framework_entrypoint
-facts; the gRPC pattern row (if ruled in) asserts its bounded member
-selector; fixture-precondition rules per the pilot (§2.1's a/b/c):
+facts; fixture-precondition rules per the pilot (§2.1's a/b/c):
 per-cell roots, arm isolation (only the probed name is lookalike),
 canonical-held siblings.
 
@@ -401,20 +459,23 @@ canonical-held siblings.
   family-wide miss). False-silence, ledger'd, issue link #266 close-out.
 - On-demand-import gate decline (row 7): family-wide, ledger 9; the SPI
   axis-8 cells pin it per row.
-- The implements-clause shadow gap (arm-A quartz + the NEW implements
-  rows): the NEW rows' engine CLOSES the gap for their own sites (the §2
-  guards run at both clause forms); the MIGRATED quartz arm-A preserves
-  today's gap behavior-identically and PINS it (§2.1 axis 11) — closing
-  it is a follow-up behavior change, owner's call.
+- The quartz legacy gaps (round-1 finding 3 relabel): the MIGRATED
+  arm-A implements-clause gap is ADMIT/fabrication-direction (a namesake
+  binds the clause under javac while the gate admits org.quartz.Job —
+  fact-level fabrication bounded by the registrar seam), and the
+  arm-B self-member over-decline is FALSE-SILENCE-direction; both
+  preserved behavior-identically under the zero-edit constraint and
+  pinned (§2.1 axis 11) — closing either is a follow-up behavior
+  change, owner's call. The NEW rows' engine runs HEADER mode and
+  closes both shapes for its own sites.
 - Spring-Kafka/AWSSQS MessageListener, WebSocketSessionDecorator-style
   intermediates, Servlet 3.0 `@WebServlet` (annotation identity, the
-  @ServerEndpoint analog), GenericServlet/Filter: not chartered;
-  ledger'd in the revised hybrid entry with follow-up links.
-- gRPC pattern trust (§1.4): admit-direction bounded by the
-  two-segment pattern + POSSIBLE ceiling + limitation text; fallback =
-  deferral (review ruling).
-- The service() dispatch member: not a row member (container dispatch);
-  documented in the servlet row's rationale.
+  @ServerEndpoint analog), GenericServlet/Filter, service() overrides
+  (container dispatch): not chartered or bounded out; ledger'd in the
+  revised hybrid entry with follow-up links / row rationales.
+- gRPC service bases: DEFERRED to #267 (§1.4) — the revised hybrid
+  ledger entry carries the grounds (application-specific FQNs, the
+  `final` bindService member, the call-site evidence shape).
 
 ## 4. TDD protocol and gates (AGENTS.md)
 
@@ -430,8 +491,19 @@ canonical-held siblings.
   don't exist; the RED commit carries the generator and the SPI row
   SPECS in test code, the pilot's RED discipline). Receipt: the
   axis-prediction table's empirical result in the commit message.
+  EMPIRICAL BOUNDARY PROBES (round-1 finding 7, AGENTS
+  boundary-conditions rule — scratch probes OUTSIDE the tree, before
+  GREEN, receipts in the commit message): (a) the implements-clause
+  reader's index arithmetic on empty/single-char/prefix-suffix-overlap
+  headers (`implements` absent, `permits` adjacent, annotation arguments
+  containing the words); (b) generic parameter stripping
+  (`WebSocketMessage<?>`, nested `Map<String,List<X>>`, whitespace
+  forms) through `stripBalancedGenericArguments` +
+  `resolveKnownFrameworkType`; (c) the depth-aware `topLevelKeywordIndex`
+  on headers whose type-parameter bounds precede the clause.
 - **GREEN_266_01**: production `SpiSuperTypeRegistry` + engine +
-  fact channel + ledger flip + doc updates; generator reads production
+  fact channel + the #160 ceiling-table rows for the new family ids +
+  ledger flip + doc updates; generator reads production
   rows. Gates after (heavy-slot protocol): `make adapter-test` zero
   failures, `make java-lint` zero findings (PMD headroom on the new
   classes).
