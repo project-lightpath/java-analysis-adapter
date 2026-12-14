@@ -1,0 +1,224 @@
+package com.projectlightpath.analysis.java;
+
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.Kind;
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.RowSpec;
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.assertRouteConsumes;
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.assertRouteProduces;
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.lookalikeSource;
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.quarkusRoutes;
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.rows;
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.write;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.TestFactory;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * #262 generated matrix — the four media rows (Consumes/Produces ×
+ * class block/method block). The class gate, verb, and the sibling
+ * media annotation are held canonical (qualified spellings — arm
+ * isolation); only the probed media annotation varies. RED stage:
+ * axes 1 lookalike, 5 namesake-shadow (method rows), 8 mixed FAIL on
+ * the unchanged tree; axes 2 canonical (the MediaType constant-map
+ * pin), 3 javax, 4 qualified, 6 header-scope (class rows), 9 leak-pin
+ * pass.
+ */
+final class GeneratedRouteMediaSurfaceMatrixTest {
+
+  @TempDir
+  Path temp;
+
+  private static final String CALLEE = "demo.Usage#h";
+
+  private List<RowSpec> mediaRows() {
+    return rows().stream()
+        .filter(row -> row.kind() == Kind.ROUTE_MEDIA_CLASS
+            || row.kind() == Kind.ROUTE_MEDIA_METHOD)
+        .toList();
+  }
+
+  @TestFactory
+  Collection<DynamicTest> matrix() {
+    List<DynamicTest> tests = new ArrayList<>();
+    for (RowSpec row : mediaRows()) {
+      String name = row.simpleName();
+      boolean classBlock = row.kind() == Kind.ROUTE_MEDIA_CLASS;
+      String prefix = (classBlock ? "class-" : "method-") + name.toLowerCase();
+      ValueAssertion assertValues =
+          "Consumes".equals(name)
+              ? AnnotationSurfaceMatrixSupport::assertRouteConsumes
+              : AnnotationSurfaceMatrixSupport::assertRouteProduces;
+
+      tests.add(cell(row, "lookalike-decline", () -> {
+        Path root = root(prefix, "lookalike");
+        write(root, "demo/" + name + ".java", lookalikeSource(row));
+        write(root, "demo/Usage.java",
+            usage(classBlock,
+                "@jakarta.ws.rs.Path(\"/r\")\n@" + name + "(\"text/csv\")",
+                "  @jakarta.ws.rs.GET public String h(String r) { return r; }"));
+        // The lookalike media value never extracts: the route carries
+        // no fabricated media value.
+        assertValues.accept(quarkusRoutes(temp, root), CALLEE, List.of());
+      }));
+      tests.add(cell(row, "canonical-admit", () -> {
+        Path root = root(prefix, "canonical");
+        write(root, "demo/Usage.java",
+            usage(classBlock,
+                "@jakarta.ws.rs.Path(\"/r\")\n@" + name
+                    + "(MediaType.APPLICATION_JSON)",
+                "  @jakarta.ws.rs.GET public String h(String r) { return r; }")
+                .replace("package demo;\n",
+                    "package demo;\nimport jakarta.ws.rs." + name
+                        + ";\nimport jakarta.ws.rs.core.MediaType;\n"));
+        // The MediaType constant-map pin (finding-3 semantics): the
+        // non-literal value answers exactly as today.
+        assertValues.accept(quarkusRoutes(temp, root), CALLEE, List.of("application/json"));
+      }));
+      tests.add(cell(row, "javax-admit", () -> {
+        Path root = root(prefix, "javax");
+        write(root, "demo/Usage.java",
+            usage(classBlock,
+                "@jakarta.ws.rs.Path(\"/r\")\n@" + name
+                    + "(MediaType.APPLICATION_JSON)",
+                "  @jakarta.ws.rs.GET public String h(String r) { return r; }")
+                .replace("package demo;\n",
+                    "package demo;\nimport javax.ws.rs." + name
+                        + ";\nimport javax.ws.rs.core.MediaType;\n"));
+        assertValues.accept(quarkusRoutes(temp, root), CALLEE, List.of("application/json"));
+      }));
+      tests.add(cell(row, "qualified-admit", () -> {
+        Path root = root(prefix, "qualified");
+        write(root, "demo/Usage.java",
+            usage(classBlock,
+                "@jakarta.ws.rs.Path(\"/r\")\n@jakarta.ws.rs." + name
+                    + "(\"application/json\")",
+                "  @jakarta.ws.rs.GET public String h(String r) { return r; }"));
+        assertValues.accept(quarkusRoutes(temp, root), CALLEE, List.of("application/json"));
+      }));
+      if (classBlock) {
+        tests.add(cell(row, "header-scope-pin-and-sibling-namesake", () -> {
+          Path self = root(prefix, "header-scope-self");
+          write(self, "demo/Usage.java",
+              "package demo;\n"
+                  + "import jakarta.ws.rs." + name + ";\n"
+                  + "@jakarta.ws.rs.Path(\"/r\")\n"
+                  + "@" + name + "(\"text/csv\")\n"
+                  + "public class Usage {\n"
+                  + "  public @interface " + name + " { String[] value(); }\n"
+                  + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+                  + "}\n");
+          // JDK-4901280: a self-member namesake does not shadow the
+          // import at its own class header (headerScoped=true) — the
+          // simple spelling still binds the import and extracts.
+          assertValues.accept(quarkusRoutes(temp, self), CALLEE, List.of("text/csv"));
+          Path sibling = root(prefix, "header-scope-sibling");
+          write(sibling, "demo/Usage.java",
+              "package demo;\n"
+                  + "import jakarta.ws.rs." + name + ";\n"
+                  + "@jakarta.ws.rs.Path(\"/r\")\n"
+                  + "@" + name + "(\"text/csv\")\n"
+                  + "public class Usage {\n"
+                  + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+                  + "}\n"
+                  + "class SiblingUsage {\n"
+                  + "  public @interface " + name + " { String[] value(); }\n"
+                  + "}\n");
+          // z23c10: the sibling's namesake is out of scope at Usage's
+          // own header — the import binds and extracts.
+          assertValues.accept(quarkusRoutes(temp, sibling), CALLEE, List.of("text/csv"));
+        }));
+      } else {
+        tests.add(cell(row, "namesake-shadow-decline", () -> {
+          Path root = root(prefix, "namesake");
+          write(root, "demo/Usage.java",
+              "package demo;\n"
+                  + "import jakarta.ws.rs." + name + ";\n"
+                  + "@jakarta.ws.rs.Path(\"/r\") public class Usage {\n"
+                  + "  public @interface " + name + " { String[] value(); }\n"
+                  + "  @" + name + "(\"text/csv\") @jakarta.ws.rs.GET"
+                  + " public String h(String r) { return r; }\n"
+                  + "}\n");
+          // JLS 6.4.1/6.3: the member namesake shadows the import at
+          // the method-annotation block — the media value declines.
+          assertValues.accept(quarkusRoutes(temp, root), CALLEE, List.of());
+        }));
+      }
+      tests.add(cell(row, "mixed-occurrence-values", () -> {
+        Path root = root(prefix, "mixed");
+        write(root, "demo/" + name + ".java", lookalikeSource(row));
+        String block = classBlock
+            ? "@jakarta.ws.rs.Path(\"/r\")\n@jakarta.ws.rs." + name
+                + "(\"application/json\")\n@" + name + "(\"text/csv\")"
+            : "@jakarta.ws.rs.Path(\"/r\")";
+        String method = classBlock
+            ? "  @jakarta.ws.rs.GET public String h(String r) { return r; }"
+            : "  @jakarta.ws.rs." + name + "(\"application/json\")\n"
+                + "  @" + name + "(\"text/csv\")\n"
+                + "  @jakarta.ws.rs.GET public String h(String r) { return r; }";
+        write(root, "demo/Usage.java", usage(classBlock, block, method));
+        // Per-occurrence filtering: only the canonical occurrence's
+        // value extracts.
+        assertValues.accept(quarkusRoutes(temp, root), CALLEE, List.of("application/json"));
+      }));
+      tests.add(cell(row, "leak-pin", () -> {
+        Path root = root(prefix, "leak");
+        write(root, "demo/Wrap" + name + ".java",
+            "package demo;\n"
+                + "import jakarta.ws.rs." + name + ";\n"
+                + "public @interface Wrap" + name + " {\n"
+                + "  " + name + " value();\n"
+                + "}\n");
+        String block = classBlock
+            ? "@jakarta.ws.rs.Path(\"/r\")\n@" + name + "(\"application/json\")\n"
+                + "@Wrap" + name + "(@" + name + "(\"text/csv\"))"
+            : "@jakarta.ws.rs.Path(\"/r\")";
+        String method = classBlock
+            ? "  @jakarta.ws.rs.GET public String h(String r) { return r; }"
+            : "  @" + name + "(\"application/json\")\n"
+                + "  @Wrap" + name + "(@" + name + "(\"text/csv\"))\n"
+                + "  @jakarta.ws.rs.GET public String h(String r) { return r; }";
+        write(root, "demo/Usage.java", usage(classBlock, block, method));
+        // Matrix row 10 (RESIDUAL_PINNED, ledger entry 10): the
+        // VALUE-nested media value still extracts after GREEN.
+        assertValues.accept(quarkusRoutes(temp, root), CALLEE,
+            List.of("application/json", "text/csv"));
+      }));
+    }
+    return tests;
+  }
+
+  /** One usage fixture: class block lines + body lines. */
+  private static String usage(boolean classBlock, String classBlockLines, String bodyLines) {
+    return "package demo;\n"
+        + classBlockLines + "\n"
+        + "public class Usage {\n"
+        + bodyLines + "\n"
+        + "}\n";
+  }
+
+  /** The media-attribute assertion shape (consumes or produces). */
+  @FunctionalInterface
+  private interface ValueAssertion {
+    void accept(SemanticCallFacts facts, String callee, List<String> expected);
+  }
+
+  private DynamicTest cell(RowSpec row, String axis, TestBody body) {
+    return DynamicTest.dynamicTest(
+        row.simpleName() + "/" + row.kind() + "/" + axis, body::run);
+  }
+
+  private Path root(String prefix, String label) {
+    return temp.resolve(prefix + "/" + label + "/src/main/java");
+  }
+
+  @FunctionalInterface
+  private interface TestBody {
+    void run() throws IOException;
+  }
+}
