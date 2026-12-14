@@ -114,6 +114,8 @@ class E2eScenarioSidecarValidationTest {
     candidateRow().set("profiles", profiles);
     IllegalStateException candidateError =
         assertThrows(IllegalStateException.class, () -> load());
+    assertTrue(candidateError.getMessage().contains("must be textual"),
+        candidateError.getMessage());
     assertTrue(candidateError.getMessage().contains("'profiles'"),
         candidateError.getMessage());
 
@@ -123,6 +125,8 @@ class E2eScenarioSidecarValidationTest {
     candidateRow().set("conditions", conditions);
     IllegalStateException conditionsError =
         assertThrows(IllegalStateException.class, () -> load());
+    assertTrue(conditionsError.getMessage().contains("must be textual"),
+        conditionsError.getMessage());
     assertTrue(conditionsError.getMessage().contains("'conditions'"),
         conditionsError.getMessage());
   }

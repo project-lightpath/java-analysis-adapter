@@ -172,6 +172,18 @@ merge.
 - E2eFixtureSupport's `asText()` readers stay as-is: the sidecar validator
   is the single choke point (fail-loud at load); duplicating type checks in
   the mapper would be redundant.
+- **Follow-up (impl-review round 1, finding 1 — MINOR, out of this
+  finding's scope):** the same asText() silent-coercion class remains in
+  the sidecar's ASSERTION-ENTRY readers — `requiredText`/`optionalText`
+  (~E2eScenarioSidecar:568-577) and `ExpectedEvidence.attributes` (~:422),
+  plus `scenarioId` (~:146). A mistyped `"relationshipType": 123` in
+  expectedFacts flows in as "123" and fails later as a no-match instead of
+  a load-time type error. The binding-envelope choke-point claim above
+  covers only the frameworkBindingMetadata rows. Successor plan candidate:
+  the same `must be textual` discipline on those readers.
+- Impl-review round 1, finding 3 (NIT, for the record): the GREEN code
+  inlines the textual loop rather than naming a `requireTextual` helper
+  as this plan sketched; behavior identical, PMD placement unaffected.
 
 ## Review record
 
@@ -199,3 +211,17 @@ merge.
   green regression pin). Two NITs folded: cells mutate via Jackson
   `ObjectNode.set` (not string replace); Item 5 adds the post-push
   `@coderabbitai full review` per AGENTS pre-push rule.
+
+## Implementation review record
+
+- **Round 1 (adversarial subagent, Engram-grounded):** SHIP, confidence
+  0.90. Plan alignment, equivalence completeness, self-pinning, and
+  boundary probes all verified green. Findings: (1) MINOR — same-class
+  coercion remains in the sidecar's assertion-entry readers
+  (requiredText/optionalText/ExpectedEvidence.attributes/scenarioId),
+  outside this finding's scope, recorded in Residuals as a successor-plan
+  candidate; (2) NIT — C6 arms 2-3 under-asserted vs the plan's letter
+  (folded: each arm now also pins `must be textual`); (3) NIT — helper
+  inlined instead of named `requireTextual`, behavior identical,
+  recorded in Residuals; (4) reminder — Item 5's PR-side actions leave
+  no repo artifact, executed on PR #271 before merge.
