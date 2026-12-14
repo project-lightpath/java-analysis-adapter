@@ -135,6 +135,14 @@ the live `ConfigurableListableBeanFactory`, and writes the
   (`containsSingleton`/`getSingleton` non-null); a `@Lazy` bean defined
   but never requested emits `active: false`. The container
   instantiating a bean IS the observation; a definition alone is not.
+  **Non-singleton scopes are a declared abstention (review R3-3):**
+  `containsSingleton`/`getSingleton` are definitionally singleton-only,
+  so a prototype/session bean that WAS instantiated would still read
+  `active: false` — a synthesized negative observation the "No
+  synthesis" clause forbids. Non-singleton-scoped app beans therefore
+  emit NO candidates row and NO binding rows referencing them, the same
+  declared-abstention bucket as inherited-superclass injection points
+  and `@Resource`/`@Inject` members.
 - **Abstention.** Where the harness cannot observe a single bound bean
   (no recorded edge that survives the F3 restriction, ambiguous type
   match, `ObjectProvider`/`Provider` shapes, collection/array/map
@@ -178,25 +186,43 @@ exactly this guard and nothing more:
     on the Lightwell-shaped chain: DI fact
     `AccountService#<init>(AccountRepository)` with `candidateCount=1`
     + a selected+active `resolvedBindings` row for the repository proxy
-    candidate → the DI fact grades DEFINITE and the
-    `SimpleJpaRepository#save` chain grades `proven_by_composition`;
-    the same context WITHOUT the binding row grades
-    `unique_candidate_wiring` (pinning both acceptance cells).
+    candidate → the DI fact grades DEFINITE with the
+    `bindingSelected`/`bindingMetadataId`/`selectionReason` evidence
+    attributes; the same context WITHOUT the binding row keeps the DI
+    fact POSSIBLE. **Pin channel (review R3-1):** the sidecar's
+    `assertMatches` sees only `SemanticCallFacts`, so the e2e scenarios
+    pin the FACT (certainty + binding evidence attributes) — the chain
+    `composition` grades are pinned at the query level, in new cells in
+    the `AttestationReverseChainCompositionTest` lane (PLAN-102
+    precedent): a demo-shaped chain whose DI wiring fact is
+    DEFINITE grades `proven_by_composition`, and PLAN-102's existing C1
+    keeps the POSSIBLE-wiring shape at `unique_candidate_wiring`. That
+    sanctions additive edits to
+    `AttestationReverseChainCompositionTest.java`.
     **Carrier (review R2-1):** the scenario sidecar's `analysisContext`
     object gains a `frameworkBindingMetadata` field (bare envelope:
     `candidates` / `resolvedBindings`), added to
     `E2eScenarioSidecar`'s allowed-field set and parsed alongside the
     existing fields; a new `spring-binding-metadata` context kind is
     added to `KNOWN_CONTEXT_KINDS`, and its
-    `E2eFixtureSupport` builder (built ON the existing
-    `springQuartzContext`-style Spring base so the
-    `spring-bean-annotations` OBSERVED marker is present, F8) reads the
+    `E2eFixtureSupport` builder (built ON the existing `springContext`
+    metadata families — `spring-bean-annotations` OBSERVED and friends,
+    F8; NOT `springQuartzContext`, which observes only
+    `spring-quartz-job-registrations`, review R3-4) reads the
     sidecar's rows into
     `AnalysisContext.FrameworkBindingMetadata`. This EXPLICITLY
     SANCTIONS edits to the existing test files
     `E2eScenarioSidecar.java`, `E2eScenarioSuiteTest.java`, and
     `E2eFixtureSupport.java` (AGENTS zero-edit rule) — additive only;
     every existing scenario's parse and context shape is unchanged.
+    **Sidecar grammar discipline (review R3-6):** the new field's rows
+    are parsed with the sidecar's fail-loud rules — row-level
+    `rejectUnknownFields` for both `candidates` and `resolvedBindings`
+    rows; a guard mirroring the `scope`/`includeGeneratedRoot` guards
+    rejecting `frameworkBindingMetadata` on any kind other than
+    `spring-binding-metadata`; and the builder hardcodes envelope
+    `schemaVersion "0.1.0"` (the sidecar's bare envelope omits it — the
+    loader requires it, so the fixture builder supplies it).
     The new scenarios run inside `E2eScenarioSuiteTest`, which is
     class-tagged `@Tag("sootup")` — the cells land in the fixed
     6 GB / parallelism-2 sootup execution by design (#206 lane rule,
@@ -274,15 +300,24 @@ New `SpringBindingMetadataCaptureTest` (harness emitter, stub-backed):
   through `AnalysisContextLoader` into `bindingCandidates` /
   `resolvedBindings` with the expected identities (the round-trip cell).
 
-Adapter grading cells (new e2e fixture scenario, e.g. `spring-binding-metadata/`):
+Adapter grading cells. **Two channels (R3-1):** the e2e scenarios
+(`spring-binding-metadata/`) pin the DI FACT through the sidecar
+(certainty + evidence attributes); the chain `composition` grades are
+pinned in new query-level cells in the `AttestationReverseChainCompositionTest`
+lane (demo-shaped facts, DEFINITE wiring → `proven_by_composition`;
+PLAN-102's C1 already pins the POSSIBLE shape at
+`unique_candidate_wiring`):
 
 - G1 demo shape WITH observed binding rows (context carries the
-  `spring-bean-annotations` OBSERVED marker — F8: without it
-  `uncertainMetadata` caps every cell at UNRESOLVED) → DI fact DEFINITE
-  (`container_selected_candidate`), chain `proven_by_composition`.
-- G2 demo shape WITHOUT binding rows → DI fact POSSIBLE, chain
-  `unique_candidate_wiring` (already pinned by PLAN-102 C1 at the query
-  level; G2 pins it through the full adapter pipeline).
+  `spring-bean-annotations` OBSERVED marker via the `springContext`
+  families — F8: without it `uncertainMetadata` caps every cell at
+  UNRESOLVED) → DI fact DEFINITE with `bindingSelected=true`,
+  `bindingMetadataId`, `selectionReason` evidence attributes. The
+  companion query-level cell: the same demo-shaped chain with that
+  DEFINITE wiring fact grades `proven_by_composition`.
+- G2 demo shape WITHOUT binding rows → DI fact POSSIBLE; companion
+  query-level shape is PLAN-102 C1 (`unique_candidate_wiring`);
+  G2 pins the fact through the full adapter pipeline.
 - G3 binding row `selected:false` for the only candidate → UNRESOLVED
   no-match fact (F1: `applyBindingSelection` collapses all-deselected
   rows to empty, and the empty-matches path emits UNRESOLVED — a
@@ -293,28 +328,41 @@ Adapter grading cells (new e2e fixture scenario, e.g. `spring-binding-metadata/`
   both pre- and post-guard (`applyBindingSelection` keeps both matches,
   so no exact arm fires — a characterization cell, R2-2).
 - G5b the guard's RED cell, with the exact row shape that realizes the
-  F2 window (R2-2): row 1 selects candidate X (active, with an active
-  candidates row), row 2 selects a candidate that is INACTIVE or absent
-  from the active set, so `matches` collapses to `[X]`,
-  `eligibleCandidateCount == 1`, `candidateMetadataActive(X) == TRUE`,
-  `metadata.size() == 1` — DEFINITE pre-guard via
-  `exactCandidateSelection`, POSSIBLE post-guard.
+  F2 window (R2-2, R3-5): row 1 selects candidate X (active, with an
+  active candidates row), row 2 selects a candidate that is
+  METADATA-ONLY and `active:false` (a source same-type candidate with
+  inactive metadata would stay in `qualifiedTypeMatches` and shift the
+  arm to `exactActiveSet` — either arm is blocked by the guard, but the
+  fixture uses the metadata-only shape so
+  `eligibleCandidateCount == 1` and the pre-guard DEFINITE comes via
+  `exactCandidateSelection` as stated) — DEFINITE pre-guard, POSSIBLE
+  post-guard.
 - G5c two AGREEING duplicate rows selecting the same candidate →
-  POSSIBLE post-guard (R2-6: duplicates abstain by design).
+  DEFINITE pre-guard (`matches=[X]`, `exactCandidateSelection` fires —
+  R3-7), POSSIBLE post-guard; the guard's second red cell.
 - G6 qualifier interaction: binding row carrying a qualifier that
   conflicts with the injection point's requested qualifiers → row
   dropped by `resolvedQualifiersCompatible` → POSSIBLE (F10.1).
+  **Envelope is `resolvedBindings`-ONLY (R3-2):** with a `candidates`
+  row for the surviving source candidate present,
+  `exactCandidateSelection` would fire on the surviving single match
+  and grade DEFINITE — the envelope must carry only the binding rows so
+  the dropped row actually degrades the grade.
 - G7 parameterIndex mismatch: row `parameterIndex=1` at a 2-arg
-  constructor's index 0 → row dropped → POSSIBLE (F10.2).
+  constructor's index 0 → row dropped → POSSIBLE (F10.2; same
+  `resolvedBindings`-only envelope rule as G6).
 - Declared harness abstentions (D2, tested at the harness level only):
-  inherited-superclass injection points and `@Resource`/`@Inject`
-  members emit no binding rows (F10.3, F10.4).
+  inherited-superclass injection points, `@Resource`/`@Inject`
+  members, and non-singleton-scoped beans emit no rows
+  (F10.3, F10.4, R3-3).
 
 ## TDD sequencing and gates
 
 - **RED_258**: H1–H17 (harness, against the mini-container stubs) +
-  G1, G3, G3b, G4, G5b, G6, G7 failing; G2 and G5a are characterization
-  cells that may already pass (allowed). G5b is the D3 guard's red cell.
+  the D3 guard's red cells G5b and G5c (grading DEFINITE pre-guard);
+  G1, G3, G3b, G4, G6, G7 pin existing ladder behavior and are
+  characterization cells (they pass as soon as the carrier exists);
+  G2 and G5a are likewise characterization.
 - **GREEN_258**: harness file + fixture scenarios + the D3
   contradiction guard, minimal.
 - **REFACTOR_258** if the harness grows past one cohesive emitter.
@@ -342,19 +390,22 @@ Adapter grading cells (new e2e fixture scenario, e.g. `spring-binding-metadata/`
 
 ## Confidence score
 
-**0.91** after two adversarial plan-review rounds (round 1: F1-F11;
-round 2: R2-1..R2-8, all incorporated — the scenario-carrier seam and
-its sanctioned test-file edits, the G5b row shape that makes the guard's
-red cell real, behavioral mini-container stubs for the H lane, the
-`runCapture` entry-point shape, the bare-envelope output contract,
-the duplicate-rows abstention note, sootup lane placement and PMD
-scope, and the Java-8 harness language floor). Round 2 verified the D3
-guard is sound and non-regressive against every existing test that
-builds selected rows (the only multi-selected-row test uses different
-parameterIndex values, so each injection point sees one row). High on
-the consuming seam and the grading guard; medium on the harness's
-runtime-boot mechanics for the real Lightwell app
-(evidence-step risk, not gate risk: the app boots a web server;
+**0.93** after three adversarial plan-review rounds (round 1: F1-F11;
+round 2: R2-1..R2-8; round 3: R3-1..R3-7, all incorporated — the
+two-channel pin design (sidecar pins the DI fact, the query-level lane
+pins the composition grades), the `resolvedBindings`-only envelopes for
+G6/G7, the non-singleton-scope abstention, the `springContext` base
+correction, the G5b metadata-only row shape, the sidecar fail-loud
+grammar rules, and the corrected RED characterization split with G5c as
+the guard's second red cell). Round 3 also PROBED AND CLEARED the
+harness's Spring-mechanics claims against Spring Framework 5.3.31
+source: constructor-arg and `@Autowired` dependency edges DO reach
+`getDependenciesForBean`, so the F3 intersection rule is workable for
+the demo shape. The D3 guard is verified sound and non-regressive
+against every existing test that builds selected rows. High on the
+consuming seam, the grading guard, and the acceptance-cell test design;
+medium on the harness's runtime-boot mechanics for the real Lightwell
+app (evidence-step risk, not gate risk: the app boots a web server;
 `web-application-type=none` is the standard headless boot, but a
 profile-gated bean or runner could block refresh — the harness must exit
 non-zero rather than emit partial metadata, and the EVIDENCE step
