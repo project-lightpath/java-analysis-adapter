@@ -582,3 +582,38 @@ sources compile afterwards (also `--release 8`, unchanged for them).
 **93/100 — GO** (round 6). Trajectory: 42 → 58 → 74 → 84 → 90 → 93 over
 six adversarial rounds. Remaining risk is bounded to the declared
 residuals; the review record above maps every incorporated finding.
+
+## Round 11 (coordinator-relayed finding, 4932526480)
+
+**Lower-bound supertype resolution.** `wildcardAccepts`' parameterized
+LOWER bound still requires equal raws: a bean implementing
+`Repo<Collection<User>>` is rejected for a `Repo<? super List<User>>`
+member although the original Spring probe reported the binding valid
+(`List<User>` is assignable to `Collection<User>`). Fix: mirror the
+H62a upper-bound rule with the direction flipped — when the other
+argument's raw is a STRICT supertype of the bound's raw
+(`otherRaw.isAssignableFrom(lowerRaw)`, equality handled first by the
+equal-raw branch — the precedence is load-bearing: equal raws falling
+into the flipped branch would BFS from their own start raw and accept
+everything), resolve the BOUND's instantiation of the other's raw
+through the bound's own hierarchy, SEEDED with the bound's own type
+arguments. **A raw/unresolvable resolution REJECTS** (plan-review
+round 1, probed: a `MyList<T> implements Collection` raw on the
+declared side is a Spring-side mismatch; the flipped BFS walks the
+bound's — the declared — hierarchy, unlike H62a which walks the
+candidate's, so null-accept there would fabricate a binding); a
+resolved one compares invariantly against the other's arguments.
+Cells: **H64a** (`Collection<User>` satisfies `? super List<User>` —
+red pre-fix), **H64b** (`Collection<Order>` rejects — control),
+**H64c** (the raw-bound mismatch — red against the first draft's
+null-accept), **H64d** (`ArrayList<User>` rejects — born-green
+flipped-direction negative), **H64e** (`Iterable<User>` multi-hop
+positive — born-green). TDD: RED_269m (H64a verified red against the
+pre-round head; H64c verified red against the first draft) →
+GREEN_269m; gates on helios08 after every item.
+
+Residual (round-1 INFO 4, conservative direction): the contrived
+`? super List<? extends User>` ← `Repo<Collection<? extends User>>`
+shape is over-rejected (the bean-side wildcard triggers the H51
+candidate-wildcard rejection); Spring accepts it. Nested-wildcard
+bounds stay over-rejected rather than fabricate.

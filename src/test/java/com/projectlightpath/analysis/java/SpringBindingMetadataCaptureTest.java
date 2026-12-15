@@ -2449,6 +2449,178 @@ class SpringBindingMetadataCaptureTest {
         "the harness's metadata loads must not run the static initializer");
   }
 
+  /** H64a: a parameterized wildcard LOWER bound resolves through the
+   *  candidate's supertype closure — a Repo<Collection<User>> bean
+   *  satisfies Repo<? super List<User>> (CodeRabbit round-11: the original
+   *  Spring probe reported this binding valid). */
+  @Test
+  void h64aParameterizedWildcardLowerBoundSupertypeMatches() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"collectionUserRepo"})
+        .bean("collectionUserRepo", "demo.CollectionUserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "public class CollectionUserRepo implements Repo<Collection<User>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("collectionUserRepo",
+        onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H64b: the mismatch control — Collection<Order> does not satisfy
+   *  ? super List<User>. */
+  @Test
+  void h64bParameterizedWildcardLowerBoundSupertypeMismatchRejects() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"collectionOrderRepo"})
+        .bean("collectionOrderRepo", "demo.CollectionOrderRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "public class CollectionOrderRepo implements Repo<Collection<Order>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size());
+  }
+
+  /** H64c: a RAW supertype on the DECLARED side of the lower bound is a
+   *  mismatch — MyList<T> implements raw Collection, so a
+   *  Repo<Collection<User>> bean does not satisfy ? super MyList<User>
+   *  (plan-review round-1 probe: Spring rejects; accepting would fabricate
+   *  a binding). */
+  @Test
+  void h64cRawBoundSupertypeMismatchRejects() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.WildcardRawBoundService",
+            new String[] {"collectionUserRepo"})
+        .bean("collectionUserRepo", "demo.CollectionUserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.Collection;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.Collection;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.Collection;\n"
+                + "public abstract class MyList<T> implements Collection {}\n",
+            "package demo;\n"
+                + "import java.util.Collection;\n"
+                + "public class CollectionUserRepo implements Repo<Collection<User>> {}\n",
+            "package demo;\n"
+                + "import java.util.Collection;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardRawBoundService {\n"
+                + "  @Autowired(required = false) Repo<? super MyList<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size());
+  }
+
+  /** H64d: the flipped-direction negative (born-green control) — a
+   *  Repo<ArrayList<User>> bean does not satisfy ? super List<User>
+   *  (probed: Spring rejects; pins the branch against a future symmetric
+   *  edit). */
+  @Test
+  void h64dLowerBoundSubtypeDirectionRejects() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"arrayListUserRepo"})
+        .bean("arrayListUserRepo", "demo.ArrayListUserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class ArrayListUserRepo implements Repo<ArrayList<User>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size());
+  }
+
+  /** H64e: the multi-hop positive (born-green control) — Iterable<User>
+   *  satisfies ? super List<User> (probed: Spring injects). */
+  @Test
+  void h64eMultiHopLowerBoundMatches() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"iterableUserRepo"})
+        .bean("iterableUserRepo", "demo.IterableUserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Iterator;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Iterator;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Iterator;\n"
+                + "public class IterableUserRepo implements Repo<Iterable<User>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Iterator;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("iterableUserRepo",
+        onlyBinding(envelope).path("candidateId").asText());
+  }
+
   /** H34: an autowire-candidate=false type-match singleton is not
    *  selection evidence — Rule C abstains it. */
   @Test
