@@ -252,6 +252,20 @@ final class JavacFrameworkConditionValues {
       return List.of(new ConditionName(false, true, false,
           conditionEvidence(mirror.orElseThrow(), answered.orElseThrow())));
     }
+    // #268-CR pass-3 comment 4934996051 (the profile gate's conjunct-4
+    // analog): a set-matching mirror whose explicit-value map is
+    // NON-EMPTY but UNANSWERABLE (step 1 declined it) is a
+    // VALUE-BEARING UNREADABLE conflict — the <error> sentinel, the
+    // #216 family — and the fail-close PRECEDES the trusted arm: javac
+    // provably held a value we cannot read, and the visible wildcard
+    // occurrence must not suppress the #202 §3.3 semantics. Value-LESS
+    // mirrors (the resolved no-arg stub, axis 12) and ANSWERABLE
+    // mirrors (axis 10a) are untouched; the Spring boolean form (null
+    // trusted sources) gets exactly step 3's outcome —
+    // behavior-identical.
+    if (mirror.isPresent() && !mirror.orElseThrow().values().isEmpty()) {
+      return List.of(new ConditionName(true, false, false, null));
+    }
     if (trustedSources != null && !trustedSources.isEmpty()) {
       // #268-CR N2 (CodeRabbit pass 2): the trusted sources are
       // ORDINARY evidence — no mirror answered them, so the

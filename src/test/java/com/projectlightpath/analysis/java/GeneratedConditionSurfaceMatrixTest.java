@@ -325,6 +325,66 @@ final class GeneratedConditionSurfaceMatrixTest {
             "condition_values_wildcard_ambiguous");
       }));
 
+      // Axis 15 (escape-hybrid fail-close — CodeRabbit pass-3 comment
+      // 4934996051, the condition-side conjunct-4 analog): an
+      // escape-spelled VALUE-BEARING occurrence
+      // (@{Name-last-letter-escape}(MISSING) — the <error> sentinel)
+      // beside a VISIBLE value-nested no-arg wildcard occurrence, with
+      // the row's stub. Where the escape mirror renders (newer JDKs —
+      // the conjunct-4 pin's arm-detection pattern; under the pinned 17
+      // the arms are identical fixed/regressed), the block MUST fail
+      // closed: javacConditionAbstention present, NO marker, NO
+      // trusted evidence. Mutation-discriminating on adopting JVMs.
+      tests.add(cell(row, "escape-hybrid-fail-close-pin", () -> {
+        // The closure class exists only with the index ARMED: a
+        // concurrent flag-writing test (the suite's javac-migration
+        // families) can disable it mid-lane — the full-lane receipt
+        // (14/14 cells flaked red in the first run, green in
+        // isolation). With the index off there are NO mirrors and the
+        // fixed/mutated trees are identical: the strict asserts skip
+        // (the pinned-17 vacuity precedent, accepted).
+        if (!JavacSourceSymbolIndex.enabled()) {
+          return;
+        }
+        String escaped = "@" + name.substring(0, name.length() - 1)
+            + "\\u00" + Integer.toHexString(name.charAt(name.length() - 1));
+        // Arm detection: the escape-only shape (no visible simple
+        // occurrence) — does javac adopt the escape mirror?
+        Path probeRoot = root(prefix, "escape-hybrid-probe");
+        write(probeRoot, stubPath(row.canonicalFqn()), stubSource(row.canonicalFqn()));
+        writeCandidate(probeRoot, method, candidateSource(
+            row, escaped + "(MISSING)", "import " + row.pkg() + ".*;\n", ""));
+        write(probeRoot, "demo/Bean.java", consumerSource());
+        boolean escapeMirrorAdopted = analyze(temp, probeRoot).frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("dependency_injection"))
+            .anyMatch(item -> !attribute(item, "javacConditionAbstention").isEmpty());
+
+        // The hybrid: escape-spelled value-bearing + the value-nested
+        // no-arg visible occurrence, under a wildcard import.
+        Path root = root(prefix, "escape-hybrid");
+        write(root, stubPath(row.canonicalFqn()), stubSource(row.canonicalFqn()));
+        write(root, "demo/Override.java",
+            "package demo;\n"
+                + "import " + row.canonicalFqn() + ";\n"
+                + "public @interface Override { " + name + " value(); }\n");
+        writeCandidate(root, method, candidateSource(
+            row, escaped + "(MISSING)\n@Override(@" + name + ")",
+            "import " + row.pkg() + ".*;\n", ""));
+        write(root, "demo/Bean.java", consumerSource());
+        SemanticCallFacts.Fact fact = assertFactExists(analyze(temp, root));
+        if (escapeMirrorAdopted) {
+          assertEquals("condition_mirror_unattributed",
+              attribute(fact, "javacConditionAbstention"), fact.evidence().toString());
+          assertEquals("", attribute(fact, "javacConditionWildcard"),
+              fact.evidence().toString());
+          assertConditionSet(fact, Set.of());
+        } else {
+          // The pinned-17 arm: the hermetic invariants (nothing minted
+          // from the sentinel; the escape-held value never appears).
+          assertNotConditionContains(fact, "MISSING");
+        }
+      }));
+
       // Axis 12 (no-arg wildcard, stub root — CodeRabbit F3): a RESOLVED
       // no-arg condition under a wildcard import must NOT fail the
       // block closed. The trusted arm contributes the raw source; the
