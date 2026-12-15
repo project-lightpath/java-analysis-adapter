@@ -981,3 +981,59 @@ java-lint), then the adversarial plan/implementation review loops per
 the owner's CodeRabbit-phase protocol, then INLINE replies to all
 eight comments with the actions and receipts (no resolving without
 authorization).
+
+## 6. The CodeRabbit re-review round-2 folds (5 findings, all triaged
+VALID against the tree; the same protocol)
+
+- **CR2-1 (TL19 split) — tabs/newlines separate parameters**: the
+  type/name split reads the LAST ASCII SPACE only
+  (TL19:187-195), so `main(String<TAB>args[])` yields no separator and
+  the parameter is DROPPED — the retired C-style arm's `\s+` accepted
+  it (a lost classic-main entrypoint, FALSE SILENCE). Fix: the split
+  scans for the last JAVA WHITESPACE character
+  (Character.isWhitespace), preserving the CR-5 folds. Probe: tab and
+  newline variants in the axis-9(o) subcell.
+- **CR2-2 (TL19 boundary) — `String []args` corrupts the boundary**:
+  the bracket-collapsing regex removes the whitespace INSIDE the
+  type/name boundary too, producing `String[]args` with no separator —
+  the parameter drops, arity changes, and the arity-keyed correlation
+  returns `member_absent` (JavacMemberCorrelation:270-303). Fix: after
+  collapsing whitespace around brackets, re-insert the type/name
+  boundary when a `[]` is immediately followed by an identifier
+  character (`\[\](?=[A-Za-z_$])` → `[] `) — the type-side
+  `String[] args` and the name-side `String args[]` shapes both stay
+  intact. Probe: `String []args`, `String args []`, `int grid [ ] []`.
+- **CR2-3 (JavacTypeParameterBinding) — the innermost-method
+  comparator is wrong**: `MethodInfo.end()` is the position of the
+  opening brace (the METHOD regex ends at `{`; TL13:37-44), NOT the
+  body end, so the shortest-SPAN heuristic selects an OUTER method
+  when a local class's static member class carries the probed method
+  (CodeRabbit's exact fixture: a method f containing local class Local
+  containing static member Usage with a type-parameterized doPost).
+  Fix: select the containing method with the GREATEST normalized
+  declarationStart (the deepest/most-nested method — the probed
+  method's own start is the greatest when the selector passes
+  method.start()). Preserve the before-both-arms placement.
+- **CR2-4 (SpiClauseResolution same-package scan) — compact sibling
+  units**: at release 25, a compact `Holder.java` (implicit class)
+  declaring `class jakarta {}` is NOT an unnamed-package top-level
+  type — its members belong to the implicit class and cannot shadow a
+  sibling CU's qualified spelling (the javac-probed
+  FrameworkMainMethodScanning:287-325 precedent: the mirror compact
+  String.java does not shadow java.lang.String). Fix: the same-package
+  first-segment loop skips compact units
+  (CompactSourceFileDetection.implicitlyDeclaredClassName + the
+  release-25/unnamed-package/unenclosed-method conditions, the
+  isCompactUnit shape — currently private to
+  FrameworkMainMethodScanning, so the detection is re-derived via the
+  shared CompactSourceFileDetection helpers). The same-CU lexical
+  checks are untouched (a compact unit is its own CU).
+- **CR2-5 (ledger line 70) — the contradiction the round-1 reply
+  claimed fixed**: the hybrid entry still names
+  `jakarta.ws.rs.core.Application + javax spelling` as the
+  AnnotationSurfaceRow candidate at line 70 (the round-1 fold appended
+  the correct identities parenthetically at :73-76 instead of
+  replacing the wrong clause). Fix: replace the wrong clause with the
+  annotation identities (jakarta/javax.ws.rs.ApplicationPath) and keep
+  the extends-Application subclass requirement its own sentence —
+  eliminating the internal contradiction CodeRabbit flagged.
