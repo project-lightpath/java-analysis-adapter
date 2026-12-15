@@ -30,12 +30,13 @@ import org.junit.jupiter.api.io.TempDir;
  * EXCLUDED (LEGACY-consult registry data; their pins live in
  * {@code QuartzSpiMigrationPinTest}, landed with the REFACTOR).
  *
- * <p>RED discipline (PLAN-266 §2.1): every ADMIT-shaped cell FAILS on
- * the unchanged tree (nothing mints for these surfaces today — the
- * FALSE_SILENCE claim ledger entry 1 pins); every DECLINE cell
- * trivially passes (also 0 facts). The RED-shaped subcells are
- * documented-behavior cells noted in the commit message; the receipt
- * (per-axis fail/pass counts) lives there too.
+ * <p>RED receipt (the #262 pilot's discipline): at the RED commit every
+ * ADMIT-shaped cell FAILED on the then-unchanged tree (nothing minted
+ * for these surfaces yet; the pre-flip ledger entry 1 pinned the
+ * FALSE_SILENCE claim) — 40 failures, index-exact against the
+ * prediction; every DECLINE-shaped cell passed. The receipt lives in
+ * the RED commit message; since GREEN_266_01 the minting surfaces mint
+ * and all 94 cells pass.
  *
  * <p>Default (non-sootup) surefire lane: no cell builds a SootUp scene;
  * fixtures are in-JVM javac compilations, the five #262 Generated*
@@ -86,7 +87,8 @@ final class GeneratedSpiSuperTypeMatrixTest {
   }
 
   // ------------------------------------------------------------------
-  // Axis 2 — canonical admit (RED: nothing mints; runs under EVERY
+  // Axis 2 — canonical admit (RED-shaped: nothing minted pre-GREEN; runs
+  // under EVERY
   // framework the row lists — the frameworks-field pin).
   // ------------------------------------------------------------------
 
@@ -109,7 +111,7 @@ final class GeneratedSpiSuperTypeMatrixTest {
   }
 
   // ------------------------------------------------------------------
-  // Axis 3 — javax admit (rows with a javax spelling; RED).
+  // Axis 3 — javax admit (rows with a javax spelling; RED-shaped).
   // ------------------------------------------------------------------
 
   private void axis3JavaxAdmit(List<DynamicTest> tests, SpiRowSpec row) {
@@ -134,7 +136,7 @@ final class GeneratedSpiSuperTypeMatrixTest {
   }
 
   // ------------------------------------------------------------------
-  // Axis 4 — qualified clause spelling (RED).
+  // Axis 4 — qualified clause spelling (RED-shaped).
   // ------------------------------------------------------------------
 
   private void axis4QualifiedAdmit(List<DynamicTest> tests, SpiRowSpec row) {
@@ -158,7 +160,7 @@ final class GeneratedSpiSuperTypeMatrixTest {
   // decline; matrix row 4b) with the nested-canonical POSITIVE control
   // (so the static-nested shape itself mints — the pins-nothing rule),
   // and the self-member header-scope PIN (JDK-4901280 → ADMIT; a
-  // documented-behavior cell, green only after GREEN).
+  // documented-behavior cell, RED-shaped pre-GREEN).
   // ------------------------------------------------------------------
 
   private void axis5NamesakeShadowAndHeaderScopePin(
@@ -507,7 +509,7 @@ final class GeneratedSpiSuperTypeMatrixTest {
 
   // ------------------------------------------------------------------
   // Axis 10 — the #160 metadata ladder: no observed metadata →
-  // UNRESOLVED with the incomplete-metadata limitation (RED).
+  // UNRESOLVED with the incomplete-metadata limitation (RED-shaped).
   // ------------------------------------------------------------------
 
   private void axis10MetadataLadder(List<DynamicTest> tests, SpiRowSpec row) {
