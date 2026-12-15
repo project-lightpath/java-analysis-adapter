@@ -39,15 +39,19 @@ per the AGENTS weakness-disposition discipline.
   required-surface list drops the entry); the ceiling ternary, the
   row count, every "seventeen" prose site, and
   `docs/entry-surface-coverage.md` moved with it.
-- **Generated trust**: 151 cells across
-  `GeneratedProfileSurfaceMatrixTest` (2 rows + the cap pin) and
+- **Generated trust**: 194 cells at the #268-CR close (175 condition +
+  19 profile) across `GeneratedProfileSurfaceMatrixTest` (2 rows + the
+  cap pin + the no-arg-wildcard pin) and
   `GeneratedConditionSurfaceMatrixTest` (14 rows): the JLS matrix per
   row — lookalike decline, canonical/qualified admit, namesake-shadow
   decline (method rows), header-scope + sibling pins (class rows),
   mixed-occurrence values, the VALUE-nested leak pin, wildcard
   trust-and-mark with the explicit-import and namesake controls, the
-  mixed-set sibling-answer stub cells (10a/10b), and the
-  wildcard-plus-qualified parity pin (axis 11).
+  mixed-set sibling-answer stub cells (10a/10b, re-baselined at
+  #268-CR), the wildcard-plus-qualified parity pin (axis 11), the
+  no-arg wildcard stub pin (axis 12), the mixed resolved+unresolved
+  wildcard completeness pin (axis 13), and the trusted-arm ×
+  declined-sibling fail-close pin (axis 14).
 
 ## The intended behavior changes (all visibility-marked, none fabricated)
 
@@ -138,10 +142,15 @@ per the AGENTS weakness-disposition discipline.
 ## Gates and receipts
 
 - `make adapter-test`: zero failures across the three surefire
-  executions at REVIEW_268_03 — 2207 test executions total (default
-  1885 + large-archive 1 + sootup 321; the impl-review round 3
-  measured count — the earlier commit messages' bare '1885' is the
-  default execution alone).
+  executions. The measured totals MOVE with every sibling lane that
+  lands: 2207 at REVIEW_268_03 (default 1885 + large-archive 1 +
+  sootup 321; the impl-review round 3 measured count — the earlier
+  messages' bare '1885' is the default execution alone), 2283 at
+  CR_268_02, and 2077 default-execution cells at the post-#266 main
+  merge (416f7cde). This record is the canonical receipt; a bare
+  default-execution number is never the three-execution total (the
+  CR_268_01/02 commit messages repeat the scope error this record
+  already corrected once — they stand as history).
 - `make java-lint`: zero findings (the two PMD-forced extractions —
   `AnnotationSurfaceWildcard`, `FrameworkConditionProfileValues` with
   the `ValuesSite` record — kept every touched class under the GodClass
