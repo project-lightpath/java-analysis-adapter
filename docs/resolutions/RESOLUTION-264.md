@@ -107,11 +107,24 @@ skips such declarations before any binding question).
 - `make adapter-test` (helios08): zero failures — the default lane
   (1761 tests, 3 skipped pre-existing), the large-archive execution (1),
   and the sootup lane (321, including the e2e suite's 86 scenarios with
-  the renamed wildcard-import-resolution emitting).
-- `make java-lint` (helios08): PASS — zero findings outside the
-  reviewed baseline (the lint folds recorded above; the baseline holds
-  zero entries for the two new classes at the final tree).
-- `make adapter-coverage`: the 85% line floor lane (receipt at the PR).
+  the renamed wildcard-import-resolution emitting); re-run green on the
+  final tree after the lint folds.
+- `make java-lint` (helios08): PASS — "no findings outside the reviewed
+  baseline" on both the PMD and CPD comparisons. The lint folds: the
+  GodClass split (WildcardBindingUniverse), two CC decompositions, the
+  CPD dedupe (dependencyContains shared with the ConfigurationLayer,
+  package-private widening), the orphan deletions, and two reviewed
+  GodClass baseline entries (the #244 degenerate-TCC pattern — both
+  classes are all-static helper sets, TCC 0.000%; the Resolution class
+  was already split once and the remaining rung sequence is one
+  adjudication protocol). The fingerprints were derived from the
+  validator's own canonical JSON. NOTE: the baseline carries a
+  PRE-EXISTING drift on origin/main itself ("resolved baseline
+  findings: 2", the FLPATH-5124 ZIP-reader entries — verified by
+  running the gate on a clean main clone); untouched by this PR, noted
+  for the owner.
+- `make adapter-coverage`: the 85% line floor lane (receipt finalized
+  below).
 - The four contract pins: the two SpringData pins stay green UNEDITED,
   now genuinely LADDER-proven (the repository lane consults the
   ladder); the two FES pins flipped WITH the resolution proving the
