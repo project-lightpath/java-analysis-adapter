@@ -373,6 +373,18 @@ direction, wildcard-bound canonical annotations stay declined there):
 | `InheritedObserverScanning`'s `@Observes` correlation | observer lane |
 | `SourceMetadataScannerTextLayer13`'s `canonicalAnnotation`/`canonicalSpringAnnotationOccurrences` | Spring proxy/bean arms (the legacy seam) |
 
+**The #283 rebase fold (added after the plan loop)**: main's condition/
+profile lane migration (#268/#283) extracted the trust machinery into
+`AnnotationSurfaceWildcard` and added a SOURCES-trust channel to those
+lanes AFTER this branch started. The fold's ruling: the ROUTE value
+arms ride the ladder (the chartered deliverable — `AnnotationSurface
+Wildcard`'s ladder channel carries scanner + methodTypeParameters);
+the condition/profile lanes keep the LEGACY fragment-scoped probe
+BYTE-IDENTICAL (the `legacy*` channel) — their generated matrices pin
+the #263 semantics, the lanes postdate #264 and were never in its
+charter, and the ladder migration there is a FOLLOW-UP charter
+candidate recorded in ledger entry 9's stays-strict enumeration.
+
 The route value arms keep their dedicated trust channel (§4) because their
 semantics differ (value extraction with a marker, not gate admission).
 
