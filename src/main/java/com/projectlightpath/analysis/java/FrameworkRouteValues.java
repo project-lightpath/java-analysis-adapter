@@ -231,8 +231,11 @@ final class FrameworkRouteValues {
       classValues = classOutcome.value()
           .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(
               // The trust-and-mark fold (#263), resolved by the #264 ladder.
+              // List.of() is the class-header-site spelling (no enclosing
+              // method) — null is the ABSTENTION sentinel, never a
+              // class-site argument (REVIEW_264 regression fold).
               trustedOrDefault(cRow, scanner, question.file(), question.file().typeName(),
-                  classBlock, classArgs, null)));
+                  classBlock, classArgs, List.of())));
       methodValues = methodOutcome.value()
           .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(
               trustedOrDefault(mRow, scanner, question.file(), methodOwner,
