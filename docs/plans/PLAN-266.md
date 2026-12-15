@@ -769,3 +769,97 @@ shape).
 - **EVIDENCE_266**: `make adapter-coverage` (85% floor) receipt;
   RESOLUTION-266; push, PR, `@coderabbitai full review`, disposition
   with receipts, PR watch — NOT merging without the owner's word.
+
+## 5. The CodeRabbit PR-#284 folds (the review's eight findings, all
+triaged VALID against the tree; the owner's CodeRabbit-phase protocol
+applies — plan, adversarial plan loop, implement, adversarial
+implementation loop, then INLINE replies; comments are NOT resolved
+without authorization)
+
+- **CR-1 (PLAN-266 §1.7) / CR-2 (ledger entry 1) — the registry-a
+  follow-up's @ApplicationPath identity is misnamed**: the text says
+  `jakarta.ws.rs.core.Application + javax spelling`, but that is the
+  base CLASS; the ANNOTATION-row identities are
+  `jakarta.ws.rs.ApplicationPath` / `javax.ws.rs.ApplicationPath`, and
+  the `extends Application` subclass requirement stays a separate
+  clause of the same follow-up. Both documents corrected (doc-only).
+- **CR-3 (SpiClauseResolution.implementedInterface) — only the FIRST
+  canonical match returns**: a class implementing BOTH
+  `jakarta.jms.MessageListener` and `javax.jms.MessageListener` has
+  two legal onMessage overloads, both runtime callbacks; the
+  first-match return gives facts to one namespace's overload only and
+  the family filter then rejects the other (order-dependent FALSE
+  SILENCE). Fix: return EVERY canonical match and evaluate each
+  namespace's callback family separately (never combining the
+  parameter-family sets — a mixed-namespace overload must still
+  decline). EXTENDS rows keep the single-element read (a class has one
+  superclass; the row-17 multi-element discipline applies to the
+  implements clause). Matrix row 19 + cells: both-interfaces admit (2
+  facts, one per namespace's overload); the mixed-namespace overload
+  still declines.
+- **CR-4 (the qualified-spelling branch) — the first segment's scope is
+  unchecked**: JLS 6.5.2 — the first segment of a qualified name binds
+  a TYPE when one is in scope (a member type named `jakarta` in an
+  enclosing class, or inherited into one), and only then a package;
+  the text-equality arm would admit `jakarta.jms.MessageListener` while
+  javac binds the namesake's member — FABRICATION. Fix: before
+  admitting a qualified spelling, check its first segment against the
+  same enclosing-chain/inherited-member scope the simple branch uses
+  (`memberTypeShadowsImportForHeader`-style; matrix row 20 + cells:
+  the `class jakarta { ... }` enclosing namesake declines; the
+  ordinary qualified spelling stays admitted). Both HEADER clause
+  forms.
+- **CR-5 (the member selector) — name-side array dimensions**: the
+  parser stores `request[]` as the NAME and bare `HttpServletRequest`
+  as the type (TL19:187-196), so `doPost(HttpServletRequest request[],
+  HttpServletResponse)` — a legal ARRAY OVERLOAD, never dispatched as
+  the scalar callback — passes the selector (FABRICATION). Fix:
+  normalize name-side `[]` into the effective type before matching
+  (every parameter); `HttpServletRequest[] request` already declines
+  (type-side dims reach the resolver); the scalar shape stays
+  admitted. Matrix row 21 + cell.
+- **CR-6 (the parameter resolver) — method type parameters shadow
+  imports**: `public <HttpServletRequest> void doPost(HttpServletRequest
+  request, ...)` — the parameter denotes the method's TYPE VARIABLE
+  (in scope through the declaration, JLS 6.3), but the resolver accepts
+  the import after the declared-lexical-types arm (TL21:63-76) without
+  a type-parameter check (FABRICATION). Fix: check the method's AND
+  the enclosing type's type-parameter bindings BEFORE the import arms
+  in the offset-aware resolution path (TextLayer21) — a SHARED-SEAM
+  change: the decline direction is javac-correct for every consumer
+  (quartz entryMethod, Spring Data, fragments); the full adapter-test
+  suite is the regression gate; no existing cell may flip without a
+  behavioral receipt. Matrix row 22 + cell.
+- **CR-7 (the generator) — four `public class Outer` fixtures live in
+  `demo/Usage.java`**: invalid filenames for javac (JLS 7.6); the
+  cells PASS (the text seam reads the file regardless — the adapter
+  tolerates uncompilable inputs) but the compiling-fixture discipline
+  and the RED receipt's "Errors: 0 means every fixture compiled" claim
+  are wrong for the nested-control, enclosing-namesake,
+  inherited-namesake, and nested-enum cells. Fix: write those four
+  sources to `demo/Outer.java` (writeUsage gains a file-name overload
+  or the cells call write directly). No assertion changes.
+- **CR-8 (QuartzSpiMigrationPinTest) — the arm-A pin's namesake extends
+  org.quartz.Job**: `public interface Job extends org.quartz.Job` makes
+  `NamesakeJob` transitively a REAL Quartz subtype, so the asserted
+  fact is consistent with a hierarchy-aware resolver — the pin fails to
+  distinguish the fabricated admission from a genuine subtype. Fix:
+  the namesake interface is EMPTY (no Quartz superinterface) and the
+  stub `JobBuilder.newJob` signature widens to `Class<?>` (the stub's
+  signature is fixture-compilation support only; the registrar SEAM is
+  textual — QuartzRegistrarSiteScanning reads the
+  `JobBuilder.newJob(X.class)` pattern, not the stub's generic bound).
+  The arm-B fixtures keep the Class<? extends Job> signature shape via
+  the same shared stub writer (BeanJob IS a real QuartzJobBean subclass
+  — `Class<?>` accepts it). The pin then proves: the gate admits
+  org.quartz.Job for a class whose implements clause binds a NON-Quartz
+  namesake — the fabricated-admission gap, distinguished.
+
+**TDD protocol for the folds**: one RED commit (the new matrix rows
+19/20/21/22 cells + the CR-7 filename fix + the CR-8 pin re-shape, all
+failing or moving exactly as predicted), one GREEN commit (the four
+production fixes + the two doc fixes), gates after each (adapter-test,
+java-lint), then the adversarial plan/implementation review loops per
+the owner's CodeRabbit-phase protocol, then INLINE replies to all
+eight comments with the actions and receipts (no resolving without
+authorization).
