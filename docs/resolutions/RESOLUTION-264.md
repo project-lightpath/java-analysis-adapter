@@ -1,0 +1,126 @@
+# RESOLUTION-264 — Cross-file wildcard-binding resolution: the full type universe behind the trust probe
+
+Issue #264 (carved from PR #263's trust-and-mark fold). Plan:
+`docs/plans/PLAN-264.md` (PLAN_264_01..10 — the plan loop ran EIGHT
+adversarial rounds: round 1 NEEDS-WORK 0.45 [7 MAJOR], round 2 NEEDS-WORK
+0.72 [4+6], round 3 NEEDS-WORK 0.82 [6+6], round 4 NEEDS-WORK 0.80
+[3+5], round 5 NEEDS-WORK 0.72 [3+5, javac-probed — falsified one
+round-4 fold], round 6 NEEDS-WORK 0.88 [2+2], round 7 READY-FOR-RED
+0.95], plus TWO self-folds found at RED-implementation preflight:
+the round-8 lane-mapping fold (the repository lane's decline direction
+MINTS delegation facts at DEFINITE, so its abstention is the ADMISSION)
+and the round-8-verification fold (cell 4's repository half is a guard —
+its proof rung 5 runs after 4b's abstention).
+
+## What landed (in TDD order)
+
+**RED_264_01** — `WildcardBindingResolutionTest` (27 cells: the
+route-value trust/marker-narrowing cells, the FES/veto guards with
+UNSELECTED lookalikes via a second TEST-scope declared root, the
+repository red cells + precision-gain pins + guards) — zero production
+edits. The sanctioned pin edits: `wildcardImportListenerIsSuppressed` →
+`wildcardImportListenerIsResolved` (EMITS), `k53VetoedWildcardImportEmits`
+→ `k53VetoedWildcardImportSuppresses` (the veto fires), e2e
+`spring-listeners/wildcard-import-decline` → `wildcard-import-resolution`
+(the fact EMITS), and the two generated-matrix marker assertions flipped
+(marker ABSENT on proven fixtures). RED receipt (helios08): default lane
+1761 tests / 30 failures — EVERY failure in the sanctioned set (23 red
+cells, 5 marker cells, 2 pins), zero unsanctioned breakage; sootup e2e
+lane 86 scenarios / 1 failure (the renamed scenario); per-pin failure
+causes recorded (the missing listener fact; the un-suppressed veto; the
+absent-fact mismatch). Two fixture-impossibility findings folded at RED:
+local/anonymous-class methods never mint route facts (FV11) — cell 24
+became a lane-skip guard and rung 6b stays defense-in-depth; the
+delegation lane's observable is the CALLEE (SimpleJpaRepository#findAll
+DEFINITE vs AbstractStringBasedJpaQuery#execute POSSIBLE), not fact
+absence. PROBE-M recorded (a method's own type parameter is in scope at
+its annotations).
+
+**GREEN_264_01** — `WildcardBindingResolution` (the ladder: rungs 1,
+2b-before-2, 2, 3, 4-before-4b, 5, 6, 6b, 7-PROVEN-only, 8; the four
+verdict tokens incl. NOT_WILDCARD_BOUND; the single-static-import
+extractor closing the shared extractor's gap; the method-type-parameter
+extractor; the widened occurrence scan) + `WildcardBindingUniverse` (the
+full-universe consults — the PMD GodClass split, the ISR precedent) +
+the scanner-held declared-root walk cache (one walk per scan,
+synchronized accessor) + the four opt-in sites (FES mechanism +
+co-annotation via the widened scan; ArcVeto's proven-wildcard arm behind
+the unchanged strict path; the repository wildcard arm REPLACED with the
+round-8 lane mapping: SHADOWED declines, PROVEN and UNPROVABLE admit)
++ the route value arms' verdict threading (the marker narrows to
+UNPROVABLE only). Two implementation bugs caught by the cells: the
+dotted-vs-simple superclass name matching, and (test-side) the classfile
+compiler's file naming.
+
+**Lint folds** — PMD forced the GodClass split
+(`WildcardBindingUniverse`), the CC decompositions (adjudicate,
+inheritedMemberAdjudication), the jarReadable unused-local fix, and
+confirmed the orphaned repository helpers' deletion
+(declaresQueryType/inheritedQueryMemberType).
+
+**EVIDENCE_264** — ledger entry 9 rewritten (the residual closed for
+every shape the declared universe can prove; the marker's narrowed
+scope and the stays-strict lane enumeration are the new boundary
+sentences); `docs/entry-surface-coverage.md` row 9 updated; gate
+receipts below.
+
+## The verdict→behavior mapping (the round-8 fold)
+
+For the FES, veto, and route-value lanes, declining the annotation is
+ABSTENTION (a fact is not minted — false silence, safe): PROVEN admits,
+SHADOWED/UNPROVABLE/NOT_WILDCARD_BOUND stay declined. The REPOSITORY
+lane is INVERTED: declining the @Query MINTS the delegated_implementation
+fact at DEFINITE (the false-DEFINITE class), so its abstention is the
+ADMISSION — SHADOWED declines (the proven lookalike binding, the fact
+emits), PROVEN and UNPROVABLE ADMIT (the fact stays suppressed), the
+strict single-type arm governs NOT_WILDCARD_BOUND. Consequence: the
+repository lane only ever GAINS vetoes in the decline direction (proven
+shadows: cells 2/3/6) and GAINS ADMISSIONS on the precision side (the
+whole-file regex over-declines: cells 20/21/22); its rung-4b shapes are
+unobservable (every repository interface extends an unresolvable library
+superinterface, so the lane's PROVEN is unreachable in practice).
+
+## Residuals (the boundary ledger — never fixed in-PR)
+
+Carried by ledger entry 9 (rewritten) and PLAN-264 §7, each with
+direction-of-failure: the marker's narrowed UNPROVABLE scope (walk/binary
+health, duplicate namesakes, competing on-demand suppliers incl.
+static-on-demand and both-canonical, imported-but-unenumerable packages,
+type-parameter namesakes, multi-level/superinterface inheritance,
+unenumerable superclasses); the stays-strict lanes (route class gate,
+verbs, injection markers, EnableJpaRepositories, auto-add-scope,
+@Observes, canonicalPathDeclared, the Spring proxy/bean arms — each a
+false-silence residual); java.lang's implicit on-demand import
+(near-vacuous, unenumerable beyond the 8-type JDK list); same-package
+namesakes in UNDECLARED binary inputs or packages with no declared root
+(the §1a declared-universe ruling, ADMIT-direction, silent-by-design —
+the pre-flagged OWNER-ESCALATION candidate, carried to the owner at
+merge time); the pre-existing single-level
+inherited-member-over-SINGLE-TYPE-import window in every
+canonicalAnnotationOccurrences consumer (FLPATH-5124 family,
+ADMIT-direction — follow-up issue at close-out); rung 6b's
+defense-in-depth status (unreachable in the opted-in lanes — FV11
+skips such declarations before any binding question).
+
+## Evidence (EVIDENCE_264 receipts)
+
+- `make adapter-test` (helios08): zero failures — the default lane
+  (1761 tests, 3 skipped pre-existing), the large-archive execution (1),
+  and the sootup lane (321, including the e2e suite's 86 scenarios with
+  the renamed wildcard-import-resolution emitting).
+- `make java-lint` (helios08): PASS — zero findings outside the
+  reviewed baseline (the lint folds recorded above; the baseline holds
+  zero entries for the two new classes at the final tree).
+- `make adapter-coverage`: the 85% line floor lane (receipt at the PR).
+- The four contract pins: the two SpringData pins stay green UNEDITED,
+  now genuinely LADDER-proven (the repository lane consults the
+  ladder); the two FES pins flipped WITH the resolution proving the
+  bindings (paired with the unselected-lookalike guard cells).
+
+## Follow-up ledger
+
+The single-level inherited-member-over-single-type-import window (every
+strict canonicalAnnotationOccurrences consumer) is the next false-
+DEFINITE closure candidate (FLPATH-5124 family); the stays-strict lanes
+are registry-row candidates; the route GATE arms' wildcard decline is a
+charter decision for the owner.
