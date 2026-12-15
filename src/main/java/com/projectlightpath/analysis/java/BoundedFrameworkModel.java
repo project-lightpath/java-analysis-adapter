@@ -100,7 +100,9 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         SemanticCallFacts.Certainty certainty,
         boolean legacyIdAllowed,
         TypeShapeAuthority typeShape,
-        boolean competitorQualifierDeclined) {}
+        boolean competitorQualifierDeclined,
+        boolean witnessRetentionAbstention,
+        CertaintyRequest certaintyRequest) {}
 
     private static List<SemanticCallFacts.Fact> injectionFacts(
         BoundedFrameworkModel model,
@@ -454,7 +456,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
             typeShape,
             activeTypeMatchDeclined)));
       }
-      SemanticCallFacts.Certainty certainty = certainty(new CertaintyRequest(
+      CertaintyRequest certaintyRequest = new CertaintyRequest(
           model,
           context,
           scanner,
@@ -469,7 +471,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           requestedShape,
           typeShape,
           activeTypeMatchDeclined,
-          witnessRetentionAbstention));
+          witnessRetentionAbstention);
+      SemanticCallFacts.Certainty certainty = certainty(certaintyRequest);
       return selectedFacts(new SelectedFactsRequest(
           model,
           context,
@@ -484,7 +487,9 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           certainty,
           legacyIdAllowed,
           typeShape,
-          activeTypeMatchDeclined));
+          activeTypeMatchDeclined,
+          witnessRetentionAbstention,
+          certaintyRequest));
     }
 
     private static List<SourceMetadataScannerState.BeanCandidate> applyBindingSelection(
@@ -686,20 +691,27 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       if (request.witnessRetentionAbstention()) {
         return SemanticCallFacts.Certainty.POSSIBLE;
       }
-      // PLAN-258 D3 guard: binding rows carrying MORE THAN ONE selected
-      // candidate for one injection point are an inconsistent observation
-      // (contradictory selections, or agreeing duplicates that are
-      // indistinguishable from contradiction without row identity
-      // semantics) — the metadata does not select one candidate, so the
-      // metadata-only arms do not fire. exactBindingSelection already
-      // requires selectedRows.size() == 1, and the selectedRows.isEmpty()
-      // case is untouched so existing metadata-only cells are unchanged.
-      boolean metadataSelectsOneCandidate = request.selectedRows().size() <= 1;
-      return exactBindingSelection(request)
-              || metadataSelectsOneCandidate
-                  && (exactCandidateSelection(request) || exactActiveSet(request))
+      return definiteArmsHold(request)
           ? SemanticCallFacts.Certainty.DEFINITE
           : SemanticCallFacts.Certainty.POSSIBLE;
+    }
+
+    /**
+     * PLAN-243-CR3-R13 item C (thread 4923679844): the would-be-DEFINITE
+     * arms, extracted behavior-identically from certainty()'s tail so the
+     * limitation builder can recompute what the grade WOULD be absent
+     * the witness cap (:686-688) — the exact-binding/candidate/active-set
+     * ladder with the PLAN-258 D3 guard (binding rows carrying more than
+     * one selected candidate are an inconsistent observation; the
+     * metadata does not select one candidate, so the metadata-only arms
+     * do not fire; the selectedRows.isEmpty() case is untouched so
+     * existing metadata-only cells are unchanged).
+     */
+    private static boolean definiteArmsHold(CertaintyRequest request) {
+      boolean metadataSelectsOneCandidate = request.selectedRows().size() <= 1;
+      return exactBindingSelection(request)
+          || metadataSelectsOneCandidate
+              && (exactCandidateSelection(request) || exactActiveSet(request));
     }
 
     /** D14-2: any match's producer-signature row selection is textual-on-decline. */
@@ -817,7 +829,10 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         String limitation = limitation(
             certainty, conditionUnknown, profileUnknown, matches.size(),
             request.typeShape(), parameter.type(),
-            request.competitorQualifierDeclined(), valuesDeclined);
+            request.competitorQualifierDeclined(), valuesDeclined,
+            request.witnessRetentionAbstention()
+                && certainty == SemanticCallFacts.Certainty.POSSIBLE
+                && definiteArmsHold(request.certaintyRequest()));
         facts.add(model.injectionFact(new InjectionFactRequest(
             context,
             injection,
@@ -862,7 +877,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         TypeShapeAuthority typeShape,
         String requestedType,
         boolean competitorQualifierDeclined,
-        boolean valuesDeclined) {
+        boolean valuesDeclined,
+        boolean witnessCapAloneLowered) {
       if (certainty == SemanticCallFacts.Certainty.DEFINITE) {
         return null;
       }
@@ -904,6 +920,17 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         // silent — a same-type competitor's qualifier set is unknown.
         return "A same-type candidate's qualifier set is unknown (javac "
             + "qualifier decline); competitor uniqueness is unproven.";
+      }
+      // PLAN-243-CR3-R13 item C (thread 4923679844): the witness cap's
+      // OWN reason — exact metadata selects one candidate and ONLY the
+      // witness abstention prevented DEFINITE. The arm sits AFTER
+      // competitorQualifierDeclined and the matchCount>1 ternary, so
+      // stronger UNRESOLVED/competitor/multi-candidate explanations are
+      // preserved; the certainty behavior itself is unchanged.
+      if (witnessCapAloneLowered) {
+        return "Exact framework selection metadata selects one candidate, "
+            + "but the inherited member override identity is unproven, so "
+            + "the witness cap limits certainty.";
       }
       return matchCount > 1
           ? "Multiple active bounded bean candidates remain after source-level filtering."

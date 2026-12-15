@@ -16240,6 +16240,11 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k186WitnessCapAndProducerSignatureInteraction() throws IOException {
+    // Thread 4923679886 (PLAN-243-CR3-R13 item H): the
+    // producer-signature cap cannot run with the index off — guard
+    // the fixture with the K116/K189b pattern; the JVM property is
+    // never touched from this class.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path project = quarkusRoot("quarkus-k186");
     Path sourceRoot = project.resolve("src/main/java");
     Path classes = Files.createDirectories(project.resolve("classes"));
@@ -16329,6 +16334,124 @@ final class FrameworkEntrypointFactsTest {
             + "(the child's same-name same-arity TEXT sibling gives the "
             + "retention its BY-ABSTENTION classification); facts: "
             + injections);
+    // Thread 4923679897 (item I): the fact carries the makeRow
+    // evidence (the K189 precedent) — a regression dropping the
+    // producer from the match set falls to the no-match UNRESOLVED
+    // branch with NO bean_candidate evidence and cannot pass this.
+    assertTrue(baseInit.get(0).evidence().stream()
+            .anyMatch(evidence -> "makeRow".equals(
+                evidence.attributes().get("candidateMetadataId"))),
+        "the producer makeRow is IN the match set (the bean_candidate "
+            + "evidence carries candidateMetadataId=makeRow — a "
+            + "regression dropping the producer from the match set "
+            + "falls to the no-match branch with NO bean_candidate "
+            + "evidence); evidence: " + baseInit.get(0).evidence());
+    assertTrue(baseInit.get(0).evidence().stream()
+            .anyMatch(evidence -> "(Ljava/lang/String;)Ldemo/Shared;"
+                .equals(evidence.attributes().get("targetDescriptor"))),
+        "the expected producer descriptor rides the evidence; "
+            + "evidence: " + baseInit.get(0).evidence());
+    SourceMetadataScanner witnessScanner = new SourceMetadataScanner(context);
+    assertEquals(
+        InheritedInjectionScanning.WitnessedAdmission.WITNESSED_BY_ABSTENTION,
+        InheritedInjectionScanning.witnessedAdmission(
+            witnessScanner,
+            witnessScanner.injectionPoints(AnalysisContext.Framework.QUARKUS).stream()
+                .filter(point -> point.ownerType().equals("demo.Base186"))
+                .filter(point -> point.member().equals("init"))
+                .findFirst().orElseThrow(),
+            InheritedInjectionScanning.inheritedInjectionWitnesses(
+                witnessScanner,
+                java.util.Set.of(),
+                FrameworkBeanScanning.producerEvidenceOwners(
+                    witnessScanner, AnalysisContext.Framework.QUARKUS),
+                witnessScanner.injectionPoints(
+                    AnalysisContext.Framework.QUARKUS))),
+        "the witness lookup classifies the retention BY-ABSTENTION "
+            + "(both caps apply — the witness cap engages, the "
+            + "UNRESOLVED cap dominates)");
+    // K217 (thread 4923679844, item C): the paired case removing ONLY
+    // the producer-signature uncertainty (a single-type Config whose
+    // row descriptor javac PROVES) yields POSSIBLE with the witness
+    // cap's OWN limitation reason.
+    Path pairedRoot = quarkusRoot("quarkus-k217/src/main/java");
+    write(pairedRoot, "demo/Shared.java", """
+        package demo;
+        public class Shared { }
+        """);
+    write(pairedRoot, "demo/Base217.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base217 {
+          @Inject void init(Shared shared) { }
+        }
+        """);
+    write(pairedRoot, "demo/Child217.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child217 extends Base217 {
+          public void init(String value) { }
+        }
+        class Side217 { }
+        """);
+    write(pairedRoot, "demo/Config217.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        public class Config217 {
+          @Produces public Shared make(java.lang.String s) { return null; }
+        }
+        """);
+    AnalysisContext pairedContext = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", pairedRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .frameworkBindingMetadata(new AnalysisContext.FrameworkBindingMetadata(
+            "0.1.0",
+            List.of(new AnalysisContext.BindingCandidateMetadata(
+                "makeRow217", "demo.Shared", List.of(), List.of(), "producer",
+                "demo.Config217", "make",
+                "(Ljava/lang/String;)Ldemo/Shared;",
+                List.of(), List.of(), Boolean.TRUE, false, false, null, null)),
+            List.of(new AnalysisContext.ResolvedBindingMetadata(
+                "binding217", "demo.Base217", "init", "Shared", 0,
+                List.of(), "makeRow217", Boolean.TRUE, true,
+                "selected producer row", null, null)),
+            List.of()))
+        .frameworkMetadata(metadata("quarkus-cdi-annotations"))
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SemanticCallFacts paired = new JavaAnalysisAdapter().analyze(pairedContext, AnalysisGraph.empty());
+    List<SemanticCallFacts.Fact> pairedFacts = paired.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .filter(item -> item.caller().contains("demo.Base217#init"))
+        .toList();
+    assertEquals(1, pairedFacts.size(),
+        "the paired case's base initializer admits (non-vacuity); "
+            + "facts: " + paired.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, pairedFacts.get(0).certainty(),
+        "the paired case: exact metadata selects the producer and ONLY "
+            + "the witness abstention prevents DEFINITE — the grade is "
+            + "POSSIBLE (the witness cap alone); fact: "
+            + pairedFacts.get(0));
+    assertEquals(
+        "Exact framework selection metadata selects one candidate, but "
+            + "the inherited member override identity is unproven, so "
+            + "the witness cap limits certainty.",
+        pairedFacts.get(0).limitation(),
+        "K217 (thread 4923679844): the witness cap's OWN reason reaches "
+            + "the limitation (pre-fix it said exact framework selection "
+            + "metadata is incomplete); fact: " + pairedFacts.get(0));
     assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, baseInit.get(0).certainty(),
         "the INTERACTION: the witness-arm cap (POSSIBLE) and the #211 "
             + "producer-signature cap (UNRESOLVED) BOTH apply — the "
