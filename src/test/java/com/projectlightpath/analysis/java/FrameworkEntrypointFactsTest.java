@@ -11358,11 +11358,6 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k150ClassHeaderShadowDoesNotSuppressCoAnnotation() throws IOException {
-    // Thread 4923679886 (PLAN-243-CR3-R13 item H): this cell requires
-    // the advisory javac index (canonical suppression / correlation
-    // dependent) — the K116/K189b assumption guard; the JVM property
-    // is never touched from this class.
-    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = springRoot("k150-header-shadow/src/main/java");
     write(root, "demo/Header150.java", """
         package demo;
@@ -12355,11 +12350,6 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k162AnonymousContainedNamesakeOutOfScope() throws IOException {
-    // Thread 4923679886 (PLAN-243-CR3-R13 item H): this cell requires
-    // the advisory javac index (canonical suppression / correlation
-    // dependent) — the K116/K189b assumption guard; the JVM property
-    // is never touched from this class.
-    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = quarkusRoot("quarkus-k162/src/main/java");
     // The runner repro (compact App.java, release 25).
     write(root, "App.java", """
@@ -12488,11 +12478,6 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k161NoteGatedOnLaunchShape() throws IOException {
-    // Thread 4923679886 (PLAN-243-CR3-R13 item H): this cell requires
-    // the advisory javac index (canonical suppression / correlation
-    // dependent) — the K116/K189b assumption guard; the JVM property
-    // is never touched from this class.
-    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = springRoot("k161-note-gating/src/main/java");
     write(root, "Launch161.java", """
         public class Launch161 {
@@ -14727,6 +14712,11 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k161InitializerParameterIdentity() throws IOException {
+    // Thread 4923679886 (PLAN-243-CR3-R13/R14 item H): this cell
+    // requires the advisory javac index — the K116/K189b assumption
+    // guard (R14 Fix B: the probe run verified the flag-off FAILURE);
+    // the JVM property is never touched from this class.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = quarkusRoot("quarkus-k161/src/main/java");
     write(root, "demo/Helper161.java", """
         package demo;
@@ -14793,6 +14783,11 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k162SameArityOverloadsLocateByOffset() throws IOException {
+    // Thread 4923679886 (PLAN-243-CR3-R13/R14 item H): this cell
+    // requires the advisory javac index — the K116/K189b assumption
+    // guard (R14 Fix B: the probe run verified the flag-off FAILURE);
+    // the JVM property is never touched from this class.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = quarkusRoot("quarkus-k162/src/main/java");
     write(root, "demo/Alpha162.java", """
         package demo;
@@ -21949,6 +21944,11 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k150InheritedInitializerDedup() throws IOException {
+    // Thread 4923679886 (PLAN-243-CR3-R13/R14 item H): this cell
+    // requires the advisory javac index — the K116/K189b assumption
+    // guard (R14 Fix B: the probe run verified the flag-off FAILURE);
+    // the JVM property is never touched from this class.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = quarkusRoot("quarkus-k150/src/main/java");
     write(root, "demo/Helper150.java", """
         package demo;
