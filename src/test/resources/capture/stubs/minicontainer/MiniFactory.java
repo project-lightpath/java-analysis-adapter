@@ -157,28 +157,34 @@ public final class MiniFactory {
   /**
    * Spring's one-arg type lookups can initialize a lazy factory; the mini
    * models that side effect with TYPE_LOOKUP_INITIALIZED (H41). The
-   * harness must use the non-initializing overloads below.
+   * explicit forms honor their flags (CodeRabbit round-5 strengthening:
+   * changing getType(name, false) to true, or allowEagerInit to true,
+   * trips the flag).
    */
   public static boolean TYPE_LOOKUP_INITIALIZED = false;
 
   public Class<?> getType(String name) {
-    TYPE_LOOKUP_INITIALIZED = true;
-    return getType(name, false);
+    return getType(name, true);
   }
 
   /** Spring 5.3's ConfigurableBeanFactory#getType(String, boolean). */
   public Class<?> getType(String name, boolean allowInit) {
+    if (allowInit) {
+      TYPE_LOOKUP_INITIALIZED = true;
+    }
     return types.get(name);
   }
 
   public String[] getBeanNamesForType(Class<?> type) {
-    TYPE_LOOKUP_INITIALIZED = true;
     return getBeanNamesForType(type, true, true);
   }
 
   /** Spring 5.3's three-arg form; includeNonSingletons honored. */
   public String[] getBeanNamesForType(Class<?> type, boolean includeNonSingletons,
       boolean allowEagerInit) {
+    if (allowEagerInit) {
+      TYPE_LOOKUP_INITIALIZED = true;
+    }
     if (type == null) {
       return new String[0];
     }

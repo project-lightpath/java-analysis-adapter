@@ -259,6 +259,12 @@ class SpringBindingMetadataCaptureTest {
 
   @Test
   void h9GenericParameterTypeIsErased() throws Exception {
+    // PLAN-269 (CodeRabbit round-5 probes, confirmed against Spring
+    // 5.3.31's isTypeMatch): a bean whose generic instantiation is
+    // RAW/unresolved does NOT satisfy a parameterized member — Spring
+    // rejects it, so the harness abstains rather than emit a selected
+    // binding Spring never made. The erased-spelling rule lives on in
+    // the matching cells (H36b/H37b/H40b/H43b/H44b).
     JsonNode envelope = capture(new Fixture()
         .bean("genericService", "demo.GenericService", new String[] {"genericRepository"})
         .bean("genericRepository", "demo.GenericRepository", new String[0])
@@ -270,8 +276,8 @@ class SpringBindingMetadataCaptureTest {
                 + "  public GenericService(GenericRepository<String, Long> repository) {}\n"
                 + "}\n")
         .appPackages("demo"));
-    assertEquals("demo.GenericRepository",
-        onlyBinding(envelope).path("injectionType").asText());
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a raw/unresolved generic instantiation must abstain (Spring rejects it)");
   }
 
   // ---------------------------------------------------------------------
@@ -1312,7 +1318,12 @@ class SpringBindingMetadataCaptureTest {
     assertFalse(run.typeLookupInitialized(),
         "the harness must use non-initializing type lookups (the mini's"
             + " one-arg forms model Spring's initializing variants)");
-    assertTrue(Files.exists(run.outputFile()));
+    // The binding check confirms the capture reached the name lookups;
+    // the flag check confirms neither lookup permitted initialization
+    // (CodeRabbit round-5 strengthening).
+    JsonNode envelope = JSON.readTree(Files.readString(run.outputFile()));
+    assertEquals("accountRepository",
+        onlyBinding(envelope).path("candidateId").asText());
   }
 
   /** H42: a non-static inner class whose constructor has a generic
@@ -1322,7 +1333,8 @@ class SpringBindingMetadataCaptureTest {
   @Test
   void h42InnerClassGenericConstructorSkipsNotCrashes() throws Exception {
     JsonNode envelope = capture(new Fixture()
-        .bean("inner", "demo.Outer$Inner", new String[0])
+        .bean("outerInstance", "demo.Outer", new String[0])
+        .bean("inner", "demo.Outer$Inner", new String[] {"outerInstance"})
         .bean("sibling", "demo.Sibling", new String[] {"accountRepository"})
         .bean("accountRepository", "demo.AccountRepository", new String[0])
         .sources(
@@ -1340,8 +1352,10 @@ class SpringBindingMetadataCaptureTest {
                 + "  public Sibling(AccountRepository repository) {}\n"
                 + "}\n")
         .appPackages("demo"));
-    // The inner bean's constructor points are skipped; the sibling's
-    // binding survives.
+    // The inner bean has an edge to the registered Outer singleton, so a
+    // positional mispairing of the shorter generic array would emit a
+    // spurious Outer binding — the skip must hold, and the sibling's
+    // binding must survive (CodeRabbit round-5 strengthening).
     assertEquals(1, envelope.path("resolvedBindings").size());
     assertEquals("demo.Sibling", onlyBinding(envelope).path("injectionOwner").asText());
   }
@@ -1418,7 +1432,10 @@ class SpringBindingMetadataCaptureTest {
 
   /** H43c: overloaded factory methods with DISAGREEING return types are
    *  ambiguous — which method produced the bean is unobservable, so the
-   *  binding abstains. */
+   *  binding abstains. The member requests `Repo<? extends Parent>` so
+   *  EITHER overload alone would be compatible: the zero-binding
+   *  assertion detects selection of either one (CodeRabbit round-5
+   *  strengthening). */
   @Test
   void h43cOverloadedFactoryMethodsAbstain() throws Exception {
     JsonNode envelope = capture(new Fixture()
@@ -1431,9 +1448,9 @@ class SpringBindingMetadataCaptureTest {
             "package demo;\n"
                 + "public interface Repo<T> {}\n",
             "package demo;\n"
-                + "public class Order {}\n",
+                + "public class Parent {}\n",
             "package demo;\n"
-                + "public class User {}\n",
+                + "public class Child extends Parent {}\n",
             "package demo;\n"
                 + "public class DependencyA {}\n",
             "package demo;\n"
@@ -1442,15 +1459,15 @@ class SpringBindingMetadataCaptureTest {
                 + "public class GenericRepo<T> implements Repo<T> {}\n",
             "package demo;\n"
                 + "public class Config {\n"
-                + "  public static Repo<Order> overloadedBean(DependencyA a)\n"
-                + "      { return new GenericRepo<Order>(); }\n"
-                + "  public static Repo<User> overloadedBean(DependencyB b)\n"
-                + "      { return new GenericRepo<User>(); }\n"
+                + "  public static Repo<Parent> overloadedBean(DependencyA a)\n"
+                + "      { return new GenericRepo<Parent>(); }\n"
+                + "  public static Repo<Child> overloadedBean(DependencyB b)\n"
+                + "      { return new GenericRepo<Child>(); }\n"
                 + "}\n",
             "package demo;\n"
                 + "import org.springframework.beans.factory.annotation.Autowired;\n"
                 + "public class OverloadService {\n"
-                + "  @Autowired(required = false) Repo<User> userRepo;\n"
+                + "  @Autowired(required = false) Repo<? extends Parent> repo;\n"
                 + "}\n")
         .appPackages("demo"));
     assertEquals(0, envelope.path("resolvedBindings").size(),
@@ -1517,6 +1534,252 @@ class SpringBindingMetadataCaptureTest {
                 + "}\n")
         .appPackages("demo"));
     assertEquals("listRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H45: the declared factory return type resolves THROUGH its generic
+   *  supertypes — `@Bean Narrow<Order>` (Narrow<T> extends Repo<T>) rejects
+   *  a `Repo<User>` member (probed against Spring 5.3.31's isTypeMatch). */
+  @Test
+  void h45DeclaredReturnResolvesThroughSupertypes() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("repoBean", "demo.GenericRepo", "repoBean",
+            "demo.Config", new String[0])
+        .bean("service", "demo.NarrowService",
+            new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class GenericRepo<T> implements Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Narrow<T> extends RepoHolder<T> {}\n",
+            "package demo;\n"
+                + "public abstract class RepoHolder<T> implements Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Narrow<Order> repoBean() { return new Narrow<Order>(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NarrowService {\n"
+                + "  @Autowired(required = false) Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "Narrow<Order> resolves to Repo<Order> and must not satisfy Repo<User>");
+  }
+
+  /** H45b: the matching control — Narrow<Order> satisfies Repo<Order>. */
+  @Test
+  void h45bDeclaredReturnMatchEmits() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("repoBean", "demo.GenericRepo", "repoBean",
+            "demo.Config", new String[0])
+        .bean("service", "demo.NarrowService",
+            new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "public class GenericRepo<T> implements Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Narrow<T> extends RepoHolder<T> {}\n",
+            "package demo;\n"
+                + "public abstract class RepoHolder<T> implements Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Narrow<Order> repoBean() { return new Narrow<Order>(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NarrowService {\n"
+                + "  @Autowired Repo<Order> orderRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("repoBean", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H46: mixed-form overloads (a parameterized return and a concrete-class
+   *  return) are ambiguous — the concrete return cannot be excluded as the
+   *  producing method, so the binding abstains. */
+  @Test
+  void h46MixedFormOverloadsAbstain() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("repoBean", "demo.GenericRepo", "repoBean",
+            "demo.Config", new String[0])
+        .bean("service", "demo.MixedOverloadService",
+            new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class DependencyA {}\n",
+            "package demo;\n"
+                + "public class DependencyB {}\n",
+            "package demo;\n"
+                + "public class GenericRepo<T> implements Repo<T> {}\n",
+            "package demo;\n"
+                + "public class OrderRepo implements Repo<Order> {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Repo<User> repoBean(DependencyA a)\n"
+                + "      { return new GenericRepo<User>(); }\n"
+                + "  public static OrderRepo repoBean(DependencyB b)\n"
+                + "      { return new OrderRepo(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class MixedOverloadService {\n"
+                + "  @Autowired(required = false) Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a mixed-form factory-method overload must abstain");
+  }
+
+  /** H48: generic arrays compare structurally (probed: Spring rejects
+   *  Repo<List<Order>[]> for a Repo<List<User>[]> member). */
+  @Test
+  void h48GenericArraysCompareComponentTypes() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.ArrayService",
+            new String[] {"listOrderArrayRepo"})
+        .bean("listOrderArrayRepo", "demo.ListOrderArrayRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class ListOrderArrayRepo implements Repo<List<Order>[]> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ArrayService {\n"
+                + "  @Autowired(required = false) Repo<List<User>[]> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a generic-array component mismatch must not emit");
+  }
+
+  /** H48b: the equal generic-array control emits. */
+  @Test
+  void h48bEqualGenericArrayEmits() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.ArrayService",
+            new String[] {"listUserArrayRepo"})
+        .bean("listUserArrayRepo", "demo.ListUserArrayRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class ListUserArrayRepo implements Repo<List<User>[]> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ArrayService {\n"
+                + "  @Autowired Repo<List<User>[]> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("listUserArrayRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H49: class-ARRAY arguments match covariantly (probed: Spring injects
+   *  Repo<Integer[]> into a Repo<Number[]> member; String[] is rejected). */
+  @Test
+  void h49ClassArraysMatchCovariantly() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.NumberArrayService",
+            new String[] {"integerArrayRepo"})
+        .bean("integerArrayRepo", "demo.IntegerArrayRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class IntegerArrayRepo implements Repo<Integer[]> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NumberArrayService {\n"
+                + "  @Autowired(required = false) Repo<Number[]> numberRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("integerArrayRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H49b: the mismatch control — Repo<String[]> does not satisfy
+   *  Repo<Number[]>. */
+  @Test
+  void h49bClassArrayMismatchAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.NumberArrayService",
+            new String[] {"stringArrayRepo"})
+        .bean("stringArrayRepo", "demo.StringArrayRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class StringArrayRepo implements Repo<String[]> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NumberArrayService {\n"
+                + "  @Autowired(required = false) Repo<Number[]> numberRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size());
+  }
+
+  /** H50: resolved-but-different argument FORMS are a mismatch (probed:
+   *  Spring rejects a Repo<String> bean for a Repo<List<User>> member). */
+  @Test
+  void h50DifferentArgumentFormsMismatch() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.FormService",
+            new String[] {"stringRepo"})
+        .bean("stringRepo", "demo.StringRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class StringRepo implements Repo<String> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class FormService {\n"
+                + "  @Autowired(required = false) Repo<List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a resolved-but-different argument form must not emit");
   }
 
   /** H34: an autowire-candidate=false type-match singleton is not
