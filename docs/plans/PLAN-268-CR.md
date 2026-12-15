@@ -80,18 +80,31 @@ authorization.
   against it (and against `SourceMetadataScanner.canonicalSpringAnnotationTypes`
   where reachable) — the oracle no longer derives from the row under
   test for the FQN claim.
-- The generators derive fixtures/stub paths from the row (automatic).
-  The axis-10 sibling stays `ConditionalOnProperty` for every row
-  except that row itself (`ConditionalOnExpression`) — unaffected.
+- **Blast radius (plan-review round 1, finding 1 — the generators are
+  NOT automatic):** every stub cell that hard-codes the Boot DIRECTORY
+  for the probed name (axis 10/11 in
+  `GeneratedConditionSurfaceMatrixTest`) derives the path from
+  `row.canonicalFqn()` instead — the Conditional row's stub lands in
+  `org/springframework/context/annotation/Conditional.java` (a
+  Context package declared from a Boot-path file never resolves). The
+  axis-10/11 wildcard cells write BOTH wildcard imports
+  (`import <row.pkg()>.*; import <siblingFqn-pkg>.*;`) so the
+  cross-package sibling (Boot ConditionalOnProperty beside the
+  Context Conditional row) still resolves; same-package rows write
+  the import once (or twice — harmless). The axis-10 sibling stays
+  `ConditionalOnProperty` for every row except that row itself
+  (`ConditionalOnExpression`).
 
 ### 1.2 F2 — the wildcard marker identity
 
-`ValuesSite` gains a `wildcardIdentity` field: `addTypeCandidate`
-passes `file.typeName()` (same as today); `producerValues` passes
+`ValuesSite` gains a `wildcardIdentity` field: the class-candidate
+site (`FrameworkBeanScanning:77-83`) passes `file.typeName()` (same
+as today); `producerValues:354-384` passes
 `memberIdentity(scanner.ownerTypeFor(site.file(), site.method()),
 method, arity)`. The marker construction (`ambiguityEvidence`) uses
-`site.wildcardIdentity()`; the #202 abstention identity
-(`valuesAbstention` + the `code`/member at producerValues:400-414) is
+`site.wildcardIdentity()` — BOTH value families (the profile arm
+reads the same site field). The #202 abstention identity
+(`valuesAbstention` + producerValues' own `code`/member spelling) is
 UNCHANGED (byte-identity). The RESOLUTION-268 "firstPresent
 marker-identity merge" residual is superseded by this fix.
 
@@ -113,13 +126,32 @@ per name:
     else if rawVisible && wildcardProbe(row):        [NEW trusted arm]
         evidence = the raw occurrence SOURCES; answeredConflict-state;
         (the trust-and-mark fold at the occurrence level)
-    else if rawVisible && mirror set-matching:       [F3]
-        declined (was: unprovable conflict)
-    else if rawVisible:                              [F4]
-        declined (was: skip)
-    else:                  unchanged arms (skip / unprovable conflict —
-                           the #202 §3.3 capture-invisible semantics)
+    else:                  unchanged arms — including the probe-FALSE
+                           raw-visible shapes (explicit noncanonical
+                           imports, in-file shadows): SKIP, exactly as
+                           today (plan-review round 1, finding 3: a
+                           skip->declined arm would create a new
+                           CR-1 fail-close class; F4's shape takes the
+                           trusted arm, so the extra arm is dropped)
 ```
+
+**Threading (plan-review round 1, finding 5):** the shared core's
+signature gains two parameters — `rawVisibleSources`
+(`List<String>` or null) and `probeFired` (boolean, precomputed by the
+caller). The Spring boolean overload passes `(null, false)` — its
+armlist is untouched, byte-identical — and its javadoc plus the
+set-form javadoc are revised to name the split (the shared core is no
+longer "byte-identical between both forms"; the Spring FORM's behavior
+is).
+
+**Dedup semantics (plan-review round 1, finding 4):** the trusted
+arm's evidence flows through the CR-1 controller, which dedups the
+union (`LinkedHashSet`); the re-guess channel keeps the no-dedup
+aggregation pin. A repeated wildcard spelling therefore dedups in the
+trusted-arm channel — a DIVERGENCE between the two channels,
+documented here and in the axis-12/13 cell comments (the re-guess pin
+covers the re-guess channel; the trusted arm is a new channel, not a
+pin regression).
 
 - The `wildcardProbe` is `AnnotationSurfaceWildcard.canonicalAmbiguity`
   (the existing trust-and-mark probe: on-demand canonical import +
@@ -137,6 +169,22 @@ per name:
   namesake controls fail the probe → skip → the empty answer → the
   re-guess (canonical sources, empty) → no marker. Unchanged.
 - Axis 10a (both names answered from mirrors): unchanged, no marker.
+- **Axis 10b RE-BASELINED (plan-review round 1, finding 2):** the
+  lookalike-bound name's demo namesake is a CROSS-FILE same-package
+  shadow — exactly the #264 fragment-boundary shape the probe cannot
+  see and the trust-and-mark fold deliberately ADMITS WITH THE MARKER
+  (the route-lane family residual, ledger entry 9; JLS 6.4.1:
+  same-package wins over the on-demand import, so the trusted value
+  is the JLS-correct binding). Post-plan the 10b cell asserts: the
+  lookalike's raw source IS present (trusted), the marker
+  `condition_values_wildcard_ambiguous` FIRES, no abstention. The
+  pre-plan 10b expectations (lookalike absent, no marker) pinned the
+  skip-path behavior and are superseded; the cell's OTHER pin — the
+  mirror path still declines the lookalike (no `demo.`-rendered
+  mirror evidence, no `javacConditionAbstention`) — is preserved.
+  RESOLUTION-268 records the reclassification: the cross-file
+  same-package namesake under a wildcard is ADMIT-with-marker (entry
+  9's family), not decline.
 - The escape shapes (raw-visible EMPTY): unchanged.
 
 Marker wiring in `quarkusValues`: the marker loop now fires when the
@@ -153,12 +201,22 @@ scopes):
   `@{Name}`, NO `javacConditionAbstention`, marker
   `condition_values_wildcard_ambiguous` present. RED on the unfixed
   tree (the block fails closed).
-- **axis 13 (mixed resolved+unresolved wildcard, stub root)**: wildcard
-  import + `@ConditionalOnClass(String.class)` (stub) + `@{Name}("x")`
-  (no stub for the probed name; the Conditional row probes with
-  ConditionalOnClass as the resolved sibling and vice versa) → BOTH
-  evidences present, no abstention, marker present. RED on the unfixed
-  tree (the probed name's evidence dropped).
+- **axis 12 (no-arg wildcard, stub root)**: as specified — plus the
+  dedup note: the trusted-arm channel is controller-deduped (the
+  cell's single-occurrence shape makes the divergence invisible
+  here; the note rides the comment).
+- **axis 13 (mixed resolved+unresolved wildcard, stub root)**: the
+  resolved sibling is `ConditionalOnMissingClass` for every row
+  except that row itself (`ConditionalOnBean` there) — a fixed,
+  non-prefix-colliding choice (plan-review round 1, finding 6: the
+  draft's "Conditional beside ConditionalOnClass" pair repeats the
+  axis-10 substring-collision class). Dual wildcard imports per the
+  §1.1 blast-radius rule. The probed name asserts its raw SOURCE
+  spelling `@{Name}("x")` (the trusted arm's channel); the sibling
+  asserts `siblingFqn + "("` (the mirror-rendered channel) — the two
+  shapes are distinct, no substring ambiguity. BOTH evidences
+  present, no abstention, marker present. RED on the unfixed tree
+  (the probed name's evidence dropped).
 
 ### 1.4 F6 — the cap pin strengthened
 
@@ -168,14 +226,15 @@ DEFINITE). The guard itself stays JDK-conditional.
 
 ### 1.5 The consistency cells
 
-- `registryRowsMatchTheIndependentRowInventory` (the existing test)
-  gains nothing — but the ROW INVENTORY strings must flip:
-  `CONDITION_CLASS/Conditional` FQN check happens in
-  `registryRowsAreWellFormedAndUnique` — add a canonical-set
+- `registryRowsAreWellFormedAndUnique` gains a canonical-set
   cross-check: every condition/profile row's `canonicalFqns` equals
   `SourceMetadataScanner.canonicalSpringAnnotationTypes(simpleName)`
-  (the Spring map IS the independent oracle for the FQNs). This is the
-  machine check that would have caught F1.
+  (the Spring map IS the independent oracle for the FQNs — package-
+  private static, same package as the test; covers Profile too). This
+  is the machine check that would have caught F1. The
+  `registryRowsMatchTheIndependentRowInventory` strings are
+  kind/simpleName only — nothing flips there (plan-review round 1,
+  finding 7).
 
 ## 2. What does NOT change
 
