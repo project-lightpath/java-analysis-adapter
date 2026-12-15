@@ -41,24 +41,27 @@ final class E2eScenarioSidecar {
   private static final Set<String> KNOWN_CONTEXT_KINDS =
       Set.of("plain", "service-loader", "cdi", "quarkus-rest", "spring", "generated", "scoped",
           "quarkus-consume-event", "quarkus-observer", "quarkus-scheduler", "quarkus-event-bus",
-          "spring-listener", "spring-quartz", "scope-mismatch");
+          "spring-listener", "spring-quartz", "spring-binding-metadata", "scope-mismatch");
 
   private final String scenarioId;
   private final String contextKind;
   private final boolean includeGeneratedRoot;
   private final String contextScope;
+  private final JsonNode frameworkBindingMetadata;
   private final JsonNode provenance;
   private final List<ExpectedFact> expectedFacts;
   private final List<ExpectedAbsent> expectedAbsent;
   private final List<ExpectedDiagnostic> expectedDiagnostics;
 
   private E2eScenarioSidecar(String scenarioId, String contextKind, boolean includeGeneratedRoot,
-      String contextScope, JsonNode provenance, List<ExpectedFact> expectedFacts,
+      String contextScope, JsonNode frameworkBindingMetadata, JsonNode provenance,
+      List<ExpectedFact> expectedFacts,
       List<ExpectedAbsent> expectedAbsent, List<ExpectedDiagnostic> expectedDiagnostics) {
     this.scenarioId = scenarioId;
     this.contextKind = contextKind;
     this.includeGeneratedRoot = includeGeneratedRoot;
     this.contextScope = contextScope;
+    this.frameworkBindingMetadata = frameworkBindingMetadata;
     this.provenance = provenance;
     this.expectedFacts = expectedFacts;
     this.expectedAbsent = expectedAbsent;
@@ -98,7 +101,7 @@ final class E2eScenarioSidecar {
     }
     if (analysis.isObject()) {
       rejectUnknownFields(analysis, scenarioDirectory, "analysisContext",
-          Set.of("kind", "scope", "includeGeneratedRoot", "note"));
+          Set.of("kind", "scope", "includeGeneratedRoot", "frameworkBindingMetadata", "note"));
     }
     String kind = analysis.path("kind").asText("plain");
     if (!KNOWN_CONTEXT_KINDS.contains(kind)) {
@@ -112,6 +115,16 @@ final class E2eScenarioSidecar {
     if (!"generated".equals(kind) && analysis.hasNonNull("includeGeneratedRoot")) {
       throw new IllegalStateException("invalid sidecar " + scenarioDirectory
           + ": 'includeGeneratedRoot' applies only to kind 'generated', not '" + kind + "'");
+    }
+    if (!"spring-binding-metadata".equals(kind)
+        && analysis.hasNonNull("frameworkBindingMetadata")) {
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": 'frameworkBindingMetadata' applies only to kind"
+          + " 'spring-binding-metadata', not '" + kind + "'");
+    }
+    JsonNode bindingMetadata = analysis.path("frameworkBindingMetadata");
+    if (!bindingMetadata.isMissingNode()) {
+      validateBindingMetadataEnvelope(bindingMetadata, scenarioDirectory);
     }
     JsonNode generatedFlag = analysis.path("includeGeneratedRoot");
     if (!generatedFlag.isMissingNode() && !generatedFlag.isBoolean()) {
@@ -129,12 +142,141 @@ final class E2eScenarioSidecar {
           + " expectedAbsent, and expectedDiagnostics are all empty — a mistyped"
           + " key would otherwise pass green): " + scenarioDirectory);
     }
+    // Textual discipline (PLAN-271-review): a numeric scenarioId would
+    // silently coerce via asText and mislabel the scenario in assertion
+    // failure messages (the run id itself comes from the directory
+    // names in E2eScenarioSuiteTest).
+    JsonNode scenarioIdNode = root.path("scenarioId");
+    if (!scenarioIdNode.isMissingNode() && !scenarioIdNode.isNull()
+        && !scenarioIdNode.isTextual()) {
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": sidecar field 'scenarioId' must be textual, got "
+          + scenarioIdNode.getNodeType());
+    }
     return new E2eScenarioSidecar(
         root.path("scenarioId").asText(scenarioDirectory.getFileName().toString()),
         root.path("analysisContext").path("kind").asText("plain"),
         root.path("analysisContext").path("includeGeneratedRoot").asBoolean(false),
         root.path("analysisContext").path("scope").asText("PRODUCTION"),
+        bindingMetadata.isMissingNode() ? null : bindingMetadata,
         root.path("matrixProvenance"), facts, absent, diagnostics);
+  }
+
+  /**
+   * Fail-loud validation of the sidecar-carried binding metadata envelope
+   * (PLAN-258, review R3-6): only the bare envelope is accepted
+   * ({@code candidates}/{@code resolvedBindings} arrays with primary key
+   * spellings), every row is field-checked, and nothing else parses.
+   */
+  private static void validateBindingMetadataEnvelope(
+      JsonNode envelope, Path scenarioDirectory) {
+    if (!envelope.isObject()) {
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": frameworkBindingMetadata must be an object, got " + envelope.getNodeType());
+    }
+    rejectUnknownFields(envelope, scenarioDirectory, "frameworkBindingMetadata",
+        Set.of("schemaVersion", "candidates", "resolvedBindings"));
+    JsonNode schemaVersion = envelope.path("schemaVersion");
+    if (!schemaVersion.isMissingNode() && !"0.1.0".equals(schemaVersion.asText())) {
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": frameworkBindingMetadata.schemaVersion must be \"0.1.0\", got '"
+          + schemaVersion.asText() + "'");
+    }
+    for (String listField : new String[] {"candidates", "resolvedBindings"}) {
+      JsonNode list = envelope.path(listField);
+      if (!list.isMissingNode() && !list.isArray()) {
+        throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+            + ": frameworkBindingMetadata." + listField + " must be an array, got "
+            + list.getNodeType());
+      }
+    }
+    Set<String> candidateFields = Set.of(
+        "id", "candidateType", "contracts", "qualifiers", "kind", "declaringType",
+        "producerMethod", "producerSignature", "profiles", "conditions", "active",
+        "alternative", "primary");
+    Set<String> candidateTextualFields = Set.of(
+        "id", "candidateType", "kind", "declaringType",
+        "producerMethod", "producerSignature");
+    Set<String> bindingFields = Set.of(
+        "id", "injectionOwner", "injectionMember", "injectionType", "parameterIndex",
+        "qualifiers", "candidateId", "selected", "active", "selectionReason");
+    Set<String> bindingTextualFields = Set.of(
+        "id", "injectionOwner", "injectionType", "candidateId",
+        "injectionMember", "selectionReason");
+    for (Iterator<JsonNode> it = envelope.path("candidates").elements(); it.hasNext();) {
+      validateBindingRow(it.next(), scenarioDirectory, "candidates", candidateFields,
+          Set.of("id", "candidateType", "kind"), candidateTextualFields);
+    }
+    for (Iterator<JsonNode> it = envelope.path("resolvedBindings").elements(); it.hasNext();) {
+      validateBindingRow(it.next(), scenarioDirectory, "resolvedBindings", bindingFields,
+          Set.of("id", "injectionOwner", "injectionType", "candidateId"),
+          bindingTextualFields);
+    }
+  }
+
+  /** Fail-loud row check: unknown fields, missing required fields, and wrong field TYPES all throw. */
+  private static void validateBindingRow(JsonNode row, Path scenarioDirectory,
+      String listField, Set<String> allowedFields, Set<String> requiredFields,
+      Set<String> textualFields) {
+    rejectUnknownFields(row, scenarioDirectory,
+        "frameworkBindingMetadata." + listField + " row", allowedFields);
+    for (String required : requiredFields) {
+      requireField(row, scenarioDirectory,
+          "frameworkBindingMetadata." + listField + " row", required);
+    }
+    // Type discipline (review finding 5): a mistyped boolean silently
+    // becomes false via asBoolean, flipping a G-cell's arm invisibly.
+    String rowLabel = "frameworkBindingMetadata." + listField + " row";
+    for (String booleanField : new String[] {"active", "selected",
+        "alternative", "primary"}) {
+      JsonNode value = row.path(booleanField);
+      if (!value.isMissingNode() && !value.isNull() && !value.isBoolean()) {
+        throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+            + ": " + rowLabel + " field '" + booleanField + "' must be a boolean, got "
+            + value.getNodeType());
+      }
+    }
+    // Textual discipline (CodeRabbit PR #271, PLAN-271): asText() silently
+    // coerces a JSON number/boolean/null into its string form, so a mistyped
+    // field would flow into the AnalysisContext binding records invisibly.
+    for (String textualField : textualFields) {
+      JsonNode value = row.path(textualField);
+      if (!value.isMissingNode() && !value.isNull() && !value.isTextual()) {
+        throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+            + ": " + rowLabel + " field '" + textualField + "' must be textual, got "
+            + value.getNodeType());
+      }
+    }
+    for (String listField2 : new String[] {"contracts", "qualifiers",
+        "profiles", "conditions"}) {
+      JsonNode value = row.path(listField2);
+      if (!value.isMissingNode() && !value.isArray()) {
+        throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+            + ": " + rowLabel + " field '" + listField2 + "' must be an array, got "
+            + value.getNodeType());
+      }
+      // On resolvedBindings rows this element check only ever sees
+      // 'qualifiers' in practice: contracts/profiles/conditions are absent
+      // from the resolvedBindings allowlist, so rejectUnknownFields fires
+      // first. The loop stays uniform over the four fields for shape.
+      if (value.isArray()) {
+        for (int i = 0; i < value.size(); i++) {
+          JsonNode element = value.get(i);
+          if (!element.isTextual()) {
+            throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+                + ": " + rowLabel + " field '" + listField2 + "' element [" + i
+                + "] must be textual, got " + element.getNodeType());
+          }
+        }
+      }
+    }
+    JsonNode parameterIndex = row.path("parameterIndex");
+    if (!parameterIndex.isMissingNode() && !parameterIndex.isNull()
+        && !parameterIndex.isInt()) {
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": " + rowLabel + " field 'parameterIndex' must be an integer, got "
+          + parameterIndex.getNodeType());
+    }
   }
 
   /**
@@ -164,6 +306,15 @@ final class E2eScenarioSidecar {
    */
   AnalysisContext.Scope contextScope() {
     return AnalysisContext.Scope.valueOf(contextScope);
+  }
+
+  /**
+   * The sidecar-carried bare binding metadata envelope for the
+   * {@code spring-binding-metadata} context kind ({@code null} when the
+   * scenario declares none — the control leg).
+   */
+  JsonNode frameworkBindingMetadata() {
+    return frameworkBindingMetadata;
   }
 
   /** Asserts the emitted facts satisfy every pinned expectation. */
@@ -222,14 +373,21 @@ final class E2eScenarioSidecar {
           Set.of("relationshipType", "caller", "callee", "certainty", "status", "evidence"));
       requireField(node, scenarioDirectory, "expectedFact", "callee");
       requireField(node, scenarioDirectory, "expectedFact", "certainty");
+      JsonNode evidenceRows = node.path("evidence");
+      if (!evidenceRows.isMissingNode() && !evidenceRows.isNull()
+          && !evidenceRows.isArray()) {
+        throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+            + ": expectedFact field 'evidence' must be an array, got "
+            + evidenceRows.getNodeType());
+      }
       List<ExpectedEvidence> evidence = new ArrayList<>();
-      for (Iterator<JsonNode> it = node.path("evidence").elements(); it.hasNext();) {
+      for (Iterator<JsonNode> it = evidenceRows.elements(); it.hasNext();) {
         evidence.add(ExpectedEvidence.parse(it.next(), scenarioDirectory));
       }
       return new ExpectedFact(
-          requiredText(node, "relationshipType"),
-          optionalText(node, "caller"),
-          optionalText(node, "callee"),
+          requiredText(node, "relationshipType", scenarioDirectory, "expectedFact"),
+          optionalText(node, "caller", scenarioDirectory, "expectedFact"),
+          optionalText(node, "callee", scenarioDirectory, "expectedFact"),
           node.hasNonNull("certainty")
               ? SemanticCallFacts.Certainty.valueOf(node.path("certainty").asText()) : null,
           node.hasNonNull("status")
@@ -278,10 +436,29 @@ final class E2eScenarioSidecar {
           Set.of("kind", "path", "attributes"));
       requireField(node, scenarioDirectory, "evidence", "kind");
       Map<String, String> attributes = new java.util.LinkedHashMap<>();
-      node.path("attributes").fields()
-          .forEachRemaining(entry -> attributes.put(entry.getKey(), entry.getValue().asText()));
+      JsonNode attributeRows = node.path("attributes");
+      if (!attributeRows.isMissingNode() && !attributeRows.isNull()
+          && !attributeRows.isObject()) {
+        throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+            + ": evidence field 'attributes' must be an object, got "
+            + attributeRows.getNodeType());
+      }
+      // Textual discipline (PLAN-271-review): a coerced attribute value
+      // ("2" from 2) can false-match a "2" attribute on the fact side;
+      // keys are strings by JSON construction (a typo'd key fails loud
+      // in matches()).
+      attributeRows.fields().forEachRemaining(entry -> {
+        JsonNode value = entry.getValue();
+        if (!value.isTextual()) {
+          throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+              + ": evidence field '" + entry.getKey() + "' must be textual, got "
+              + value.getNodeType());
+        }
+        attributes.put(entry.getKey(), value.asText());
+      });
       return new ExpectedEvidence(
-          requiredText(node, "kind"), optionalText(node, "path"), attributes);
+          requiredText(node, "kind", scenarioDirectory, "evidence"),
+          optionalText(node, "path", scenarioDirectory, "evidence"), attributes);
     }
 
     boolean matches(SemanticCallFacts.Evidence item) {
@@ -338,9 +515,9 @@ final class E2eScenarioSidecar {
         }
       }
       return new ExpectedAbsent(
-          requiredText(node, "relationshipType"),
-          optionalText(node, "callee"),
-          optionalText(node, "caller"),
+          requiredText(node, "relationshipType", scenarioDirectory, "expectedAbsent"),
+          optionalText(node, "callee", scenarioDirectory, "expectedAbsent"),
+          optionalText(node, "caller", scenarioDirectory, "expectedAbsent"),
           certainty);
     }
 
@@ -386,9 +563,9 @@ final class E2eScenarioSidecar {
           Set.of("code", "path", "detail"));
       requireField(node, scenarioDirectory, "expectedDiagnostic", "code");
       return new ExpectedDiagnostic(
-          requiredText(node, "code"),
-          optionalText(node, "path"),
-          optionalText(node, "detail"));
+          requiredText(node, "code", scenarioDirectory, "expectedDiagnostic"),
+          optionalText(node, "path", scenarioDirectory, "expectedDiagnostic"),
+          optionalText(node, "detail", scenarioDirectory, "expectedDiagnostic"));
     }
 
     boolean matches(SemanticCallFacts.Diagnostic diagnostic) {
@@ -425,14 +602,39 @@ final class E2eScenarioSidecar {
     }
   }
 
-  private static String requiredText(JsonNode node, String field) {
+  private static String requiredText(JsonNode node, String field, Path scenarioDirectory,
+      String entryKind) {
     if (!node.hasNonNull(field)) {
-      throw new IllegalStateException("sidecar field is required: " + field);
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": " + entryKind + " entry is missing required field '" + field + "'");
     }
-    return node.path(field).asText();
+    return textualOrNull(node, field, scenarioDirectory, entryKind);
   }
 
-  private static String optionalText(JsonNode node, String field) {
-    return node.hasNonNull(field) ? node.path(field).asText() : null;
+  private static String optionalText(JsonNode node, String field, Path scenarioDirectory,
+      String entryKind) {
+    return textualOrNull(node, field, scenarioDirectory, entryKind);
+  }
+
+  /**
+   * Textual discipline for the assertion-entry readers (PLAN-271-review,
+   * the CodeRabbit PR #271 finding's class): {@code asText()} silently
+   * coerces a JSON number/boolean/object into its string form, so a
+   * mistyped field would flow into the entry (or, worse, match nothing
+   * and pass vacuously). Missing and JSON-null stay null — the nullable
+   * rules are preserved.
+   */
+  private static String textualOrNull(JsonNode node, String field, Path scenarioDirectory,
+      String entryKind) {
+    JsonNode value = node.path(field);
+    if (value.isMissingNode() || value.isNull()) {
+      return null;
+    }
+    if (!value.isTextual()) {
+      throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+          + ": " + entryKind + " field '" + field + "' must be textual, got "
+          + value.getNodeType());
+    }
+    return value.asText();
   }
 }

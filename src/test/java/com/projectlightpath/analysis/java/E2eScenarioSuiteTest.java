@@ -104,6 +104,9 @@ class E2eScenarioSuiteTest {
       case "quarkus-event-bus" ->
           E2eFixtureSupport.quarkusEventBusContext(scenarioId, fixtureRoot, classes);
       case "spring" -> E2eFixtureSupport.springContext(scenarioId, fixtureRoot, classes);
+      case "spring-binding-metadata" ->
+          E2eFixtureSupport.springBindingMetadataContext(
+              scenarioId, fixtureRoot, classes, sidecar.frameworkBindingMetadata());
       case "spring-listener" ->
           E2eFixtureSupport.springListenerContext(scenarioId, fixtureRoot, classes);
       case "spring-quartz" ->
