@@ -608,3 +608,24 @@ scored 88/100 and both its actionable items are folded in):
 Gates at `f0ad640a`: adapter-test exit 0 (333 tests, zero failures),
 java-lint exit 0; the H lane is 107/107, the e2e suite 98/98 (logs
 `/tmp/269-adapter-test-15.log`, `/tmp/269-java-lint-15.log`).
+
+## CodeRabbit re-review round 14 (head 759dee4d, 21:10Z)
+
+The 21:10 pass resolved the Rule F and join-claim threads ("Thanks for
+the fix" / "the fixture note now limits its claim... documented") and
+left one actionable follow-up:
+
+- **Failing factory lookup leaks the context** (context-close thread):
+  the `getBeanFactory` lookup itself now sits inside the
+  cleanup-protected block — a failing lookup closes the booted context
+  before rethrowing. **H72** pins it: a `ClosableFailingContext` stub
+  (lookup throws, close sets a readable flag) produces exit 1, no
+  output file, and `CLOSED=true`. Fixed in GREEN_269p (`7a895ac7`).
+- **Join-thread correction** (resolved): the mini's comment now states
+  it models the PLAIN name; real Spring records `&name` for the
+  dereference (same outcome for the fixture shapes; `&`-dereference
+  capture is the declared PLAN-269 residual).
+
+Gates at `7a895ac7`: adapter-test exit 0 (333 tests, zero failures),
+java-lint exit 0; the H lane is 108/108 (logs
+`/tmp/269-adapter-test-16.log`, `/tmp/269-java-lint-16.log`).
