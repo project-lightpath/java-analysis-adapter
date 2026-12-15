@@ -337,7 +337,8 @@ final class AnnotationSurfaceRegistry {
   // {@link AnnotationSurfaceWildcard} since #268 — a PMD-forced,
   // behavior-identical extraction (the registry's WMC crossed the
   // GodClass threshold when the lane's collectors landed beside the
-  // route ones; placement documented per AGENTS).
+  // route ones; placement documented per AGENTS). #264 rewires its
+  // internals to the WildcardBindingResolution ladder.
 
   private AnnotationSurfaceRegistry() {}
 }

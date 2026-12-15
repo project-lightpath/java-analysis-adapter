@@ -35,7 +35,13 @@ final class FrameworkConditionProfileValues {
       String owner,
       boolean methodBlock,
       String memberIdentity,
-      String wildcardIdentity) {}
+      String wildcardIdentity,
+      // #264 rebase fold: the ladder needs the scanner (the full-universe
+      // consults) and the occurrence's METHOD type parameters (the
+      // PROBE-M arm; NULL never appears here — class sites pass
+      // List.of(), method sites pass the extracted list).
+      SourceMetadataScanner scanner,
+      List<String> methodTypeParameters) {}
 
   /**
    * One annotation-block values answer plus the issue #202 conflict
@@ -120,7 +126,8 @@ final class FrameworkConditionProfileValues {
       // the core's trusted arm; the mirror-answered flag feeds the
       // marker rule.
       trustedPerName.put(row.simpleName(),
-          AnnotationSurfaceWildcard.trustedSources(row, file, owner, block));
+          AnnotationSurfaceWildcard.trustedSources(row, site.scanner(),
+              file, owner, block, site.methodTypeParameters()));
       mirrorAnsweredPerName.put(row.simpleName(),
           JavacFrameworkAnnotationValues
               .uniqueMirror(mirrors, row.simpleName(),
@@ -143,7 +150,8 @@ final class FrameworkConditionProfileValues {
         .map(values -> !values.isEmpty()).orElse(false);
     List<String> values = mirrorAnswered
         ? outcome.value().orElseThrow()
-        : conditionReGuess(rows, file, owner, block);
+        : conditionReGuess(rows, file, owner, block,
+            site.scanner(), site.methodTypeParameters());
     // #268-CR §1.3 marker rule: the marker fires when the outcome is
     // empty (the historical gate) OR when a row took the trusted arm
     // — probe fired AND that row's mirror did not answer (CodeRabbit
@@ -174,7 +182,8 @@ final class FrameworkConditionProfileValues {
             mirrors, "Profile", null, canonicalArguments,
             AnnotationSurfaceRegistry.canonicalSet(row));
     List<String> trusted = AnnotationSurfaceWildcard.trustedArguments(
-        row, site.file(), site.owner(), site.block());
+        row, site.scanner(), site.file(), site.owner(), site.block(),
+        site.methodTypeParameters());
     // #268-CR §1.3b + §4.1 (CodeRabbit F3's analog, then pass-2 N1):
     // the gate demotes the mirrorUnattributed outcome to DECLINED ONLY
     // for the intended visible NO-ARGUMENT shape — ALL FOUR conjuncts
@@ -214,7 +223,8 @@ final class FrameworkConditionProfileValues {
     // directions decline-safe and visibility-only.
     return new BlockValues(values, false, outcome.value().isEmpty()
         ? AnnotationSurfaceWildcard.ambiguityEvidence(
-            row, site.file(), site.owner(), site.block(), site.wildcardIdentity())
+            row, site.scanner(), site.file(), site.owner(), site.block(),
+            site.wildcardIdentity(), site.methodTypeParameters())
         : JavacAbstentionEvidence.NONE);
   }
 
@@ -254,7 +264,8 @@ final class FrameworkConditionProfileValues {
     }
     for (AnnotationSurfaceRegistry.AnnotationSurfaceRow row : rows) {
       wildcard = AnnotationSurfaceWildcard.ambiguityEvidence(
-          row, site.file(), site.owner(), site.block(), site.wildcardIdentity());
+          row, site.scanner(), site.file(), site.owner(), site.block(),
+          site.wildcardIdentity(), site.methodTypeParameters());
       if (wildcard.present()) {
         break;
       }
@@ -271,11 +282,13 @@ final class FrameworkConditionProfileValues {
    */
   private static List<String> conditionReGuess(
       List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> rows,
-      SourceMetadataScannerState.SourceFile file, String owner, String block) {
+      SourceMetadataScannerState.SourceFile file, String owner, String block,
+      SourceMetadataScanner scanner, List<String> methodTypeParameters) {
     List<String> result = new ArrayList<>();
     for (AnnotationSurfaceRegistry.AnnotationSurfaceRow row : rows) {
       List<String> trusted =
-          AnnotationSurfaceWildcard.trustedSources(row, file, owner, block);
+          AnnotationSurfaceWildcard.trustedSources(
+              row, scanner, file, owner, block, methodTypeParameters);
       result.addAll(trusted != null ? trusted
           : AnnotationSurfaceRegistry.surfaceOccurrenceSources(row, file, owner, block));
     }

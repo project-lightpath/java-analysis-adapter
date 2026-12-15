@@ -299,14 +299,17 @@ final class FrameworkRouteScanning {
             JavacFrameworkAnnotationValues.pathValuesOutcome(
                 methodMirrors, "Path", methodPathArguments,
                 AnnotationSurfaceRegistry.canonicalSet(methodPathRow));
-        // The trust-and-mark fold (#263 owner direction; follow-up #264):
-        // when the probe's in-file checks pass, the wildcard-bound
-        // method @Path's value is TRUSTED — the route carries the
-        // CORRECT path — and the marker below stays for the cross-file
-        // shadow residual.
+        // The trust-and-mark fold (#263 owner direction), resolved by
+        // the #264 ladder: when the full type universe PROVES the
+        // wildcard binding, the method @Path's value is TRUSTED — the
+        // route carries the CORRECT path — and the marker below stays
+        // off (the cross-file residual is closed; only UNPROVABLE
+        // shapes keep it).
         List<String> trustedMethodPathArguments =
             AnnotationSurfaceWildcard.trustedArguments(
-                methodPathRow, file, request.methodOwner(), method.annotationBlock());
+                methodPathRow, scanner, file, request.methodOwner(),
+                method.annotationBlock(),
+                WildcardBindingResolution.methodTypeParameters(file, method));
         List<String> effectiveMethodPathArguments =
             trustedMethodPathArguments != null
                 ? trustedMethodPathArguments
@@ -322,8 +325,9 @@ final class FrameworkRouteScanning {
         if (outcome.value().isEmpty()) {
           methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
               AnnotationSurfaceWildcard.ambiguityEvidence(
-                  methodPathRow, file, request.methodOwner(),
-                  method.annotationBlock(), methodIdentity));
+                  methodPathRow, scanner, file, request.methodOwner(),
+                  method.annotationBlock(), methodIdentity,
+                  WildcardBindingResolution.methodTypeParameters(file, method)));
         }
       } else {
         JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =

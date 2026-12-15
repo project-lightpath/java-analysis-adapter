@@ -5,61 +5,71 @@ import java.util.List;
 
 /**
  * The wildcard trust-and-mark machinery of the annotation-surface
- * registry (#262 pilot, #268 generalization): the wildcard-canonical
- * ambiguity probe, the trusted argument/source collectors, and the
- * per-kind visibility marker. EXTRACTED from
- * {@code AnnotationSurfaceRegistry} at #268 — a PMD-forced,
- * behavior-identical move (the registry's WMC crossed the GodClass
- * threshold when the condition/profile lane's source collector landed
- * beside the route argument collector; placement documented per
+ * registry (#262 pilot, #268 generalization): the trusted
+ * argument/source collectors and the per-kind visibility marker.
+ * EXTRACTED from {@code AnnotationSurfaceRegistry} at #268 — a
+ * PMD-forced, behavior-identical move (the registry's WMC crossed the
+ * GodClass threshold when the condition/profile lane's source collector
+ * landed beside the route argument collector; placement documented per
  * AGENTS).
  *
- * <p>The trust mechanism (the owner direction, PR #263; the follow-up
- * charter is #264): when the wildcard probe's in-file shadowing checks
- * pass, the simple occurrences bind the ONE canonical package — their
- * arguments (or sources) are TRUSTED for value extraction instead of
- * dropped. The caller keeps the visibility marker: the cross-file
- * same-package/inherited shadow (the fragment boundary, #264) can
- * still flip the binding.
+ * <p>#264 rewires the internals to the {@link WildcardBindingResolution}
+ * ladder: a wildcard-bound simple spelling is adjudicated over the FULL
+ * type universe (the declared-root walk + the declared binary inputs).
+ * PROVEN_CANONICAL trusts (arguments or sources) with NO marker;
+ * SHADOWED keeps the canonical-only fallback with NO marker (the
+ * binding is proven not canonical); UNPROVABLE keeps the fallback and
+ * fires the per-kind marker (the genuinely ambiguous shapes); the
+ * class javadoc's former "the cross-file shadow can still flip the
+ * binding" residual is CLOSED for every shape the declared universe
+ * can prove.
  */
 final class AnnotationSurfaceWildcard {
 
   /**
    * The trust-and-mark value fallback's argument list (the owner
-   * direction, PR #263; the follow-up charter is #264), or NULL when the
-   * probe declines: when the wildcard probe's in-file shadowing checks
-   * pass, the simple occurrences bind the ONE canonical package — their
-   * arguments (plus the qualified-canonical ones') are TRUSTED for
-   * value extraction instead of dropped. The caller keeps the
-   * {@code route_values_wildcard_ambiguous} marker: the cross-file
-   * same-package/inherited shadow (the fragment boundary, #264) can
-   * still flip the binding.
+   * direction, PR #263; the resolution is #264), or NULL when the
+   * ladder does not PROVE the binding: when the full type universe
+   * proves the wildcard-bound simple spelling canonical, its arguments
+   * (plus the qualified-canonical ones') are TRUSTED for value
+   * extraction. {@code methodTypeParameters} follows the ladder's
+   * contract: NULL is the extraction's unparseable-list abstention
+   * (never passed by callers — the ladder result then governs);
+   * {@code List.of()} is the class-header-site spelling.
    */
   static List<String> trustedArguments(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
-      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
-    return trustedOccurrences(row, file, owner, rawBlock, false);
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
+      List<String> methodTypeParameters) {
+    return trustedOccurrences(row, scanner, file, owner, rawBlock,
+        methodTypeParameters, false);
   }
 
   /**
-   * The SOURCES channel of the trust-and-mark fold (#268): the same
-   * probe, collecting the occurrence SOURCE spellings (the condition
-   * lane's evidence shape) instead of the argument texts. NULL when the
-   * probe declines — the caller falls back to the canonical occurrence
-   * sources.
+   * The SOURCES channel of the trust-and-mark fold (#268, resolved by
+   * #264): the same ladder gate, collecting the occurrence SOURCE
+   * spellings (the condition lane's evidence shape) instead of the
+   * argument texts. NULL when the ladder does not prove the binding —
+   * the caller falls back to the canonical occurrence sources.
    */
   static List<String> trustedSources(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
-      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
-    return trustedOccurrences(row, file, owner, rawBlock, true);
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
+      List<String> methodTypeParameters) {
+    return trustedOccurrences(row, scanner, file, owner, rawBlock,
+        methodTypeParameters, true);
   }
 
-  /** The shared collector: the probe, then the per-occurrence filter. */
+  /** The shared collector: the ladder gate, then the per-occurrence filter. */
   private static List<String> trustedOccurrences(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
-      boolean sources) {
-    if (!canonicalAmbiguity(row, file, owner, rawBlock)) {
+      List<String> methodTypeParameters, boolean sources) {
+    if (verdict(row, scanner, file, owner, rawBlock, methodTypeParameters)
+        != WildcardBindingResolution.Verdict.PROVEN_CANONICAL) {
       return null;
     }
     List<String> result = new ArrayList<>();
@@ -84,16 +94,38 @@ final class AnnotationSurfaceWildcard {
    * carry {@code profile_values_wildcard_ambiguous} /
    * {@code condition_values_wildcard_ambiguous} under their own
    * attribute families — never the fail-closed abstention fields, so
-   * the #202 caps fire exactly as before.
+   * the #202 caps fire exactly as before. The #264 narrowing: the
+   * marker fires ONLY on the ladder's UNPROVABLE verdict — PROVEN and
+   * SHADOWED are definite, nothing is ambiguous.
    */
   static JavacAbstentionEvidence ambiguityEvidence(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String owner, String rawBlock, String memberIdentity) {
-    return canonicalAmbiguity(row, file, owner, rawBlock)
+      String owner, String rawBlock, String memberIdentity,
+      List<String> methodTypeParameters) {
+    return verdict(row, scanner, file, owner, rawBlock, methodTypeParameters)
+            == WildcardBindingResolution.Verdict.UNPROVABLE
         ? new JavacAbstentionEvidence(
             markerCode(row.kind()), memberIdentity, List.of())
         : JavacAbstentionEvidence.NONE;
+  }
+
+  /**
+   * The #264 ladder verdict for one row's wildcard-bound spelling — the
+   * full-universe successor of the #263 file-scoped probe (whose checks
+   * became the ladder's rungs 1-2).
+   */
+  private static WildcardBindingResolution.Verdict verdict(
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
+      List<String> methodTypeParameters) {
+    return WildcardBindingResolution.adjudicate(
+        scanner, file, owner, rawBlock, row.simpleName(),
+        AnnotationSurfaceRegistry.canonicalSet(row),
+        row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
+        methodTypeParameters);
   }
 
   /** The per-kind visibility-only wildcard marker code. */
@@ -103,98 +135,6 @@ final class AnnotationSurfaceWildcard {
       case CONDITION_CLASS, CONDITION_METHOD -> "condition_values_wildcard_ambiguous";
       default -> "route_values_wildcard_ambiguous";
     };
-  }
-
-  /**
-   * The wildcard-canonical ambiguity probe (CodeRabbit round 2,
-   * PR #263): TRUE when a simple-spelling occurrence of the row's name
-   * is present in the raw block, the canonical policy DECLINED it (no
-   * simple-bound canonical occurrence), and the file carries an
-   * on-demand import of one of the row's canonical packages — the
-   * simple name MAY bind canonically at runtime (JLS 6.4.1: a
-   * same-package namesake wins over an on-demand import, so the
-   * binding is genuinely ambiguous to the textual seam). A
-   * wildcard-bound value is NOT error-typed when the framework is on
-   * the compilation classpath: the runtime value is real, and a
-   * mirror-disarmed fallback that drops it mints the route at the
-   * WRONG path — the marker below makes that manifestation loud.
-   */
-  static boolean canonicalAmbiguity(
-      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
-      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
-    boolean canonicalSimple = SourceMetadataScanner.canonicalAnnotationOccurrences(
-            file, owner, rawBlock, row.simpleName(),
-            AnnotationSurfaceRegistry.canonicalSet(row),
-            row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER)
-        .stream()
-        .anyMatch(occurrence -> SourceMetadataScanner.annotationType(occurrence.source())
-            .equals(row.simpleName()));
-    if (canonicalSimple) {
-      return false;
-    }
-    // CodeRabbit round 3 (PR #263): an EXPLICIT single-type import of the
-    // simple name — canonical or not — provably wins the binding over
-    // the on-demand import (JLS 6.4.1: single-type beats on-demand), so
-    // the wildcard is not the binding force and there is no ambiguity.
-    // (A canonical import already returned false above; a noncanonical
-    // one makes the binding provably NOT canonical — no marker.)
-    if (!SourceMetadataScanner.importedTypes(row.simpleName(), file).isEmpty()) {
-      return false;
-    }
-    // CodeRabbit round 5 (the trust-path shadow fix, a Major): the
-    // IN-FILE namesake shadows also provably win over the on-demand
-    // import, and TRUSTING a shadowed occurrence fabricates its value.
-    // Two forms, scope-aware (JLS 6.4.1/6.3):
-    // (a) a same-compilation-unit TOP-LEVEL type named X — in scope for
-    //     the whole CU, above the on-demand form;
-    // (b) a MEMBER type named X in the occurrence owner's enclosing
-    //     chain — the #246-B guard, body-scoped for method blocks,
-    //     header-scoped for class headers (JDK-4901280: a SELF-member
-    //     namesake does not shadow at its own header).
-    if (sameFileTopLevelNamesake(file, row.simpleName())) {
-      return false;
-    }
-    if (row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER
-        ? SourceMetadataScanner.memberTypeShadowsImportForHeader(
-            file, row.simpleName(), owner)
-        : SourceMetadataScanner.memberTypeShadowsImportFor(
-            file, row.simpleName(), owner)) {
-      return false;
-    }
-    boolean simplePresent = SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())
-        .stream()
-        .anyMatch(occurrence -> SourceMetadataScanner.annotationType(occurrence.source())
-            .equals(row.simpleName()));
-    if (!simplePresent) {
-      return false;
-    }
-    return row.canonicalFqns().stream()
-        .map(fqn -> fqn.substring(0, fqn.lastIndexOf('.')))
-        .anyMatch(SourceMetadataScanner.onDemandImportPackages(file)::contains);
-  }
-
-  /**
-   * A same-compilation-unit TOP-LEVEL type named {@code simpleName} (a
-   * declaration not nested inside any other declared type) — in scope
-   * for the whole compilation unit, ranking above an on-demand import
-   * (JLS 6.4.1). Nested member namesakes are NOT top-level; their
-   * scope-aware handling is the #246-B guard.
-   */
-  private static boolean sameFileTopLevelNamesake(
-      SourceMetadataScannerState.SourceFile file, String simpleName) {
-    java.util.List<SourceMetadataScannerState.TypeInfo> declarations =
-        SourceMetadataScanner.typeDeclarations(file);
-    for (SourceMetadataScannerState.TypeInfo type : declarations) {
-      if (!simpleName.equals(type.name())) {
-        continue;
-      }
-      boolean nested = declarations.stream()
-          .anyMatch(other -> other.start() < type.start() && type.start() < other.end());
-      if (!nested) {
-        return true;
-      }
-    }
-    return false;
   }
 
   private AnnotationSurfaceWildcard() {}

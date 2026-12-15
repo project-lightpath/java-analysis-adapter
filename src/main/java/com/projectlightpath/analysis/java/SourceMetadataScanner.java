@@ -68,6 +68,24 @@ final class SourceMetadataScanner extends SourceMetadataScannerFrameworkSupport 
   }
 
   /**
+   * Issue #264: the FULL-universe declared-root walk, cached on the
+   * scanner (ONE walk per scan — the walk itself memoizes; the field
+   * prevents re-walking across lanes within one analysis). Built
+   * lazily on the first full-universe consultation; the synchronized
+   * accessor means a concurrent reader can never observe a
+   * partially-built walk (the BUILD is once per scan, the
+   * synchronization is per call).
+   */
+  private AdvisoryDeclaredRootWalk declaredRootWalk;
+
+  synchronized AdvisoryDeclaredRootWalk declaredRootWalk() {
+    if (declaredRootWalk == null) {
+      declaredRootWalk = new AdvisoryDeclaredRootWalk(context, this);
+    }
+    return declaredRootWalk;
+  }
+
+  /**
    * Issue #246 item A: the display spelling for an owner rendered into
    * output (open-world observation channels only — dynamic facts and
    * javac abstention identities). The anonymous marker renders as the

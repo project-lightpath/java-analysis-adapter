@@ -136,36 +136,26 @@ abstract class SourceMetadataScannerRepositoryLayer
     }
     // A bare @Query spelling can also be canonically supplied by an
     // on-demand import of the annotation's package — the weakest
-    // declaration form (JLS 6.4.1). Every stronger declaration of a Query
-    // type shadows it and must reject: a single-type import, a same-package
-    // type, a type declared in the same compilation unit, or an inherited
-    // member type of an app-declared extended interface.
+    // declaration form (JLS 6.4.1). #264: the hand-rolled four-check
+    // window (a live false-DEFINITE on unselected same-package and
+    // cross-file inherited shadows) is REPLACED by the ladder over the
+    // full type universe, with the round-8 lane mapping: declining a
+    // @Query MINTS the delegated_implementation fact at DEFINITE, so
+    // the lane's abstention is the ADMISSION — SHADOWED declines (the
+    // fact emits), PROVEN and UNPROVABLE admit (the fact stays
+    // suppressed), NOT_WILDCARD_BOUND keeps the strict decline.
     if (!bareQuerySpelling(method.annotationBlock())) {
       return false;
     }
-    if (!importedTypes("Query", file).isEmpty()) {
-      return false;
-    }
-    String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
-    if (declaresQueryType(masked)) {
-      return false;
-    }
-    boolean samePackageQuery = files().stream()
-        .filter(candidate -> candidate.packageName().equals(file.packageName()))
-        .anyMatch(candidate -> candidate.simpleTypeName().equals("Query"));
-    if (samePackageQuery) {
-      return false;
-    }
-    if (inheritedQueryMemberType(file)) {
-      return false;
-    }
-    for (String canonical : SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS) {
-      String packageName = canonical.substring(0, canonical.lastIndexOf('.'));
-      if (masked.contains("import " + packageName + ".*;")) {
-        return true;
-      }
-    }
-    return false;
+    WildcardBindingResolution.Verdict verdict =
+        WildcardBindingResolution.adjudicate(
+            (SourceMetadataScanner) this, file,
+            typeContaining(file, declarationStart(file, method.start())),
+            method.annotationBlock(), "Query",
+            SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS, false,
+            WildcardBindingResolution.methodTypeParameters(file, method));
+    return verdict == WildcardBindingResolution.Verdict.PROVEN_CANONICAL
+        || verdict == WildcardBindingResolution.Verdict.UNPROVABLE;
   }
 
   /** Checks one masked compilation unit for any type declaration named Query. */

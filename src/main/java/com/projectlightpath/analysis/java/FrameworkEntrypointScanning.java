@@ -312,10 +312,13 @@ final class FrameworkEntrypointScanning {
     for (Map.Entry<String, AnnotationMechanism> entry : annotations.entrySet()) {
       // Evidence symbols preserve the exact source spellings (a fully
       // qualified occurrence stays qualified), the lifecycle precedent.
-      List<String> symbols = SourceMetadataScanner
-          .canonicalAnnotationOccurrences(file, declaringType, block,
-              entry.getKey(),
-              Set.copyOf(entry.getValue().canonicalNames()), false)
+      // #264: the wildcard-bound simple spelling is ADMITTED when the
+      // full type universe PROVES the binding (the ladder's widened
+      // scan — the family-wide arm, scoped to this lane).
+      List<String> symbols = WildcardBindingResolution
+          .canonicalOccurrencesResolved(scanner, file, declaringType, block,
+              entry.getKey(), Set.copyOf(entry.getValue().canonicalNames()), false,
+              WildcardBindingResolution.methodTypeParameters(file, method))
           .stream()
           .map(SourceMetadataScannerState.AnnotationOccurrence::source)
           .distinct()
@@ -339,9 +342,13 @@ final class FrameworkEntrypointScanning {
     }
     String classBlock = declaringTypeAnnotationBlock(scanner, file, declaringType);
     for (ClassCoAnnotation coAnnotation : required) {
-      if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
-          file, declaringType, classBlock, coAnnotation.simpleName(),
-          Set.copyOf(coAnnotation.canonicalNames()), true).isEmpty()) {
+      // #264: the co-annotation presence rides the SAME family-wide
+      // resolution as its mechanism (a wildcard co-annotation resolves
+      // coherently with it).
+      if (!WildcardBindingResolution
+          .canonicalOccurrencesResolved(scanner, file, declaringType, classBlock,
+              coAnnotation.simpleName(),
+              Set.copyOf(coAnnotation.canonicalNames()), true, null).isEmpty()) {
         return true;
       }
     }

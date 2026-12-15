@@ -85,11 +85,20 @@ final class ArcVetoScanning {
     if (qualified) {
       return true;
     }
-    return simple
-        && !SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
-            file, "Vetoed", declaringType)
-        && !InheritedSuperclassResolution.inheritedMemberTypeShadowsImport(
-            scanner, file, "Vetoed", declaringType);
+    if (simple) {
+      return !SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+                 file, "Vetoed", declaringType)
+          && !InheritedSuperclassResolution.inheritedMemberTypeShadowsImport(
+                 scanner, file, "Vetoed", declaringType);
+    }
+    // #264: the wildcard-bound @Vetoed is PROVEN by the full type
+    // universe — the ladder's widened arm (the k53 flip). SHADOWED and
+    // UNPROVABLE keep the strict decline (no veto from a lookalike or
+    // an ambiguous binding).
+    return WildcardBindingResolution.adjudicate(
+               scanner, file, declaringType, block, "Vetoed",
+               VETOED_CANONICAL_NAMES, false, null)
+           == WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
   }
 
   private ArcVetoScanning() {}
