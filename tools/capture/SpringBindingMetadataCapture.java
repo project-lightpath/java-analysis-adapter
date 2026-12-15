@@ -224,10 +224,22 @@ public final class SpringBindingMetadataCapture {
       // class carries the source identity.
       Class<?> identityType = resolveSourceType(type, definition, packages);
       String factoryMethod = text(invoke(definition, "getFactoryMethodName"));
-      // CR2: a factory-method row's identity is the PRODUCT (the
-      // definition carries the configuration class); the gate is applied
-      // to the product, never to the definition-recovered config class.
-      Class<?> productType = factoryMethod != null ? type : identityType;
+      // CR2 (CodeRabbit round-9): a factory-method row's identity is the
+      // DECLARED return type, and the package gate applies to THAT
+      // identity (PLAN-258 D2) — a vendor-declared producer returning an
+      // app-package product is outside, and an app-declared producer
+      // returning a vendor product is inside. The runtime product class
+      // stays the member-discovery target; generated identities and
+      // ambiguous overloads abstain.
+      Class<?> productType;
+      if (factoryMethod != null) {
+        productType = producerIdentityType(factory, definition, type);
+        if (productType == null) {
+          continue;
+        }
+      } else {
+        productType = identityType;
+      }
       if (isGeneratedName(productType.getName())) {
         // Generated identities (CGLIB enhancers, JDK proxies) have no
         // recoverable source spelling — abstain the row and the
@@ -383,34 +395,40 @@ public final class SpringBindingMetadataCapture {
     }
   }
 
+  /**
+   * The declared factory-method return type as the producer identity
+   * (raw), falling back to the runtime product class when the declared
+   * return is raw, a type variable, or unreadable; null for AMBIGUOUS
+   * overloads (the caller abstains).
+   */
+  private static Class<?> producerIdentityType(Object factory, Object definition,
+      Class<?> runtimeProductType) throws Exception {
+    Type returnType = factoryMethodGenericReturnType(factory, definition);
+    if (returnType == AMBIGUOUS_FACTORY_RETURN) {
+      return null;
+    }
+    Class<?> declaredIdentity = null;
+    if (returnType instanceof ParameterizedType) {
+      declaredIdentity = (Class<?>) ((ParameterizedType) returnType).getRawType();
+    } else if (returnType instanceof Class) {
+      declaredIdentity = (Class<?>) returnType;
+    }
+    if (declaredIdentity != null && !isGeneratedName(declaredIdentity.getName())) {
+      return declaredIdentity;
+    }
+    return runtimeProductType;
+  }
+
   /** One candidates row, or null when the identity is ambiguous (abstain). */
   private static String candidateRow(Object factory, String name, Class<?> type,
       Class<?> productType, Object definition, Class<?> repositoryMarker,
       Set<String> packages, boolean active) throws Exception {
     String factoryMethod = text(invoke(definition, "getFactoryMethodName"));
     String factoryBean = text(invoke(definition, "getFactoryBeanName"));
-    // CodeRabbit round-6: a producer row's identity is the DECLARED
-    // factory-method return type (the source producer's type: `@Bean
-    // Gateway gateway()` returning StripeGateway emits demo.Gateway);
-    // the runtime product class stays the member-discovery target.
+    // CodeRabbit round-6/9: productType is the RESOLVED producer identity
+    // (the declared return type for factory rows — the caller gated on
+    // it; the runtime product class stays the member-discovery target).
     Class<?> identityType = productType;
-    if (factoryMethod != null) {
-      Type returnType = factoryMethodGenericReturnType(factory, definition);
-      if (returnType == AMBIGUOUS_FACTORY_RETURN) {
-        // Ambiguous overloads: the producer identity is ambiguous too —
-        // abstain the row (the safe direction).
-        return null;
-      }
-      Class<?> declaredIdentity = null;
-      if (returnType instanceof ParameterizedType) {
-        declaredIdentity = (Class<?>) ((ParameterizedType) returnType).getRawType();
-      } else if (returnType instanceof Class) {
-        declaredIdentity = (Class<?>) returnType;
-      }
-      if (declaredIdentity != null && !isGeneratedName(declaredIdentity.getName())) {
-        identityType = declaredIdentity;
-      }
-    }
     String candidateType;
     String kind;
     if (identityType.isInterface()) {
