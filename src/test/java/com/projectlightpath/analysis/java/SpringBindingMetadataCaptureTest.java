@@ -786,10 +786,13 @@ class SpringBindingMetadataCaptureTest {
         onlyBinding(envelope).path("candidateId").asText());
   }
 
-  /** H29c (characterization): an absent factory instance is an honest
-   *  active:false. */
+  /** H29c: an absent factory instance leaves the product's scope AND
+   *  creation state unobservable (isSingleton() is a factory-instance
+   *  method) — the row abstains entirely (CodeRabbit re-review
+   *  follow-up: an active:false row would be a synthesized negative for
+   *  a possibly-prototype product). */
   @Test
-  void h29cAbsentFactoryInstanceIsInactive() throws Exception {
+  void h29cAbsentFactoryInstanceAbstains() throws Exception {
     JsonNode envelope = capture(new Fixture()
         .factoryBean("accountRepository", "repo.support.JpaFactory",
             "demo.AccountRepository", false)
@@ -804,8 +807,9 @@ class SpringBindingMetadataCaptureTest {
             "package demo;\n"
                 + "public interface AccountRepository {}\n")
         .appPackages("demo"));
-    JsonNode row = candidateRow(envelope, "accountRepository");
-    assertFalse(row.path("active").asBoolean());
+    assertTrue(candidateRows(envelope, "accountRepository").isEmpty(),
+        "an absent factory leaves the product's scope and state unobservable"
+            + " — no candidates row");
   }
 
   /** H29d: a plain FactoryBean product with NO inbound edge is
