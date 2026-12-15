@@ -20207,6 +20207,15 @@ final class FrameworkEntrypointFactsTest {
             + "`parameter` evidence must read Helper211[] (pre-fix the "
             + "ranks stayed on the name token and the evidence read "
             + "Helper211 — 4918885360)");
+    assertTrue(tab.frameworkFacts().stream()
+            .filter(item -> item.caller().contains("demo.Base211#init"))
+            .flatMap(item -> item.evidence().stream())
+            .noneMatch(evidence -> evidence.attributes()
+                .containsKey("javacTypeShapeDivergence")),
+        "the textual and javac shapes now agree — the "
+            + "javacTypeShapeDivergence attribute is not emitted "
+            + "(pre-fix the textual Helper diverged from javac's "
+            + "Helper[] descriptor); facts: " + injectionsFor(tab));
     Path spacedRoot = quarkusRoot("quarkus-k211s/src/main/java");
     write(spacedRoot, "demo/Helper211s.java", """
         package demo;
