@@ -69,7 +69,7 @@ evidence shape (`quartzFacts`), never the generic SPI channel.
 | 4 | Spring route identity | both | COVERED_LEGACY_SEAM | migrate to rows |
 | 5 | Annotation-mechanism entrypoints (FES registries; ConsumeEvent/Scheduled inherited shapes probed) | both | COVERED_LEGACY_SEAM | schema unification |
 | 6 | Main methods | false-silence | COVERED_LEGACY_SEAM | — |
-| 7 | Quartz jobs (inheritance-based identity) | false-silence | COVERED_LEGACY_SEAM | SPI-super-type row |
+| 7 | Quartz jobs (inheritance-based identity; registry-b rows, LEGACY consult) | false-silence | COVERED_LEGACY_SEAM | registry-b rows landed (#266, LEGACY consult); guard-gap closures are the owner's call |
 | 8 | Spring lifecycle callbacks (`@Bean`, `CommandLineRunner.run`) | false-silence | COVERED_LEGACY_SEAM | — |
 | 9 | Canonical-family residuals (on-demand imports, whitespace spellings, same-package canonicals, cross-file namesakes/FLPATH-5124) | both | RESIDUAL_DECLINE | per-entry |
 | 10 | VALUE-nested extraction leak + FES schema boundary | fabrication | RESIDUAL_PINNED | raw-slicing redesign |
