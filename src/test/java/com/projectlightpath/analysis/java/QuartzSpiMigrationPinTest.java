@@ -64,7 +64,7 @@ final class QuartzSpiMigrationPinTest {
         import org.quartz.JobExecutionContext;
         import org.quartz.JobExecutionException;
         public class Outer {
-          public interface Job extends org.quartz.Job { }
+          public interface Job { }
           public static class NamesakeJob implements Job {
             public void execute(JobExecutionContext context) throws JobExecutionException { }
           }
@@ -201,7 +201,7 @@ final class QuartzSpiMigrationPinTest {
     write(root, "org/quartz/JobBuilder.java", """
         package org.quartz;
         public class JobBuilder {
-          public static JobBuilder newJob(Class<? extends Job> type) { return new JobBuilder(); }
+          public static JobBuilder newJob(Class<?> type) { return new JobBuilder(); }
           public JobDetail build() { return new JobDetail(); }
         }
         """);

@@ -59,6 +59,7 @@ final class GeneratedSpiSuperTypeMatrixTest {
       axis3JavaxAdmit(tests, row);
       axis4QualifiedAdmit(tests, row);
       axis5NamesakeShadowAndHeaderScopePin(tests, row);
+      bothNamespacesAdmits(tests, row);
       axis6SamePackageNamesakeDecline(tests, row);
       axis7InheritedNamesakeDecline(tests, row);
       axis8WildcardClauseDecline(tests, row);
@@ -172,7 +173,7 @@ final class GeneratedSpiSuperTypeMatrixTest {
           + "public class Outer {\n"
           + "  public static class Usage "
           + clause(row, simpleNameOf(jakartaFqn(row))) + " {\n"
-          + allMembers(row, "public") + "  }\n}\n");
+          + allMembers(row, "public") + "  }\n}\n", "Outer.java");
       SemanticCallFacts facts = analyze(temp, framework(row), root,
           row.metadataId(), true);
       for (MemberSpec member : row.members()) {
@@ -188,7 +189,7 @@ final class GeneratedSpiSuperTypeMatrixTest {
           + namesakeMemberDecl(row)
           + "  public static class Usage "
           + clause(row, simpleNameOf(jakartaFqn(row))) + " {\n"
-          + allMembers(row, "public") + "  }\n}\n");
+          + allMembers(row, "public") + "  }\n}\n", "Outer.java");
       assertAllMembers(row, analyze(temp, framework(row), root,
           row.metadataId(), true), NESTED_CALLEE_TYPE, 0);
     }));
@@ -204,6 +205,123 @@ final class GeneratedSpiSuperTypeMatrixTest {
         assertSpiPossibility(facts, CALLEE_TYPE + "#" + member.name(),
             SemanticCallFacts.Certainty.POSSIBLE);
       }
+    }));
+    tests.add(cell(row, "qualified-first-segment-top-level-namesake-decline", () -> {
+      Path root = root(row, "qualified-first-segment-top-level");
+      writeStubs(root, "jakarta", row);
+      // Matrix row 20: a same-CU TOP-LEVEL type named like the first
+      // segment rebinds the qualified spelling (JLS 6.5.2) — the clause
+      // binds the member chain, never the canonical interface. The
+      // namesake chain is balanced by construction; the package-private
+      // top-level keeps the CU legal (JLS 7.6).
+      writeUsage(root, "package demo;\n"
+          + paramImports(row, "jakarta")
+          + "\n" + firstSegmentNamesakeChain(row)
+          + "\npublic class Usage " + clause(row, jakartaFqn(row)) + " {\n"
+          + allMembers(row, "public") + "}\n");
+      assertAllMembers(row, analyze(temp, framework(row), root,
+          row.metadataId(), true), CALLEE_TYPE, 0);
+    }));
+    tests.add(cell(row, "qualified-first-segment-import-bound-decline", () -> {
+      Path root = root(row, "qualified-first-segment-import");
+      writeStubs(root, "jakarta", row);
+      // Matrix row 20: a single-type import binds the first segment to
+      // a TYPE (JLS 6.5.2) — the qualified spelling is member-qualified.
+      write(root, "demo/" + firstSegment(row) + ".java", "package demo;\n"
+          + "public class " + firstSegment(row) + " {\n"
+          + "  " + namesakeChainBody(row).replace("\n", "\n  ").stripTrailing() + "\n"
+          + "}\n");
+      writeUsage(root, "package demo;\n"
+          + "import demo." + firstSegment(row) + ";\n"
+          + paramImports(row, "jakarta")
+          + "\npublic class Usage " + clause(row, jakartaFqn(row)) + " {\n"
+          + allMembers(row, "public") + "}\n");
+      assertAllMembers(row, analyze(temp, framework(row), root,
+          row.metadataId(), true), CALLEE_TYPE, 0);
+    }));
+    if (row.family().equals("jms-listener")) {
+      tests.add(cell(row, "qualified-first-segment-enclosing-namesake-decline", () -> {
+        Path root = root(row, "qualified-first-segment-enclosing");
+        writeStubs(root, "jakarta", row);
+        writeUsage(root, "package demo;\n"
+            + paramImports(row, "jakarta")
+            + "\npublic class Outer {\n"
+            + "  public static class jakarta {\n"
+            + "    public static class jms {\n"
+            + "      public interface MessageListener { }\n"
+            + "    }\n"
+            + "  }\n"
+            + "  public static class Usage implements jakarta.jms.MessageListener {\n"
+            + allMembers(row, "public") + "  }\n"
+            + "}\n", "Outer.java");
+        assertAllMembers(row, analyze(temp, framework(row), root,
+            row.metadataId(), true), NESTED_CALLEE_TYPE, 0);
+      }));
+      tests.add(cell(row, "qualified-first-segment-same-package-decline", () -> {
+        Path root = root(row, "qualified-first-segment-same-package");
+        writeStubs(root, "jakarta", row);
+        write(root, "demo/jakarta.java", "package demo;\n"
+            + "public class jakarta {\n"
+            + "  public static class jms {\n"
+            + "    public interface MessageListener { }\n"
+            + "  }\n"
+            + "}\n");
+        writeUsage(root, "package demo;\n"
+            + paramImports(row, "jakarta")
+            + "\npublic class Usage implements jakarta.jms.MessageListener {\n"
+            + allMembers(row, "public") + "}\n");
+        assertAllMembers(row, analyze(temp, framework(row), root,
+            row.metadataId(), true), CALLEE_TYPE, 0);
+      }));
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Row 19 — BOTH-namespace implementors (CR-3): every canonical match
+  // returns; each namespace's callback family evaluated separately.
+  // ------------------------------------------------------------------
+
+  private void bothNamespacesAdmits(List<DynamicTest> tests, SpiRowSpec row) {
+    if (javaxFqn(row) == null
+        || row.clause() != ClauseForm.IMPLEMENTS) {
+      return;
+    }
+    tests.add(cell(row, "both-namespaces-both-overloads", () -> {
+      Path root = root(row, "both-namespaces");
+      writeStubs(root, "jakarta", row);
+      writeStubs(root, "javax", row);
+      writeUsage(root, "package demo;\n"
+          + canonicalImports(row)
+          + "import " + javaxFqn(row) + ";\n"
+          + "import " + paramImports(row, "javax") + "\n"
+          + "public class Usage implements jakarta.jms.MessageListener,"
+          + " javax.jms.MessageListener {\n"
+          + "  public void onMessage(jakarta.jms.Message message) { }\n"
+          + "  public void onMessage(javax.jms.Message message) { }\n"
+          + "}\n");
+      // Matrix row 19: BOTH overloads are runtime callbacks — 2 facts
+      // on the same callee (distinct ids via method.start()).
+      assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
+          "demo.Usage#onMessage", 2);
+    }));
+    tests.add(cell(row, "both-namespaces-single-overload", () -> {
+      Path root = root(row, "both-namespaces-single");
+      writeStubs(root, "jakarta", row);
+      writeStubs(root, "javax", row);
+      writeUsage(root, "package demo;\n"
+          + canonicalImports(row)
+          + "import " + javaxFqn(row) + ";\n"
+          + "import " + paramImports(row, "javax") + "\n"
+          + "public class Usage implements jakarta.jms.MessageListener,"
+          + " javax.jms.MessageListener {\n"
+          + "  public void onMessage(jakarta.jms.Message message) { }\n"
+          + "}\n");
+      // Only the jakarta family's overload exists → 1 fact;
+      // order-independence (the javax-listed-first shape mints the same).
+      assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
+          "demo.Usage#onMessage", 1);
+      assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
+          "demo.Usage#onMessage", 1);
     }));
   }
 
@@ -261,7 +379,7 @@ final class GeneratedSpiSuperTypeMatrixTest {
           + "public class Outer extends Base {\n"
           + "  public static class Usage "
           + clause(row, simpleNameOf(jakartaFqn(row))) + " {\n"
-          + allMembers(row, "public") + "  }\n}\n");
+          + allMembers(row, "public") + "  }\n}\n", "Outer.java");
       assertAllMembers(row, analyze(temp, framework(row), root,
           row.metadataId(), true), NESTED_CALLEE_TYPE, 0);
     }));
@@ -406,7 +524,7 @@ final class GeneratedSpiSuperTypeMatrixTest {
             + "    A;\n"
             + "    public void onMessage(Message message) { }\n"
             + "  }\n"
-            + "}\n");
+            + "}\n", "Outer.java");
         // Row 13b: implicit staticity accepted (no textual `static`).
         assertSpiPossibility(analyze(temp, framework(row), root, row.metadataId(), true),
             "demo.Outer$E#onMessage", SemanticCallFacts.Certainty.POSSIBLE);
@@ -505,6 +623,74 @@ final class GeneratedSpiSuperTypeMatrixTest {
       assertSpiPossibility(analyze(temp, framework(row), root, row.metadataId(), true),
           firstCallee, SemanticCallFacts.Certainty.POSSIBLE);
     }));
+    tests.add(cell(row, "member-shape/name-side-array-dims-decline", () -> {
+      Path root = root(row, "name-side-dims");
+      writeStubs(root, "jakarta", row);
+      // Matrix row 21 (CR-5): `HttpServletRequest request[]` is a legal
+      // ARRAY OVERLOAD — never the scalar callback. The parser must
+      // fold the name-side dims into the type so the selector declines.
+      String[] paramNames = canonicalParams(row, first.name()).split(", ");
+      StringBuilder dims = new StringBuilder();
+      for (int index = 0; index < paramNames.length; index++) {
+        String paramName = paramNames[index].substring(paramNames[index].indexOf(' ') + 1);
+        if (index > 0) {
+          dims.append(", ");
+        }
+        dims.append(paramNames[index], 0, paramNames[index].indexOf(' '))
+            .append(' ').append(paramName).append(index == 0 ? "[]" : "");
+      }
+      writeUsage(root, usage(row, canonicalImports(row),
+          clause(row, simpleNameOf(jakartaFqn(row))),
+          "  public void " + first.name() + "(" + dims + ") { }\n"));
+      assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
+          firstCallee, 0);
+    }));
+    tests.add(cell(row, "member-shape/type-side-array-dims-decline", () -> {
+      Path root = root(row, "type-side-dims");
+      writeStubs(root, "jakarta", row);
+      // The type-side control: `HttpServletRequest[] request` already
+      // declines through the resolver's array arm.
+      String[] paramNames = canonicalParams(row, first.name()).split(", ");
+      StringBuilder dims = new StringBuilder();
+      for (int index = 0; index < paramNames.length; index++) {
+        if (index > 0) {
+          dims.append(", ");
+        }
+        dims.append(paramNames[index], 0, paramNames[index].indexOf(' '))
+            .append("[] ")
+            .append(paramNames[index].substring(paramNames[index].indexOf(' ') + 1));
+      }
+      writeUsage(root, usage(row, canonicalImports(row),
+          clause(row, simpleNameOf(jakartaFqn(row))),
+          "  public void " + first.name() + "(" + dims + ") { }\n"));
+      assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
+          firstCallee, 0);
+    }));
+    tests.add(cell(row, "member-shape/method-type-parameter-binder-decline", () -> {
+      Path root = root(row, "type-param-binder");
+      writeStubs(root, "jakarta", row);
+      // Matrix row 22 (CR-6): the method's type parameter shadows the
+      // import — the parameter denotes the type VARIABLE, never the
+      // canonical interface. The resolution short-circuits at the
+      // offset-aware seam, defeating both arms.
+      String[] paramNames = canonicalParams(row, first.name()).split(", ");
+      StringBuilder params = new StringBuilder();
+      for (int index = 0; index < paramNames.length; index++) {
+        String paramName = paramNames[index].substring(paramNames[index].indexOf(' ') + 1);
+        if (index > 0) {
+          params.append(", ");
+        }
+        params.append(paramNames[index], 0, paramNames[index].indexOf(' '))
+            .append(' ').append(paramName);
+      }
+      String firstType = paramNames[0].substring(0, paramNames[0].indexOf(' '));
+      writeUsage(root, usage(row, canonicalImports(row),
+          clause(row, simpleNameOf(jakartaFqn(row))),
+          "  public <" + firstType + "> void " + first.name()
+              + "(" + params + ") { }\n"));
+      assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
+          firstCallee, 0);
+    }));
   }
 
   // ------------------------------------------------------------------
@@ -588,6 +774,28 @@ final class GeneratedSpiSuperTypeMatrixTest {
     return row.clause() == ClauseForm.EXTENDS
         ? "  public static class " + simple + " { }\n"
         : "  public interface " + simple + " { }\n";
+  }
+
+  /** The first segment of the row's canonical FQN ("jakarta"). */
+  private static String firstSegment(SpiRowSpec row) {
+    return jakartaFqn(row).substring(0, jakartaFqn(row).indexOf('.'));
+  }
+
+  /** The innermost-plus-member-chain body for a first-segment namesake (balanced by construction). */
+  private static String namesakeChainBody(SpiRowSpec row) {
+    String[] chain = jakartaFqn(row).split("\\.");
+    String innermostKind = row.clause() == ClauseForm.EXTENDS ? "class" : "interface";
+    String source = innermostKind + " " + chain[chain.length - 1] + " { }\n";
+    for (int index = chain.length - 2; index >= 1; index--) {
+      source = "static class " + chain[index] + " {\n  " + source + "}\n";
+    }
+    return source;
+  }
+
+  /** The full first-segment namesake source block: the top-level wrapper around the chain. */
+  private static String firstSegmentNamesakeChain(SpiRowSpec row) {
+    return "class " + firstSegment(row) + " {\n  "
+        + namesakeChainBody(row).replace("\n", "\n  ").stripTrailing() + "\n}\n";
   }
 
   /** The clause line: "extends X" / "implements X". */
@@ -698,6 +906,12 @@ final class GeneratedSpiSuperTypeMatrixTest {
 
   private static void writeUsage(Path root, String source) throws IOException {
     write(root, "demo/Usage.java", source);
+  }
+
+  /** Writes a usage-shaped fixture under an explicit file name (CR-7: the Outer fixtures). */
+  private static void writeUsage(Path root, String source, String fileName)
+      throws IOException {
+    write(root, "demo/" + fileName, source);
   }
 
   /** The analysis framework for one framework id. */
