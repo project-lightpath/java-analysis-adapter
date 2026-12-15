@@ -2044,6 +2044,41 @@ class SpringBindingMetadataCaptureTest {
     assertEquals("gateway", onlyBinding(envelope).path("candidateId").asText());
   }
 
+  /** H57: a CGLIB-ENHANCED runtime product abstains even when the declared
+   *  return type is resolvable — the row is not emitted and the generated
+   *  class is never reflected for bindings (the CR2 residual, restored
+   *  after the round-9 gate refactor). */
+  @Test
+  void h57EnhancedRuntimeProductAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("widget", "demo.Widget$$EnhancerBySpringCGLIB$$x",
+            "widget", "demo.Config", new String[0])
+        .bean("sibling", "demo.Sibling", new String[] {"accountRepository"})
+        .bean("accountRepository", "demo.AccountRepository", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public class Widget {}\n",
+            "package demo;\n"
+                + "public class Widget$$EnhancerBySpringCGLIB$$x extends Widget {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Widget widget() { return new Widget$$EnhancerBySpringCGLIB$$x(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public interface AccountRepository {}\n",
+            "package demo;\n"
+                + "public class Sibling {\n"
+                + "  public Sibling(AccountRepository repository) {}\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "widget").isEmpty(),
+        "a generated runtime product abstains even behind a resolvable"
+            + " declared return type");
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    assertEquals("demo.Sibling", onlyBinding(envelope).path("injectionOwner").asText());
+  }
+
   /** H34: an autowire-candidate=false type-match singleton is not
    *  selection evidence — Rule C abstains it. */
   @Test
