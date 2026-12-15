@@ -2795,15 +2795,17 @@ class SpringBindingMetadataCaptureTest {
   }
 
   /** Round-12 review item 5: pin the JSON path escaping directly — a
-   *  quote-bearing path must round-trip through the context document. */
+   *  quote-bearing path must round-trip through the context document
+   *  (Jackson-serialized: every JSON control character is escaped). */
   @Test
   void h12bContextDocumentEscapesPathsWithQuotes() throws Exception {
     Path weird = Files.createDirectories(temp.resolve("we\"ird"));
     String document = minimalContextDocument(JSON.createObjectNode(),
         weird, weird, weird);
-    assertTrue(document.contains("we\\\"ird"),
-        "the quote in the path must be escaped in the JSON document");
-    JSON.readTree(document);
+    JsonNode parsed = JSON.readTree(document);
+    assertEquals(weird.toString(),
+        parsed.path("sourceRoots").get(0).path("path").asText(),
+        "the quote-bearing path must round-trip through the document");
   }
 
   /** H34: an autowire-candidate=false type-match singleton is not
@@ -2912,11 +2914,16 @@ class SpringBindingMetadataCaptureTest {
     assertEquals("runtime-observed container binding", binding.selectionReason());
   }
 
-  /** JSON-escapes a path for embedding in the context document
-   *  (CodeRabbit round-12: a quote or backslash in the temp path must not
-   *  break the document). */
+  /** Serializes a path as a complete JSON string via Jackson
+   *  (CodeRabbit round-12 follow-up: quotes and backslashes alone are not
+   *  enough — a newline or tab in a valid path must not break the
+   *  document; Jackson escapes every JSON control character). */
   private static String jsonPath(Path path) {
-    return path.toString().replace("\\", "\\\\").replace("\"", "\\\"");
+    try {
+      return JSON.writeValueAsString(path.toString());
+    } catch (IOException serializationFailure) {
+      throw new IllegalStateException(serializationFailure);
+    }
   }
 
   /** A minimal but complete 0.2.0 context document embedding the envelope. */
@@ -2928,20 +2935,20 @@ class SpringBindingMetadataCaptureTest {
           "contextDigest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
           "id": "capture-roundtrip",
           "fixtureId": "capture-roundtrip",
-          "fixture": {"id": "capture-roundtrip", "javaRelease": 17, "repositoryPath": "@T@"},
+          "fixture": {"id": "capture-roundtrip", "javaRelease": 17, "repositoryPath": @T@},
           "profile": {"id": "capture-roundtrip", "version": "1.0.0", "digest": "profile-digest"},
           "application": {"id": "capture-roundtrip", "name": "Capture",
             "repository": "https://github.com/example/app"},
           "framework": "spring-boot",
           "frameworkVersion": "2.7.18",
           "javaRelease": 17,
-          "repositoryRoot": "@T@",
+          "repositoryRoot": @T@,
           "sourceRevision": "0123456789012345678901234567890123456789",
           "selectedProfile": "default",
           "analysisScope": "production",
           "sourceRoots": [{
             "declaredPath": "src/main/java",
-            "path": "@SRC@",
+            "path": @SRC@,
             "scope": "production",
             "generated": false,
             "included": true,
@@ -2957,7 +2964,7 @@ class SpringBindingMetadataCaptureTest {
           "frameworkBindingMetadata": @ENVELOPE@,
           "dependencyClasspath": [],
           "dependencyClasspathRequired": false,
-          "applicationClasses": "@CLS@",
+          "applicationClasses": @CLS@,
           "provenance": {
             "sourceRepository": "https://github.com/example/app.git",
             "sourceReference": "0123456789012345678901234567890123456789",
