@@ -1,0 +1,690 @@
+package com.projectlightpath.analysis.java;
+
+import static com.projectlightpath.analysis.java.SpiSuperTypeMatrixSupport.ClauseForm;
+import static com.projectlightpath.analysis.java.SpiSuperTypeMatrixSupport.MemberSpec;
+import static com.projectlightpath.analysis.java.SpiSuperTypeMatrixSupport.SpiRowSpec;
+import static com.projectlightpath.analysis.java.SpiSuperTypeMatrixSupport.analyze;
+import static com.projectlightpath.analysis.java.SpiSuperTypeMatrixSupport.assertSpiCount;
+import static com.projectlightpath.analysis.java.SpiSuperTypeMatrixSupport.assertSpiPossibility;
+import static com.projectlightpath.analysis.java.SpiSuperTypeMatrixSupport.jakartaFqn;
+import static com.projectlightpath.analysis.java.SpiSuperTypeMatrixSupport.mintingRows;
+import static com.projectlightpath.analysis.java.SpiSuperTypeMatrixSupport.simpleNameOf;
+import static com.projectlightpath.analysis.java.SpiSuperTypeMatrixSupport.write;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.TestFactory;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * #266 generated matrix — the four fact-minting SPI super-type rows
+ * (servlet, websocket-endpoint, websocket-handler, jms-listener) × the
+ * superclass-reference JLS matrix of PLAN-266 §2. The quartz rows are
+ * EXCLUDED (LEGACY-consult registry data; their pins live in
+ * {@code QuartzSpiMigrationPinTest} at REFACTOR).
+ *
+ * <p>RED discipline (PLAN-266 §2.1): every ADMIT-shaped cell FAILS on
+ * the unchanged tree (nothing mints for these surfaces today — the
+ * FALSE_SILENCE claim ledger entry 1 pins); every DECLINE cell
+ * trivially passes (also 0 facts). The RED-shaped subcells are
+ * documented-behavior cells noted in the commit message; the receipt
+ * (per-axis fail/pass counts) lives there too.
+ *
+ * <p>Default (non-sootup) surefire lane: no cell builds a SootUp scene;
+ * fixtures are in-JVM javac compilations, the five #262 Generated*
+ * classes' shape.
+ */
+final class GeneratedSpiSuperTypeMatrixTest {
+
+  @TempDir
+  Path temp;
+
+  private static final String CALLEE_TYPE = "demo.Usage";
+  private static final String NESTED_CALLEE_TYPE = "demo.Outer$Usage";
+
+  @TestFactory
+  Collection<DynamicTest> matrix() {
+    List<DynamicTest> tests = new ArrayList<>();
+    for (SpiRowSpec row : mintingRows()) {
+      axis1LookalikeDecline(tests, row);
+      axis2CanonicalAdmit(tests, row);
+      axis3JavaxAdmit(tests, row);
+      axis4QualifiedAdmit(tests, row);
+      axis5NamesakeShadowAndHeaderScopePin(tests, row);
+      axis6SamePackageNamesakeDecline(tests, row);
+      axis7InheritedNamesakeDecline(tests, row);
+      axis8WildcardClauseDecline(tests, row);
+      axis9MemberShapeCells(tests, row);
+      axis10MetadataLadder(tests, row);
+    }
+    return tests;
+  }
+
+  // ------------------------------------------------------------------
+  // Axis 1 — same-package lookalike, no base import (decline; trivially
+  // green at RED, load-bearing at GREEN).
+  // ------------------------------------------------------------------
+
+  private void axis1LookalikeDecline(List<DynamicTest> tests, SpiRowSpec row) {
+    tests.add(cell(row, "lookalike-decline", () -> {
+      Path root = root(row, "lookalike");
+      writeStubs(root, "jakarta", row);
+      writeLookalike(root, row);
+      writeUsage(root, usage(row, paramImports(row, "jakarta"),
+          clause(row, simpleNameOf(jakartaFqn(row))),
+          allMembers(row, "public")));
+      assertAllMembers(row, analyze(temp, framework(row), root,
+          row.metadataId(), true), CALLEE_TYPE, 0);
+    }));
+  }
+
+  // ------------------------------------------------------------------
+  // Axis 2 — canonical admit (RED: nothing mints; runs under EVERY
+  // framework the row lists — the frameworks-field pin).
+  // ------------------------------------------------------------------
+
+  private void axis2CanonicalAdmit(List<DynamicTest> tests, SpiRowSpec row) {
+    for (String frameworkId : row.frameworks()) {
+      tests.add(cell(row, "canonical-admit/" + frameworkId, () -> {
+        Path root = root(row, "canonical-" + frameworkId);
+        writeStubs(root, "jakarta", row);
+        writeUsage(root, usage(row, canonicalImports(row),
+            clause(row, simpleNameOf(jakartaFqn(row))),
+            allMembers(row, "public")));
+        SemanticCallFacts facts = analyze(temp, framework(frameworkId), root,
+            row.metadataId(), true);
+        for (MemberSpec member : row.members()) {
+          assertSpiPossibility(facts, CALLEE_TYPE + "#" + member.name(),
+              SemanticCallFacts.Certainty.POSSIBLE);
+        }
+      }));
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Axis 3 — javax admit (rows with a javax spelling; RED).
+  // ------------------------------------------------------------------
+
+  private void axis3JavaxAdmit(List<DynamicTest> tests, SpiRowSpec row) {
+    String javax = javaxFqn(row);
+    if (javax == null) {
+      return;
+    }
+    tests.add(cell(row, "javax-admit", () -> {
+      Path root = root(row, "javax");
+      writeStubs(root, "javax", row);
+      writeUsage(root, usage(row, "import " + javax + ";\n"
+          + paramImports(row, "javax"),
+          clause(row, simpleNameOf(javax)),
+          allMembers(row, "public")));
+      SemanticCallFacts facts = analyze(temp, framework(row), root,
+          row.metadataId(), true);
+      for (MemberSpec member : row.members()) {
+        assertSpiPossibility(facts, CALLEE_TYPE + "#" + member.name(),
+            SemanticCallFacts.Certainty.POSSIBLE);
+      }
+    }));
+  }
+
+  // ------------------------------------------------------------------
+  // Axis 4 — qualified clause spelling (RED).
+  // ------------------------------------------------------------------
+
+  private void axis4QualifiedAdmit(List<DynamicTest> tests, SpiRowSpec row) {
+    tests.add(cell(row, "qualified-admit", () -> {
+      Path root = root(row, "qualified");
+      writeStubs(root, "jakarta", row);
+      writeUsage(root, usage(row, paramImports(row, "jakarta"),
+          clause(row, jakartaFqn(row)),
+          allMembers(row, "public")));
+      SemanticCallFacts facts = analyze(temp, framework(row), root,
+          row.metadataId(), true);
+      for (MemberSpec member : row.members()) {
+        assertSpiPossibility(facts, CALLEE_TYPE + "#" + member.name(),
+            SemanticCallFacts.Certainty.POSSIBLE);
+      }
+    }));
+  }
+
+  // ------------------------------------------------------------------
+  // Axis 5 — namesake-shadow decline (enclosing member + import →
+  // decline; matrix row 4b) with the nested-canonical POSITIVE control
+  // (so the static-nested shape itself mints — the pins-nothing rule),
+  // and the self-member header-scope PIN (JDK-4901280 → ADMIT; a
+  // documented-behavior cell, green only after GREEN).
+  // ------------------------------------------------------------------
+
+  private void axis5NamesakeShadowAndHeaderScopePin(
+      List<DynamicTest> tests, SpiRowSpec row) {
+    tests.add(cell(row, "nested-canonical-control", () -> {
+      Path root = root(row, "nested-control");
+      writeStubs(root, "jakarta", row);
+      writeUsage(root, "package demo;\n" + canonicalImports(row) + "\n"
+          + "public class Outer {\n"
+          + "  public static class Usage "
+          + clause(row, simpleNameOf(jakartaFqn(row))) + " {\n"
+          + allMembers(row, "public") + "  }\n}\n");
+      SemanticCallFacts facts = analyze(temp, framework(row), root,
+          row.metadataId(), true);
+      for (MemberSpec member : row.members()) {
+        assertSpiPossibility(facts, NESTED_CALLEE_TYPE + "#" + member.name(),
+            SemanticCallFacts.Certainty.POSSIBLE);
+      }
+    }));
+    tests.add(cell(row, "enclosing-namesake-decline", () -> {
+      Path root = root(row, "enclosing-namesake");
+      writeStubs(root, "jakarta", row);
+      writeUsage(root, "package demo;\n" + canonicalImports(row) + "\n"
+          + "public class Outer {\n"
+          + namesakeMemberDecl(row)
+          + "  public static class Usage "
+          + clause(row, simpleNameOf(jakartaFqn(row))) + " {\n"
+          + allMembers(row, "public") + "  }\n}\n");
+      assertAllMembers(row, analyze(temp, framework(row), root,
+          row.metadataId(), true), NESTED_CALLEE_TYPE, 0);
+    }));
+    tests.add(cell(row, "self-member-header-scope-pin", () -> {
+      Path root = root(row, "self-member");
+      writeStubs(root, "jakarta", row);
+      writeUsage(root, usage(row, canonicalImports(row),
+          clause(row, simpleNameOf(jakartaFqn(row))),
+          namesakeMemberDecl(row) + allMembers(row, "public")));
+      SemanticCallFacts facts = analyze(temp, framework(row), root,
+          row.metadataId(), true);
+      for (MemberSpec member : row.members()) {
+        assertSpiPossibility(facts, CALLEE_TYPE + "#" + member.name(),
+            SemanticCallFacts.Certainty.POSSIBLE);
+      }
+    }));
+  }
+
+  // ------------------------------------------------------------------
+  // Axis 6 — same-package namesake file, no import (decline; rows 5/12).
+  // ------------------------------------------------------------------
+
+  private void axis6SamePackageNamesakeDecline(List<DynamicTest> tests, SpiRowSpec row) {
+    tests.add(cell(row, "same-package-namesake-decline", () -> {
+      Path root = root(row, "same-package");
+      writeStubs(root, "jakarta", row);
+      writeLookalike(root, row);
+      writeUsage(root, usage(row, paramImports(row, "jakarta"),
+          clause(row, simpleNameOf(jakartaFqn(row))),
+          allMembers(row, "public")));
+      assertAllMembers(row, analyze(temp, framework(row), root,
+          row.metadataId(), true), CALLEE_TYPE, 0);
+    }));
+  }
+
+  // ------------------------------------------------------------------
+  // Axis 7 — inherited member namesake (Base → Outer → Usage; the
+  // arm-B lived-bug class; decline, matrix row 6).
+  // ------------------------------------------------------------------
+
+  private void axis7InheritedNamesakeDecline(List<DynamicTest> tests, SpiRowSpec row) {
+    tests.add(cell(row, "inherited-namesake-decline", () -> {
+      Path root = root(row, "inherited-namesake");
+      writeStubs(root, "jakarta", row);
+      write(root, "demo/Base.java", "package demo;\npublic class Base {\n"
+          + namesakeMemberDecl(row) + "}\n");
+      writeUsage(root, "package demo;\n" + canonicalImports(row) + "\n"
+          + "public class Outer extends Base {\n"
+          + "  public static class Usage "
+          + clause(row, simpleNameOf(jakartaFqn(row))) + " {\n"
+          + allMembers(row, "public") + "  }\n}\n");
+      assertAllMembers(row, analyze(temp, framework(row), root,
+          row.metadataId(), true), NESTED_CALLEE_TYPE, 0);
+    }));
+  }
+
+  // ------------------------------------------------------------------
+  // Axis 8 — wildcard clause import with the canonical stub tree among
+  // the selected files (the compiling condition; without it the cell
+  // pins nothing) — the #264 strict-gate pin, SPI edition (decline).
+  // ------------------------------------------------------------------
+
+  private void axis8WildcardClauseDecline(List<DynamicTest> tests, SpiRowSpec row) {
+    tests.add(cell(row, "wildcard-clause-decline", () -> {
+      Path root = root(row, "wildcard-clause");
+      writeStubs(root, "jakarta", row);
+      String wildcardPkg = jakartaFqn(row).substring(
+          0, jakartaFqn(row).lastIndexOf('.'));
+      writeUsage(root, usage(row,
+          "import " + wildcardPkg + ".*;\n" + paramImports(row, "jakarta"),
+          clause(row, simpleNameOf(jakartaFqn(row))),
+          allMembers(row, "public")));
+      assertAllMembers(row, analyze(temp, framework(row), root,
+          row.metadataId(), true), CALLEE_TYPE, 0);
+    }));
+  }
+
+  // ------------------------------------------------------------------
+  // Axis 9 — member-shape cells (a)-(n) of PLAN-266 §2.1.
+  // ------------------------------------------------------------------
+
+  private void axis9MemberShapeCells(List<DynamicTest> tests, SpiRowSpec row) {
+    MemberSpec first = row.members().get(0);
+    String firstCallee = CALLEE_TYPE + "#" + first.name();
+    tests.add(cell(row, "member-shape/no-own-member", () -> {
+      Path root = root(row, "no-member");
+      writeStubs(root, "jakarta", row);
+      writeUsage(root, usage(row, canonicalImports(row),
+          clause(row, simpleNameOf(jakartaFqn(row))), ""));
+      assertAllMembers(row, analyze(temp, framework(row), root,
+          row.metadataId(), true), CALLEE_TYPE, 0);
+    }));
+    tests.add(cell(row, "member-shape/wrong-parameter-type", () -> {
+      Path root = root(row, "wrong-param-type");
+      writeStubs(root, "jakarta", row);
+      writeUsage(root, usage(row, canonicalImports(row),
+          clause(row, simpleNameOf(jakartaFqn(row))),
+          "  public void " + first.name() + "(String a, String b) { }\n"));
+      assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
+          firstCallee, 0);
+    }));
+    tests.add(cell(row, "member-shape/wrong-arity", () -> {
+      Path root = root(row, "wrong-arity");
+      writeStubs(root, "jakarta", row);
+      String params = canonicalParams(row, first.name());
+      String wrongArity = params.contains(",")
+          ? params.substring(0, params.indexOf(',')) : "";
+      writeUsage(root, usage(row, canonicalImports(row),
+          clause(row, simpleNameOf(jakartaFqn(row))),
+          "  public void " + first.name() + "(" + wrongArity + ") { }\n"));
+      assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
+          firstCallee, 0);
+    }));
+    tests.add(cell(row, "member-shape/inherited-member-only", () -> {
+      Path root = root(row, "inherited-member");
+      writeStubs(root, "jakarta", row);
+      // Middle names the base in its own clause and declares the
+      // member → mints (the pin's positive half); Sub extends Middle
+      // and inherits both but its clause names Middle → declines (the
+      // own-methods + one-level clause reading, the FLPATH-5124-family
+      // residual pin).
+      write(root, "demo/Middle.java", "package demo;\n"
+          + canonicalImports(row) + "\npublic class Middle "
+          + clause(row, simpleNameOf(jakartaFqn(row))) + " {\n"
+          + allMembers(row, "public") + "}\n");
+      write(root, "demo/Sub.java", "package demo;\npublic class Sub extends Middle { }\n");
+      SemanticCallFacts facts = analyze(temp, framework(row), root,
+          row.metadataId(), true);
+      assertSpiCount(facts, "demo.Middle#" + first.name(), 1);
+      assertSpiCount(facts, "demo.Sub#" + first.name(), 0);
+    }));
+    tests.add(cell(row, "member-shape/abstract-type", () -> {
+      Path root = root(row, "abstract-type");
+      writeStubs(root, "jakarta", row);
+      writeUsage(root, "package demo;\n" + canonicalImports(row) + "\n"
+          + "public abstract class Usage "
+          + clause(row, simpleNameOf(jakartaFqn(row))) + " {\n"
+          + allMembers(row, "public") + "}\n");
+      assertAllMembers(row, analyze(temp, framework(row), root,
+          row.metadataId(), true), CALLEE_TYPE, 0);
+    }));
+    tests.add(cell(row, "member-shape/parameter-position-namesake", () -> {
+      Path root = root(row, "param-namesake");
+      writeStubs(root, "jakarta", row);
+      // Row 14: a nested class named like the FIRST parameter type
+      // shadows the imported parameter type at the method position —
+      // the offset-aware resolver must decline the member match.
+      String firstType = firstParamType(row, first.name());
+      writeUsage(root, usage(row, canonicalImports(row),
+          clause(row, simpleNameOf(jakartaFqn(row))),
+          "  public class " + firstType + " { }\n"
+              + memberLine(row, first, "public")));
+      assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
+          firstCallee, 0);
+    }));
+    if (row.family().equals("jms-listener")) {
+      tests.add(cell(row, "member-shape/enum-constant-body", () -> {
+        Path root = root(row, "enum-constant");
+        writeStubs(root, "jakarta", row);
+        writeUsage(root, "package demo;\n" + canonicalImports(row) + "\n"
+            + "public enum Usage implements MessageListener {\n"
+            + "  A {\n"
+            + "    public void onMessage(Message message) { }\n"
+            + "  };\n"
+            + "  public void onMessage(Message message) { }\n"
+            + "}\n");
+        // Row 13a: the constant-body member is declined by the existing
+        // anonymous-range abstention; the enum-level member mints
+        // exactly ONCE (the double-mint subcell pin).
+        assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
+            "demo.Usage#onMessage", 1);
+      }));
+      tests.add(cell(row, "member-shape/enum-constant-body-only", () -> {
+        Path root = root(row, "enum-constant-only");
+        writeStubs(root, "jakarta", row);
+        writeUsage(root, "package demo;\n" + canonicalImports(row) + "\n"
+            + "public enum Usage implements MessageListener {\n"
+            + "  A {\n"
+            + "    public void onMessage(Message message) { }\n"
+            + "  }\n"
+            + "}\n");
+        // No enum-level member: every candidate is a constant-body
+        // member → 0 facts (the abstention pin).
+        assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
+            "demo.Usage#onMessage", 0);
+      }));
+      tests.add(cell(row, "member-shape/nested-enum-implementor", () -> {
+        Path root = root(row, "nested-enum");
+        writeStubs(root, "jakarta", row);
+        writeUsage(root, "package demo;\n" + canonicalImports(row) + "\n"
+            + "public class Outer {\n"
+            + "  public enum E implements MessageListener {\n"
+            + "    A;\n"
+            + "    public void onMessage(Message message) { }\n"
+            + "  }\n"
+            + "}\n");
+        // Row 13b: implicit staticity accepted (no textual `static`).
+        assertSpiPossibility(analyze(temp, framework(row), root, row.metadataId(), true),
+            "demo.Outer$E#onMessage", SemanticCallFacts.Certainty.POSSIBLE);
+      }));
+      tests.add(cell(row, "member-shape/record-implementor", () -> {
+        Path root = root(row, "record-implementor");
+        writeStubs(root, "jakarta", row);
+        writeUsage(root, "package demo;\n" + canonicalImports(row) + "\n"
+            + "public record Usage(Message seed) implements MessageListener {\n"
+            + "  public void onMessage(Message message) { }\n"
+            + "}\n");
+        assertSpiPossibility(analyze(temp, framework(row), root, row.metadataId(), true),
+            "demo.Usage#onMessage", SemanticCallFacts.Certainty.POSSIBLE);
+      }));
+      tests.add(cell(row, "member-shape/qualified-parameter-admit", () -> {
+        Path root = root(row, "qualified-param");
+        writeStubs(root, "jakarta", row);
+        writeUsage(root, "package demo;\n"
+            + "import jakarta.jms.MessageListener;\n"
+            + "public class Usage implements MessageListener {\n"
+            + "  public void onMessage(jakarta.jms.Message message) { }\n"
+            + "}\n");
+        // Row 16: the composite resolver's offset-blind fallback ADMITS
+        // lowercase-initial qualified spellings — a POSITIVE pin.
+        assertSpiPossibility(analyze(temp, framework(row), root, row.metadataId(), true),
+            "demo.Usage#onMessage", SemanticCallFacts.Certainty.POSSIBLE);
+      }));
+      tests.add(cell(row, "member-shape/multi-interface-clause", () -> {
+        Path root = root(row, "multi-interface");
+        writeStubs(root, "jakarta", row);
+        writeUsage(root, "package demo;\n" + canonicalImports(row) + "\n"
+            + "public class Usage implements MessageListener, java.io.Serializable {\n"
+            + "  public void onMessage(Message message) { }\n"
+            + "}\n");
+        // Row 17: the reader enumerates ALL clause elements.
+        assertSpiPossibility(analyze(temp, framework(row), root, row.metadataId(), true),
+            "demo.Usage#onMessage", SemanticCallFacts.Certainty.POSSIBLE);
+      }));
+      tests.add(cell(row, "member-shape/wildcard-parameter-admit", () -> {
+        Path root = root(row, "wildcard-param");
+        writeStubs(root, "jakarta", row);
+        writeUsage(root, "package demo;\n"
+            + "import jakarta.jms.MessageListener;\n"
+            + "import jakarta.jms.*;\n"
+            + "public class Usage implements MessageListener {\n"
+            + "  public void onMessage(Message message) { }\n"
+            + "}\n");
+        // Row 9(n): the wildcard exclusion is CLAUSE-scoped; the
+        // parameter position KEEPS the composite on-demand arm.
+        assertSpiPossibility(analyze(temp, framework(row), root, row.metadataId(), true),
+            "demo.Usage#onMessage", SemanticCallFacts.Certainty.POSSIBLE);
+      }));
+    }
+    if (row.family().equals("servlet")) {
+      tests.add(cell(row, "member-shape/cross-spelling-overload-decline", () -> {
+        Path root = root(row, "cross-spelling");
+        writeStubs(root, "jakarta", row);
+        writeStubs(root, "javax", row);
+        writeUsage(root, "package demo;\n"
+            + "import jakarta.servlet.http.HttpServlet;\n"
+            + "import javax.servlet.http.HttpServletRequest;\n"
+            + "import javax.servlet.http.HttpServletResponse;\n"
+            + "public class Usage extends HttpServlet {\n"
+            + "  public void doGet(HttpServletRequest req, HttpServletResponse resp) { }\n"
+            + "}\n");
+        // Row 15: a jakarta clause with javax parameters is an OVERLOAD,
+        // never an override — the family binding declines it.
+        assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
+            "demo.Usage#doGet", 0);
+      }));
+    }
+    tests.add(cell(row, "member-shape/private-member-decline", () -> {
+      Path root = root(row, "private-member");
+      writeStubs(root, "jakarta", row);
+      writeUsage(root, usage(row, canonicalImports(row),
+          clause(row, simpleNameOf(jakartaFqn(row))),
+          memberLine(row, first, "private")));
+      assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
+          firstCallee, 0);
+    }));
+    tests.add(cell(row, "member-shape/static-member-decline", () -> {
+      Path root = root(row, "static-member");
+      writeStubs(root, "jakarta", row);
+      writeUsage(root, usage(row, canonicalImports(row),
+          clause(row, simpleNameOf(jakartaFqn(row))),
+          memberLine(row, first, "static")));
+      assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
+          firstCallee, 0);
+    }));
+    tests.add(cell(row, "member-shape/final-member-admit", () -> {
+      Path root = root(row, "final-member");
+      writeStubs(root, "jakarta", row);
+      writeUsage(root, usage(row, canonicalImports(row),
+          clause(row, simpleNameOf(jakartaFqn(row))),
+          memberLine(row, first, "public final")));
+      assertSpiPossibility(analyze(temp, framework(row), root, row.metadataId(), true),
+          firstCallee, SemanticCallFacts.Certainty.POSSIBLE);
+    }));
+  }
+
+  // ------------------------------------------------------------------
+  // Axis 10 — the #160 metadata ladder: no observed metadata →
+  // UNRESOLVED with the incomplete-metadata limitation (RED).
+  // ------------------------------------------------------------------
+
+  private void axis10MetadataLadder(List<DynamicTest> tests, SpiRowSpec row) {
+    tests.add(cell(row, "metadata-ladder-unresolved", () -> {
+      Path root = root(row, "ladder");
+      writeStubs(root, "jakarta", row);
+      writeUsage(root, usage(row, canonicalImports(row),
+          clause(row, simpleNameOf(jakartaFqn(row))),
+          allMembers(row, "public")));
+      SemanticCallFacts facts = analyze(temp, framework(row), root,
+          row.metadataId(), false);
+      for (MemberSpec member : row.members()) {
+        assertSpiPossibility(facts, CALLEE_TYPE + "#" + member.name(),
+            SemanticCallFacts.Certainty.UNRESOLVED);
+      }
+    }));
+  }
+
+  // ------------------------------------------------------------------
+  // Fixture builders (per family; the zero-edit ruling's own builders).
+  // ------------------------------------------------------------------
+
+  /** The canonical stub tree for one package flavor ("jakarta" or "javax"). */
+  private static void writeStubs(Path root, String flavor, SpiRowSpec row)
+      throws IOException {
+    switch (row.family()) {
+      case "servlet" -> {
+        write(root, flavor + "/servlet/http/HttpServletRequest.java",
+            "package " + flavor + ".servlet.http;\npublic interface HttpServletRequest { }\n");
+        write(root, flavor + "/servlet/http/HttpServletResponse.java",
+            "package " + flavor + ".servlet.http;\npublic interface HttpServletResponse { }\n");
+        write(root, flavor + "/servlet/http/HttpServlet.java",
+            "package " + flavor + ".servlet.http;\npublic class HttpServlet { }\n");
+      }
+      case "websocket-endpoint" -> {
+        write(root, flavor + "/websocket/Session.java",
+            "package " + flavor + ".websocket;\npublic interface Session { }\n");
+        write(root, flavor + "/websocket/EndpointConfig.java",
+            "package " + flavor + ".websocket;\npublic interface EndpointConfig { }\n");
+        write(root, flavor + "/websocket/CloseReason.java",
+            "package " + flavor + ".websocket;\npublic class CloseReason { }\n");
+        write(root, flavor + "/websocket/Endpoint.java",
+            "package " + flavor + ".websocket;\npublic class Endpoint { }\n");
+      }
+      case "websocket-handler" -> {
+        write(root, "org/springframework/web/socket/WebSocketSession.java",
+            "package org.springframework.web.socket;\npublic interface WebSocketSession { }\n");
+        write(root, "org/springframework/web/socket/WebSocketMessage.java",
+            "package org.springframework.web.socket;\npublic class WebSocketMessage<T> { }\n");
+        write(root, "org/springframework/web/socket/CloseStatus.java",
+            "package org.springframework.web.socket;\npublic class CloseStatus { }\n");
+        write(root, "org/springframework/web/socket/WebSocketHandler.java",
+            "package org.springframework.web.socket;\npublic interface WebSocketHandler { }\n");
+      }
+      case "jms-listener" -> {
+        write(root, flavor + "/jms/Message.java",
+            "package " + flavor + ".jms;\npublic interface Message { }\n");
+        write(root, flavor + "/jms/MessageListener.java",
+            "package " + flavor + ".jms;\npublic interface MessageListener { }\n");
+      }
+      default -> throw new IllegalArgumentException("no stubs for " + row.family());
+    }
+  }
+
+  /** The same-package lookalike declaration file (demo/{Name}.java). */
+  private static void writeLookalike(Path root, SpiRowSpec row) throws IOException {
+    String simple = simpleNameOf(jakartaFqn(row));
+    String decl = row.clause() == ClauseForm.EXTENDS ? "class" : "interface";
+    write(root, "demo/" + simple + ".java",
+        "package demo;\npublic " + decl + " " + simple + " { }\n");
+  }
+
+  /** The member type named like the base, declared in an enclosing scope. */
+  private static String namesakeMemberDecl(SpiRowSpec row) {
+    String simple = simpleNameOf(jakartaFqn(row));
+    return row.clause() == ClauseForm.EXTENDS
+        ? "  public static class " + simple + " { }\n"
+        : "  public interface " + simple + " { }\n";
+  }
+
+  /** The clause line: "extends X" / "implements X". */
+  private static String clause(SpiRowSpec row, String spelling) {
+    return (row.clause() == ClauseForm.EXTENDS ? "extends " : "implements ") + spelling;
+  }
+
+  /** The canonical import block (base + parameter types, jakarta flavor). */
+  private static String canonicalImports(SpiRowSpec row) {
+    return "import " + jakartaFqn(row) + ";\n" + paramImports(row, "jakarta");
+  }
+
+  /** The parameter-type import lines for one flavor ("" when the row has none there). */
+  private static String paramImports(SpiRowSpec row, String flavor) {
+    Set<String> fqns = new LinkedHashSet<>();
+    for (MemberSpec member : row.members()) {
+      for (List<String> parameter : member.parameterFqns()) {
+        for (String fqn : parameter) {
+          if (fqn.startsWith(flavor + ".")) {
+            fqns.add(fqn);
+          }
+        }
+      }
+    }
+    StringBuilder result = new StringBuilder();
+    for (String fqn : fqns) {
+      result.append("import ").append(fqn).append(";\n");
+    }
+    return result.toString();
+  }
+
+  /** All member declarations with one modifier, the full body. */
+  private static String allMembers(SpiRowSpec row, String modifier) {
+    StringBuilder result = new StringBuilder();
+    for (MemberSpec member : row.members()) {
+      result.append(memberLine(row, member, modifier));
+    }
+    return result.toString();
+  }
+
+  /** One member declaration line with the canonical parameter shape. */
+  private static String memberLine(SpiRowSpec row, MemberSpec member, String modifier) {
+    return "  " + modifier + " void " + member.name() + "("
+        + canonicalParams(row, member.name()) + ") { }\n";
+  }
+
+  /** The canonical parameter list for one member (jakarta-flavored simple names). */
+  private static String canonicalParams(SpiRowSpec row, String memberName) {
+    return switch (row.family()) {
+      case "servlet" -> "HttpServletRequest req, HttpServletResponse resp";
+      case "websocket-endpoint" -> switch (memberName) {
+        case "onOpen" -> "Session session, EndpointConfig config";
+        case "onClose" -> "Session session, CloseReason reason";
+        case "onError" -> "Session session, Throwable error";
+        default -> throw new IllegalArgumentException(memberName);
+      };
+      case "websocket-handler" -> switch (memberName) {
+        case "afterConnectionEstablished" -> "WebSocketSession session";
+        case "handleMessage" -> "WebSocketSession session, WebSocketMessage<?> message";
+        case "afterConnectionClosed" -> "WebSocketSession session, CloseStatus status";
+        case "handleTransportError" -> "WebSocketSession session, Throwable error";
+        default -> throw new IllegalArgumentException(memberName);
+      };
+      case "jms-listener" -> "Message message";
+      default -> throw new IllegalArgumentException(row.family());
+    };
+  }
+
+  /** The FIRST parameter's simple type name (the row-14 namesake target). */
+  private static String firstParamType(SpiRowSpec row, String memberName) {
+    String params = canonicalParams(row, memberName);
+    return params.substring(0, params.indexOf(' '));
+  }
+
+  /** One top-level usage class source. */
+  private static String usage(SpiRowSpec row, String imports, String clauseText,
+      String members) {
+    return "package demo;\n" + imports + "\npublic class Usage "
+        + clauseText + " {\n" + members + "}\n";
+  }
+
+  private static void writeUsage(Path root, String source) throws IOException {
+    write(root, "demo/Usage.java", source);
+  }
+
+  /** The analysis framework for one framework id. */
+  private static AnalysisContext.Framework framework(String frameworkId) {
+    return AnalysisContext.Framework.valueOf(frameworkId.toUpperCase().replace('-', '_'));
+  }
+
+  /** The analysis framework for the row's first-listed lane. */
+  private static AnalysisContext.Framework framework(SpiRowSpec row) {
+    return framework(row.frameworks().get(0));
+  }
+
+  /** The row's javax FQN, or null. */
+  private static String javaxFqn(SpiRowSpec row) {
+    return row.canonicalFqns().stream()
+        .filter(name -> name.startsWith("javax."))
+        .findFirst()
+        .orElse(null);
+  }
+
+  /** Asserts the expected fact count for EVERY member of the row. */
+  private static void assertAllMembers(SpiRowSpec row, SemanticCallFacts facts,
+      String declaringType, int expected) {
+    for (MemberSpec member : row.members()) {
+      assertSpiCount(facts, declaringType + "#" + member.name(), expected);
+    }
+  }
+
+  private Path root(SpiRowSpec row, String label) {
+    return temp.resolve(row.family() + "/" + label + "/src/main/java");
+  }
+
+  private DynamicTest cell(SpiRowSpec row, String axis, TestBody body) {
+    return DynamicTest.dynamicTest(row.family() + "/" + axis, body::run);
+  }
+
+  @FunctionalInterface
+  private interface TestBody {
+    void run() throws Exception;
+  }
+}
