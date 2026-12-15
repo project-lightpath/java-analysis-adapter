@@ -50,18 +50,38 @@ final class EntrySurfaceCoverageLedger {
   /** The declared entries, one per entry-surface class the rows do not carry. */
   static List<OutOfCoverageEntry> entries() {
     return List.of(
-        // 1. SPI super-type surfaces (registry-b schema deferred with this entry).
+        // 1. SPI super-type hybrid surfaces (registry-b landed the rows;
+        // the ill-fitting remainders stay declared — #266 GREEN flip).
         new OutOfCoverageEntry(
-            "spi-super-type-surfaces",
+            "spi-super-type-hybrid-surfaces",
             "FALSE_SILENCE",
             "NOT_COVERED",
-            "#262",
-            "Annotation-less surfaces (extends HttpServlet, websockets, gRPC service"
-                + " bases, MessageListener impls, RouterFunction beans, @ApplicationPath"
-                + " route prefixes) are runtime entrypoints the adapter never declares."
-                + " Registry-b (SPI super-type rows) is the chartered follow-up shape:"
-                + " these become rows, never new scanners, if the pilot proves the"
-                + " registry."),
+            "#266",
+            "The registry-b rows cover servlets (extends HttpServlet),"
+                + " websocket Endpoint/WebSocketHandler, and JMS"
+                + " MessageListener (#266). The ill-fitting remainders stay"
+                + " declared here: gRPC service bases — application-specific"
+                + " generated FQNs (no fixed-FQN identity possible) and the"
+                + " base's only stable member bindService() is final, so an"
+                + " own-method selector can never mint; the honest evidence"
+                + " shape is the bindService() CALL SITE (#267's registry-c"
+                + " seam). RouterFunction beans — DSL-referenced handlers,"
+                + " call-site evidence, #267. @ApplicationPath — the"
+                + " annotation half is identity-bearing (a future"
+                + " AnnotationSurfaceRow candidate:"
+                + " jakarta.ws.rs.ApplicationPath +"
+                + " javax.ws.rs.ApplicationPath; the subclass requirement —"
+                + " extends jakarta.ws.rs.core.Application — is its own"
+                + " separate clause of the same follow-up) and the prefix"
+                + " VALUE needs an"
+                + " annotation-value channel the row schema has no field"
+                + " for. @ServerEndpoint — annotation identity, a future"
+                + " AnnotationSurfaceRow. Spring-Kafka/AWSSQS"
+                + " MessageListener, GenericServlet/Filter, and service()"
+                + " overrides (the container's own dispatch) are bounded"
+                + " out; the member-selector residuals (abstract bases,"
+                + " inherited members, one-level clause reading) are the"
+                + " FLPATH-5124-family documented misses."),
         // 2. Registration call-site surfaces (registry-c schema deferred).
         new OutOfCoverageEntry(
             "registration-call-site-surfaces",
@@ -125,18 +145,26 @@ final class EntrySurfaceCoverageLedger {
             "#262",
             "Covered by FrameworkMainMethodScanning; no identity exposure (no framework"
                 + " annotation). Listed so the enumeration is complete."),
-        // 7. Quartz jobs (inheritance-based identity; SPI-super-type row candidate).
+        // 7. Quartz jobs (inheritance-based identity; registry-b rows, LEGACY consult).
         new OutOfCoverageEntry(
             "quartz-job-entrypoints",
             "FALSE_SILENCE",
             "COVERED_LEGACY_SEAM",
-            "#262",
-            "Covered by QuartzJobRegistrationScanning with INHERITANCE-based identity"
-                + " (implements org.quartz.Job / extends QuartzJobBean, :19-21/:35-37)"
-                + " and its own registrar-site model, minting framework_entrypoint facts"
-                + " via BoundedFrameworkModelEntrypointFacts.quartzFacts (:230-285)."
-                + " An SPI-super-type ROW candidate in the follow-up (the registry-b"
-                + " shape is its natural home), never an annotation row."),
+            "#266",
+            "Covered by QuartzJobRegistrationScanning with INHERITANCE-based"
+                + " identity now carried as the two SPI registry rows"
+                + " (quartz-job: implements org.quartz.Job; quartz-job-bean:"
+                + " extends QuartzJobBean) consulted in LEGACY guard mode"
+                + " (SpiClauseResolution, #266 REFACTOR): arm-B keeps the"
+                + " body-scoped shadow guard (the self-member over-decline,"
+                + " pinned), arm-A keeps implementsNamedInterface verbatim"
+                + " (the NO-guard ADMIT-direction gap, pinned) — both"
+                + " behavior-identical to the pre-#266 forms, closing either"
+                + " is a follow-up behavior change, owner's call. The"
+                + " registrar-site model mints framework_entrypoint facts"
+                + " via BoundedFrameworkModelEntrypointFacts.quartzFacts; the"
+                + " registrar DISCOVERY seam (QuartzRegistrarSiteScanning)"
+                + " is #267's, untouched."),
         // 8. Spring lifecycle callbacks.
         new OutOfCoverageEntry(
             "spring-lifecycle-callbacks",
