@@ -79,9 +79,10 @@ activeness, or attribution the observed surface does not prove.
 ## Gates (run on helios08, 2026-12-15, offloaded per coordinator)
 
 At GREEN head `dc0f34f3` and confirmed again at `a36a5388`, `34247ddb`,
-`d06fd202`, `6d97c374`, `e4da6e31`, `26644752`, `db9b6156`, and
-`b2968b1c` (the re-review-fix heads; logs `/tmp/269-adapter-test-*.log`,
-`/tmp/269-java-lint-*.log` on helios08):
+`d06fd202`, `6d97c374`, `e4da6e31`, `26644752`, `db9b6156`,
+`b2968b1c`, and `dd43daa9` (the re-review-fix heads; logs
+`/tmp/269-adapter-test-*.log` on helios08 for the first nine,
+`/tmp/269-local-*.log` locally for the last — the gate-host fallback):
 
 - `make adapter-test`: BUILD SUCCESS, exit 0 — zero failures across all
   surefire executions (final default-execution summary 332 tests, 0
@@ -369,6 +370,35 @@ Three threads carried follow-ups — all fixed in GREEN_269h
 Gates at `b2968b1c`: adapter-test exit 0 (332 tests, zero failures),
 java-lint exit 0; the H lane is 76/76 (logs `/tmp/269-adapter-test-9.log`,
 `/tmp/269-java-lint-9.log` on helios08).
+
+## CodeRabbit re-review round 9 (heads 30962496/dd43daa9, 11:53Z; reviews resumed)
+
+Reviews had PAUSED at the reviewed-commit limit (CodeRabbit's 08:47
+comment); `@coderabbitai resume` restored them at 11:42Z. One new
+finding plus the two lingering threads:
+
+1. **Declared-identity package gate** (Minor, new): the gate for
+   factory-method rows now applies to the DECLARED return type
+   (PLAN-258 D2's own text) — a `vendor.Gateway`-declared producer
+   returning a `demo.StripeGateway` emits nothing under
+   `--app-packages=demo` (H56), and the reverse shape (declared
+   `demo.Gateway`, vendor runtime class) stays inside and emits its
+   declared identity instead of being dropped (H56b). The identity
+   resolution moved into a `producerIdentityType` helper the gate
+   shares; generated identities and ambiguous overloads abstain as
+   before. Fixed in GREEN_269j (`dd43daa9`).
+2. **Atomic-write thread**: CodeRabbit confirmed the fix at 10:00
+   ("Thanks for fixing this ... Review thread resolved"); the resolved
+   flag lagged while reviews were paused.
+3. **Comments thread**: all three stale comments corrected (the last
+   on `30962496`); CodeRabbit acknowledged the first two.
+
+**Gate-host fallback**: helios08 became unreachable (DNS failure,
+retried over several minutes) during this round — the gates ran
+LOCALLY per the coordinator's fallback guidance at `dd43daa9`:
+adapter-test exit 0 (332 tests, zero failures), java-lint exit 0
+(`/tmp/269-local-adapter-test.log`, `/tmp/269-local-java-lint.log`);
+the H lane is 78/78.
 
 ## Review-loop record
 
