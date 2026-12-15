@@ -74,6 +74,10 @@ final class TmpDebug264bTest {
         System.out.println("DBG file=" + f.simpleTypeName() + " mtp=" + mtp);
         Object v = method.invoke(null, scanner, f, owner,
             "  @Consumes(\"text/csv\")", "Consumes",
+            Set.of("jakarta.ws.rs.Consumes", "javax.ws.rs.Consumes"), true, java.util.List.of());
+        System.out.println("DBG verdict-header(" + f.simpleTypeName() + ")=" + v);
+        Object v2 = method.invoke(null, scanner, f, owner,
+            "  @Consumes(\"text/csv\")", "Consumes",
             Set.of("jakarta.ws.rs.Consumes", "javax.ws.rs.Consumes"), false, mtp);
         System.out.println("DBG verdict(" + f.simpleTypeName() + ")=" + v);
       }
