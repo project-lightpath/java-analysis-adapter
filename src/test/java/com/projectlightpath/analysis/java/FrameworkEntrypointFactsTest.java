@@ -16904,6 +16904,7 @@ final class FrameworkEntrypointFactsTest {
         public abstract class Base190b extends ShadowO190 {
           void onEvt(@Observes String event) { }
           void onQualified(@jakarta.enterprise.event.Observes String event) { }
+          void onSuffixed(@Observes‌ String event) { }
         }
         """);
     // the witnessing child: an abstract base's observes emit through
@@ -16928,6 +16929,22 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(facts, "demo.Base190b#onQualified").size(),
         "the QUALIFIED spelling control emits — the inherited "
             + "namesake never touches it; facts: "
+            + facts.frameworkFacts());
+    // K227 (#280 R15 T6, 4935586439): the IGNORABLE-SUFFIXED spelling
+    // — U+200C is an identifier part to javac (the R13 item E
+    // receipt), so `@Observes<U+200C>' IS the annotation Observes and
+    // still binds to the INHERITED namesake; the occurrence seam
+    // ADMITS it through the ignorable-tolerant tail, so the shadow
+    // rejection must see it too (pre-fix simpleObservesBlanked's
+    // ASCII-boundary scan left it intact, the imported CDI name
+    // admitted a witness, and the scoped child emitted the abstract
+    // base's FALSE observer entrypoint — 4935586439).
+    assertEquals(0, entrypoints(facts, "demo.Base190b#onSuffixed").size(),
+        "the IGNORABLE-SUFFIXED simple spelling binds to the inherited "
+            + "namesake exactly like the bare one — the shadow "
+            + "rejection uses the SAME occurrence boundary as the "
+            + "canonical admit and rejects it (pre-fix the false "
+            + "observer entrypoint emitted); facts: "
             + facts.frameworkFacts());
   }
 
