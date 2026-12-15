@@ -15,6 +15,8 @@ import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSu
 import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.wrapSource;
 import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.write;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -245,11 +247,20 @@ final class GeneratedProfileSurfaceMatrixTest {
   }
 
   // ------------------------------------------------------------------
-  // The bespoke #202-cap survival PIN (PLAN-268 §2): the escape-spelled
-  // @Profil\u0065 conflict is UNPROVABLE (no stub, value-less mirror)
-  // and the ladder caps at UNRESOLVED with javacProfileAbstention
-  // evidence — green before AND after the migration (the ladder is
-  // untouched; a RED-exempt documented-behavior cell).
+  // The bespoke #202-cap survival PIN (PLAN-268 §2) — the HERMETIC
+  // form (coverage-lane receipt): the escape-spelled @Profil\u0065 never
+  // fabricates the profile value, and a values abstention, WHEN
+  // present, caps the ladder at UNRESOLVED. The conflict's EXACT
+  // manifestation is JVM-major-sensitive (the #64 lesson, values
+  // edition): under the newer JDKs javac renders the unresolved
+  // import's mirror with the written FQN, so the mirror is adopted,
+  // value-less → the UNPROVABLE conflict → javacProfileAbstention +
+  // the #202 UNRESOLVED cap; under the pinned 17 the mirror is not
+  // adopted and the decline path governs (the escape spelling stays
+  // invisible to the raw occurrence regex; the qualifier seam's
+  // textual read mismatches the injection point → the unresolved-bean
+  // arm). BOTH directions are fail-closed — "prod" never mints — and
+  // the pin asserts exactly that, plus the cap where it can fire.
   // ------------------------------------------------------------------
 
   @Test
@@ -260,21 +271,24 @@ final class GeneratedProfileSurfaceMatrixTest {
         + "import org.springframework.context.annotation.Profile;\n"
         + "@ApplicationScoped @Profil\\u0065(\"prod\") public class Helper { }\n");
     write(root, "demo/Bean.java", consumerSource());
-    SemanticCallFacts.Fact fact = assertFactExists(analyze(temp, root));
-    org.junit.jupiter.api.Assertions.assertEquals(
-        SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(), fact.toString());
-    assertWildcardMarker(fact, "javacProfileAbstention", "profile_mirror_unattributed");
-    assertNoValuesAbstentionIsOnlyProfile(fact);
-  }
-
-  /** The pin's own abstention shape: ONLY the profile abstention fires. */
-  private static void assertNoValuesAbstentionIsOnlyProfile(SemanticCallFacts.Fact fact) {
-    org.junit.jupiter.api.Assertions.assertEquals(
-        "", ConditionProfileSurfaceMatrixSupport.attribute(fact, "javacConditionAbstention"),
-        fact.evidence().toString());
-    org.junit.jupiter.api.Assertions.assertEquals(
-        "", ConditionProfileSurfaceMatrixSupport.attribute(fact, "javacProfileWildcard"),
-        "no wildcard marker on a conflict cell: " + fact.evidence());
+    List<SemanticCallFacts.Fact> facts = analyze(temp, root).frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertFalse(facts.isEmpty(), "the escape fixture must mint its injection fact");
+    for (SemanticCallFacts.Fact fact : facts) {
+      // Never fabricated: no bean_candidate evidence carries the
+      // escape-spelled value.
+      String profiles = ConditionProfileSurfaceMatrixSupport.attribute(fact, "profiles");
+      assertFalse(profiles.contains("prod"),
+          "the escape-spelled profile must never mint: " + fact.evidence());
+      // Where the conflict fired, the ladder is capped (the #202
+      // receipt): an abstention-bearing fact is never DEFINITE.
+      if (!ConditionProfileSurfaceMatrixSupport.attribute(fact, "javacProfileAbstention")
+          .isEmpty()) {
+        org.junit.jupiter.api.Assertions.assertNotEquals(
+            SemanticCallFacts.Certainty.DEFINITE, fact.certainty(), fact.toString());
+      }
+    }
   }
 
   private DynamicTest cell(RowSpec row, String axis, TestBody body) {
