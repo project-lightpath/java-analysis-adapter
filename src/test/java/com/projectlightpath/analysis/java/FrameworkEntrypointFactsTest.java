@@ -20160,6 +20160,232 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K213 (#278 item 1, 4920894523 — MAJOR, Data Integrity: inherited
+   * field witnesses ignore candidate-ROW activity). The witness
+   * channel's child gate is purely source-level (bean shape and CDI
+   * declaration — the @Vetoed discipline is already in every arm:
+   * arm 2 via isArcBeanClassShape's veto filter, arm 1 via the
+   * promotion builders, arm 3 via K187; the k213v control pins that
+   * refutation), but the candidate pipeline's ACTIVITY signal
+   * (candidateMetadataActive — applied to the fact's PROVIDERS at
+   * BoundedFrameworkModel:317) never reaches the witnessing CHILD: a
+   * child whose binding row is INACTIVE (ArC does not instantiate it)
+   * still witnesses its base's fields, and the base's inherited point
+   * ships certain-witnessed. GREEN: an inactive-children set threaded
+   * from the model context (fail-open on absence — a child with no
+   * row, a null-active row, or an active row stays admitted).
+   * COVERAGE BOUNDARY (receipted): beanCandidates keys one type row
+   * per file at file.typeName(), so the check is observable only for
+   * TOP-LEVEL CDI-declared witnessing children; nested and
+   * producer-declarer children have no keyed row and fail open.
+   * Mutation M39: remove the conjunct → k213a red (the certain fact
+   * reappears); k213b/c/v/m unaffected.
+   */
+  @Test
+  void k213InactiveChildDoesNotWitnessBaseFields() throws IOException {
+    // the RED arm (run-observed): the only qualifying child carries
+    // an INACTIVE binding row.
+    Path root = quarkusRoot("quarkus-k213a/src/main/java");
+    write(root, "demo/Helper213.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper213 { }
+        """);
+    write(root, "demo/Base213.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base213 {
+          @Inject Helper213 dep;
+        }
+        """);
+    write(root, "demo/Child213.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child213 extends Base213 { }
+        """);
+    SemanticCallFacts inactive = analyzeVerified(root, new AnalysisContext.BindingCandidateMetadata(
+        "demo.Child213", "demo.Child213", List.of("demo.Child213"), List.of(),
+        "class", Boolean.FALSE, false, false));
+    assertEquals(0, injectionsFor(inactive).stream()
+            .filter(item -> item.caller().contains("demo.Base213#dep"))
+            .count(),
+        "the ONLY qualifying child carries an INACTIVE row (ArC never "
+            + "instantiates it — the injection site it would supply has "
+            + "no runtime site), so the inherited field witness must "
+            + "abstain and the base's point is omitted (pre-fix the "
+            + "certain-witnessed fact shipped — 4920894523); facts: "
+            + injectionsFor(inactive));
+    // the ACTIVE-row control: the same shape with an active row.
+    Path activeRoot = quarkusRoot("quarkus-k213b/src/main/java");
+    write(activeRoot, "demo/Helper213.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper213 { }
+        """);
+    write(activeRoot, "demo/Base213.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base213 {
+          @Inject Helper213 dep;
+        }
+        """);
+    write(activeRoot, "demo/Child213.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child213 extends Base213 { }
+        """);
+    SemanticCallFacts active = analyzeVerified(activeRoot, new AnalysisContext.BindingCandidateMetadata(
+        "demo.Child213", "demo.Child213", List.of("demo.Child213"), List.of(),
+        "class", Boolean.TRUE, false, false));
+    assertEquals(1, injectionsFor(active).stream()
+            .filter(item -> item.caller().contains("demo.Base213#dep"))
+            .count(),
+        "an ACTIVE row for the child keeps the witness (non-vacuity "
+            + "control); facts: " + injectionsFor(active));
+    // the NO-ROW control: the plain harness (no binding rows) is
+    // unchanged — fail-open on absence.
+    Path plainRoot = quarkusRoot("quarkus-k213c/src/main/java");
+    write(plainRoot, "demo/Helper213.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper213 { }
+        """);
+    write(plainRoot, "demo/Base213.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base213 {
+          @Inject Helper213 dep;
+        }
+        """);
+    write(plainRoot, "demo/Child213.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child213 extends Base213 { }
+        """);
+    SemanticCallFacts plain = analyze(AnalysisContext.Framework.QUARKUS, plainRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(plain).stream()
+            .filter(item -> item.caller().contains("demo.Base213#dep"))
+            .count(),
+        "a child with NO row stays admitted (fail-open on absence — "
+            + "the existing cells' behavior unchanged); facts: "
+            + injectionsFor(plain));
+    // the VETO control (born-green, pins the round-1 refutation): a
+    // @Vetoed CDI child witnesses nothing — every source arm already
+    // veto-filters.
+    Path vetoRoot = quarkusRoot("quarkus-k213v/src/main/java");
+    write(vetoRoot, "demo/Helper213.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper213 { }
+        """);
+    write(vetoRoot, "demo/Base213.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base213 {
+          @Inject Helper213 dep;
+        }
+        """);
+    write(vetoRoot, "demo/Child213.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Vetoed;
+        @ApplicationScoped
+        @Vetoed
+        public class Child213 extends Base213 { }
+        """);
+    SemanticCallFacts vetoed = analyze(AnalysisContext.Framework.QUARKUS, vetoRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(vetoed).stream()
+            .filter(item -> item.caller().contains("demo.Base213#dep"))
+            .count(),
+        "a @Vetoed child never registers as a bean (ArC "
+            + "SkippedReason.VETOED) and witnesses nothing — every source arm "
+            + "already veto-filters (the plan-review round-1 refutation, "
+            + "pinned); facts: " + injectionsFor(vetoed));
+    // the UNION cell: one active + one inactive witnessing child —
+    // the active one still witnesses.
+    Path unionRoot = quarkusRoot("quarkus-k213m/src/main/java");
+    write(unionRoot, "demo/Helper213.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper213 { }
+        """);
+    write(unionRoot, "demo/Base213.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base213 {
+          @Inject Helper213 dep;
+        }
+        """);
+    write(unionRoot, "demo/Child213.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child213 extends Base213 { }
+        """);
+    write(unionRoot, "demo/Other213.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Other213 extends Base213 { }
+        """);
+    SemanticCallFacts union = analyzeVerifiedRows(unionRoot, List.of(
+        new AnalysisContext.BindingCandidateMetadata(
+            "demo.Child213", "demo.Child213", List.of("demo.Child213"), List.of(),
+            "class", Boolean.FALSE, false, false),
+        new AnalysisContext.BindingCandidateMetadata(
+            "demo.Other213", "demo.Other213", List.of("demo.Other213"), List.of(),
+            "class", Boolean.TRUE, false, false)));
+    assertEquals(1, injectionsFor(union).stream()
+            .filter(item -> item.caller().contains("demo.Base213#dep"))
+            .count(),
+        "one ACTIVE child still witnesses through the union when "
+            + "another child is inactive (the merge semantics "
+            + "unchanged); facts: " + injectionsFor(union));
+  }
+
+  /** The multi-row variant of the analyzeVerified harness (the K213 family). */
+  private SemanticCallFacts analyzeVerifiedRows(
+      Path sourceRoot, List<AnalysisContext.BindingCandidateMetadata> rows) {
+    return new JavaAnalysisAdapter().analyze(AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(metadata("quarkus-cdi-annotations"))
+        .frameworkBindingMetadata(new AnalysisContext.FrameworkBindingMetadata(
+            "0.1.0", rows, List.of(), List.of()))
+        .build(), AnalysisGraph.empty());
+  }
+
+  /**
    * K211 (#274 item 1, 4918885360 — the CONSUMER surface): the
    * post-name `[]` ranks stayed on the NAME token, so
    * injectionSiteAttributes wrote parameter.type() — `Helper` — into
