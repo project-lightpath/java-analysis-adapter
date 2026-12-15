@@ -20385,29 +20385,27 @@ final class FrameworkEntrypointFactsTest {
           @interface Inject { }
         }
         """);
-    write(root, "demo/IFace.java", """
-        package demo;
-        public interface IFace extends other.ParentI { }
-        """);
     write(root, "demo/Helper209i.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
         public class Helper209i { }
         """);
-    write(root, "demo/Bean209i.java", """
+    write(root, "demo/Holder209i.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.inject.*;
-        @ApplicationScoped
-        public class Bean209i implements IFace {
-          @Inject Helper209i dep;
+        public interface Holder209i extends other.ParentI {
+          @ApplicationScoped
+          class Bean209i {
+            @Inject Helper209i dep;
+          }
         }
         """);
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")));
     assertEquals(0, injectionsFor(facts).stream()
-            .filter(item -> item.caller().contains("demo.Bean209i#dep"))
+            .filter(item -> item.caller().contains("Bean209i#dep"))
             .count(),
         "the interface-superclass member type IS inherited into demo "
             + "(JLS 9.5 implicit public), shadows the wildcard-imported "
