@@ -65,6 +65,22 @@ import java.util.Optional;
  *       javac-bound member correlation)</td><td>bean conditions; the
  *       route composition tree; Builder-DSL forms are out of model
  *       (#275)</td><td>POSSIBLE</td></tr>
+ *   <tr><td>servlet-entrypoints</td><td>extends-clause declaration +
+ *       member shape (registry-b, #266)</td><td>servlet mapping and
+ *       registration are deployment/runtime state</td>
+ *       <td>POSSIBLE</td></tr>
+ *   <tr><td>websocket-endpoint-entrypoints</td><td>extends-clause
+ *       declaration + member shape (registry-b, #266)</td><td>endpoint
+ *       registration is runtime container state</td>
+ *       <td>POSSIBLE</td></tr>
+ *   <tr><td>websocket-handler-entrypoints</td><td>implements-clause
+ *       declaration + member shape (registry-b, #266)</td><td>handler
+ *       registration is runtime container state</td>
+ *       <td>POSSIBLE</td></tr>
+ *   <tr><td>jms-message-listener-entrypoints</td><td>implements-clause
+ *       declaration + member shape (registry-b, #266)</td><td>listener
+ *       container registration is runtime container state</td>
+ *       <td>POSSIBLE</td></tr>
  * </table>
  *
  * <p>The ceiling is scoped to the entrypoint (and route) families: the
@@ -102,7 +118,7 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
   private static final String ROUTER_CALLER =
       "Spring WebFlux/WebMvc.fn RouterFunctions registration";
 
-  /** Emits listener, scheduled, main, Quartz job, and Router DSL handler entrypoint facts. */
+  /** Emits listener, scheduled, main, Quartz job, Router DSL handler, and SPI super-type entrypoint facts. */
   List<SemanticCallFacts.Fact> entrypointFacts(
       AnalysisContext context, SourceMetadataScanner scanner) {
     List<SemanticCallFacts.Fact> facts = new ArrayList<>();
@@ -111,6 +127,7 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
     facts.addAll(mainFacts(context, scanner));
     facts.addAll(quartzFacts(context, scanner));
     facts.addAll(routerFacts(context, scanner));
+    facts.addAll(spiSuperTypeFacts(context, scanner));
     return List.copyOf(facts);
   }
 
@@ -387,6 +404,57 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
                       + " RouterFunctions.route @Bean seam; bean conditions, route"
                       + " composition, and the Builder DSL remain runtime"
                       + " container state out of model.")));
+    }
+    return facts;
+  }
+
+  /**
+   * Emits SPI super-type entrypoint facts (issue #266, registry-b): the
+   * annotation-less entry surfaces (servlets, websocket endpoints and
+   * handlers, JMS listeners) minted from the registry rows through the
+   * shared metadata-gated ladder. The quartz rows are EXCLUDED (their
+   * facts keep the richer registrar evidence shape in
+   * {@code quartzFacts} — the #267 boundary, PLAN-266 §1.6). The four
+   * new metadata family ids join the #160 ceiling table above; until
+   * the handoff producer learns them, real-world scans observe none
+   * and every SPI fact stays UNRESOLVED (the ladder's safe direction;
+   * the producer dependency is a stated boundary in PLAN-266 §1.3).
+   */
+  private static final Map<String, String> SPI_CALLERS = Map.of(
+      "servlet", "servlet container (HTTP service method dispatch)",
+      "websocket-endpoint", "websocket container (endpoint lifecycle)",
+      "websocket-handler", "Spring WebSocket handler registry",
+      "jms-listener", "external JMS listener container");
+
+  private static final Map<String, String> SPI_LIMITATIONS = Map.of(
+      "servlet",
+          "Servlet mapping and registration are deployment/runtime state;"
+              + " no build-time registry is captured for this mechanism.",
+      "websocket-endpoint",
+          "Endpoint registration is runtime container state; no build-time"
+              + " registry is captured for this mechanism.",
+      "websocket-handler",
+          "Handler registration is runtime container state; no build-time"
+              + " registry is captured for this mechanism.",
+      "jms-listener",
+          "Listener container registration is runtime container state;"
+              + " no build-time registry is captured for this mechanism.");
+
+  private List<SemanticCallFacts.Fact> spiSuperTypeFacts(
+      AnalysisContext context, SourceMetadataScanner scanner) {
+    List<SemanticCallFacts.Fact> facts = new ArrayList<>();
+    for (SourceMetadataScannerState.FrameworkEntrypointMethod entry
+        : scanner.spiSuperTypeEntrypoints(framework)) {
+      SpiSuperTypeRegistry.SpiSuperTypeRow row =
+          SpiSuperTypeRegistry.row(entry.kind());
+      facts.add(entrypointFact(context, new EntrypointEmission(
+          entry,
+          context.metadataObserved(row.metadataId()),
+          row.family(),
+          SPI_CALLERS.get(row.family()),
+          "spi_super_type",
+          row.metadataId(),
+          SPI_LIMITATIONS.get(row.family()))));
     }
     return facts;
   }

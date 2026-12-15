@@ -26,6 +26,28 @@ final class CompactSourceFileDetection {
   private CompactSourceFileDetection() {}
 
   /**
+   * True when the file is a COMPACT UNIT under the active analysis:
+   * an implicitly declared class (JEP 512) at release 25+, in the
+   * unnamed package, with unenclosed member content. HOISTED from
+   * FrameworkMainMethodScanning (the #266 CR2-4 fold, PLAN-266 §6):
+   * a compact unit's members are never package-level types — they
+   * belong to the implicit class and cannot shadow or supply names
+   * for a sibling compilation unit (the javac-probed mirror
+   * precedent: a compact String.java's implicit class does not
+   * shadow java.lang.String for a sibling CU) — so every
+   * same-package top-level scan skips them. Behavior-identical to
+   * the inline form at every pre-existing call site.
+   */
+  static boolean isCompactUnit(
+      AnalysisContext context, SourceMetadataScannerState.SourceFile file) {
+    return implicitlyDeclaredClassName(file.path()) != null
+        && context.javaRelease() >= 25
+        && file.packageName().isEmpty()
+        && hasUnenclosedMethodDeclaration(
+            JavaSourceText.maskStringLiterals(file.structuralSource()));
+  }
+
+  /**
    * The implicitly declared class name for a compact source file: the file
    * base name, when it is a non-empty Java identifier that is not a
    * reserved word or literal (JEP 512 naming; javac rejects those file

@@ -164,7 +164,7 @@ final class EntrySurfaceCoverageLedgerTest {
   @Test
   void ledgerCoversTheIndependentRequiredSurfaceInventory() {
     Set<String> required = Set.of(
-        "spi-super-type-surfaces",
+        "spi-super-type-hybrid-surfaces",
         "registration-call-site-surfaces",
         "route-selection-inherited-and-nested-handlers",
         "spring-route-identity",

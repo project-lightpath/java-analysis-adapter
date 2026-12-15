@@ -74,6 +74,16 @@ final class JvmDeclarationChains {
     Set<String> results = new LinkedHashSet<>();
     boolean prefixMatched = false;
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
+      // CR2-4 (PLAN-266 §6, the fifth manifestation): a compact
+      // unit's members belong to its implicit class — never
+      // unnamed-package top-level types — so they cannot prove
+      // declaration-chain binaries for a canonical (release-25-gated;
+      // the javac-probed compact mirror precedent; the ServiceLoader
+      // lane is DEFINITE-capable, so a false binary here is the
+      // primary bug class).
+      if (CompactSourceFileDetection.isCompactUnit(scanner.context, file)) {
+        continue;
+      }
       for (SourceMetadataScannerState.TypeInfo top : topLevelDeclarations(file)) {
         String topName = qualified(file.packageName(), top.name());
         if (canonical.equals(topName)) {
