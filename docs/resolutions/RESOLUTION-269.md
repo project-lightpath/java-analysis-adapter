@@ -574,3 +574,37 @@ Gates at `767d5569`: adapter-test exit 0 (333 tests, zero failures —
 the join scenario added one), java-lint exit 0; the H lane is 102/102
 and the e2e suite 98/98 (logs `/tmp/269-adapter-test-14.log`,
 `/tmp/269-java-lint-14.log` on helios08).
+
+## CodeRabbit re-review round 13 (head 4d1c865f, 20:35Z)
+
+Eight findings — all fixed in GREEN_269o (`f0ad640a`, RED_269o before
+it with four cells verified red; the adversarial implementation review
+scored 88/100 and both its actionable items are folded in):
+
+1. **Single-pass token substitution** (Minor): all H12 context-template
+   tokens substitute in one `Matcher.appendReplacement` pass; the
+   full sweep converted MavenEvidenceRequests' three sequential
+   `.replace` chains to a shared `fillTokens` helper; **H12c** pins a
+   token-bearing path.
+2. **Headless run argument** (Minor): `--spring.main.web-application-
+   type=none` is a run argument — no JVM-global property.
+3. **Context close** (Minor): the context closes on every path after a
+   successful boot (a failed capture closes before rethrowing — the
+   review's failure-path finding), before publication.
+4. **rowIdentity gate** (Minor): `factoryProductRow` gates the declared
+   FactoryBean identity alongside the runtime product (H68).
+5. **Rule F: non-public fallbacks** (Major): any no-arg constructor
+   counts (probed: Spring fell back to a private one; H69); the
+   `required=true` over-abstention is declared in the comment.
+6. **Join-claim narrowed** (Minor): the scenario pins the adapter join;
+   factory-object injection stays the declared `&`-abstention residual.
+7. **Binding-pass factory classification** (Major): `emitBinding`
+   classifies @Bean-FactoryBean targets and applies the CR3 product
+   checks (H70; the mini models Spring's `&name` type matching).
+8. **Identical-observation coalescing** (Minor): duplicate (site,
+   target) rows coalesce — the D3 guard no longer misreads agreeing
+   duplicates (H71).
+
+Gates at `f0ad640a`: adapter-test exit 0 (333 tests, zero failures),
+java-lint exit 0; the H lane is 107/107, the e2e suite 98/98 (logs
+`/tmp/269-adapter-test-15.log`, `/tmp/269-java-lint-15.log`).
