@@ -393,10 +393,16 @@ final class WildcardBindingResolution {
             + Pattern.quote(simpleSegment(typeName))
             + "\\s*(<[^>]*>)?")
         .matcher(header);
-    if (!matcher.find() || matcher.group(1) == null) {
-      // A '<' at the declarator the pattern cannot span: unparseable ⇒
-      // abstain.
-      return header.indexOf('<') >= 0;
+    if (!matcher.find()) {
+      return false;
+    }
+    if (matcher.group(1) == null) {
+      // No list matched the anchored pattern. A '<' IMMEDIATELY after
+      // the type name (the only place a type-parameter list can sit)
+      // means the list is unparseable ⇒ abstain; a '<' elsewhere in the
+      // header (e.g. generic superinterface arguments) is NOT a
+      // type-parameter list (the REVIEW_264 regression fold).
+      return matcher.end() < header.length() && header.charAt(matcher.end()) == '<';
     }
     for (String parameter : matcher.group(1).substring(1,
              matcher.group(1).length() - 1).split(",")) {

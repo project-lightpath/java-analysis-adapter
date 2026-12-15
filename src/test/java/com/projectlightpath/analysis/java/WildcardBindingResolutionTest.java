@@ -737,7 +737,7 @@ final class WildcardBindingResolutionTest {
         "package demo;\n"
         + "import jakarta.ws.rs.*;\n"
         + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
-        + "  @Path(\"/items\") <Path> @jakarta.ws.rs.GET void h(String r)"
+        + "  @jakarta.ws.rs.GET @Path(\"/items\") <Path> void h(String r)"
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
@@ -753,7 +753,7 @@ final class WildcardBindingResolutionTest {
         "package demo;\n"
         + "import jakarta.ws.rs.*;\n"
         + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
-        + "  @Path(\"/items\") <Path> java.util.List<String> h(String r)"
+        + "  @jakarta.ws.rs.GET @Path(\"/items\") <Path> java.util.List<String> h(String r)"
         + " { return null; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
@@ -769,7 +769,7 @@ final class WildcardBindingResolutionTest {
         "package demo;\n"
         + "import jakarta.ws.rs.*;\n"
         + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
-        + "  @Path(\"/items\") <@Deprecated Path> @jakarta.ws.rs.GET void h(String r)"
+        + "  @jakarta.ws.rs.GET @Path(\"/items\") <@Deprecated Path> void h(String r)"
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
