@@ -53,7 +53,7 @@ activeness, or attribution the observed surface does not prove.
 | `:160` — distinguish a `FactoryBean` from its product | CR3 (scoped observability: `getSingleton`, `isSingleton()`, eager/edge rule) | H29a-e, H30 |
 | `:250` — use the source configuration type for `declaringType` | CR4 (`sourceClass` walk; Object-walk abstains the field) | H28, H33c |
 | `:311` — exclude static fields and methods from injection discovery | CR5 | H31 |
-| `:346-348` — singleton intersection is not proof of member injection | CR6 Rules A-D (factory-product constructors, same-type multi-member, autowire-candidate, qualifiers incl. javax/jakarta `@Qualifier`/`@Named` + one meta level) | H23, H24, H34, H35 |
+| `:346-348` — singleton intersection is not proof of member injection | CR6 Rules A-E (factory-product constructors, same-type multi-member, autowire-candidate, qualifiers incl. javax/jakarta `@Qualifier`/`@Named` + one meta level, generics-as-qualifiers per the re-review follow-up) | H23, H24, H34, H35, H36/H36b |
 | `:350` — handle singleton dependencies with no bean definition | CR7 (`containsBeanDefinition` guard) | H25 |
 | Test `:422` — exercise the Repository-selection gate in H16 | CR8 (concrete-implementation fixture) | H16 |
 | Test `:822` — compile the harness separately from the stubs | CR9 (`--release 8`, empty `-classpath` and `-sourcepath`, harness first) | machinery |
@@ -145,6 +145,38 @@ discriminates Rule A — without it the cell emits 2 rows).
      `factoryBeanObjectCache` surface extension. Replied inline; if the
      thread stays unresolved after the next clean re-review, escalate
      to the coordinator with this analysis.
+
+## CodeRabbit re-review round 2 (heads 34247ddb/2882cce6, 05:16-05:18Z)
+
+CodeRabbit auto-reviewed the new heads:
+
+- **CR5 thread RESOLVED** ("Review thread resolved", after recording the
+  distinct-types learning our H31 rework had implemented).
+- **CR3 thread**: CodeRabbit CORRECTED its own `&`-edge claim (it could
+  not establish that a standard factory dereference records a
+  plain-name edge in 5.3.31) and reframed the residual as "a custom
+  caller can still register a plain-name dependency without creating
+  the product"; the absent-factory fix was confirmed present
+  ("The absent-factory fix is present at the current head"). CodeRabbit
+  offered a follow-up issue for the activity ambiguity — accepted in
+  the thread reply (4924959593); the residual disposition stands
+  (abstaining on edge-based active would delete the referenced-Spring-
+  Data acceptance shape; `factoryBeanObjectCache` surface extension is
+  the named follow-up mechanism).
+- **CR6 thread**: NEW finding — Spring 5.3 uses generic type arguments
+  as autowiring qualifiers, so a `Repo<User>` member does not match a
+  bean implementing `Repo<Order>` even when the erased raw type
+  matches and an edge exists (the harness's erased type-match would
+  emit a fabricated selected binding). **FIXED** (RED_269c + GREEN_
+  269c): Rule E — the declared generic arguments are verified against
+  the bound bean's resolved generic instantiation (BFS over the bean's
+  generic supertype closure with type-variable substitution;
+  unverifiable shapes — raw instantiations, type variables, wildcards
+  — carry no generic constraint in Spring either and stay compatible,
+  preserving H9's raw-bean shape). H36 pins the mismatch abstention
+  (red pre-fix: the false binding emitted), H36b the positive control;
+  the `@Autowired` stub gains Spring's `required` flag for fixture
+  fidelity.
 
 ## Review-loop record
 
