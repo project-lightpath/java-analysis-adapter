@@ -392,8 +392,21 @@ finding plus the two lingering threads:
 2. **Atomic-write thread**: CodeRabbit confirmed the fix at 10:00
    ("Thanks for fixing this ... Review thread resolved"); the resolved
    flag lagged while reviews were paused.
-3. **Comments thread**: all three stale comments corrected (the last
-   on `30962496`); CodeRabbit acknowledged the first two.
+3. **Comments thread**: all stale comments corrected — the three sites
+   CodeRabbit named (Rule E section header, seeded-resolution branch,
+   emitBinding block) on `30962496`, plus a FOURTH site the owner's
+   verification pass caught on `genericArgumentsOf`'s raw-instantiation
+   branch (a residual "no generic constraint" comment whose null return
+   in fact abstains — fixed on the flag-lag verification head);
+   CodeRabbit acknowledged the first two.
+
+**Flag-lag verification (owner directive, 2026-12-15T15:xxZ)**: both
+remaining threads' fixes verified present on the pushed head
+(`git merge-base --is-ancestor` against `b2968b1c` and `30962496`;
+content probes of the absolute-parent write, the strict ATOMIC_MOVE
+with no REPLACE_EXISTING fallback, and the ESTABLISHED-comment
+wording); the fourth stale comment was the only gap found and is
+fixed. No thread was resolved manually.
 
 **Gate-host fallback**: helios08 became unreachable (DNS failure,
 retried over several minutes) during this round — the gates ran

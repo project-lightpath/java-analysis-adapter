@@ -970,7 +970,9 @@ public final class SpringBindingMetadataCapture {
           frontier.add(new Object[] {raw, nested});
         } else if (supertype instanceof Class) {
           if (supertype == target) {
-            // Raw instantiation: no generic constraint.
+            // Raw instantiation: compatibility cannot be ESTABLISHED —
+            // the caller abstains (the conservative rule; the
+            // autowiring path may still inject it).
             return null;
           }
           frontier.add(new Object[] {(Class<?>) supertype, empty});
