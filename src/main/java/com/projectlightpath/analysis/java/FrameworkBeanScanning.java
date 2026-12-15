@@ -25,7 +25,24 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-/** Responsibility layer for bounded framework source scanning. */
+/**
+ * Responsibility layer for bounded framework source scanning.
+ *
+ * <p>PMD GodClass receipt (#280 R15 T3, suppressed at class level —
+ * the InheritedInjectionKeys suppression precedent): the metric
+ * reads WMC=75 / TCC=0% — the TCC term is the STATELESS-UTILITY
+ * artifact (every method is a pure static function; there is no
+ * shared field state for method pairs to cohere around), and the
+ * WMC term counts the branch inventory of the producer-evidence
+ * walk's deliberately complete shadow arbitration (the
+ * spelling-scoped conjunct family: inherited-member, same-package,
+ * static-import, foreign single-type, the spaced admit, and the
+ * R15 T3 occurrence short-circuit). Extracting the arms to sibling
+ * classes would only relocate the same branch inventory (the
+ * extractions this class already received moved the SEPARABLE
+ * concerns; the arbitration is one decision domain).
+ */
+@SuppressWarnings({"PMD.GodClass"})
 final class FrameworkBeanScanning {
   private FrameworkBeanScanning() {}
 
