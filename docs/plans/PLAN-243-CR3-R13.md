@@ -20,7 +20,10 @@ exclusion), K217 (witness-cap reason), K218 (spaced qualified
 annotations), K219 (ignorable identifiers), K220 (inherited namesake
 at the mint sites), K221 (the pre/post equivalence pin for the child
 index). The test-strength threads (10, 11, 12, 13, 14) strengthen
-existing cells per their specs.
+existing cells per their specs. G (the child index) is the ONE exception to the
+RED-first header: a behavior-identical perf REFACTOR under the green
+suite (REV 2 finding 3) — the REFACTOR commit is its artifact, no
+K221 cell is written.
 
 ## Item order (dependency-driven)
 
@@ -98,8 +101,15 @@ receipt anchor). Per thread:
   observer base with `on(@Observes Foo<TAB>x[])` and a child
   `on(Foo x)`: pre-pick the identical textSignatureKey suppresses
   the base witness and the entrypoint disappears; post-pick the
-  keys differ and the entrypoint survives), written and verified
-  RED BY RUN on the v2 tree BEFORE the picks land.
+  keys differ and the entrypoint survives). EXECUTION LANE (REV 3
+  round-2 finding 3): with the index ON, javac correlation
+  distinguishes the methods and the cell is GREEN pre-pick — the
+  thread's own scenario runs the TEXT FALLBACK, so the cell runs
+  index-OFF via the dedicated-class `System.setProperty(
+  "flpath.java.symbolindex","false")` save/restore precedent
+  (PLAN-278's k215a-off shape: @Isolated + SAME_THREAD, never
+  from FactsTest), written and verified RED BY RUN on the v2 tree
+  BEFORE the picks land.
 - **Thread 1 (4923679865, MAJOR, #278 item 1)** — the witness
   channel's child gate ignores candidate-ROW activity. The
   thread's spec sanctions the DROP choice ("either drop that
@@ -140,12 +150,16 @@ All three mint sites are `registryDeclared || arbitratedAdmit`
 (canonical-strict single-type imports) admitting the shadowed
 spelling — and the house's own K36 receipt (:166-169: an inherited
 member type shadows BOTH the single-type and the on-demand import)
-makes that the same false-DEFINITE class. The inherited-namesake
-check therefore gates the WHOLE disjunction at EACH mint site,
-mirroring the witness lane's order (the check before the canonical
-single-type arm). QUALIFIED Jakarta spellings stay eligible (the
-check fires only on a simple-spelling occurrence — the K36/K35
-shape); unshadowed simple spellings stay valid. PRODUCES AUDIT
+makes that the same false-DEFINITE class. The mint shape is pinned (REV 3 round-2 finding 1 — the literal
+gate would false-decline QUALIFIED spellings, which resolve directly
+per JLS 6.5 and never see the namesake check's simple-name input):
+`qualifiedCanonicalOccurrence || (!inheritedNamesake &&
+(registryDeclared || arbitratedAdmit))` — the QUALIFIED-CANONICAL
+PRE-GATE built from the same `annotationOccurrences(window,
+"Inject")` + canonical-identity check as the witness lane's own
+:157-164 order (the pre-gate BEFORE the namesake gate), computed
+over the mint's masked window. Unshadowed simple spellings stay
+valid. PRODUCES AUDIT
 (round-1 finding 9, CLOSED): both Produces arms already consult the
 inherited check — compact `declinedByShadow`
 (FrameworkBeanScanning:444-450) and the spaced path (:530-534); the
@@ -242,10 +256,11 @@ the :642-644 witness-cap return) alongside its existing inputs;
 the arm is inserted AFTER `competitorQualifierDeclined` (:858)
 and the matchCount>1 ternary (:864), BEFORE the default (:866) —
 a K186-shaped point (a stronger UNRESOLVED cap) keeps its
-existing message. LIMITATION STRING (pinned): 'Exact framework
-selection metadata selects one candidate, but the inherited
-initializer override identity is unproven, so the witness cap
-limits certainty.' `certainty` itself is UNCHANGED. RED: the K186b shape
+existing message. LIMITATION STRING (pinned, REV 3 round-2 finding 4 — generalized
+off 'initializer': the witness cap covers inherited FIELD points
+alike): 'Exact framework selection metadata selects one
+candidate, but the inherited member override identity is
+unproven, so the witness cap limits certainty.' `certainty` itself is UNCHANGED. RED: the K186b shape
 (exact metadata + witness abstention) asserts the limitation
 string names the unproven override identity; pre-fix it names
 incomplete metadata.
@@ -260,7 +275,16 @@ drop the owner. FIX (K218): whitespace-tolerant qualified-name
 recognition in the shared `TextLayer09.annotationOccurrences`
 (round-1 finding 15: `canonicalAnnotationOccurrences` is
 TextLayer12 — untouched), preserving complete identifier
-boundaries. BLAST RADIUS (round-1 finding 11): the seam serves
+boundaries. IDENTITY PATH (REV 3 round-2 finding 2 — the regex
+alone cannot green the cell): `annotationType` (TextLayer05:48-55)
+strips `@` and truncates at `(` but never normalizes INTERNAL
+whitespace, so a widened pattern finds the occurrence yet
+`canonical.contains(annotationType(...))` fails — the fix
+normalizes whitespace around qualified-name separators in the
+occurrence's identity rendering (a shared seam; the consumer
+sweep receipted per AGENTS: TextLayer12:68-69, the witness
+pre-gate :159-161, the producer qualifiedCanonicalProduces
+envelope). BLAST RADIUS (round-1 finding 11): the seam serves
 every Inject/@Observes consumer — the K218 RED covers a
 spaced-qualified `@Produces` producer in an unscoped nested
 Factory (the helper-count surface) AND a spaced-qualified
@@ -277,7 +301,11 @@ diagnostic needed.)
 the observer entrypoint disappears. FIX (K219): normalize
 identifier-ignorable characters for annotation-name comparison
 in the `TextLayer09.annotationOccurrences` lookahead (:40-42 —
-round-1 finding 15); `@Observes$Other`-style SUBSTANTIVE
+round-1 finding 15), with the tail handled ZERO-WIDTH (REV 3
+round-2 finding 2: `(?=IGNORABLE*(?![\p{javaJavaIdentifierPart}]))`
+— a consuming group would record `@Observes<U+200C>` as the
+source and fail every annotationType equality across the
+@Observes/@Inject consumers); `@Observes$Other`-style SUBSTANTIVE
 suffixes stay rejected. RED: `on(@Observes<U+200C> Event<X>
 event)` on a scoped bean emits the observer entrypoint; `$Other`
 control stays declined. Bot-probed on OpenJDK 17.0.21.1 (the
@@ -330,6 +358,28 @@ escalate stalemates.
 
 ## Revision log
 
+- REV 3 (2026-12-14): adversarial plan-review round 2 folded (verdict
+  5 actionable, confidence 90; ten REV 2 folds verified, thread-spec
+  fidelity clean):
+  1. (MAJOR) F's mint shape pinned with the QUALIFIED-CANONICAL
+     PRE-GATE: `qualifiedCanonicalOccurrence || (!inheritedNamesake &&
+     (registryDeclared || arbitratedAdmit))` — the literal whole-mint
+     gate would false-decline qualified spellings (they resolve
+     directly per JLS 6.5 and never see the namesake check's
+     simple-name input); the pre-gate mirrors the witness lane's own
+     :157-164 order.
+  2. (MAJOR) D's IDENTITY PATH named (annotationType never
+     normalizes internal whitespace — normalize around
+     qualified-name separators, consumer sweep receipted); E's tail
+     pinned ZERO-WIDTH (a consuming group would record
+     @Observes<U+200C> as the source and fail every equality).
+  3. (MAJOR) K211o's execution lane named: index-OFF via the
+     dedicated-class setProperty precedent (index-ON the cell is
+     green pre-pick — javac correlation distinguishes the methods).
+  4. (Minor) K217's string generalized off 'initializer' (the
+     witness cap covers inherited FIELD points alike).
+  5. (Nit) The dangling K221 cell ID dropped; the G REFACTOR
+     exception noted in the RED-first header.
 - REV 2 (2026-12-14): adversarial plan-review round 1 folded (verdict
   15 actionable, confidence 88; the pick sequence probe-verified
   viable):
