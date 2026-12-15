@@ -792,44 +792,74 @@ without authorization)
   SILENCE). Fix: return EVERY canonical match and evaluate each
   namespace's callback family separately (never combining the
   parameter-family sets — a mixed-namespace overload must still
-  decline). EXTENDS rows keep the single-element read (a class has one
-  superclass; the row-17 multi-element discipline applies to the
-  implements clause). Matrix row 19 + cells: both-interfaces admit (2
-  facts, one per namespace's overload); the mixed-namespace overload
-  still declines.
+  decline). MECHANICS (plan-review round 1, finding 3):
+  `matchClause` becomes List<String>; `ownMemberMethod` already
+  receives `matchedFqn` per call, so per-namespace evaluation is a
+  loop in `rowEntrypoints`; the existing `familyBound` prevents both
+  double-mint and mixed-namespace admission; fact identity holds
+  (`entrypointFactId` includes `method.start()` — two same-named
+  overloads mint two distinct facts). The both-interfaces cell
+  asserts 2 facts via `assertSpiCount(2)` (NOT `assertSpiPossibility`,
+  which asserts exactly 1) and carries the DUAL-STUB precondition.
+  EXTENDS rows keep the single-element read (one superclass). Matrix
+  row 19; axis home: a new both-namespaces axis group beside axis 5.
 - **CR-4 (the qualified-spelling branch) — the first segment's scope is
   unchecked**: JLS 6.5.2 — the first segment of a qualified name binds
-  a TYPE when one is in scope (a member type named `jakarta` in an
-  enclosing class, or inherited into one), and only then a package;
-  the text-equality arm would admit `jakarta.jms.MessageListener` while
-  javac binds the namesake's member — FABRICATION. Fix: before
-  admitting a qualified spelling, check its first segment against the
-  same enclosing-chain/inherited-member scope the simple branch uses
-  (`memberTypeShadowsImportForHeader`-style; matrix row 20 + cells:
-  the `class jakarta { ... }` enclosing namesake declines; the
-  ordinary qualified spelling stays admitted). Both HEADER clause
-  forms.
+  a TYPE when one is in scope, and only then a package. GUARD SCOPE
+  (plan-review round 1, finding 1 — every manifestation, not just the
+  flagged one): decline the qualified spelling when ANY type binds its
+  first segment: `memberTypeShadowsImportForHeader(firstSegment,
+  owner)` (enclosing-chain members; the HEADER semantics are
+  javac-correct here too — JDK-4901280 applies to the clause site)
+  **OR** `inheritedMemberTypeShadowsImport(firstSegment)` **OR** a
+  same-CU TOP-LEVEL namesake (the header guard structurally skips
+  top-level declarations, TextLayer12:174-176 — a compiling
+  `class jakarta { static class jms { interface MessageListener {} } }`
+  top-level namesake fabricates today) **OR** a same-package namesake
+  **OR** `importedTypes(firstSegment, file)` non-empty (an import
+  binds the first segment to a type; the wildcard arm stays excluded
+  mechanically). Decline — never resolve-elsewhere: a type-bound first
+  segment makes the whole spelling a member-qualified name the
+  adapter cannot resolve against the canonical set. Both HEADER clause
+  forms. Matrix row 20; axis home: the axis-5 namesake group gains
+  the top-level-`jakarta`-namesake and import-bound-first-segment
+  cells; the ordinary qualified spelling stays admitted (axis 4 pins
+  it).
 - **CR-5 (the member selector) — name-side array dimensions**: the
   parser stores `request[]` as the NAME and bare `HttpServletRequest`
   as the type (TL19:187-196), so `doPost(HttpServletRequest request[],
   HttpServletResponse)` — a legal ARRAY OVERLOAD, never dispatched as
-  the scalar callback — passes the selector (FABRICATION). Fix:
-  normalize name-side `[]` into the effective type before matching
-  (every parameter); `HttpServletRequest[] request` already declines
-  (type-side dims reach the resolver); the scalar shape stays
-  admitted. Matrix row 21 + cell.
+  the scalar callback — passes the selector (FABRICATION). SEAM RULING
+  (plan-review round 1, finding 4): the normalization lands in
+  TextLayer19 `parameters()` itself — javac-correct for ALL consumers
+  (`request[]` is never meaningful name content; moving dims to the
+  type is strictly more accurate) and mirroring CR-6's shared-seam
+  discipline; the full adapter-test suite is the regression gate.
+  Type-side dims already decline (the resolver's array arm appends
+  `[]`, which `familyBound.contains` rejects — pinned by a cell).
+  Matrix row 21; axis home: axis 9.
 - **CR-6 (the parameter resolver) — method type parameters shadow
   imports**: `public <HttpServletRequest> void doPost(HttpServletRequest
   request, ...)` — the parameter denotes the method's TYPE VARIABLE
-  (in scope through the declaration, JLS 6.3), but the resolver accepts
-  the import after the declared-lexical-types arm (TL21:63-76) without
-  a type-parameter check (FABRICATION). Fix: check the method's AND
-  the enclosing type's type-parameter bindings BEFORE the import arms
-  in the offset-aware resolution path (TextLayer21) — a SHARED-SEAM
-  change: the decline direction is javac-correct for every consumer
-  (quartz entryMethod, Spring Data, fragments); the full adapter-test
-  suite is the regression gate; no existing cell may flip without a
-  behavioral receipt. Matrix row 22 + cell.
+  (in scope through the declaration, JLS 6.3), but the resolution path
+  accepts the import (TL21:63-76 checks declared lexical types, then
+  imports; and the 2-arg fallback TL14:64-66 admits a single-type
+  import UNCONDITIONALLY) — FABRICATION. SEAM RULING (plan-review
+  round 1, finding 2 — the check must defeat BOTH arms): the
+  type-parameter check SHORT-CIRCUITS the whole 3-arg resolution — an
+  early `Optional.empty()` return at the TL21:31-32 seam, before
+  `resolveOwnerType` AND before the offset-blind fallback — whenever
+  the spelling's simple name is bound by the enclosing method's
+  type-parameter clause (`JavacTypeParameterClause.parse` +
+  `enclosingTypeParameterNames`, TextLayer14:106; the unparsed-clause
+  abstention is already fail-closed; the enclosing-method lookup at
+  an offset follows the `methodContains` precedent,
+  QuartzRegistrarSiteScanning:153). Blast radius: the 3-arg callers
+  are QuartzJobRegistrationScanning:146, JavacReflectionReceivers:116,
+  JavacReflectionArguments:70, QuartzRegistrarSiteScanning:239,
+  SpiSuperTypeScanning:189 — all decline-direction beneficiaries; the
+  full adapter-test suite is the regression gate; no existing cell may
+  flip without a behavioral receipt. Matrix row 22; axis home: axis 9.
 - **CR-7 (the generator) — four `public class Outer` fixtures live in
   `demo/Usage.java`**: invalid filenames for javac (JLS 7.6); the
   cells PASS (the text seam reads the file regardless — the adapter
