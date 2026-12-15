@@ -2,12 +2,14 @@ package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.tools.JavaCompiler;
@@ -538,6 +540,12 @@ final class E2eFixtureSupport {
    * scenario only if promotion requires it.
    */
   static AnalysisContext springContext(String scenarioId, Path fixtureRoot, Path classes) {
+    return springContextBuilder(scenarioId, fixtureRoot, classes).build();
+  }
+
+  /** The {@link #springContext} builder body, shared with the binding-metadata kind. */
+  private static AnalysisContext.Builder springContextBuilder(
+      String scenarioId, Path fixtureRoot, Path classes) {
     Path sourceRoot = fixtureRoot.resolve("src/main/java");
     return AnalysisContext.builder()
         .id("e2e-" + scenarioId)
@@ -571,8 +579,84 @@ final class E2eFixtureSupport {
             AnalysisContext.MetadataStatus.NOT_CAPTURED,
             null))
         .dependencyClasspathRequired(false)
-        .provenance(AnalysisContext.Provenance.forTesting())
-        .build();
+        .provenance(AnalysisContext.Provenance.forTesting());
+  }
+
+  /**
+   * Builds the Spring e2e {@link AnalysisContext} carrying the scenario's
+   * sidecar-declared binding metadata (PLAN-258): the {@link #springContext}
+   * annotation families (the {@code spring-bean-annotations} OBSERVED marker
+   * among them) plus the {@code frameworkBindingMetadata} envelope mapped to
+   * {@link AnalysisContext} records. The envelope is sidecar-validated
+   * (primary key spellings) and the builder supplies the accepted
+   * {@code schemaVersion "0.1.0"} — both it and the record default it when
+   * absent, and any other value fails the load.
+   */
+  static AnalysisContext springBindingMetadataContext(
+      String scenarioId, Path fixtureRoot, Path classes, JsonNode envelope) {
+    AnalysisContext.Builder builder = springContextBuilder(scenarioId, fixtureRoot, classes);
+    if (envelope != null) {
+      List<AnalysisContext.BindingCandidateMetadata> candidates = new ArrayList<>();
+      for (Iterator<JsonNode> it = envelope.path("candidates").elements(); it.hasNext();) {
+        JsonNode row = it.next();
+        candidates.add(new AnalysisContext.BindingCandidateMetadata(
+            row.path("id").asText(),
+            row.path("candidateType").asText(),
+            stringList(row.path("contracts")),
+            stringList(row.path("qualifiers")),
+            row.path("kind").asText(),
+            textOrNull(row.path("declaringType")),
+            textOrNull(row.path("producerMethod")),
+            textOrNull(row.path("producerSignature")),
+            stringList(row.path("profiles")),
+            stringList(row.path("conditions")),
+            booleanOrNull(row.path("active")),
+            row.path("alternative").asBoolean(false),
+            row.path("primary").asBoolean(false),
+            null,
+            null));
+      }
+      List<AnalysisContext.ResolvedBindingMetadata> bindings = new ArrayList<>();
+      for (Iterator<JsonNode> it = envelope.path("resolvedBindings").elements(); it.hasNext();) {
+        JsonNode row = it.next();
+        bindings.add(new AnalysisContext.ResolvedBindingMetadata(
+            row.path("id").asText(),
+            row.path("injectionOwner").asText(),
+            textOrNull(row.path("injectionMember")),
+            row.path("injectionType").asText(),
+            row.path("parameterIndex").isMissingNode() || row.path("parameterIndex").isNull()
+                ? null : Integer.valueOf(row.path("parameterIndex").asInt()),
+            stringList(row.path("qualifiers")),
+            row.path("candidateId").asText(),
+            booleanOrNull(row.path("selected")),
+            booleanOrNull(row.path("active")),
+            textOrNull(row.path("selectionReason")),
+            null,
+            null));
+      }
+      builder.frameworkBindingMetadata(new AnalysisContext.FrameworkBindingMetadata(
+          envelope.path("schemaVersion").asText("0.1.0"),
+          candidates,
+          bindings,
+          List.of()));
+    }
+    return builder.build();
+  }
+
+  private static List<String> stringList(JsonNode node) {
+    List<String> values = new ArrayList<>();
+    for (Iterator<JsonNode> it = node.elements(); it.hasNext();) {
+      values.add(it.next().asText());
+    }
+    return values;
+  }
+
+  private static String textOrNull(JsonNode node) {
+    return node.isMissingNode() || node.isNull() ? null : node.asText();
+  }
+
+  private static Boolean booleanOrNull(JsonNode node) {
+    return node.isMissingNode() || node.isNull() ? null : Boolean.valueOf(node.asBoolean());
   }
 
   /**
