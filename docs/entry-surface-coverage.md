@@ -72,7 +72,7 @@ evidence shape (`quartzFacts`), never the generic SPI channel.
 | 6 | Main methods | false-silence | COVERED_LEGACY_SEAM | — |
 | 7 | Quartz jobs (inheritance-based identity; registry-b rows, LEGACY consult) | false-silence | COVERED_LEGACY_SEAM | registry-b rows landed (#266, LEGACY consult); guard-gap closures are the owner's call |
 | 8 | Spring lifecycle callbacks (`@Bean`, `CommandLineRunner.run`) | false-silence | COVERED_LEGACY_SEAM | — |
-| 9 | Canonical-family residuals (on-demand imports, whitespace spellings, same-package canonicals, cross-file namesakes/FLPATH-5124) | both | RESIDUAL_DECLINE | per-entry |
+| 9 | Canonical-family residuals (on-demand imports RESOLVED by #264 for the opted-in lanes — FES mechanism/co-annotation, Arc veto, Spring Data delegation, Quarkus route values — over the full type universe; the marker narrows to the genuinely UNPROVABLE shapes; whitespace spellings, same-package canonicals, java.lang, undeclared-binary/§1a shapes, the stays-strict lanes, and the FLPATH-5124 single-level window remain) | both | RESIDUAL_DECLINE | per-entry |
 | 10 | VALUE-nested extraction leak + FES schema boundary | fabrication | RESIDUAL_PINNED | raw-slicing redesign |
 | 11 | REMOVED at #268 — the Quarkus condition/profile lane became sixteen registry rows (the wildcard trust-and-mark residual rides entry 9's family; the VALUE-nested leak rides entry 10's family, pinned per row) | — | — | — |
 | 12 | Injection qualifier enrichment (a lookalike @Resource/@Named on an admitted point still fabricates default-name qualifier evidence — TL19 + JFQF) | fabrication | NOT_COVERED | registry-row candidate |
