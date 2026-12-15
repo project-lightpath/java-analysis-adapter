@@ -484,8 +484,10 @@ behavior change:
   SpiSuperType member selector cannot express them. Stays in the ledger
   (revised entry, issue link #267).
 - **@ApplicationPath** → split: the ANNOTATION half is an
-  AnnotationSurfaceRow candidate (jakarta.ws.rs.core.Application +
-  javax spelling; identity-bearing annotation at a class header) — a
+  AnnotationSurfaceRow candidate (`jakarta.ws.rs.ApplicationPath` +
+  `javax.ws.rs.ApplicationPath` — the annotation identities; the
+  separate `extends jakarta.ws.rs.core.Application` subclass
+  requirement stays its own clause of the same follow-up) — a
   follow-up registry-a row addition, NOT this schema; the PREFIX-VALUE
   half needs the annotation-value channel this schema has no field for.
   Both stay in the ledger with sharpened rationale.

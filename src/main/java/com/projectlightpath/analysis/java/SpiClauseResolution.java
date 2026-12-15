@@ -1,5 +1,6 @@
 package com.projectlightpath.analysis.java;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -60,12 +61,12 @@ final class SpiClauseResolution {
 
   /**
    * Resolves EVERY implements-clause element against the row's
-   * canonical set (matrix row 17: the reader enumerates all elements,
-   * unlike the extends single-element read) — the first canonical
-   * match wins; non-matching siblings do not veto (each element binds
-   * independently).
+   * canonical set (matrix row 17: the reader enumerates all elements;
+   * CR-3/row 19: EVERY canonical match returns — a both-namespace
+   * implementor's overloads are all runtime callbacks, each evaluated
+   * under its own namespace's family binding, never combined).
    */
-  static Optional<String> implementedInterface(
+  static List<String> implementedInterfaces(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String typeName,
@@ -80,21 +81,20 @@ final class SpiClauseResolution {
     int implementsIndex =
         SourceMetadataScanner.topLevelKeywordIndex(header, "implements");
     if (implementsIndex < 0) {
-      return Optional.empty();
+      return List.of();
     }
     int from = implementsIndex + "implements".length();
     int permitsIndex =
         SourceMetadataScanner.keywordIndexAfter(header, "permits", from);
     int end = permitsIndex >= 0 ? permitsIndex : header.length();
+    List<String> matches = new ArrayList<>();
     for (String spelling
         : SourceMetadataScanner.typeNames(header.substring(from, end))) {
-      Optional<String> resolved = resolveHeaderSpelling(
-          scanner, file, typeName, spelling, canonicalSet(row));
-      if (resolved.isPresent()) {
-        return resolved;
-      }
+      resolveHeaderSpelling(
+          scanner, file, typeName, spelling, canonicalSet(row))
+          .ifPresent(matches::add);
     }
-    return Optional.empty();
+    return List.copyOf(matches);
   }
 
   /**
@@ -119,8 +119,22 @@ final class SpiClauseResolution {
       String spelling,
       Set<String> canonicalSet) {
     if (spelling.indexOf('.') >= 0) {
-      return canonicalSet.contains(spelling)
-          ? Optional.of(spelling) : Optional.empty();
+      if (!canonicalSet.contains(spelling)) {
+        return Optional.empty();
+      }
+      // CR-4 / matrix row 20: the first segment must be PACKAGE-bound
+      // (JLS 6.5.2) — any in-scope TYPE binding (an enclosing-chain or
+      // inherited member, a same-CU top-level namesake, a same-package
+      // namesake, or a single-type import) makes the whole spelling a
+      // member-qualified name that can never reach the canonical
+      // interface: decline. The JDK-4901280 header semantics apply —
+      // a SELF-member namesake does not shadow at the type's own
+      // header, so the ordinary qualified spelling stays admitted.
+      String firstSegment = spelling.substring(0, spelling.indexOf('.'));
+      if (firstSegmentBound(scanner, file, typeName, firstSegment)) {
+        return Optional.empty();
+      }
+      return Optional.of(spelling);
     }
     List<String> imported = SourceMetadataScanner.importedTypes(spelling, file);
     if (imported.size() != 1) {
@@ -208,6 +222,49 @@ final class SpiClauseResolution {
 
   private static Set<String> canonicalSet(SpiSuperTypeRegistry.SpiSuperTypeRow row) {
     return Set.copyOf(row.canonicalFqns());
+  }
+
+  /**
+   * True when any in-scope TYPE binds the qualified spelling's first
+   * segment (CR-4, matrix row 20): the enclosing-chain member guard
+   * (HEADER form — the self-member never fires, JDK-4901280), the
+   * inherited-member walk, a same-CU TOP-LEVEL namesake (the header
+   * guard structurally skips top-level declarations), a same-package
+   * namesake in any selected file, or a single-type import of the
+   * name. The wildcard arm is excluded mechanically — a wildcard can
+   * never arm this check.
+   */
+  private static boolean firstSegmentBound(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String typeName,
+      String firstSegment) {
+    if (SourceMetadataScannerTextLayer12.memberTypeShadowsImportForHeader(
+            file, firstSegment, typeName)
+        || InheritedSuperclassResolution.inheritedMemberTypeShadowsImport(
+            scanner, file, firstSegment, typeName)) {
+      return true;
+    }
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (firstSegment.equals(type.name())
+          && !InheritedSuperclassResolution.isNestedDeclaration(file, type)) {
+        return true;
+      }
+    }
+    for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
+      if (!candidate.packageName().equals(file.packageName())) {
+        continue;
+      }
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(candidate)) {
+        if (firstSegment.equals(type.name())
+            && !InheritedSuperclassResolution.isNestedDeclaration(candidate, type)) {
+          return true;
+        }
+      }
+    }
+    return !SourceMetadataScanner.importedTypes(firstSegment, file).isEmpty();
   }
 
   private SpiClauseResolution() {}

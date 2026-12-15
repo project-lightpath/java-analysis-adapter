@@ -25,10 +25,6 @@ final class FrameworkMainMethodScanning {
   private static final Pattern QUARKUS_RUN_QUALIFIED =
       Pattern.compile("(?<![\\w$])io\\.quarkus\\.runtime\\.Quarkus\\s*\\.\\s*run\\s*\\(");
 
-  /** C-style single String-array parameter: the [] sits on the name. */
-  private static final Pattern C_STYLE_STRING_ARRAY = Pattern.compile(
-      "^(?:(?:final|@[\\w.]+)\\s+)*(?:java\\.lang\\.)?String\\s+\\w+\\s*\\[\\]\\s*$");
-
   /** Extracts classic-protocol and JEP 512 launch-protocol main methods. */
   static List<SourceMetadataScannerState.FrameworkEntrypointMethod> mainMethods(
       SourceMetadataScanner scanner) {
@@ -194,20 +190,17 @@ final class FrameworkMainMethodScanning {
         || !SourceMetadataScanner.hasModifier(method.annotationBlock(), "static")) {
       return false;
     }
-    // The shared commandLineRunnerParameters normalization does not fold a
-    // C-style trailing [] on the parameter name into the type; the exact
-    // shape below covers that variant here ONLY (the CommandLineRunner
-    // lifecycle path keeps its behavior), because a silently skipped
-    // launchable main would lose a reachability root without a diagnostic.
-    // Annotation arguments are masked first so an annotated parameter
-    // (@SuppressWarnings("x") String args[]) matches like the type-position
-    // variant does.
-    String maskedParameters = SourceMetadataScanner
-        .maskAnnotationArguments(method.parameters()).trim();
-    if (!scanner.commandLineRunnerParameters(method.parameters())
-        && !C_STYLE_STRING_ARRAY.matcher(maskedParameters).matches()) {
+    // CR-5 (#266): the shared parameters() normalization now folds a
+    // C-style trailing [] on the parameter name into the type, so the
+    // commandLineRunnerParameters String[] check covers that variant
+    // everywhere (the former exact-shape arm here and its
+    // CommandLineRunner-keeps-its-behavior boundary are retired —
+    // both lanes see the same normalized shape).
+    if (!scanner.commandLineRunnerParameters(method.parameters())) {
       return false;
     }
+    String maskedParameters = SourceMetadataScanner
+        .maskAnnotationArguments(method.parameters()).trim();
     // Issue #165 appendix C (CodeRabbit round 6 finding 4): the classic
     // protocol's parameter must be java.lang.String[], and the textual
     // shape alone cannot tell a lookalike String — an explicit

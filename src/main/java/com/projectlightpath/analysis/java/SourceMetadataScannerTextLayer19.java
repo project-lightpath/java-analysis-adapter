@@ -190,6 +190,17 @@ static List<Parameter> parameters(SourceFile file, String source) {
       }
       String type = cleaned.substring(0, separator).trim();
       String name = cleaned.substring(separator + 1).trim();
+      // CR-5 (#266, matrix row 21): fold name-side array dimensions
+      // into the effective type — `String args[]` parses as
+      // type `String[]`, name `args` (every rank; `int grid[][]` →
+      // `int[][] grid`). A C-style trailing [] is never meaningful
+      // name content, so the move is javac-correct for every consumer;
+      // a name-side-dim overload can then no longer masquerade as the
+      // scalar callback shape.
+      while (name.endsWith("[]")) {
+        name = name.substring(0, name.length() - 2);
+        type = type + "[]";
+      }
       if (type.endsWith("...")) {
         type = type.substring(0, type.length() - 3) + "[]";
       }

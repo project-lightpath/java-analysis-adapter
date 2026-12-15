@@ -87,10 +87,22 @@ final class SpiSuperTypeScanning {
         || !hasStaticMemberEvidence(file, type, typeAnnotations)) {
       return List.of();
     }
-    String matchedFqn = matchClause(scanner, file, typeName, row);
-    if (matchedFqn == null) {
-      return List.of();
-    }
+    // CR-3 / matrix row 19: EVERY canonical clause match participates —
+    // a both-namespace implementor's overloads are all runtime
+    // callbacks, each under its own namespace's family binding.
+    return matchClause(scanner, file, typeName, row).stream()
+        .flatMap(matchedFqn -> memberRoots(
+            scanner, file, typeName, matchedFqn, row).stream())
+        .toList();
+  }
+
+  /** The SPI roots of one row match under one matched clause FQN. */
+  private static List<SourceMetadataScannerState.FrameworkEntrypointMethod> memberRoots(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String typeName,
+      String matchedFqn,
+      SpiSuperTypeRegistry.SpiSuperTypeRow row) {
     List<SourceMetadataScannerState.FrameworkEntrypointMethod> result =
         new ArrayList<>();
     for (SpiSuperTypeRegistry.EntrypointMember member : row.members()) {
@@ -103,6 +115,18 @@ final class SpiSuperTypeScanning {
       }
     }
     return result;
+  }
+
+  /** The row's clause matches for one declared type (empty when declined). */
+  private static List<String> matchClause(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String typeName,
+      SpiSuperTypeRegistry.SpiSuperTypeRow row) {
+    return row.clause() == SpiSuperTypeRegistry.ClauseForm.EXTENDS
+        ? SpiClauseResolution.extendedSuperclass(scanner, file, typeName, row)
+            .map(List::of).orElse(List.of())
+        : SpiClauseResolution.implementedInterfaces(scanner, file, typeName, row);
   }
 
   /** EXTENDS rows accept class kinds only; IMPLEMENTS accept class, enum, record. */
@@ -137,19 +161,6 @@ final class SpiSuperTypeScanning {
         || "enum".equals(type.kind())
         || "record".equals(type.kind())
         || InheritedSuperclassResolution.isImmediatelyEnclosedByInterface(file, type);
-  }
-
-  /** The row's clause match for one declared type, or null when declined. */
-  private static String matchClause(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String typeName,
-      SpiSuperTypeRegistry.SpiSuperTypeRow row) {
-    return row.clause() == SpiSuperTypeRegistry.ClauseForm.EXTENDS
-        ? SpiClauseResolution.extendedSuperclass(scanner, file, typeName, row)
-            .orElse(null)
-        : SpiClauseResolution.implementedInterface(scanner, file, typeName, row)
-            .orElse(null);
   }
 
   /**

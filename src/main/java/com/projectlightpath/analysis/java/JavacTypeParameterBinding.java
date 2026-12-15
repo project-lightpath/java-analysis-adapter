@@ -1,0 +1,80 @@
+package com.projectlightpath.analysis.java;
+
+import java.util.Set;
+
+/**
+ * #266 CR-6 (matrix row 22): the method/enclosing-type type-parameter
+ * binding check for the offset-aware reference resolution. A type
+ * parameter shadows the imports (JLS 6.3/8.1.2) —
+ * {@code <HttpServletRequest> void doPost(HttpServletRequest ...)}
+ * makes the parameter denote the TYPE VARIABLE, never the imported
+ * interface, so the whole resolution must decline BEFORE both arms of
+ * the composite resolver (the lexical arm and the offset-blind
+ * fallback, which admits a single-type import unconditionally).
+ *
+ * <p>Split from {@code SourceMetadataScannerTextLayer21} for PMD's
+ * GodClass threshold (the {@code InheritedSuperclassResolution}
+ * precedent); behavior is identical to the inlined form. Unparseable
+ * clauses and unestablishable enclosing scopes abstain as bound —
+ * fail closed, the decline direction (the #262 wildcard-resolution
+ * precedent).
+ */
+final class JavacTypeParameterBinding {
+
+  /**
+   * True when the simple spelling is bound by the innermost enclosing
+   * method's type-parameter clause, or by any enclosing type's clause
+   * (class-level type parameters shadow imports exactly like method
+   * ones — the JavacOverloadBijection:114-116 doctrine).
+   */
+  static boolean binds(
+      String reference,
+      SourceMetadataScannerState.SourceFile file,
+      int siteOffset) {
+    if (reference.indexOf('.') >= 0) {
+      // Qualified spellings: the matrix row-23 uncompilable-input
+      // residual (a type variable cannot prefix the canonical package
+      // form).
+      return false;
+    }
+    SourceMetadataScannerState.MethodInfo enclosing =
+        innermostEnclosingMethod(file, siteOffset);
+    if (enclosing == null) {
+      return false;
+    }
+    JavacTypeParameterClause clause =
+        JavacTypeParameterClause.parse(file, enclosing, enclosing.name());
+    if (clause.abstain() || clause.names().contains(reference)) {
+      return true;
+    }
+    Set<String> enclosingTypeParameters =
+        SourceMetadataScannerTextLayer14.enclosingTypeParameterNames(file, enclosing);
+    return enclosingTypeParameters == null
+        || enclosingTypeParameters.contains(reference);
+  }
+
+  /**
+   * The innermost method whose body contains the offset (the
+   * {@code methodContains} precedent, TextLayer06:48) — a lambda or
+   * anonymous body inside a method can nest extraction ranges, so the
+   * SHORTEST containing span wins; degenerate ties are
+   * decline-equivalent (any enclosing clause answers the same
+   * binding question for a simple spelling).
+   */
+  private static SourceMetadataScannerState.MethodInfo innermostEnclosingMethod(
+      SourceMetadataScannerState.SourceFile file, int siteOffset) {
+    SourceMetadataScannerState.MethodInfo enclosing = null;
+    for (SourceMetadataScannerState.MethodInfo method
+        : SourceMetadataScanner.methods(file)) {
+      if (SourceMetadataScannerTextLayer06.methodContains(file, method, siteOffset)
+          && (enclosing == null
+              || method.end() - method.start()
+                  < enclosing.end() - enclosing.start())) {
+        enclosing = method;
+      }
+    }
+    return enclosing;
+  }
+
+  private JavacTypeParameterBinding() {}
+}
