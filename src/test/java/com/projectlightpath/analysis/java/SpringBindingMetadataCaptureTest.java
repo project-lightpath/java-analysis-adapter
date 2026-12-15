@@ -910,29 +910,34 @@ class SpringBindingMetadataCaptureTest {
   }
 
   /** H31: static @Autowired members are skipped (Spring 5.3.31); instance
-   *  members still emit. */
+   *  members still emit. Each member requests a DISTINCT type so the cell
+   *  discriminates CR5 itself (with the guards removed, the static field
+   *  and static setter would emit — Rule B cannot mask them). */
   @Test
   void h31StaticMembersAbstain() throws Exception {
     JsonNode envelope = capture(new Fixture()
         .bean("service", "demo.StaticService",
-            new String[] {"repoA", "repoB"})
+            new String[] {"repoA", "repoB", "repoC"})
         .bean("repoA", "demo.RepoA", new String[0])
         .bean("repoB", "demo.RepoB", new String[0])
+        .bean("repoC", "demo.RepoC", new String[0])
         .sources(
             "package demo;\n"
                 + "public interface RepoA {}\n",
             "package demo;\n"
                 + "public interface RepoB {}\n",
             "package demo;\n"
+                + "public interface RepoC {}\n",
+            "package demo;\n"
                 + "import org.springframework.beans.factory.annotation.Autowired;\n"
                 + "public class StaticService {\n"
                 + "  @Autowired static RepoA staticRepoA;\n"
-                + "  @Autowired static void setStaticRepoA(RepoA repoA) {}\n"
-                + "  @Autowired RepoB repoB;\n"
+                + "  @Autowired static void setStaticRepoB(RepoB repoB) {}\n"
+                + "  @Autowired RepoC repoC;\n"
                 + "}\n")
         .appPackages("demo"));
     assertEquals(1, envelope.path("resolvedBindings").size());
-    assertEquals("repoB", onlyBinding(envelope).path("injectionMember").asText());
+    assertEquals("repoC", onlyBinding(envelope).path("injectionMember").asText());
   }
 
   /** H32: loop 2 reflects the PRODUCT class for factory-method beans —

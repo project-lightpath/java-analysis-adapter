@@ -1,0 +1,114 @@
+# RESOLUTION-269 — CodeRabbit round-1 remediation of the capture harness
+
+PR: project-lightpath/java-analysis-adapter#269 (issue #258 part A)
+Branch: `issue-258-capture-harness`
+Commits: `63936307` (RED_269 + PLAN-269), `dc0f34f3` (GREEN_269), rebased
+onto the coordinator-merged head `3bf31d70` (parts B/C, #271/#285).
+
+## Input
+
+CodeRabbit full review of 2026-12-15T04:08:44Z (run
+`d55e862e-6008-48dc-8986-c5cb9e7c3e81`, head `3bf31d70`): 6 Major + 1
+Minor inline finding on `tools/capture/SpringBindingMetadataCapture.java`
+and 2 nitpicks on `SpringBindingMetadataCaptureTest.java`.
+
+## Triage
+
+All nine findings were checked against PLAN-258's 11 adversarial plan
+rounds, RESOLUTION-258, and closed PR #265: none pre-dispositioned — the
+record settled the plan design, the D3 guard, and the matrices; the
+runtime-semantics gaps were never probed (the H lane's mini container
+under-modeled the shapes that expose them). All nine accepted as real and
+fixed; one root cause: the harness emitted rows whose identity,
+activeness, or attribution the observed surface does not prove.
+
+## What was done
+
+- **PLAN-269** (docs/plans/PLAN-269.md, v6): the remediation plan,
+  adversarially reviewed over six rounds by an independent subagent
+  (confidence trajectory 42 → 58 → 74 → 84 → 90 → 93 GO; all findings
+  incorporated per round — see the plan's Review record).
+- **RED_269** (`63936307`): sixteen verified-red cells (H3 as the CR2
+  regression proof under the Spring-shaped mini, H23-H28, H29d/e, H30,
+  H31, H32, H33b/c, H34, H35) + characterization cells (H29a/b/c, H33a,
+  the H16 rework) + the split-compile machinery (CR9) + mini-container
+  upgrades to real Spring shapes (producer definitions carry the config
+  class, `getBeanDefinition` throws for unknown names,
+  `containsBeanDefinition`/`getSingleton`, `addProxiedBean`/
+  `addStaticProducerBean`/`addDefinitionLessSingleton`/`addFactoryBean`,
+  the autowire-candidate knob, FactoryBean/SmartFactoryBean/javax+ja
+  karta inject stubs).
+- **GREEN_269** (`dc0f34f3`): the harness fixes CR1-CR7 (source-identity
+  recovery before the package gate; product identity for factory rows
+  with generated-name abstention; the scoped FactoryBean observability
+  rule; the CGLIB declaringType walk; static-member skip; Rules A-D;
+  the `containsBeanDefinition` guard).
+
+## CodeRabbit thread mapping
+
+| Thread (file:line at review head) | Fix | Pinned by |
+|---|---|---|
+| `SpringBindingMetadataCapture.java:145` — recover source identity before the package gate | CR1 (`resolveSourceType`, gate moved) | H26 |
+| `:157` — static `@Bean` producers get the config class as `candidateType` | CR2 (product identity; generated abstention; static `declaringType` recovered) | H27, H3, H33b |
+| `:160` — distinguish a `FactoryBean` from its product | CR3 (scoped observability: `getSingleton`, `isSingleton()`, eager/edge rule) | H29a-e, H30 |
+| `:250` — use the source configuration type for `declaringType` | CR4 (`sourceClass` walk; Object-walk abstains the field) | H28, H33c |
+| `:311` — exclude static fields and methods from injection discovery | CR5 | H31 |
+| `:346-348` — singleton intersection is not proof of member injection | CR6 Rules A-D (factory-product constructors, same-type multi-member, autowire-candidate, qualifiers incl. javax/jakarta `@Qualifier`/`@Named` + one meta level) | H23, H24, H34, H35 |
+| `:350` — handle singleton dependencies with no bean definition | CR7 (`containsBeanDefinition` guard) | H25 |
+| Test `:422` — exercise the Repository-selection gate in H16 | CR8 (concrete-implementation fixture) | H16 |
+| Test `:822` — compile the harness separately from the stubs | CR9 (`--release 8`, empty `-classpath` and `-sourcepath`, harness first) | machinery |
+
+## Declared residuals (PLAN-269)
+
+1. CGLIB-enhanced factory products (proxyTargetClass): abstained via the
+   generated-name rule — no metadata rather than a wrong identity.
+2. Single unqualified member with a same-type `@DependsOn` edge: closed
+   by Rules A-D except qualifier types registered on a custom
+   `QualifierAnnotationAutowireCandidateResolver` with no
+   meta-annotation link (undetectable through this surface).
+3. `&`-factory-dereference edges (edge recorded under the plain name
+   while only the factory was created); edge-less non-eager factory
+   products; factory-shaped beans as injection owners: abstained /
+   unprovable; a `factoryBeanObjectCache` surface extension is the
+   named follow-up. Referenced Spring Data repositories stay observable
+   (H29b — the demo acceptance carrier).
+4. The `.$Proxy` generated-name pattern over-matches a legal user class
+   named `$ProxyN` in an app package (implementation-review INFO):
+   safe-direction abstention, documented in the harness javadoc.
+
+## Gates (run on helios08, 2026-12-15, offloaded per coordinator)
+
+- `make adapter-test`: BUILD SUCCESS, exit 0 — zero failures across all
+  surefire executions (final default-execution summary 332 tests, 0
+  failures, 0 errors; 113 per-class "Tests run" lines across the three
+  executions; log `/tmp/269-adapter-test.log` on helios08).
+- `JDK_BOOTSTRAP=/root/jdk17 make java-lint`: BUILD SUCCESS, exit 0 —
+  zero PMD findings (log `/tmp/269-java-lint.log` on helios08).
+
+## Implementation review
+
+Independent adversarial implementation review (subagent, CodeRabbit
+style, grounded in the plan and code), round 1: **88/100** — verdict
+"implementation matches the plan"; RED/GREEN claims verified
+empirically (a scratch re-run of the RED commit shows exactly the
+sixteen plan-enumerated red cells), full-tree sweep clean (single mini
+consumer, `declaringType`-absent tolerated by the consumer, parts B/C
+untouched, boundary probes as claimed). One actionable: H31's fixture
+collided with Rule B (both static members shared a type), so CR5
+pinned nothing — fixed by reworking the fixture to distinct per-member
+types (static `RepoA` field + static `RepoB` setter + instance `RepoC`
+field), after which removing the CR5 guards changes the cell's output
+(verified). INFO items incorporated: H25's RED expectation
+(`candidates: 1`) was corrected to 2 in GREEN (the RED cell failed
+earlier, at the exit-code assert, so the wrong count was never
+exercised); the `.$Proxy` pattern over-matches a legal user class
+named `$ProxyN` (safe abstention, now documented in the harness
+javadoc and the residuals below); H23's RED cause was the loop-2 owner
+bug rather than a spurious constructor row (the post-fix pin still
+discriminates Rule A — without it the cell emits 2 rows).
+
+## Review-loop record
+
+- Plan review: six rounds, 42 → 58 → 74 → 84 → 90 → 93 (GO).
+- Implementation review: round 1 88/100 (one actionable: H31
+  pins-nothing — fixed); round 2 recorded below when complete.

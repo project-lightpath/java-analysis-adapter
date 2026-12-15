@@ -458,7 +458,10 @@ public final class SpringBindingMetadataCapture {
    * and JDK dynamic proxies (com.sun.proxy.$ProxyNN and the JDK-17+
    * jdk.proxyN.$ProxyNN). A user class legally named {@code A$$B} and a
    * nested {@code Outer$Inner} never match (the markers require the full
-   * token; proxies require the {@code .$Proxy} segment).
+   * token; proxies require the {@code .$Proxy} segment). A user class
+   * literally named {@code $ProxyN} in a package DOES match the proxy
+   * pattern — a safe-direction over-match (abstention, documented
+   * residual in PLAN-269/RESOLUTION-269).
    */
   private static boolean isGeneratedName(String binaryName) {
     return binaryName.contains("$$EnhancerBySpringCGLIB$$")
