@@ -160,7 +160,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // FAIL-OPEN ON ABSENCE — the provider filter's own convention
       // (:317): a child with no row stays admitted, so every existing
       // no-row cell is unchanged. COVERAGE BOUNDARY (receipted in
-      // PLAN-278 §5): one type row per file at file.typeName() — only
+      // PLAN-243-CR3-R13 item A (the coverage-boundary receipt)): one type row per file at file.typeName() — only
       // TOP-LEVEL CDI-declared witnessing children are observable;
       // nested and producer-declarer children fail open.
       java.util.Set<String> inactiveChildTypes =
@@ -273,11 +273,19 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
 
     /**
      * PLAN-243-CR3-R13 item B (thread 4923679837): the receiver-free
-     * parameter list — a FIRST-POSITION parameter named {@code this}
-     * (the key side's own closure predicate, the K199/K200/K208
-     * family) is excluded; qualified/generic/tab receivers are
-     * covered, illegal non-leading {@code this}-named shapes cannot
-     * over-drop, and receiver-free lists pass through unchanged.
+     * parameter list — a FIRST-POSITION parameter NAMED {@code this}
+     * is excluded. IMPL-REVIEW R13 round-1 finding 7: this is the
+     * NAME-ONLY form, NOT the key side's full closure predicate
+     * (receiverDropped additionally requires the type-match
+     * conjunct); they coincide on every legal explicit-receiver
+     * spelling (receipted by K216's controls), and the divergence is
+     * receipted as the fact-side residual: a QUALIFIED constructor
+     * receiver (`Outer.this`, JLS 8.8.1) is not bare-{@code this} so
+     * it flows through as an ordinary parameter
+     * (decline-direction, contrived — receipted beside the key side's
+     * residual (ii) in InheritedInjectionKeys.receiverDropped's
+     * javadoc). Illegal non-leading {@code this}-named shapes cannot
+     * over-drop; receiver-free lists pass through unchanged.
      */
     private static List<SourceMetadataScannerState.Parameter> receiverFreeParameters(
         SourceMetadataScannerState.InjectionPoint injection) {

@@ -369,6 +369,57 @@ escalate stalemates.
 
 ## Revision log
 
+- REV 5 (2026-12-15, the implementation-review round-1 folds — verdict
+  11 actionable, confidence 88; all 14 threads verified implemented):
+  1. (MAJOR) The K220 matrix's four dropped arms ADDED: the Resource
+     control, the cross-package package-private axis, the same-package
+     package-private axis, and the produces-namesake born-green PIN.
+     The cross-package arm CAUGHT A REAL BUG: the K209i interface
+     conjunct in isInheritedIntoPackage read typeContaining(member) —
+     the MEMBER's own name, and every @interface member IS kind
+     "interface" — so EVERY annotation-type member read accessible;
+     corrected to the ENCLOSING HOLDER (superTypeName), with the
+     round-1 fix comment in the code.
+  2. (MAJOR) The observer channel's N×M resolution loop (thread
+     4923679871's class) FIXED — the same scan-local child index
+     transposed into inheritedObserverSignatures
+     (witnessedObserverSignatureKeys iterates the indexed children;
+     the 497-cell FactsTest green run is the equivalence pin).
+  3. (MAJOR) The observer channel's inactive-child boundary (thread
+     4923679865's class) RECEIPTED NOT FIXED: the channel is
+     scanner-level (messageListenerMethods has no model context;
+     threading the candidate rows cascades the entrypoint scan's
+     signatures) — a follow-up with its own plan, owner-flagged; the
+     receipt sits in witnessedObserverSignatureKeys' javadoc.
+  4. (Minor) The spaced-bracket declarator (`Foo x []`) corruption
+     RECEIPTED as the PLAN-273-274 B.2 compact-forms residual: both
+     POST_NAME_DIMS patterns match brackets tight against the name;
+     `Foo x []` splits at the last whitespace (name=`[]`,
+     type=`Foo x`) — the same pre-existing seam, decline/over-admit
+     direction, out of the thread-9 compact scope.
+  5. (Minor) The stale receiver residual javadoc UPDATED (the K188b
+     receipt now asserts the receiver fact ABSENT; the fact-side
+     remaining residual is the qualified `Outer.this` constructor
+     receiver).
+  6. (Minor) The PLAN-278 references repointed at
+     PLAN-243-CR3-R13 (this tree).
+  7. (Minor) receiverFreeParameters' comment corrected to the
+     NAME-ONLY form with the qualified-constructor-receiver residual
+     receipted.
+  8. (Minor) K211o's @Override dropped (the methods do not override
+     each other — the suppression is key collision).
+  9. (Nit) The per-item gate cadence AMENDED: the round ran the full
+     gates at the EVIDENCE head plus targeted neighborhood runs per
+     item; items C/D/E carry kill-receipted REDs in their commit
+     messages (C: the K217 arm disable; F: M42) rather than committed
+     RED states — the plan's cadence note is the deviation receipt.
+  10. (Nit) The vestigial cache comment corrected (defensive pair-key
+      pin, no re-entry today).
+  11. (Nit) The mint gate's whole-window block on any shadowed marker
+      RECEIPTED as decline-direction over-veto (contrived —
+      `@Inject @Resource` under a parent `@interface Resource`
+      drops the genuine jakarta fact; per-marker independence is
+      follow-up scope).
 - REV 4 (2026-12-14): adversarial plan-review round 3 folded (verdict
   2 actionable, confidence 90; the per-item disposition found every
   item sound except F's marker axis):

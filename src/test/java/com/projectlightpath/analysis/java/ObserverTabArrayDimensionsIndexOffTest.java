@@ -72,7 +72,6 @@ final class ObserverTabArrayDimensionsIndexOffTest {
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
         public class Child211o extends Base211o {
-          @Override
           void on(Foo211 x) { }
         }
         """);

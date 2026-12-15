@@ -1387,12 +1387,16 @@ final class InheritedInjectionKeys {
    * textSignatureKey reads the same textual list —
    * decline-direction only there (a lost suppression = an extra
    * observer fact, the documented one-side over-approximation; no
-   * ladder interaction). The RECEIVER PARAMETER's OWN minted
-   * injection point (a receiver on the BASE's @Inject initializer
-   * mints a point for it) is the METADATA-seam residual of the
-   * shared SourceMetadataScanner.parameters seam this fix
-   * deliberately never touches — a bounded extra POSSIBLE fact,
-   * decline-direction, #246 family (receipted at K188b). CLASS
+   * ladder interaction). The RECEIVER PARAMETER'S OWN minted
+   * point is CLOSED at the fact loop (PLAN-243-CR3-R13 item B:
+   * receiverFreeParameters excludes a first-position bare-`this`
+   * receiver from the count and the loop — K188b pins exactly one
+   * Helper fact at index 0 with the receiver fact ABSENT). The
+   * remaining fact-side residual is the QUALIFIED constructor
+   * receiver (`Outer.this`, JLS 8.8.1): not bare-`this`, it flows
+   * through receiverFreeParameters into the fact loop as an
+   * ordinary parameter — receipted here, decline-direction,
+   * contrived. CLASS
    * PRECEDENT (AGENTS): receiverParameterAbstains
    * (JavacInjectionContractMigrationTest, CodeRabbit 4724039702) is
    * the prior fixed instance of the receiver-arity class — the

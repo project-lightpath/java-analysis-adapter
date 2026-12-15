@@ -90,6 +90,26 @@ final class InheritedObserverScanning {
       SourceMetadataScanner scanner,
       Set<String> consumeEventAutoAddScopeTypes,
       Set<String> schedulerAutoAddScopeTypes) {
+    // PLAN-243-CR3-R13 impl-review round-1 finding 2 (thread
+    // 4923679871's class-closure at the OBSERVER channel): the
+    // scan-local index of direct children keyed by resolved
+    // superclass — ONE resolution pass over files×typeDeclarations
+    // (the injection channel's e6cbd3e3 shape, transposed). The
+    // per-base child walk below iterates ONLY the indexed children,
+    // never re-resolving per base (the N-bases × M-children × files
+    // walk becomes N + M + Σindexed). BEHAVIOR-IDENTICAL: the index
+    // enumerates exactly the children the old loop found.
+    Map<String, List<ObserverChild>> childrenBySuperclass = new HashMap<>();
+    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(file)) {
+        String typeName = scanner.typeContaining(file, type.start());
+        InheritedSuperclassResolution.extendedSuperclass(scanner, file, typeName)
+            .ifPresent(resolved ->
+                childrenBySuperclass.computeIfAbsent(resolved, key -> new ArrayList<>())
+                    .add(new ObserverChild(file, type, typeName)));
+      }
+    }
     Map<String, Set<String>> result = new HashMap<>();
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (SourceMetadataScannerState.TypeInfo type
@@ -108,7 +128,8 @@ final class InheritedObserverScanning {
           Set<String> witnessed = witnessedObserverSignatureKeys(
               scanner, typeName, observesMethodSignatureKeys,
               file, observesMethodTextTwinKey(scanner, file, typeName),
-              consumeEventAutoAddScopeTypes, schedulerAutoAddScopeTypes);
+              consumeEventAutoAddScopeTypes, schedulerAutoAddScopeTypes,
+              childrenBySuperclass.getOrDefault(typeName, List.of()));
           if (!witnessed.isEmpty()) {
             result.merge(typeName, witnessed, (a, b) -> {
               Set<String> union = new HashSet<>(a);
@@ -427,6 +448,23 @@ final class InheritedObserverScanning {
    * per-signature channel, which closes R2 on both the abstract- and
    * the vetoed-base arms (cells K105/K106/K106b).
    */
+  /** One indexed observer child: its file, declaration, and rendered type name. */
+  private record ObserverChild(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type,
+      String typeName) {}
+
+  /**
+   * RECEIPTED BOUNDARY (impl-review round-1 finding 3, thread
+   * 4920894523's class at the OBSERVER channel): this witness admits
+   * children purely on SOURCE evidence — a child with an INACTIVE
+   * binding row still witnesses its base's observer keys and the
+   * inherited entrypoint emits. The channel is scanner-level
+   * (messageListenerMethods has no model context — threading the
+   * candidate rows would cascade the whole entrypoint scan's
+   * signatures); the fix is a follow-up with its own plan, flagged to
+   * the owner. The injection channel's K213 fix does not reach here.
+   */
   private static Set<String> witnessedObserverSignatureKeys(
       SourceMetadataScanner scanner,
       String baseTypeName,
@@ -434,21 +472,20 @@ final class InheritedObserverScanning {
       SourceMetadataScannerState.SourceFile baseDeclarationFile,
       Map<String, String> textTwinKeyByCanonicalKey,
       Set<String> consumeEventAutoAddScopeTypes,
-      Set<String> schedulerAutoAddScopeTypes) {
+      Set<String> schedulerAutoAddScopeTypes,
+      List<ObserverChild> indexedChildren) {
     // #238 seed S2 (C-p1N): one name-prefix set per BASE, shared by
     // every child walk (verdict-preserving — see baseKeyNames).
     Set<String> baseNames = baseKeyNames(baseObserverSignatureKeys);
     Set<String> witnessed = new HashSet<>();
-    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(file)) {
-        String typeName = scanner.typeContaining(file, type.start());
-        if (typeName.equals(baseTypeName)
-            || !InheritedSuperclassResolution.extendedSuperclass(scanner, file, typeName)
-                .map(baseTypeName::equals)
-                .orElse(false)) {
-          continue;
-        }
+    // finding 2: iterate ONLY the indexed children of THIS base.
+    for (ObserverChild child : indexedChildren) {
+      SourceMetadataScannerState.SourceFile file = child.file();
+      SourceMetadataScannerState.TypeInfo type = child.type();
+      String typeName = child.typeName();
+      if (typeName.equals(baseTypeName)) {
+        continue;
+      }
         // P2.15 F5: the SCHEDULER auto-add-scope promotions are a
         // third witness evidence kind here (#238 item 2: they are
         // ALSO the scanner's type-level observer evidence — no longer
@@ -513,7 +550,6 @@ final class InheritedObserverScanning {
             }
          }
        }
-     }
      return Set.copyOf(witnessed);
    }
 

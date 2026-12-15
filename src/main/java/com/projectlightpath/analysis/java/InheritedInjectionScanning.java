@@ -79,7 +79,9 @@ final class InheritedInjectionScanning {
    * CDI-declared witnessing children; nested and producer-declarer
    * children have no keyed row and fail open (do not "fix" via
    * ownerType — factOwner names the file top-level, not the nested
-   * child).
+   * child). The receipt lives in PLAN-243-CR3-R13 item A of THIS
+   * tree. The OBSERVER channel's sibling boundary is receipted at
+   * witnessedObserverSignatureKeys (impl-review round-1 finding 3).
    */
   static Map<String, Set<InheritedInjectionKeys.WitnessedMember>> inheritedInjectionWitnesses(
       SourceMetadataScanner scanner,
@@ -92,14 +94,17 @@ final class InheritedInjectionScanning {
     // PLAN-243-CR3-R13 item G (thread 4923679871, perf REFACTOR under
     // green tests): the SCAN-LOCAL index of direct children keyed by
     // resolved superclass — ONE resolution pass over
-    // files×typeDeclarations (the (file path, typeName)-pair cache
-    // retains UNRESOLVED results too, so a repeated failure never
-    // rescans; resolution is FILE-DEPENDENT, samePackageTypeName
-    // filters by file.packageName(), so a type-name-only key would
-    // cross-poison). The per-base witness walk then iterates ONLY the
-    // indexed children — the N-bases × M-children × files walk
-    // becomes N + M + Σindexed. BEHAVIOR-IDENTICAL: the index
-    // enumerates exactly the children the old per-base loop found.
+    // files×typeDeclarations. The resolution cache is keyed by the
+    // (file path, typeName) PAIR (resolution is FILE-DEPENDENT,
+    // samePackageTypeName filters by file.packageName(), so a
+    // type-name-only key would cross-poison); within this single
+    // build pass every pair is visited once, so the cache is
+    // DEFENSIVE (it guards any future re-entrant resolution against
+    // re-scans — the plan-review round-1 finding 2 pin retained).
+    // The per-base witness walk then iterates ONLY the indexed
+    // children — the N-bases × M-children × files walk becomes
+    // N + M + Σindexed. BEHAVIOR-IDENTICAL: the index enumerates
+    // exactly the children the old per-base loop found.
     Map<String, List<ChildType>> childrenBySuperclass = new HashMap<>();
     Map<String, Optional<String>> resolutionCache = new HashMap<>();
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {

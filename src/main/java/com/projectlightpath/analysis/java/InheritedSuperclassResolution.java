@@ -239,7 +239,8 @@ final class InheritedSuperclassResolution {
                     && scanner.typeContaining(superFile, member.start())
                         .equals(superTypeName + "$" + simpleName)
                     && isInheritedIntoPackage(
-                        scanner, superFile, member, file.packageName())))
+                        scanner, superFile, superTypeName, member,
+                        file.packageName())))
             .orElse(false))
         .orElse(false);
   }
@@ -301,6 +302,7 @@ final class InheritedSuperclassResolution {
   private static boolean isInheritedIntoPackage(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile superFile,
+      String superTypeName,
       SourceMetadataScannerState.TypeInfo member,
       String subclassPackage) {
     String annotations =
@@ -308,10 +310,17 @@ final class InheritedSuperclassResolution {
     if (SourceMetadataScanner.hasModifier(annotations, "private")) {
       return false;
     }
+    // IMPL-REVIEW R13 round-1 FIX: the interface conjunct checks the
+    // member's ENCLOSING HOLDER (superTypeName), never the member
+    // itself — typeContaining(member.start()) returns the MEMBER's
+    // own qualified name, and every @interface member type IS kind
+    // "interface", so the first draft's conjunct made EVERY
+    // annotation-type member read "accessible", over-admitting the
+    // cross-package package-private shadow (the K220 cross-package
+    // arm caught it).
     boolean accessible = SourceMetadataScanner.hasModifier(annotations, "public")
         || SourceMetadataScanner.hasModifier(annotations, "protected")
-        || SourceMetadataScanner.isInterfaceType(
-            superFile, scanner.typeContaining(superFile, member.start()));
+        || SourceMetadataScanner.isInterfaceType(superFile, superTypeName);
     return accessible || superFile.packageName().equals(subclassPackage);
   }
 
