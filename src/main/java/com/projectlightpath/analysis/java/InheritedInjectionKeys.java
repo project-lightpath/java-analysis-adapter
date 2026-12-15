@@ -1111,7 +1111,11 @@ final class InheritedInjectionKeys {
       Set<String> promotedTypes,
       Set<String> producerEvidenceOwners,
       List<DeclaredMemberKey> baseMethodKeys,
-      Set<String> baseNames) {
+      Set<String> baseNames,
+      // #278 item 1 (4920894523): the candidate-ROW activity set —
+      // the witnessing child's inactive binding rows keyed by
+      // candidate type; empty set = fail-open (every child admitted).
+      Set<String> inactiveChildTypes) {
 
     static BaseClaimSurvey of(
         SourceMetadataScanner scanner,
@@ -1119,9 +1123,10 @@ final class InheritedInjectionKeys {
         Set<String> promotedTypes,
         Set<String> producerEvidenceOwners,
         List<DeclaredMemberKey> baseMethodKeys,
-        Set<String> baseNames) {
+        Set<String> baseNames,
+        Set<String> inactiveChildTypes) {
       return new BaseClaimSurvey(scanner, baseTypeName, promotedTypes,
-          producerEvidenceOwners, baseMethodKeys, baseNames);
+          producerEvidenceOwners, baseMethodKeys, baseNames, inactiveChildTypes);
     }
   }
 
@@ -1153,6 +1158,18 @@ final class InheritedInjectionKeys {
         || !InheritedSuperclassResolution.extendedSuperclass(scanner, file, typeName)
             .map(survey.baseTypeName()::equals)
             .orElse(false)) {
+      return null;
+    }
+    // #278 item 1 (4920894523 — MAJOR, Data Integrity): the witnessing
+    // child's candidate-ROW activity — an INACTIVE binding row means
+    // ArC never instantiates the child, so the injection site it would
+    // supply has no runtime site and the child witnesses NOTHING
+    // (field keys and method keys alike). FAIL-OPEN ON ABSENCE (the
+    // provider filter's convention, BoundedFrameworkModel:317): no
+    // row, a null-active row, or an active row stays admitted. The
+    // @Vetoed discipline is ALREADY in every source arm below (the
+    // K213v pin); this conjunct is the candidate-ROW signal only.
+    if (survey.inactiveChildTypes().contains(typeName)) {
       return null;
     }
     if (!(survey.promotedTypes().contains(typeName)

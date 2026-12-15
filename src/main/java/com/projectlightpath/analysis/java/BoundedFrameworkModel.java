@@ -151,11 +151,30 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // candidate kind (ArC Injection.forClassBean harvests the
       // ancestor's members into the subclass bean; PLAN-243 §1
       // item 1).
+      // #278 item 1 (4920894523): the witnessing child's candidate-ROW
+      // activity set — computed ONCE per model build (the promotedTypes
+      // precedent): the candidates whose binding rows are INACTIVE
+      // (candidateMetadataActive == FALSE), keyed by candidate type.
+      // FAIL-OPEN ON ABSENCE — the provider filter's own convention
+      // (:317): a child with no row stays admitted, so every existing
+      // no-row cell is unchanged. COVERAGE BOUNDARY (receipted in
+      // PLAN-278 §5): one type row per file at file.typeName() — only
+      // TOP-LEVEL CDI-declared witnessing children are observable;
+      // nested and producer-declarer children fail open.
+      java.util.Set<String> inactiveChildTypes =
+          model.framework == AnalysisContext.Framework.QUARKUS
+              ? candidates.stream()
+                  .filter(candidate -> model.candidateMetadataActive(
+                      context, scanner, candidate) == Boolean.FALSE)
+                  .map(SourceMetadataScannerState.BeanCandidate::candidateType)
+                  .collect(java.util.stream.Collectors.toUnmodifiableSet())
+              : java.util.Set.of();
       java.util.Map<String, java.util.Set<InheritedInjectionKeys.WitnessedMember>>
           inheritedInjectionWitnesses =
           model.framework == AnalysisContext.Framework.QUARKUS
               ? InheritedInjectionScanning.inheritedInjectionWitnesses(
-                  scanner, promotedTypes, producerEvidenceOwners, injectionPoints)
+                  scanner, promotedTypes, producerEvidenceOwners,
+                  injectionPoints, inactiveChildTypes)
               : java.util.Map.of();
       // CR2 §2 (bot 4904313834): the local certainty envelope —
       // the filter evaluates BOTH arms ONCE per point and records

@@ -57,6 +57,34 @@ final class InheritedInjectionScanning {
       Set<String> promotedTypes,
       Set<String> producerEvidenceOwners,
       List<SourceMetadataScannerState.InjectionPoint> injectionPoints) {
+    // #278 item 1 (4920894523): the no-rows form — fail-open (every
+    // child admitted); the pre-existing 4-arg call sites (the witness
+    // lookup tests) keep the unchanged contract.
+    return inheritedInjectionWitnesses(
+        scanner, promotedTypes, producerEvidenceOwners, injectionPoints, Set.of());
+  }
+
+  /**
+   * #278 item 1 (4920894523 — MAJOR, Data Integrity): the 5-arg form
+   * carries the candidate-ROW activity set — the witnessing CHILD's
+   * inactive binding rows (candidateMetadataActive == FALSE, keyed by
+   * candidate type), threaded from the model context. FAIL-OPEN ON
+   * ABSENCE (the provider filter's own convention,
+   * BoundedFrameworkModel:317): a child with no row, a null-active
+   * row, or an active row stays admitted. COVERAGE BOUNDARY
+   * (receipted): beanCandidates keys one type row per file at
+   * file.typeName(), so the check is observable only for TOP-LEVEL
+   * CDI-declared witnessing children; nested and producer-declarer
+   * children have no keyed row and fail open (do not "fix" via
+   * ownerType — factOwner names the file top-level, not the nested
+   * child).
+   */
+  static Map<String, Set<InheritedInjectionKeys.WitnessedMember>> inheritedInjectionWitnesses(
+      SourceMetadataScanner scanner,
+      Set<String> promotedTypes,
+      Set<String> producerEvidenceOwners,
+      List<SourceMetadataScannerState.InjectionPoint> injectionPoints,
+      Set<String> inactiveChildTypes) {
     Map<String, Set<InheritedInjectionKeys.DeclaredMemberKey>> membersByOwner =
         InheritedInjectionKeys.memberKeysByOwner(scanner, injectionPoints);
     Map<String, Set<InheritedInjectionKeys.WitnessedMember>> result = new HashMap<>();
@@ -73,7 +101,7 @@ final class InheritedInjectionScanning {
         }
         Set<InheritedInjectionKeys.WitnessedMember> witnessed =
             witnessedByBeanChild(scanner, typeName, members, promotedTypes,
-                producerEvidenceOwners);
+                producerEvidenceOwners, inactiveChildTypes);
         if (!witnessed.isEmpty()) {
           // Same-named bases across files are UNION-MERGED with
           // CERTAIN-DOMINANCE on equal keys (the observer channel's
@@ -133,7 +161,8 @@ final class InheritedInjectionScanning {
       String baseTypeName,
       Set<InheritedInjectionKeys.DeclaredMemberKey> baseMembers,
       Set<String> promotedTypes,
-      Set<String> producerEvidenceOwners) {
+      Set<String> producerEvidenceOwners,
+      Set<String> inactiveChildTypes) {
     Set<InheritedInjectionKeys.DeclaredMemberKey> baseFieldKeys = new HashSet<>();
     List<InheritedInjectionKeys.DeclaredMemberKey> baseMethodKeys =
         new java.util.ArrayList<>();
@@ -152,7 +181,7 @@ final class InheritedInjectionScanning {
     InheritedInjectionKeys.BaseClaimSurvey survey =
         InheritedInjectionKeys.BaseClaimSurvey.of(
             scanner, baseTypeName, promotedTypes, producerEvidenceOwners,
-            baseMethodKeys, baseNames);
+            baseMethodKeys, baseNames, inactiveChildTypes);
     Map<String, Boolean> witnessedByCertainty = new HashMap<>();
     boolean fieldWitness = false;
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
