@@ -21329,6 +21329,135 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K229 (#280 R15 T9, 4935586479 — Minor: arguments lost after an
+   * ignorable suffix). matcher.end() stops BEFORE the U+200C (the
+   * zero-width ignorable-tolerant tail), so the argument cursor — a
+   * WHITESPACE-only skip — never reached the '(', and
+   * `@RequestMapping<U+200C>("/x")' recorded EMPTY arguments. GREEN:
+   * the cursor skips ONLY identifier-ignorables (the whitespace skip
+   * stays on the '('-detection path, so spaced legal spellings
+   * record byte-identically), and the recording SPLICES — the clean
+   * name through matcher.end() plus the argument span from the
+   * post-ignorable cursor — so the recorded source carries the
+   * ignorable NOWHERE (annotationType cuts at '(' and every
+   * canonical comparison holds; a naive separate cursor that kept
+   * the ignorable inside the name would break the identity). The
+   * no-argument-list branch records NAME-ONLY (byte-identical to
+   * today — the REV-7 fold: the literal splice would THROW
+   * StringIndexOutOfBoundsException when no '(' follows, probed).
+   * Arms: (a) the U+200C-suffixed argumented route (RED pre-fix:
+   * the path template is lost); (b) the spaced-legal control
+   * (records unchanged); (c) the no-args ignorable tail (born-green
+   * byte-identity pin); (d) the empty-args () exact-boundary
+   * spelling (records identically to the clean @RequestMapping()).
+   * Mutation M52: the naive separate-cursor revert (no splice, no
+   * ignorable skip) reds (a) and (d); (b)/(c) unaffected.
+   */
+  @Test
+  void k229IgnorableSuffixDoesNotLoseAnnotationArguments() throws IOException {
+    List<AnalysisContext.FrameworkMetadata> spring = List.of(
+        new AnalysisContext.FrameworkMetadata(
+            "spring-web-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"),
+        new AnalysisContext.FrameworkMetadata(
+            "spring-mvc-handler-mappings", "runtime_or_build_metadata",
+            AnalysisContext.MetadataStatus.NOT_CAPTURED, null));
+    // (a) the ignorable-suffixed argumented route — the RED arm.
+    Path root = quarkusRoot("spring-k229a/src/main/java");
+    write(root, "demo/Suffixed229.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "@RestController\n"
+            + "public class Suffixed229 {\n"
+            + "  @RequestMapping\u200c(\"/x\") public String handle() { return \"ok\"; }\n"
+            + "}\n");
+    SemanticCallFacts suffixed = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        root, spring, 17);
+    SemanticCallFacts.Fact suffixedRoute = suffixed.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.callee().equals("demo.Suffixed229#handle"))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError(
+            "the ignorable-suffixed route EMITS with its clean identity "
+                + "(the recorded source carries the ignorable nowhere); "
+                + "facts: " + suffixed.frameworkFacts()));
+    assertEquals("/x", suffixedRoute.selectionCriteria().pathTemplate(),
+        "(a) the argument list after the U+200C suffix is CAPTURED — the "
+            + "path template reaches the route (pre-fix the whitespace-only "
+            + "cursor never reached the '(' and the arguments recorded "
+            + "EMPTY — 4935586479); fact: " + suffixedRoute);
+    // (b) the spaced-legal control: records unchanged.
+    Path spacedRoot = quarkusRoot("spring-k229b/src/main/java");
+    write(spacedRoot, "demo/Spaced229.java", """
+        package demo;
+        import org.springframework.web.bind.annotation.RequestMapping;
+        import org.springframework.web.bind.annotation.RestController;
+        @RestController
+        public class Spaced229 {
+          @RequestMapping ("/x") public String handle() { return "ok"; }
+        }
+        """);
+    SemanticCallFacts spaced = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        spacedRoot, spring, 17);
+    SemanticCallFacts.Fact spacedRoute = spaced.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.callee().equals("demo.Spaced229#handle"))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("facts: " + spaced.frameworkFacts()));
+    assertEquals("/x", spacedRoute.selectionCriteria().pathTemplate(),
+        "(b) the SPACED-LEGAL spelling records byte-identically to today "
+            + "(the cursor skips ignorables ONLY — whitespace stays on the "
+            + "'('-detection path); fact: " + spacedRoute);
+    // (c) the no-args ignorable tail: byte-identity with today (the
+    // branch records name-only — the REV-7 fold).
+    Path noArgsRoot = quarkusRoot("spring-k229c/src/main/java");
+    write(noArgsRoot, "demo/NoArgs229.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "@RestController\n"
+            + "@RequestMapping(\"/base\")\n"
+            + "public class NoArgs229 {\n"
+            + "  @RequestMapping\u200c public String handle() { return \"ok\"; }\n"
+            + "}\n");
+    SemanticCallFacts noArgs = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        noArgsRoot, spring, 17);
+    SemanticCallFacts.Fact noArgsRoute = noArgs.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.callee().equals("demo.NoArgs229#handle"))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("facts: " + noArgs.frameworkFacts()));
+    assertEquals("/base", noArgsRoute.selectionCriteria().pathTemplate(),
+        "(c) the no-argument-list ignorable tail records the NAME ONLY "
+            + "(arguments empty, the ignorable nowhere — byte-identical to "
+            + "today's recording; the route rides the class-level path); "
+            + "fact: " + noArgsRoute);
+    // (d) the empty-args () exact-boundary spelling.
+    Path emptyRoot = quarkusRoot("spring-k229d/src/main/java");
+    write(emptyRoot, "demo/Empty229.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "@RestController\n"
+            + "@RequestMapping(\"/base\")\n"
+            + "public class Empty229 {\n"
+            + "  @RequestMapping\u200c() public String handle() { return \"ok\"; }\n"
+            + "}\n");
+    SemanticCallFacts empty = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        emptyRoot, spring, 17);
+    SemanticCallFacts.Fact emptyRoute = empty.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.callee().equals("demo.Empty229#handle"))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("facts: " + empty.frameworkFacts()));
+    assertEquals("/base", emptyRoute.selectionCriteria().pathTemplate(),
+        "(d) the empty-args () spelling after the ignorable records "
+            + "identically to the clean @RequestMapping() form (the cursor "
+            + "lands ON the '('); fact: " + emptyRoute);
+  }
+
+  /**
    * K209i (PLAN-243-CR3-R13 item A — the isInheritedIntoPackage
    * sibling close-in, thread 4923679861's class-closure obligation):
    * the shadow walk's member-accessibility table carries the SAME
