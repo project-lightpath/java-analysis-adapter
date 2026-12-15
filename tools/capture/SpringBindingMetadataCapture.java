@@ -1185,10 +1185,11 @@ public final class SpringBindingMetadataCapture {
    * upper bounds and above the lower bounds (`? extends User` accepts
    * User and its subtypes; `? super User` accepts User's supertypes).
    * Class bounds use assignability; parameterized upper bounds resolve
-   * through the bean's supertype closure (a raw instantiation carries no
-   * constraint); parameterized lower bounds match exactly (Java's
-   * generics invariance leaves no other valid shape) — CodeRabbit
-   * round-10, with positive and negative cells for both bounds.
+   * through the candidate's supertype closure (a raw candidate carries
+   * no constraint); parameterized lower bounds accept the exact
+   * instantiation and compatible supertype instantiations resolved
+   * through the BOUND's hierarchy (rounds 10-11, with positive and
+   * negative cells for both bounds: H62a-d, H64a-e).
    */
   private static boolean wildcardAccepts(WildcardType wildcard, Type other,
       Map<TypeVariable<?>, Type> substitution) {
