@@ -79,8 +79,8 @@ activeness, or attribution the observed surface does not prove.
 ## Gates (run on helios08, 2026-12-15, offloaded per coordinator)
 
 At GREEN head `dc0f34f3` and confirmed again at `a36a5388`, `34247ddb`,
-`d06fd202`, `6d97c374`, `e4da6e31`, `26644752`, and `db9b6156` (the
-re-review-fix heads; logs `/tmp/269-adapter-test-*.log`,
+`d06fd202`, `6d97c374`, `e4da6e31`, `26644752`, `db9b6156`, and
+`b2968b1c` (the re-review-fix heads; logs `/tmp/269-adapter-test-*.log`,
 `/tmp/269-java-lint-*.log` on helios08):
 
 - `make adapter-test`: BUILD SUCCESS, exit 0 — zero failures across all
@@ -344,6 +344,31 @@ fixed in GREEN_269g (`db9b6156`, RED_269g before it):
 Gates at `db9b6156`: adapter-test exit 0 (332 tests, zero failures),
 java-lint exit 0; the H lane is 74/74 (logs `/tmp/269-adapter-test-8.log`,
 `/tmp/269-java-lint-8.log` on helios08).
+
+## CodeRabbit re-review round 7 (head 9b2a124e, 09:13Z)
+
+Three threads carried follow-ups — all fixed in GREEN_269h
+(`b2968b1c`, RED_269h before it):
+
+1. **Concrete repository producer returns** (producer-identity thread):
+   the repository-interface selection no longer rewrites a producer
+   row's CONCRETE declared return — `@Bean JpaAccountRepository` keeps
+   `candidateType=demo.JpaAccountRepository`; the F5 selection stays
+   for component-scanned beans (H54).
+2. **Atomic write gaps**: the parent resolves from the ABSOLUTE output
+   path (a relative `--output` spelling no longer NPEs the temp-file
+   creation, H55) and the non-atomic fallback is dropped — the Java 8
+   API permits an incomplete target after a failed non-atomic move, so
+   the capture fails and cleans up when atomic moves are unavailable.
+3. **Stale comments**: the two remaining "raw types stay compatible"
+   comments now state the guard's actual behavior — compatibility that
+   cannot be ESTABLISHED abstains (the conservative rule), with the
+   honest note that the autowiring path may still inject a raw bean
+   where isTypeMatch rejects.
+
+Gates at `b2968b1c`: adapter-test exit 0 (332 tests, zero failures),
+java-lint exit 0; the H lane is 76/76 (logs `/tmp/269-adapter-test-9.log`,
+`/tmp/269-java-lint-9.log` on helios08).
 
 ## Review-loop record
 
