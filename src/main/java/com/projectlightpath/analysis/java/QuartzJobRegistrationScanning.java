@@ -248,35 +248,17 @@ final class QuartzJobRegistrationScanning {
    * {@code hasStaticMemberEvidence} treatment re-expressed; the record arm
    * is unreachable here because the entry gate requires kind "class" —
    * kept out deliberately, the class-only gate declines records first).
+   * The nesting predicates are the shared
+   * {@code InheritedSuperclassResolution} helpers (the #266 CPD fold,
+   * behavior-identical).
    */
   private static boolean hasStaticMemberEvidence(
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo type) {
-    return !isNestedDeclaration(file, type)
+    return !InheritedSuperclassResolution.isNestedDeclaration(file, type)
         || SourceMetadataScanner.hasModifier(
             SourceMetadataScanner.typeAnnotationBlock(file, type.start()), "static")
-        || isImmediatelyEnclosedByInterface(file, type);
-  }
-
-  /** True when the declaration sits inside another type's body. */
-  private static boolean isNestedDeclaration(
-      SourceMetadataScannerState.SourceFile file,
-      SourceMetadataScannerState.TypeInfo type) {
-    return SourceMetadataScanner.typeDeclarations(file).stream()
-        .anyMatch(outer ->
-            outer.start() < type.start() && type.start() < outer.end());
-  }
-
-  /** True when the innermost enclosing declaration is an interface (JLS 9.5). */
-  private static boolean isImmediatelyEnclosedByInterface(
-      SourceMetadataScannerState.SourceFile file,
-      SourceMetadataScannerState.TypeInfo type) {
-    return SourceMetadataScanner.typeDeclarations(file).stream()
-        .filter(outer -> outer.start() < type.start() && type.start() < outer.end())
-        .max(java.util.Comparator.comparingInt(
-            SourceMetadataScannerState.TypeInfo::start))
-        .map(outer -> "interface".equals(outer.kind()))
-        .orElse(false);
+        || InheritedSuperclassResolution.isImmediatelyEnclosedByInterface(file, type);
   }
 
   private QuartzJobRegistrationScanning() {}

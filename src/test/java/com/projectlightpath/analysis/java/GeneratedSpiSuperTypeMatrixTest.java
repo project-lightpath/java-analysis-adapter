@@ -578,11 +578,21 @@ final class GeneratedSpiSuperTypeMatrixTest {
 
   /** The parameter-type import lines for one flavor ("" when the row has none there). */
   private static String paramImports(SpiRowSpec row, String flavor) {
+    // Paired first segments (jakarta/javax): pick by flavor. Unpaired
+    // parameters (org.springframework.*, ...) import in every flavor;
+    // java.lang is implicit and never imported.
+    Set<String> paired = pairedFirstSegments(row);
     Set<String> fqns = new LinkedHashSet<>();
     for (MemberSpec member : row.members()) {
       for (List<String> parameter : member.parameterFqns()) {
         for (String fqn : parameter) {
-          if (fqn.startsWith(flavor + ".")) {
+          String first = fqn.substring(0, fqn.indexOf('.'));
+          if (first.equals("java")) {
+            continue;
+          }
+          boolean keep = paired.isEmpty()
+              || !paired.contains(first) || first.equals(flavor);
+          if (keep) {
             fqns.add(fqn);
           }
         }
@@ -593,6 +603,23 @@ final class GeneratedSpiSuperTypeMatrixTest {
       result.append("import ").append(fqn).append(";\n");
     }
     return result.toString();
+  }
+
+  /** The row's paired first segments (jakarta/javax), or empty when single-spelling. */
+  private static Set<String> pairedFirstSegments(SpiRowSpec row) {
+    if (row.canonicalFqns().size() < 2) {
+      return Set.of();
+    }
+    String first = row.canonicalFqns().get(0);
+    String suffix = first.substring(first.indexOf('.') + 1);
+    boolean paired = row.canonicalFqns().stream()
+        .allMatch(fqn -> fqn.substring(fqn.indexOf('.') + 1).equals(suffix));
+    if (!paired) {
+      return Set.of();
+    }
+    return Set.copyOf(row.canonicalFqns().stream()
+        .map(fqn -> fqn.substring(0, fqn.indexOf('.')))
+        .toList());
   }
 
   /** All member declarations with one modifier, the full body. */

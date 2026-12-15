@@ -49,18 +49,34 @@ final class EntrySurfaceCoverageLedger {
   /** The declared entries, one per entry-surface class the rows do not carry. */
   static List<OutOfCoverageEntry> entries() {
     return List.of(
-        // 1. SPI super-type surfaces (registry-b schema deferred with this entry).
+        // 1. SPI super-type hybrid surfaces (registry-b landed the rows;
+        // the ill-fitting remainders stay declared — #266 GREEN flip).
         new OutOfCoverageEntry(
-            "spi-super-type-surfaces",
+            "spi-super-type-hybrid-surfaces",
             "FALSE_SILENCE",
             "NOT_COVERED",
-            "#262",
-            "Annotation-less surfaces (extends HttpServlet, websockets, gRPC service"
-                + " bases, MessageListener impls, RouterFunction beans, @ApplicationPath"
-                + " route prefixes) are runtime entrypoints the adapter never declares."
-                + " Registry-b (SPI super-type rows) is the chartered follow-up shape:"
-                + " these become rows, never new scanners, if the pilot proves the"
-                + " registry."),
+            "#266",
+            "The registry-b rows cover servlets (extends HttpServlet),"
+                + " websocket Endpoint/WebSocketHandler, and JMS"
+                + " MessageListener (#266). The ill-fitting remainders stay"
+                + " declared here: gRPC service bases — application-specific"
+                + " generated FQNs (no fixed-FQN identity possible) and the"
+                + " base's only stable member bindService() is final, so an"
+                + " own-method selector can never mint; the honest evidence"
+                + " shape is the bindService() CALL SITE (#267's registry-c"
+                + " seam). RouterFunction beans — DSL-referenced handlers,"
+                + " call-site evidence, #267. @ApplicationPath — the"
+                + " annotation half is identity-bearing (a future"
+                + " AnnotationSurfaceRow: jakarta.ws.rs.core.Application +"
+                + " javax spelling) and the prefix VALUE needs an"
+                + " annotation-value channel the row schema has no field"
+                + " for. @ServerEndpoint — annotation identity, a future"
+                + " AnnotationSurfaceRow. Spring-Kafka/AWSSQS"
+                + " MessageListener, GenericServlet/Filter, and service()"
+                + " overrides (the container's own dispatch) are bounded"
+                + " out; the member-selector residuals (abstract bases,"
+                + " inherited members, one-level clause reading) are the"
+                + " FLPATH-5124-family documented misses."),
         // 2. Registration call-site surfaces (registry-c schema deferred).
         new OutOfCoverageEntry(
             "registration-call-site-surfaces",

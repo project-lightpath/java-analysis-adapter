@@ -57,104 +57,24 @@ final class SpiSuperTypeMatrixSupport {
   // The six row specs (PLAN-266 §1.5 — six rows, six families).
   // ------------------------------------------------------------------
 
-  private static List<List<String>> servletParams() {
-    List<String> request = List.of(
-        "jakarta.servlet.http.HttpServletRequest",
-        "javax.servlet.http.HttpServletRequest");
-    List<String> response = List.of(
-        "jakarta.servlet.http.HttpServletResponse",
-        "javax.servlet.http.HttpServletResponse");
-    return List.of(request, response);
-  }
-
-  private static MemberSpec servletMember(String name) {
-    return new MemberSpec(name, servletParams());
-  }
-
-  private static List<List<String>> jmsMessage() {
-    return List.of(List.of("jakarta.jms.Message", "javax.jms.Message"));
-  }
-
-  /** The six test-declared rows (the GREEN registry's data, one source of truth at GREEN). */
+  /**
+   * The six row specs, delegated to the production
+   * {@code SpiSuperTypeRegistry} (one source of truth; the RED stage's
+   * test-declared specs collapsed into the production declaration).
+   */
   static List<SpiRowSpec> rows() {
-    List<SpiRowSpec> result = new ArrayList<>();
-    result.add(new SpiRowSpec("servlet",
-        List.of("jakarta.servlet.http.HttpServlet",
-            "javax.servlet.http.HttpServlet"),
-        ClauseForm.EXTENDS,
-        List.of("spring-boot", "quarkus"),
-        List.of(servletMember("doGet"), servletMember("doPost"),
-            servletMember("doPut"), servletMember("doDelete"),
-            servletMember("doHead"), servletMember("doOptions"),
-            servletMember("doTrace")),
-        "servlet-entrypoints",
-        "#266: extends HttpServlet — doGet/doPost/doPut/doDelete/doHead/"
-            + "doOptions/doTrace; service() is the container's own dispatch,"
-            + " bounded out."));
-    result.add(new SpiRowSpec("websocket-endpoint",
-        List.of("jakarta.websocket.Endpoint", "javax.websocket.Endpoint"),
-        ClauseForm.EXTENDS,
-        List.of("spring-boot", "quarkus"),
-        List.of(
-            new MemberSpec("onOpen", List.of(
-                List.of("jakarta.websocket.Session", "javax.websocket.Session"),
-                List.of("jakarta.websocket.EndpointConfig",
-                    "javax.websocket.EndpointConfig"))),
-            new MemberSpec("onClose", List.of(
-                List.of("jakarta.websocket.Session", "javax.websocket.Session"),
-                List.of("jakarta.websocket.CloseReason",
-                    "javax.websocket.CloseReason"))),
-            new MemberSpec("onError", List.of(
-                List.of("jakarta.websocket.Session", "javax.websocket.Session"),
-                List.of("java.lang.Throwable")))),
-        "websocket-endpoint-entrypoints",
-        "#266: extends jakarta/javax.websocket.Endpoint — onOpen/onClose/"
-            + "onError; java.lang.Throwable is the pass-through parameter."));
-    result.add(new SpiRowSpec("websocket-handler",
-        List.of("org.springframework.web.socket.WebSocketHandler"),
-        ClauseForm.IMPLEMENTS,
-        List.of("spring-boot"),
-        List.of(
-            new MemberSpec("afterConnectionEstablished",
-                List.of(List.of("org.springframework.web.socket.WebSocketSession"))),
-            new MemberSpec("handleMessage", List.of(
-                List.of("org.springframework.web.socket.WebSocketSession"),
-                List.of("org.springframework.web.socket.WebSocketMessage"))),
-            new MemberSpec("afterConnectionClosed", List.of(
-                List.of("org.springframework.web.socket.WebSocketSession"),
-                List.of("org.springframework.web.socket.CloseStatus"))),
-            new MemberSpec("handleTransportError", List.of(
-                List.of("org.springframework.web.socket.WebSocketSession"),
-                List.of("java.lang.Throwable")))),
-        "websocket-handler-entrypoints",
-        "#266: implements Spring WebSocketHandler; single-spelling row "
-            + "(no family pairing)."));
-    result.add(new SpiRowSpec("jms-listener",
-        List.of("jakarta.jms.MessageListener", "javax.jms.MessageListener"),
-        ClauseForm.IMPLEMENTS,
-        List.of("spring-boot", "quarkus"),
-        List.of(new MemberSpec("onMessage", jmsMessage())),
-        "jms-message-listener-entrypoints",
-        "#266: implements jakarta/javax.jms.MessageListener — onMessage."));
-    result.add(new SpiRowSpec("quartz-job",
-        List.of("org.quartz.Job"),
-        ClauseForm.IMPLEMENTS,
-        List.of("spring-boot"),
-        List.of(new MemberSpec("execute",
-            List.of(List.of("org.quartz.JobExecutionContext")))),
-        "spring-quartz-job-registrations",
-        "#266: LEGACY-consult registry data (QuartzJobRegistrationScanning "
-            + "arm-A, PLAN-266 §1.6); excluded from generic fact minting."));
-    result.add(new SpiRowSpec("quartz-job-bean",
-        List.of("org.springframework.scheduling.quartz.QuartzJobBean"),
-        ClauseForm.EXTENDS,
-        List.of("spring-boot"),
-        List.of(new MemberSpec("executeInternal",
-            List.of(List.of("org.quartz.JobExecutionContext")))),
-        "spring-quartz-job-registrations",
-        "#266: LEGACY-consult registry data (QuartzJobRegistrationScanning "
-            + "arm-B, PLAN-266 §1.6); excluded from generic fact minting."));
-    return List.copyOf(result);
+    return SpiSuperTypeRegistry.rows().stream()
+        .map(row -> new SpiRowSpec(
+            row.family(),
+            row.canonicalFqns(),
+            ClauseForm.valueOf(row.clause().name()),
+            row.frameworks(),
+            row.members().stream()
+                .map(member -> new MemberSpec(member.name(), member.parameterFqns()))
+                .toList(),
+            row.metadataId(),
+            row.rationale()))
+        .toList();
   }
 
   /** The four fact-minting families (the generated loop's row set). */

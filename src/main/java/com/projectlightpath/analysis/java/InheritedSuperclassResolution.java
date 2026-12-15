@@ -36,27 +36,10 @@ final class InheritedSuperclassResolution {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String typeName) {
-    String header = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.typeHeader(file, typeName));
-    int extendsIndex =
-        SourceMetadataScanner.topLevelKeywordIndex(header, "extends");
-    if (extendsIndex < 0) {
+    String spelling = firstSuperclassSpelling(file, typeName);
+    if (spelling == null) {
       return Optional.empty();
     }
-    int from = extendsIndex + "extends".length();
-    int implementsIndex =
-        SourceMetadataScanner.keywordIndexAfter(header, "implements", from);
-    int permitsIndex =
-        SourceMetadataScanner.keywordIndexAfter(header, "permits", from);
-    int end = implementsIndex >= 0
-        ? implementsIndex
-        : permitsIndex >= 0 ? permitsIndex : header.length();
-    List<String> superclass =
-        SourceMetadataScanner.typeNames(header.substring(from, end));
-    if (superclass.isEmpty()) {
-      return Optional.empty();
-    }
-    String spelling = superclass.get(0);
     if (spelling.indexOf('.') < 0) {
       // JLS 6.4.1 scope precedence for a simple superclass spelling, all
       // checked BEFORE the import arms of resolveReferenceType:
@@ -91,6 +74,36 @@ final class InheritedSuperclassResolution {
       }
     }
     return scanner.resolveReferenceType(spelling, file);
+  }
+
+  /**
+   * The extends-clause FIRST superclass spelling (generic-stripped), or
+   * null when the clause is absent or empty — the shared clause-reading
+   * preamble (masked header, depth-aware extends index, clause ending at
+   * {@code implements}/{@code permits}), consumed by
+   * {@link #extendedSuperclass} and the #266 SPI clause reader
+   * (SpiClauseResolution; the CPD fold, behavior-identical).
+   */
+  static String firstSuperclassSpelling(
+      SourceMetadataScannerState.SourceFile file, String typeName) {
+    String header = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.typeHeader(file, typeName));
+    int extendsIndex =
+        SourceMetadataScanner.topLevelKeywordIndex(header, "extends");
+    if (extendsIndex < 0) {
+      return null;
+    }
+    int from = extendsIndex + "extends".length();
+    int implementsIndex =
+        SourceMetadataScanner.keywordIndexAfter(header, "implements", from);
+    int permitsIndex =
+        SourceMetadataScanner.keywordIndexAfter(header, "permits", from);
+    int end = implementsIndex >= 0
+        ? implementsIndex
+        : permitsIndex >= 0 ? permitsIndex : header.length();
+    List<String> superclass =
+        SourceMetadataScanner.typeNames(header.substring(from, end));
+    return superclass.isEmpty() ? null : superclass.get(0);
   }
 
   /**
@@ -306,12 +319,24 @@ final class InheritedSuperclassResolution {
   }
 
   /** True when the declaration sits inside another type's body. */
-  private static boolean isNestedDeclaration(
+  static boolean isNestedDeclaration(
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo type) {
     return SourceMetadataScanner.typeDeclarations(file).stream()
         .anyMatch(outer ->
             outer.start() < type.start() && type.start() < outer.end());
+  }
+
+  /** True when the innermost enclosing declaration is an interface (JLS 9.5). */
+  static boolean isImmediatelyEnclosedByInterface(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type) {
+    return SourceMetadataScanner.typeDeclarations(file).stream()
+        .filter(outer -> outer.start() < type.start() && type.start() < outer.end())
+        .max(java.util.Comparator.comparingInt(
+            SourceMetadataScannerState.TypeInfo::start))
+        .map(outer -> "interface".equals(outer.kind()))
+        .orElse(false);
   }
 
   private InheritedSuperclassResolution() {}
