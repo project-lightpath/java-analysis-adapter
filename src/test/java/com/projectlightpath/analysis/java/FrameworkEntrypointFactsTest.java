@@ -21272,6 +21272,276 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K222 (thread 4923679856's follow-up 4925269556 — the mint gate
+   * admits PER BINDING MARKER): a sibling marker's shadowed simple
+   * occurrence must not veto the whole window when ANOTHER marker
+   * independently binds canonical. Block iff NO marker admits under
+   * qualifiedCanonical ∨ (surfaceDeclared ∧ ¬namesake) ∨
+   * (Inject-arbiter ∧ ¬namesake). The eight-arm matrix: the bot's
+   * qualified shape (a), the under-veto counterexample (b), the
+   * unshadowed-binding control (c), the pure-shadowed control (d),
+   * the spaced-import leg (e), the method twin (m), the wildcard leg
+   * (w), the constructor twin (x). Mutations: M44 (the
+   * any-shadowed-marker revert) reddens a/c/e/m/w/x; M45 (leg-3
+   * wildcard-only) reddens e; M46 (leg-3 spaced-only) reddens w;
+   * b/d unaffected.
+   */
+  @Test
+  void k222PerBindingMarkerAdmission() throws IOException {
+    // (a) the bot's shape: the QUALIFIED Inject must survive the
+    // shadowed Autowired sibling.
+    Path root = quarkusRoot("quarkus-k222a/src/main/java");
+    write(root, "demo/Parent222.java", """
+        package demo;
+        public class Parent222 {
+          public @interface Autowired { }
+        }
+        """);
+    write(root, "demo/Helper222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper222 { }
+        """);
+    write(root, "demo/Child222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Child222 extends Parent222 {
+          @jakarta.inject.Inject @Autowired Helper222 dep;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(facts).stream()
+            .filter(item -> item.caller().contains("demo.Child222#dep"))
+            .count(),
+        "the QUALIFIED canonical Inject admits beside the shadowed "
+            + "sibling (pre-fix the any-shadowed block killed the whole "
+            + "window — the bot's 4925269556); facts: "
+            + injectionsFor(facts));
+    // (b) the under-veto counterexample: the shadowed Inject must NOT
+    // admit via a sibling marker that binds nothing.
+    Path bRoot = quarkusRoot("quarkus-k222b/src/main/java");
+    write(bRoot, "demo/Parent222b.java", """
+        package demo;
+        public class Parent222b {
+          public @interface Inject { }
+        }
+        """);
+    write(bRoot, "demo/Helper222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper222 { }
+        """);
+    write(bRoot, "demo/Child222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Child222 extends Parent222b {
+          @Inject @Autowired Helper222 dep;
+        }
+        """);
+    SemanticCallFacts b = analyze(AnalysisContext.Framework.QUARKUS, bRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(b).stream()
+            .filter(item -> item.caller().contains("demo.Child222#dep"))
+            .count(),
+        "the shadowed Inject blocks and the sibling Autowired binds "
+            + "nothing (no import) — no fact either way (the naive "
+            + "unshadowed-simple clause would have fabricated); facts: "
+            + injectionsFor(b));
+    // (c) the unshadowed-binding control: the sibling's OWN import
+    // makes it a genuine marker.
+    Path cRoot = quarkusRoot("quarkus-k222c/src/main/java");
+    write(cRoot, "demo/Parent222b.java", """
+        package demo;
+        public class Parent222b {
+          public @interface Inject { }
+        }
+        """);
+    write(cRoot, "demo/Helper222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper222 { }
+        """);
+    write(cRoot, "demo/Child222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import org.springframework.beans.factory.annotation.Autowired;
+        @ApplicationScoped
+        public class Child222 extends Parent222b {
+          @Inject @Autowired Helper222 dep;
+        }
+        """);
+    SemanticCallFacts c = analyze(AnalysisContext.Framework.QUARKUS, cRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(c).stream()
+            .filter(item -> item.caller().contains("demo.Child222#dep"))
+            .count(),
+        "the sibling's own canonical import binds it — the SPRING "
+            + "admit survives beside the blocked Inject; facts: "
+            + injectionsFor(c));
+    // (d) the pure-shadowed control: alone, blocked.
+    Path dRoot = quarkusRoot("quarkus-k222d/src/main/java");
+    write(dRoot, "demo/Parent222d.java", """
+        package demo;
+        public class Parent222d {
+          public @interface Autowired { }
+        }
+        """);
+    write(dRoot, "demo/Helper222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper222 { }
+        """);
+    write(dRoot, "demo/Child222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import org.springframework.beans.factory.annotation.Autowired;
+        @ApplicationScoped
+        public class Child222 extends Parent222d {
+          @Autowired Helper222 dep;
+        }
+        """);
+    SemanticCallFacts d = analyze(AnalysisContext.Framework.QUARKUS, dRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(d).stream()
+            .filter(item -> item.caller().contains("demo.Child222#dep"))
+            .count(),
+        "the pure shadowed marker alone stays blocked (the K220rn "
+            + "behavior); facts: " + injectionsFor(d));
+    // (e) the SPACED single-type Inject leg beside the shadowed
+    // Autowired sibling.
+    Path eRoot = quarkusRoot("quarkus-k222e/src/main/java");
+    write(eRoot, "demo/Parent222.java", """
+        package demo;
+        public class Parent222 {
+          public @interface Autowired { }
+        }
+        """);
+    write(eRoot, "demo/Helper222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper222 { }
+        """);
+    write(eRoot, "demo/Child222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta . inject . Inject ;
+        @ApplicationScoped
+        public class Child222 extends Parent222 {
+          @Inject @Autowired Helper222 dep;
+        }
+        """);
+    SemanticCallFacts e = analyze(AnalysisContext.Framework.QUARKUS, eRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(e).stream()
+            .filter(item -> item.caller().contains("demo.Child222#dep"))
+            .count(),
+        "the SPACED canonical Inject import admits via the arbiter's "
+            + "spaced leg beside the shadowed sibling (pre-fix the "
+            + "any-shadowed block killed it); facts: " + injectionsFor(e));
+    // (m) the method-arm twin of (a).
+    Path mRoot = quarkusRoot("quarkus-k222m/src/main/java");
+    write(mRoot, "demo/Parent222.java", """
+        package demo;
+        public class Parent222 {
+          public @interface Autowired { }
+        }
+        """);
+    write(mRoot, "demo/Helper222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper222 { }
+        """);
+    write(mRoot, "demo/Child222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Child222 extends Parent222 {
+          @jakarta.inject.Inject @Autowired public void init(Helper222 h) { }
+        }
+        """);
+    SemanticCallFacts m = analyze(AnalysisContext.Framework.QUARKUS, mRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(m).stream()
+            .filter(item -> item.caller().contains("demo.Child222#init"))
+            .count(),
+        "the method-arm twin; facts: " + injectionsFor(m));
+    // (w) the WILDCARD leg beside the shadowed sibling.
+    Path wRoot = quarkusRoot("quarkus-k222w/src/main/java");
+    write(wRoot, "demo/Parent222.java", """
+        package demo;
+        public class Parent222 {
+          public @interface Autowired { }
+        }
+        """);
+    write(wRoot, "demo/Helper222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper222 { }
+        """);
+    write(wRoot, "demo/Child222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Child222 extends Parent222 {
+          @Inject @Autowired Helper222 dep;
+        }
+        """);
+    SemanticCallFacts w = analyze(AnalysisContext.Framework.QUARKUS, wRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(w).stream()
+            .filter(item -> item.caller().contains("demo.Child222#dep"))
+            .count(),
+        "the WILDCARD-bound plain Inject admits beside the shadowed "
+            + "sibling (the motivating receipt shape, pinned); facts: "
+            + injectionsFor(w));
+    // (x) the constructor-arm twin of (a).
+    Path xRoot = quarkusRoot("quarkus-k222x/src/main/java");
+    write(xRoot, "demo/Parent222.java", """
+        package demo;
+        public class Parent222 {
+          public @interface Autowired { }
+        }
+        """);
+    write(xRoot, "demo/Helper222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper222 { }
+        """);
+    write(xRoot, "demo/Child222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Child222 extends Parent222 {
+          @jakarta.inject.Inject @Autowired public Child222(Helper222 h) { }
+        }
+        """);
+    SemanticCallFacts x = analyze(AnalysisContext.Framework.QUARKUS, xRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(x).stream()
+            .filter(item -> item.caller().contains("demo.Child222#<init>"))
+            .count(),
+        "the constructor-arm twin (the gate is the constructor mint's "
+            + "ONLY inherited defense); facts: " + injectionsFor(x));
+  }
+
+  /**
    * K216 (thread 4923679837 — the receiver exclusion at the fact
    * loop): for `@Inject void init(Base216 this, Helper216 helper)` on
    * a witnessed base, the key builder excludes the receiver but the
