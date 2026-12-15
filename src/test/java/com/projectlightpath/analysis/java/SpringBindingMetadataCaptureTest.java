@@ -1098,6 +1098,254 @@ class SpringBindingMetadataCaptureTest {
     assertEquals("userRepo", binding.path("candidateId").asText());
   }
 
+  /** H37: bounded wildcard arguments are constraints, not holes — Spring
+   *  checks `? extends User` bounds, so a `Repo<Order>` bean (Order
+   *  unrelated to User) must not bind an optional `Repo<? extends User>`
+   *  member even when an edge exists. */
+  @Test
+  void h37BoundedWildcardMismatchAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.WildcardService",
+            new String[] {"orderRepo"})
+        .bean("orderRepo", "demo.OrderRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class OrderRepo implements Repo<Order> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardService {\n"
+                + "  @Autowired(required = false) Repo<? extends User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a bounded-wildcard mismatch must not emit a selected binding");
+  }
+
+  /** H37b: the positive control — `Repo<User>` satisfies `Repo<? extends
+   *  User>` and still emits. */
+  @Test
+  void h37bBoundedWildcardMatchEmits() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.WildcardService",
+            new String[] {"userRepo"})
+        .bean("userRepo", "demo.UserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class UserRepo implements Repo<User> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardService {\n"
+                + "  @Autowired(required = false) Repo<? extends User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("userRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H38: Spring matches concrete generic arguments INVARIANTLY — a
+   *  `Repo<Child>` bean does not satisfy a `Repo<Parent>` member even
+   *  though Child extends Parent. */
+  @Test
+  void h38ConcreteArgumentsMatchInvariantly() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.InvarianceService",
+            new String[] {"childRepo"})
+        .bean("childRepo", "demo.ChildRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Parent {}\n",
+            "package demo;\n"
+                + "public class Child extends Parent {}\n",
+            "package demo;\n"
+                + "public class ChildRepo implements Repo<Child> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class InvarianceService {\n"
+                + "  @Autowired(required = false) Repo<Parent> parentRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a covariant (non-invariant) concrete argument mismatch must not emit");
+  }
+
+  /** H39: type variables are substituted through NESTED generic arguments —
+   *  `OrderRepo extends Base<Order>` with `Base<T> implements Repo<List<T>>`
+   *  resolves to `Repo<List<Order>>`, not an unresolved `T`. */
+  @Test
+  void h39NestedTypeVariablesAreSubstituted() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.NestedService",
+            new String[] {"orderRepo"})
+        .bean("orderRepo", "demo.OrderRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Base<T> implements Repo<List<T>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class OrderRepo extends Base<Order> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NestedService {\n"
+                + "  @Autowired(required = false) Repo<List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "an unsubstituted nested type variable must not admit a mismatch");
+  }
+
+  /** H40: Spring resolves a factory-method bean's generic identity from the
+   *  DECLARED return type — `@Bean Repo<Order> orderRepo()` returning
+   *  `GenericRepo<Order>` does not satisfy a `Repo<User>` member even
+   *  though the runtime class alone leaves `T` unresolved. */
+  @Test
+  void h40FactoryMethodReturnTypeResolvesGenerics() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("orderRepoBean", "demo.GenericRepo", "orderRepoBean",
+            "demo.Config", new String[0])
+        .bean("service", "demo.FactoryGenericService",
+            new String[] {"orderRepoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class GenericRepo<T> implements Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Repo<Order> orderRepoBean() { return new GenericRepo<Order>(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class FactoryGenericService {\n"
+                + "  @Autowired(required = false) Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "the declared factory-method return type must resolve the generic"
+            + " identity the runtime class cannot");
+  }
+
+  /** H40b: the positive control — a factory method declared as
+   *  `Repo<User>` keeps a `Repo<User>` member eligible. */
+  @Test
+  void h40bFactoryMethodReturnTypeMatchEmits() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("userRepoBean", "demo.GenericRepo", "userRepoBean",
+            "demo.Config", new String[0])
+        .bean("service", "demo.FactoryGenericService",
+            new String[] {"userRepoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class GenericRepo<T> implements Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Repo<User> userRepoBean() { return new GenericRepo<User>(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class FactoryGenericService {\n"
+                + "  @Autowired Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("userRepoBean", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H41: the harness must use NON-INITIALIZING type lookups — the one-arg
+   *  `getType` / one-arg `getBeanNamesForType` can initialize a lazy
+   *  SmartFactoryBean, letting the capture observe a factory its own
+   *  lookup created. The mini factory's one-arg forms set the
+   *  TYPE_LOOKUP_INITIALIZED flag; a capture must leave it unset. */
+  @Test
+  void h41TypeLookupsNeverInitialize() throws Exception {
+    CaptureRun run = compileAndBoot(new Fixture()
+        .factoryBean("accountRepository", "repo.support.EagerFactory",
+            "demo.AccountRepository", true)
+        .bean("accountService", "demo.AccountService",
+            new String[] {"accountRepository"})
+        .sources(
+            "package repo.support;\n"
+                + "public class EagerFactory implements\n"
+                + "    org.springframework.beans.factory.SmartFactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return demo.AccountRepository.class; }\n"
+                + "  public boolean isSingleton() { return true; }\n"
+                + "  public boolean isEagerInit() { return true; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public interface AccountRepository {}\n",
+            "package demo;\n"
+                + "public class AccountService {\n"
+                + "  public AccountService(AccountRepository repository) {}\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, run.exitCode(), "capture must succeed");
+    assertFalse(run.typeLookupInitialized(),
+        "the harness must use non-initializing type lookups (the mini's"
+            + " one-arg forms model Spring's initializing variants)");
+    assertTrue(Files.exists(run.outputFile()));
+  }
+
+  /** H42: a non-static inner class whose constructor has a generic
+   *  signature has MORE raw parameters than generic ones (the implicit
+   *  outer instance is omitted from the generic array) — the mismatch
+   *  must skip the constructor points, not abort the whole capture. */
+  @Test
+  void h42InnerClassGenericConstructorSkipsNotCrashes() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("inner", "demo.Outer$Inner", new String[0])
+        .bean("sibling", "demo.Sibling", new String[] {"accountRepository"})
+        .bean("accountRepository", "demo.AccountRepository", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Outer {\n"
+                + "  public class Inner {\n"
+                + "    public Inner(List<String> names) {}\n"
+                + "  }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public interface AccountRepository {}\n",
+            "package demo;\n"
+                + "public class Sibling {\n"
+                + "  public Sibling(AccountRepository repository) {}\n"
+                + "}\n")
+        .appPackages("demo"));
+    // The inner bean's constructor points are skipped; the sibling's
+    // binding survives.
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    assertEquals("sibling", onlyBinding(envelope).path("injectionOwner").asText());
+  }
+
   /** H34: an autowire-candidate=false type-match singleton is not
    *  selection evidence — Rule C abstains it. */
   @Test
@@ -1401,7 +1649,7 @@ class SpringBindingMetadataCaptureTest {
   }
 
   /** One capture execution's observable outcome. */
-  private record CaptureRun(int exitCode, Path outputFile) {}
+  private record CaptureRun(int exitCode, Path outputFile, boolean typeLookupInitialized) {}
 
   private CaptureRun compileAndBoot(Fixture fixture) throws Exception {
     Path scratch = Files.createTempDirectory(temp, "capture-");
@@ -1561,7 +1809,10 @@ class SpringBindingMetadataCaptureTest {
     allArgs.addAll(fixture.extraArgs);
     int exit = (Integer) runCapture.invoke(null,
         (Object) allArgs.toArray(new String[0]));
-    return new CaptureRun(exit, outputFile);
+    boolean typeLookupInitialized =
+        (Boolean) loader.loadClass("minicontainer.MiniFactory")
+            .getField("TYPE_LOOKUP_INITIALIZED").get(null);
+    return new CaptureRun(exit, outputFile, typeLookupInitialized);
   }
 
   private static String packageNameOf(String source) {
