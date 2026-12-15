@@ -316,12 +316,7 @@ final class FrameworkMainMethodScanning {
   private static boolean isCompactUnit(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file) {
-    return CompactSourceFileDetection.implicitlyDeclaredClassName(file.path())
-            != null
-        && scanner.context.javaRelease() >= 25
-        && file.packageName().isEmpty()
-        && CompactSourceFileDetection.hasUnenclosedMethodDeclaration(
-            JavaSourceText.maskStringLiterals(file.structuralSource()));
+    return CompactSourceFileDetection.isCompactUnit(scanner.context, file);
   }
 
   /**

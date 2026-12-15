@@ -123,6 +123,13 @@ final class InheritedSuperclassResolution {
       if (!candidate.packageName().equals(file.packageName())) {
         continue;
       }
+      // CR2-4 (#266): a compact sibling unit's members belong to its
+      // implicit class — never package-level types — and cannot bind a
+      // simple spelling for a sibling CU (the javac-probed compact
+      // mirror precedent; release-25-gated so no pre-25 cell moves).
+      if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
+        continue;
+      }
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(candidate)) {
         if (!simpleName.equals(type.name()) || isNestedDeclaration(candidate, type)) {
@@ -253,6 +260,12 @@ final class InheritedSuperclassResolution {
   private static Optional<SourceMetadataScannerState.SourceFile> selectedTypeFile(
       SourceMetadataScanner scanner, String typeName) {
     for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
+      // CR2-4 (#266): a compact unit's implicit class is not a textual
+      // declaration and its members are never the named type's file
+      // (release-25-gated; the javac-probed compact mirror precedent).
+      if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
+        continue;
+      }
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(candidate)) {
         if (scanner.typeContaining(candidate, type.start()).equals(typeName)) {

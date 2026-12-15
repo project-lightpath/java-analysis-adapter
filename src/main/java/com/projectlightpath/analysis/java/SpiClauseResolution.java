@@ -256,6 +256,13 @@ final class SpiClauseResolution {
       if (!candidate.packageName().equals(file.packageName())) {
         continue;
       }
+      // CR2-4 (PLAN-266 §6): a compact sibling unit's members belong
+      // to its implicit class — never unnamed-package top-level types
+      // — and cannot shadow this CU's qualified spelling (the
+      // javac-probed compact mirror precedent).
+      if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
+        continue;
+      }
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(candidate)) {
         if (firstSegment.equals(type.name())

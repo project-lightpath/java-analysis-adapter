@@ -665,7 +665,10 @@ final class GeneratedSpiSuperTypeMatrixTest {
       String firstRest = canonical.contains(",")
           ? ", " + canonical.substring(canonical.indexOf(", ") + 2) : "";
       String[] variants = {
-          canonical.replace(" ", "\t"),
+          // Tab-separated NAME-SIDE dims (the scalar tab shape is the
+          // RETAINED-callback direction — pinned by the classic-main
+          // tab cell in SpiSuperTypeConsistencyTest).
+          dims.toString().replaceFirst(" ", "\t"),
           firstType + " []" + canonical.substring(firstType.length() + 1) + firstRest,
           firstType + "[]" + canonical.substring(firstType.length() + 1) + firstRest,
           firstType + "... " + canonical.substring(firstType.length() + 1) + firstRest,

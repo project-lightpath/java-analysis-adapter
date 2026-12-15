@@ -62,22 +62,33 @@ final class JavacTypeParameterBinding {
 
   /**
    * The innermost method whose body contains the offset (the
-   * {@code methodContains} precedent, TextLayer06:48) — a lambda or
-   * anonymous body inside a method can nest extraction ranges, so the
-   * SHORTEST containing span wins; degenerate ties are
-   * decline-equivalent (any enclosing clause answers the same
-   * binding question for a simple spelling).
+   * {@code methodContains} precedent, TextLayer06:48). Selection rule
+   * (CR2-3, PLAN-266 §6): the candidate with the GREATEST normalized
+   * declarationStart — two methods containing the same offset are
+   * lexically nested, so the innermost has the greatest start
+   * (declarationStart only skips `}`/whitespace forward, never moving
+   * a candidate past the offset; `MethodInfo.end()` is the
+   * opening-brace position, so a header-span heuristic would pick a
+   * SHORT-header OUTER method over the probed inner one). TIES are a
+   * same-declaration double-match — decline-equivalent (the same
+   * type-parameter clause answers the same binding question). Covers
+   * every caller: the member selector's method.start(), the
+   * reflection receivers/arguments, and the registrar call-site
+   * offsets.
    */
   private static SourceMetadataScannerState.MethodInfo innermostEnclosingMethod(
       SourceMetadataScannerState.SourceFile file, int siteOffset) {
     SourceMetadataScannerState.MethodInfo enclosing = null;
+    int enclosingStart = -1;
     for (SourceMetadataScannerState.MethodInfo method
         : SourceMetadataScanner.methods(file)) {
-      if (SourceMetadataScannerTextLayer06.methodContains(file, method, siteOffset)
-          && (enclosing == null
-              || method.end() - method.start()
-                  < enclosing.end() - enclosing.start())) {
+      if (!SourceMetadataScannerTextLayer06.methodContains(file, method, siteOffset)) {
+        continue;
+      }
+      int start = SourceMetadataScanner.declarationStart(file, method.start());
+      if (enclosing == null || start >= enclosingStart) {
         enclosing = method;
+        enclosingStart = start;
       }
     }
     return enclosing;
