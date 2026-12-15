@@ -442,15 +442,16 @@ final class WildcardBindingResolutionTest {
     write(root, "demo/Usage.java",
         "package demo;\n"
         + "import jakarta.ws.rs.*;\n"
-        + "@Path(\"/base\") public class Usage<Path> {\n"
+        + "@jakarta.ws.rs.Path(\"/base\") @Path(\"/other\") public class Usage<Path> {\n"
         + "  public @interface Path { String value() default \"\"; }\n"
         + "  @jakarta.ws.rs.Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
-    // The class-level wildcard @Path is untrusted: the route keeps the
-    // method path only.
-    assertRoutePaths(facts, CALLEE, List.of("/items"));
+    // The qualified class @Path keeps the gate and the class path; the
+    // SIMPLE wildcard-bound class @Path is untrusted post-#264 (the type
+    // parameter is in scope at the header, probe P1) — today BOTH extract.
+    assertRoutePaths(facts, CALLEE, List.of("/base/items"));
     assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
   }
 
@@ -656,7 +657,7 @@ final class WildcardBindingResolutionTest {
         "the unselected inherited member Query provably shadows the wildcard (JLS 6.4.1)");
   }
 
-  /** Cell 20: a SIBLING-nested Query — javac binds the wildcard; the delegation fact is suppressed. RED (the fact emits today). */
+  /** Cell 20: a SIBLING-nested Query in the SAME compilation unit — javac binds the wildcard; the delegation fact targets the string-query machinery, not the crud backing. RED (the whole-file regex declines today). */
   @Test
   void siblingNestedQueryDoesNotShadowDelegation() throws IOException {
     SemanticCallFacts facts = delegationFacts("delegation-sibling", List.of(
@@ -666,15 +667,16 @@ final class WildcardBindingResolutionTest {
         + "    extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {\n"
         + "  @Query(\"select a from Account a\")\n"
         + "  java.util.List<Account> findAll();\n"
-        + "}\n",
-        "package demo;\npublic class Sibling { @interface Query { String value(); } }\n"));
+        + "}\n"
+        + "class Sibling { @interface Query { String value(); } }\n"));
     assertEquals("org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
         delegationCallee(facts, "demo.AccountRepository#findAll"),
         "a sibling-nested Query is never in scope by simple name (JLS 6.3/z23c10): "
-            + "the method stays query-annotated (no crud backing)");
+            + "the method stays query-annotated (no crud backing); today the whole-file "
+            + "regex over-declines — the RED");
   }
 
-  /** Cell 21: a LOCAL Query in a DIFFERENT method — same suppression. RED. */
+  /** Cell 21: a LOCAL Query in a DIFFERENT method of the SAME compilation unit — same suppression. RED. */
   @Test
   void localQueryInOtherMethodDoesNotShadowDelegation() throws IOException {
     SemanticCallFacts facts = delegationFacts("delegation-local", List.of(
@@ -684,14 +686,15 @@ final class WildcardBindingResolutionTest {
         + "    extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {\n"
         + "  @Query(\"select a from Account a\")\n"
         + "  java.util.List<Account> findAll();\n"
-        + "}\n",
-        "package demo;\npublic class Helper {\n"
+        + "}\n"
+        + "class Helper {\n"
         + "  void other() { class Query { } }\n"
         + "}\n"));
     assertEquals("org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
         delegationCallee(facts, "demo.AccountRepository#findAll"),
-        "a method-local Query in another CU is out of scope (JLS 6.3/K90): "
-            + "the method stays query-annotated (no crud backing)");
+        "a method-local Query is out of scope at the occurrence (JLS 6.3/K90): "
+            + "the method stays query-annotated; today the whole-file regex "
+            + "over-declines — the RED");
   }
 
   /** Cell 22: the superclass's Query is a LOCAL class — never an inherited member (JLS 8.5). RED. */
