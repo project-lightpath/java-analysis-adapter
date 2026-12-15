@@ -18,9 +18,8 @@ identical context; the full-gate re-run on the cherry-pick head is
 the receipt (round-1 finding 6). New cells: K216 (receiver
 exclusion), K217 (witness-cap reason), K218 (spaced qualified
 annotations), K219 (ignorable identifiers), K220 (inherited namesake
-at the mint sites), K221 (the pre/post equivalence pin for the child
-index). The test-strength threads (10, 11, 12, 13, 14) strengthen
-existing cells per their specs. G (the child index) is the ONE exception to the
+at the mint sites). The test-strength threads (10, 11, 12, 13, 14)
+strengthen existing cells per their specs. G (the child index) is the ONE exception to the
 RED-first header: a behavior-identical perf REFACTOR under the green
 suite (REV 2 finding 3) — the REFACTOR commit is its artifact, no
 K221 cell is written.
@@ -159,7 +158,19 @@ PRE-GATE built from the same `annotationOccurrences(window,
 "Inject")` + canonical-identity check as the witness lane's own
 :157-164 order (the pre-gate BEFORE the namesake gate), computed
 over the mint's masked window. Unshadowed simple spellings stay
-valid. PRODUCES AUDIT
+valid. MARKER AXIS (REV 4 round-3 finding 1 — the disjunction
+admits THREE markers, not one: `injectionAnnotationDeclared`
+iterates Inject/Autowired/Resource, AnnotationSurfaceRegistry
+:199-203, and the mint sites run framework-independently): the
+namesake gate and the qualified pre-gate are evaluated PER
+ADMITTING MARKER (each marker with its own canonical set and its
+own inherited-namesake check — the superclass shape `public
+@interface Autowired {}` + a compact Spring single-type import +
+plain `@Autowired` shadows the import per the K36 receipt and
+admits a false SPRING fact with no downstream gate, the witness
+lane being QuarkUS-guarded). The K220 matrix gains one Autowired
+namesake arm (the Spring false admit, red pre-fix) and one
+Resource control per the same shape. PRODUCES AUDIT
 (round-1 finding 9, CLOSED): both Produces arms already consult the
 inherited check — compact `declinedByShadow`
 (FrameworkBeanScanning:444-450) and the spaced path (:530-534); the
@@ -358,6 +369,16 @@ escalate stalemates.
 
 ## Revision log
 
+- REV 4 (2026-12-14): adversarial plan-review round 3 folded (verdict
+  2 actionable, confidence 90; the per-item disposition found every
+  item sound except F's marker axis):
+  1. (MAJOR) F's gate and pre-gate are evaluated PER ADMITTING
+     MARKER (Inject/Autowired/Resource — the disjunction admits
+     three, and an Autowired superclass namesake admits a false
+     Spring fact with no downstream gate); the K220 matrix gains
+     the Autowired namesake arm and a Resource control.
+  2. (Nit) The dangling K221 parenthetical dropped from the
+     new-cells header.
 - REV 3 (2026-12-14): adversarial plan-review round 2 folded (verdict
   5 actionable, confidence 90; ten REV 2 folds verified, thread-spec
   fidelity clean):
