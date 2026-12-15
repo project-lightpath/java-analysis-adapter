@@ -568,8 +568,8 @@ demands — the pilot's §2.1 batching fold governs): for EVERY SPI row ×
 applicable axis, one named dynamic test with a fresh fixture root:
 
 1. lookalike-decline (all rows): `demo/{Name}.java` same-package lookalike
-   + usage with NO canonical import → 0 facts. RED today (nothing mints —
-   these are POSITIVE-control RED for the admit axes' duals; the SPI
+   + usage with NO canonical import → 0 facts. Trivially green today
+   (nothing mints — the suite is RED via the admit axes' duals; the SPI
    surface mints nothing at all today, so every ADMIT axis is RED and
    every DECLINE axis is trivially green pre-GREEN — the RED discipline:
    the RED commit carries the generator + test-declared row specs; the
