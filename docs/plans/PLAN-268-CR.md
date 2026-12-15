@@ -443,24 +443,35 @@ declined it) is a VALUE-BEARING UNREADABLE conflict — the fail-close
 trusted arm. Value-LESS mirrors (F3's resolved no-arg stub, axis 12)
 and ANSWERABLE mirrors (axis 10a) are untouched; the escape-only
 shape (no raw-visible occurrence, trusted null) keeps today's
-conflict arm. Spring byte-identity: the boolean form passes null
-trusted sources but the new arm is UNCONDITIONAL on the mirror — it
-fires in the boolean form too?!
+conflict arm. **A second, NEW flip class (plan-review finding,
+named): a value-bearing READABLE but render-UNUSABLE mirror (a
+nested annotation value in an element — renderIsUsable rejects `@`
+outside quotes) also fail-closes where the trusted arm used to win
+— the #202/#216 semantics ("javac held a value we cannot read")
+intentionally extended; no existing cell exercises it.**
+Spring byte-identity: see the blast-radius ruling below.
 
-NO — see the blast-radius ruling below.
+**Blast radius (the Spring byte-identity ruling, plan-review round
+folding the citation correction):** the new arm DOES execute in the
+boolean form (nothing gates it on trusted), but it is
+OUTCOME-IDENTICAL there: for a value-bearing unanswerable mirror the
+boolean form's trusted is null, and the new arm's product is exactly
+step 3's `ConditionName(true, false, false, null)` — today's conflict
+outcome. The ORDERING change (conflict before the trusted arm) only
+matters when trusted != null — set-form only. Note: the citation in
+the draft (JavacValuesDeclineAuthorityTest cell 1) was WRONG — cell
+1's escape mirror is READABLE and answers; the value-bearing-unreadable
+boolean-form escape shape has NO existing cell, so the ruling rests
+on the code trace alone (JavacValuesMirrorAnswerTest's sentinel family
+is @Profile-side and present-shaped, not this shape).
 
-**Blast radius (the Spring byte-identity ruling):** the new arm must
-NOT change the Spring boolean form. Trace the boolean form's
-`!present` shapes with a value-bearing unanswerable mirror: the
-ESCAPE shapes (Spring's JavacValuesDeclineAuthorityTest cell 1) —
-canonical textual EMPTY (the escape is invisible), the mirror
-value-bearing-unreadable → today: conflict (fail-close). With the new
-arm BEFORE the trusted arm and the boolean form's trusted == null,
-the new arm produces the SAME conflict outcome — the arm is
-behavior-identical for the boolean form (its `ConditionName` is the
-same conflict as today's step 3). The ORDERING change (conflict
-before skip at step 3 for value-bearing mirrors) only matters when
-trusted != null — set-form only. The Spring form is untouched.
+**A javac reliance named (plan-review note):** axes 9/13's "an
+UNRESOLVED annotation type drops element values → the mirror is
+value-less" premise rests on javac behavior in #64-sensitive
+territory — structural reasoning (no value attribution on error
+types), not an empirical pin; if a future JVM attributes values on
+error-typed annotations, those cells flip and this sentence is the
+audit trail.
 
 ### 5.3 The cells (axis 15, per condition row, both scopes)
 
