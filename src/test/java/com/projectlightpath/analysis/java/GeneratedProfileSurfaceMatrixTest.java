@@ -8,6 +8,7 @@ import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSu
 import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.assertWildcardMarker;
 import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.candidateSource;
 import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.consumerSource;
+import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.stubSource;
 import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.helperSource;
 import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.lookalikeSource;
 import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.otherSource;
@@ -16,6 +17,7 @@ import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSu
 import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.write;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -218,8 +220,7 @@ final class GeneratedProfileSurfaceMatrixTest {
         // the decline path answers through the SAME trust-and-mark fold.
         Path stub = root(prefix, "wildcard-qualified-stub");
         write(stub, "org/springframework/context/annotation/Profile.java",
-            "package org.springframework.context.annotation;\n"
-            + "public @interface Profile { String value() default \"\"; }\n");
+            stubSource(row.canonicalFqn()));
         if (method) {
           write(stub, "demo/Helper.java", helperSource());
           write(stub, "demo/Config.java", candidateSource(row, spelling, imports, ""));
@@ -330,7 +331,7 @@ final class GeneratedProfileSurfaceMatrixTest {
       // receipt): an abstention-bearing fact is never DEFINITE.
       if (!ConditionProfileSurfaceMatrixSupport.attribute(fact, "javacProfileAbstention")
           .isEmpty()) {
-        org.junit.jupiter.api.Assertions.assertNotEquals(
+        assertNotEquals(
             SemanticCallFacts.Certainty.DEFINITE, fact.certainty(), fact.toString());
       }
     }
