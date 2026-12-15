@@ -1165,10 +1165,11 @@ public final class SpringBindingMetadataCapture {
     // generic identity read from its DECLARED return type (the runtime
     // class alone leaves `T` unresolved). The erased type-match cannot
     // see any of this; verify before attributing and abstain on a
-    // mismatch. Unverifiable shapes (raw instantiations, unresolved
-    // type variables) carry no generic constraint in Spring either and
-    // stay compatible, preserving raw-typed beans (H9) and the positive
-    // controls.
+    // mismatch. Any shape whose compatibility cannot be ESTABLISHED
+    // (raw instantiations, unresolved type variables, mixed forms)
+    // abstains — the conservative rule (H9 pins the abstention; the
+    // matching controls H36b/H37b/H40b/H43b/H44b/H48b pin the
+    // established-compatibility emissions).
     if (declaredGenericType instanceof ParameterizedType) {
       if (!genericQualifiersCompatible(factory, bound, definition,
           (ParameterizedType) declaredGenericType)) {
