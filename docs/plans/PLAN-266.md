@@ -336,7 +336,11 @@ Design notes:
    family-bounded against cross-family shapes by row 15, and the
    quartz entryMethod precedent's exact behavior. Axis 9(n) pins it:
    canonical single-type clause import + wildcard parameter import +
-   simple parameter spellings → 1 fact.
+   simple parameter spellings → 1 fact. Axis 9(o) pins row 21:
+    `doPost(HttpServletRequest request[], ...)` → 0 facts (the
+    parser-seam normalization); the type-side control
+    (`HttpServletRequest[] request` → 0 facts via the resolver's array
+    arm) rides the same cell.
 5. Emit `FrameworkEntrypointMethod` roots: kind = row family, mechanism
    = the member name, symbols = the resolved clause spelling + the
    member signature; consumed by the fact channel.
@@ -890,7 +894,18 @@ without authorization)
   ctx[])` resolves the scalar FQN and the gate ADMITS the array
   overload (the exact CR-5 fabrication class, in the quartz lane);
   post-normalization the array arm declines — a decline-direction
-  flip receipted (and a fourth fabrication CR-5 closes). CR-6's
+  flip receipted (and a fourth fabrication CR-5 closes);
+  `SpiSuperTypeScanning:190` — the #266 member selector admits the
+  array overload today (`doGet(HttpServletRequest request[])` stores
+  the scalar type), the same fabrication class alive in the NEW SPI
+  lane; post-normalization it declines, receipted by the row-21
+  axis-9 subcell (the new subcell is lettered 9(o));
+  `BoundedFrameworkModelMetadataMatching:45`
+  (`injectionTypesMatch` over the same parsed `Parameter`) — today a
+  name-side-dim injection parameter carries the scalar type and can
+  match a scalar binding row (admit-direction); post-normalization
+  the `[]` type declines the row — receipted by the adapter-test
+  green run (no fixture exercises name-side dims there). CR-6's
   clause applies VERBATIM: no existing cell
   may flip without a behavioral receipt; where no cell covers the
   shape (the (d)/(g) widenings), the receipt names the behavior change
