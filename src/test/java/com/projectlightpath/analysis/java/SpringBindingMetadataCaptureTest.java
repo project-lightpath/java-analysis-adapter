@@ -243,6 +243,9 @@ class SpringBindingMetadataCaptureTest {
 
   @Test
   void h8CollectionParameterAbstains() throws Exception {
+    // CodeRabbit round-10 strengthening: the member requests a RAW List
+    // (not List<Object>), so Rule E never fires — only the collection
+    // guard stands between the edge and a spurious binding.
     JsonNode envelope = capture(new Fixture()
         .bean("listService", "demo.ListService",
             new String[] {"itemList"})
@@ -251,7 +254,7 @@ class SpringBindingMetadataCaptureTest {
             "package demo;\n"
                 + "import java.util.List;\n"
                 + "public class ListService {\n"
-                + "  public ListService(List<Object> items) {}\n"
+                + "  public ListService(List items) {}\n"
                 + "}\n")
         .appPackages("demo"));
     assertEquals(0, envelope.path("resolvedBindings").size());
@@ -850,6 +853,9 @@ class SpringBindingMetadataCaptureTest {
     JsonNode envelope = capture(new Fixture()
         .factoryBean("accountRepository", "repo.support.PrototypeFactory",
             "demo.AccountRepository", true)
+        // CodeRabbit round-10 strengthening: the inbound edge means only
+        // the candidate-side product-scope check omits the row.
+        .bean("edgeHolder", "demo.EdgeHolder", new String[] {"accountRepository"})
         .sources(
             "package repo.support;\n"
                 + "public class PrototypeFactory implements\n"
@@ -859,10 +865,13 @@ class SpringBindingMetadataCaptureTest {
                 + "  public boolean isSingleton() { return false; }\n"
                 + "}\n",
             "package demo;\n"
-                + "public interface AccountRepository {}\n")
+                + "public interface AccountRepository {}\n",
+            "package demo;\n"
+                + "public class EdgeHolder {}\n")
         .appPackages("demo"));
     assertTrue(candidateRows(envelope, "accountRepository").isEmpty(),
-        "a non-singleton factory product must emit no candidates row");
+        "a non-singleton factory product must emit no candidates row even"
+            + " with an inbound edge");
   }
 
   /** H30: a binding to a factory-shaped target with non-singleton product
@@ -1619,15 +1628,13 @@ class SpringBindingMetadataCaptureTest {
   void h46MixedFormOverloadsAbstain() throws Exception {
     JsonNode envelope = capture(new Fixture()
         .bean("config", "demo.Config", new String[0])
-        .staticProducer("repoBean", "demo.GenericRepo", "repoBean",
+        .staticProducer("repoBean", "demo.UserRepo", "repoBean",
             "demo.Config", new String[0])
         .bean("service", "demo.MixedOverloadService",
             new String[] {"repoBean"})
         .sources(
             "package demo;\n"
                 + "public interface Repo<T> {}\n",
-            "package demo;\n"
-                + "public class Order {}\n",
             "package demo;\n"
                 + "public class User {}\n",
             "package demo;\n"
@@ -1637,13 +1644,13 @@ class SpringBindingMetadataCaptureTest {
             "package demo;\n"
                 + "public class GenericRepo<T> implements Repo<T> {}\n",
             "package demo;\n"
-                + "public class OrderRepo implements Repo<Order> {}\n",
+                + "public class UserRepo implements Repo<User> {}\n",
             "package demo;\n"
                 + "public class Config {\n"
                 + "  public static Repo<User> repoBean(DependencyA a)\n"
                 + "      { return new GenericRepo<User>(); }\n"
-                + "  public static OrderRepo repoBean(DependencyB b)\n"
-                + "      { return new OrderRepo(); }\n"
+                + "  public static UserRepo repoBean(DependencyB b)\n"
+                + "      { return new UserRepo(); }\n"
                 + "}\n",
             "package demo;\n"
                 + "import org.springframework.beans.factory.annotation.Autowired;\n"
@@ -1967,8 +1974,10 @@ class SpringBindingMetadataCaptureTest {
    *  the absolute path (CodeRabbit round-7). */
   @Test
   void h55RelativeOutputPathWritesAtomically() throws Exception {
-    Path relative = Path.of("bindings-relative-capture-test.json");
-    Files.deleteIfExists(relative);
+    // CodeRabbit round-10 strengthening: a UNIQUE per-run name — the cell
+    // never deletes or clobbers a pre-existing working-directory file.
+    Path relative = Path.of("bindings-relative-" + java.util.UUID.randomUUID()
+        + "-capture-test.json");
     CaptureRun run = compileAndBoot(new Fixture()
         .bean("accountService", "demo.AccountService", new String[] {"accountRepository"})
         .bean("accountRepository", "demo.AccountRepository", new String[0])
@@ -2079,6 +2088,367 @@ class SpringBindingMetadataCaptureTest {
     assertEquals("demo.Sibling", onlyBinding(envelope).path("injectionOwner").asText());
   }
 
+  /** H58: a @Bean method that RETURNS a FactoryBean instance makes the
+   *  bean factory-produced — the declared return (the FactoryBean class)
+   *  is never the candidate identity, and a non-singleton product abstains
+   *  (CodeRabbit round-10 probe). */
+  @Test
+  void h58FactoryBeanReturningProducerAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .factoryBeanProducer("widget", "demo.Widget", "widget",
+            "demo.Config", "demo.DemoFactory",
+            new String[] {"widget"}, true)
+        .bean("sibling", "demo.Sibling", new String[] {"accountRepository"})
+        .bean("accountRepository", "demo.AccountRepository", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public class Widget {}\n",
+            "package demo;\n"
+                + "public class DemoFactory implements\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return Widget.class; }\n"
+                + "  public boolean isSingleton() { return false; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static DemoFactory widget() { return new DemoFactory(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public interface AccountRepository {}\n",
+            "package demo;\n"
+                + "public class Sibling {\n"
+                + "  public Sibling(AccountRepository repository) {}\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "widget").isEmpty(),
+        "a FactoryBean-returned producer with a non-singleton product must"
+            + " abstain");
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    assertEquals("demo.Sibling", onlyBinding(envelope).path("injectionOwner").asText());
+  }
+
+  /** H58b: the positive control — a singleton-product FactoryBean
+   *  producer with an inbound edge emits the PRODUCT identity. */
+  @Test
+  void h58bFactoryBeanReturningProducerEmitsProductIdentity() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .factoryBeanProducer("widget", "demo.Widget", "widget",
+            "demo.Config", "demo.SingletonDemoFactory",
+            new String[] {"widget"}, true)
+        .sources(
+            "package demo;\n"
+                + "public class Widget {}\n",
+            "package demo;\n"
+                + "public class SingletonDemoFactory implements\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return Widget.class; }\n"
+                + "  public boolean isSingleton() { return true; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static SingletonDemoFactory widget()\n"
+                + "      { return new SingletonDemoFactory(); }\n"
+                + "}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "widget");
+    assertEquals("demo.Widget", row.path("candidateType").asText(),
+        "the PRODUCT identity is the candidate identity for a"
+            + " FactoryBean-returned producer");
+    assertTrue(row.path("active").asBoolean());
+  }
+
+  /** H59: a LAZY definition never earns the eager flag — a lazy
+   *  SmartFactoryBean reporting isEagerInit()==true with a created factory
+   *  but no product creation and no inbound edge abstains (CodeRabbit
+   *  round-10 probe). */
+  @Test
+  void h59LazyEagerFactoryAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .lazyFactoryBean("accountRepository", "repo.support.LazyEagerFactory",
+            "demo.AccountRepository")
+        .sources(
+            "package repo.support;\n"
+                + "public class LazyEagerFactory implements\n"
+                + "    org.springframework.beans.factory.SmartFactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return demo.AccountRepository.class; }\n"
+                + "  public boolean isSingleton() { return true; }\n"
+                + "  public boolean isEagerInit() { return true; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public interface AccountRepository {}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "accountRepository").isEmpty(),
+        "a lazy definition never earns the eager flag — with no inbound"
+            + " edge the product state is unobservable");
+  }
+
+  /** H60: when the class has a public no-arg constructor and the chosen
+   *  constructor is the @Autowired (skippable) one, Spring may have run
+   *  the no-arg — an unsatisfiable parameter is proof it did, and the
+   *  whole constructor abstains (CodeRabbit round-10 probe: the
+   *  @DependsOn edge alone must not fabricate a binding). */
+  @Test
+  void h60OptionalConstructorSkipAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.OptionalCtorService",
+            new String[] {"repo"})
+        .bean("repo", "demo.Repo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class Missing {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OptionalCtorService {\n"
+                + "  public OptionalCtorService() {}\n"
+                + "  @Autowired(required = false)\n"
+                + "  public OptionalCtorService(Repo repo, Missing missing) {}\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "Spring ran the no-arg constructor — the @DependsOn edge must not"
+            + " fabricate a binding for the skipped one");
+  }
+
+  /** H60b: the positive control — every parameter satisfied proves the
+   *  autowired constructor ran, and both bindings emit. */
+  @Test
+  void h60bOptionalConstructorRunEmits() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.OptionalCtorService",
+            new String[] {"repo", "missing"})
+        .bean("repo", "demo.Repo", new String[0])
+        .bean("missing", "demo.Missing", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class Missing {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OptionalCtorService {\n"
+                + "  public OptionalCtorService() {}\n"
+                + "  @Autowired(required = false)\n"
+                + "  public OptionalCtorService(Repo repo, Missing missing) {}\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(2, envelope.path("resolvedBindings").size());
+  }
+
+  /** H61a: a mixed array form — a raw List[] component under a declared
+   *  List<User>[] carries no constraint (CodeRabbit round-10: the valid
+   *  binding the previous strictness omitted). */
+  @Test
+  void h61aRawArrayComponentMatches() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.ArrayService",
+            new String[] {"rawListArrayRepo"})
+        .bean("rawListArrayRepo", "demo.RawListArrayRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class RawListArrayRepo implements Repo<List[]> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ArrayService {\n"
+                + "  @Autowired(required = false) Repo<List<User>[]> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("rawListArrayRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H61b: the negative control — a parameterized mismatched array
+   *  component still rejects. */
+  @Test
+  void h61bArrayComponentMismatchRejects() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.ArrayService",
+            new String[] {"listOrderArrayRepo"})
+        .bean("listOrderArrayRepo", "demo.ListOrderArrayRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class ListOrderArrayRepo implements Repo<List<Order>[]> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ArrayService {\n"
+                + "  @Autowired(required = false) Repo<List<User>[]> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size());
+  }
+
+  /** H62a: a parameterized wildcard UPPER bound accepts a compatible
+   *  subtype instantiation (CodeRabbit round-10: ArrayList<User> under
+   *  ? extends List<User>). */
+  @Test
+  void h62aParameterizedWildcardUpperBoundMatches() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.WildcardBoundService",
+            new String[] {"arrayListUserRepo"})
+        .bean("arrayListUserRepo", "demo.ArrayListUserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class ArrayListUserRepo implements Repo<ArrayList<User>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardBoundService {\n"
+                + "  @Autowired(required = false) Repo<? extends List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("arrayListUserRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H62b: the parameterized wildcard upper-bound negative control. */
+  @Test
+  void h62bParameterizedWildcardUpperBoundMismatchRejects() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.WildcardBoundService",
+            new String[] {"listOrderRepo"})
+        .bean("listOrderRepo", "demo.ListOrderRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class ListOrderRepo implements Repo<List<Order>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardBoundService {\n"
+                + "  @Autowired(required = false) Repo<? extends List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size());
+  }
+
+  /** H62c: a parameterized wildcard LOWER bound accepts the exact
+   *  instantiation. */
+  @Test
+  void h62cParameterizedWildcardLowerBoundMatches() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"listUserRepo"})
+        .bean("listUserRepo", "demo.ListUserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class ListUserRepo implements Repo<List<User>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("listUserRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H62d: the parameterized wildcard lower-bound negative control. */
+  @Test
+  void h62dParameterizedWildcardLowerBoundMismatchRejects() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"listOrderRepo"})
+        .bean("listOrderRepo", "demo.ListOrderRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class ListOrderRepo implements Repo<List<Order>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size());
+  }
+
+  /** H63: metadata class loads never run static initializers — a bean
+   *  class whose static block writes a marker file must never trip it
+   *  during capture (CodeRabbit round-10 probe of Class.forName). */
+  @Test
+  void h63MetadataLoadsNeverInitialize() throws Exception {
+    Path marker = temp.resolve("h63-marker");
+    Files.deleteIfExists(marker);
+    System.setProperty("h63.marker", marker.toString());
+    CaptureRun run = compileAndBoot(new Fixture()
+        .bean("lazyStatic", "demo.LazyStatic", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public class LazyStatic {\n"
+                + "  static {\n"
+                + "    try {\n"
+                + "      java.nio.file.Files.write(\n"
+                + "          java.nio.file.Paths.get(System.getProperty(\"h63.marker\")),\n"
+                + "          new byte[0]);\n"
+                + "    } catch (Exception e) {}\n"
+                + "  }\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, run.exitCode(), "capture must succeed");
+    assertFalse(Files.exists(marker),
+        "the harness's metadata loads must not run the static initializer");
+  }
+
   /** H34: an autowire-candidate=false type-match singleton is not
    *  selection evidence — Rule C abstains it. */
   @Test
@@ -2111,26 +2481,31 @@ class SpringBindingMetadataCaptureTest {
   void h35QualifiedMembersAbstain() throws Exception {
     JsonNode envelope = capture(new Fixture()
         .bean("service", "demo.Service",
-            new String[] {"repoA", "repoB"})
+            new String[] {"repoA", "repoB", "repoC"})
         .bean("repoA", "demo.RepoA", new String[0])
         .bean("repoB", "demo.RepoB", new String[0])
+        .bean("repoC", "demo.RepoC", new String[0])
         .sources(
             "package demo;\n"
                 + "public interface RepoA {}\n",
             "package demo;\n"
                 + "public interface RepoB {}\n",
             "package demo;\n"
+                + "public interface RepoC {}\n",
+            "package demo;\n"
                 + "import org.springframework.beans.factory.annotation.Autowired;\n"
                 + "import org.springframework.beans.factory.annotation.Qualifier;\n"
-                + "import javax.inject.Named;\n"
                 + "public class Service {\n"
                 + "  @Autowired @Qualifier(\"jdbc\") RepoA qualifiedField;\n"
-                + "  @Autowired void setQualified(@Named(\"jdbc\") RepoA repoA) {}\n"
-                + "  @Autowired RepoB repoB;\n"
+                + "  @Autowired void setQualified(@Qualifier(\"jdbc\") RepoB repoB) {}\n"
+                + "  @Autowired RepoC repoC;\n"
                 + "}\n")
         .appPackages("demo"));
+    // CodeRabbit round-10 strengthening: the two qualified members request
+    // DIFFERENT types (Rule B cannot mask the qualifier guards), so only
+    // the unqualified sibling emits.
     assertEquals(1, envelope.path("resolvedBindings").size());
-    assertEquals("repoB", onlyBinding(envelope).path("injectionMember").asText());
+    assertEquals("repoC", onlyBinding(envelope).path("injectionMember").asText());
   }
 
   // ---------------------------------------------------------------------
@@ -2339,6 +2714,26 @@ class SpringBindingMetadataCaptureTest {
       return this;
     }
 
+    /** CodeRabbit round-10: a @Bean method returning a FactoryBean. */
+    Fixture factoryBeanProducer(String name, String productType, String factoryMethod,
+        String configClass, String factoryInstanceClass, String[] dependencies,
+        boolean instantiated) {
+      Object[] row = {name, productType, dependencies, "factoryProducer",
+          factoryInstanceClass, Boolean.valueOf(instantiated), configClass,
+          factoryMethod};
+      beans.add(row);
+      return this;
+    }
+
+    /** CodeRabbit round-10: a lazy definition with a created factory. */
+    Fixture lazyFactoryBean(String name, String factoryInstanceClass,
+        String productType) {
+      Object[] row = {name, productType, new String[0], "lazyFactory",
+          factoryInstanceClass, null, null};
+      beans.add(row);
+      return this;
+    }
+
     /** PLAN-269 CR6 Rule C: an autowire-candidate=false singleton. */
     Fixture nonAutowireCandidate(String name, String type, String[] dependencies) {
       Object[] row = {name, type, dependencies, "nonCandidate", null, null, null};
@@ -2496,6 +2891,11 @@ class SpringBindingMetadataCaptureTest {
         "addDefinitionLessSingleton", String.class, Class.class, String[].class);
     Method addFactoryBean = factory.getClass().getMethod(
         "addFactoryBean", String.class, Class.class, Class.class, boolean.class);
+    Method addFactoryBeanProducer = factory.getClass().getMethod(
+        "addFactoryBeanProducer", String.class, Class.class, String.class,
+        Class.class, Class.class, String[].class, boolean.class);
+    Method addLazyFactoryBean = factory.getClass().getMethod(
+        "addLazyFactoryBean", String.class, Class.class, Class.class);
     Method addNotInstantiated = factory.getClass().getMethod(
         "addNotInstantiated", String.class, Class.class);
     for (Object[] row : fixture.beans) {
@@ -2515,6 +2915,13 @@ class SpringBindingMetadataCaptureTest {
       } else if ("factory".equals(mode)) {
         addFactoryBean.invoke(factory, name, loader.loadClass((String) row[4]), type,
             row[5]);
+      } else if ("factoryProducer".equals(mode)) {
+        addFactoryBeanProducer.invoke(factory, name, type, row[7],
+            loader.loadClass((String) row[6]), loader.loadClass((String) row[4]),
+            deps, row[5]);
+      } else if ("lazyFactory".equals(mode)) {
+        addLazyFactoryBean.invoke(factory, name,
+            loader.loadClass((String) row[4]), type);
       } else if ("nonCandidate".equals(mode)) {
         addBeanNonCandidate.invoke(factory, name, type, true, false, deps, false);
       } else if ("lazy".equals(mode)) {

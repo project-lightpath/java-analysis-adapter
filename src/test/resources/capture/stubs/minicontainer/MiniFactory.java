@@ -120,13 +120,50 @@ public final class MiniFactory {
       Class<?> productType, boolean instantiated) throws Exception {
     types.put(name, productType);
     definitions.put(name, new MiniBeanDefinition(
-        factoryInstanceClass.getName(), null, null, true, false, true));
+        factoryInstanceClass.getName(), null, null, true, false, true, false));
     dependencies.put(name, new String[0]);
     if (instantiated) {
       instantiatedSingletons.add(name);
       singletonInstances.put(name,
           factoryInstanceClass.getDeclaredConstructor().newInstance());
     }
+  }
+
+  /**
+   * A FactoryBean returned by a factory method (CodeRabbit round-10): the
+   * definition carries the configuration class and the factory method
+   * name (like any producer), while getType resolves the PRODUCT and
+   * getSingleton returns the factory instance.
+   */
+  public void addFactoryBeanProducer(String name, Class<?> productType,
+      String factoryMethodName, Class<?> configClass, Class<?> factoryInstanceClass,
+      String[] dependencies, boolean instantiated) throws Exception {
+    types.put(name, productType);
+    definitions.put(name, new MiniBeanDefinition(
+        configClass.getName(), null, factoryMethodName, true, false, true, false));
+    this.dependencies.put(name, dependencies);
+    if (instantiated) {
+      instantiatedSingletons.add(name);
+      singletonInstances.put(name,
+          factoryInstanceClass.getDeclaredConstructor().newInstance());
+    }
+  }
+
+  /**
+   * A LAZY factory-shaped bean whose factory instance exists (CodeRabbit
+   * round-10): the definition is lazy (not eagerly pre-instantiated) but
+   * the factory singleton was created on demand — the product's creation
+   * state is unobservable even when the factory reports eager init.
+   */
+  public void addLazyFactoryBean(String name, Class<?> factoryInstanceClass,
+      Class<?> productType) throws Exception {
+    types.put(name, productType);
+    definitions.put(name, new MiniBeanDefinition(
+        factoryInstanceClass.getName(), null, null, true, false, true, true));
+    dependencies.put(name, new String[0]);
+    instantiatedSingletons.add(name);
+    singletonInstances.put(name,
+        factoryInstanceClass.getDeclaredConstructor().newInstance());
   }
 
   public void addNotInstantiated(String name, Class<?> type) {
