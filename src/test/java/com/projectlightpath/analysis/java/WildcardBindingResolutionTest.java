@@ -723,6 +723,77 @@ final class WildcardBindingResolutionTest {
   }
 
   // ------------------------------------------------------------------
+  // REVIEW_264 round 1 (MAJOR-1): the method-arm and annotated
+  // type-parameter cells — the extraction missed these shapes and fell
+  // through toward PROVEN (the fabrication direction). RED on the
+  // pre-fix tree.
+  // ------------------------------------------------------------------
+
+  /** Cell 16's METHOD arm (PROBE-M): the method's own type parameter at a method-block occurrence ⇒ error-typed ⇒ UNPROVABLE. */
+  @Test
+  void methodTypeParameterAbstains() throws IOException {
+    Path root = root("method-type-parameter");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") <Path> @jakarta.ws.rs.GET void h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+  }
+
+  /** Cell 16's method arm, GENERIC RETURN form: `<Path> List<String> h` — the extraction must span the generic return or abstain, never fall through to PROVEN. */
+  @Test
+  void methodTypeParameterGenericReturnAbstains() throws IOException {
+    Path root = root("method-type-parameter-generic");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") <Path> java.util.List<String> h(String r)"
+        + " { return null; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+  }
+
+  /** Cell 16's method arm, ANNOTATED type parameter: `<@Deprecated Path>` — the annotation must be stripped off the name, never adopted as the name. */
+  @Test
+  void methodAnnotatedTypeParameterAbstains() throws IOException {
+    Path root = root("method-type-parameter-annotated");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") <@Deprecated Path> @jakarta.ws.rs.GET void h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+  }
+
+  /** Cell 16's OWNER arm, ANNOTATED type parameter: `class Usage<@Deprecated Path>` — same stripping on the owner header. */
+  @Test
+  void ownerAnnotatedTypeParameterAbstains() throws IOException {
+    Path root = root("owner-type-parameter-annotated");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage<@Deprecated Path> {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+  }
+
+  // ------------------------------------------------------------------
   // Harness.
   // ------------------------------------------------------------------
 
