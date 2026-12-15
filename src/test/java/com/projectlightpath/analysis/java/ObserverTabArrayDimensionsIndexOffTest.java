@@ -49,6 +49,40 @@ final class ObserverTabArrayDimensionsIndexOffTest {
     System.clearProperty("flpath.java.symbolindex");
   }
 
+  /**
+   * K231 (#280 R15 T10, 4935586493 — the C7vvk leak check for THIS
+   * class's save/restore pair, run with a planted incoming "false"
+   * to reproduce the bug shape: a JVM started with
+   * -Dflpath.java.symbolindex=false). GREEN: the pair saves the
+   * previous property value and restores it (clear only if
+   * initially absent — the ObserverSignatureKeyFlagStateTest
+   * precedent's null-safe helper form). Pre-fix the unconditional
+   * clearProperty in restore() destroyed the operator's setting —
+   * RED by run here. The cell's own cleanup re-drives the pair with
+   * the TRUE incoming before returning (null-safe), so the pin can
+   * never leak the planted "false" JVM-wide.
+   */
+  @Test
+  void k231RestoreReturnsTheIncomingValue() {
+    String trueIncoming = System.getProperty("flpath.java.symbolindex");
+    // plant the bug shape: an incoming "false"
+    System.setProperty("flpath.java.symbolindex", "false");
+    optOut();
+    restore();
+    assertEquals("false", System.getProperty("flpath.java.symbolindex"),
+        "the restore returns the INCOMING value (unset/false/true alike) "
+            + "— the C7vvk leak check; a failure here means this class "
+            + "leaks its opt-out state into the JVM and destroys an "
+            + "operator's -Dflpath.java.symbolindex=false (pre-fix the "
+            + "unconditional clearProperty did exactly that — 4935586493)");
+    // null-safe re-drive with the TRUE incoming (the precedent's form)
+    if (trueIncoming == null) {
+      System.clearProperty("flpath.java.symbolindex");
+    } else {
+      System.setProperty("flpath.java.symbolindex", trueIncoming);
+    }
+  }
+
   @Test
   void k211oTabArrayObserverKeyCollidesTextually() throws IOException {
     Path root = temp.resolve("quarkus-k211o/src/main/java");
