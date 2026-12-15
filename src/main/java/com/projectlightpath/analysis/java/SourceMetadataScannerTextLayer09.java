@@ -66,8 +66,20 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     // zero-width form keeps matcher.end() after the NAME so the
     // recorded source never carries the ignorables (every
     // annotationType equality holds unchanged).
+    // #280 R15 T8 (4935586465 — the per-segment LINEAR form): each
+    // dot has ONE owner — `[A-Za-z_]\w*` then repeated
+    // `\s*\.\s*[\w$]\w*` segments (never `[\w.]*`, which matches
+    // dots in BOTH the segment tail and the repeated group → 2^k
+    // splits on a rejected k-dot annotation). Growth-curve probe
+    // receipt (k=16/20/24, rejected tail shape @a.a.….a.$X): old
+    // 18ms -> 197ms -> 3,201ms (11-16x per +4 dots), new flat 0ms;
+    // legal-identity receipted (every legal spelling — compact,
+    // qualified, spaced-qualified, bare — byte-identical match);
+    // ILLEGAL-INPUT DELTA receipted: `a..b` (empty segment) now
+    // REJECTED by the old form's overmatch — unreachable from
+    // compilable selected files.
     Matcher matcher = Pattern.compile(
-        "@(?:[A-Za-z_][\\w.]*(?:\\s*\\.\\s*[\\w$][\\w.]*)*\\s*\\.\\s*)?" + Pattern.quote(name)
+        "@(?:[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*\\s*\\.\\s*)?" + Pattern.quote(name)
             + IGNORABLE_TOLERANT_TAIL).matcher(searchSource);
     while (matcher.find()) {
       int end = matcher.end();
