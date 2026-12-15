@@ -239,9 +239,17 @@ final class FrameworkEntrypointFactsTest {
         fact.evidence().toString());
   }
 
-  /** L8: on-demand import never resolves a canonical occurrence. */
+  /**
+   * L8, REVISITED BY #264 (the §3 sanctioned flip, renamed): the
+   * on-demand import RESOLVES canonically when the full type universe
+   * proves the binding (no same-package or inherited namesake anywhere
+   * on the source path, no competing supplier) — the entrypoint EMITS.
+   * The shadow-side boundary is pinned by
+   * {@code WildcardBindingResolutionTest.unselectedKafkaListenerLookalikeDeclines}
+   * (the pair is the contract; this cell alone proves nothing).
+   */
   @Test
-  void wildcardImportListenerIsSuppressed() throws IOException {
+  void wildcardImportListenerIsResolved() throws IOException {
     Path root = springRoot("spring-listener-wildcard/src/main/java");
     write(root, "demo/Wildcard.java", """
         package demo;
@@ -255,8 +263,10 @@ final class FrameworkEntrypointFactsTest {
         """);
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
-    assertTrue(entrypoints(facts, "demo.Wildcard#onKafka").isEmpty(),
-        facts.frameworkFacts().toString());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Wildcard#onKafka").certainty(),
+        "the wildcard binding is proven canonical (#264): the entrypoint emits; facts: "
+            + facts.frameworkFacts());
   }
 
   /** L9 (characterization): private listener methods still emit POSSIBLE. */
@@ -8825,14 +8835,15 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K53 (PIN): `@Vetoed` via the on-demand import `import
-   * jakarta.enterprise.inject.*;` ⇒ STILL EMITS. The canonical seam
-   * resolves single-type imports and qualified spellings only
-   * (FV10) — the same family convention as a wildcard-imported
-   * `@ConsumeEvent`/`@Scheduled`; a documented over-approximation.
+   * K53, REVISITED BY #264 (the §3 sanctioned flip, renamed): the
+   * wildcard @Vetoed now RESOLVES canonically (the full type universe
+   * proves the binding — the fixture is shadow-free), the veto FIRES,
+   * and the ConsumeEvent fact is SUPPRESSED. The lookalike-side boundary
+   * is pinned by {@code WildcardBindingResolutionTest.
+   * unselectedVetoedLookalikeDoesNotVeto}.
    */
   @Test
-  void k53VetoedWildcardImportEmits() throws IOException {
+  void k53VetoedWildcardImportSuppresses() throws IOException {
     Path root = quarkusRoot("quarkus-k53/src/main/java");
     write(root, "demo/WildcardVetoedConsumer.java", """
         package demo;
@@ -8848,9 +8859,9 @@ final class FrameworkEntrypointFactsTest {
     List<AnalysisContext.FrameworkMetadata> metadata = List.of(
         metadata("quarkus-consume-event-annotations"));
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
-    assertEquals(1, entrypoints(facts, "demo.WildcardVetoedConsumer#onEvent").size(),
-        "the canonical seam is single-import-driven family-wide; "
-            + "facts: " + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.WildcardVetoedConsumer#onEvent").isEmpty(),
+        "the wildcard @Vetoed is proven canonical (#264): the veto fires and suppresses "
+            + "the consumer fact; facts: " + facts.frameworkFacts());
   }
 
   /**

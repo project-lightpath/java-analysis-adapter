@@ -1,0 +1,21 @@
+{
+  "scenarioId": "spring-listeners/wildcard-import-resolution",
+  "matrixProvenance": {
+    "caseId": "wildcard-import-resolution",
+    "expectedRelationship": "framework_entrypoint",
+    "note": "#264: an on-demand import (org.springframework.kafka.annotation.*) RESOLVES canonically when the full type universe proves the binding — no same-package or inherited namesake anywhere on the source path, no competing supplier (the fixture is shadow-free). The wildcard-binding residual is closed by the cross-file resolution; the shadow-side boundary is pinned by the sibling lookalike cells."
+  },
+  "analysisContext": {
+    "kind": "spring-listener",
+    "note": "Spring Boot 2.7.18 with spring-listener-annotations observed. The Kafka annotations are reached only through the on-demand import."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "demo.Wildcard#onKafka",
+      "callee": "external Kafka listener",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED"
+    }
+  ]
+}

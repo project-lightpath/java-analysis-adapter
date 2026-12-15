@@ -114,7 +114,8 @@ halves of cells 7/26/27 re-classified GUARDS (4b abstention preserves
 today's admission); the precision-gain cells 20/21/22 re-mechanized
 (UNPROVABLE→admit, not PROVEN — every repository interface extends an
 unresolvable library superinterface, so the lane's PROVEN is
-unreachable); the repository lane only ever GAINS vetoes. The §6 lists
+unreachable); the repository lane GAINS vetoes in the decline direction
+and admissions on the precision side (round-8 verification). The §6 lists
 and §5 rows 7/20/21/22/26/27 updated; §2's mapping section added.**
 
 CONFIDENCE: **0.91 pre-RED** (see §9). Every §0 fact was verified in
@@ -340,9 +341,14 @@ class — so abstaining there means KEEPING the admission. Its mapping:
 SHADOWED → decline (the fact emits — the proven lookalike binding);
 PROVEN and UNPROVABLE → ADMIT (the fact stays suppressed); the strict
 form's single-type-import arm governs NOT_WILDCARD_BOUND unchanged.
-Consequences: (a) the repository lane only ever GAINS vetoes (proven
-same-package shadows — rungs 3/4 fire before rung 4b, whose abstention
-preserves today's admission); (b) the lane's rung-4b/6/7 shapes
+Consequences: (a) the repository lane only ever GAINS VETOES in the
+decline direction (proven same-package shadows — cells 2/3/6, whose rungs
+3/4 fire before rung 4b, whose abstention preserves today's admission;
+cell 4's proof rung 5 runs AFTER 4b, so its repository half is a guard —
+the round-8 verification) and GAINS ADMISSIONS on the precision side
+(cells 20/21/22 — the over-declining regex minted false-DEFINITE
+delegation facts today; the corrected mapping suppresses them); (b) the
+lane's rung-4b/6/7 shapes
 (multi-level, superinterface, unenumerable-superclass, unhealthy walk)
 are unobservable — today's arm admits them and the corrected mapping
 admits them too; (c) every repository interface extends an unresolvable
@@ -436,7 +442,7 @@ each with its own fixture root (the #259 per-cell-root discipline):
 | 1 | Wildcard, no shadow anywhere (source, declared binary, JDK, competing imports) | canonical | PROVEN — trusted, no marker; FES/veto/repository admit | route values + FES + veto + repository |
 | 2 | Same-package TOP-LEVEL namesake, UNSELECTED file (out-of-scope declared root) | the namesake | SHADOWED — no trust, no marker; FES/veto decline. RED-at-RED on BOTH halves (round-3 M2): the route-value half trusts+marks today, and the repository arm ADMITS today (its four checks read the selected set only — the §0 false-DEFINITE); the FES/veto halves are green-at-RED guards | all opted-in lanes |
 | 3 | Same-package namesake at a NON-FIRST declaration position (secondary top-level type in an unselected file) | the namesake | SHADOWED. RED-at-RED on the route-value + repository halves; green guard on FES/veto | all opted-in |
-| 4 | Same-package namesake only as a CLASSFILE (applicationClasses / declared dependency entry) | the namesake (SPIKE-1) | SHADOWED. RED-at-RED on the route-value + repository halves; green guard on FES/veto | route values + FES + veto + repository (round-3 m4) |
+| 4 | Same-package namesake only as a CLASSFILE (applicationClasses / declared dependency entry) | the namesake (SPIKE-1) | SHADOWED. Route-value half RED (trusted+marked today → untrusted, no marker — `Usage` has no superclass, so rung 5 fires); repository half is a GUARD under the round-8 mapping (every repository owner extends the unresolvable library superinterface, so rung 4b abstains BEFORE rung 5 fires — no observable flip; round-8 verification finding) | route values + FES + veto + repository (round-3 m4) |
 | 5 | Inherited member namesake from a CROSS-FILE superclass (single level; public/protected/package-private-same-package; private never — JLS 8.2) | the member | SHADOWED. Green-at-RED guard on the repository half (today's `inheritedQueryMemberType` sees SELECTED superclasses — the pin's own shape, round-3 m6); RED-at-RED on the route-value half | all opted-in |
 | 6 | Inherited member namesake, superclass in an UNSELECTED file | the member | SHADOWED. RED-at-RED on the route-value + repository halves; green guard on FES/veto | all opted-in |
 | 7 | Multi-level inheritance chain member namesake (owner → superclass → grandparent declaring the namesake) | javac binds it; the engine cannot follow past level one | UNPROVABLE — marker (rung 4b, round-4 F1: previously fell through to PROVEN — strictly worse than today). Route-value half RED (trusted+marked today → untrusted+marked); repository half is a GUARD under the round-8 mapping (rung 4b abstains → the lane admits, exactly today's behavior) | route values + repository |
@@ -504,16 +510,19 @@ namesake co-presence.
     probe; post-#264 untrusted+marked — the marker is present on both
     sides, the cell-24 pattern).
   - **Repository halves (RED: the delegation fact is MINTED by the
-    proven shadow — admitted today → declined)**: cells 2, 3, 4, 6 (the
+    proven shadow — admitted today → declined)**: cells 2, 3, 6 (the
     hand-rolled arm's selected-set checks admit the unselected shadow —
     the §0 false-DEFINITE; rungs 3/4 fire before rung 4b, whose
-    abstention preserves admission under the round-8 mapping).
+    abstention preserves admission under the round-8 mapping; cell 4's
+    proof rung is 5, which runs AFTER 4b — the round-8 verification
+    moved it to the guard list).
   - **Repository precision-gain pins (RED: the whole-file regex
     over-declines today → the delegation fact EMITS; post-#264 the
     round-8 UNPROVABLE→admit mapping suppresses it)**: cells 20, 21, 22.
   - **Repository guards under the round-8 mapping (no observable flip)**:
     cells 7, 26, 27 (rung 4b abstains → the lane admits, exactly today's
-    behavior), cell 1's repository half, cell 5's repository half.
+    behavior), cell 4's repository half (4b abstains before rung 5),
+    cell 1's repository half, cell 5's repository half.
   - **Repository precision-gain pins** are listed above (cells 20, 21,
     22 — the round-8 mapping section).
   - **FES/veto halves of cells 2/3/4/5/6 and cells 17/18**: GREEN-at-RED

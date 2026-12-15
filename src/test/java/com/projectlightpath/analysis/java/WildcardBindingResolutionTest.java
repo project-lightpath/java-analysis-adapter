@@ -1,0 +1,824 @@
+package com.projectlightpath.analysis.java;
+
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.assertRoutePaths;
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.routeAbstentionCode;
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.write;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.tools.ToolProvider;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * Issue #264 (PLAN-264 §5): the cross-file wildcard-binding resolution
+ * matrix. Every cell probes the OBSERVABLE behavior of the wildcard-bound
+ * simple spelling through the public analysis API — the
+ * {@code route_values_wildcard_ambiguous} marker and the trusted values
+ * on the Quarkus route-value arms, the FES mechanism/veto admissions, and
+ * the Spring Data delegation lane — never the internal seam.
+ *
+ * <p>RED discipline (PLAN-264 §6): the red cells assert the POST-#264
+ * expectations and fail on the unchanged tree (zero production edits in
+ * this commit); the guard cells pin today's behavior where the ladder
+ * preserves it and stay green. The per-cell classifications are stated in
+ * each cell's comment, mirroring §6's lists.
+ *
+ * <p>The full-universe fixtures use a SECOND DECLARED ROOT at TEST scope
+ * ({@code src/test/java}): {@code includesSourceFile} excludes its files
+ * from the default scan (the SELECTED set stays a fragment) while
+ * {@code declaredRootsBySpecificity()} still walks them — exactly the
+ * unselected-file shape the fragment model cannot see today.
+ */
+final class WildcardBindingResolutionTest {
+
+  @TempDir
+  Path temp;
+
+  private static final String CALLEE = "demo.Usage#h";
+
+  // ------------------------------------------------------------------
+  // Cell 1 (route-value half): the no-shadow wildcard shape is PROVEN —
+  // the value is trusted and the marker is ABSENT. RED on the marker
+  // (today the trust-and-mark fold marks every trusted value).
+  // ------------------------------------------------------------------
+
+  @Test
+  void provenWildcardCarriesNoMarker() throws IOException {
+    Path root = root("proven");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "a proven wildcard binding is not ambiguous: no marker");
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 2 (route-value half): an UNSELECTED same-package top-level
+  // namesake wins the binding — no trust, no marker. RED on both.
+  // ------------------------------------------------------------------
+
+  @Test
+  void unselectedSamePackageNamesakeShadows() throws IOException {
+    Path root = root("unselected-top-level");
+    Path testRoot = testRoot("unselected-top-level");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    write(testRoot, "demo/Path.java",
+        "package demo;\npublic @interface Path { String value() default \"\"; }\n");
+    SemanticCallFacts facts = quarkusRoutes(root, testRoot, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the same-package namesake provably wins: not ambiguous");
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 3: the namesake at a NON-FIRST declaration position in an
+  // unselected file (the walk's key map is first-top-level-biased; the
+  // ladder must iterate typeDeclarations). RED on both.
+  // ------------------------------------------------------------------
+
+  @Test
+  void unselectedSecondaryPositionNamesakeShadows() throws IOException {
+    Path root = root("unselected-secondary");
+    Path testRoot = testRoot("unselected-secondary");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    write(testRoot, "demo/Holder.java",
+        "package demo;\npublic class Holder {}\n"
+        + "@interface Path { String value() default \"\"; }\n");
+    SemanticCallFacts facts = quarkusRoutes(root, testRoot, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE));
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 4 (route-value half): a same-package CLASSFILE on the declared
+  // applicationClasses classpath (SPIKE-1: binds over the on-demand
+  // import). RED on both.
+  // ------------------------------------------------------------------
+
+  @Test
+  void binaryClassfileShadowShadows() throws IOException {
+    Path root = root("binary-shadow");
+    Path classes = temp.resolve("binary-shadow/classes");
+    compileClasses(classes, "demo",
+        "package demo;\npublic @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, classes, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE));
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 5 (route-value half): an inherited member namesake from a
+  // CROSS-FILE superclass (selected). RED on both.
+  // ------------------------------------------------------------------
+
+  @Test
+  void crossFileSuperclassMemberNamesakeShadows() throws IOException {
+    Path root = root("inherited-member");
+    write(root, "demo/Base.java",
+        "package demo;\npublic class Base {\n"
+        + "  public @interface Path { String value(); }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE));
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 6 (route-value half): the superclass in an UNSELECTED file.
+  // RED on both.
+  // ------------------------------------------------------------------
+
+  @Test
+  void unselectedSuperclassMemberNamesakeShadows() throws IOException {
+    Path root = root("unselected-superclass");
+    Path testRoot = testRoot("unselected-superclass");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    write(testRoot, "demo/Base.java",
+        "package demo;\npublic class Base {\n"
+        + "  public @interface Path { String value(); }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, testRoot, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE));
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 7 (route-value half): a MULTI-LEVEL chain — the inherited
+  // member set is unenumerable: UNPROVABLE (marker kept, trust dropped).
+  // RED on the paths (today the probe trusts the value).
+  // ------------------------------------------------------------------
+
+  @Test
+  void multiLevelChainAbstains() throws IOException {
+    Path root = root("multi-level");
+    write(root, "demo/Grand.java",
+        "package demo;\npublic class Grand {\n"
+        + "  public @interface Path { String value(); }\n"
+        + "}\n");
+    write(root, "demo/Mid.java", "package demo;\npublic class Mid extends Grand {}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Mid {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the multi-level chain is unenumerable: the marker stays");
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 8: duplicate same-package namesakes (illegal Java) — abstain
+  // with the marker. RED on the paths.
+  // ------------------------------------------------------------------
+
+  @Test
+  void duplicateSamePackageNamesakesAbstain() throws IOException {
+    Path root = root("duplicates");
+    Path testRoot = testRoot("duplicates");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    write(testRoot, "demo/Path.java",
+        "package demo;\npublic @interface Path { String value() default \"\"; }\n");
+    write(testRoot, "demo/PathAgain.java",
+        "package demo;\npublic class PathAgain {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, testRoot, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 9: BOTH canonical packages on-demand-imported — javac
+  // ambiguity (SPIKE-3): abstain with the marker. RED on the paths.
+  // ------------------------------------------------------------------
+
+  @Test
+  void bothCanonicalPackagesAbstain() throws IOException {
+    Path root = root("both-canonical");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "import javax.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 10: a competing on-demand import supplying the name from the
+  // SOURCE universe — javac ambiguity: abstain with the marker. RED on
+  // the paths.
+  // ------------------------------------------------------------------
+
+  @Test
+  void competingOnDemandSupplierAbstains() throws IOException {
+    Path root = root("competing-supplier");
+    write(root, "other/Path.java",
+        "package other;\npublic @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "import other.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 11: a competing on-demand import of an UNENUMERABLE package
+  // (declared by an import statement, nothing anywhere) — abstain with
+  // the marker. RED on the paths (the marker stays on both sides; only
+  // the trust drops).
+  // ------------------------------------------------------------------
+
+  @Test
+  void unenumerableCompetingImportAbstains() throws IOException {
+    Path root = root("unenumerable-import");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "import com.thirdparty.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 12: a MISSING DECLARED ROOT — the walk cannot prove absence:
+  // abstain with the marker. RED on the paths.
+  // ------------------------------------------------------------------
+
+  @Test
+  void missingDeclaredRootAbstains() throws IOException {
+    Path root = root("missing-root");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null,
+        temp.resolve("missing-root/src/test/java"));
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 15: a SINGLE-STATIC-IMPORT of the name — NOT wildcard-bound
+  // (rung 1): no trust and NO marker. DOUBLY RED today (importedTypes
+  // misses static imports, so the shape is trusted AND marked).
+  // ------------------------------------------------------------------
+
+  @Test
+  void singleStaticImportIsNotWildcardBound() throws IOException {
+    Path root = root("single-static");
+    write(root, "com/x/Outer.java",
+        "package com.x;\npublic class Outer {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static com.x.Outer.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the static-imported type provably binds: not wildcard-bound, no marker");
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 15b: a STATIC-IMPORT-ON-DEMAND whose named type declares the
+  // namesake — a competing supplier: abstain with the marker. RED on
+  // the paths.
+  // ------------------------------------------------------------------
+
+  @Test
+  void staticOnDemandSupplierAbstains() throws IOException {
+    Path root = root("static-on-demand");
+    write(root, "com/x/Outer.java",
+        "package com.x;\npublic class Outer {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static com.x.Outer.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 16 (method-block form): a TYPE PARAMETER named like the
+  // annotation — error-typed: abstain with the marker. RED on the
+  // paths.
+  // ------------------------------------------------------------------
+
+  @Test
+  void typeParameterAbstains() throws IOException {
+    Path root = root("type-parameter");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage<Path> {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 25, BODY form: TYPE PARAMETER × MEMBER-NAMESAKE co-presence —
+  // rung 2b before rung 2: UNPROVABLE with the marker. RED on the
+  // MARKER only (today the member-namesake arm vetoes with NO marker).
+  // ------------------------------------------------------------------
+
+  @Test
+  void typeParameterMemberCoPresenceBodyAbstains() throws IOException {
+    Path root = root("co-presence-body");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage<Path> {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "  @Path(\"/not-a-route\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the co-presence is error-typed: rung 2b abstains (marker), never a member shadow");
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 25, HEADER form: the class-level simple @Path with the owner's
+  // OWN type parameter and a self-member namesake — the type parameter
+  // is in scope at the header (probe P1): UNPROVABLE, trust dropped.
+  // RED on TRUST only (the marker is present on both sides — the
+  // cell-24 pattern).
+  // ------------------------------------------------------------------
+
+  @Test
+  void typeParameterMemberCoPresenceHeaderAbstains() throws IOException {
+    Path root = root("co-presence-header");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@Path(\"/base\") public class Usage<Path> {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "  @jakarta.ws.rs.Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/items"),
+        "the class-level wildcard @Path is untrusted: the route keeps the method path only");
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 24: an occurrence whose owner chain cannot be resolved to
+  // declared positions (a LOCAL class in a method body) — abstain with
+  // the marker. RED on both.
+  // ------------------------------------------------------------------
+
+  @Test
+  void unresolvableOwnerChainAbstains() throws IOException {
+    Path root = root("local-owner");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  void outer() {\n"
+        + "    class Local {\n"
+        + "      @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "    }\n"
+        + "  }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, "demo.Usage$1Local#h", List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous",
+        routeAbstentionCode(facts, "demo.Usage$1Local#h"),
+        "the local-class owner chain is unresolvable: the marker stays");
+  }
+
+  // ------------------------------------------------------------------
+  // Cells 17/18 (FES/veto guards) + the pin flips live in
+  // FrameworkEntrypointFactsTest (the §3 sanctioned edits) and the
+  // repository cells in SpringDataDelegationLadderTest-shaped cells
+  // below.
+  // ------------------------------------------------------------------
+
+  // ------------------------------------------------------------------
+  // Cell 17 (FES guard): a wildcard-bound @KafkaListener with a
+  // same-package lookalike in an UNSELECTED file — the lookalike
+  // provably wins: the FES gate declines (green today, pins the GREEN
+  // admit's boundary).
+  // ------------------------------------------------------------------
+
+  @Test
+  void unselectedKafkaListenerLookalikeDeclines() throws IOException {
+    Path root = springRoot("fes-lookalike/src/main/java");
+    Path testRoot = springRoot("fes-lookalike/src/test/java");
+    write(root, "demo/Wildcard.java",
+        "package demo;\n"
+        + "import org.springframework.stereotype.Component;\n"
+        + "import org.springframework.kafka.annotation.*;\n"
+        + "@Component\n"
+        + "public class Wildcard {\n"
+        + "  @KafkaListener(topics = \"orders\")\n"
+        + "  public void onKafka(String message) { }\n"
+        + "}\n");
+    write(testRoot, "demo/KafkaListener.java",
+        "package demo;\npublic @interface KafkaListener { String[] topics() default {}; }\n");
+    SemanticCallFacts facts = analyzeSpring(root, testRoot, null, null,
+        List.of("spring-bean-annotations", "spring-listener-annotations"));
+    assertTrue(entrypoints(facts, "demo.Wildcard#onKafka").isEmpty(),
+        "the unselected lookalike provably wins the binding: no entrypoint; facts: "
+            + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 18 (veto guard): a wildcard-bound @Vetoed with an UNSELECTED
+  // same-package lookalike — the lookalike provably wins: the veto does
+  // NOT fire, the ConsumeEvent fact emits (green today).
+  // ------------------------------------------------------------------
+
+  @Test
+  void unselectedVetoedLookalikeDoesNotVeto() throws IOException {
+    Path root = quarkusRoot("veto-lookalike/src/main/java");
+    Path testRoot = quarkusRoot("veto-lookalike/src/test/java");
+    write(root, "demo/WildcardVetoedConsumer.java",
+        "package demo;\n"
+        + "import jakarta.enterprise.inject.*;\n"
+        + "import io.quarkus.vertx.ConsumeEvent;\n"
+        + "@Vetoed\n"
+        + "public class WildcardVetoedConsumer {\n"
+        + "  @ConsumeEvent(\"orders\")\n"
+        + "  public void onEvent(String message) { }\n"
+        + "}\n");
+    write(testRoot, "demo/Vetoed.java",
+        "package demo;\npublic @interface Vetoed { }\n");
+    SemanticCallFacts facts = analyzeQuarkus(root, testRoot, null, null,
+        List.of("quarkus-consume-event-annotations"));
+    assertEquals(1, entrypoints(facts, "demo.WildcardVetoedConsumer#onEvent").size(),
+        "the unselected lookalike provably wins the binding: the veto does not fire; facts: "
+            + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // Repository cells (Spring Data delegation). The context mirrors
+  // SpringDataDelegationLadderTest (the spring-data-repository-contract
+  // metadata) with the two-root extension.
+  // ------------------------------------------------------------------
+
+  /** Cell 2's repository half: the delegation fact is MINTED by the proven shadow. RED. */
+  @Test
+  void unselectedSamePackageQueryShadowsDelegation() throws IOException {
+    Path root = springRoot("delegation-unselected/src/main/java");
+    Path testRoot = springRoot("delegation-unselected/src/test/java");
+    write(root, "demo/Account.java", "package demo; public class Account {}\n");
+    write(root, "demo/AccountRepository.java",
+        "package demo;\n"
+        + "import org.springframework.data.jpa.repository.*;\n"
+        + "public interface AccountRepository\n"
+        + "    extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {\n"
+        + "  @Query(\"select a from Account a\")\n"
+        + "  java.util.List<Account> findAll();\n"
+        + "}\n");
+    write(testRoot, "demo/Query.java",
+        "package demo;\npublic @interface Query { String value(); }\n");
+    SemanticCallFacts facts = analyzeSpring(root, testRoot, null, null,
+        List.of("spring-bean-annotations", "spring-data-repository-contract"));
+    assertEquals("org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        delegationCallee(facts, "demo.AccountRepository#findAll"),
+        "the unselected same-package Query provably shadows the wildcard (JLS 6.4.1)");
+  }
+
+  /** Cell 3's repository half: a secondary-position namesake in an unselected file. RED. */
+  @Test
+  void unselectedSecondaryQueryShadowsDelegation() throws IOException {
+    Path root = springRoot("delegation-secondary/src/main/java");
+    Path testRoot = springRoot("delegation-secondary/src/test/java");
+    write(root, "demo/Account.java", "package demo; public class Account {}\n");
+    write(root, "demo/AccountRepository.java",
+        "package demo;\n"
+        + "import org.springframework.data.jpa.repository.*;\n"
+        + "public interface AccountRepository\n"
+        + "    extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {\n"
+        + "  @Query(\"select a from Account a\")\n"
+        + "  java.util.List<Account> findAll();\n"
+        + "}\n");
+    write(testRoot, "demo/Holder.java",
+        "package demo;\npublic class Holder {}\n"
+        + "@interface Query { String value(); }\n");
+    SemanticCallFacts facts = analyzeSpring(root, testRoot, null, null,
+        List.of("spring-bean-annotations", "spring-data-repository-contract"));
+    assertEquals("org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        delegationCallee(facts, "demo.AccountRepository#findAll"));
+  }
+
+  /** Cell 4's repository half (round-8 verification GUARD): the classfile shadow is unobservable in the delegation lane — rung 4b abstains before rung 5 fires (every repository owner extends the unresolvable library superinterface), so the admission — and the suppressed delegation fact — are today's behavior on both sides of the change. */
+  @Test
+  void binaryQueryShadowPreservesDelegationAdmission() throws IOException {
+    Path root = springRoot("delegation-binary/src/main/java");
+    Path classes = temp.resolve("delegation-binary/classes");
+    compileClasses(classes, "demo",
+        "package demo;\npublic @interface Query { String value(); }\n");
+    write(root, "demo/Account.java", "package demo; public class Account {}\n");
+    write(root, "demo/AccountRepository.java",
+        "package demo;\n"
+        + "import org.springframework.data.jpa.repository.*;\n"
+        + "public interface AccountRepository\n"
+        + "    extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {\n"
+        + "  @Query(\"select a from Account a\")\n"
+        + "  java.util.List<Account> findAll();\n"
+        + "}\n");
+    SemanticCallFacts facts = analyzeSpring(root, null, classes, null,
+        List.of("spring-bean-annotations", "spring-data-repository-contract"));
+    assertTrue(delegationFactsFor(facts, "demo.AccountRepository#findAll").isEmpty(),
+        "the 4b abstention preserves the admission: no delegation fact on either side "
+            + "of the change; facts: " + facts.frameworkFacts());
+  }
+
+  /** Cell 6's repository half: the inherited namesake's superclass in an unselected file. RED. */
+  @Test
+  void unselectedInheritedQueryShadowsDelegation() throws IOException {
+    Path root = springRoot("delegation-inherited/src/main/java");
+    Path testRoot = springRoot("delegation-inherited/src/test/java");
+    write(root, "demo/Account.java", "package demo; public class Account {}\n");
+    write(root, "demo/AccountRepository.java",
+        "package demo;\n"
+        + "import org.springframework.data.jpa.repository.*;\n"
+        + "public interface AccountRepository extends demo.BaseRepository,\n"
+        + "    org.springframework.data.jpa.repository.JpaRepository<Account, Long> {\n"
+        + "  @Query(\"select a from Account a\")\n"
+        + "  java.util.List<Account> findAll();\n"
+        + "}\n");
+    write(testRoot, "demo/BaseRepository.java",
+        "package demo;\npublic interface BaseRepository {\n"
+        + "  @interface Query { String value(); }\n"
+        + "}\n");
+    SemanticCallFacts facts = analyzeSpring(root, testRoot, null, null,
+        List.of("spring-bean-annotations", "spring-data-repository-contract"));
+    assertEquals("org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        delegationCallee(facts, "demo.AccountRepository#findAll"),
+        "the unselected inherited member Query provably shadows the wildcard (JLS 6.4.1)");
+  }
+
+  /** Cell 20: a SIBLING-nested Query — javac binds the wildcard; the delegation fact is suppressed. RED (the fact emits today). */
+  @Test
+  void siblingNestedQueryDoesNotShadowDelegation() throws IOException {
+    SemanticCallFacts facts = delegationFacts("delegation-sibling", List.of(
+        "package demo;\n"
+        + "import org.springframework.data.jpa.repository.*;\n"
+        + "public interface AccountRepository\n"
+        + "    extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {\n"
+        + "  @Query(\"select a from Account a\")\n"
+        + "  java.util.List<Account> findAll();\n"
+        + "}\n",
+        "package demo;\npublic class Sibling { @interface Query { String value(); } }\n"));
+    assertTrue(delegationFactsFor(facts, "demo.AccountRepository#findAll").isEmpty(),
+        "a sibling-nested Query is never in scope by simple name (JLS 6.3/z23c10): "
+            + "the method stays query-annotated; facts: " + facts.frameworkFacts());
+  }
+
+  /** Cell 21: a LOCAL Query in a DIFFERENT method — same suppression. RED. */
+  @Test
+  void localQueryInOtherMethodDoesNotShadowDelegation() throws IOException {
+    SemanticCallFacts facts = delegationFacts("delegation-local", List.of(
+        "package demo;\n"
+        + "import org.springframework.data.jpa.repository.*;\n"
+        + "public interface AccountRepository\n"
+        + "    extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {\n"
+        + "  @Query(\"select a from Account a\")\n"
+        + "  java.util.List<Account> findAll();\n"
+        + "}\n",
+        "package demo;\npublic class Helper {\n"
+        + "  void other() { class Query { } }\n"
+        + "}\n"));
+    assertTrue(delegationFactsFor(facts, "demo.AccountRepository#findAll").isEmpty(),
+        "a method-local Query in another CU is out of scope (JLS 6.3/K90); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /** Cell 22: the superclass's Query is a LOCAL class — never an inherited member (JLS 8.5). RED. */
+  @Test
+  void superclassLocalQueryDoesNotShadowDelegation() throws IOException {
+    Path root = springRoot("delegation-super-local/src/main/java");
+    write(root, "demo/Account.java", "package demo; public class Account {}\n");
+    write(root, "demo/BaseRepository.java",
+        "package demo;\npublic interface BaseRepository {\n"
+        + "  default void other() { class Query { } }\n"
+        + "}\n");
+    write(root, "demo/AccountRepository.java",
+        "package demo;\n"
+        + "import org.springframework.data.jpa.repository.*;\n"
+        + "public interface AccountRepository extends demo.BaseRepository,\n"
+        + "    org.springframework.data.jpa.repository.JpaRepository<Account, Long> {\n"
+        + "  @Query(\"select a from Account a\")\n"
+        + "  java.util.List<Account> findAll();\n"
+        + "}\n");
+    SemanticCallFacts facts = analyzeSpring(root, null, null, null,
+        List.of("spring-bean-annotations", "spring-data-repository-contract"));
+    assertTrue(delegationFactsFor(facts, "demo.AccountRepository#findAll").isEmpty(),
+        "a local class is never an inherited member (JLS 8.5); facts: " + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // Harness.
+  // ------------------------------------------------------------------
+
+  private Path root(String label) {
+    return temp.resolve(label + "/src/main/java");
+  }
+
+  private Path testRoot(String label) {
+    return temp.resolve(label + "/src/test/java");
+  }
+
+  private Path springRoot(String relative) {
+    return temp.resolve(relative);
+  }
+
+  private Path quarkusRoot(String relative) {
+    return temp.resolve(relative);
+  }
+
+  private SemanticCallFacts quarkusRoutes(Path sourceRoot, Path testRoot,
+      Path applicationClasses, Path missingTestRoot) {
+    return analyze(sourceRoot, testRoot, applicationClasses, missingTestRoot,
+        AnalysisContext.Framework.QUARKUS, "3.40.1", 21,
+        List.of("quarkus-rest-annotations"));
+  }
+
+  private SemanticCallFacts analyzeSpring(Path sourceRoot, Path testRoot,
+      Path applicationClasses, Path missingTestRoot, List<String> metadataIds) {
+    return analyze(sourceRoot, testRoot, applicationClasses, missingTestRoot,
+        AnalysisContext.Framework.SPRING_BOOT, "2.7.18", 17, metadataIds);
+  }
+
+  private SemanticCallFacts analyzeQuarkus(Path sourceRoot, Path testRoot,
+      Path applicationClasses, Path missingTestRoot, List<String> metadataIds) {
+    return analyze(sourceRoot, testRoot, applicationClasses, missingTestRoot,
+        AnalysisContext.Framework.QUARKUS, "3.40.1", 21, metadataIds);
+  }
+
+  private SemanticCallFacts analyze(Path sourceRoot, Path testRoot,
+      Path applicationClasses, Path missingTestRoot,
+      AnalysisContext.Framework framework, String frameworkVersion, int release,
+      List<String> metadataIds) {
+    List<AnalysisContext.FrameworkMetadata> metadata = metadataIds.stream()
+        .map(id -> new AnalysisContext.FrameworkMetadata(
+            id, "source_annotations", AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .toList();
+    String label = sourceRoot.getParent().getFileName().toString();
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("wildcard-264-" + label)
+        .framework(framework)
+        .frameworkVersion(frameworkVersion)
+        .fixtureId("wildcard-264")
+        .javaRelease(release)
+        .repositoryRoot(temp)
+        .applicationClasses(applicationClasses != null
+            ? applicationClasses : temp.resolve(label + "/classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting());
+    if (testRoot != null) {
+      builder.sourceRoot("src/test/java", testRoot, AnalysisContext.Scope.TEST, false);
+    }
+    if (missingTestRoot != null) {
+      builder.sourceRoot("src/test/java", missingTestRoot, AnalysisContext.Scope.TEST, false);
+    }
+    metadata.forEach(builder::frameworkMetadata);
+    return new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+  }
+
+  /** The delegation-lane shortcut: one selected root, sources written as Source0/1/2. */
+  private SemanticCallFacts delegationFacts(String label, List<String> sources)
+      throws IOException {
+    Path sourceRoot = springRoot(label + "/src/main/java");
+    write(sourceRoot, "demo/Account.java", "package demo; public class Account {}\n");
+    for (int index = 0; index < sources.size(); index++) {
+      write(sourceRoot, "demo/Source" + index + ".java", sources.get(index));
+    }
+    return analyzeSpring(sourceRoot, null, null, null,
+        List.of("spring-bean-annotations", "spring-data-repository-contract"));
+  }
+
+  private static void compileClasses(Path classes, String packageName, String source)
+      throws IOException {
+    Path sourceFile = classes.resolveSibling("compile-src").resolve(packageName + "/Type.java");
+    Files.createDirectories(sourceFile.getParent());
+    Files.writeString(sourceFile, source);
+    Files.createDirectories(classes);
+    ToolProvider.getSystemJavaCompiler().run(null, null, null,
+        "-d", classes.toString(), sourceFile.toString());
+  }
+
+  private static List<SemanticCallFacts.Fact> entrypoints(
+      SemanticCallFacts facts, String caller) {
+    return facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.caller().equals(caller))
+        .toList();
+  }
+
+  private static List<SemanticCallFacts.Fact> delegationFactsFor(
+      SemanticCallFacts facts, String caller) {
+    return facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("delegated_implementation"))
+        .filter(item -> item.caller().equals(caller))
+        .toList();
+  }
+
+  private static String delegationCallee(SemanticCallFacts facts, String caller) {
+    return delegationFactsFor(facts, caller).stream()
+        .findFirst()
+        .map(SemanticCallFacts.Fact::callee)
+        .orElseThrow(() -> new AssertionError(
+            "no delegated_implementation fact for " + caller + "; facts: "
+                + facts.frameworkFacts()));
+  }
+}
