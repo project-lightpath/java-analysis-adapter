@@ -20363,6 +20363,60 @@ final class FrameworkEntrypointFactsTest {
             + "unchanged); facts: " + injectionsFor(union));
   }
 
+  /**
+   * K209i (PLAN-243-CR3-R13 item A — the isInheritedIntoPackage
+   * sibling close-in, thread 4923679861's class-closure obligation):
+   * the shadow walk's member-accessibility table carries the SAME
+   * JLS 9.5 misread thread 2 fixes — a member type declared in an
+   * INTERFACE superclass is implicitly public, but the table reads
+   * only the source modifiers, so a cross-package interface member
+   * reads package-private, the shadow is not reported, and the
+   * wildcard mint admits the FOREIGN annotation (the false admit
+   * through the extends-resolution guard). GREEN: the holder's
+   * interface-ness is the conjunct (the isAccessibleMethod
+   * precedent, TextLayer19:80-87).
+   */
+  @Test
+  void k209iInterfaceSuperclassMemberIsInherited() throws IOException {
+    Path root = quarkusRoot("quarkus-k209i/src/main/java");
+    write(root, "other/ParentI.java", """
+        package other;
+        public interface ParentI {
+          @interface Inject { }
+        }
+        """);
+    write(root, "demo/IFace.java", """
+        package demo;
+        public interface IFace extends other.ParentI { }
+        """);
+    write(root, "demo/Helper209i.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper209i { }
+        """);
+    write(root, "demo/Bean209i.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Bean209i implements IFace {
+          @Inject Helper209i dep;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(facts).stream()
+            .filter(item -> item.caller().contains("demo.Bean209i#dep"))
+            .count(),
+        "the interface-superclass member type IS inherited into demo "
+            + "(JLS 9.5 implicit public), shadows the wildcard-imported "
+            + "simple spelling, and the foreign annotation must NOT "
+            + "mint a fact (pre-fix the table read the unmodified "
+            + "member as package-private, the shadow failed, and the "
+            + "false admit shipped); facts: " + injectionsFor(facts));
+  }
+
   /** The multi-row variant of the analyzeVerified harness (the K213 family). */
   private SemanticCallFacts analyzeVerifiedRows(
       Path sourceRoot, List<AnalysisContext.BindingCandidateMetadata> rows) {
