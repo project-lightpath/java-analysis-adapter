@@ -2194,10 +2194,11 @@ class SpringBindingMetadataCaptureTest {
   }
 
   /** H60: when the class has a public no-arg constructor and the chosen
-   *  constructor is the @Autowired (skippable) one, Spring may have run
-   *  the no-arg — an unsatisfiable parameter is proof it did, and the
-   *  whole constructor abstains (CodeRabbit round-10 probe: the
-   *  @DependsOn edge alone must not fabricate a binding). */
+   *  constructor is the @Autowired (skippable) one, the constructor that
+   *  ran is UNIDENTIFIABLE through the observable surface — owner-level
+   *  edges are never member-attributed (Rule B exists for exactly that),
+   *  so the @DependsOn edge cannot prove the autowired constructor ran.
+   *  The whole constructor abstains (CodeRabbit round-12). */
   @Test
   void h60OptionalConstructorSkipAbstains() throws Exception {
     JsonNode envelope = capture(new Fixture()
@@ -2732,6 +2733,79 @@ class SpringBindingMetadataCaptureTest {
     assertEquals("objectRepo", onlyBinding(envelope).path("candidateId").asText());
   }
 
+  /** H67a (born-green matrix pin): the raw-EQUAL nested leg — a
+   *  Repo<List> bean (raw List argument) satisfies a declared
+   *  Repo<List<User>>; the container probe precedent (H61a) accepts
+   *  raw-equal components where the erased ResolvableType probe does not. */
+  @Test
+  void h67aRawEqualNestedLegMatches() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.NestedRawService",
+            new String[] {"rawListRepo"})
+        .bean("rawListRepo", "demo.RawListRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "@SuppressWarnings(\"rawtypes\")\n"
+                + "public class RawListRepo implements Repo<List> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NestedRawService {\n"
+                + "  @Autowired(required = false) Repo<List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("rawListRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H67b (born-green matrix pin): the raw-equal Class leg under a
+   *  parameterized lower bound — a Repo<List> bean satisfies
+   *  ? super List<User> (List accepts List). */
+  @Test
+  void h67bRawEqualClassUnderLowerBoundMatches() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"rawListRepo"})
+        .bean("rawListRepo", "demo.RawListRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "@SuppressWarnings(\"rawtypes\")\n"
+                + "public class RawListRepo implements Repo<List> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("rawListRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** Round-12 review item 5: pin the JSON path escaping directly — a
+   *  quote-bearing path must round-trip through the context document. */
+  @Test
+  void h12bContextDocumentEscapesPathsWithQuotes() throws Exception {
+    Path weird = Files.createDirectories(temp.resolve("we\"ird"));
+    String document = minimalContextDocument(JSON.createObjectNode(),
+        weird, weird, weird);
+    assertTrue(document.contains("we\\\"ird"),
+        "the quote in the path must be escaped in the JSON document");
+    JSON.readTree(document);
+  }
+
   /** H34: an autowire-candidate=false type-match singleton is not
    *  selection evidence — Rule C abstains it. */
   @Test
@@ -2902,8 +2976,7 @@ class SpringBindingMetadataCaptureTest {
           },
           "limitations": ["manual run"]
         }
-        """.formatted(jsonPath(temp), jsonPath(sourceRoot), jsonPath(classes),
-            jsonPath(temp))
+        """
             .replace("@ENVELOPE@", envelope.toString())
             .replace("@T@", jsonPath(temp))
             .replace("@SRC@", jsonPath(sourceRoot))

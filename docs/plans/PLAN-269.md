@@ -667,3 +667,28 @@ TDD: RED_269n (H65, H66 red pre-fix; H58b's and H60b's reworked
 assertions red against the current head) → GREEN_269n; gates on
 helios08 after every item; replies on all seven threads; the two
 older open threads await the same pass.
+
+### Round-12 review dispositions (qualified GO, 90/100)
+
+The adversarial review verified all seven claims against the code and
+Spring 5.3.31 (probed), the four red cells, and the 99/99 GREEN lane.
+Its three actionable items are folded into GREEN_269n:
+
+- **Item 4**: Rule F v2 over-abstains a single `@Autowired(required =
+  true)` constructor beside a no-arg — the harness never reads the
+  `required` attribute. **Declared residual** (the conservative
+  direction; a `required`-aware refinement is a named follow-up).
+  H60's javadoc rewritten to the v2 rationale (edges are never
+  member-attributed).
+- **Item 5**: the JSON path escaping is pinned directly by **H12b** (a
+  `we"ird` directory round-trips through the context document); the
+  dead `.formatted` call dropped.
+- **Item 6**: the two unpinned matrix legs closed by **H67a** (the
+  raw-EQUAL nested leg: `Repo<List>` under `Repo<List<User>`, accepted
+  per the container-probe precedent H61a) and **H67b** (the raw-equal
+  Class leg under a parameterized lower bound).
+- **Item 7 (INFO)**: for @Bean-FactoryBean rows the loop-1 package gate
+  runs on the DECLARED identity before routing, and `factoryProductRow`
+  adds a second gate on the runtime product — a vendor product under an
+  app config therefore abstains; a non-joining vendor identity drops
+  harmlessly (no false fact).

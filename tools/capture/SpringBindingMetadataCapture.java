@@ -215,7 +215,7 @@ public final class SpringBindingMetadataCapture {
         // observations (factory instance, factory scope, product type) —
         // never a loop-2 injection owner, and a candidates row only
         // through the scoped observability rule.
-        String row = factoryProductRow(factory, name, definition, type,
+        String row = factoryProductRow(factory, name, definition, type, type,
             repositoryMarker, packages, inboundEdges);
         if (row != null) {
           candidatesJson.add(row);
@@ -256,8 +256,11 @@ public final class SpringBindingMetadataCapture {
         Class<?> factoryBeanInterface = tryLoad(FACTORY_BEAN_INTERFACE);
         if (factoryBeanInterface != null
             && factoryBeanInterface.isAssignableFrom(productType)) {
+          // rowIdentity = productType here is the DECLARED return type
+          // (producerIdentityType already resolved it) — the joinable
+          // producer identity (CodeRabbit round-12).
           String row = factoryProductRow(factory, name, definition, type,
-              repositoryMarker, packages, inboundEdges);
+              productType, repositoryMarker, packages, inboundEdges);
           if (row != null) {
             candidatesJson.add(row);
           }
@@ -356,8 +359,8 @@ public final class SpringBindingMetadataCapture {
    * abstains — never a fabricated flag, never an instantiation probe.
    */
   private static String factoryProductRow(Object factory, String name, Object definition,
-      Class<?> productType, Class<?> repositoryMarker, Set<String> packages,
-      Set<String> inboundEdges) throws Exception {
+      Class<?> productType, Class<?> rowIdentity, Class<?> repositoryMarker,
+      Set<String> packages, Set<String> inboundEdges) throws Exception {
     if (isGeneratedName(productType.getName())
         || !insideAppPackages(productType.getName(), packages)) {
       return null;
@@ -389,7 +392,12 @@ public final class SpringBindingMetadataCapture {
         return null;
       }
     }
-    return candidateRow(factory, name, productType, productType, definition,
+    // CodeRabbit round-12: the row carries rowIdentity — the type the
+    // ADAPTER's source candidate records — so the join fires. For a
+    // definition-FactoryBean (Spring Data) that is the product type
+    // (getType resolves the repository interface); for a FactoryBean
+    // returned by a @Bean method it is the DECLARED return type.
+    return candidateRow(factory, name, rowIdentity, rowIdentity, definition,
         repositoryMarker, packages, active);
   }
 
@@ -632,44 +640,23 @@ public final class SpringBindingMetadataCapture {
       if (chosen != null
           && chosen.getParameterTypes().length
               == chosen.getGenericParameterTypes().length) {
-        // Rule F (CodeRabbit round-10): when the class has a public no-arg
-        // constructor AND the chosen constructor is the @Autowired
-        // (skippable) one, Spring may have run the no-arg instead — the
-        // probe recorded the @DependsOn edge either way. Proof that the
-        // autowired constructor ran: EVERY parameter has a type-match
-        // candidate intersected with a recorded edge (a parameter Spring
-        // could not satisfy means the constructor was skipped). Without
-        // that proof the whole constructor abstains.
+        // Rule F v2 (CodeRabbit round-12): when the class has a public
+        // no-arg constructor AND the chosen constructor is the @Autowired
+        // (skippable) one, the constructor that ran is UNIDENTIFIABLE
+        // through the observable surface — erased type-match-plus-edge is
+        // not proof (a raw match can pass while the generic resolution
+        // fails, and edges can exist without the constructor running).
+        // The whole constructor abstains; the single-unambiguous-
+        // constructor path is untouched, and fields and methods keep
+        // scanning.
         boolean ambiguousConstructor = false;
         if (chosen.isAnnotationPresent((Class<? extends java.lang.annotation.Annotation>)
             (Class<?>) autowired)) {
-          boolean hasNoArg = false;
           for (Constructor<?> candidate : ownerType.getDeclaredConstructors()) {
             if (candidate.getParameterTypes().length == 0
                 && Modifier.isPublic(candidate.getModifiers())) {
-              hasNoArg = true;
+              ambiguousConstructor = true;
               break;
-            }
-          }
-          if (hasNoArg) {
-            Class<?>[] parameters = chosen.getParameterTypes();
-            for (Class<?> parameter : parameters) {
-              if (!isBindableShape(parameter)) {
-                continue;
-              }
-              String[] matches = (String[]) invoke(factory, "getBeanNamesForType",
-                  parameter, Boolean.TRUE, Boolean.FALSE);
-              boolean satisfied = false;
-              for (String match : matches) {
-                if (dependencySet.contains(match)) {
-                  satisfied = true;
-                  break;
-                }
-              }
-              if (!satisfied) {
-                ambiguousConstructor = true;
-                break;
-              }
             }
           }
         }
@@ -1103,11 +1090,13 @@ public final class SpringBindingMetadataCapture {
           ((GenericArrayType) resolvedBean).getGenericComponentType(), substitution);
     }
     if (declared instanceof ParameterizedType && resolvedBean instanceof Class) {
-      // A NESTED raw class instantiation under a parameterized declared
-      // component carries no constraint (CodeRabbit round-10): a raw
-      // List component matches List<User>; an unrelated class rejects.
+      // A NESTED raw class argument must EQUAL the declared raw type
+      // (CodeRabbit round-12: Spring compares nested arguments
+      // invariantly — an assignable-but-unequal subclass like OrderList
+      // under List<User> is a mismatch; the raw List component control
+      // still matches exactly).
       Class<?> declaredRaw = (Class<?>) ((ParameterizedType) declared).getRawType();
-      return declaredRaw.isAssignableFrom((Class<?>) resolvedBean);
+      return declaredRaw.equals(resolvedBean);
     }
     if (declared instanceof Class && resolvedBean instanceof ParameterizedType) {
       // A concrete declared argument against a parameterized bean argument
@@ -1281,8 +1270,11 @@ public final class SpringBindingMetadataCapture {
           return compareResolvedArguments(otherParameterized, resolution);
         }
       } else if (lower instanceof ParameterizedType && other instanceof Class) {
-        // A raw class against a parameterized lower bound: no constraint.
-        return true;
+        // CodeRabbit round-12: the Class argument must ACCEPT the lower
+        // bound — its raw type must be assignable FROM the bound's raw
+        // (String rejects ? super List<User>; Object stays eligible).
+        Class<?> lowerRaw = (Class<?>) ((ParameterizedType) lower).getRawType();
+        return ((Class<?>) other).isAssignableFrom(lowerRaw);
       } else {
         return false;
       }
