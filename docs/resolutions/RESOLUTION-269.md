@@ -80,8 +80,8 @@ activeness, or attribution the observed surface does not prove.
 
 At GREEN head `dc0f34f3` and confirmed again at `a36a5388`, `34247ddb`,
 `d06fd202`, `6d97c374`, `e4da6e31`, `26644752`, `db9b6156`,
-`b2968b1c`, `dd43daa9`/`171895e1`, and `57f5d9ea` (the re-review-fix
-heads; logs `/tmp/269-adapter-test-*.log` and
+`b2968b1c`, `dd43daa9`/`171895e1`, `57f5d9ea`, and `c0aa5a77` (the
+re-review-fix heads; logs `/tmp/269-adapter-test-*.log` and
 `/tmp/269-java-lint-*.log` on helios08, `/tmp/269-local-*.log` locally
 for the two fallback rounds):
 
@@ -467,6 +467,35 @@ pre-fix):
 Gates at `57f5d9ea` (helios08 back online): adapter-test exit 0 (332
 tests, zero failures), java-lint exit 0; the H lane is 91/91 (logs
 `/tmp/269-adapter-test-11.log`, `/tmp/269-java-lint-11.log`).
+
+## CodeRabbit re-review round 11 (coordinator-relayed, 4932526480)
+
+One finding — fixed through the full directive loop:
+
+**Lower-bound supertype resolution**: `wildcardAccepts`' parameterized
+LOWER bound now resolves through the bound's supertype closure — a
+`Repo<Collection<User>>` bean satisfies `Repo<? super List<User>>`
+(their probe, re-verified end-to-end by our adversarial reviewer
+against Spring 5.3.31: isTypeMatch AND real injection agree). The rule
+mirrors the H62a upper-bound fix with the direction flipped, SEEDED
+with the bound's own arguments — and, per the plan-review round-1
+probe, a raw/unresolvable resolution REJECTS (the flipped BFS walks
+the declared hierarchy; null-accept would fabricate a binding on the
+`MyList implements Collection` raw shape).
+
+Review loop: plan round 1 NO GO (74/100 — the null-accept defect and
+unpinned matrix cells), round 2 **GO (93/100)** after incorporating
+both; the reviewer probe-verified the implementation itself.
+TDD: RED_269m (`ab8af714`, H64a/H64e verified red) → GREEN_269m
+(`c0aa5a77`); cells H64a-e close the flipped matrix (match, mismatch,
+raw-bound, flipped-direction negative, multi-hop).
+
+Gates at `c0aa5a77`: adapter-test exit 0 (332 tests, zero failures),
+java-lint exit 0; the H lane is 96/96 (logs `/tmp/269-adapter-test-12.log`,
+`/tmp/269-java-lint-12.log` on helios08).
+
+Declared residual: contrived nested-wildcard and raw-diamond bound
+shapes over-reject (the conservative direction).
 
 ## Review-loop record
 
