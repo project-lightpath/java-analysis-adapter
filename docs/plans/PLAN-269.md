@@ -161,9 +161,13 @@ extends `RepositoryFactoryBeanSupport`, which implements plain
   `BeanFactoryAware` bean, `@Qualifier("&repo")` injection) records the
   edge under the plain name while creating only the factory — declared
   residual (round-3 finding 4, see residuals). Therefore:
-  - factory instance ABSENT (`getSingleton(name)` null) → `active: false`
-    (honest negative: the factory was never created, so neither was the
-    product);
+  - factory instance ABSENT (`getSingleton(name)` null) → **abstain (no
+    row)** (CodeRabbit re-review follow-up): the product's scope is a
+    factory-instance method (`isSingleton()`), so an absent factory
+    leaves BOTH scope and creation state unobservable, and an
+    `active:false` row would be a synthesized negative for a
+    possibly-prototype product — the same doctrine as the non-singleton
+    abstention;
   - factory instance present AND product-singleton AND (eager
     `SmartFactoryBean` (`isEagerInit()`, reflectively; absent interface ⇒
     plain ⇒ not eager) OR an inbound recorded edge) → `active: true`;
@@ -188,7 +192,8 @@ identity ⇒ no row and no loop-2 ownership). Cells **H29a** (eager
 shaped as the REAL Spring-Data flagship — framework-package factory
 class, app-package repository-interface product — with an inbound edge →
 row `active:true`; this is the demo-acceptance carrier, round-2 finding
-4), **H29c** (factory instance absent → row `active:false`), **H29d**
+4), **H29c** (factory instance absent → abstain, reworked per the
+CodeRabbit re-review follow-up), **H29d**
 (plain `FactoryBean`, no inbound edge → no row), **H30** (binding to a
 factory product with the edge → emits; binding to an edge-less factory
 product → abstains, siblings survive).
@@ -406,8 +411,11 @@ sources compile afterwards (also `--release 8`, unchanged for them).
   edge from a service → row, `active:true` — the demo-acceptance
   carrier. **Characterization cell** (same pre-fix agreement).
 - **H29c** factory instance absent (FACTORY CLASS IN A FRAMEWORK
-  PACKAGE, as H29b/H29a) → row `active:false`.
-  **Characterization cell** (pre-fix `containsSingleton` agrees).
+  PACKAGE, as H29b/H29a) → no row (the product's scope and creation
+  state are both unobservable — an `active:false` row would be a
+  synthesized negative for a possibly-prototype product). **RED** under
+  the original GREEN_269 rule (which emitted `active:false`); reworked
+  per the CodeRabbit re-review follow-up.
 - **H29d** plain `FactoryBean` with NO inbound edge → no row (the
   unobservable abstention bucket). **RED**: pre-fix emits a row with
   `active:true`.

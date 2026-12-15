@@ -111,6 +111,39 @@ javadoc and the residuals below); H23's RED cause was the loop-2 owner
 bug rather than a spurious constructor row (the post-fix pin still
 discriminates Rule A — without it the cell emits 2 rows).
 
+## CodeRabbit re-review (head 5f4ab39a, 2026-12-15T04:56Z)
+
+- **Resolved by CodeRabbit**: CR1, CR2, CR4, CR5, CR7 threads (5 of 7
+  inline threads; CR2's resolution carried an explicit "Thanks for
+  fixing this ... Review thread resolved"). The two nitpicks had no
+  separate threads; both were addressed and summarized in the PR
+  comment of 2026-12-15T04:55Z.
+- **CR6 thread**: still open with no follow-up posted yet (my action
+  reply is the thread's last comment); awaiting CodeRabbit's next pass.
+- **CR3 thread**: follow-up with two findings:
+  1. **Absent-factory `active:false` rows skip product-scope
+     verification — FIXED** (RED_269b + GREEN_269b): an absent factory
+     instance leaves the product's scope (`isSingleton()` is a
+     factory-instance method) AND creation state unobservable; the
+     harness now abstains the whole row (H29c reworked to expect no
+     row; verified red against the previous rule, green after the fix).
+  2. **An inbound edge can be an `&`-factory dereference, marking the
+     product active without creating it** — analyzed and dispositioned
+     as the declared residual (PLAN-269 round-3 finding 4): within the
+     harness's BINDING-emission scope the shape is unreachable (an
+     emitted binding's member is one Spring actually autowired — a
+     singleton type-match plus Rules A-D means Spring injected the
+     product, creating it; `@DependsOn`'s plain `getBean(dep)` also
+     creates the product), so it can only surface on the CANDIDATES
+     row's `active` flag, where the `&`-edge is indistinguishable from
+     a product edge through the `ConfigurableListableBeanFactory` read
+     surface without instantiating. Abstaining on edge-based active
+     would delete every referenced Spring Data repository — the demo
+     acceptance shape. Residual declared; named follow-up: a
+     `factoryBeanObjectCache` surface extension. Replied inline; if the
+     thread stays unresolved after the next clean re-review, escalate
+     to the coordinator with this analysis.
+
 ## Review-loop record
 
 - Plan review: six rounds, 42 → 58 → 74 → 84 → 90 → 93 (GO).

@@ -288,8 +288,12 @@ public final class SpringBindingMetadataCapture {
     Object factoryInstance = invoke(factory, "getSingleton", name);
     boolean active;
     if (factoryInstance == null) {
-      // The factory was never created, so neither was the product.
-      active = false;
+      // The factory was never created, so neither was the product — but
+      // the product's SCOPE is also unobservable (isSingleton() is a
+      // factory-instance method), and a possibly-prototype product must
+      // not get a synthesized negative row (CodeRabbit re-review
+      // follow-up; same doctrine as the non-singleton abstention).
+      return null;
     } else {
       Boolean productSingleton = reflectivelyInvokeBoolean(factoryInstance,
           "isSingleton");
