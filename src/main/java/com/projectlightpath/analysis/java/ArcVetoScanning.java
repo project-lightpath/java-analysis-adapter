@@ -1,5 +1,7 @@
 package com.projectlightpath.analysis.java;
 
+import java.util.List;
+
 import java.util.Set;
 
 /**
@@ -97,7 +99,7 @@ final class ArcVetoScanning {
     // an ambiguous binding).
     return WildcardBindingResolution.adjudicate(
                scanner, file, declaringType, block, "Vetoed",
-               VETOED_CANONICAL_NAMES, false, null)
+               VETOED_CANONICAL_NAMES, false, List.of())
            == WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
   }
 

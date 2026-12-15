@@ -67,7 +67,8 @@ final class WildcardBindingUniverse {
       String simpleName) {
     if (owner == null || owner.isBlank()
         || SourceMetadataScanner.isAnonymousOwner(owner)
-        || owner.contains("$" + SourceMetadataScanner.ANONYMOUS_OWNER)) {
+        || owner.contains("$" + SourceMetadataScanner.ANONYMOUS_OWNER)
+        || owner.matches(".*\\$\\d.*")) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
     String header = SourceMetadataScanner.maskStringLiterals(

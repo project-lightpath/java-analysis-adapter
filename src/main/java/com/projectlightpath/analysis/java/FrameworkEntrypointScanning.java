@@ -348,7 +348,7 @@ final class FrameworkEntrypointScanning {
       if (!WildcardBindingResolution
           .canonicalOccurrencesResolved(scanner, file, declaringType, classBlock,
               coAnnotation.simpleName(),
-              Set.copyOf(coAnnotation.canonicalNames()), true, null).isEmpty()) {
+              Set.copyOf(coAnnotation.canonicalNames()), true, List.of()).isEmpty()) {
         return true;
       }
     }

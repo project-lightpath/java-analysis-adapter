@@ -86,7 +86,7 @@ final class FrameworkRouteValues {
           outcome.value()
               .orElseGet(() -> AnnotationSurfaceRegistry.pathValuesFromArguments(
                   trustedOrDefault(pathRow, scanner, file, file.typeName(), classBlock,
-                      classPathArguments, null))),
+                      classPathArguments, List.of()))),
           SourceMetadataScanner.SUPPORTED_HTTP_METHODS,
           outcome.value().isPresent()
               ? routeAbstention(file.typeName(), outcome.mirrorUnattributed())
@@ -94,7 +94,7 @@ final class FrameworkRouteValues {
                   routeAbstention(file.typeName(), outcome.mirrorUnattributed()),
                   AnnotationSurfaceWildcard.ambiguityEvidence(
                       pathRow, scanner, file, file.typeName(), classBlock,
-                      file.typeName(), null)));
+                      file.typeName(), List.of())));
     }
     JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =
         JavacFrameworkAnnotationValues.argumentsOutcome(
@@ -271,7 +271,7 @@ final class FrameworkRouteValues {
             ? JavacAbstentionEvidence.NONE
             : AnnotationSurfaceWildcard.ambiguityEvidence(
                 classRow, scanner, question.file(), question.file().typeName(),
-                classBlock, question.file().typeName(), null);
+                classBlock, question.file().typeName(), List.of());
     JavacAbstentionEvidence methodWildcard = methodRow == null
         ? JavacAbstentionEvidence.NONE
         : methodOutcome.value().isPresent()

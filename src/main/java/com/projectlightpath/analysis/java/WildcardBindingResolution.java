@@ -75,9 +75,11 @@ final class WildcardBindingResolution {
   /**
    * Adjudicates the wildcard binding of {@code simpleName} at one
    * occurrence site. {@code methodTypeParameters} is the occurrence's
-   * METHOD type-parameter list for method-block occurrences (nullable
-   * for class-header sites — the method arm is javac-probed in scope,
-   * PROBE-M).
+   * METHOD type-parameter list for method-block occurrences: NULL
+   * means the declarator's list could not be parsed — the ABSTENTION
+   * (REVIEW_264 MAJOR-1; the ladder returns UNPROVABLE, never falls
+   * through toward PROVEN); {@code List.of()} is the class-header-site
+   * spelling (no enclosing method).
    */
   static Verdict adjudicate(
       SourceMetadataScanner scanner,
@@ -176,11 +178,18 @@ final class WildcardBindingResolution {
     return count > 1 ? Verdict.UNPROVABLE : Verdict.PROVEN_CANONICAL;
   }
 
-  /** Rung 6b: the anonymous marker anywhere in the owner chain. */
+  /**
+   * Rung 6b: the anonymous marker or a local-class link (a {@code $}
+   * digit segment — the binary-ish rendering of a method-local class)
+   * anywhere in the owner chain. Unreachable in the opted-in lanes
+   * (FV11 skips such declarations before any binding question, the
+   * cell-24 receipt); defense-in-depth.
+   */
   private static boolean unresolvableOwner(String owner) {
     return owner != null
         && (SourceMetadataScanner.isAnonymousOwner(owner)
-            || owner.contains("$" + SourceMetadataScanner.ANONYMOUS_OWNER));
+            || owner.contains("$" + SourceMetadataScanner.ANONYMOUS_OWNER)
+            || owner.matches(".*\\$\\d.*"));
   }
 
   /**
@@ -286,12 +295,14 @@ final class WildcardBindingResolution {
   /**
    * The METHOD's own type-parameter names for one method-block
    * occurrence (javac-probed: in scope at the method's annotations,
-   * PROBE-M — `@Path("/x") <Path> void m()` is error-typed). Extracted
-   * from the masked source at the method start, anchored on the
-   * method's return type and name; a declarator whose type-parameter
-   * list cannot be parsed yields an empty list (the over-abstention
-   * residual — an unparseable {@code <} before the declarator is
-   * exotic, ledgered).
+   * PROBE-M — `@Path("/x") <Path> void m()` is error-typed). NULL when
+   * the declarator carries a type-parameter list the extractor cannot
+   * parse — the ABSTENTION: an unresolvable list must never fall
+   * through toward PROVEN (REVIEW_264 MAJOR-1; the caller abstains on
+   * null). Annotations are stripped off type-parameter names
+   * (`<@Deprecated Path>` ⇒ Path), and generic return types are
+   * spanned. Class-header sites pass {@code List.of()} (no enclosing
+   * method), never null.
    */
   static List<String> methodTypeParameters(
       SourceMetadataScannerState.SourceFile file,
@@ -301,33 +312,46 @@ final class WildcardBindingResolution {
     String slice = masked.substring(from,
         Math.min(masked.length(), from + DECLARATOR_WINDOW));
     Matcher matcher = Pattern
-        .compile("<([^<>]*)>\\s*[^<>{}()=;]+?\\s+"
+        .compile("<([^<>]*)>\\s*[^{}()=;]*?\\s+"
             + Pattern.quote(method.name()) + "\\s*\\(")
         .matcher(slice);
     if (!matcher.find()) {
-      return List.of();
+      // A '<' before the declarator that the anchored pattern cannot
+      // resolve: unparseable ⇒ abstain (null), never fall through.
+      int nameAt = slice.indexOf(method.name() + "(");
+      int unresolved = nameAt >= 0 ? slice.lastIndexOf('<', nameAt) : slice.indexOf('<');
+      return unresolved >= 0 ? null : List.of();
     }
     List<String> names = new ArrayList<>();
     for (String parameter : matcher.group(1).split(",")) {
-      names.add(parameter.trim().split("\\s+")[0].split("<")[0]);
+      String name = parameter.trim()
+          .replaceFirst("^(@\\w+\\s+)+", "")
+          .split("\\s+")[0].split("<")[0];
+      if (!name.matches("[A-Za-z_$][\\w$]*")) {
+        return null;
+      }
+      names.add(name);
     }
     return names;
   }
 
   /**
-   * TRUE when an in-scope type parameter carries the name. The OWNER
-   * CHAIN's type parameters cover both site forms (a class type
-   * parameter scopes over the entire declaration, including its own
-   * header — javac-probed, P1); the METHOD'S own type parameters are
-   * consulted for method-block occurrences (PROBE-M).
+   * TRUE when an in-scope type parameter carries the name, OR the
+   * owner header's type-parameter list cannot be parsed (the
+   * ABSTENTION — the caller abstains, never falls through toward
+   * PROVEN; REVIEW_264 MAJOR-1). The OWNER CHAIN's type parameters
+   * cover both site forms (a class type parameter scopes over the
+   * entire declaration, including its own header — javac-probed, P1);
+   * the METHOD'S own type parameters are consulted for method-block
+   * occurrences (PROBE-M).
    */
   private static boolean typeParameterNamesake(
       SourceMetadataScannerState.SourceFile file,
       String owner,
       String simpleName,
       List<String> methodTypeParameters) {
-    if (methodTypeParameters != null
-        && methodTypeParameters.contains(simpleName)) {
+    if (methodTypeParameters == null
+        || methodTypeParameters.contains(simpleName)) {
       return true;
     }
     if (owner == null || owner.isBlank()) {
@@ -350,9 +374,10 @@ final class WildcardBindingResolution {
 
   /**
    * True when the named type's header declares a type parameter with
-   * the simple name. A header whose type-parameter list cannot be
-   * parsed while containing a {@code <} before the body abstains
-   * (over-abstention, the marker direction — safe).
+   * the simple name, or its type-parameter list cannot be parsed
+   * (either way the caller abstains). Annotations are stripped off the
+   * parameter names (`class Usage<@Deprecated Path>` ⇒ Path,
+   * REVIEW_264 MAJOR-1).
    */
   private static boolean declaresTypeParameterNamed(
       SourceMetadataScannerState.SourceFile file,
@@ -369,11 +394,18 @@ final class WildcardBindingResolution {
             + "\\s*(<[^>]*>)?")
         .matcher(header);
     if (!matcher.find() || matcher.group(1) == null) {
-      return false;
+      // A '<' at the declarator the pattern cannot span: unparseable ⇒
+      // abstain.
+      return header.indexOf('<') >= 0;
     }
     for (String parameter : matcher.group(1).substring(1,
              matcher.group(1).length() - 1).split(",")) {
-      String name = parameter.trim().split("\\s+")[0].split("<")[0];
+      String name = parameter.trim()
+          .replaceFirst("^(@\\w+\\s+)+", "")
+          .split("\\s+")[0].split("<")[0];
+      if (!name.matches("[A-Za-z_$][\\w$]*")) {
+        return true;
+      }
       if (name.equals(simpleName)) {
         return true;
       }
