@@ -1358,6 +1358,18 @@ final class InheritedInjectionKeys {
    * (leg 4, ArC's most certain case), the proven rules-declines
    * (leg 3), or all-proven-unequal overloads.</li>
    * </ol>
+   *
+   * <p>RESIDUAL (documented, #280 R15 T5/4935586428 — the
+   * fabrication/admit direction, the false-DEFINITE class, NEVER
+   * decline-direction): leg 4 reads DECLARED-KEY ABSENCE as certain
+   * retention, so ANY declaration the extractor still misses
+   * fabricates CERTAIN retention of the base member the child
+   * actually overrides. The `throws\s+` fix (K226) closes the
+   * whitespace family ONLY (newline/tab/CRLF after `throws`);
+   * extractor misses beyond the METHOD pattern's grammar (contrived
+   * shapes) remain this documented residual — a per-declaration
+   * extractor-parity guard is follow-up scope. An unmatched
+   * declaration must not count as a certain absence.
    */
   private static Boolean classifyRetention(
       DeclaredMemberKey baseMember,
