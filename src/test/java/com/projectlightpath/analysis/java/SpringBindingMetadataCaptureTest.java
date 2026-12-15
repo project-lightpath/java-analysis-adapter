@@ -1876,7 +1876,10 @@ class SpringBindingMetadataCaptureTest {
             "package demo;\n"
                 + "public interface RepoB {}\n",
             "package demo;\n"
-                + "public class Config {}\n",
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class Config {\n"
+                + "  @Autowired RepoB repoB;\n"
+                + "}\n",
             "package demo;\n"
                 + "public class Config$$EnhancerBySpringCGLIB$$abc extends Config {\n"
                 + "  public Widget widget() { return new Widget(); }\n"

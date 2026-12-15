@@ -136,9 +136,31 @@ public final class SpringBindingMetadataCapture {
       }
       Object factory = context.getClass().getMethod("getBeanFactory").invoke(context);
       String json = capture(factory, packages);
-      // Write the file only on success: a failed capture must never
-      // produce a partial file that looks complete.
-      Files.write(Paths.get(output), json.getBytes(StandardCharsets.UTF_8));
+      // Write the file only on success, atomically: a failed or partial
+      // write must never leave a partial envelope that looks complete at
+      // the requested path (CodeRabbit round-6). Files.write can leave a
+      // truncated file behind when it throws mid-write; the temp-sibling
+      // plus atomic move keeps any existing envelope intact on failure.
+      Path outputPath = Paths.get(output);
+      Path temporary = Files.createTempFile(outputPath.getParent(),
+          outputPath.getFileName() + ".capture-", ".tmp");
+      try {
+        Files.write(temporary, json.getBytes(StandardCharsets.UTF_8));
+        try {
+          Files.move(temporary, outputPath,
+              java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException movedDifferently) {
+          Files.move(temporary, outputPath,
+              java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+      } catch (Throwable writeFailed) {
+        try {
+          Files.deleteIfExists(temporary);
+        } catch (Throwable cleanupIgnored) {
+          // Best effort: the temp file lives beside the output path.
+        }
+        throw writeFailed;
+      }
       return 0;
     } catch (Throwable t) {
       Throwable cause = t.getCause() != null ? t.getCause() : t;
@@ -244,20 +266,27 @@ public final class SpringBindingMetadataCapture {
     return envelope(candidatesJson, bindingsJson);
   }
 
-  /**
-   * The source identity: the definition's bean class when it resolves to
-   * an app-package class, else the observed type (CR1).
-   */
+  /** The source identity: the definition's bean class when it resolves to
+   *  an app-package class, else the observed type (CR1); an enhanced
+   *  configuration bean (whose runtime AND definition class are the CGLIB
+   *  subclass) is walked to its source ancestor (CodeRabbit round-6). */
   private static Class<?> resolveSourceType(Class<?> type, Object definition,
       Set<String> packages) throws Exception {
     String definitionClass = text(invoke(definition, "getBeanClassName"));
+    Class<?> resolved = type;
     if (definitionClass != null && insideAppPackages(definitionClass, packages)) {
       Class<?> declared = tryLoad(definitionClass);
       if (declared != null) {
-        return declared;
+        resolved = declared;
       }
     }
-    return type;
+    if (isGeneratedName(resolved.getName())) {
+      Class<?> source = sourceClass(resolved);
+      if (source != null) {
+        resolved = source;
+      }
+    }
+    return resolved;
   }
 
   /**
@@ -359,19 +388,41 @@ public final class SpringBindingMetadataCapture {
       Set<String> packages, boolean active) throws Exception {
     String factoryMethod = text(invoke(definition, "getFactoryMethodName"));
     String factoryBean = text(invoke(definition, "getFactoryBeanName"));
+    // CodeRabbit round-6: a producer row's identity is the DECLARED
+    // factory-method return type (the source producer's type: `@Bean
+    // Gateway gateway()` returning StripeGateway emits demo.Gateway);
+    // the runtime product class stays the member-discovery target.
+    Class<?> identityType = productType;
+    if (factoryMethod != null) {
+      Type returnType = factoryMethodGenericReturnType(factory, definition);
+      if (returnType == AMBIGUOUS_FACTORY_RETURN) {
+        // Ambiguous overloads: the producer identity is ambiguous too —
+        // abstain the row (the safe direction).
+        return null;
+      }
+      Class<?> declaredIdentity = null;
+      if (returnType instanceof ParameterizedType) {
+        declaredIdentity = (Class<?>) ((ParameterizedType) returnType).getRawType();
+      } else if (returnType instanceof Class) {
+        declaredIdentity = (Class<?>) returnType;
+      }
+      if (declaredIdentity != null && !isGeneratedName(declaredIdentity.getName())) {
+        identityType = declaredIdentity;
+      }
+    }
     String candidateType;
     String kind;
-    if (type.isInterface()) {
+    if (identityType.isInterface()) {
       // getType already resolves a repository bean to its interface
       // (the H16b fallback leg); the marker decides the kind.
-      candidateType = normalize(type.getName());
-      kind = repositoryMarker != null && repositoryMarker.isAssignableFrom(type)
+      candidateType = normalize(identityType.getName());
+      kind = repositoryMarker != null && repositoryMarker.isAssignableFrom(identityType)
           ? "repository" : "component";
     } else {
-      // CR2: factory-method rows carry the PRODUCT identity; ordinary
+      // CR2: factory-method rows carry the product identity; ordinary
       // rows carry the recovered source identity.
       List<Class<?>> appInterfaces = new ArrayList<>();
-      collectAppInterfaces(productType, packages, appInterfaces);
+      collectAppInterfaces(identityType, packages, appInterfaces);
       if (repositoryMarker != null) {
         List<Class<?>> repoInterfaces = new ArrayList<>();
         for (Class<?> iface : appInterfaces) {
@@ -383,7 +434,7 @@ public final class SpringBindingMetadataCapture {
           candidateType = normalize(repoInterfaces.get(0).getName());
           kind = "repository";
         } else if (repoInterfaces.isEmpty()) {
-          candidateType = normalize(productType.getName());
+          candidateType = normalize(identityType.getName());
           kind = "component";
         } else {
           // More than one app-package Repository interface: which one is
@@ -396,7 +447,7 @@ public final class SpringBindingMetadataCapture {
           // interface — abstain rather than guess (H21).
           return null;
         }
-        candidateType = normalize(productType.getName());
+        candidateType = normalize(identityType.getName());
         kind = "component";
       }
     }
@@ -718,8 +769,10 @@ public final class SpringBindingMetadataCapture {
     Object[] resolution = genericArgumentsOf(
         (Class<?>) declared.getRawType(), boundType, null);
     if (resolution == null) {
-      // Raw or unresolvable instantiation (probed against Spring
-      // 5.3.31's isTypeMatch): REJECTED against a parameterized member.
+      // Raw or unresolvable instantiation: capture cannot ESTABLISH
+      // generic compatibility (CodeRabbit round-6: isTypeMatch rejects
+      // it while the autowiring path may still inject it — the two
+      // disagree) — abstain, the conservative rule.
       return false;
     }
     return compareResolvedArguments(declared, resolution);
@@ -911,10 +964,11 @@ public final class SpringBindingMetadataCapture {
       return wildcardAccepts((WildcardType) declared, resolvedBean, substitution);
     }
     if (resolvedBean instanceof WildcardType) {
-      if (isUnresolved(declared)) {
-        return false;
-      }
-      return wildcardAccepts((WildcardType) resolvedBean, declared, substitution);
+      // CodeRabbit round-6 (probed): a CANDIDATE wildcard does not prove
+      // a concrete binding — a Repo<? extends User> factory return left
+      // the Repo<User> field unset even though the bound admits User.
+      // Wildcards are honored on the INJECTION point only.
+      return false;
     }
     if (declared instanceof GenericArrayType
         && resolvedBean instanceof GenericArrayType) {
@@ -923,10 +977,11 @@ public final class SpringBindingMetadataCapture {
           ((GenericArrayType) resolvedBean).getGenericComponentType(), substitution);
     }
     if (isUnresolved(declared) || isUnresolved(resolvedBean)) {
-      // Probed against Spring 5.3.31's isTypeMatch: an unresolved
-      // (raw/type-variable/generic-array) instantiation does not
-      // satisfy a parameterized member — abstain rather than emit a
-      // binding Spring would not have made. (A generic-array PAIR was
+      // A raw/type-variable/generic-array instantiation cannot be
+      // ESTABLISHED as compatible (CodeRabbit round-6 probes: Spring's
+      // isTypeMatch rejects it, while the autowiring path may still
+      // inject it — the two disagree). The capture abstains — the
+      // conservative rule, the safe direction. (A generic-array PAIR was
       // already compared structurally above.)
       return false;
     }
@@ -1029,11 +1084,20 @@ public final class SpringBindingMetadataCapture {
     return true;
   }
 
-  /** Chases type variables through the substitution map. */
+  /** Chases type variables through the substitution map, with a cycle
+   *  guard: a repeated variable (e.g. a seed mapping T→U→T) marks the
+   *  shape unresolvable — the caller abstains rather than stall
+   *  (CodeRabbit round-6). */
   private static Type resolveThrough(Type type, Map<TypeVariable<?>, Type> substitution) {
     Type current = type;
+    Set<String> visited = new LinkedHashSet<>();
     while (current instanceof TypeVariable && substitution != null) {
-      Type replacement = substitution.get((TypeVariable<?>) current);
+      TypeVariable<?> variable = (TypeVariable<?>) current;
+      if (!visited.add(variable.getName() + "@"
+          + System.identityHashCode(variable.getGenericDeclaration()))) {
+        return current;
+      }
+      Type replacement = substitution.get(variable);
       if (replacement == null || replacement == current) {
         break;
       }
