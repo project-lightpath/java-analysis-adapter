@@ -305,7 +305,7 @@ final class FrameworkRouteScanning {
         // CORRECT path — and the marker below stays for the cross-file
         // shadow residual.
         List<String> trustedMethodPathArguments =
-            AnnotationSurfaceRegistry.wildcardTrustedArguments(
+            AnnotationSurfaceWildcard.trustedArguments(
                 methodPathRow, file, request.methodOwner(), method.annotationBlock());
         List<String> effectiveMethodPathArguments =
             trustedMethodPathArguments != null
@@ -321,7 +321,7 @@ final class FrameworkRouteScanning {
         // binding correctly and needs no abstention.
         if (outcome.value().isEmpty()) {
           methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
-              AnnotationSurfaceRegistry.wildcardAmbiguityEvidence(
+              AnnotationSurfaceWildcard.ambiguityEvidence(
                   methodPathRow, file, request.methodOwner(),
                   method.annotationBlock(), methodIdentity));
         }

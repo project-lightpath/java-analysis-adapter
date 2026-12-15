@@ -37,7 +37,13 @@ import java.util.Map;
  * ({@code route_values_mirror_unattributed}, issue #209 slice 3) is
  * visibility-only like the pre-existing families: it marks a route
  * fact whose textual values survived an UNPROVABLE conflict and
- * never changes the fact.
+ * never changes the fact. The {@code *_values_wildcard_ambiguous}
+ * codes (#268: {@code profile_values_wildcard_ambiguous},
+ * {@code condition_values_wildcard_ambiguous}) are visibility-only
+ * too: they mark the trust-and-mark fold's wildcard-bound values —
+ * the cross-file same-package/inherited shadow (#264, the fragment
+ * boundary) can still flip the binding — and NEVER enter the
+ * fail-closed abstention fields, so the #202 caps fire unchanged.
  */
 record JavacAbstentionEvidence(
     String code,
@@ -200,6 +206,28 @@ record JavacAbstentionEvidence(
    */
   Map<String, String> routeAttributes() {
     return keyedAttributes("javacRouteAbstention");
+  }
+
+  /**
+   * The evidence attributes contributed under the PROFILE-WILDCARD keys
+   * ({@code javacProfileWildcard} family, #268): the trust-and-mark
+   * fold's visibility marker for a wildcard-bound profile value. A
+   * SEPARATE family from {@code javacProfileAbstention} on purpose: the
+   * fail-closed abstention fields feed the #202 certainty caps, the
+   * wildcard marker never does.
+   */
+  Map<String, String> profileWildcardAttributes() {
+    return keyedAttributes("javacProfileWildcard");
+  }
+
+  /**
+   * The evidence attributes contributed under the CONDITION-WILDCARD
+   * keys ({@code javacConditionWildcard} family, #268): the
+   * trust-and-mark fold's visibility marker for wildcard-bound
+   * condition evidence. Never feeds the #202 caps.
+   */
+  Map<String, String> conditionWildcardAttributes() {
+    return keyedAttributes("javacConditionWildcard");
   }
 
   /** The fail-closed values-family attributes under one key prefix. */
