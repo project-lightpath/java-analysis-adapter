@@ -17,9 +17,9 @@ is a defect.** The consistency test
 (`EntrySurfaceCoverageLedgerTest`) enforces the ledger's
 well-formedness; the generated matrix enforces the rows' trust.
 
-## Rows (the registry pilot, GREEN_262_01 — annotation surfaces)
+## Rows (the registry pilot, GREEN_262_01 — annotation surfaces; the condition/profile lane, GREEN_268_01)
 
-Seventeen rows across four surfaces — identity, occurrence scope,
+Thirty-three rows across five surfaces — identity, occurrence scope,
 gate, co-annotations, ceiling and rationale carried per row:
 
 | Surface | Rows | Direction closed |
@@ -30,6 +30,7 @@ gate, co-annotations, ceiling and rationale carried per row:
 | Quarkus REST verbs (`@GET @POST @PUT @PATCH @DELETE @HEAD @OPTIONS`) | 7 | fabrication |
 | Quarkus REST media (`@Consumes`/`@Produces`, class + method blocks) | 4 | fabrication |
 | Injection markers (`@Inject @Autowired @Resource`) | 3 | fabrication |
+| Quarkus condition/profile lane (`@Profile` + the seven `@Conditional*` names, class header + producer method block) | 16 | fabrication (#268) |
 
 Each row generates its full JLS matrix (lookalike decline, canonical
 admit, javax admit, qualified admit, namesake-shadow decline,
@@ -73,7 +74,7 @@ evidence shape (`quartzFacts`), never the generic SPI channel.
 | 8 | Spring lifecycle callbacks (`@Bean`, `CommandLineRunner.run`) | false-silence | COVERED_LEGACY_SEAM | — |
 | 9 | Canonical-family residuals (on-demand imports, whitespace spellings, same-package canonicals, cross-file namesakes/FLPATH-5124) | both | RESIDUAL_DECLINE | per-entry |
 | 10 | VALUE-nested extraction leak + FES schema boundary | fabrication | RESIDUAL_PINNED | raw-slicing redesign |
-| 11 | Quarkus condition/profile lane (simple-name identity — lookalike conditions mint bean-registration evidence) | fabrication | NOT_COVERED | registry-row candidate |
+| 11 | REMOVED at #268 — the Quarkus condition/profile lane became sixteen registry rows (the wildcard trust-and-mark residual rides entry 9's family; the VALUE-nested leak rides entry 10's family, pinned per row) | — | — | — |
 | 12 | Injection qualifier enrichment (a lookalike @Resource/@Named on an admitted point still fabricates default-name qualifier evidence — TL19 + JFQF) | fabrication | NOT_COVERED | registry-row candidate |
 
 ## Boundary sentences (both directions, never silent)
@@ -86,8 +87,9 @@ evidence shape (`quartzFacts`), never the generic SPI channel.
   entries; the leak-pin axis makes the one admit-direction residual
   (ledger 10) fail loudly if ever silently closed. The pre-pilot
   simple-name textual-parity read of the Quarkus value arms was
-  closed by the pilot (ledger 9); the Quarkus condition/profile lane
-  remains simple-name (ledger 11, a follow-up registry-row candidate).
+  closed by the pilot (ledger 9); the Quarkus condition/profile lane's
+  simple-name identity was closed at #268 (sixteen rows, the same
+  trust-and-mark and leak-pin residuals as the route lane).
 
 This document moves with the ledger and the pin cells — the
 consistency test cross-checks their citations.
