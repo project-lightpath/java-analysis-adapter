@@ -182,6 +182,13 @@ pin regression).
   skip-path behavior and are superseded; the cell's OTHER pin — the
   mirror path still declines the lookalike (no `demo.`-rendered
   mirror evidence, no `javacConditionAbstention`) — is preserved.
+  **Assertion split (plan-review round 2, finding 2):** the shared
+  `assertNoAbstention` helper asserts `javacConditionWildcard == ""`,
+  which the re-baselined 10b now VIOLATES — the 10b cell drops the
+  helper for its marker assertions and asserts the abstention
+  attributes directly (`javacProfileAbstention`/`javacConditionAbstention`
+  empty) plus the marker PRESENT; 10a keeps the full helper. The edit
+  is sanctioned here (the zero-edit rule needs the explicit list).
   RESOLUTION-268 records the reclassification: the cross-file
   same-package namesake under a wildcard is ADMIT-with-marker (entry
   9's family), not decline.
@@ -200,23 +207,55 @@ scopes):
   `@{Name}` (no args) + the row's stub → evidence = the raw source
   `@{Name}`, NO `javacConditionAbstention`, marker
   `condition_values_wildcard_ambiguous` present. RED on the unfixed
-  tree (the block fails closed).
-- **axis 12 (no-arg wildcard, stub root)**: as specified — plus the
-  dedup note: the trusted-arm channel is controller-deduped (the
-  cell's single-occurrence shape makes the divergence invisible
-  here; the note rides the comment).
+  tree (the block fails closed). The dedup note rides the cell
+  comment (the trusted-arm channel is controller-deduped; the
+  single-occurrence shape makes the divergence invisible here). The
+  stub path derives from `row.canonicalFqn()` (§1.1's rule applies to
+  axis 12/13 too — the Conditional row's stub lands in
+  `org/springframework/context/annotation/`, plan-review round 2,
+  finding 4b).
 - **axis 13 (mixed resolved+unresolved wildcard, stub root)**: the
   resolved sibling is `ConditionalOnMissingClass` for every row
-  except that row itself (`ConditionalOnBean` there) — a fixed,
-  non-prefix-colliding choice (plan-review round 1, finding 6: the
-  draft's "Conditional beside ConditionalOnClass" pair repeats the
-  axis-10 substring-collision class). Dual wildcard imports per the
+  except that row itself (`ConditionalOnBean` there). The prefix
+  relation (`Conditional` ⊂ `ConditionalOnMissingClass`) is HARMLESS
+  here for the real reason (plan-review round 2, finding 4a): the two
+  assertions are SHAPE-DISTINCT — the probed name asserts its raw
+  SOURCE spelling `@{Name}("x")`, the sibling asserts
+  `siblingFqn + "("` (the mirror render), and there is no negative
+  `demo.` assertion to collide — the axis-10 `(Conditional,
+  ConditionalOnProperty)` pair passes today on exactly this shape
+  distinction after the `FQN + "("` fix. Dual wildcard imports per the
   §1.1 blast-radius rule. The probed name asserts its raw SOURCE
   spelling `@{Name}("x")` (the trusted arm's channel); the sibling
   asserts `siblingFqn + "("` (the mirror-rendered channel) — the two
   shapes are distinct, no substring ambiguity. BOTH evidences
   present, no abstention, marker present. RED on the unfixed tree
   (the probed name's evidence dropped).
+
+### 1.3b The PROFILE arm's F3 analog (plan-review round 2, finding 1)
+
+The same fail-close regression exists on the @Profile half:
+`JavacFrameworkAnnotationValues.argumentsOutcome`'s set-form
+(`:305-334`, reached via `valuesOutcome` from the profile arm,
+`FrameworkConditionProfileValues:108-111`) — wildcard import + a
+RESOLVED no-arg `@Profile` (stub): canonical arguments empty → the
+count-parity arm → set-matching mirror present → `mirrorAnswer` EMPTY
+(no-args) → `ArgumentsOutcome(empty, TRUE)` → `mirrorUnattributed` →
+the early return at `FrameworkConditionProfileValues:112-114` fails
+the block closed and the trusted-arguments fallback at `:115-119` is
+never reached, no marker. Per AGENTS (close the remaining cells of
+the class in the same change), the profile arm gains the SAME
+visible-wildcard gate, BEFORE the fail-close: when the canonical
+arguments are EMPTY (canonical presence false) and a RAW VISIBLE
+simple occurrence exists and the row's probe fires and the row's
+mirror did not answer — treat the outcome as DECLINED (non-conflict)
+so the EXISTING trust-and-mark fallback (`trustedArguments`, :115-119)
+recovers the value and the existing marker gate fires. The
+mirror-ANSWERED wildcard shape (a value-bearing stub) keeps today's
+answered-from-mirror path (the axis-10a analog). A new profile cell
+pins it: no-arg `@Profile` + wildcard import + the Profile stub →
+profiles present (trusted), NO `javacProfileAbstention`, marker
+present. RED on the unfixed tree.
 
 ### 1.4 F6 — the cap pin strengthened
 
@@ -248,8 +287,12 @@ DEFINITE). The guard itself stays JDK-conditional.
 
 ## 3. Gates and protocol
 
-- TDD: the axis-12/13 cells land RED-first (they fail on the unfixed
-  tree — the F3/F4 regression receipts), then GREEN with 1.3.
+- TDD: the axis-12/13 cells and the profile-arm cell (§1.3b) land
+  RED-first (they fail on the unfixed tree — the F3/F4/F3-analog
+  regression receipts); the axis-10b EXPECTATION FLIP also lands in
+  the RED commit (it fails on the unfixed tree in the opposite
+  direction — the plan-review round 2, finding 3 staging note), then
+  GREEN with 1.3/1.3b.
 - Gates after: `make adapter-test` (zero failures), `make java-lint`
   (zero findings).
 - Review: adversarial subagent loop on this plan (fresh reviewer each
