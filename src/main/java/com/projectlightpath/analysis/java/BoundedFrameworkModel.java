@@ -224,8 +224,11 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
           .toList();
       Map<String, Integer> injectionParameterCounts = new HashMap<>();
       for (SourceMetadataScannerState.InjectionPoint injection : injectionPoints) {
+        // PLAN-243-CR3-R13 item B (thread 4923679837): the
+        // RECEIVER-FREE count (the first-position `this` predicate —
+        // the key side's own closure).
         injectionParameterCounts.merge(
-            injection.ownerType(), injection.parameters().size(), Integer::sum);
+            injection.ownerType(), receiverFreeParameters(injection).size(), Integer::sum);
       }
       for (SourceMetadataScannerState.InjectionPoint injection : injectionPoints) {
         facts.addAll(injectionFactsForPoint(new PointFactsRequest(
@@ -266,6 +269,23 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         SourceMetadataScannerState.InjectionPoint injection,
         boolean witnessRetentionAbstention) {}
 
+    /**
+     * PLAN-243-CR3-R13 item B (thread 4923679837): the receiver-free
+     * parameter list — a FIRST-POSITION parameter named {@code this}
+     * (the key side's own closure predicate, the K199/K200/K208
+     * family) is excluded; qualified/generic/tab receivers are
+     * covered, illegal non-leading {@code this}-named shapes cannot
+     * over-drop, and receiver-free lists pass through unchanged.
+     */
+    private static List<SourceMetadataScannerState.Parameter> receiverFreeParameters(
+        SourceMetadataScannerState.InjectionPoint injection) {
+      List<SourceMetadataScannerState.Parameter> parameters = injection.parameters();
+      if (!parameters.isEmpty() && parameters.get(0).name().equals("this")) {
+        return parameters.subList(1, parameters.size());
+      }
+      return parameters;
+    }
+
     private static List<SemanticCallFacts.Fact> injectionFactsForPoint(
         PointFactsRequest request) {
       BoundedFrameworkModel model = request.model();
@@ -276,10 +296,15 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       boolean uniqueInjectionSite = injectionParameterCounts.getOrDefault(
           injection.ownerType(), 0) == 1;
       List<SemanticCallFacts.Fact> facts = new ArrayList<>();
+      // item B: the RECEIVER-FREE loop — the receiver produces no
+      // binding-resolution fact and the remaining parameters use
+      // receiver-free indices.
+      List<SourceMetadataScannerState.Parameter> effectiveParameters =
+          receiverFreeParameters(injection);
       for (int parameterIndex = 0;
-          parameterIndex < injection.parameters().size();
+          parameterIndex < effectiveParameters.size();
           parameterIndex++) {
-        SourceMetadataScannerState.Parameter parameter = injection.parameters().get(parameterIndex);
+        SourceMetadataScannerState.Parameter parameter = effectiveParameters.get(parameterIndex);
         facts.addAll(injectionFactsForParameter(new InjectionParameterRequest(
             model,
             context,

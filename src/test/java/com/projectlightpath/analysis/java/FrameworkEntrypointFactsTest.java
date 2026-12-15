@@ -17101,20 +17101,27 @@ final class FrameworkEntrypointFactsTest {
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();
-    List<SemanticCallFacts.Fact> baseInit = injections.stream()
-        .filter(item -> item.caller().contains("demo.Base188b#init(Helper188b)"))
+    // Thread 4923679905 (PLAN-243-CR3-R13 item B): inspect ALL facts
+    // for Base188b#init — the receiver fact is EXCLUDED post-K216 and
+    // the helper carries the receiver-free index 0.
+    List<SemanticCallFacts.Fact> allInit = injections.stream()
+        .filter(item -> item.caller().contains("demo.Base188b#init"))
         .toList();
-    assertEquals(1, baseInit.size(),
-        "the receiver-bearing base initializer's HELPER parameter is "
-            + "retained (the multi-type child's correlation abstains, so "
-            + "the claim never fires); the receiver parameter's OWN "
-            + "minted point (init(Base188b)) is the METADATA-seam "
-            + "residual — the mint counts the receiver as a parameter "
-            + "and emits a bounded extra fact at POSSIBLE, the "
-            + "decline-direction residual of the shared "
-            + "SourceMetadataScanner.parameters seam the §1.2 fix "
-            + "deliberately never touches (the #246 family receipt, "
-            + "out of this pin's scope); facts: " + injections);
+    assertEquals(1, allInit.size(),
+        "exactly ONE fact for Base188b#init — the HELPER parameter "
+            + "only; the RECEIVER produces no binding-resolution fact "
+            + "post-K216 (the item-B receiver-free loop; the former "
+            + "init(Base188b) extra fact was the pre-fix shape); "
+            + "facts: " + injections);
+    assertTrue(allInit.get(0).caller().contains("Helper188b"),
+        "the surviving fact is the HELPER parameter's; facts: " + allInit);
+    List<SemanticCallFacts.Evidence> helperEvidence = allInit.get(0).evidence().stream()
+        .filter(evidence -> evidence.kind().equals("injection_point"))
+        .toList();
+    assertEquals("0", helperEvidence.get(0).attributes().get("parameterIndex"),
+        "the helper emits at the RECEIVER-FREE index 0 (pre-item-B it "
+            + "shipped at index 1); evidence: " + helperEvidence);
+    List<SemanticCallFacts.Fact> baseInit = allInit;
     assertEquals(SemanticCallFacts.Certainty.POSSIBLE, baseInit.get(0).certainty(),
         "the SITE-(iv) pin, corrected by run: the base's own receiver makes "
             + "its correlation ABSTAIN at the windowed declaration-identity "
