@@ -1249,7 +1249,35 @@ public final class SpringBindingMetadataCapture {
             }
           }
         } else {
-          return false;
+          // CodeRabbit round-11: the candidate's argument is a SUPERTYPE
+          // instantiation of the bound (Collection<User> under
+          // ? super List<User> — List<User> is assignable to it). Resolve
+          // the BOUND's instantiation of the other's raw through the
+          // bound's own hierarchy, SEEDED with the bound's own arguments
+          // (the mirror of the H62a upper-bound fix, direction flipped:
+          // this BFS walks the BOUND's hierarchy, so a raw/unresolvable
+          // resolution REJECTS — probed: a raw Collection supertype on
+          // the declared side is a Spring-side mismatch, the false-
+          // binding direction).
+          Class<?> lowerRaw = (Class<?>) lowerParameterized.getRawType();
+          Class<?> otherRaw = (Class<?>) otherParameterized.getRawType();
+          if (!otherRaw.isAssignableFrom(lowerRaw)) {
+            return false;
+          }
+          Map<TypeVariable<?>, Type> seed = new LinkedHashMap<>();
+          TypeVariable<?>[] variables = lowerRaw.getTypeParameters();
+          Type[] lowerArguments = lowerParameterized.getActualTypeArguments();
+          for (int i = 0; i < variables.length && i < lowerArguments.length; i++) {
+            seed.put(variables[i], lowerArguments[i]);
+          }
+          Object[] resolution = genericArgumentsOf(otherRaw, lowerRaw, seed);
+          if (resolution == null) {
+            // The bound's hierarchy realizes the supertype RAW — a
+            // Spring-side mismatch (the plan-review round-1 probe), and
+            // accepting it would fabricate a binding.
+            return false;
+          }
+          return compareResolvedArguments(otherParameterized, resolution);
         }
       } else if (lower instanceof ParameterizedType && other instanceof Class) {
         // A raw class against a parameterized lower bound: no constraint.
