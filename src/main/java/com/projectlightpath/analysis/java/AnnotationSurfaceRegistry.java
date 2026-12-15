@@ -338,7 +338,7 @@ final class AnnotationSurfaceRegistry {
   // behavior-identical extraction (the registry's WMC crossed the
   // GodClass threshold when the lane's collectors landed beside the
   // route ones; placement documented per AGENTS). #264 rewires its
-  // internals to the WildcardBindingResolution ladder.
+  // internals to the WildcardBindingResolution ladder.>>>>>>> 839a22bf (GREEN_264_01 (wip fixup): stale 5-arg evidence method removed; canonicalOccurrencesResolved gains the methodTypeParameters param)
 
   private AnnotationSurfaceRegistry() {}
 }

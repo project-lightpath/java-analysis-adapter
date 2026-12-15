@@ -186,7 +186,8 @@ final class WildcardBindingResolution {
           String block,
           String simpleName,
           Set<String> canonical,
-          boolean headerScoped) {
+          boolean headerScoped,
+          List<String> methodTypeParameters) {
     List<SourceMetadataScannerState.AnnotationOccurrence> strict =
         SourceMetadataScanner.canonicalAnnotationOccurrences(
             file, owner, block, simpleName, canonical, headerScoped);
@@ -197,7 +198,7 @@ final class WildcardBindingResolution {
       return strict;
     }
     if (adjudicate(scanner, file, owner, block, simpleName, canonical,
-            headerScoped, null)
+            headerScoped, methodTypeParameters)
         != Verdict.PROVEN_CANONICAL) {
       return strict;
     }
