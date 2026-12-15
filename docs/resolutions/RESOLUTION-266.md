@@ -110,6 +110,22 @@ receipt below.
 
 ## Residuals (never fixed in-PR)
 
+- The CodeRabbit-fold residuals (impl-review of RED/GREEN_266_02):
+  (a) CR-4's same-package first-segment binding sees only SELECTED
+  files — a same-package `jakarta` namesake outside the selected set
+  is missed and the qualified clause admits (fabrication direction;
+  the same selected-file-set residual family as inherited
+  superclasses, #264/FLPATH-5124); (b) CR-6's constructor hole — a
+  type-parameterized constructor's sites admit the import (the method
+  extraction cannot see constructors; bounded by the landed rows and
+  the reflection lanes); (c) CR-6 re-masks the whole file per 3-arg
+  resolution (quadratic-ish on large files; no runtime gate covers
+  it); (d) CR-3's future double-mint — a future member whose
+  parameters are all pass-through would admit the same method under
+  both matched FQNs and collide on the method.start() fact id
+  (unreachable with the landed rows; future row authors must not
+  declare all-pass-through members on a paired row).
+
 - The four new metadata family ids (servlet-entrypoints etc.) are
   observed only when the handoff producer declares them — until the
   VPE producer learns the ids, real-world scans observe none and every

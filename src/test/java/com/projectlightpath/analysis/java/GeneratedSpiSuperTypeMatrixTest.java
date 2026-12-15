@@ -290,10 +290,10 @@ final class GeneratedSpiSuperTypeMatrixTest {
       Path root = root(row, "both-namespaces");
       writeStubs(root, "jakarta", row);
       writeStubs(root, "javax", row);
+      // Fully-qualified clause and parameters — a single CU cannot
+      // single-type-import both namespaces' same-simple-named types
+      // (impl-review finding 2), and the qualified arms need no import.
       writeUsage(root, "package demo;\n"
-          + canonicalImports(row)
-          + "import " + javaxFqn(row) + ";\n"
-          + "import " + paramImports(row, "javax") + "\n"
           + "public class Usage implements jakarta.jms.MessageListener,"
           + " javax.jms.MessageListener {\n"
           + "  public void onMessage(jakarta.jms.Message message) { }\n"
@@ -304,23 +304,31 @@ final class GeneratedSpiSuperTypeMatrixTest {
       assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
           "demo.Usage#onMessage", 2);
     }));
-    tests.add(cell(row, "both-namespaces-single-overload", () -> {
-      Path root = root(row, "both-namespaces-single");
-      writeStubs(root, "jakarta", row);
-      writeStubs(root, "javax", row);
-      writeUsage(root, "package demo;\n"
-          + canonicalImports(row)
-          + "import " + javaxFqn(row) + ";\n"
-          + "import " + paramImports(row, "javax") + "\n"
+    tests.add(cell(row, "both-namespaces-single-overload-order-independent", () -> {
+      // Matrix row 19's order-independence pin: with only the jakarta
+      // overload declared, BOTH clause orders mint exactly 1 fact —
+      // the first-match engine minted order-dependently before CR-3.
+      Path jakartaFirstRoot = root(row, "both-namespaces-single-jakarta-first");
+      writeStubs(jakartaFirstRoot, "jakarta", row);
+      writeStubs(jakartaFirstRoot, "javax", row);
+      writeUsage(jakartaFirstRoot, "package demo;\n"
           + "public class Usage implements jakarta.jms.MessageListener,"
           + " javax.jms.MessageListener {\n"
           + "  public void onMessage(jakarta.jms.Message message) { }\n"
           + "}\n");
-      // Only the jakarta family's overload exists → 1 fact;
-      // order-independence (the javax-listed-first shape mints the same).
-      assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
+      assertSpiCount(
+          analyze(temp, framework(row), jakartaFirstRoot, row.metadataId(), true),
           "demo.Usage#onMessage", 1);
-      assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
+      Path javaxFirstRoot = root(row, "both-namespaces-single-javax-first");
+      writeStubs(javaxFirstRoot, "jakarta", row);
+      writeStubs(javaxFirstRoot, "javax", row);
+      writeUsage(javaxFirstRoot, "package demo;\n"
+          + "public class Usage implements javax.jms.MessageListener,"
+          + " jakarta.jms.MessageListener {\n"
+          + "  public void onMessage(jakarta.jms.Message message) { }\n"
+          + "}\n");
+      assertSpiCount(
+          analyze(temp, framework(row), javaxFirstRoot, row.metadataId(), true),
           "demo.Usage#onMessage", 1);
     }));
   }
@@ -628,7 +636,10 @@ final class GeneratedSpiSuperTypeMatrixTest {
       writeStubs(root, "jakarta", row);
       // Matrix row 21 (CR-5): `HttpServletRequest request[]` is a legal
       // ARRAY OVERLOAD — never the scalar callback. The parser must
-      // fold the name-side dims into the type so the selector declines.
+      // fold the name-side dims into the type so the selector declines;
+      // the WHITESPACE variant `request []` rides the same cell (the
+      // boundary shape the retired C-style arm once admitted —
+      // impl-review finding 4).
       String[] paramNames = canonicalParams(row, first.name()).split(", ");
       StringBuilder dims = new StringBuilder();
       for (int index = 0; index < paramNames.length; index++) {
@@ -643,6 +654,15 @@ final class GeneratedSpiSuperTypeMatrixTest {
           clause(row, simpleNameOf(jakartaFqn(row))),
           "  public void " + first.name() + "(" + dims + ") { }\n"));
       assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
+          firstCallee, 0);
+      Path whitespaceRoot = root(row, "name-side-dims-whitespace");
+      writeStubs(whitespaceRoot, "jakarta", row);
+      String whitespaceDims = dims.toString().replaceFirst("\\[\\]", " []");
+      writeUsage(whitespaceRoot, usage(row, canonicalImports(row),
+          clause(row, simpleNameOf(jakartaFqn(row))),
+          "  public void " + first.name() + "(" + whitespaceDims + ") { }\n"));
+      assertSpiCount(
+          analyze(temp, framework(row), whitespaceRoot, row.metadataId(), true),
           firstCallee, 0);
     }));
     tests.add(cell(row, "member-shape/type-side-array-dims-decline", () -> {
@@ -784,7 +804,11 @@ final class GeneratedSpiSuperTypeMatrixTest {
   /** The innermost-plus-member-chain body for a first-segment namesake (balanced by construction). */
   private static String namesakeChainBody(SpiRowSpec row) {
     String[] chain = jakartaFqn(row).split("\\.");
-    String innermostKind = row.clause() == ClauseForm.EXTENDS ? "class" : "interface";
+    // The innermost must be STATIC for EXTENDS rows (the usage extends
+    // it through the static wrappers; a non-static inner class needs an
+    // enclosing instance and fails javac — impl-review finding 1).
+    String innermostKind = row.clause() == ClauseForm.EXTENDS
+        ? "static class" : "interface";
     String source = innermostKind + " " + chain[chain.length - 1] + " { }\n";
     for (int index = chain.length - 2; index >= 1; index--) {
       source = "static class " + chain[index] + " {\n  " + source + "}\n";

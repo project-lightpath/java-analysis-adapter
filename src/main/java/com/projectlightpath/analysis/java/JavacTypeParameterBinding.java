@@ -15,9 +15,16 @@ import java.util.Set;
  * <p>Split from {@code SourceMetadataScannerTextLayer21} for PMD's
  * GodClass threshold (the {@code InheritedSuperclassResolution}
  * precedent); behavior is identical to the inlined form. Unparseable
- * clauses and unestablishable enclosing scopes abstain as bound —
- * fail closed, the decline direction (the #262 wildcard-resolution
- * precedent).
+ * clauses abstain as bound — fail closed, the decline direction (the
+ * #262 wildcard-resolution precedent). CONSTRUCTOR HOLE (impl-review
+ * finding 5, a documented residual): constructors are invisible to the
+ * method extraction (State:22-23 requires a return-type token), so a
+ * site inside a type-parameterized CONSTRUCTOR
+ * ({@code public <Message> Demo()}) finds no enclosing method and the
+ * check declines to admit — the same fabrication class, bounded by the
+ * landed rows (no SPI member is a constructor; the 3-arg consumers at
+ * constructor sites are the reflection lanes) and ledgered in
+ * RESOLUTION-266.
  */
 final class JavacTypeParameterBinding {
 

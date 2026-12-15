@@ -181,6 +181,12 @@ static List<Parameter> parameters(SourceFile file, String source) {
       String cleaned = maskAnnotationArguments(stripComments(raw))
           .replaceAll("@[A-Za-z_][\\w.]*", " ").trim();
       cleaned = cleaned.replaceAll("\\b(final|volatile|transient)\\b", "").trim();
+      // CR-5 boundary shape: whitespace inside/around array brackets
+      // (`String args []`, `int grid[ ]`) collapses to the tight form
+      // BEFORE the type/name split — the retired C-style arm once
+      // admitted `args []` and the plain split would corrupt both
+      // fields (impl-review finding 4).
+      cleaned = cleaned.replaceAll("\\s*\\[\\s*\\]", "[]").trim();
       if (cleaned.isBlank()) {
         continue;
       }
