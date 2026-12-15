@@ -13,9 +13,9 @@ abstract class SourceMetadataScannerTextLayer02 extends SourceMetadataScannerTex
 
   /**
    * #274 item 1 (4918885360): the same name-tail shape as
-   * TextLayer19's POST_NAME_DIMS relocation (group 1 here is the
-   * whole tail; the ranks move onto the returned type). Hoisted per
-   * the impl-review round-1 finding 7.
+   * TextLayer19's POST_NAME_DIMS relocation — the identifier part is
+   * ungrouped; group 1 is the bracket ranks appended to the returned
+   * type. Hoisted per the impl-review round-1 finding 7.
    */
   private static final java.util.regex.Pattern POST_NAME_DIMS =
       java.util.regex.Pattern
