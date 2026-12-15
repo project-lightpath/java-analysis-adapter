@@ -78,9 +78,9 @@ activeness, or attribution the observed surface does not prove.
 
 ## Gates (run on helios08, 2026-12-15, offloaded per coordinator)
 
-At GREEN head `dc0f34f3` and confirmed again at `a36a5388`, `34247ddb`, and
-`d06fd202` (the re-review-fix heads; logs `/tmp/269-adapter-test-*.log`,
-`/tmp/269-java-lint-*.log` on helios08):
+At GREEN head `dc0f34f3` and confirmed again at `a36a5388`, `34247ddb`,
+`d06fd202`, and `6d97c374` (the re-review-fix heads; logs
+`/tmp/269-adapter-test-*.log`, `/tmp/269-java-lint-*.log` on helios08):
 
 - `make adapter-test`: BUILD SUCCESS, exit 0 — zero failures across all
   surefire executions (final default-execution summary 332 tests, 0
@@ -177,6 +177,46 @@ CodeRabbit auto-reviewed the new heads:
   (red pre-fix: the false binding emitted), H36b the positive control;
   the `@Autowired` stub gains Spring's `required` flag for fixture
   fidelity.
+
+## CodeRabbit re-review round 3 (heads f688966d, 06:17/06:22Z)
+
+Five new Major findings plus a CR6-thread follow-up — all real, all
+fixed in GREEN_269d (`6d97c374`, RED_269d before it):
+
+1. **Non-initializing type lookups** (line 181): the one-arg
+   `getType`/`getBeanNamesForType` can initialize a lazy
+   `SmartFactoryBean`, letting the capture observe a factory its own
+   lookup created. Every harness lookup now uses the two-arg
+   `getType(name, false)` and the three-arg
+   `getBeanNamesForType(type, true, false)`; a type unreadable without
+   initialization abstains. The mini's one-arg forms model Spring's
+   initializing variants via `TYPE_LOOKUP_INITIALIZED`, and the lane
+   pins the harness never trips them (H41, threaded through
+   `CaptureRun`).
+2. **Constructor raw/generic array mismatch** (line 520): a non-static
+   inner class with a generic-signature constructor has more raw than
+   generic parameters (probed empirically: raw 2 / gen 1) — the
+   mismatch now skips the constructor points instead of aborting the
+   whole capture (H42).
+3. **Invariant concrete generic arguments** (line 737): Spring matches
+   concrete arguments exactly — `Repo<Child>` does not satisfy
+   `Repo<Parent>`. Rule E now uses invariant equality (H38).
+4. **Bounded wildcard constraints** (line 770): `Repo<? extends User>`
+   rejects `Repo<Order>` and accepts `Repo<User>` — bounds enforced on
+   both sides (H37/H37b).
+5. **Nested type-variable substitution** (line 785):
+   `Base<T> implements Repo<List<T>>` with `OrderRepo extends
+   Base<Order>` resolves to `Repo<List<Order>>` — the BFS substitution
+   is applied lazily into nested comparison (H39).
+6. **Factory-method declared return type** (line 824): `@Bean
+   Repo<Order>` returning `GenericRepo<Order>` resolves its generic
+   identity from the DECLARED return type (reflected off the
+   configuration class), falling back to the runtime class only for
+   raw/type-variable returns (H40/H40b).
+
+Gates at `6d97c374`: adapter-test exit 0 (332 tests, zero failures),
+java-lint exit 0 (logs `/tmp/269-adapter-test-5.log`,
+`/tmp/269-java-lint-5.log` on helios08); the H lane is 57/57.
 
 ## Review-loop record
 
