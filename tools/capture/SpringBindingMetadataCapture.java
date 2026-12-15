@@ -141,18 +141,19 @@ public final class SpringBindingMetadataCapture {
       // the requested path (CodeRabbit round-6). Files.write can leave a
       // truncated file behind when it throws mid-write; the temp-sibling
       // plus atomic move keeps any existing envelope intact on failure.
-      Path outputPath = Paths.get(output);
+      Path outputPath = Paths.get(output).toAbsolutePath();
+      // A relative --output spelling has no parent in the input path —
+      // resolve it from the absolute path (CodeRabbit round-7).
       Path temporary = Files.createTempFile(outputPath.getParent(),
           outputPath.getFileName() + ".capture-", ".tmp");
       try {
         Files.write(temporary, json.getBytes(StandardCharsets.UTF_8));
-        try {
-          Files.move(temporary, outputPath,
-              java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-        } catch (java.nio.file.AtomicMoveNotSupportedException movedDifferently) {
-          Files.move(temporary, outputPath,
-              java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        }
+        // Strictly atomic: the Java 8 API permits an incomplete target
+        // after a failed non-atomic move, and a partial envelope must
+        // never appear at the requested path — fail (and clean up) when
+        // atomic moves are unavailable instead of degrading.
+        Files.move(temporary, outputPath,
+            java.nio.file.StandardCopyOption.ATOMIC_MOVE);
       } catch (Throwable writeFailed) {
         try {
           Files.deleteIfExists(temporary);
@@ -418,6 +419,15 @@ public final class SpringBindingMetadataCapture {
       candidateType = normalize(identityType.getName());
       kind = repositoryMarker != null && repositoryMarker.isAssignableFrom(identityType)
           ? "repository" : "component";
+    } else if (factoryMethod != null) {
+      // CodeRabbit round-7: a PRODUCER row's identity is the declared
+      // return type, preserved as-is — a concrete repository return
+      // (@Bean JpaAccountRepository) must not be rewritten to its
+      // repository interface, which would break the source producer
+      // join; the interface selection below stays for component-scanned
+      // beans (PLAN-258 F5).
+      candidateType = normalize(identityType.getName());
+      kind = "component";
     } else {
       // CR2: factory-method rows carry the product identity; ordinary
       // rows carry the recovered source identity.
@@ -696,14 +706,18 @@ public final class SpringBindingMetadataCapture {
   // Rule E: generics-as-qualifiers verification. Spring 5.3 resolves
   // injection points against the FULL parameterized type: generic
   // arguments act as autowiring qualifiers, matched INVARIANTLY for
-  // concrete arguments, with wildcard bounds enforced and type
-  // variables substituted through nested arguments; a factory-method
-  // bean's generic identity is its DECLARED return type. The erased
-  // type-match cannot see any of this, so the declared generic
-  // arguments are verified before a binding is attributed. Unverifiable
-  // shapes (raw instantiations, unresolved type variables) carry no
-  // generic constraint in Spring either and stay compatible —
-  // abstaining them would lose every raw-typed bean (H9's shape).
+  // concrete arguments, with wildcard bounds enforced (on the injection
+  // point), type variables substituted through nested arguments, and a
+  // factory-method bean's generic identity read from its DECLARED return
+  // type. The erased type-match cannot see any of this, so the declared
+  // generic arguments are verified before a binding is attributed, and
+  // any shape whose compatibility cannot be ESTABLISHED (raw
+  // instantiations, unresolved type variables, mixed forms) abstains —
+  // the conservative rule. Note the capture rule is deliberately
+  // stricter than Spring's autowiring in one place: the autowiring path
+  // may still inject a raw/unresolved bean where isTypeMatch rejects
+  // (CodeRabbit round-6 probes), and capture abstains rather than guess
+  // which behavior applies.
   // ---------------------------------------------------------------------
 
   /**
@@ -751,9 +765,8 @@ public final class SpringBindingMetadataCapture {
         }
         Object[] resolution = genericArgumentsOf(declaredRaw, returnRaw, seed);
         if (resolution == null) {
-          // Raw or unresolvable instantiation: Spring's isTypeMatch
-          // REJECTS it against a parameterized member (probed against
-          // 5.3.31) — abstain.
+          // Raw or unresolvable instantiation: capture cannot ESTABLISH
+          // generic compatibility — abstain, the conservative rule.
           return false;
         }
         return compareResolvedArguments(declared, resolution);
