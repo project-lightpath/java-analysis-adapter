@@ -140,18 +140,26 @@ final class EntrySurfaceCoverageLedger {
             "#262",
             "Covered by FrameworkMainMethodScanning; no identity exposure (no framework"
                 + " annotation). Listed so the enumeration is complete."),
-        // 7. Quartz jobs (inheritance-based identity; SPI-super-type row candidate).
+        // 7. Quartz jobs (inheritance-based identity; registry-b rows, LEGACY consult).
         new OutOfCoverageEntry(
             "quartz-job-entrypoints",
             "FALSE_SILENCE",
             "COVERED_LEGACY_SEAM",
-            "#262",
-            "Covered by QuartzJobRegistrationScanning with INHERITANCE-based identity"
-                + " (implements org.quartz.Job / extends QuartzJobBean, :19-21/:35-37)"
-                + " and its own registrar-site model, minting framework_entrypoint facts"
-                + " via BoundedFrameworkModelEntrypointFacts.quartzFacts (:230-285)."
-                + " An SPI-super-type ROW candidate in the follow-up (the registry-b"
-                + " shape is its natural home), never an annotation row."),
+            "#266",
+            "Covered by QuartzJobRegistrationScanning with INHERITANCE-based"
+                + " identity now carried as the two SPI registry rows"
+                + " (quartz-job: implements org.quartz.Job; quartz-job-bean:"
+                + " extends QuartzJobBean) consulted in LEGACY guard mode"
+                + " (SpiClauseResolution, #266 REFACTOR): arm-B keeps the"
+                + " body-scoped shadow guard (the self-member over-decline,"
+                + " pinned), arm-A keeps implementsNamedInterface verbatim"
+                + " (the NO-guard ADMIT-direction gap, pinned) — both"
+                + " behavior-identical to the pre-#266 forms, closing either"
+                + " is a follow-up behavior change, owner's call. The"
+                + " registrar-site model mints framework_entrypoint facts"
+                + " via BoundedFrameworkModelEntrypointFacts.quartzFacts"
+                + " (:230-285); the registrar DISCOVERY seam"
+                + " (QuartzRegistrarSiteScanning) is #267's, untouched."),
         // 8. Spring lifecycle callbacks.
         new OutOfCoverageEntry(
             "spring-lifecycle-callbacks",

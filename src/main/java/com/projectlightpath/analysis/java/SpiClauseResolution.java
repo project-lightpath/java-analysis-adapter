@@ -136,6 +136,64 @@ final class SpiClauseResolution {
     return Optional.of(fqn);
   }
 
+  // ------------------------------------------------------------------
+  // The LEGACY-mode consults (the quartz migration, PLAN-266 §1.6):
+  // reproduce the pre-#266 gate's resolution forms EXACTLY —
+  // behavior-identity under the zero-edit constraint. Arm precedence
+  // stays in QuartzJobRegistrationScanning's flow (arm-B first, arm-A
+  // only on arm-B decline); the registrar-site DISCOVERY, the registrar
+  // matching, and the quartzFacts evidence shape are untouched (#267's
+  // seam).
+  // ------------------------------------------------------------------
+
+  /**
+   * Arm-B, LEGACY mode: the body-scoped shadow guard (fires on
+   * SELF-members — the preserved FALSE-SILENCE over-decline pinned by
+   * {@code QuartzSpiMigrationPinTest}; javac binds the import per
+   * JDK-4901280) + the inherited-namesake walk +
+   * {@code resolveKnownFrameworkType} against the row's one-FQN set.
+   */
+  static boolean legacyExtends(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String typeName,
+      SpiSuperTypeRegistry.SpiSuperTypeRow row) {
+    String spelling =
+        InheritedSuperclassResolution.firstSuperclassSpelling(file, typeName);
+    if (spelling == null) {
+      return false;
+    }
+    if (spelling.indexOf('.') < 0
+        && (SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+                file, spelling, typeName)
+            || InheritedSuperclassResolution.inheritedMemberTypeShadowsImport(
+                scanner, file, spelling, typeName))) {
+      return false;
+    }
+    String fqn = row.canonicalFqns().get(0);
+    return scanner
+        .resolveKnownFrameworkType(spelling, file, Set.of(fqn))
+        .filter(fqn::equals)
+        .isPresent();
+  }
+
+  /**
+   * Arm-A, LEGACY mode: {@code implementsNamedInterface} VERBATIM over
+   * the row's FQN — NO shadow guards (the preserved ADMIT-direction
+   * gap pinned by {@code QuartzSpiMigrationPinTest}: a member/inherited
+   * namesake binds the clause under javac while the gate admits
+   * org.quartz.Job — fact-level fabrication bounded by the registrar
+   * seam). Closing either gap is a follow-up behavior change, the
+   * owner's call.
+   */
+  static boolean legacyImplements(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String typeName,
+      SpiSuperTypeRegistry.SpiSuperTypeRow row) {
+    return scanner.implementsNamedInterface(file, typeName, row.canonicalFqns().get(0));
+  }
+
   private static Set<String> canonicalSet(SpiSuperTypeRegistry.SpiSuperTypeRow row) {
     return Set.copyOf(row.canonicalFqns());
   }
