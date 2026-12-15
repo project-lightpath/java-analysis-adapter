@@ -337,11 +337,30 @@ requires "the canonical arguments are EMPTY". Two shapes leak through:
   the mirror retains `{"<error>"}` — a value-bearing, unreadable
   conflict).
 
-**Fix**: the gate fires ONLY for the intended shape —
-`canonicalArguments.isEmpty()` AND every RAW-VISIBLE simple occurrence
-of the name carries BLANK arguments (the no-arg case; a value-bearing
-occurrence with an unanswerable mirror keeps the fail-close). Applied
-to both class and method rows.
+**Fix** (plan-review round 5, findings 1-2 — the gate keeps ALL
+conjuncts; the two-conjunct draft re-opened the silent-skip class):
+the gate demotes ONLY when ALL FOUR hold —
+1. `trusted != null` (the probe fired on a raw-visible simple
+   occurrence — the escape shapes, raw-visible EMPTY, keep the
+   fail-close; the vacuous all-blank of an empty occurrence set can
+   never demote alone);
+2. `canonicalArguments.isEmpty()` (closes leak (a): canonical-present
+   parity conflicts fail closed);
+3. every raw-visible SIMPLE occurrence of the name carries BLANK
+   arguments — predicate pinned as
+   `annotationOccurrences(rawBlock, name)` filtered to
+   `annotationType == simpleName` (qualified spellings excluded; they
+   are closed by conjunct 2), all `arguments().isBlank()` (closes
+   leak (b): `@Profile(MISSING)` is value-bearing);
+4. the covering mirror's explicit-value map is EMPTY
+   (`uniqueMirror(mirrors, "Profile", canonicalSet)
+   .map(m -> m.values().isEmpty()).orElse(true)` — closes the hybrid
+   of an escape-spelled value-bearing occurrence beside a value-nested
+   no-arg wildcard occurrence: the `{"<error>"}` mirror is
+   value-bearing, so the block fails closed, exactly the #216
+   sentinel semantics; the §1.3b no-arg pin's own shape — a resolved
+   no-arg stub — has an empty value map and stays green).
+Applied to both class and method rows.
 
 ### 4.2 N2 (JFCV:255) — the trusted arm misuses the answeredConflict tag
 
@@ -366,9 +385,24 @@ is superseded by the fix.
   `@Profile(MISSING)` beside `@Override(@Profile("production"))` under
   a wildcard import → `javacProfileAbstention` PRESENT (the fail-close
   preserved), the "production" value NOT minted. RED on the unfixed
-  tree (the gate recovers it).
+  tree (the gate recovers it). Constructibility (plan-review round 5,
+  finding 3): the cell carries the `demo.Override` carrier (the
+  suite's NON_QUALIFIER wrap shape,
+  ConditionProfileSurfaceMatrixSupport) AND the Profile STUB — MISSING
+  is an unresolved CONSTANT (the #216 `<error>` shape), so an absent
+  stub would make the TYPE unresolved and fire the RED for the wrong
+  reason.
 - The axis-14 re-baseline (N2): trusted + declined sibling → NO
   abstention, the trusted evidence present, the marker present.
+
+### 4.3b The comment sweep (plan-review round 5, finding 4)
+
+The N2 tag change contradicts the §1.3-era prose —
+JavacFrameworkConditionValues:78 ("answeredConflict-state"), the class
+javadoc :71-86, FrameworkConditionProfileValues:118-121, and §1.3's
+own wording — all revised to the ordinary-evidence semantics
+(mirror-provable conflicts keep `answeredConflict`; the trusted arm's
+sources are ordinary evidence).
 
 ### 4.4 Gates and loop
 
