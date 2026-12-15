@@ -15,6 +15,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -46,9 +47,21 @@ class JavacAbstentionEvidenceTest {
 
   @TempDir Path temp;
 
+  /** The saved incoming flag value (K231, 4935586493). */
+  private String savedIncomingFlag;
+
+  @BeforeEach
+  void saveIncomingFlag() {
+    savedIncomingFlag = System.getProperty(FLAG);
+  }
+
   @AfterEach
   void clearFlag() {
-    System.clearProperty(FLAG);
+    if (savedIncomingFlag == null) {
+      System.clearProperty(FLAG);
+    } else {
+      System.setProperty(FLAG, savedIncomingFlag);
+    }
   }
 
   // C1: a proxy target whose owner file declares a nested type makes the

@@ -39,14 +39,25 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
 final class ObserverTabArrayDimensionsIndexOffTest {
   @TempDir Path temp;
 
+  /** The saved incoming flag value (K231, 4935586493). */
+  private String savedIncoming;
+
   @BeforeEach
   void optOut() {
+    // K231 (4935586493): save the incoming value first — the restore
+    // must return it (clear only if initially absent), never destroy
+    // an operator's -Dflpath.java.symbolindex setting.
+    savedIncoming = System.getProperty("flpath.java.symbolindex");
     System.setProperty("flpath.java.symbolindex", "false");
   }
 
   @AfterEach
   void restore() {
-    System.clearProperty("flpath.java.symbolindex");
+    if (savedIncoming == null) {
+      System.clearProperty("flpath.java.symbolindex");
+    } else {
+      System.setProperty("flpath.java.symbolindex", savedIncoming);
+    }
   }
 
   /**
@@ -64,8 +75,13 @@ final class ObserverTabArrayDimensionsIndexOffTest {
    */
   @Test
   void k231RestoreReturnsTheIncomingValue() {
-    String trueIncoming = System.getProperty("flpath.java.symbolindex");
-    // plant the bug shape: an incoming "false"
+    // The class's @BeforeEach has ALREADY saved the JVM's true
+    // incoming (and set the opt-out) by the time any cell body runs —
+    // the TRUE incoming is the savedIncoming field, never a fresh
+    // getProperty (which reads the @BeforeEach's own write).
+    String trueIncoming = savedIncoming;
+    // plant the bug shape: simulate a JVM started with
+    // -Dflpath.java.symbolindex=false
     System.setProperty("flpath.java.symbolindex", "false");
     optOut();
     restore();
@@ -75,12 +91,22 @@ final class ObserverTabArrayDimensionsIndexOffTest {
             + "leaks its opt-out state into the JVM and destroys an "
             + "operator's -Dflpath.java.symbolindex=false (pre-fix the "
             + "unconditional clearProperty did exactly that — 4935586493)");
-    // null-safe re-drive with the TRUE incoming (the precedent's form)
+    // null-safe re-drive with the TRUE incoming THROUGH THE PAIR (the
+    // precedent's form, REV-4 round-3 finding 5): a bare restore of
+    // trueIncoming would leave savedIncoming pointing at the PLANTED
+    // value, and the class @AfterEach would re-leak it — the exact
+    // leak class this pin guards. Re-driving the pair makes the
+    // saved field consistent with the true incoming again.
     if (trueIncoming == null) {
       System.clearProperty("flpath.java.symbolindex");
     } else {
       System.setProperty("flpath.java.symbolindex", trueIncoming);
     }
+    optOut();
+    restore();
+    assertEquals(trueIncoming, System.getProperty("flpath.java.symbolindex"),
+        "the re-drive returns the TRUE incoming (this cell's own "
+            + "cleanup — the C7vvk leak check for the cleanup itself)");
   }
 
   @Test
