@@ -28,6 +28,17 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
           .map(value -> value + "[]");
     }
     String reference = normalized;
+    // CR-6 (#266, matrix row 22): a method or enclosing-type
+    // type-parameter binding shadows the imports (JLS 6.3/8.1.2) —
+    // `<HttpServletRequest> void doPost(HttpServletRequest ...)` makes
+    // the parameter denote the TYPE VARIABLE, never the imported
+    // interface. The check SHORT-CIRCUITS the whole resolution (before
+    // resolveOwnerType AND before the offset-blind fallback, which
+    // admits a single-type import unconditionally); an unparseable
+    // clause abstains, fail closed.
+    if (JavacTypeParameterBinding.binds(reference, sourceFile, siteOffset)) {
+      return Optional.empty();
+    }
     return resolveOwnerType(reference, sourceFile, siteOffset)
         .or(() -> resolveReferenceType(reference, sourceFile));
   }
