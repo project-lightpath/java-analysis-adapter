@@ -1926,6 +1926,66 @@ class SpringBindingMetadataCaptureTest {
     assertEquals("userRepo", onlyBinding(envelope).path("candidateId").asText());
   }
 
+  /** H54: a producer declared to return a CONCRETE repository
+   *  implementation keeps the declared return type as candidateType — the
+   *  repository-interface selection rewrites only component-scanned beans;
+   *  rewriting a concrete producer return would break the source join
+   *  (CodeRabbit round-7). */
+  @Test
+  void h54ConcreteRepositoryProducerKeepsDeclaredReturn() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("accountRepository", "demo.JpaAccountRepository",
+            "accountRepository", "demo.Config", new String[0])
+        .bean("service", "demo.AccountService",
+            new String[] {"accountRepository"})
+        .sources(
+            "package demo;\n"
+                + "public interface AccountRepository extends\n"
+                + "    org.springframework.data.repository.Repository {}\n",
+            "package demo;\n"
+                + "public class JpaAccountRepository implements AccountRepository {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static JpaAccountRepository accountRepository()\n"
+                + "      { return new JpaAccountRepository(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class AccountService {\n"
+                + "  public AccountService(AccountRepository repository) {}\n"
+                + "}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "accountRepository");
+    assertEquals("producer", row.path("kind").asText());
+    assertEquals("demo.JpaAccountRepository", row.path("candidateType").asText(),
+        "the declared concrete return type is the producer identity — the"
+            + " repository-interface selection must not rewrite it");
+  }
+
+  /** H55: a relative --output path (no parent directory in the input
+   *  spelling) must not break the atomic write — the parent resolves from
+   *  the absolute path (CodeRabbit round-7). */
+  @Test
+  void h55RelativeOutputPathWritesAtomically() throws Exception {
+    Path relative = Path.of("bindings-relative-capture-test.json");
+    Files.deleteIfExists(relative);
+    CaptureRun run = compileAndBoot(new Fixture()
+        .bean("accountService", "demo.AccountService", new String[] {"accountRepository"})
+        .bean("accountRepository", "demo.AccountRepository", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface AccountRepository {}\n",
+            "package demo;\n"
+                + "public class AccountService {\n"
+                + "  public AccountService(AccountRepository repository) {}\n"
+                + "}\n")
+        .appPackages("demo")
+        .outputOverride(relative.toString()));
+    assertEquals(0, run.exitCode(), "a relative output path must capture");
+    assertTrue(Files.exists(relative));
+    Files.deleteIfExists(relative);
+  }
+
   /** H34: an autowire-candidate=false type-match singleton is not
    *  selection evidence — Rule C abstains it. */
   @Test
@@ -2100,6 +2160,7 @@ class SpringBindingMetadataCaptureTest {
     private final List<Object[]> beans = new ArrayList<>();
     private String appPackages = "demo";
     private boolean contextNull;
+    private String outputOverride;
     private final List<String> extraArgs = new ArrayList<>();
 
     Fixture sources(String... files) {
@@ -2119,6 +2180,13 @@ class SpringBindingMetadataCaptureTest {
 
     Fixture contextNull(boolean value) {
       contextNull = value;
+      return this;
+    }
+
+    /** PLAN-269 round-7: run the capture against this --output spelling
+     *  (H55 pins the relative-path atomic write). */
+    Fixture outputOverride(String value) {
+      outputOverride = value;
       return this;
     }
 
@@ -2374,7 +2442,8 @@ class SpringBindingMetadataCaptureTest {
         .getField("CONTEXT");
     contextHook.set(null, context);
 
-    Path outputFile = temp.resolve("bindings.json");
+    Path outputFile = fixture.outputOverride != null
+        ? java.nio.file.Paths.get(fixture.outputOverride) : temp.resolve("bindings.json");
     Files.deleteIfExists(outputFile);
     // The harness prints its failure message to System.err (visible in the
     // surefire log); the cell assertions pin the exit code and the absent
