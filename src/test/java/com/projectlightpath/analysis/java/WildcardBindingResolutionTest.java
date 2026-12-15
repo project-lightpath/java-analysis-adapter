@@ -448,8 +448,9 @@ final class WildcardBindingResolutionTest {
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
-    assertRoutePaths(facts, CALLEE, List.of("/items"),
-        "the class-level wildcard @Path is untrusted: the route keeps the method path only");
+    // The class-level wildcard @Path is untrusted: the route keeps the
+    // method path only.
+    assertRoutePaths(facts, CALLEE, List.of("/items"));
     assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
   }
 
