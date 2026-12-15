@@ -666,6 +666,11 @@ public final class SpringBindingMetadataCapture {
     // class of `@Bean Repo<Order> orderRepo()` leaves `T` unresolved
     // while the declared return type carries `Order`.
     Type returnType = factoryMethodGenericReturnType(factory, definition);
+    if (returnType == AMBIGUOUS_FACTORY_RETURN) {
+      // Overloaded factory methods with disagreeing return types: which
+      // method produced the bean is unobservable — abstain.
+      return false;
+    }
     if (returnType instanceof ParameterizedType
         && ((ParameterizedType) returnType).getRawType()
             .equals(declared.getRawType())) {
@@ -694,6 +699,10 @@ public final class SpringBindingMetadataCapture {
    * reflected off the configuration class; null when unavailable (not a
    * factory-method bean, unreadable declaring class, no method match, or
    * a raw/type-variable return — the runtime class is the fallback).
+   * Factory methods WITH parameters are resolved too; overloaded methods
+   * must agree on their generic return type or the shape is ambiguous —
+   * the caller treats ambiguity as incompatible (abstention, the safe
+   * direction).
    */
   private static Type factoryMethodGenericReturnType(Object factory, Object definition)
       throws Exception {
@@ -714,15 +723,33 @@ public final class SpringBindingMetadataCapture {
     if (declaringClass == null) {
       return null;
     }
+    Type agreed = null;
     for (Method method : declaringClass.getDeclaredMethods()) {
-      if (method.getName().equals(factoryMethod)
-          && method.getParameterTypes().length == 0) {
-        Type returnType = method.getGenericReturnType();
-        return returnType instanceof ParameterizedType ? returnType : null;
+      if (!method.getName().equals(factoryMethod)) {
+        continue;
+      }
+      Type returnType = method.getGenericReturnType();
+      if (!(returnType instanceof ParameterizedType)) {
+        continue;
+      }
+      if (agreed == null) {
+        agreed = returnType;
+      } else if (!agreed.equals(returnType)) {
+        // Ambiguous overloads: which method produced the bean is not
+        // observable — abstain rather than guess.
+        return AMBIGUOUS_FACTORY_RETURN;
       }
     }
-    return null;
+    return agreed;
   }
+
+  /** Marker: overloaded factory methods with disagreeing return types. */
+  private static final Type AMBIGUOUS_FACTORY_RETURN = new Type() {
+    @Override
+    public String toString() {
+      return "<ambiguous factory return type>";
+    }
+  };
 
   /**
    * True when the bound bean's instantiation of the declared
@@ -866,28 +893,11 @@ public final class SpringBindingMetadataCapture {
         }
         return true;
       }
-      // Different raw types: resolve the bean's instantiation of the
-      // declared raw (e.g. a CustomList<Order> under a declared
-      // List<User>) — unverifiable or unrelated shapes abstain (the
-      // safe direction), verified-compatible shapes emit.
-      if (declaredRaw.isAssignableFrom(beanRaw)) {
-        Object[] nested = genericArgumentsOf(declaredRaw, beanRaw);
-        if (nested == null) {
-          return true;
-        }
-        @SuppressWarnings("unchecked")
-        Type[] nestedArguments = (Type[]) nested[0];
-        Type[] declaredArguments = declaredParameterized.getActualTypeArguments();
-        if (nestedArguments.length != declaredArguments.length) {
-          return true;
-        }
-        for (int i = 0; i < nestedArguments.length; i++) {
-          if (!argumentCompatible(declaredArguments[i], nestedArguments[i], substitution)) {
-            return false;
-          }
-        }
-        return true;
-      }
+      // Different nested raw types: probed against Spring 5.3.31's
+      // ResolvableType (GenericTypeAwareAutowireCandidateResolver's
+      // check), generics-as-qualifiers matching is EXACT —
+      // Repo<ArrayList<User>> does not satisfy Repo<List<User>>, an
+      // assignable-but-unequal raw is a mismatch.
       return false;
     }
     return true;
