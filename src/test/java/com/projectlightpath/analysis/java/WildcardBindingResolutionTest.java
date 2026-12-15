@@ -234,9 +234,9 @@ final class WildcardBindingResolutionTest {
     write(testRoot, "demo/Path.java",
         "package demo;\npublic @interface Path { String value() default \"\"; }\n");
     write(testRoot, "demo/PathAgain.java",
-        "package demo;\npublic class PathAgain {\n"
-        + "  public @interface Path { String value() default \"\"; }\n"
-        + "}\n");
+        "package demo;\n"
+        + "@interface Path { String value() default \"\"; }\n"
+        + "public class PathAgain { }\n");
     SemanticCallFacts facts = quarkusRoutes(root, testRoot, null, null);
     assertRoutePaths(facts, CALLEE, List.of("/api"));
     assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
@@ -808,12 +808,17 @@ final class WildcardBindingResolutionTest {
 
   private static void compileClasses(Path classes, String packageName, String source)
       throws IOException {
-    Path sourceFile = classes.resolveSibling("compile-src").resolve(packageName + "/Type.java");
+    String declaredName = source.replaceAll("(?s).*?(?:@?interface|class|enum|record)\\s+(\\w+).*", "$1");
+    Path sourceFile = classes.resolveSibling("compile-src")
+        .resolve(packageName + "/" + declaredName + ".java");
     Files.createDirectories(sourceFile.getParent());
     Files.writeString(sourceFile, source);
     Files.createDirectories(classes);
-    ToolProvider.getSystemJavaCompiler().run(null, null, null,
+    int code = ToolProvider.getSystemJavaCompiler().run(null, null, null,
         "-d", classes.toString(), sourceFile.toString());
+    if (code != 0) {
+      throw new IllegalStateException("fixture classfile compile failed: " + sourceFile);
+    }
   }
 
   private static List<SemanticCallFacts.Fact> entrypoints(

@@ -586,16 +586,29 @@ final class WildcardBindingResolution {
     return Optional.empty();
   }
 
-  /** The walked file's own type name for the resolved superclass spelling. */
+  /**
+   * The walked file's declared name ($-form) for the resolved
+   * superclass spelling — matched with dot/dollar tolerance against
+   * the spelling, returning the renderer's {@code typeContaining}
+   * form so rung 4's member-owner comparison aligns.
+   */
   private static String fullUniverseTypeNameOf(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile superclass,
       String spelling,
       SourceMetadataScannerState.SourceFile file) {
+    String dottedSpelling = spelling.indexOf('.') >= 0
+        ? spelling : null;
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(superclass)) {
+      String declared = scanner.typeContaining(superclass, type.start());
       if (spelling.equals(type.name()) && !isNested(superclass, type)) {
-        return scanner.typeContaining(superclass, type.start());
+        return declared;
+      }
+      if (dottedSpelling != null
+          && declared.replace('$', '.').equals(dottedSpelling)
+          && !isNested(superclass, type)) {
+        return declared;
       }
     }
     return null;
