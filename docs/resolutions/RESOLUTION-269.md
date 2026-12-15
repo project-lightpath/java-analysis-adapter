@@ -79,9 +79,9 @@ activeness, or attribution the observed surface does not prove.
 ## Gates (run on helios08, 2026-12-15, offloaded per coordinator)
 
 At GREEN head `dc0f34f3` and confirmed again at `a36a5388`, `34247ddb`,
-`d06fd202`, `6d97c374`, `e4da6e31`, and `26644752` (the re-review-fix
-heads; logs `/tmp/269-adapter-test-*.log`, `/tmp/269-java-lint-*.log` on
-helios08):
+`d06fd202`, `6d97c374`, `e4da6e31`, `26644752`, and `db9b6156` (the
+re-review-fix heads; logs `/tmp/269-adapter-test-*.log`,
+`/tmp/269-java-lint-*.log` on helios08):
 
 - `make adapter-test`: BUILD SUCCESS, exit 0 — zero failures across all
   surefire executions (final default-execution summary 332 tests, 0
@@ -301,6 +301,49 @@ erased-spelling rule lives on in the matching controls).
 Gates at `26644752`: adapter-test exit 0 (332 tests, zero failures),
 java-lint exit 0; the H lane is 70/70 (logs `/tmp/269-adapter-test-7.log`,
 `/tmp/269-java-lint-7.log` on helios08).
+
+## CodeRabbit re-review round 6 (heads aafae9e4/db9b6156, 08:5x + two 05:16 threads)
+
+Eight findings (two from the 05:16 round, read late; six new) — all
+fixed in GREEN_269g (`db9b6156`, RED_269g before it):
+
+1. **Producer identity is the declared factory-method return type**
+   (05:16 thread, Major): `@Bean Gateway gateway()` returning
+   StripeGateway now emits `candidateType=demo.Gateway` (the source
+   producer's type) — the runtime product class stays the
+   member-discovery target; ambiguous overloads abstain the row (H52).
+2. **Enhanced configuration beans recover their source ancestor**
+   (05:16 thread, Minor): the `resolveSourceType` walk applies to
+   configuration beans whose runtime AND definition class are the
+   CGLIB subclass — their candidate row and bindings survive; the
+   separate abstention for enhanced factory products is kept (H53).
+3. **H9 wording** (Minor): comments and assertions now say capture
+   cannot ESTABLISH generic compatibility (the conservative rule) —
+   CodeRabbit's own probe showed the autowiring path still injects raw
+   beans even where isTypeMatch rejects; we adopted that framing.
+4. **H41b** (Minor): a parameterized-member positive cell
+   (`UserRepo implements Repo<User>`) checks the flag on a path that
+   reaches Rule E's lookups.
+5. **H42 edge** (Minor): `Outer implements Repo<String>` +
+   `Inner(Repo<String>)` — a positional mispairing of the shorter
+   generic array now PASSES Rule E and would emit, so the
+   sibling-only assertion discriminates.
+6. **Atomic envelope write** (Minor): temp sibling + ATOMIC_MOVE
+   (REPLACE_EXISTING fallback) + cleanup — a mid-write failure can no
+   longer leave a partial envelope at the requested path.
+7. **Type-substitution cycle guard** (Major): a repeated type variable
+   resolves to unresolvable and the binding abstains instead of
+   stalling the capture. (The first draft used Java 9's
+   `Integer.identityHashCode`; the lane's `--release 8` standalone
+   compile caught it — the CR9 machinery proving itself.)
+8. **Candidate wildcards do not prove concrete bindings** (Major): a
+   `Repo<? extends User>` factory return no longer binds a `Repo<User>`
+   member (their probe: the field stays unset); wildcards stay honored
+   on the injection point (H51).
+
+Gates at `db9b6156`: adapter-test exit 0 (332 tests, zero failures),
+java-lint exit 0; the H lane is 74/74 (logs `/tmp/269-adapter-test-8.log`,
+`/tmp/269-java-lint-8.log` on helios08).
 
 ## Review-loop record
 
