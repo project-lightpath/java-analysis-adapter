@@ -385,8 +385,10 @@ finding plus the two lingering threads:
    `demo.Gateway`, vendor runtime class) stays inside and emits its
    declared identity instead of being dropped (H56b). The identity
    resolution moved into a `producerIdentityType` helper the gate
-   shares; generated identities and ambiguous overloads abstain as
-   before. Fixed in GREEN_269j (`dd43daa9`).
+   shares. Fixed in GREEN_269j (`dd43daa9`). Its follow-up restored
+   the CR2 residual the refactor had dropped — a GENERATED runtime
+   product abstains even behind a resolvable declared identity (H57;
+   GREEN_269k `171895e1`).
 2. **Atomic-write thread**: CodeRabbit confirmed the fix at 10:00
    ("Thanks for fixing this ... Review thread resolved"); the resolved
    flag lagged while reviews were paused.
@@ -395,10 +397,10 @@ finding plus the two lingering threads:
 
 **Gate-host fallback**: helios08 became unreachable (DNS failure,
 retried over several minutes) during this round — the gates ran
-LOCALLY per the coordinator's fallback guidance at `dd43daa9`:
-adapter-test exit 0 (332 tests, zero failures), java-lint exit 0
-(`/tmp/269-local-adapter-test.log`, `/tmp/269-local-java-lint.log`);
-the H lane is 78/78.
+LOCALLY per the coordinator's fallback guidance at `dd43daa9` and
+again at `171895e1`: adapter-test exit 0 (332 tests, zero failures),
+java-lint exit 0 (`/tmp/269-local-adapter-test*.log`,
+`/tmp/269-local-java-lint*.log`); the H lane is 79/79.
 
 ## Review-loop record
 
