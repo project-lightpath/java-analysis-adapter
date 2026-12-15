@@ -170,13 +170,13 @@ would have proven); the ledger contradiction eliminated. Receipts:
 RED 3 failures exactly as predicted (the tab-main and compact-sibling
 retain/admit pins + the nested-binder fabrication cell); GREEN 119
 matrix + 5 consistency + 2 pins + 8 ledger + 420 entrypoint-facts;
-full adapter-test 1882 + 1 + 332 zero failures; java25-e2e 14/14;
+full adapter-test 1883 + 1 + 332 zero failures; java25-e2e 14/14;
 lint PASS.
 
 ## Evidence (EVIDENCE_266 receipts)
 
 - `make adapter-test` (final tree, helios08, digest-pinned JDK):
-  zero failures — default 1882 + large-archive 1 + sootup 332; the
+  zero failures — default 1883 + large-archive 1 + sootup 332; the
   java25-e2e lane 14/14 under the pinned JDK 25.
 - `make java-lint` (final tree): PASS — "no findings outside the
   reviewed baseline".
