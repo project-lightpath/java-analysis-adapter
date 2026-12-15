@@ -2,7 +2,6 @@ package com.projectlightpath.analysis.java;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Issue #94 §2: the Quartz job registration model. A job implementation is
@@ -32,9 +31,6 @@ import java.util.Set;
  */
 final class QuartzJobRegistrationScanning {
 
-  private static final String QUARTZ_JOB = "org.quartz.Job";
-  private static final String QUARTZ_JOB_BEAN =
-      "org.springframework.scheduling.quartz.QuartzJobBean";
   private static final String QUARTZ_JOB_EXECUTION_CONTEXT =
       "org.quartz.JobExecutionContext";
 
@@ -111,71 +107,20 @@ final class QuartzJobRegistrationScanning {
     if (!shape) {
       return null;
     }
-    boolean armB = extendsQuartzJobBean(scanner, file, type, typeName);
-    boolean armA = !armB
-        && scanner.implementsNamedInterface(file, typeName, QUARTZ_JOB);
+    // #266 REFACTOR: the arm-A/B clause resolution consults the SPI
+    // registry rows in LEGACY guard mode (SpiClauseResolution) —
+    // behavior-identical to the pre-#266 inline forms (the pins in
+    // QuartzSpiMigrationPinTest); arm precedence stays HERE (arm-B
+    // first, arm-A only on arm-B decline).
+    boolean armB = SpiClauseResolution.legacyExtends(
+        scanner, file, typeName, SpiSuperTypeRegistry.row("quartz-job-bean"));
+    boolean armA = !armB && SpiClauseResolution.legacyImplements(
+        scanner, file, typeName, SpiSuperTypeRegistry.row("quartz-job"));
     if (!armA && !armB) {
       return null;
     }
     return entryMethod(scanner, file, typeName,
         armB ? "executeInternal" : "execute");
-  }
-
-  /**
-   * True when the extends-clause superclass spelling resolves canonically
-   * to {@code org.springframework.scheduling.quartz.QuartzJobBean}. The
-   * extends arm only: with no extends clause there is no arm-B candidate
-   * (parentSpellings element 0 would then be the first interface).
-   */
-  private static boolean extendsQuartzJobBean(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      SourceMetadataScannerState.TypeInfo type,
-      String typeName) {
-    String header = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.typeHeader(file, typeName));
-    // The extends index must be depth-aware (topLevelKeywordIndex): a
-    // type-parameter bound's `extends` precedes the superclass clause and
-    // would shadow it — implementation-review round 1, finding 2.
-    int extendsIndex =
-        SourceMetadataScanner.topLevelKeywordIndex(header, "extends");
-    if (extendsIndex < 0) {
-      return false;
-    }
-    int from = extendsIndex + "extends".length();
-    int implementsIndex =
-        SourceMetadataScanner.keywordIndexAfter(header, "implements", from);
-    int permitsIndex =
-        SourceMetadataScanner.keywordIndexAfter(header, "permits", from);
-    int end = implementsIndex >= 0
-        ? implementsIndex
-        : permitsIndex >= 0 ? permitsIndex : header.length();
-    List<String> superclass = SourceMetadataScanner.typeNames(
-        header.substring(from, end));
-    if (superclass.isEmpty()) {
-      return false;
-    }
-    String spelling = superclass.get(0);
-    // A SIMPLE superclass spelling binds to an enclosing member type —
-    // or to a member INHERITED into an enclosing type (JLS 6.4.1 /
-    // 6.3: members inherited by an enclosing type are in scope at the
-    // clause, same-level inheritance edge; the P2.15 post-implementation
-    // round-2 MAJOR: an inherited namesake FABRICATED arm-B facts before
-    // this arm was wired) — before the import; when such a member
-    // shadows the import in this type's scope, the extends clause does
-    // not reach the Spring base class and arm B declines. A qualified
-    // spelling is unambiguous.
-    if (spelling.indexOf('.') < 0
-        && (SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
-                file, "QuartzJobBean", typeName)
-            || InheritedSuperclassResolution.inheritedMemberTypeShadowsImport(
-                scanner, file, "QuartzJobBean", typeName))) {
-      return false;
-    }
-    return scanner
-        .resolveKnownFrameworkType(spelling, file, Set.of(QUARTZ_JOB_BEAN))
-        .filter(QUARTZ_JOB_BEAN::equals)
-        .isPresent();
   }
 
   /**
@@ -248,35 +193,17 @@ final class QuartzJobRegistrationScanning {
    * {@code hasStaticMemberEvidence} treatment re-expressed; the record arm
    * is unreachable here because the entry gate requires kind "class" —
    * kept out deliberately, the class-only gate declines records first).
+   * The nesting predicates are the shared
+   * {@code InheritedSuperclassResolution} helpers (the #266 CPD fold,
+   * behavior-identical).
    */
   private static boolean hasStaticMemberEvidence(
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo type) {
-    return !isNestedDeclaration(file, type)
+    return !InheritedSuperclassResolution.isNestedDeclaration(file, type)
         || SourceMetadataScanner.hasModifier(
             SourceMetadataScanner.typeAnnotationBlock(file, type.start()), "static")
-        || isImmediatelyEnclosedByInterface(file, type);
-  }
-
-  /** True when the declaration sits inside another type's body. */
-  private static boolean isNestedDeclaration(
-      SourceMetadataScannerState.SourceFile file,
-      SourceMetadataScannerState.TypeInfo type) {
-    return SourceMetadataScanner.typeDeclarations(file).stream()
-        .anyMatch(outer ->
-            outer.start() < type.start() && type.start() < outer.end());
-  }
-
-  /** True when the innermost enclosing declaration is an interface (JLS 9.5). */
-  private static boolean isImmediatelyEnclosedByInterface(
-      SourceMetadataScannerState.SourceFile file,
-      SourceMetadataScannerState.TypeInfo type) {
-    return SourceMetadataScanner.typeDeclarations(file).stream()
-        .filter(outer -> outer.start() < type.start() && type.start() < outer.end())
-        .max(java.util.Comparator.comparingInt(
-            SourceMetadataScannerState.TypeInfo::start))
-        .map(outer -> "interface".equals(outer.kind()))
-        .orElse(false);
+        || InheritedSuperclassResolution.isImmediatelyEnclosedByInterface(file, type);
   }
 
   private QuartzJobRegistrationScanning() {}

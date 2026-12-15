@@ -107,6 +107,12 @@ final class SourceMetadataScanner extends SourceMetadataScannerFrameworkSupport 
     return QuartzJobRegistrationScanning.quartzJobEntrypoints(this, framework);
   }
 
+  /** Issue #266: SPI super-type entrypoint roots (the registry-b rows). */
+  List<SourceMetadataScannerState.FrameworkEntrypointMethod> spiSuperTypeEntrypoints(
+      AnalysisContext.Framework framework) {
+    return SpiSuperTypeScanning.spiSuperTypeEntrypoints(this, framework);
+  }
+
   List<InjectionPoint> injectionPoints(AnalysisContext.Framework framework) {
     return FrameworkScanning.injectionPoints(this, framework);
   }

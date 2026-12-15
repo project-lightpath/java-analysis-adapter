@@ -753,7 +753,50 @@ class JavacBinaryNameMigrationTest {
     return temp.resolve(id).resolve("src/main/java");
   }
 
+  @Test
+  void compactSiblingUnitDoesNotProveDeclarationChainBinaries() throws IOException {
+    // CR2-4 (PLAN-266 §6, the fourth skip site — the plan-sanctioned
+    // regression cell): a compact unit's members belong to its
+    // implicit class, never the unnamed package's top level, so
+    // Holder.java's textual `jakarta` chain must NOT prove the
+    // declaration-chain binary jakarta$servlet$http$HttpServlet for
+    // the canonical (javac-probed: the sibling compiles against the
+    // PACKAGE reading; the ServiceLoader lane is DEFINITE-capable, so
+    // a false binary here is the primary bug class).
+    AnalysisContext context = context("compact-sibling-binary", 25, Map.of(
+        "Holder.java",
+        "class jakarta {\n"
+            + "  static class servlet {\n"
+            + "    static class http {\n"
+            + "      static class HttpServlet { }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "void main() { }\n",
+        "demo/Api.java",
+        "package demo;\n"
+            + "public interface Api {\n"
+            + "  jakarta.servlet.http.HttpServlet pick();\n"
+            + "}\n"));
+    System.setProperty(FLAG, "false"); // opt-out golden (#66)
+    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    SourceMetadataScannerState.SourceFile api =
+        file(scanner, sourceRoot("compact-sibling-binary"), "demo/Api.java");
+    Optional<String> descriptor =
+        BoundedFrameworkModelCandidateMetadata.methodDescriptor(
+            scanner, api, "", "jakarta.servlet.http.HttpServlet");
+    assertTrue(descriptor.isEmpty()
+            || !descriptor.orElseThrow().contains("jakarta$servlet"),
+        "the compact sibling's chain never proves the binary; descriptor="
+            + descriptor);
+  }
+
   private AnalysisContext context(String id, Map<String, String> files) throws IOException {
+    return context(id, 17, files);
+  }
+
+  private AnalysisContext context(String id, int release, Map<String, String> files)
+      throws IOException {
     Path sourceRoot = sourceRoot(id);
     for (Map.Entry<String, String> entry : files.entrySet()) {
       write(sourceRoot, entry.getKey(), entry.getValue());
@@ -764,7 +807,7 @@ class JavacBinaryNameMigrationTest {
         .framework(AnalysisContext.Framework.QUARKUS)
         .frameworkVersion("3.40.1")
         .fixtureId("javac-binary-name-test")
-        .javaRelease(17)
+        .javaRelease(release)
         .repositoryRoot(root)
         .applicationClasses(root.resolve("classes"))
         .selectedProfile("test")

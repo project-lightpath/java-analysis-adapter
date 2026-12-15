@@ -17,7 +17,7 @@ is a defect.** The consistency test
 (`EntrySurfaceCoverageLedgerTest`) enforces the ledger's
 well-formedness; the generated matrix enforces the rows' trust.
 
-## Rows (the registry pilot, GREEN_262_01)
+## Rows (the registry pilot, GREEN_262_01 — annotation surfaces)
 
 Seventeen rows across four surfaces — identity, occurrence scope,
 gate, co-annotations, ceiling and rationale carried per row:
@@ -36,17 +36,40 @@ admit, javax admit, qualified admit, namesake-shadow decline,
 header-scope pin, nested-value gate decline, mixed-occurrence
 values, leak pin) — no family can skip a cell.
 
+## Rows (registry-b, GREEN_266_01 — SPI super-type surfaces)
+
+Six rows across six families (`SpiSuperTypeRegistry`) — clause form,
+canonical FQNs, framework applicability, member selector, metadata
+family and ceiling carried per row:
+
+| Surface | Row | Clause | Members | Frameworks |
+|---|---|---|---|---|
+| Servlets | `servlet` | extends `jakarta/javax.servlet.http.HttpServlet` | doGet/doPost/doPut/doDelete/doHead/doOptions/doTrace ×(HttpServletRequest, HttpServletResponse) | both |
+| WebSocket endpoints | `websocket-endpoint` | extends `jakarta/javax.websocket.Endpoint` | onOpen/onClose/onError | both |
+| WebSocket handlers | `websocket-handler` | implements `org.springframework.web.socket.WebSocketHandler` | afterConnectionEstablished/handleMessage/afterConnectionClosed/handleTransportError | spring-boot |
+| JMS listeners | `jms-listener` | implements `jakarta/javax.jms.MessageListener` | onMessage | both |
+| Quartz jobs (LEGACY-consult) | `quartz-job` | implements `org.quartz.Job` | execute | spring-boot |
+| Quartz job beans (LEGACY-consult) | `quartz-job-bean` | extends `QuartzJobBean` | executeInternal | spring-boot |
+
+Each fact-minting row generates its full superclass-reference JLS
+matrix (`GeneratedSpiSuperTypeMatrixTest`: lookalike/wildcard/namesake
+declines, canonical/javax/qualified admits, the JDK-4901280
+header-scope pin, member-shape cells, the #160 metadata ladder). The
+quartz rows are LEGACY-consult registry data: the existing Quartz
+gate consults their identity; their facts keep the registrar
+evidence shape (`quartzFacts`), never the generic SPI channel.
+
 ## Ledger entries (`EntrySurfaceCoverageLedger.entries()`)
 
 | # | Surface | Direction | Status | Follow-up |
 |---|---|---|---|---|
-| 1 | SPI super-type surfaces (servlets, websockets, gRPC bases, MessageListener, RouterFunction, @ApplicationPath) | false-silence | NOT_COVERED | registry-b rows |
+| 1 | SPI super-type HYBRID surfaces (gRPC bases, RouterFunction, @ApplicationPath, @ServerEndpoint — the ill-fitting remainders; servlets/websockets/JMS are registry-b rows above) | false-silence | NOT_COVERED | #267 (gRPC call-site rows, RouterFunction), registry-a follow-ups (@ApplicationPath, @ServerEndpoint) |
 | 2 | Registration call-sites (Quartz registrar, ServiceLoader — covered by legacy seams; Router DSL + the general surface NOT covered) | false-silence | COVERED_LEGACY_SEAM | registry-c rows |
 | 3 | Route selection: inherited + nested handler methods | false-silence | NOT_COVERED, PINNED (3 cells) | selection-rule change, owner's call |
 | 4 | Spring route identity | both | COVERED_LEGACY_SEAM | migrate to rows |
 | 5 | Annotation-mechanism entrypoints (FES registries; ConsumeEvent/Scheduled inherited shapes probed) | both | COVERED_LEGACY_SEAM | schema unification |
 | 6 | Main methods | false-silence | COVERED_LEGACY_SEAM | — |
-| 7 | Quartz jobs (inheritance-based identity) | false-silence | COVERED_LEGACY_SEAM | SPI-super-type row |
+| 7 | Quartz jobs (inheritance-based identity; registry-b rows, LEGACY consult) | false-silence | COVERED_LEGACY_SEAM | registry-b rows landed (#266, LEGACY consult); guard-gap closures are the owner's call |
 | 8 | Spring lifecycle callbacks (`@Bean`, `CommandLineRunner.run`) | false-silence | COVERED_LEGACY_SEAM | — |
 | 9 | Canonical-family residuals (on-demand imports, whitespace spellings, same-package canonicals, cross-file namesakes/FLPATH-5124) | both | RESIDUAL_DECLINE | per-entry |
 | 10 | VALUE-nested extraction leak + FES schema boundary | fabrication | RESIDUAL_PINNED | raw-slicing redesign |
