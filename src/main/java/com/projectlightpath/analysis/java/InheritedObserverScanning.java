@@ -312,8 +312,18 @@ final class InheritedObserverScanning {
     // nothing), and the genuine `@Observes(args)` is blanked by both
     // tails ('(' is not an identifier part) — the receipt-why-no-pin
     // record, PLAN-243-CR3 §11.1(a), the §5.11 discipline.
+    // #280 R15 T6 (4935586439, K227): the tail is the TextLayer09
+    // seam's OWN ignorable-tolerant constant, CONSULTED directly
+    // (never hand-copied — the transposed-copy drift rule): U+200C is
+    // an identifier part, so the OLD not-part boundary MISSED the
+    // suffixed spelling while the occurrence seam ADMITTED it — the
+    // shadow-blind blanking left it intact and the inherited-namesake
+    // rejection never saw the occurrence (the false observer
+    // entrypoint, the bot's step-by-step).
     return java.util.regex.Pattern
-        .compile("@Observes(?![\\p{javaJavaIdentifierPart}])").matcher(masked)
+        .compile("@Observes"
+            + SourceMetadataScannerTextLayer09.IGNORABLE_TOLERANT_TAIL)
+        .matcher(masked)
         .replaceAll(match -> " ".repeat(match.group().length()));
   }
 

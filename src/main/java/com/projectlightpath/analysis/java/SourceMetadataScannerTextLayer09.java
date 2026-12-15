@@ -17,6 +17,23 @@ abstract class SourceMetadataScannerTextLayer09 extends SourceMetadataScannerTex
 
 
 
+  /**
+   * The ignorable-tolerant COMPLETE-Java-identifier occurrence tail
+   * (CR3 §11.1 round-9 + R13 item E; #280 R15 T6/4935586439 hoisted
+   * to a NAMED SHARED CONSTANT): a zero-width ignorable run followed
+   * by the not-identifier-part boundary. U+200C is BOTH identifier
+   * ignorable AND an identifier part (probe-verified), so the run
+   * consumes it and the boundary fires — `@Observes<U+200C>` IS the
+   * annotation Observes — while substantive suffixes (`$Other`) stay
+   * rejected. EVERY arm that decides whether an @-name occurrence is
+   * a given annotation must CONSULT this constant, never hand-copy
+   * the regex (the transposed-copy drift rule, R14 REV 3): the
+   * occurrence scanner here and the @Observes shadow rejection in
+   * InheritedObserverScanning.simpleObservesBlanked (K227).
+   */
+  static final String IGNORABLE_TOLERANT_TAIL =
+      "(?=(?:\\p{javaIdentifierIgnorable})*(?![\\p{javaJavaIdentifierPart}]))";
+
   /** Finds annotation occurrences with balanced argument extraction. */
 static List<AnnotationOccurrence> annotationOccurrences(String block, String name) {
     List<AnnotationOccurrence> result = new ArrayList<>();
@@ -51,7 +68,7 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     // annotationType equality holds unchanged).
     Matcher matcher = Pattern.compile(
         "@(?:[A-Za-z_][\\w.]*(?:\\s*\\.\\s*[\\w$][\\w.]*)*\\s*\\.\\s*)?" + Pattern.quote(name)
-            + "(?=(?:\\p{javaIdentifierIgnorable})*(?![\\p{javaJavaIdentifierPart}]))").matcher(searchSource);
+            + IGNORABLE_TOLERANT_TAIL).matcher(searchSource);
     while (matcher.find()) {
       int end = matcher.end();
       while (end < source.length() && Character.isWhitespace(source.charAt(end))) {
