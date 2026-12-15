@@ -75,12 +75,14 @@ final class FrameworkBeanScanning {
           FrameworkConditionProfileValues.beanValues(
               scanner, framework, mirrors, "profile",
               new FrameworkConditionProfileValues.ValuesSite(
-                  file, block, file.typeName(), false, file.typeName()));
+                  file, block, file.typeName(), false, file.typeName(),
+                  file.typeName()));
       FrameworkConditionProfileValues.BlockValues conditions =
           FrameworkConditionProfileValues.beanValues(
               scanner, framework, mirrors, "condition",
               new FrameworkConditionProfileValues.ValuesSite(
-                  file, block, file.typeName(), false, file.typeName()));
+                  file, block, file.typeName(), false, file.typeName(),
+                  file.typeName()));
       result.add(new BeanCandidate(
           file,
           scanner.contracts(file),
@@ -354,19 +356,27 @@ final class FrameworkBeanScanning {
       String methodIdentity = JavacAbstentionEvidence.memberIdentity(
           site.file().typeName(), site.method().name(),
           JavacFrameworkAnnotations.parameterArity(site.method().parameters()));
+      // #268-CR F2: the VISIBILITY-ONLY wildcard marker's member
+      // identity derives from the OWNER-NORMALIZED owner — the
+      // producer method's true owner (ownerTypeFor), unlike the #202
+      // abstention identity above, which keeps its historical
+      // file.typeName() spelling (byte-identity).
+      String wildcardIdentity = JavacAbstentionEvidence.memberIdentity(
+          scanner.ownerTypeFor(site.file(), site.method()), site.method().name(),
+          JavacFrameworkAnnotations.parameterArity(site.method().parameters()));
       FrameworkConditionProfileValues.BlockValues classValues =
           FrameworkConditionProfileValues.beanValues(
               scanner, framework, site.classMirrors(), kind,
               new FrameworkConditionProfileValues.ValuesSite(
                   site.file(), site.classBlock(), site.file().typeName(),
-                  false, site.file().typeName()));
+                  false, site.file().typeName(), site.file().typeName()));
       FrameworkConditionProfileValues.BlockValues methodValues =
           FrameworkConditionProfileValues.beanValues(
               scanner, framework, site.methodMirrors(), kind,
               new FrameworkConditionProfileValues.ValuesSite(
                   site.file(), site.method().annotationBlock(),
                   scanner.ownerTypeFor(site.file(), site.method()),
-                  true, methodIdentity));
+                  true, methodIdentity, wildcardIdentity));
       JavacAbstentionEvidence abstention;
       if (classValues.unattributed()) {
         abstention = new JavacAbstentionEvidence(

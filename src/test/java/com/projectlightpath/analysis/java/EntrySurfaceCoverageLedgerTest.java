@@ -170,6 +170,20 @@ final class EntrySurfaceCoverageLedgerTest {
       assertTrue(row.coAnnotations().isEmpty(),
           "coAnnotations are MIGRATION-SCHEMA-ONLY in the pilot (documented inert marker): "
               + row);
+      // #268-CR §1.5 (CodeRabbit F1's machine check): every
+      // condition/profile row's canonical set must equal the SPRING
+      // map's entry — the independent oracle. The uniform-Boot-package
+      // defect (Conditional) slipped through the row-derived fixtures
+      // precisely because the oracle wasn't independent.
+      if (row.kind() == AnnotationSurfaceRegistry.Kind.PROFILE_CLASS
+          || row.kind() == AnnotationSurfaceRegistry.Kind.PROFILE_METHOD
+          || row.kind() == AnnotationSurfaceRegistry.Kind.CONDITION_CLASS
+          || row.kind() == AnnotationSurfaceRegistry.Kind.CONDITION_METHOD) {
+        assertEquals(
+            Set.copyOf(SourceMetadataScanner.canonicalSpringAnnotationTypes(row.simpleName())),
+            Set.copyOf(row.canonicalFqns()),
+            "the condition/profile rows must carry the Spring map's FQNs: " + row);
+      }
     }
   }
 

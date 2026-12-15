@@ -18,6 +18,7 @@ import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSu
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -327,12 +328,13 @@ final class GeneratedProfileSurfaceMatrixTest {
       String profiles = ConditionProfileSurfaceMatrixSupport.attribute(fact, "profiles");
       assertFalse(profiles.contains("prod"),
           "the escape-spelled profile must never mint: " + fact.evidence());
-      // Where the conflict fired, the ladder is capped (the #202
-      // receipt): an abstention-bearing fact is never DEFINITE.
+      // Where the conflict fired, the ladder is capped EXACTLY (the
+      // #202 receipt, #268-CR F6: the cap at BoundedFrameworkModel
+      // certainty:469-473 returns UNRESOLVED — POSSIBLE is also wrong).
       if (!ConditionProfileSurfaceMatrixSupport.attribute(fact, "javacProfileAbstention")
           .isEmpty()) {
-        assertNotEquals(
-            SemanticCallFacts.Certainty.DEFINITE, fact.certainty(), fact.toString());
+        assertEquals(
+            SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(), fact.toString());
       }
     }
   }
@@ -343,6 +345,38 @@ final class GeneratedProfileSurfaceMatrixTest {
 
   private Path root(String prefix, String label) {
     return temp.resolve(prefix + "/" + label + "/src/main/java");
+  }
+
+  // ------------------------------------------------------------------
+  // The #268-CR 1.3b pin (CodeRabbit F3's profile analog): a RESOLVED
+  // no-arg @Profile under a wildcard import must NOT fail the block
+  // closed. Boundary receipt: a bare occurrence's arguments() is the
+  // empty string (TextLayer09:32-40), so the trusted-arguments
+  // fallback yields the EMPTY value; the pin is no-fail-close + empty
+  // value + marker present. RED on the unfixed tree (the unfixed arm
+  // mints javacProfileAbstention + the UNRESOLVED cap).
+  // ------------------------------------------------------------------
+
+  @Test
+  void resolvedNoArgWildcardProfileDoesNotFailClosed() throws IOException {
+    Path root = temp.resolve("no-arg-wildcard-profile/src/main/java");
+    write(root, "org/springframework/context/annotation/Profile.java",
+        "package org.springframework.context.annotation;\n"
+            + "public @interface Profile { String value() default \"\"; }\n");
+    write(root, "demo/Helper.java", "package demo;\n"
+        + "import jakarta.enterprise.context.ApplicationScoped;\n"
+        + "import org.springframework.context.annotation.*;\n"
+        + "@ApplicationScoped @Profile public class Helper { }\n");
+    write(root, "demo/Bean.java", consumerSource());
+    SemanticCallFacts.Fact fact = assertFactExists(analyze(temp, root));
+    // No fail-close: the abstention never fires, the ladder keeps its
+    // clean answer for an empty profile list.
+    assertEquals("", ConditionProfileSurfaceMatrixSupport.attribute(
+        fact, "javacProfileAbstention"), fact.evidence().toString());
+    assertProfiles(fact, Set.of());
+    // The trust-and-mark marker makes the wildcard binding loud (#264).
+    assertWildcardMarker(fact, "javacProfileWildcard",
+        "profile_values_wildcard_ambiguous");
   }
 
   @FunctionalInterface

@@ -65,16 +65,36 @@ final class JavacFrameworkConditionValues {
    * <p>Aggregation pin (PLAN-268 §1.4): the per-name evidence
    * concatenates in row order, per-name occurrence order, no dedup —
    * byte-matching the pre-migration raw shape.
+   *
+   * <p>#268-CR (PLAN-268-CR §1.3, CodeRabbit F3/F4): the VISIBLE
+   * WILDCARD TRUSTED ARM. {@code trustedSourcesPerName} carries, per
+   * name, the trust-and-mark probe's trusted RAW occurrence sources
+   * (NULL when the probe declines — no canonical on-demand import,
+   * an explicit noncanonical import, an in-file shadow). When the
+   * canonical presence is false, a raw-visible occurrence exists, the
+   * probe fired, and the row's mirror did not answer, the trusted arm
+   * contributes the sources as evidence (answeredConflict-state) —
+   * a resolved no-arg mirror (CodeRabbit F3) and an unresolved
+   * wildcard name beside answered siblings (F4) keep their evidence
+   * instead of failing the block closed or silently dropping. The
+   * trusted-arm channel is controller-DEDUPED (the re-guess channel
+   * keeps the no-dedup pin — the divergence is recorded). The escape
+   * shapes (raw-visible EMPTY) and the probe-false raw-visible shapes
+   * keep today's arms — the Spring boolean form passes NULL and its
+   * armlist is untouched.
    */
   static JavacFrameworkAnnotationValues.ValuesOutcome conditionAnnotationsOutcome(
       List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
       List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> rows,
-      Map<String, List<String>> textualPerName) {
+      Map<String, List<String>> textualPerName,
+      Map<String, List<String>> trustedSourcesPerName) {
     List<ConditionName> outcomes = new ArrayList<>();
     for (AnnotationSurfaceRegistry.AnnotationSurfaceRow row : rows) {
-      outcomes.add(conditionName(mirrors, row.simpleName(),
+      outcomes.addAll(conditionName(mirrors, row.simpleName(),
           textualPerName.getOrDefault(row.simpleName(), List.of()),
-          AnnotationSurfaceRegistry.canonicalSet(row)));
+          AnnotationSurfaceRegistry.canonicalSet(row),
+          trustedSourcesPerName == null
+              ? null : trustedSourcesPerName.get(row.simpleName())));
     }
     return controller(outcomes);
   }
@@ -143,47 +163,35 @@ final class JavacFrameworkConditionValues {
     List<String> textual = canonical
         ? SourceMetadataScanner.annotationArguments(file, block, name)
         : SourceMetadataScanner.annotationArguments(block, name);
-    return conditionName(mirrors, name, textual, canonical
-        ? SourceMetadataScanner.canonicalSpringAnnotationTypes(name) : null);
+    List<ConditionName> outcomes = conditionName(mirrors, name, textual,
+        canonical ? SourceMetadataScanner.canonicalSpringAnnotationTypes(name) : null,
+        null);
+    // The boolean form's armlist never produces multiple outcomes (no
+    // trusted arm) — the singleton is exact.
+    return outcomes.get(0);
   }
 
   /**
-   * The per-name core (shared by both forms): presence is the textual
-   * parity set non-empty; the mirror filter is the canonical set
-   * (NULL keeps the pre-pilot no-filter behavior).
+   * The per-name core: presence is the textual parity set non-empty;
+   * the mirror filter is the canonical set (NULL keeps the pre-pilot
+   * no-filter behavior). The Spring boolean overload passes
+   * {@code trustedSources == null} — its armlist is byte-identical
+   * (PLAN-268-CR §1.3 threading; the trusted arm is set-form only).
    */
-  private static ConditionName conditionName(
+  private static List<ConditionName> conditionName(
       List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
       String name,
       List<String> textual,
-      Set<String> canonicalSet) {
+      Set<String> canonicalSet,
+      List<String> trustedSources) {
     boolean present = !textual.isEmpty();
     Optional<JavacSourceSymbolIndex.AnnotationInfo> mirror =
         JavacFrameworkAnnotationValues.uniqueMirror(mirrors, name, canonicalSet);
     if (!present) {
-      // Issue #202 §3.3: a textually-absent name with a unique
-      // covering mirror is an authority conflict (an escape-spelled or
-      // otherwise capture-invisible spelling — javac knows the
-      // condition exists), not a silent skip. Issue #209 slice 3: the
-      // conflict answers from the mirror when it provably holds the
-      // value (value-bearing with a usable render); a value-less
-      // mirror (an unresolved annotation type — javac dropped the
-      // element values) is UNPROVABLE and stays fail-closed, because
-      // an empty render is vacuously usable and cannot be trusted to
-      // mean the source wrote no arguments.
-      if (mirror.isPresent()) {
-        Optional<String> answered =
-            JavacFrameworkAnnotationValues.mirrorAnswer(mirror.orElseThrow());
-        if (answered.isPresent()) {
-          return new ConditionName(false, true, false,
-              conditionEvidence(mirror.orElseThrow(), answered.orElseThrow()));
-        }
-        return new ConditionName(true, false, false, null);
-      }
-      return new ConditionName(false, false, false, null);
+      return notPresentOutcome(name, mirror, trustedSources);
     }
     if (mirror.isEmpty()) {
-      return new ConditionName(false, false, true, null);
+      return List.of(new ConditionName(false, false, true, null));
     }
     // Occurrence-count parity, as in arguments(): the textual consumers
     // union over every occurrence; the index answers from one mirror.
@@ -194,28 +202,76 @@ final class JavacFrameworkConditionValues {
         Optional<String> answered =
             JavacFrameworkAnnotationValues.mirrorAnswer(mirror.orElseThrow());
         if (answered.isPresent()) {
-          return new ConditionName(false, true, false,
-              conditionEvidence(mirror.orElseThrow(), answered.orElseThrow()));
+          return List.of(new ConditionName(false, true, false,
+              conditionEvidence(mirror.orElseThrow(), answered.orElseThrow())));
         }
-        return new ConditionName(true, false, false, null);
+        return List.of(new ConditionName(true, false, false, null));
       }
-      return new ConditionName(false, false, true, null);
+      return List.of(new ConditionName(false, false, true, null));
     }
     if (!JavacFrameworkAnnotationValues.mirrorCovers(mirror.orElseThrow(), textual)) {
-      return new ConditionName(false, false, true, null);
+      return List.of(new ConditionName(false, false, true, null));
     }
     // CR-round follow-up F1 (PR #216): a sentinel-bearing mirror
     // declines on the clean arm — never a fabricated "<error>"-bearing
     // condition evidence string.
     if (!JavacFrameworkAnnotationValues.mirrorReadable(mirror.orElseThrow())) {
-      return new ConditionName(false, false, true, null);
+      return List.of(new ConditionName(false, false, true, null));
     }
     String args = JavacFrameworkAnnotations.renderedArguments(mirror.orElseThrow());
     if (!JavacFrameworkAnnotations.renderIsUsable(args)) {
-      return new ConditionName(false, false, true, null);
+      return List.of(new ConditionName(false, false, true, null));
     }
-    return new ConditionName(false, false, false,
-        conditionEvidence(mirror.orElseThrow(), args));
+    return List.of(new ConditionName(false, false, false,
+        conditionEvidence(mirror.orElseThrow(), args)));
+  }
+
+
+  /**
+   * The not-present arm (#268-CR F3/F4 + the historical #202/#209
+   * arms), extracted for the complexity gates (behavior-identical).
+   * Order: a set-matching ANSWERABLE mirror keeps the
+   * answeredConflict arm (the axis-10a shape); then the #268-CR
+   * trusted arm (probe fired on a raw-visible wildcard occurrence,
+   * mirror did not answer); then today's arms (the capture-invisible
+   * escape semantics, the probe-false raw-visible skip).
+   */
+  private static List<ConditionName> notPresentOutcome(
+      String name,
+      Optional<JavacSourceSymbolIndex.AnnotationInfo> mirror,
+      List<String> trustedSources) {
+    if (mirror.isPresent()
+        && JavacFrameworkAnnotationValues.mirrorAnswer(mirror.orElseThrow()).isPresent()) {
+      Optional<String> answered =
+          JavacFrameworkAnnotationValues.mirrorAnswer(mirror.orElseThrow());
+      return List.of(new ConditionName(false, true, false,
+          conditionEvidence(mirror.orElseThrow(), answered.orElseThrow())));
+    }
+    if (trustedSources != null && !trustedSources.isEmpty()) {
+      List<ConditionName> trusted = new ArrayList<>();
+      for (String source : trustedSources) {
+        trusted.add(new ConditionName(false, true, false, source));
+      }
+      return List.copyOf(trusted);
+    }
+    // Issue #202 §3.3: a textually-absent name with a unique
+    // covering mirror is an authority conflict (an escape-spelled or
+    // otherwise capture-invisible spelling — javac knows the
+    // condition exists), not a silent skip. Issue #209 slice 3: the
+    // conflict answers from the mirror when it provably holds the
+    // value; a value-less mirror is UNPROVABLE and stays fail-closed,
+    // because an empty render is vacuously usable and cannot be
+    // trusted to mean the source wrote no arguments.
+    if (mirror.isPresent()) {
+      Optional<String> answered =
+          JavacFrameworkAnnotationValues.mirrorAnswer(mirror.orElseThrow());
+      if (answered.isPresent()) {
+        return List.of(new ConditionName(false, true, false,
+            conditionEvidence(mirror.orElseThrow(), answered.orElseThrow())));
+      }
+      return List.of(new ConditionName(true, false, false, null));
+    }
+    return List.of(new ConditionName(false, false, false, null));
   }
 
   /** The mirror-rendered condition evidence string (the clean-path shape). */

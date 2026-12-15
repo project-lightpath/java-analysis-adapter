@@ -53,8 +53,33 @@ final class ConditionProfileSurfaceMatrixSupport {
   private static final String PROFILE_FQN =
       "org.springframework.context.annotation.Profile";
 
+  /**
+   * The INDEPENDENT per-name condition FQN map (#268-CR F5, CodeRabbit
+   * F1): Conditional lives in the CONTEXT package (the Spring map's
+   * spelling), the six ConditionalOn* names in the Boot package.
+   * Deliberately NOT derived from the production rows — this is the
+   * oracle the rows are checked against.
+   */
+  private static final java.util.Map<String, String> CONDITION_FQNS = java.util.Map.of(
+      "Conditional", "org.springframework.context.annotation.Conditional",
+      "ConditionalOnBean", "org.springframework.boot.autoconfigure.condition.ConditionalOnBean",
+      "ConditionalOnMissingBean",
+      "org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean",
+      "ConditionalOnClass", "org.springframework.boot.autoconfigure.condition.ConditionalOnClass",
+      "ConditionalOnMissingClass",
+      "org.springframework.boot.autoconfigure.condition.ConditionalOnMissingClass",
+      "ConditionalOnProperty",
+      "org.springframework.boot.autoconfigure.condition.ConditionalOnProperty",
+      "ConditionalOnExpression",
+      "org.springframework.boot.autoconfigure.condition.ConditionalOnExpression");
+
   private static String conditionFqn(String name) {
-    return "org.springframework.boot.autoconfigure.condition." + name;
+    return CONDITION_FQNS.get(name);
+  }
+
+  /** The fixture-root stub path for one FQN (FQN-derived, the #268-CR blast-radius rule). */
+  static String stubPath(String fqn) {
+    return fqn.replace('.', '/') + ".java";
   }
 
   /**
@@ -97,9 +122,11 @@ final class ConditionProfileSurfaceMatrixSupport {
     for (RowSpec spec : specs) {
       assertTrue(identities.add(spec.kind() + "/" + spec.simpleName()),
           () -> "duplicate row spec: " + spec);
-      assertEquals(conditionFqn(spec.simpleName()).equals(spec.canonicalFqn())
-          || PROFILE_FQN.equals(spec.canonicalFqn()), true,
-          () -> "the canonical FQN must match the Spring map: " + spec);
+      assertEquals(
+          ("Profile".equals(spec.simpleName())
+              ? PROFILE_FQN : conditionFqn(spec.simpleName())).equals(spec.canonicalFqn()),
+          true,
+          () -> "the canonical FQN must match the independent map: " + spec);
     }
   }
 

@@ -130,6 +130,21 @@ final class AnnotationSurfaceRegistry {
       "org.springframework.boot.autoconfigure.condition";
   private static final String PROFILE_FQN =
       "org.springframework.context.annotation.Profile";
+  /**
+   * The per-name condition FQNs — CodeRabbit F1 (PR #283): Conditional
+   * lives in the CONTEXT package (the Spring map's spelling,
+   * State:244), the six ConditionalOn* names in the Boot package. The
+   * uniform Boot concatenation was the wrong-identity defect.
+   */
+  private static final java.util.Map<String, String> CONDITION_FQNS =
+      java.util.Map.of(
+          "Conditional", "org.springframework.context.annotation.Conditional",
+          "ConditionalOnBean", CONDITION_PKG + ".ConditionalOnBean",
+          "ConditionalOnMissingBean", CONDITION_PKG + ".ConditionalOnMissingBean",
+          "ConditionalOnClass", CONDITION_PKG + ".ConditionalOnClass",
+          "ConditionalOnMissingClass", CONDITION_PKG + ".ConditionalOnMissingClass",
+          "ConditionalOnProperty", CONDITION_PKG + ".ConditionalOnProperty",
+          "ConditionalOnExpression", CONDITION_PKG + ".ConditionalOnExpression");
 
   private static List<String> verbSet(String verb) {
     return List.of("jakarta.ws.rs." + verb, "javax.ws.rs." + verb);
@@ -200,12 +215,12 @@ final class AnnotationSurfaceRegistry {
         CONDITION_PROFILE_CEILING,
         "#268: the Quarkus producer-method @Profile values — canonical identity."));
     for (String condition : CONDITION_NAMES) {
-      result.add(new AnnotationSurfaceRow(condition, List.of(CONDITION_PKG + "." + condition),
+      result.add(new AnnotationSurfaceRow(condition, List.of(CONDITION_FQNS.get(condition)),
           Scope.CLASS_HEADER, Kind.CONDITION_CLASS, Gate.BEAN, List.of(),
           CONDITION_PROFILE_CEILING,
           "#268: the Quarkus class-header " + condition + " evidence — canonical"
               + " identity (the JFCV:94/:124 raw reads this row replaces)."));
-      result.add(new AnnotationSurfaceRow(condition, List.of(CONDITION_PKG + "." + condition),
+      result.add(new AnnotationSurfaceRow(condition, List.of(CONDITION_FQNS.get(condition)),
           Scope.METHOD_BLOCK, Kind.CONDITION_METHOD, Gate.BEAN, List.of(),
           CONDITION_PROFILE_CEILING,
           "#268: the Quarkus producer-method " + condition + " evidence — canonical"

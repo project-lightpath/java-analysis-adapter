@@ -14,6 +14,7 @@ import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSu
 import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.otherSource;
 import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.conditionRows;
 import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.stubSource;
+import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.stubPath;
 import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.write;
 import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSupport.wrapSource;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -180,8 +181,7 @@ final class GeneratedConditionSurfaceMatrixTest {
             "condition_values_wildcard_ambiguous");
 
         Path stub = root(prefix, "wildcard-qualified-stub");
-        write(stub, "org/springframework/boot/autoconfigure/condition/"
-            + name + ".java", stubSource(row.canonicalFqn()));
+        write(stub, stubPath(row.canonicalFqn()), stubSource(row.canonicalFqn()));
         writeCandidate(stub, method, candidateSource(row, spelling, imports, ""));
         write(stub, "demo/Bean.java", consumerSource());
         SemanticCallFacts.Fact stubFact = assertFactExists(analyze(temp, stub));
@@ -247,13 +247,15 @@ final class GeneratedConditionSurfaceMatrixTest {
         // answeredConflict arm) — evidence present, NO marker, NO
         // abstention. Green at BOTH stages (a pin).
         Path wildcardRoot = root(prefix, "stub-wildcard");
-        write(wildcardRoot, "org/springframework/boot/autoconfigure/condition/"
-            + name + ".java", stubSource(row.canonicalFqn()));
-        write(wildcardRoot, "org/springframework/boot/autoconfigure/condition/"
-            + siblingName + ".java", stubSource(siblingFqn));
+        // #268-CR F1 blast radius: the stub paths derive from the FQNs
+        // (Conditional lives in the Context package) and the cells
+        // carry BOTH wildcard imports so the cross-package sibling
+        // resolves beside the probed name.
+        write(wildcardRoot, stubPath(row.canonicalFqn()), stubSource(row.canonicalFqn()));
+        write(wildcardRoot, stubPath(siblingFqn), stubSource(siblingFqn));
         String spelling = "@" + siblingName + "(\"y\")\n" + source;
         writeCandidate(wildcardRoot, method, candidateSource(
-            row, spelling, "import " + row.pkg() + ".*;\n", ""));
+            row, spelling, wildcardImports(row, siblingFqn), ""));
         write(wildcardRoot, "demo/Bean.java", consumerSource());
         SemanticCallFacts.Fact wildcardFact =
             assertFactExists(analyze(temp, wildcardRoot));
@@ -267,23 +269,85 @@ final class GeneratedConditionSurfaceMatrixTest {
         assertNoAbstention(wildcardFact);
         assertWildcardMarker(wildcardFact, "javacConditionWildcard", "");
 
-        // (b) lookalike-bound: the lookalike-only name is SKIPPED (the
-        // canonical set filters its mirror; presence declines) while
-        // the stub sibling answers — no lookalike evidence, no
-        // abstention, the clean ladder answer. RED: the raw arm adopts
-        // the lookalike mirror and fabricates its evidence.
+        // (b) lookalike-bound, RE-BASELINED at #268-CR (plan round 1,
+        // finding 2): the demo namesake is a CROSS-FILE same-package
+        // shadow — the #264 fragment shape the probe cannot see and
+        // the trust-and-mark fold deliberately ADMITS WITH THE MARKER
+        // (JLS 6.4.1: same-package wins over the on-demand import, so
+        // the trusted value is the JLS-correct binding; ledger entry
+        // 9's family). The lookalike's raw source IS present, the
+        // marker FIRES, no abstention. The mirror path still declines
+        // the lookalike (no demo.-rendered mirror evidence).
         Path lookalikeRoot = root(prefix, "stub-lookalike");
         write(lookalikeRoot, "demo/" + name + ".java", lookalikeSource(row));
-        write(lookalikeRoot, "org/springframework/boot/autoconfigure/condition/"
-            + siblingName + ".java", stubSource(siblingFqn));
+        write(lookalikeRoot, stubPath(siblingFqn), stubSource(siblingFqn));
         writeCandidate(lookalikeRoot, method, candidateSource(
-            row, spelling, "import " + row.pkg() + ".*;\n", ""));
+            row, spelling, wildcardImports(row, siblingFqn), ""));
         write(lookalikeRoot, "demo/Bean.java", consumerSource());
         SemanticCallFacts.Fact lookalikeFact =
             assertFactExists(analyze(temp, lookalikeRoot));
         assertConditionContains(lookalikeFact, siblingFqn);
+        assertConditionContains(lookalikeFact, source);
         assertNotConditionContains(lookalikeFact, "demo." + name);
-        assertNoAbstention(lookalikeFact);
+        // The assertion split (plan round 2, finding 2): 10b asserts
+        // the abstention attributes directly plus the marker PRESENT
+        // (the shared helper's marker-empty assert contradicts the
+        // re-baselined outcome).
+        assertEquals("", attribute(lookalikeFact, "javacProfileAbstention"),
+            lookalikeFact.evidence().toString());
+        assertEquals("", attribute(lookalikeFact, "javacConditionAbstention"),
+            lookalikeFact.evidence().toString());
+        assertWildcardMarker(lookalikeFact, "javacConditionWildcard",
+            "condition_values_wildcard_ambiguous");
+      }));
+
+      // Axis 12 (no-arg wildcard, stub root — CodeRabbit F3): a RESOLVED
+      // no-arg condition under a wildcard import must NOT fail the
+      // block closed. The trusted arm contributes the raw source; the
+      // trusted-arm channel is controller-deduped (the single-
+      // occurrence shape makes the divergence invisible; the note
+      // rides the comment). RED on the unfixed tree (the unanswerable
+      // mirror fails the block closed with the abstention).
+      tests.add(cell(row, "no-arg-wildcard-stub-pin", () -> {
+        Path root = root(prefix, "stub-no-arg");
+        write(root, stubPath(row.canonicalFqn()), stubSource(row.canonicalFqn()));
+        writeCandidate(root, method, candidateSource(
+            row, "@" + name, wildcardImports(row, null), ""));
+        write(root, "demo/Bean.java", consumerSource());
+        SemanticCallFacts.Fact fact = assertFactExists(analyze(temp, root));
+        assertConditionSet(fact, Set.of("@" + name));
+        assertEquals("", attribute(fact, "javacConditionAbstention"),
+            fact.evidence().toString());
+        assertWildcardMarker(fact, "javacConditionWildcard",
+            "condition_values_wildcard_ambiguous");
+      }));
+
+      // Axis 13 (mixed resolved+unresolved wildcard — CodeRabbit F4): a
+      // resolved sibling (mirror-answered) beside the probed name (no
+      // stub) — BOTH evidences present, no abstention, the marker
+      // fires for the probed row. The assertions are SHAPE-DISTINCT:
+      // the probed name's raw SOURCE spelling vs the sibling's
+      // mirror-rendered FQN + "(" (the axis-10 pair's shape
+      // distinction — the prefix relation is harmless). RED on the
+      // unfixed tree (the probed name's evidence dropped).
+      tests.add(cell(row, "mixed-wildcard-completeness-pin", () -> {
+        String resolvedName = "ConditionalOnMissingClass".equals(name)
+            ? "ConditionalOnBean" : "ConditionalOnMissingClass";
+        String resolvedFqn = "org.springframework.boot.autoconfigure.condition."
+            + resolvedName;
+        Path root = root(prefix, "stub-mixed");
+        write(root, stubPath(resolvedFqn), stubSource(resolvedFqn));
+        String spelling = "@" + resolvedName + "(\"y\")\n" + source;
+        writeCandidate(root, method, candidateSource(
+            row, spelling, wildcardImports(row, resolvedFqn), ""));
+        write(root, "demo/Bean.java", consumerSource());
+        SemanticCallFacts.Fact fact = assertFactExists(analyze(temp, root));
+        assertConditionContains(fact, resolvedFqn);
+        assertConditionContains(fact, source);
+        assertEquals("", attribute(fact, "javacConditionAbstention"),
+            fact.evidence().toString());
+        assertWildcardMarker(fact, "javacConditionWildcard",
+            "condition_values_wildcard_ambiguous");
       }));
     }
     return tests;
@@ -292,6 +356,23 @@ final class GeneratedConditionSurfaceMatrixTest {
   // ------------------------------------------------------------------
   // Private helpers (the zero-edit rule: the generators carry their own).
   // ------------------------------------------------------------------
+
+  /**
+   * The dual wildcard-import line for the stub cells: the probed row's
+   * package plus the sibling's (NULL sibling = the row's alone). The
+   * #268-CR F1 blast-radius rule — the cross-package Conditional row's
+   * Boot sibling must still resolve.
+   */
+  private static String wildcardImports(
+      ConditionProfileSurfaceMatrixSupport.RowSpec row, String siblingFqn) {
+    String own = "import " + row.pkg() + ".*;\n";
+    if (siblingFqn == null
+        || siblingFqn.substring(0, siblingFqn.lastIndexOf('.')).equals(row.pkg())) {
+      return own;
+    }
+    return own + "import "
+        + siblingFqn.substring(0, siblingFqn.lastIndexOf('.')) + ".*;\n";
+  }
 
   private static void writeCandidate(Path root, boolean method, String candidate)
       throws IOException {

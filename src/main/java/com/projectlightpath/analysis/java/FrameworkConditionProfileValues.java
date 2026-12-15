@@ -21,13 +21,21 @@ import java.util.Optional;
 final class FrameworkConditionProfileValues {
   private FrameworkConditionProfileValues() {}
 
-  /** The occurrence site context the values seam needs (the #268 threading). */
+  /**
+   * The occurrence site context the values seam needs (the #268
+   * threading). #268-CR F2: {@code wildcardIdentity} is the
+   * VISIBILITY-ONLY marker's member identity — the producer method's
+   * OWNER-NORMALIZED identity (ownerTypeFor), unlike the #202
+   * abstention identity, which keeps its historical
+   * file.typeName() spelling (byte-identity).
+   */
   record ValuesSite(
       SourceMetadataScannerState.SourceFile file,
       String block,
       String owner,
       boolean methodBlock,
-      String memberIdentity) {}
+      String memberIdentity,
+      String wildcardIdentity) {}
 
   /**
    * One annotation-block values answer plus the issue #202 conflict
@@ -98,48 +106,31 @@ final class FrameworkConditionProfileValues {
     String block = site.block();
     String owner = site.owner();
     if (kind.equals("profile")) {
-      AnnotationSurfaceRegistry.AnnotationSurfaceRow row = AnnotationSurfaceRegistry.row(
-          site.methodBlock()
-              ? AnnotationSurfaceRegistry.Kind.PROFILE_METHOD
-              : AnnotationSurfaceRegistry.Kind.PROFILE_CLASS,
-          "Profile");
-      List<String> canonicalArguments =
-          AnnotationSurfaceRegistry.surfaceOccurrenceArguments(row, file, owner, block);
-      JavacFrameworkAnnotationValues.ValuesOutcome outcome =
-          JavacFrameworkAnnotationValues.valuesOutcome(
-              mirrors, "Profile", null, canonicalArguments,
-              AnnotationSurfaceRegistry.canonicalSet(row));
-      if (outcome.mirrorUnattributed()) {
-        return new BlockValues(List.of(), true, JavacAbstentionEvidence.NONE);
-      }
-      List<String> trusted =
-          AnnotationSurfaceWildcard.trustedArguments(row, file, owner, block);
-      List<String> values = outcome.value().orElseGet(() ->
-          SourceMetadataScanner.values(
-              trusted != null ? trusted : canonicalArguments, null));
-      // The marker fires only when the MIRROR supplied no value (the
-      // FRS:319-322 round-3 rule): an authoritative mirror answer
-      // resolves the wildcard binding correctly. Asymmetric with the
-      // condition arm by design (impl-review round 1, finding 5): a
-      // PRESENT-BUT-EMPTY profile answer (a resolved canonical stub
-      // with an empty-args annotation) counts as answered — no
-      // re-guess, the empty value stands — while the condition arm's
-      // all-skip empty answer re-guesses (the #268 reachability note
-      // below). Both directions decline-safe and visibility-only.
-      return new BlockValues(values, false, outcome.value().isEmpty()
-          ? AnnotationSurfaceWildcard.ambiguityEvidence(
-              row, file, owner, block, site.memberIdentity())
-          : JavacAbstentionEvidence.NONE);
+      return profileValues(mirrors, site);
     }
     List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> rows = conditionRows(site.methodBlock());
     Map<String, List<String>> textualPerName = new LinkedHashMap<>();
+    Map<String, List<String>> trustedPerName = new LinkedHashMap<>();
+    Map<String, Boolean> mirrorAnsweredPerName = new LinkedHashMap<>();
     for (AnnotationSurfaceRegistry.AnnotationSurfaceRow row : rows) {
       textualPerName.put(row.simpleName(),
           AnnotationSurfaceRegistry.surfaceOccurrenceArguments(row, file, owner, block));
+      // #268-CR §1.3 (CodeRabbit F3/F4): the trust-and-mark probe per
+      // row — NULL when it declines. The probe's trusted SOURCES feed
+      // the core's trusted arm; the mirror-answered flag feeds the
+      // marker rule.
+      trustedPerName.put(row.simpleName(),
+          AnnotationSurfaceWildcard.trustedSources(row, file, owner, block));
+      mirrorAnsweredPerName.put(row.simpleName(),
+          JavacFrameworkAnnotationValues
+              .uniqueMirror(mirrors, row.simpleName(),
+                  AnnotationSurfaceRegistry.canonicalSet(row))
+              .flatMap(JavacFrameworkAnnotationValues::mirrorAnswer)
+              .isPresent());
     }
     JavacFrameworkAnnotationValues.ValuesOutcome outcome =
         JavacFrameworkConditionValues.conditionAnnotationsOutcome(
-            mirrors, rows, textualPerName);
+            mirrors, rows, textualPerName, trustedPerName);
     if (outcome.mirrorUnattributed()) {
       return new BlockValues(List.of(), true, JavacAbstentionEvidence.NONE);
     }
@@ -153,17 +144,93 @@ final class FrameworkConditionProfileValues {
     List<String> values = mirrorAnswered
         ? outcome.value().orElseThrow()
         : conditionReGuess(rows, file, owner, block);
+    // #268-CR §1.3 marker rule: the marker fires when the outcome is
+    // empty (the historical gate) OR when a row took the trusted arm
+    // — probe fired AND that row's mirror did not answer (CodeRabbit
+    // F4: a nonempty answer can be incomplete; the per-row rule
+    // keeps the axis-10a mirror-answered shape marker-free).
+    return new BlockValues(values, false,
+        conditionWildcardEvidence(mirrors, rows, trustedPerName, mirrorAnsweredPerName,
+            mirrorAnswered, site));
+  }
+
+
+  /**
+   * The @Profile arm (extracted for the complexity gates —
+   * behavior-identical): the row consult, the #268-CR §1.3b
+   * visible-wildcard gate, and the trust-and-mark fallback.
+   */
+  private static BlockValues profileValues(
+      List<JavacSourceSymbolIndex.AnnotationInfo> mirrors, ValuesSite site) {
+    AnnotationSurfaceRegistry.AnnotationSurfaceRow row = AnnotationSurfaceRegistry.row(
+        site.methodBlock()
+            ? AnnotationSurfaceRegistry.Kind.PROFILE_METHOD
+            : AnnotationSurfaceRegistry.Kind.PROFILE_CLASS,
+        "Profile");
+    List<String> canonicalArguments = AnnotationSurfaceRegistry
+        .surfaceOccurrenceArguments(row, site.file(), site.owner(), site.block());
+    JavacFrameworkAnnotationValues.ValuesOutcome outcome =
+        JavacFrameworkAnnotationValues.valuesOutcome(
+            mirrors, "Profile", null, canonicalArguments,
+            AnnotationSurfaceRegistry.canonicalSet(row));
+    List<String> trusted = AnnotationSurfaceWildcard.trustedArguments(
+        row, site.file(), site.owner(), site.block());
+    // #268-CR §1.3b (CodeRabbit F3's profile analog): a VISIBLE
+    // wildcard-bound occurrence with an UNANSWERABLE mirror is NOT
+    // capture-invisible — the wildcard import + no-arg resolved stub
+    // shape must not fail the block closed. The gate demotes the
+    // mirrorUnattributed outcome to DECLINED so the EXISTING
+    // trust-and-mark fallback recovers (a no-arg annotation yields
+    // the empty value — arguments() is the empty string,
+    // TextLayer09:32-40) and the marker fires. The escape shapes
+    // (raw-visible EMPTY) and the probe-false raw-visible shapes keep
+    // the fail-close — the gate requires trusted != null.
+    if (outcome.mirrorUnattributed() && trusted == null) {
+      return new BlockValues(List.of(), true, JavacAbstentionEvidence.NONE);
+    }
+    List<String> values = outcome.value().orElseGet(() ->
+        SourceMetadataScanner.values(
+            trusted != null ? trusted : canonicalArguments, null));
+    // The marker fires only when the MIRROR supplied no value (the
+    // FRS:319-322 round-3 rule): an authoritative mirror answer
+    // resolves the wildcard binding correctly. A PRESENT-BUT-EMPTY
+    // profile answer counts as answered — asymmetric with the
+    // condition arm by design (impl-review round 1, finding 5); both
+    // directions decline-safe and visibility-only.
+    return new BlockValues(values, false, outcome.value().isEmpty()
+        ? AnnotationSurfaceWildcard.ambiguityEvidence(
+            row, site.file(), site.owner(), site.block(), site.wildcardIdentity())
+        : JavacAbstentionEvidence.NONE);
+  }
+
+  /**
+   * The condition arm's marker rule (#268-CR §1.3, extracted for the
+   * complexity gates): the marker fires when the outcome is empty
+   * (the historical gate) OR when a row took the trusted arm — probe
+   * fired AND that row's mirror did not answer (CodeRabbit F4: a
+   * nonempty answer can be incomplete; the per-row rule keeps the
+   * axis-10a mirror-answered shape marker-free).
+   */
+  private static JavacAbstentionEvidence conditionWildcardEvidence(
+      List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
+      List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> rows,
+      Map<String, List<String>> trustedPerName,
+      Map<String, Boolean> mirrorAnsweredPerName,
+      boolean mirrorAnswered,
+      ValuesSite site) {
     JavacAbstentionEvidence wildcard = JavacAbstentionEvidence.NONE;
-    if (!mirrorAnswered) {
-      for (AnnotationSurfaceRegistry.AnnotationSurfaceRow row : rows) {
-        wildcard = AnnotationSurfaceWildcard.ambiguityEvidence(
-            row, file, owner, block, site.memberIdentity());
-        if (wildcard.present()) {
-          break;
-        }
+    boolean trustedFired = trustedArmFired(rows, trustedPerName, mirrorAnsweredPerName);
+    if (mirrorAnswered && !trustedFired) {
+      return wildcard;
+    }
+    for (AnnotationSurfaceRegistry.AnnotationSurfaceRow row : rows) {
+      wildcard = AnnotationSurfaceWildcard.ambiguityEvidence(
+          row, site.file(), site.owner(), site.block(), site.wildcardIdentity());
+      if (wildcard.present()) {
+        break;
       }
     }
-    return new BlockValues(values, false, wildcard);
+    return wildcard;
   }
 
   /**
@@ -184,6 +251,24 @@ final class FrameworkConditionProfileValues {
           : AnnotationSurfaceRegistry.surfaceOccurrenceSources(row, file, owner, block));
     }
     return List.copyOf(result);
+  }
+
+  /**
+   * Reports whether any row took the trusted arm: the probe fired
+   * (trusted sources non-null) and that row's mirror did not answer
+   * (the #268-CR marker rule's incompleteness predicate).
+   */
+  private static boolean trustedArmFired(
+      List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> rows,
+      Map<String, List<String>> trustedPerName,
+      Map<String, Boolean> mirrorAnsweredPerName) {
+    for (AnnotationSurfaceRegistry.AnnotationSurfaceRow row : rows) {
+      if (trustedPerName.get(row.simpleName()) != null
+          && !mirrorAnsweredPerName.get(row.simpleName())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** The condition rows for one block form, in the lane's canonical order. */

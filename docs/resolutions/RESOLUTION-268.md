@@ -87,15 +87,19 @@ per the AGENTS weakness-disposition discipline.
   (axis 8 pins it per row, green before and after). Ledger entry 10's
   family; the raw-slicing redesign is the follow-up shape.
 - **Mixed-set sibling-answer marker silence** (axis 10a, FALSE_SILENCE
-  of the MARKER only): when the condition set answers from mirrors, the
-  wildcard marker never fires — the values are real, but the #264
-  visibility is silently absent. Pinned; a per-name marker redesign is
-  a follow-up candidate if the owner wants it closed.
-- **The producer's firstPresent marker-identity merge** (impl-review
-  round 2, finding 3): when both the producer's class and method
-  blocks are wildcard-ambiguous, the kept marker's member identity is
-  the class-block one (the type), not the producer-method identity —
-  visibility-only, the route-slot precedent, output identical.
+  of the MARKER only): when a condition name's MIRROR answers, that
+  row carries no marker (the FRS:319-322 rule). The #268-CR trusted
+  arm closes the EVIDENCE-loss half (an unresolved wildcard name
+  beside answered siblings keeps its evidence via the probe-gated
+  trusted arm, axis 13); the mirror-answered row itself stays
+  marker-free by design. Pinned by axis 10a/13.
+- **The producer's wildcard marker identity** (#268-CR F2, superseding
+  the impl-review round-2 residual): the marker's member identity now
+  derives from the OWNER-NORMALIZED owner (`ownerTypeFor`) — the
+  producer method's true owner — while the #202 abstention identity
+  keeps its historical `file.typeName()` spelling (byte-identity).
+  The firstPresent class/method merge itself stands (the route-slot
+  precedent).
 - **The Spring arm's owner-null guard skip** (the recorded wrapper
   residual, TextLayer13:246): the Spring arm passes owner null to the
   guard; the Quarkus arm passes the owner (strictly stricter). The
