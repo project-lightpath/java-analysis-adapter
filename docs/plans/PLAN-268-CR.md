@@ -415,3 +415,68 @@ The same gates; the same reply protocol. This addendum goes through
 one adversarial plan round, then the implementation + one
 implementation round, then push + inline replies to all EIGHT
 CodeRabbit comments.
+
+## 5. The third CodeRabbit pass (comment 4934996051 — the condition-side conjunct-4 analog)
+
+### 5.1 The finding, verified empirically
+
+The trusted arm at `JavacFrameworkConditionValues.notPresentOutcome`
+(step 2) fires BEFORE the unanswerable-mirror conflict arm (step 3),
+and carries NO value-bearing-mirror conjunct — the condition-side
+hybrid of the profile gate's conjunct-4 closure class: an
+escape-spelled VALUE-BEARING condition
+(`@ConditionalOnPropert\u0079(MISSING)` — the `<error>` sentinel, the
+#216 family) beside a VISIBLE value-nested no-arg wildcard occurrence
+(the row's stub present, the wildcard import). Scratch-probe receipt
+on JDK 27 (this tree, the axis-12/13 harness): `conditions` carries
+the trusted arm's raw source and `javacConditionWildcard` fires — NO
+`javacConditionAbstention` — where javac provably held an unreadable
+value and the #202 §3.3 semantics demand the fail-close.
+
+### 5.2 The fix (the profile gate's conjunct-4 analog)
+
+In `notPresentOutcome`, BETWEEN the answerable-mirror arm (step 1)
+and the trusted arm (step 2): a set-matching mirror whose
+explicit-value map is NON-EMPTY but UNANSWERABLE (step 1 already
+declined it) is a VALUE-BEARING UNREADABLE conflict — the fail-close
+(the `ConditionName(true, ...)` conflict outcome) precedes the
+trusted arm. Value-LESS mirrors (F3's resolved no-arg stub, axis 12)
+and ANSWERABLE mirrors (axis 10a) are untouched; the escape-only
+shape (no raw-visible occurrence, trusted null) keeps today's
+conflict arm. Spring byte-identity: the boolean form passes null
+trusted sources but the new arm is UNCONDITIONAL on the mirror — it
+fires in the boolean form too?!
+
+NO — see the blast-radius ruling below.
+
+**Blast radius (the Spring byte-identity ruling):** the new arm must
+NOT change the Spring boolean form. Trace the boolean form's
+`!present` shapes with a value-bearing unanswerable mirror: the
+ESCAPE shapes (Spring's JavacValuesDeclineAuthorityTest cell 1) —
+canonical textual EMPTY (the escape is invisible), the mirror
+value-bearing-unreadable → today: conflict (fail-close). With the new
+arm BEFORE the trusted arm and the boolean form's trusted == null,
+the new arm produces the SAME conflict outcome — the arm is
+behavior-identical for the boolean form (its `ConditionName` is the
+same conflict as today's step 3). The ORDERING change (conflict
+before skip at step 3 for value-bearing mirrors) only matters when
+trusted != null — set-form only. The Spring form is untouched.
+
+### 5.3 The cells (axis 15, per condition row, both scopes)
+
+`escape-hybrid-fail-close-pin`: the row's stub + the wildcard import
++ `@{Name-with-escape}(MISSING)` + `@Override(@{Name})` (the nested
+no-arg visible occurrence; the Override carrier in the row's own
+package shape). JVM-CONDITIONAL (the escape mirror renders only under
+newer JDKs — the conjunct-4 pin's arm-detection pattern): the probe
+fixture detects the arm; where adopted, assert
+`javacConditionAbstention == condition_mirror_unattributed`,
+`javacConditionWildcard == ""`, and no trusted evidence; where not
+adopted, the hermetic invariants (nothing minted from the sentinel).
+Mutation-discrimination: removing the new arm flips the pin red on
+the adopting JVMs (the trusted evidence + marker appear).
+
+### 5.4 Loop
+
+One adversarial plan round, implementation, one implementation round,
+push, and the inline reply. The same gates.
