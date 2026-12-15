@@ -122,11 +122,23 @@ false; the qualified pre-gate short-circuits per marker.
   constructor (the third mint site — the one whose only inherited
   defense is this gate, FrameworkInjectionScanning:143-145) → 1 fact
   post-fix.
+- `quarkus-k222w` (REV 5 round-4 finding 1 — leg 3's WILDCARD arm
+  through the gate: the R13 REV-5 item-11 receipt shape that
+  motivated Fix A, now pinned): a child `extends` a parent declaring
+  `public @interface Autowired {}`, `import jakarta.inject.*;`, the
+  window `@Inject @Autowired Helper222w dep;`, NO Autowired import →
+  0 facts pre-fix (the shadowed Autowired blocks the window), 1 fact
+  post-fix (Inject admits via leg 3's wildcard arm — the k191..k207
+  cells pin the arbiter's wildcard leg in isolation with no
+  namesake, never the GATE's).
 Mutations: M44 (revert to the any-shadowed-marker block) →
-k222a/k222c/k222e/k222x red (the admits die); M45 (leg-3
-wildcard-only revert — the REV 2 state) → k222e alone reds (the
-spaced-import Inject dies); k222b/k222d unaffected both times
-(kill-attributed).
+k222a/k222c/k222e/k222m/k222w/k222x red (the admits die — the
+method-arm k222m included per round-4 finding 2); M45 (leg-3
+wildcard-only revert — the REV 2 state) → k222e alone reds; M46
+(leg-3 spaced-only revert — the inverse) → k222w alone reds;
+k222b/k222d unaffected every time (kill-attributed). The leg matrix
+closes: leg 1 (a/m/x), leg 2 (c), leg 3-wildcard (w), leg 3-spaced
+(e), the namesake conjuncts (b/d).
 
 ## 2. Fix B (4925333269, on thread 4923679886) — the guard moves BY PROBE, not by inspection
 
@@ -195,6 +207,14 @@ receipts its targeted neighborhood).
 
 - REV 1 (2026-12-15): consolidated from the three bot follow-up
   replies and the af584d0a seam reads.
+- REV 5 (2026-12-15): adversarial plan-review round 4 folded (verdict
+  2 actionable, confidence 92; the k222e trace, the k222x
+  constructibility, the surfaceDeclared spec, Fix B/C and the rebase
+  — all verified sound):
+  1. (MAJOR) k222w added — leg 3's WILDCARD arm pinned through the
+     gate (the motivating receipt shape itself); mutation M46 added
+     (the spaced-only revert reddens k222w alone).
+  2. (Minor) k222m added to M44's red list (the method-arm instance).
 - REV 4 (2026-12-15): adversarial plan-review round 3 folded (verdict
   3 actionable, confidence 92; the direct consults' callability, the
   no-double-masking proof, the block-condition directionality, the
