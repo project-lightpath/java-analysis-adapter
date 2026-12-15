@@ -160,7 +160,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // FAIL-OPEN ON ABSENCE — the provider filter's own convention
       // (:317): a child with no row stays admitted, so every existing
       // no-row cell is unchanged. COVERAGE BOUNDARY (receipted in
-      // PLAN-243-CR3-R13 item A (the coverage-boundary receipt)): one type row per file at file.typeName() — only
+      // PLAN-243-CR3-R13 item A): one type row per file at file.typeName() — only
       // TOP-LEVEL CDI-declared witnessing children are observable;
       // nested and producer-declarer children fail open.
       java.util.Set<String> inactiveChildTypes =

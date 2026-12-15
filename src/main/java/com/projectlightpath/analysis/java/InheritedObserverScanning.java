@@ -448,7 +448,7 @@ final class InheritedObserverScanning {
    * per-signature channel, which closes R2 on both the abstract- and
    * the vetoed-base arms (cells K105/K106/K106b).
    */
-  /** One indexed observer child: its file, declaration, and rendered type name. */
+  /** One indexed observer child: its file and rendered type name. */
   private record ObserverChild(
       SourceMetadataScannerState.SourceFile file,
       String typeName) {}
@@ -482,7 +482,7 @@ final class InheritedObserverScanning {
       SourceMetadataScannerState.SourceFile file = child.file();
       String typeName = child.typeName();
       if (typeName.equals(baseTypeName)) {
-      continue;
+        continue;
       }
       // P2.15 F5: the SCHEDULER auto-add-scope promotions are a
       // third witness evidence kind here (#238 item 2: they are
@@ -490,9 +490,9 @@ final class InheritedObserverScanning {
       // witness-only, R3 closed); the raw-index static branch
       // promotes no bean (FV5, K93b's instance-only filter).
       if (!(consumeEventAutoAddScopeTypes.contains(typeName)
-          || schedulerAutoAddScopeTypes.contains(typeName)
-          || FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
-              scanner, file, typeName))) {
+      || schedulerAutoAddScopeTypes.contains(typeName)
+      || FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
+      scanner, file, typeName))) {
         continue;
       }
       // #238 item 1 (R2): a subclass's colliding declaration costs
@@ -509,7 +509,7 @@ final class InheritedObserverScanning {
       // contribute a colliding key and is skipped BEFORE the
       // correlation walk (bounds the per-method walk C7vvP left).
       ChildSignatureView view =
-          declaredSignatureView(scanner, file, typeName, baseNames);
+      declaredSignatureView(scanner, file, typeName, baseNames);
       Set<String> declared = view.declared();
       for (String key : baseObserverSignatureKeys) {
         // #243 CodeRabbit round-4 4905615063 (K183): the SAME-FILE
@@ -536,18 +536,18 @@ final class InheritedObserverScanning {
         // (a lost fact, contrived; every pinned obscuring cell —
         // K125 — is cross-file). Any widening is follow-up scope.
         // PMD CognitiveComplexity forced the comparison into ONE helper
-         // (textTwinSuppresses) — behavior identical, placement
-         // documented per AGENTS.
-          if (!declared.contains(key)
-              && !textTwinSuppresses(
-                  file, baseDeclarationFile, textTwinKeyByCanonicalKey, key, declared)
-              && !childSideTwinSuppresses(
-                  file, baseDeclarationFile,
-                  view.canonicalTwinByCanonicalKey(), key, declared)) {
-            witnessed.add(key);
-          }
-       }
-       }
+        // (textTwinSuppresses) — behavior identical, placement
+        // documented per AGENTS.
+        if (!declared.contains(key)
+        && !textTwinSuppresses(
+        file, baseDeclarationFile, textTwinKeyByCanonicalKey, key, declared)
+        && !childSideTwinSuppresses(
+        file, baseDeclarationFile,
+        view.canonicalTwinByCanonicalKey(), key, declared)) {
+          witnessed.add(key);
+        }
+      }
+    }
      return Set.copyOf(witnessed);
    }
 
