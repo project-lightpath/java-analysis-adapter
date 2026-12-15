@@ -1,12 +1,13 @@
 # PLAN-243-CR3-R15 — the ten CodeRabbit round-15 full-review threads
 
-Branch `issue-243-heavy-lifts-v2` (a20a4165, the plan head; 29a3f624 pushed, CI green). All ten
-threads are Minor Quick-wins on the round-13/14 seams. The same
-standing loop applies (plan review > 90, RED-first, gates, impl
-review > 90, push, inline receipts, no thread resolution without
-authorization), now codified as the AGENTS "Standing CodeRabbit
-resolution loop" prompt of record (a20a4165): per-finding sibling
-sweeps, empirical probes, stale-prose audit, fresh-eyes pre-push pass.
+Branch `issue-243-heavy-lifts-v2` (the plan head; 29a4165-class lineage:
+29a3f624 pushed, CI green). All ten threads are Minor Quick-wins on the
+round-13/14 seams. The same standing loop applies (plan review > 90,
+RED-first, gates, impl review > 90, push, inline receipts, no thread
+resolution without authorization), now codified as the AGENTS "Standing
+CodeRabbit resolution loop" prompt of record (a20a4165): per-finding
+sibling sweeps, empirical probes, stale-prose audit, fresh-eyes
+pre-push pass.
 
 ## Item order (dependency-driven; each item RED → GREEN unless marked)
 
@@ -15,6 +16,15 @@ T8 and T9 both edit the same `annotationOccurrences` body in
 TextLayer09, so they land adjacent; T7 rides T8's FORM only and is
 SELF-CONTAINED — its strips inline the per-segment pattern, so any
 order lands, but the numbered order below is the implementation order.
+REV 4 (round-3 finding 8) — WHICH FRAGMENTS ARE SHARED VS INLINED: the
+IGNORABLE-TAIL fragment is a shared named constant consulted by every
+arm that needs it (T6's rule: never hand-copied); the PER-SEGMENT
+DOTTED-PREFIX fragment is shape-inlined per site, because its
+terminal-dot requirement differs between match sites (T8: the dotted
+prefix must be PRESENT, ending in a dot) and strip sites (T7: the
+prefix is stripped, no terminal dot demanded). These are different
+fragments with different rules; the inlined strips are not
+transposed-copy drift.
 
 1. **T1 (4935586322)** — exclude producer candidates from the
    inactive-child set. A producer row's `candidateType` is its
@@ -26,25 +36,36 @@ order lands, but the numbered order below is the implementation order.
    inherited fact stays (pre-fix lost); the inactive-class-row
    control keeps the removal. MUTATION (M47, REV 3 round-2 finding
    6): drop `!candidate.producer()` → K223a reds, K223b unaffected.
+   STALE-PROSE AUDIT (REV 4 round-3 finding 6): the set's own
+   comment (BoundedFrameworkModel:156-165, "the candidates whose
+   binding rows are INACTIVE … keyed by candidate type") and the
+   consumer comment (InheritedInjectionKeys:1259-1267, "an INACTIVE
+   binding row means … the child witnesses NOTHING") both become
+   imprecise — only the child's CLASS row removes it now; a producer
+   row's candidateType is its return type, exactly the poison being
+   excluded. Both re-worded.
 2. **T2 (4935586388)** — exclude QUALIFIED constructor receivers
    (`Outer.this`) from the count and fact loop. The R13 receipted
    this as the fact-side residual; the bot now requires the fix.
    FIX: extend `receiverFreeParameters` to drop a first-position
    parameter whose name is `this` OR ends in `.this` (the JLS 8.8.1
    qualified form; the shape guard's own predicate,
-   JavacInjectionTypeShapes:78). RED (K224): the bot's shape
-   `@Inject Bean(Outer Outer.this, Helper h)` → one fact, helper at
-   index 0 (pre-fix two facts, h at 1). REV 3 (round-2 finding 9):
-   K224's FIXTURE TOPOLOGY is pinned — a separate `Outer` top-level
-   class containing the inner `Bean` (legal only as an inner-class
-   constructor), with the wildcard marker import route stated in the
-   fixture's import block (the K222 pins-nothing lesson). Control:
-   receiver-free constructors unchanged; the bare-`this` K216 cell
-   stays green. Boundary probe receipt required per AGENTS:
-   `"this".endsWith(".this")` is FALSE (no overlap — the bare
-   predicate must stay a DISJUNCT); pin by a unit probe. MUTATION
-   (M48): drop the `.this` disjunct → K224 reds, K216 unaffected.
-   JAVADOC REPS: the FACT-side residuals at
+   JavacInjectionTypeShapes:78). RED (K224): the bot's
+   probe-confirmed dual-class shape replicated VERBATIM (REV 4
+   round-3 finding 7): a top-level `Bean` in `Bean.java` PLUS a
+   separate `Outer` containing the inner `@Inject Bean(Outer
+   Outer.this, Helper h)` — the reachability receipt the bot cites
+   was run on this exact topology. `@Inject Bean(Outer Outer.this,
+   Helper h)` → one fact, helper at index 0 (pre-fix two facts, h
+   at 1), and the cell is RED-VERIFIED BY RUN pre-fix with the
+   pre-fix facts' ownerType ASSERTED (`Outer.Bean` vs `Bean`) so a
+   non-emitting fixture cannot pass silently (the K127b/K123
+   pins-nothing lesson). Control: receiver-free constructors
+   unchanged; the bare-`this` K216 cell stays green. Boundary probe
+   receipt required per AGENTS: `"this".endsWith(".this")` is FALSE
+   (no overlap — the bare predicate must stay a DISJUNCT); pin by a
+   unit probe. MUTATION (M48): drop the `.this` disjunct → K224
+   reds, K216 unaffected. JAVADOC REPS: the FACT-side residuals at
    BoundedFrameworkModel:283-288 and InheritedInjectionKeys:1433-1437
    become FALSE after this fix — both re-worded (the qualified
    receiver is now EXCLUDED). The KEY-side residual (ii) at
@@ -72,22 +93,33 @@ order lands, but the numbered order below is the implementation order.
    package-level namesake scan (samePackageTopLevelTypeNamesake's
    walk): a compact sibling's members belong to the implicit class,
    never package scope (the #284 CR2-4 precedent —
-   CompactSourceFileDetection.isCompactUnit). REV 3 BLAST RADIUS
-   (round-2 finding 2): the fix lands in the SHARED
-   samePackageTopLevelTypeNamesake, so it changes BOTH callers —
-   samePackageTopLevelInject (InheritedInjectionKeys:729) AND the
-   FrameworkBeanScanning:397 Produces arm. The thread names both
-   arms; K225 pins both. RED (K225a, Inject arm): a Java-25 compact
-   sibling App.java declaring `@interface Inject` + an ordinary bean
-   with the wildcard → the bean's fact stays (pre-fix the false
-   veto); RED (K225b, Produces arm, REV 3): a Java-25 compact
-   sibling declaring a member `@interface Produces` + a genuine
-   wildcard-admitted producer in an ordinary file → producer
-   evidence stays (pre-fix the false veto). The ordinary-sibling-
-   namesake control (K207-era) keeps the veto. NOTE: compact-unit
-   cells need the release-25 lane (the K116b/compact precedent
-   shapes) — the cells run javaRelease(25). MUTATION (M49): revert
-   the compact-skip → both K225 arms red.
+   CompactSourceFileDetection.isCompactUnit). REV 4 BLAST RADIUS
+   (round-3 finding 2, corrected): the shared helper has THREE call
+   sites — samePackageTopLevelInject (InheritedInjectionKeys:729),
+   FrameworkBeanScanning:397 (compact Produces arm), AND
+   FrameworkBeanScanning:543 inside `spacedWildcardProducerAdmits`
+   (the spaced admit arm — R13's own ":530-534 the spaced path").
+   All three arms' behavior changes; K225b pins the shared helper
+   with BOTH Produces spellings (compact sibling + spaced producer)
+   plus the Inject arm in K225a. FIXTURE PACKAGE PIN (REV 4): the
+   compact sibling AND the ordinary file sit in the SAME (default,
+   unnamed) package — the walk compares `packagePrefixOf`, so a
+   `demo`-package bean never sees an unnamed-package sibling and a
+   mis-packaged cell would pin nothing. RED (K225a, Inject arm): a
+   Java-25 compact sibling App.java declaring `@interface Inject` +
+   an ordinary bean with the wildcard → the bean's fact stays
+   (pre-fix the false veto); RED (K225b, Produces arm, REV 3): a
+   Java-25 compact sibling declaring a member `@interface Produces`
+   + a genuine wildcard-admitted producer in an ordinary file →
+   producer evidence stays (pre-fix the false veto); K225c (REV 4):
+   the spaced-producer spelling of the same shape. The
+   ordinary-sibling-namesake control (K207-era) keeps the veto.
+   NOTE: compact-unit cells need the release-25 lane (the
+   K116b/compact precedent shapes) — the cells run javaRelease(25).
+   MUTATION (M49): revert the compact-skip → all K225 arms red.
+   STALE-PROSE (REV 4): the shared helper's javadoc
+   (InheritedInjectionKeys:732-737) gains the compact-skip note,
+   mirroring InheritedSuperclassResolution:126-132.
 5. **T5 (4935586428)** — the METHOD pattern's `throws ` literal:
    accept any Java whitespace after `throws` (`throws\s+`). RED
    (K226): a child override `void init(Helper h) throws\n
@@ -132,12 +164,29 @@ order lands, but the numbered order below is the implementation order.
    Java anyway; REV 3 receipts the illegal-input delta explicitly:
    `a..b` is now rejected, unreachable from compilable selected
    files). REFACTOR (behavior-identical on all legal names); the
-   K218/K219 cells pin; a scratch probe receipts the CONTRAST
-   (REV 3 round-2 finding 8): BOTH the old pattern and the new form
-   are timed on the same rejected 40-dot shape — the tail not the
-   name, e.g. `@a.a.….a.$X` — old diverges/blows up, new completes
-   in bounded time (the backtracking fires on the failing match,
-   not an accepted one).
+   K218/K219 cells pin. SIBLING SWEEP (REV 4 round-3 finding 3 —
+   the backtracking CLASS, not just the flagged site):
+   - TextLayer07:172 (`maskAnnotationArguments`) — the bracket
+     class explicitly includes the dot AND the repeated group
+     matches dots: the same two-owners-per-dot ambiguity. The
+     {0,64} bound caps StackOverflow, not the 2^k failed-match
+     time, and the site's own receipt (:158-159) states the scanner
+     reads files that fail advisory javac — reachability identical.
+     FIX to the per-segment tail form, re-running the bound64 /
+     bound65 / hostile-9k cells; OR run an empirical timing probe
+     and receipt the disposition by fact.
+   - InheritedInjectionKeys:564
+     (`((?:[\p{javaJavaIdentifierPart}\s]*\.\s*)+)`) —
+     whitespace-run splits BETWEEN iterations: POLYNOMIAL, not
+     exponential → RECEIPT by a timing probe, disposition by fact.
+   PROBE (REV 4 round-3 finding 4 — a growth-curve receipt, not a
+   40-dot wall): the old pattern's 40-dot rejected shape explores
+   ~2^40 partitions and would not complete. The scratch harness
+   times a GROWTH CURVE under a watchdog (k = 16, 20, 24 dots; old
+   pattern roughly doubling per +4 dots, new pattern flat /
+   sub-millisecond), on the rejected tail shape (`@a.a.….a.$X` —
+   the backtracking fires on the failing match, not an accepted
+   one). The curve IS the exponential contrast receipt.
 8. **T9 (4935586479)** — the argument cursor after an ignorable
    suffix: `matcher.end()` stops before the U+200C, so
    `("/x")` is skipped and empty arguments recorded. FIX (REV 2
@@ -168,9 +217,27 @@ order lands, but the numbered order below is the implementation order.
    per the re-order): the strip pattern inlines the PER-SEGMENT
    LINEAR form — `@[A-Za-z_]\w*(?:\s*\.\s*[\w$]\w*)*` — NEVER the
    bot's suggested `[\w.]*` form (it re-introduces the T8
-   backtracking class on a HOTTER path). SIBLING SWEEP (REV 3
-   round-2 finding 7, six-plus sites, each dispositioned BY FACT —
-   fix or explicit exemption receipt, never silently omitted):
+   backtracking class on a HOTTER path). RENDERING COMPANION
+   (REV 4 round-3 finding 1): the TextLayer18:134 /
+   JavacFrameworkQualifierFamilies:34 captures flow into
+   `parseAnnotation` → `simpleName(matcher.group(1))`
+   (TextLayer08:217-218, TextLayer06:24-27), and `simpleName` is
+   `substring(lastIndexOf('.')+1)` with NO whitespace
+   normalization — a spaced capture renders the qualifier name
+   `" Observes"` (leading space), every annotationQualifiers check
+   (TextLayer16:238-257) misses, and the fallback emits a bogus
+   ` Observes` qualifier: a NEW corruption the fix itself would
+   introduce. The capture is NORMALIZED at the
+   parseAnnotation/simpleName seam (strip internal whitespace /
+   trim the last segment), and the TextLayer18-site cell pins the
+   QUALIFIER OUTCOME for a spaced qualified annotation
+   (`@jakarta . enterprise . event . Observes` yields the correct
+   family, no bogus qualifier) — not just observer suppression;
+   K228 alone (the TextLayer19 type-strip path via
+   textSignatureKey/parameter.type()) cannot catch this.
+   SIBLING SWEEP (REV 3 round-2 finding 7, six-plus sites, each
+   dispositioned BY FACT — fix or explicit exemption receipt, never
+   silently omitted):
    - TextLayer19:182 (the thread's site) — CORRUPTS the parameter
      type in the text key → FIX.
    - TextLayer02:98 (parameterType) — CORRUPTS the javac-descriptor
@@ -187,7 +254,7 @@ order lands, but the numbered order below is the implementation order.
    - TextLayer18:134 (`qualifierNames` — feeds
      `Parameter.qualifiers` via TextLayer19:180, which runs BEFORE
      the fixed strip on the raw parameter) → FIX (same corruption
-     class as TextLayer19).
+     class as TextLayer19) + the rendering companion above.
    - JavacFrameworkQualifierFamilies:34 (`TEXTUAL_ANNOTATION_NAME`,
      documented as qualifierNames' own textual pattern) → FIX to
      match the TextLayer18 change (they are a pair).
@@ -195,9 +262,14 @@ order lands, but the numbered order below is the implementation order.
      (`@[A-Za-z_][\w.]*`) — different behavior: the return-type
      class absorbs the residue → RECEIPT exempt by fact (verify
      while editing the adjacent T5 line).
-   - SourceMetadataScannerRepositoryLayer:198 (`@Query\b`) — the
-     §11.1 ASCII-`\b` tail class → reference the prior receipt or
-     re-sweep; disposition by fact.
+   - SourceMetadataScannerRepositoryLayer:198 (`@Query\b`) —
+     REV 4 (round-3 finding 9): `@Query\b` also matches
+     `@Query\u200C` (U+200C is outside ASCII `\w`, so the `\b`
+     fires between `y` and the ignorable) — a T6-CLASS
+     ignorable-boundary sibling, not only a T7 strip sibling.
+     Disposition BY FACT: check whether the §11.1 receipt covers
+     this boundary shape; if not, fix-or-receipt it in T6's
+     boundary work, never leave "re-sweep" unresolved.
    Each FIXED site gets a RED-or-exemption-receipt cell (REV 3
    round-2 finding 2 of the first reviewer: fixing TextLayer02
    without its own red-first cell would violate TDD). RED (K228):
@@ -239,13 +311,17 @@ order lands, but the numbered order below is the implementation order.
     same harm the thread describes. PIN (the C7vvk-style leak
     check): a cell asserting restore returns the INCOMING value
     (unset/false/true alike), run with an incoming "false" to
-    reproduce the bug shape; CLEANUP SPELLED (round-2 finding 4 of
-    the first reviewer): the pin cell re-drives the pair with the
-    TRUE incoming before returning
-    (`setProperty(trueIncoming); optOut(); restore();`) so the pin
-    cannot leak the planted "false" JVM-wide — the exact leak class
-    it guards. Tests-only, no production RED. MUTATION (M54):
-    revert one fixed sibling's restore → the leak pin reds.
+    reproduce the bug shape. REV 4 (round-3 finding 5) — PIN HOME
+    AND NULL-SAFE CLEANUP SPELLED: the pin cell lives in one of the
+    FIXED `@Isolated` classes; the planted-"false" re-drive is
+    NULL-SAFE per the cited precedent's helper form
+    (ObserverSignatureKeyFlagStateTest:161-167: `saved == null ?
+    clearProperty : setProperty`), and the class's own restore
+    returns the ACTUAL incoming value — the pin cannot clobber an
+    incoming "false"/unset to "true" JVM-wide, and cannot NPE in
+    the default unset state. Tests-only, no production RED.
+    MUTATION (M54): revert one fixed sibling's restore → the leak
+    pin reds.
 
 ## Gates/loop
 
@@ -334,3 +410,49 @@ authorization.
   11. (Nit) T3: two divergent-direction scratch shapes added to
       the probe set (qualified-canonical-only; foreign-single-type
       + qualified-canonical).
+- REV 4 (2026-12-15): adversarial plan-review round 3 folded
+  (10 actionable, confidence 86 — the loop continues):
+  1. (MAJOR) T7: rendering companion added — the TextLayer18/
+     QualifierFamilies captures flow into simpleName
+     (substring(lastIndexOf('.')+1), no whitespace normalization),
+     so a spaced capture would render the qualifier `" Observes"`
+     and emit a bogus fallback qualifier: the capture is
+     normalized at the parseAnnotation/simpleName seam and the
+     TextLayer18-site cell pins the QUALIFIER OUTCOME, not just
+     observer suppression (K228 cannot catch this).
+  2. (MAJOR) T4: blast radius corrected to THREE call sites (the
+     spacedWildcardProducerAdmits:543 arm was missing); K225c
+     (spaced-producer spelling) added; the fixture PACKAGE pin
+     spelled (compact sibling and ordinary file in the same
+     default package — packagePrefixOf comparison).
+  3. (MAJOR) T8: sibling sweep added — TextLayer07:172
+     (maskAnnotationArguments: dot in the bracket class AND the
+     repeated group — same 2^k class, {0,64} caps StackOverflow
+     not time) fix-or-probe-receipted; InheritedInjectionKeys:564
+     receipted as POLYNOMIAL by a timing probe.
+  4. (MAJOR) T8 probe: replaced the 40-dot wall with a GROWTH-CURVE
+     probe (k=16/20/24, watchdog-bounded; old ~doubling per +4
+     dots, new flat) — the curve is the exponential contrast
+     receipt.
+  5. (MAJOR) T10: the pin cell's HOME (a fixed @Isolated class)
+     and NULL-SAFE cleanup spelled (the precedent's
+     saved==null ? clearProperty : setProperty form; the class
+     restore returns the actual incoming) — no NPE in the unset
+     state, no planted-"false" leak.
+  6. (Minor) T1: stale-prose audit added — the set's comment
+     (BoundedFrameworkModel:156-165) and the consumer comment
+     (InheritedInjectionKeys:1259-1267) re-worded; the shared
+     helper's javadoc (:732-737) gains the compact-skip note.
+  7. (Minor) T2: K224 replicates the bot's probe-confirmed
+     dual-class shape VERBATIM (top-level Bean.java PLUS Outer
+     with inner Bean) and asserts the pre-fix facts' ownerType,
+     RED-verified by run pre-fix.
+  8. (Nit) The T6/T7 shared-vs-inlined discipline sentence added
+     (ignorable tail = shared constant; per-segment dotted
+     prefix = shape-inlined, terminal-dot requirements differ).
+  9. (Nit) T7/RepositoryLayer:198 disposition resolved BY FACT —
+     `@Query\b` matches `@Query\u200C` (a T6-class
+     ignorable-boundary sibling); fix-or-receipt within T6's
+     boundary work, never "re-sweep."
+  10. (Nit) Header SHA discipline restated (the plan head is
+       this revision's commit; 29a3f624 remains the pushed base).
