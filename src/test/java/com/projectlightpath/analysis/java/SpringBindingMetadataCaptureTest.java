@@ -1346,6 +1346,179 @@ class SpringBindingMetadataCaptureTest {
     assertEquals("demo.Sibling", onlyBinding(envelope).path("injectionOwner").asText());
   }
 
+  /** H43: factory methods WITH parameters resolve their declared generic
+   *  return type too — `Repo<Order> orderRepoBean(Dependency dep)` does
+   *  not satisfy a `Repo<User>` member. */
+  @Test
+  void h43FactoryMethodWithParametersResolvesGenerics() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("orderRepoBean", "demo.GenericRepo", "orderRepoBean",
+            "demo.Config", new String[0])
+        .bean("service", "demo.FactoryParamService",
+            new String[] {"orderRepoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class Dependency {}\n",
+            "package demo;\n"
+                + "public class GenericRepo<T> implements Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Repo<Order> orderRepoBean(Dependency dep)\n"
+                + "      { return new GenericRepo<Order>(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class FactoryParamService {\n"
+                + "  @Autowired(required = false) Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a parameterized factory method's declared return type must still"
+            + " resolve the generic identity");
+  }
+
+  /** H43b: the matching control for a parameterized factory method. */
+  @Test
+  void h43bFactoryMethodWithParametersMatchEmits() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("userRepoBean", "demo.GenericRepo", "userRepoBean",
+            "demo.Config", new String[0])
+        .bean("service", "demo.FactoryParamService",
+            new String[] {"userRepoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class Dependency {}\n",
+            "package demo;\n"
+                + "public class GenericRepo<T> implements Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Repo<User> userRepoBean(Dependency dep)\n"
+                + "      { return new GenericRepo<User>(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class FactoryParamService {\n"
+                + "  @Autowired Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("userRepoBean", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H43c: overloaded factory methods with DISAGREEING return types are
+   *  ambiguous — which method produced the bean is unobservable, so the
+   *  binding abstains. */
+  @Test
+  void h43cOverloadedFactoryMethodsAbstain() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("overloadedBean", "demo.GenericRepo", "overloadedBean",
+            "demo.Config", new String[0])
+        .bean("service", "demo.OverloadService",
+            new String[] {"overloadedBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class DependencyA {}\n",
+            "package demo;\n"
+                + "public class DependencyB {}\n",
+            "package demo;\n"
+                + "public class GenericRepo<T> implements Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Repo<Order> overloadedBean(DependencyA a)\n"
+                + "      { return new GenericRepo<Order>(); }\n"
+                + "  public static Repo<User> overloadedBean(DependencyB b)\n"
+                + "      { return new GenericRepo<User>(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OverloadService {\n"
+                + "  @Autowired(required = false) Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "an ambiguous factory-method overload must abstain");
+  }
+
+  /** H44: nested generic raws match EXACTLY (probed against Spring
+   *  5.3.31's ResolvableType: Repo<List<User>> does not accept
+   *  Repo<ArrayList<User>>) — an assignable-but-unequal nested raw is a
+   *  mismatch. */
+  @Test
+  void h44NestedRawTypesMatchExactly() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.NestedRawService",
+            new String[] {"arrayListRepo"})
+        .bean("arrayListRepo", "demo.ArrayListRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class ArrayListRepo implements Repo<ArrayList<User>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NestedRawService {\n"
+                + "  @Autowired(required = false) Repo<List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "an assignable-but-unequal nested raw type must not emit");
+  }
+
+  /** H44b: the positive control — an equal nested type still emits. */
+  @Test
+  void h44bEqualNestedTypeEmits() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.NestedRawService",
+            new String[] {"listRepo"})
+        .bean("listRepo", "demo.ListRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class ListRepo implements Repo<List<User>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NestedRawService {\n"
+                + "  @Autowired Repo<List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("listRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
   /** H34: an autowire-candidate=false type-match singleton is not
    *  selection evidence — Rule C abstains it. */
   @Test
