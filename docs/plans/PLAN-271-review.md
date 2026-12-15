@@ -171,6 +171,10 @@ the committed G-cell precedent of pinning existing rules).
   same silent-loosening class, closed with an array-shape guard in
   GREEN_271R3; g7: `requiredText`'s unified missing-required branch
   pinned via `expectedAbsent.relationshipType`; g8: the
-  absent-`scenarioId` directory-name default pinned; nit 3: the
+  absent-`scenarioId` load path pinned (the default value itself is
+  unobservable by construction — the field feeds only failure
+  messages); nit 3: the
   scenarioId comment reach corrected (failure-message labels, not
   the run id). All four closed in the same change per AGENTS.
+  Round 2: one wording nit folded (this g8 note); verdict 96%,
+  zero blockers/majors — push bar cleared.
