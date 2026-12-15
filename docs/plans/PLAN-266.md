@@ -991,8 +991,7 @@ VALID against the tree; the same protocol)
   the parameter is DROPPED — the retired C-style arm's `\s+` accepted
   it (a lost classic-main entrypoint, FALSE SILENCE). Fix: the split
   scans for the last JAVA WHITESPACE character
-  (Character.isWhitespace), preserving the CR-5 folds. Probe: tab and
-  newline variants in the axis-9(o) subcell.
+  (Character.isWhitespace), preserving the CR-5 folds.
 - **CR2-2 (TL19 boundary) — `String []args` corrupts the boundary**:
   the bracket-collapsing regex removes the whitespace INSIDE the
   type/name boundary too, producing `String[]args` with no separator —
@@ -1002,7 +1001,15 @@ VALID against the tree; the same protocol)
   boundary when a `[]` is immediately followed by an identifier
   character (`\[\](?=[A-Za-z_$])` → `[] `) — the type-side
   `String[] args` and the name-side `String args[]` shapes both stay
-  intact. Probe: `String []args`, `String args []`, `int grid [ ] []`.
+  intact. The same re-insertion covers the no-whitespace
+  `String[]args` shape (drops today, fixed incidentally), and the
+  varargs boundary gets the same treatment (`\.\.\.(?=[A-Za-z_$])` →
+  `... ` — `String...args` drops today). PROBE SET (the boundary
+  cells): `String<TAB>args[]`, `String []args`, `String args []`,
+  `int grid [ ] []`, `String[]args`, `String...args`, `String[]...args`,
+  `final String[]args`, `Map<String, Integer> m` (the generic-comma
+  control — splitArguments is per-argument, angle-depth-aware, so the
+  last-whitespace split is safe).
 - **CR2-3 (JavacTypeParameterBinding) — the innermost-method
   comparator is wrong**: `MethodInfo.end()` is the position of the
   opening brace (the METHOD regex ends at `{`; TL13:37-44), NOT the
@@ -1011,29 +1018,63 @@ VALID against the tree; the same protocol)
   (CodeRabbit's exact fixture: a method f containing local class Local
   containing static member Usage with a type-parameterized doPost).
   Fix: select the containing method with the GREATEST normalized
-  declarationStart (the deepest/most-nested method — the probed
-  method's own start is the greatest when the selector passes
-  method.start()). Preserve the before-both-arms placement.
+  declarationStart — the GENERAL nesting argument (two methods
+  containing the same offset are lexically nested, so the innermost
+  has the greatest start; declarationStart only skips `}`/whitespace
+  forward, never moving a candidate past the offset) covers every
+  caller, not just the method.start() selector (the reflection
+  receivers/arguments and registrar call-site offsets included).
+  TIES: a double-matched same declaration is decline-equivalent (the
+  same clause answers the same binding question). The now-false
+  "SHORTEST containing span" javadoc is rewritten with the greatest-
+  start rule. Preserve the before-both-arms placement.
+  RED cell (member-shape axis): CodeRabbit's exact fixture —
+  `void f() { class Local { static class Usage extends HttpServlet
+  { public <HttpServletRequest> void doPost(...) } } }` — today FALSE
+  ADMIT (1 fact), post-fix decline (0 facts).
 - **CR2-4 (SpiClauseResolution same-package scan) — compact sibling
   units**: at release 25, a compact `Holder.java` (implicit class)
   declaring `class jakarta {}` is NOT an unnamed-package top-level
   type — its members belong to the implicit class and cannot shadow a
   sibling CU's qualified spelling (the javac-probed
   FrameworkMainMethodScanning:287-325 precedent: the mirror compact
-  String.java does not shadow java.lang.String). Fix: the same-package
-  first-segment loop skips compact units
-  (CompactSourceFileDetection.implicitlyDeclaredClassName + the
-  release-25/unnamed-package/unenclosed-method conditions, the
-  isCompactUnit shape — currently private to
-  FrameworkMainMethodScanning, so the detection is re-derived via the
-  shared CompactSourceFileDetection helpers). The same-CU lexical
-  checks are untouched (a compact unit is its own CU).
+  String.java does not shadow java.lang.String). BLAST RADIUS (the
+  weakness-disposition enumeration, plan-review round 1): the same
+  hole class sits in `InheritedSuperclassResolution.
+  samePackageTypeName` (:116-138) and `selectedTypeFile` (:253-263) —
+  both reached by the NEW rows through the LEGACY consult's
+  resolveKnownFrameworkType tail and the inherited walk. Fix: HOIST
+  `isCompactUnit` into `CompactSourceFileDetection` (the helpers are
+  already static/shared; strictly safer than re-deriving the
+  release/unnamed-package/unenclosed triple at a second site) and
+  apply the skip in ALL THREE scans (SpiClauseResolution's
+  same-package loop, samePackageTypeName, selectedTypeFile) —
+  javac-correct for every consumer (a compact unit's members are
+  never package-level types), release-25-gated so no pre-25 cell can
+  flip; the full adapter-test suite is the regression gate. The
+  same-CU lexical checks stay untouched (a compact unit is its own
+  CU).
 - **CR2-5 (ledger line 70) — the contradiction the round-1 reply
   claimed fixed**: the hybrid entry still names
   `jakarta.ws.rs.core.Application + javax spelling` as the
   AnnotationSurfaceRow candidate at line 70 (the round-1 fold appended
   the correct identities parenthetically at :73-76 instead of
   replacing the wrong clause). Fix: replace the wrong clause with the
-  annotation identities (jakarta/javax.ws.rs.ApplicationPath) and keep
-  the extends-Application subclass requirement its own sentence —
-  eliminating the internal contradiction CodeRabbit flagged.
+  annotation identities (jakarta/javax.ws.rs.ApplicationPath), keep
+  the extends-Application subclass requirement its own sentence, and
+  keep the prefix-VALUE-channel sentence verbatim — eliminating the
+  internal contradiction CodeRabbit flagged. NO RED CELL: no test
+  pins the ledger rationale text (verified — zero hits for
+  ApplicationPath over src/test); a documentation commit per AGENTS.
+
+**RED cells for the round-2 folds** (the AGENTS matrix-derivation
+completeness): CR2-1/2 ride the axis-9(o) subcell's probe set (the
+tab/newline/boundary shapes, plus a classic-main tab cell asserting
+the retained entrypoint); CR2-3's cell is CodeRabbit's exact fixture
+(member-shape axis, FALSE ADMIT today → decline post-fix);
+CR2-4's cell is a release-25 context in
+SpiSuperTypeConsistencyTest (compact Holder.java sibling + qualified
+clause in the unnamed package → false decline today → admit
+post-fix; the text seam runs at any release, so the DEFAULT lane
+suffices — the compact detection is context-gated, not JVM-gated);
+CR2-5 is doc-only.
