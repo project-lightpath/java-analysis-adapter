@@ -22,7 +22,13 @@ Main advanced to b7a79248 (#284). Two files conflict; the resolution:
   threaded superTypeName.
 The full gate sequence runs on the rebased head BEFORE the round-14
 implementation starts (the rebase is its own commit batch; the
-EVIDENCE receipt covers it).
+EVIDENCE receipt covers it). COMMENT REPOINTS (REV 3 round-2 finding
+6): main's `\s*\[\s*\]` collapse FIXES the `Foo x []` residual on
+the parameters arm — TextLayer19's in-tree residual anchor DROPS
+(the residual it receipted is gone on that arm), and TextLayer02's
+comment (which still cross-references "TextLayer19's POST_NAME_DIMS
+relocation") is updated to state the residual is fixed on the
+parameters arm and lives only on TextLayer02's own arm.
 
 ## 1. Fix A (4925269556, on thread 4923679856) — the mint gate admits PER BINDING MARKER
 
@@ -45,18 +51,25 @@ leg admits the shadowed `@Inject` (the same-file namesake checks miss
 the inherited one), and a FALSE DEFINITE ships. The block condition is
 therefore a per-marker BINDING disjunction:
 
-**Block iff NO marker in the window admits under:**
+**Block iff NO marker in the window admits under (REV 3 round-2
+finding 1+3 — the arms are CONSULTED DIRECTLY, never transposed: a
+3-conjunct copy of the arbiter's 7-conjunct leg is a drift hazard,
+and the SPACED single-type arm (the K205b/K205c leg,
+InheritedInjectionKeys:364-369) is otherwise left out — the open cell
+`@Inject @Autowired` + the spaced canonical Inject import + a parent
+`@interface Autowired` + no Autowired import would still die):**
 `qualifiedCanonical(marker)`
-`∨ (registrySimpleBinding(marker) ∧ ¬inheritedNamesake(marker))`
-`∨ (marker == Inject ∧ arbitratedWildcardShape(window) ∧
-¬inheritedNamesake(Inject))`
+`∨ (TextLayer12.canonicalAnnotationOccurrences(file, owner, window,
+marker, canonicalSet(marker), …) non-empty ∧ ¬inheritedNamesake(marker))`
+`∨ (marker == Inject ∧ arbitratedSimpleInjectAdmit(scanner, file,
+owner, window) ∧ ¬inheritedNamesake(Inject))`
 
-where `registrySimpleBinding` is the registry's own per-marker
-canonical-import binding (the TextLayer12 canonicalImport conjunct
-transposed per marker: Autowired/Resource need their canonical import
-present), and `arbitratedWildcardShape` is the arbiter's wildcard-leg
-window shape (wide wildcard present + simple occurrence +
-same-package-top-level clear). A marker with no occurrence admits
+— leg 2 is the registry's own per-marker canonical-occurrence consult
+(static, same package, TextLayer12:49-86; the gate already holds
+scanner/file/owner/maskedBlock); leg 3 is the arbiter's OWN admit
+decision (static in the gate's class, InheritedInjectionKeys) with
+BOTH its legs (wildcard AND spaced single-type) riding for free, the
+namesake conjunct applied on top. A marker with no occurrence admits
 false; the qualified pre-gate short-circuits per marker.
 
 **RED cells (K222) — all fixtures carry explicit import blocks
@@ -68,19 +81,22 @@ false; the qualified pre-gate short-circuits per marker.
   states it) + the field window
   `@jakarta.inject.Inject @Autowired Helper222 dep;` → the qualified
   Inject fact MUST admit (1 fact; pre-fix 0 — the block kills it).
-- `quarkus-k222b` (the counterexample control, round-1 finding 1):
-  cross-file `Parent222b { public @interface Inject {} }`; child with
-  `import jakarta.inject.*;` + `@Inject @Autowired Helper222b dep;`
-  and NO Autowired import → 0 facts BOTH sides (the shadowed Inject
-  blocks; Autowired binds nothing) — the pin that the naive clause
-  would have broken (pre-naive-clause green; the guard against the
-  under-veto regression).
+- `quarkus-k222b` (the counterexample control, round-1 finding 1;
+  the EXTENDS clause stated per round-2 finding 5 — without it the
+  namesake is out of scope and the control pins nothing):
+  cross-file `Parent222b { public @interface Inject {} }`; a child
+  `extends` Parent222b with `import jakarta.inject.*;` +
+  `@Inject @Autowired Helper222b dep;` and NO Autowired import → 0
+  facts BOTH sides (the shadowed Inject blocks; Autowired binds
+  nothing) — the pin that the naive clause would have broken.
 - `quarkus-k222c` (the unshadowed-binding control): the k222b shape
-  WITH `import org.springframework...Autowired;` present → the
-  Autowired simple occurrence binds canonical, unshadowed → 1 fact
-  (the SPRING admit survives beside the blocked Inject).
-- `quarkus-k222d` (the pure shadowed control): `@Autowired` alone
-  under the parent namesake + the Spring import → 0 facts (the K220rn
+  (child `extends` Parent222b) WITH
+  `import org.springframework...Autowired;` present → the Autowired
+  simple occurrence binds canonical, unshadowed → 1 fact (the SPRING
+  admit survives beside the blocked Inject).
+- `quarkus-k222d` (the pure shadowed control): a child `extends` a
+  parent declaring `public @interface Autowired {}`, the field
+  `@Autowired` alone + the Spring import → 0 facts (the K220rn
   behavior preserved).
 - `quarkus-k222m` (the method-arm twin, round-1 finding 7): the
   k222a shape on an `@Inject public void init(...)` initializer →
@@ -91,21 +107,24 @@ unaffected (kill-attributed).
 
 ## 2. Fix B (4925333269, on thread 4923679886) — the guard moves BY PROBE, not by inspection
 
-**REV 2 fold (round-1 finding 2): one scratch flag-off probe decides
-BOTH the additions and the moves.** A dedicated-class scratch run
+**REV 2 fold (round-1 finding 2) + REV 3 (round-2 finding 2): one
+scratch flag-off probe decides BOTH the additions and the moves —
+and the mis-guarded three are probed GUARD-STRIPPED.** The three
+mis-guarded cells carry `assumeTrue(JavacSourceSymbolIndex.enabled())`
+(:11364/:12361/:12494) — under the flag-off run they SKIP, never
+PASS-or-FAIL, so a still-guarded copy yields no evidence. The probe
 (the K211o precedent: @Isolated + SAME_THREAD +
-`setProperty("flpath.java.symbolindex","false")`) executes all six
-cells BEFORE any edit: k150InheritedInitializerDedup (~:21681),
-k161InitializerParameterIdentity (~:14729),
-k162SameArityOverloadsLocateByOffset (~:14795) — expected FAIL (the
-bot's index-dependence claims) — and the three mis-guarded
-(k150ClassHeaderShadow..., k161NoteGated...,
-k162Anonymous...) — expected PASS-or-skip. The run's outcomes decide:
-the failing cells gain the guard; a mis-guarded cell that PASSES
-flag-off loses its guard (an unnecessary skip is a coverage loss); a
-mis-guarded cell that FAILS flag-off keeps it. BOTH runs (pre- and
-post-edit) are receipted in the commit message. No JVM property
-writes from FactsTest.
+`setProperty("flpath.java.symbolindex","false")`) therefore runs
+SCRATCH COPIES of all six cells BEFORE any edit: the three unguarded
+(k150InheritedInitializerDedup, k161InitializerParameterIdentity,
+k162SameArityOverloadsLocateByOffset — expected FAIL) verbatim, and
+the three mis-guarded as guard-stripped copies (the assumeTrue line
+removed in the scratch class only). The outcomes decide: failing
+cells gain the guard; a guard-stripped copy that PASSES flag-off
+loses its guard in FactsTest (an unnecessary skip is a coverage
+loss); one that FAILS keeps it. A skip from a still-guarded copy is
+NOT evidence. BOTH runs (pre- and post-edit) are receipted in the
+commit message. No JVM property writes from FactsTest.
 
 ## 3. Fix C (4925276778, on thread 4923679871) — the claim check drops the tautological re-resolution
 
@@ -144,14 +163,33 @@ quoteable from the reply text).
 3. Fix C (REFACTOR under green tests — one-line deletion).
 4. Fix B (the probe decides; tests-only).
 Gates: per AGENTS the sequence runs after every item; the round-13
-REV 5 item-9 batch-cadence deviation receipt carries (the owner
-sanctioned batching for this PR; the EVIDENCE head carries the full
-sequence and each item commit receipts its targeted neighborhood).
+REV 5 item-9 batch-cadence deviation receipt carries (the deviation
+is RECORDED there, no owner sanction claimed — REV 3 round-2 finding
+4; the EVIDENCE head carries the full sequence and each item commit
+receipts its targeted neighborhood).
 
 ## Revision log
 
 - REV 1 (2026-12-15): consolidated from the three bot follow-up
   replies and the af584d0a seam reads.
+- REV 3 (2026-12-15): adversarial plan-review round 2 folded (verdict
+  6 actionable, confidence 91; the k222 window semantics, Fix C's
+  tautology, the observer audit, the rebase superset trace — all
+  verified sound):
+  1. (MAJOR) Fix A's legs 2/3 CONSULT the arms directly
+     (TextLayer12.canonicalAnnotationOccurrences;
+     arbitratedSimpleInjectAdmit with BOTH arbiter legs riding) —
+     the transposed 3-conjunct copy left the SPACED single-type arm
+     open and was a drift hazard.
+  2. (MAJOR) Fix B's probe runs the mis-guarded three GUARD-STRIPPED
+     (a still-guarded copy skips under flag-off — no evidence).
+  3. (Minor) folded into 1 (the 7-conjunct leg is the consulted arm,
+     never restated).
+  4. (Minor) the "owner sanctioned" overclaim dropped.
+  5. (Minor) the k222b/c/d EXTENDS clauses stated.
+  6. (Nit) the rebase comment repoints (TextLayer19's residual anchor
+     drops — main's collapse fixes that arm; TextLayer02
+     cross-references updated).
 - REV 2 (2026-12-15): adversarial plan-review round 1 folded (verdict
   7 actionable, confidence 93):
   1. (BLOCKER) Fix A's block condition rewritten as the per-marker
