@@ -152,20 +152,42 @@ receipt below.
   (the tool catalog proof is in PLAN-266 §0); all reviewers used
   native retrieval under the same proof.
 
+## The CodeRabbit re-review round-2 folds (RED/GREEN_266_03)
+
+CodeRabbit's re-review produced 5 findings (tabs/newlines in the
+parameter split, the `String []args` boundary corruption, the
+innermost-method comparator, compact sibling units, the ledger's
+remaining line-70 contradiction) — all triaged VALID, folded through
+the same plan → adversarial-loop → RED/GREEN → review protocol
+(PLAN_266 §6, rounds 0.84/0.87/0.90), and closed: the split reads the
+last JAVA WHITESPACE with boundary re-inserts for `[]`/`...`; the
+binding selects the greatest declarationStart (innermost by lexical
+nesting); `isCompactUnit` hoisted into CompactSourceFileDetection
+with the skip applied at FOUR package-level scans (the planned three
+plus JvmDeclarationChains.fileSetBinaries — the impl review's fifth
+manifestation, a DEFINITE-lane fabrication the ServiceLoader lane
+would have proven); the ledger contradiction eliminated. Receipts:
+RED 3 failures exactly as predicted (the tab-main and compact-sibling
+retain/admit pins + the nested-binder fabrication cell); GREEN 119
+matrix + 5 consistency + 2 pins + 8 ledger + 420 entrypoint-facts;
+full adapter-test 1882 + 1 + 332 zero failures; java25-e2e 14/14;
+lint PASS.
+
 ## Evidence (EVIDENCE_266 receipts)
 
 - `make adapter-test` (final tree, helios08, digest-pinned JDK):
-  zero failures — default + large-archive + sootup lanes.
+  zero failures — default 1882 + large-archive 1 + sootup 332; the
+  java25-e2e lane 14/14 under the pinned JDK 25.
 - `make java-lint` (final tree): PASS — "no findings outside the
   reviewed baseline".
-- `make adapter-coverage` (final tree, helios08, both JDK digests
-  pinned): PASS — jacoco `check@coverage-floor` "All coverage checks
-  have been met" on the folded tree (the 17-lane + sootup 321 + the
-  JDK-25 java25 14 all green under the agents, appending to the same
-  jacoco.exec).
+- `make adapter-coverage`: PASS — jacoco `check@coverage-floor` "All
+  coverage checks have been met" across the JDK-17 and JDK-25 lanes
+  (run at GREEN_266_01; re-run due at close-out on the final tree).
 - Generated-matrix receipts: RED 40 failures exactly as predicted;
-  GREEN 101/101; post-review 94 matrix + 3 consistency + 2 pins + 8
-  ledger, all green.
-- Dedication: the plan loop's eight rounds, the implementation
-  review's four rounds (IMPL-SOUND 0.92), and every lane receipt are
+  GREEN 101/101; the CodeRabbit-fold rounds: RED_266_02 19
+  index-exact → GREEN 118/118; RED_266_03 3 index-exact → GREEN
+  119/119 + 5 consistency + 2 pins.
+- Dedication: the plan loops (8 rounds + the CodeRabbit-phase rounds
+  §5 six / §6 three), the implementation review loops (four rounds +
+  the fold rounds, IMPL-SOUND 0.92-0.93), and every lane receipt are
   recorded above and in the commit messages.

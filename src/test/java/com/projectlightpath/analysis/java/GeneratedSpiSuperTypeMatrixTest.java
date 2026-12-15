@@ -672,6 +672,15 @@ final class GeneratedSpiSuperTypeMatrixTest {
           firstType + " []" + canonical.substring(firstType.length() + 1) + firstRest,
           firstType + "[]" + canonical.substring(firstType.length() + 1) + firstRest,
           firstType + "... " + canonical.substring(firstType.length() + 1) + firstRest,
+          // The remaining probe shapes (impl-review round 1, finding 2):
+          // multi-rank whitespace dims, no-space varargs + bracket, the
+          // final-modified no-space form, the newline separator, and
+          // the no-space varargs alone.
+          dims.toString().replaceFirst(" ", "\n"),
+          firstType + "[]... " + canonical.substring(firstType.length() + 1) + firstRest,
+          "final " + firstType + "[]" + canonical.substring(firstType.length() + 1) + firstRest,
+          firstType + "..." + canonical.substring(firstType.length() + 1) + firstRest,
+          dims.toString().replace("[]", "[ ] []"),
       };
       for (int variant = 0; variant < variants.length; variant++) {
         Path variantRoot = root(row, "dims-boundary-" + variant);
