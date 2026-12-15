@@ -11,6 +11,16 @@ import java.util.stream.Stream;
 /** Responsibility layer for the source-backed Java metadata scanner. */
 abstract class SourceMetadataScannerTextLayer19 extends SourceMetadataScannerTextLayer18 {
 
+  /**
+   * #274 item 1 (4918885360): a parameter NAME token followed by
+   * compact `[]` rank groups — group 1 the name, group 2 the ranks to
+   * relocate onto the type. Hoisted per the impl-review round-1
+   * finding 7 (was per-call compile); Unicode identifier classes.
+   */
+  private static final java.util.regex.Pattern POST_NAME_DIMS =
+      java.util.regex.Pattern
+          .compile("([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)((?:\\[\\])+)");
+
   SourceMetadataScannerTextLayer19(AnalysisContext context) {
     super(context);
   }
@@ -210,9 +220,7 @@ static List<Parameter> parameters(SourceFile file, String source) {
       // shapes are untouched. The ranks previously stayed on the name
       // and parameter.type() corrupted the emitted evidence and the
       // javac-descriptor repair paths.
-      java.util.regex.Matcher postNameDims = java.util.regex.Pattern
-          .compile("([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)((?:\\[\\])+)")
-          .matcher(name);
+      java.util.regex.Matcher postNameDims = POST_NAME_DIMS.matcher(name);
       if (postNameDims.matches()) {
         type = type + postNameDims.group(2);
         name = postNameDims.group(1);

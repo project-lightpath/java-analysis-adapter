@@ -11,6 +11,16 @@ import java.util.stream.Stream;
 /** Responsibility layer for the source-backed Java metadata scanner. */
 abstract class SourceMetadataScannerTextLayer02 extends SourceMetadataScannerTextLayer01 {
 
+  /**
+   * #274 item 1 (4918885360): the same name-tail shape as
+   * TextLayer19's POST_NAME_DIMS relocation (group 1 here is the
+   * whole tail; the ranks move onto the returned type). Hoisted per
+   * the impl-review round-1 finding 7.
+   */
+  private static final java.util.regex.Pattern POST_NAME_DIMS =
+      java.util.regex.Pattern
+          .compile("[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*((?:\\[\\])+)");
+
   SourceMetadataScannerTextLayer02(AnalysisContext context) {
     super(context);
   }
@@ -95,9 +105,7 @@ static String parameterType(String parameter) {
       // on the discarded name tail before the varargs/whitespace
       // normalizations compose.
       String namePart = normalized.substring(nameSeparator + 1).trim();
-      java.util.regex.Matcher postNameDims = java.util.regex.Pattern
-          .compile("[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*((?:\\[\\])+)")
-          .matcher(namePart);
+      java.util.regex.Matcher postNameDims = POST_NAME_DIMS.matcher(namePart);
       normalized = postNameDims.matches()
           ? normalized.substring(0, nameSeparator).trim() + postNameDims.group(1)
           : normalized.substring(0, nameSeparator).trim();
