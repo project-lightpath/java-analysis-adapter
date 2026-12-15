@@ -60,8 +60,12 @@ transposed-copy drift.
    at 1), and the cell is RED-VERIFIED BY RUN pre-fix with the
    pre-fix facts' ownerType ASSERTED (`Outer.Bean` vs `Bean`) so a
    non-emitting fixture cannot pass silently (the K127b/K123
-   pins-nothing lesson). Control: receiver-free constructors
-   unchanged; the bare-`this` K216 cell stays green. Boundary probe
+   pins-nothing lesson). REV 6 (round-5 finding 3): the
+   fixture keeps the COMPACT `@Inject` spelling — the
+   spaced-qualified constructor spellings belong to T7's
+   K-cells (K224 runs before T7; a spaced-qualified constructor
+   would hit the pre-T7 extractor defect and pin nothing).
+   Control: receiver-free constructors unchanged; the bare-`this` K216 cell stays green. Boundary probe
    receipt required per AGENTS: `"this".endsWith(".this")` is FALSE
    (no overlap — the bare predicate must stay a DISJUNCT); pin by a
    unit probe. MUTATION (M48): drop the `.this` disjunct → K224
@@ -292,14 +296,22 @@ transposed-copy drift.
      `Pattern.quote(file.simpleTypeName())`; a spaced qualified
      annotation (`@jakarta . inject . Inject Bean(…)`, legal
      Java, admitted by the TextLayer09 seam per R13 item D)
-     breaks the quoted-name continuation → the constructor site
-     is silently unextracted — a false DECLINE, the
+     breaks the quoted-name continuation → the constructor's
+     annotation block is captured EMPTY (probed pre-fix:
+     g1=`<>`, params=`Helper h`; compact control
+     g1=`@jakarta.inject.Inject `) → the `@Inject` constructor
+     mints no injection point — a false DECLINE, the
      "incomplete scans must be visible" defect class per AGENTS
-     → FIX + RED cell.
+     → FIX + RED cell asserting the constructor injection FACT
+     (absent pre-fix, present post-fix), NOT extraction absence
+     (extraction still happens pre-fix). Second-order receipt:
+     the empty-block match's `matcher.start()` shifts to the
+     space before `Bean`, moving the `ConstructorInfo` offset
+     the phantom-site guard consumes; the fix restores it.
    - TextLayer11:31 (`extractConstructors`) — same quoted-name
-     continuation, same live manifestation → FIX + RED cell.
-     (The constructor-extractor miss interacts with T2's seam —
-     noted in T2's stale-prose audit.)
+     continuation; here the constructor is GENUINELY unextracted
+     (probed pre-fix: no match at all) → FIX + RED cell
+     asserting extraction/the injection fact.
    - State:157 (`INJECT_FIELD`, consumed at
      InjectionMemberScanning:53) — the residue is absorbed into
      the CAPTURED type group (3) (`[\w.$<>?,\[\] ]+` admits dots
@@ -307,10 +319,19 @@ transposed-copy drift.
      the State:23 exempt shape (State:23's residue lands in an
      uncaptured region) → FIX + RED cell.
    - ReflectionLayer02:21 (`FIELD_START`) and ReflectionLayer03:23/28
-     (shared-declaration patterns) — type capture
-     `[A-Za-z_$][\w$.]*` cannot start at the residue's leading
-     `.` → spaced-annotated field/local declarations are missed
-     (false decline) → FIX-or-receipt by probe.
+     (shared-declaration patterns) — REV 6 (round-5 finding 1,
+     disposition CORRECTED): the declarations are NOT missed —
+     the annotation arm's greedy `[\w.]*` backtracks one
+     character, so the type capture starts INSIDE the first
+     segment: probed, `@jakarta . inject . Inject Helper dep;`
+     MATCHES with captured type `a` (compact control: `Helper`)
+     — the State:157 captured-group CORRUPTION class, and a
+     corrupted type feeding visibleFieldOwners /
+     sharedLocalDeclaration can collide with a real short type
+     name (false attribution), not merely decline. FIX + RED
+     cell; the probe must assert the captured group's VALUE
+     equals the declared type, NOT extraction-presence (a
+     presence probe would return a false exemption).
    - TextLayer15:23 (`INITIALIZER_FIELD`) — residue absorbed by
      an uncaptured-type class → likely EXEMPT; the exemption
      receipt is owed by fact.
@@ -537,3 +558,25 @@ authorization.
      3,455 ms at k=16/20/24 — 11-16x per +4 dots, new pattern
      flat at 0 ms); a steeper-than-doubling curve is the expected
      signature.
+- REV 6 (2026-12-15): adversarial plan-review round 5 folded
+  (3 actionable, confidence 91 — one Major forced the round):
+  1. (MAJOR) ReflectionLayer02:21 / ReflectionLayer03:23/28
+     disposition CORRECTED by probe — the declarations are NOT
+     missed; the greedy [\w.]* gives back one character so the
+     type capture starts inside the first segment (probed:
+     `@jakarta . inject . Inject Helper dep;` matches with
+     captured type `a`) — the State:157 captured-group
+     corruption class with false-attribution potential. FIX +
+     RED cell; the probe asserts the captured group's VALUE,
+     not extraction-presence (a presence probe would return a
+     false exemption).
+  2. (Minor) FIS:498 pre-fix state split from TL11:31 — probed,
+     FIS:498 extracts with a silently-EMPTY annotation block
+     (g1=`<>`), so its RED cell asserts the constructor
+     injection FACT, not extraction absence; the empty-block
+     matcher.start() offset shift (phantom-site guard input)
+     receipted. TL11:31 is genuinely unextracted (no match).
+  3. (Nit) The dangling T2-cross-reference parenthetical
+     replaced with the pin itself: K224 keeps the COMPACT
+     `@Inject` spelling (spaced-qualified constructor spellings
+     belong to T7's K-cells — K224 runs before T7).
