@@ -20713,6 +20713,100 @@ final class FrameworkEntrypointFactsTest {
             + "registry arm admitted it); facts: " + injectionsFor(spring));
   }
 
+  /**
+   * K216 (thread 4923679837 — the receiver exclusion at the fact
+   * loop): for `@Inject void init(Base216 this, Helper216 helper)` on
+   * a witnessed base, the key builder excludes the receiver but the
+   * fact loop still sends it to binding resolution and shifts
+   * `helper` to index 1. GREEN: the RECEIVER-FREE parameter list at
+   * BOTH the count and the fact loop (the first-position `this`
+   * predicate — the key side's own closure); `helper` emits at index
+   * 0, no receiver fact, receiver-free initializers keep their
+   * indices. Thread 12 (4923679905) then strengthens K188b to the
+   * full output: all facts for Base188b#init, exactly one Helper188b
+   * fact at parameterIndex=0, the receiver fact absent.
+   */
+  @Test
+  void k216ReceiverExcludedFromFactsAndIndices() throws IOException {
+    Path root = quarkusRoot("quarkus-k216/src/main/java");
+    write(root, "demo/Helper216.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper216 { }
+        """);
+    write(root, "demo/Base216.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base216 {
+          @Inject public void init(Base216 this, Helper216 helper) { }
+        }
+        """);
+    write(root, "demo/Child216.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child216 extends Base216 { }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> initFacts = injectionsFor(facts).stream()
+        .filter(item -> item.caller().contains("demo.Base216#init"))
+        .toList();
+    assertEquals(1, initFacts.size(),
+        "exactly ONE fact for the witnessed initializer — no receiver "
+            + "fact (pre-fix the receiver went to binding resolution "
+            + "too and two facts shipped); facts: " + injectionsFor(facts));
+    List<SemanticCallFacts.Evidence> injectionPoint = initFacts.get(0).evidence().stream()
+        .filter(evidence -> evidence.kind().equals("injection_point"))
+        .toList();
+    assertEquals("0", injectionPoint.get(0).attributes().get("parameterIndex"),
+        "the HELPER parameter emits at receiver-free index 0 (pre-fix "
+            + "it shipped at index 1); evidence: " + injectionPoint);
+    // the receiver-free control: indices unchanged.
+    Path plainRoot = quarkusRoot("quarkus-k216b/src/main/java");
+    write(plainRoot, "demo/Helper216.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper216 { }
+        """);
+    write(plainRoot, "demo/Base216.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base216 {
+          @Inject public void init(Helper216 first, Helper216 second) { }
+        }
+        """);
+    write(plainRoot, "demo/Child216.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child216 extends Base216 { }
+        """);
+    SemanticCallFacts plain = analyze(AnalysisContext.Framework.QUARKUS, plainRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> plainFacts = injectionsFor(plain).stream()
+        .filter(item -> item.caller().contains("demo.Base216#init"))
+        .toList();
+    assertEquals(2, plainFacts.size(),
+        "the receiver-free control: both parameters keep their facts "
+            + "(indices unchanged); facts: " + injectionsFor(plain));
+    List<String> plainIndices = plainFacts.stream()
+        .flatMap(item -> item.evidence().stream())
+        .filter(evidence -> evidence.kind().equals("injection_point"))
+        .map(evidence -> evidence.attributes().get("parameterIndex"))
+        .sorted()
+        .toList();
+    assertEquals(List.of("0", "1"), plainIndices,
+        "the receiver-free indices are 0 and 1 (unchanged); evidence: "
+            + plainIndices);
+  }
+
   /** The multi-row variant of the analyzeVerified harness (the K213 family). */
   private SemanticCallFacts analyzeVerifiedRows(
       Path sourceRoot, List<AnalysisContext.BindingCandidateMetadata> rows) {
