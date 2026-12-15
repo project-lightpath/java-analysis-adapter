@@ -13,65 +13,152 @@ import java.util.List;
  * landed beside the route argument collector; placement documented per
  * AGENTS).
  *
- * <p>#264 rewires the internals to the {@link WildcardBindingResolution}
- * ladder: a wildcard-bound simple spelling is adjudicated over the FULL
- * type universe (the declared-root walk + the declared binary inputs).
- * PROVEN_CANONICAL trusts (arguments or sources) with NO marker;
- * SHADOWED keeps the canonical-only fallback with NO marker (the
- * binding is proven not canonical); UNPROVABLE keeps the fallback and
- * fires the per-kind marker (the genuinely ambiguous shapes); the
- * class javadoc's former "the cross-file shadow can still flip the
- * binding" residual is CLOSED for every shape the declared universe
- * can prove.
+ * <p>TWO channels after the #264 rebase fold:
+ * <ul>
+ * <li>the LADDER channel (the route value arms): a wildcard-bound
+ *     simple spelling is adjudicated by {@link WildcardBindingResolution}
+ *     over the FULL type universe. PROVEN_CANONICAL trusts (arguments)
+ *     with NO marker; SHADOWED keeps the canonical-only fallback with
+ *     NO marker; UNPROVABLE keeps the fallback and fires the per-kind
+ *     marker (the genuinely ambiguous shapes).</li>
+ * <li>the LEGACY channel (the #268 condition/profile lanes): the
+ *     fragment-scoped probe of PR #263, preserved BYTE-IDENTICAL by the
+ *     #264 rebase fold — those lanes' generated matrices pin the
+ *     probe's behavior (marker on every trusted value), and their
+ *     resolution is a FOLLOW-UP charter (the lanes postdate #264 and
+ *     were never in its scope; the fold records the dependency in
+ *     PLAN-264 §2's stays-strict table).</li>
+ * </ul>
  */
 final class AnnotationSurfaceWildcard {
 
+  // ------------------------------------------------------------------
+  // The LADDER channel (the route value arms, #264).
+  // ------------------------------------------------------------------
+
   /**
-   * The trust-and-mark value fallback's argument list (the owner
-   * direction, PR #263; the resolution is #264), or NULL when the
-   * ladder does not PROVE the binding: when the full type universe
-   * proves the wildcard-bound simple spelling canonical, its arguments
-   * (plus the qualified-canonical ones') are TRUSTED for value
-   * extraction. {@code methodTypeParameters} follows the ladder's
-   * contract: NULL is the extraction's unparseable-list abstention
-   * (never passed by callers — the ladder result then governs);
-   * {@code List.of()} is the class-header-site spelling.
+   * The ladder-gated trusted argument list, or NULL when the ladder
+   * does not PROVE the binding. {@code methodTypeParameters} follows
+   * the ladder's contract: NULL is the extraction's unparseable-list
+   * abstention; {@code List.of()} is the class-header-site spelling.
    */
   static List<String> trustedArguments(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
       List<String> methodTypeParameters) {
-    return trustedOccurrences(row, scanner, file, owner, rawBlock,
+    return ladderOccurrences(row, scanner, file, owner, rawBlock,
         methodTypeParameters, false);
   }
 
   /**
-   * The SOURCES channel of the trust-and-mark fold (#268, resolved by
-   * #264): the same ladder gate, collecting the occurrence SOURCE
-   * spellings (the condition lane's evidence shape) instead of the
-   * argument texts. NULL when the ladder does not prove the binding —
-   * the caller falls back to the canonical occurrence sources.
+   * The ladder verdict for one row's wildcard-bound spelling — the
+   * full-universe successor of the #263 file-scoped probe (whose
+   * checks became the ladder's rungs 1-2).
    */
-  static List<String> trustedSources(
+  private static WildcardBindingResolution.Verdict ladderVerdict(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
       List<String> methodTypeParameters) {
-    return trustedOccurrences(row, scanner, file, owner, rawBlock,
-        methodTypeParameters, true);
+    return WildcardBindingResolution.adjudicate(
+        scanner, file, owner, rawBlock, row.simpleName(),
+        AnnotationSurfaceRegistry.canonicalSet(row),
+        row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
+        methodTypeParameters);
   }
 
-  /** The shared collector: the ladder gate, then the per-occurrence filter. */
-  private static List<String> trustedOccurrences(
+  /** The ladder channel's shared collector: the gate, then the filter. */
+  private static List<String> ladderOccurrences(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
       List<String> methodTypeParameters, boolean sources) {
-    if (verdict(row, scanner, file, owner, rawBlock, methodTypeParameters)
+    if (ladderVerdict(row, scanner, file, owner, rawBlock, methodTypeParameters)
         != WildcardBindingResolution.Verdict.PROVEN_CANONICAL) {
       return null;
     }
+    return collectTrusted(row, file, rawBlock, sources);
+  }
+
+  /**
+   * The ladder-gated ambiguity evidence: the per-kind marker fires ONLY
+   * on the ladder's UNPROVABLE verdict — PROVEN and SHADOWED are
+   * definite, nothing is ambiguous (the #264 narrowing).
+   */
+  static JavacAbstentionEvidence ambiguityEvidence(
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock, String memberIdentity,
+      List<String> methodTypeParameters) {
+    return ladderVerdict(row, scanner, file, owner, rawBlock, methodTypeParameters)
+            == WildcardBindingResolution.Verdict.UNPROVABLE
+        ? new JavacAbstentionEvidence(
+            markerCode(row.kind()), memberIdentity, List.of())
+        : JavacAbstentionEvidence.NONE;
+  }
+
+  // ------------------------------------------------------------------
+  // The LEGACY channel (the #268 condition/profile lanes) — the
+  // fragment-scoped probe of PR #263, preserved byte-identical by the
+  // #264 rebase fold (behavior pinned by the lanes' generated matrices;
+  // the ladder migration is a follow-up charter).
+  // ------------------------------------------------------------------
+
+  /**
+   * The legacy probe's trusted argument list (#263 semantics): the
+   * fragment-scoped in-file shadowing checks pass ⇒ the simple
+   * occurrences' arguments are trusted, the marker stays on every
+   * trusted value.
+   */
+  static List<String> legacyTrustedArguments(
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
+    return legacyOccurrences(row, file, owner, rawBlock, false);
+  }
+
+  /**
+   * The legacy probe's trusted SOURCE spellings (#268's condition-lane
+   * channel, #263 semantics): same gate, collecting sources.
+   */
+  static List<String> legacyTrustedSources(
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
+    return legacyOccurrences(row, file, owner, rawBlock, true);
+  }
+
+  /** The legacy channel's shared collector: the probe, then the filter. */
+  private static List<String> legacyOccurrences(
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
+      boolean sources) {
+    if (!legacyProbe(row, file, owner, rawBlock)) {
+      return null;
+    }
+    return collectTrusted(row, file, rawBlock, sources);
+  }
+
+  /**
+   * The legacy probe's ambiguity evidence (#263 semantics): the marker
+   * fires whenever the probe passes (every trusted value carries it —
+   * the pre-#264 contract the condition/profile matrices pin).
+   */
+  static JavacAbstentionEvidence legacyAmbiguityEvidence(
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock, String memberIdentity) {
+    return legacyProbe(row, file, owner, rawBlock)
+        ? new JavacAbstentionEvidence(
+            markerCode(row.kind()), memberIdentity, List.of())
+        : JavacAbstentionEvidence.NONE;
+  }
+
+  /** The per-occurrence filter shared by both channels. */
+  private static List<String> collectTrusted(
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScannerState.SourceFile file, String rawBlock,
+      boolean sources) {
     List<String> result = new ArrayList<>();
     for (SourceMetadataScannerState.AnnotationOccurrence occurrence
         : SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())) {
@@ -85,47 +172,75 @@ final class AnnotationSurfaceWildcard {
   }
 
   /**
-   * The wildcard-ambiguity abstention evidence for one value-arm site
-   * (NONE when unambiguous). Visibility-only by the #209
-   * javacRouteAbstention channel contract: the marked facts keep their
-   * textual values, certainty, status, limitation, and ID. The CODE is
-   * per-kind (#268): the route rows keep
-   * {@code route_values_wildcard_ambiguous}; the condition/profile rows
-   * carry {@code profile_values_wildcard_ambiguous} /
-   * {@code condition_values_wildcard_ambiguous} under their own
-   * attribute families — never the fail-closed abstention fields, so
-   * the #202 caps fire exactly as before. The #264 narrowing: the
-   * marker fires ONLY on the ladder's UNPROVABLE verdict — PROVEN and
-   * SHADOWED are definite, nothing is ambiguous.
+   * The wildcard-canonical ambiguity probe (CodeRabbit round 2,
+   * PR #263): TRUE when a simple-spelling occurrence of the row's name
+   * is present in the raw block, the canonical policy DECLINED it (no
+   * simple-bound canonical occurrence), and the file carries an
+   * on-demand import of one of the row's canonical packages — the
+   * fragment-scoped in-file shadowing checks govern (the cross-file
+   * residual the #264 ladder closes in the chartered lanes; the
+   * condition/profile lanes keep it by the rebase-fold ruling).
    */
-  static JavacAbstentionEvidence ambiguityEvidence(
+  static boolean legacyProbe(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String owner, String rawBlock, String memberIdentity,
-      List<String> methodTypeParameters) {
-    return verdict(row, scanner, file, owner, rawBlock, methodTypeParameters)
-            == WildcardBindingResolution.Verdict.UNPROVABLE
-        ? new JavacAbstentionEvidence(
-            markerCode(row.kind()), memberIdentity, List.of())
-        : JavacAbstentionEvidence.NONE;
+      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
+    boolean canonicalSimple = SourceMetadataScanner.canonicalAnnotationOccurrences(
+            file, owner, rawBlock, row.simpleName(),
+            AnnotationSurfaceRegistry.canonicalSet(row),
+            row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER)
+        .stream()
+        .anyMatch(occurrence -> SourceMetadataScanner.annotationType(occurrence.source())
+            .equals(row.simpleName()));
+    if (canonicalSimple) {
+      return false;
+    }
+    if (!SourceMetadataScanner.importedTypes(row.simpleName(), file).isEmpty()) {
+      return false;
+    }
+    if (sameFileTopLevelNamesake(file, row.simpleName())) {
+      return false;
+    }
+    if (row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER
+        ? SourceMetadataScanner.memberTypeShadowsImportForHeader(
+            file, row.simpleName(), owner)
+        : SourceMetadataScanner.memberTypeShadowsImportFor(
+            file, row.simpleName(), owner)) {
+      return false;
+    }
+    boolean simplePresent = SourceMetadataScanner
+        .annotationOccurrences(rawBlock, row.simpleName()).stream()
+        .anyMatch(occurrence -> SourceMetadataScanner
+            .annotationType(occurrence.source()).equals(row.simpleName()));
+    if (!simplePresent) {
+      return false;
+    }
+    return row.canonicalFqns().stream()
+        .map(fqn -> fqn.substring(0, fqn.lastIndexOf('.')))
+        .anyMatch(SourceMetadataScanner.onDemandImportPackages(file)::contains);
   }
 
   /**
-   * The #264 ladder verdict for one row's wildcard-bound spelling — the
-   * full-universe successor of the #263 file-scoped probe (whose checks
-   * became the ladder's rungs 1-2).
+   * A same-compilation-unit TOP-LEVEL type named {@code simpleName} (a
+   * declaration not nested inside any other declared type) — in scope
+   * for the whole compilation unit, ranking above an on-demand import
+   * (JLS 6.4.1). Nested member namesakes are NOT top-level; their
+   * scope-aware handling is the #246-B guard.
    */
-  private static WildcardBindingResolution.Verdict verdict(
-      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
-      List<String> methodTypeParameters) {
-    return WildcardBindingResolution.adjudicate(
-        scanner, file, owner, rawBlock, row.simpleName(),
-        AnnotationSurfaceRegistry.canonicalSet(row),
-        row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
-        methodTypeParameters);
+  private static boolean sameFileTopLevelNamesake(
+      SourceMetadataScannerState.SourceFile file, String simpleName) {
+    java.util.List<SourceMetadataScannerState.TypeInfo> declarations =
+        SourceMetadataScanner.typeDeclarations(file);
+    for (SourceMetadataScannerState.TypeInfo type : declarations) {
+      if (!simpleName.equals(type.name())) {
+        continue;
+      }
+      boolean nested = declarations.stream()
+          .anyMatch(other -> other.start() < type.start() && type.start() < other.end());
+      if (!nested) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** The per-kind visibility-only wildcard marker code. */

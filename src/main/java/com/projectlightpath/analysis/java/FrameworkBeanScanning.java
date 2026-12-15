@@ -76,13 +76,13 @@ final class FrameworkBeanScanning {
               scanner, framework, mirrors, "profile",
               new FrameworkConditionProfileValues.ValuesSite(
                   file, block, file.typeName(), false, file.typeName(),
-                  file.typeName(), scanner, List.of()));
+                  file.typeName()));
       FrameworkConditionProfileValues.BlockValues conditions =
           FrameworkConditionProfileValues.beanValues(
               scanner, framework, mirrors, "condition",
               new FrameworkConditionProfileValues.ValuesSite(
                   file, block, file.typeName(), false, file.typeName(),
-                  file.typeName(), scanner, List.of()));
+                  file.typeName()));
       result.add(new BeanCandidate(
           file,
           scanner.contracts(file),
@@ -376,9 +376,7 @@ final class FrameworkBeanScanning {
               new FrameworkConditionProfileValues.ValuesSite(
                   site.file(), site.method().annotationBlock(),
                   scanner.ownerTypeFor(site.file(), site.method()),
-                  true, methodIdentity, wildcardIdentity, scanner,
-                  WildcardBindingResolution.methodTypeParameters(
-                      site.file(), site.method())));
+                  true, methodIdentity, wildcardIdentity));
       JavacAbstentionEvidence abstention;
       if (classValues.unattributed()) {
         abstention = new JavacAbstentionEvidence(

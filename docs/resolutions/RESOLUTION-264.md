@@ -150,8 +150,21 @@ skips such declarations before any binding question).
   findings: 2", the FLPATH-5124 ZIP-reader entries — verified by
   running the gate on a clean main clone); untouched by this PR, noted
   for the owner.
-- `make adapter-coverage`: the 85% line floor lane (receipt finalized
-  below).
+- `make adapter-coverage` (helios08): PASS — jacoco `check@coverage-floor`
+  "All coverage checks have been met" on the final tree (the mixed-JVM
+  union lane, 85% line floor).
+- `make java-lint` (helios08): PASS — re-run after the REVIEW_264
+  fixups; the two GodClass baseline fingerprints refreshed (the WMC
+  embeds in the finding message and GREEN_264_02's extraction
+  hardening shifted both classes' counts; the degenerate-TCC rationales
+  unchanged). NOTE: a chained `adapter-test && java-lint` invocation
+  once measured under the system JDK 25 (the bootstrap hiccup) and
+  reported phantom findings — the #64 JVM-divergence the pin guards
+  against; the standalone bootstrap run is the authoritative gate and
+  passes. The baseline also carries a PRE-EXISTING drift on
+  origin/main itself ("resolved baseline findings: 2", the
+  FLPATH-5124 ZIP-reader entries — verified on a clean main clone);
+  untouched by this PR, noted for the owner.
 - The four contract pins: the two SpringData pins stay green UNEDITED,
   now genuinely LADDER-proven (the repository lane consults the
   ladder); the two FES pins flipped WITH the resolution proving the
