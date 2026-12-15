@@ -692,3 +692,50 @@ Its three actionable items are folded into GREEN_269n:
   adds a second gate on the runtime product — a vendor product under an
   app config therefore abstains; a non-joining vendor identity drops
   harmlessly (no false fact).
+
+## Round 13 (20:35Z pass — eight findings)
+
+1. **Single-pass template substitution** (Minor): the H12 context
+   template's token replacement runs sequentially — a serialized path
+   containing a token (`@SRC@`) corrupts the document. Substitute all
+   placeholders in ONE pass (Matcher.appendReplacement, which never
+   rescans replacements).
+2. **Headless mode without the JVM-global property** (Minor): the
+   capture passes `--spring.main.web-application-type=none` as a run
+   ARGUMENT instead of System.setProperty — no caller JVM state is
+   touched or left behind, and concurrent boots cannot interfere.
+3. **Close the context** (Minor): after a successful boot the context
+   is closed on every path — after metadata collection, BEFORE
+   publication (a close failure fails the capture); the boot-failure
+   path has no context to close. The mini's MiniContext has no close
+   method — the reflective close tolerates absence.
+4. **FactoryBean-producer identity gate** (Minor): factoryProductRow
+   gates the rowIdentity (the declared FactoryBean class) against the
+   generated-name and package checks alongside the runtime-product
+   check — a vendor-declared factory producing an app-package product
+   abstains (the @Bean-FB route previously bypassed the declared gate).
+   Cell **H68**.
+5. **Rule F: non-public fallbacks** (Major): the ambiguity check counts
+   ANY no-arg constructor (Spring's probe fell back to a PRIVATE no-arg
+   beside a public @Autowired(required=false) one; the public-only
+   check missed it). Cell **H69**.
+6. **Join-scenario claim narrowed** (Minor): the
+   spring-binding-factory-producer-join scenario pins the ADAPTER join
+   for the captured producer-row shape; factory-OBJECT (dereference)
+   injection capture is the round-3 declared `&`-abstention residual
+   (Spring records `&name` for such injections). The scenario note and
+   the residual record say so.
+7. **Binding-pass factory classification** (Major): emitBinding applies
+   the CR3 product checks to @Bean-FactoryBean targets — when the bound
+   definition has a factory method whose declared return is
+   FactoryBean-assignable, the factory instance must exist, the product
+   must be singleton, and the active-observability rule must hold;
+   otherwise the binding abstains. Spring Data products (definition-
+   FactoryBean) keep their existing checks. Cell **H70**.
+8. **Coalesce identical observations** (Minor): two bean definitions of
+   the SAME class emit two identical binding rows (same owner, member,
+   index, target) that the D3 guard misreads as contradictory —
+   duplicate (site, target) pairs coalesce into one row. Cell **H71**.
+
+TDD: RED_269o (H68/H69/H70/H71 red pre-fix) → GREEN_269o; gates on
+helios08; replies on all eight threads.

@@ -2808,6 +2808,125 @@ class SpringBindingMetadataCaptureTest {
         "the quote-bearing path must round-trip through the document");
   }
 
+  /** H68: a vendor-DECLARED FactoryBean producer abstains — the
+   *  rowIdentity (the declared return) is gated against the app packages
+   *  alongside the runtime product (CodeRabbit round-13). */
+  @Test
+  void h68VendorDeclaredFactoryProducerAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .factoryBeanProducer("widget", "demo.Widget", "widget",
+            "demo.Config", "vendor.WidgetFactory",
+            new String[] {"widget"}, true)
+        .sources(
+            "package vendor;\n"
+                + "public class WidgetFactory implements\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return demo.Widget.class; }\n"
+                + "  public boolean isSingleton() { return true; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Widget {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static vendor.WidgetFactory widget()\n"
+                + "      { return new vendor.WidgetFactory(); }\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "widget").isEmpty(),
+        "a vendor-declared FactoryBean producer identity is outside the"
+            + " gate even when the runtime product is inside");
+  }
+
+  /** H69: Spring can fall back to a NON-PUBLIC no-arg constructor beside a
+   *  public @Autowired(required=false) one (CodeRabbit round-13 probe) —
+   *  the ambiguity check counts any no-arg constructor, not just public
+   *  ones. */
+  @Test
+  void h69NonPublicNoArgFallbackAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.PrivateFallbackService",
+            new String[] {"repo"})
+        .bean("repo", "demo.Repo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class Missing {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class PrivateFallbackService {\n"
+                + "  private PrivateFallbackService() {}\n"
+                + "  @Autowired(required = false)\n"
+                + "  public PrivateFallbackService(Repo repo, Missing missing) {}\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "Spring ran the private no-arg constructor — the public @Autowired"
+            + " one never ran");
+  }
+
+  /** H70: the binding pass classifies @Bean-FactoryBean targets — a
+   *  consumer injecting the factory class of a NON-SINGLETON product with
+   *  an edge abstains (CodeRabbit round-13: the candidate pass recognizes
+   *  the shape; the binding pass must apply the same product checks). */
+  @Test
+  void h70BindingPassChecksFactoryProductScope() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .factoryBeanProducer("widget", "demo.Widget", "widget",
+            "demo.Config", "demo.DemoFactory",
+            new String[] {"widget"}, true)
+        .bean("consumer", "demo.FactoryConsumer",
+            new String[] {"widget"})
+        .sources(
+            "package demo;\n"
+                + "public class Widget {}\n",
+            "package demo;\n"
+                + "public class DemoFactory implements\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return Widget.class; }\n"
+                + "  public boolean isSingleton() { return false; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static DemoFactory widget() { return new DemoFactory(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class FactoryConsumer {\n"
+                + "  @Autowired(required = false) DemoFactory widgetFactory;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a non-singleton @Bean-FactoryBean product must not receive a"
+            + " selected binding");
+  }
+
+  /** H71: two bean definitions of the SAME class emit ONE coalesced
+   *  binding row — duplicate (site, target) observations are not
+   *  contradictory selections (CodeRabbit round-13). */
+  @Test
+  void h71IdenticalObservationsCoalesce() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("serviceOne", "demo.DupService", new String[] {"repo"})
+        .bean("serviceTwo", "demo.DupService", new String[] {"repo"})
+        .bean("repo", "demo.Repo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class DupService {\n"
+                + "  @Autowired Repo repo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size(),
+        "identical (site, target) observations coalesce into one row");
+  }
+
   /** H34: an autowire-candidate=false type-match singleton is not
    *  selection evidence — Rule C abstains it. */
   @Test

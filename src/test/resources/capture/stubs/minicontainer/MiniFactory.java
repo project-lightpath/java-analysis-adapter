@@ -30,6 +30,7 @@ import java.util.Set;
 public final class MiniFactory {
 
   private final Map<String, Class<?>> types = new LinkedHashMap<>();
+  private final Map<String, Class<?>> factoryTypes = new LinkedHashMap<>();
   private final Map<String, MiniBeanDefinition> definitions = new LinkedHashMap<>();
   private final Map<String, String[]> dependencies = new LinkedHashMap<>();
   private final Set<String> instantiatedSingletons = new LinkedHashSet<>();
@@ -139,6 +140,7 @@ public final class MiniFactory {
       String factoryMethodName, Class<?> configClass, Class<?> factoryInstanceClass,
       String[] dependencies, boolean instantiated) throws Exception {
     types.put(name, productType);
+    factoryTypes.put(name, factoryInstanceClass);
     definitions.put(name, new MiniBeanDefinition(
         configClass.getName(), null, factoryMethodName, true, false, true, false));
     this.dependencies.put(name, dependencies);
@@ -227,7 +229,14 @@ public final class MiniFactory {
     }
     java.util.List<String> names = new java.util.ArrayList<>();
     for (Map.Entry<String, Class<?>> entry : types.entrySet()) {
-      if (entry.getValue() != null && type.isAssignableFrom(entry.getValue())) {
+      boolean matches = entry.getValue() != null && type.isAssignableFrom(entry.getValue());
+      if (!matches && factoryTypes.containsKey(entry.getKey())) {
+        // Spring matches a FactoryBean-returned bean against BOTH the
+        // product type and the factory instance class (the &name lookup).
+        Class<?> factoryClass = factoryTypes.get(entry.getKey());
+        matches = type.isAssignableFrom(factoryClass);
+      }
+      if (matches) {
         MiniBeanDefinition definition = definitions.get(entry.getKey());
         if (definition != null && !includeNonSingletons && !definition.isSingleton()) {
           continue;
