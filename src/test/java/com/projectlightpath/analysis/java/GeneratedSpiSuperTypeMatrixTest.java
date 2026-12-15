@@ -655,6 +655,31 @@ final class GeneratedSpiSuperTypeMatrixTest {
           "  public void " + first.name() + "(" + dims + ") { }\n"));
       assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
           firstCallee, 0);
+      // CR2-1/CR2-2 probe shapes (PLAN-266 §6): whitespace-separated,
+      // tab-separated, leading-bracket, no-space, and varargs variants
+      // of the array/type boundary — all legal Java, all overloads,
+      // all must decline (the classic-main tab shape keeps its
+      // entrypoint — that pin lives in SpiSuperTypeConsistencyTest).
+      String canonical = canonicalParams(row, first.name());
+      String firstType = canonical.substring(0, canonical.indexOf(' '));
+      String firstRest = canonical.contains(",")
+          ? ", " + canonical.substring(canonical.indexOf(", ") + 2) : "";
+      String[] variants = {
+          canonical.replace(" ", "\t"),
+          firstType + " []" + canonical.substring(firstType.length() + 1) + firstRest,
+          firstType + "[]" + canonical.substring(firstType.length() + 1) + firstRest,
+          firstType + "... " + canonical.substring(firstType.length() + 1) + firstRest,
+      };
+      for (int variant = 0; variant < variants.length; variant++) {
+        Path variantRoot = root(row, "dims-boundary-" + variant);
+        writeStubs(variantRoot, "jakarta", row);
+        writeUsage(variantRoot, usage(row, canonicalImports(row),
+            clause(row, simpleNameOf(jakartaFqn(row))),
+            "  public void " + first.name() + "(" + variants[variant] + ") { }\n"));
+        assertSpiCount(
+            analyze(temp, framework(row), variantRoot, row.metadataId(), true),
+            firstCallee, 0);
+      }
       Path whitespaceRoot = root(row, "name-side-dims-whitespace");
       writeStubs(whitespaceRoot, "jakarta", row);
       String whitespaceDims = dims.toString().replaceFirst("\\[\\]", " []");
@@ -711,6 +736,41 @@ final class GeneratedSpiSuperTypeMatrixTest {
       assertSpiCount(analyze(temp, framework(row), root, row.metadataId(), true),
           firstCallee, 0);
     }));
+    if (row.family().equals("servlet")) {
+      tests.add(cell(row, "member-shape/nested-type-parameter-binder-decline", () -> {
+        Path root = root(row, "nested-type-param-binder");
+        writeStubs(root, "jakarta", row);
+        // CR2-3 (PLAN-266 §6, CodeRabbit's exact fixture): the
+        // type-parameterized member sits on a static member class of a
+        // LOCAL class inside an outer method — the innermost-method
+        // comparator must select IT (greatest declarationStart), not
+        // the short-header outer method (the pre-fix shortest-SPAN
+        // heuristic picked the outer method and fabricated the root).
+        writeUsage(root, "package demo;\n"
+            + canonicalImports(row)
+            + "\npublic class Outer {\n"
+            + "  void f() {\n"
+            + "    class Local {\n"
+            + "      static class Usage extends "
+            + simpleNameOf(jakartaFqn(row)) + " {\n"
+            + "        public <HttpServletRequest> void doGet(HttpServletRequest request,"
+            + " HttpServletResponse response) { }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n", "Outer.java");
+        SemanticCallFacts facts =
+            analyze(temp, framework(row), root, row.metadataId(), true);
+        long fabricated = facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().contains("Usage#doGet"))
+            .count();
+        org.junit.jupiter.api.Assertions.assertEquals(
+            0L, fabricated,
+            "the nested type-parameter binder must decline (CR2-3): facts="
+                + facts.frameworkFacts());
+      }));
+    }
   }
 
   // ------------------------------------------------------------------

@@ -129,6 +129,98 @@ final class SpiSuperTypeConsistencyTest {
     }
   }
 
+  /**
+   * CR2-1 (PLAN-266 §6): the tab-separated C-style classic main keeps
+   * its entrypoint — the TL19 split must read the last JAVA
+   * WHITESPACE, not the last ASCII space (the retired C-style arm's
+   * `\s+` accepted this shape; the CR-5 fold must not lose it).
+   */
+  @Test
+  void tabSeparatedCStyleMainKeepsItsEntrypoint() throws IOException {
+    Path sourceRoot = temp.resolve("cstyle-tab/spring/src/main/java");
+    write(sourceRoot, "demo/TabMain.java",
+        "package demo;\n"
+            + "public class TabMain {\n"
+            + "  public static void main(String\targs[]) { }\n"
+            + "}\n");
+    AnalysisContext context = AnalysisContext.builder()
+        .id("k266-cstyle-tab")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("k266-cstyle-tab-pin")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    assertEquals(1,
+        facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().equals("demo.TabMain#main"))
+            .count(),
+        "the tab-separated C-style main keeps its entrypoint (CR2-1)");
+  }
+
+  /**
+   * CR2-4 (PLAN-266 §6): a release-25 compact sibling unit's
+   * implicit-class members are NOT unnamed-package top-level types —
+   * a compact Holder.java declaring `class jakarta {}` must not
+   * shadow a sibling CU's qualified clause spelling (the javac-probed
+   * FrameworkMainMethodScanning compact precedent). The compact
+   * detection is context-gated (javaRelease >= 25), so the DEFAULT
+   * lane suffices — the text seam needs no JDK 25.
+   */
+  @Test
+  void compactSiblingUnitDoesNotShadowTheQualifiedClause() throws IOException {
+    Path sourceRoot = temp.resolve("compact-sibling/src/main/java");
+    write(sourceRoot, "Holder.java",
+        "class jakarta { }\nvoid main() { }\n");
+    write(sourceRoot, "Usage.java",
+        "import jakarta.servlet.http.HttpServletRequest;\n"
+            + "import jakarta.servlet.http.HttpServletResponse;\n"
+            + "class Usage extends jakarta.servlet.http.HttpServlet {\n"
+            + "  protected void doGet(HttpServletRequest request, HttpServletResponse response) { }\n"
+            + "}\n");
+    write(sourceRoot, "jakarta/servlet/http/HttpServletRequest.java",
+        "package jakarta.servlet.http;\npublic interface HttpServletRequest { }\n");
+    write(sourceRoot, "jakarta/servlet/http/HttpServletResponse.java",
+        "package jakarta.servlet.http;\npublic interface HttpServletResponse { }\n");
+    write(sourceRoot, "jakarta/servlet/http/HttpServlet.java",
+        "package jakarta.servlet.http;\npublic class HttpServlet { }\n");
+    AnalysisContext context = AnalysisContext.builder()
+        .id("k266-compact-sibling")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("3.5.0")
+        .fixtureId("k266-compact-sibling-pin")
+        .javaRelease(25)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "servlet-entrypoints", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    assertEquals(1,
+        facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().equals("Usage#doGet"))
+            .count(),
+        "a compact sibling's implicit-class members do not shadow the qualified"
+            + " clause (CR2-4 — the false-decline pin)");
+  }
+
   /** Writes the jakarta servlet stub tree for the ceiling fixture. */
   private static void writeStubs(Path root) throws IOException {
     write(root, "jakarta/servlet/http/HttpServletRequest.java",
