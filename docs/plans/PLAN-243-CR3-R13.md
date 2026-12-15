@@ -6,14 +6,21 @@ this section is the round-13 plan the review loops run against. TDD
 per AGENTS.md: RED first (each red by run), minimal GREEN, mutation
 kills, full gates after every item, receipts in commit messages.
 
-Cell IDs continue the K-series: K209-K215 are cherry-picked from the
-author's sibling branches (their RED/GREEN receipts carry over — the
-v2 tree is content-identical to d08796ff where those runs happened);
-new cells: K216 (receiver exclusion), K217 (witness-cap reason),
-K218 (spaced qualified annotations), K219 (ignorable identifiers),
-K220 (inherited namesake at the mint sites), K221 (child index). The
-test-strength threads (10, 11, 12, 13, 14) strengthen existing cells
-per their specs.
+Cell IDs continue the K-series: only K209-K213 land in this round
+(the picks; K214/K215 are the #278 items 2/3, NOT among the 14
+threads — their commits stay RESERVED on the sibling branch so a
+later pick cannot collide with the new numbering; the v2 tree's
+K-series tail is K208, so K216+ are free). The v2 tree is identical
+to d08796ff in every file the picks touch, EXCEPT
+BoundedFrameworkModel.java's non-overlapping PLAN-258 D3 guard region
+(:645-658) plus four E2e test-support files — the picks' hunks sit in
+identical context; the full-gate re-run on the cherry-pick head is
+the receipt (round-1 finding 6). New cells: K216 (receiver
+exclusion), K217 (witness-cap reason), K218 (spaced qualified
+annotations), K219 (ignorable identifiers), K220 (inherited namesake
+at the mint sites), K221 (the pre/post equivalence pin for the child
+index). The test-strength threads (10, 11, 12, 13, 14) strengthen
+existing cells per their specs.
 
 ## Item order (dependency-driven)
 
@@ -49,8 +56,29 @@ receipt anchor). Per thread:
   isInterfaceType conjunct), `505cfbcd` (RED_273_2: K210 cells),
   `502b8630` (GREEN: the same-file move), `1959b705`
   (PIN_273_3: the cross-file-private false control — also
-  thread 13's direct exercise). RED re-verified red by run on the
-  v2 tree before each GREEN.
+  thread 13's direct exercise), plus the two javadoc corrections
+  from the sibling impl-review folds: `5ea3b977`'s
+  InheritedInjectionKeys residual-qualifier + finding-ID hunk and
+  `a2d302dd`'s TextLayer02 POST_NAME_DIMS group-semantics hunk
+  (round-1 finding 14 — pick only those files' hunks). RED
+  re-verified red by run on the v2 tree before each GREEN.
+  CONFLICT RULE (round-1 finding 7): `00a25dc2` hits a genuine UU in
+  FrameworkEntrypointFactsTest.java (the 274 group's K211 cells vs
+  the 278 group's K213 cells at the same anchor) — keep BOTH sides,
+  273/274 cells before 278 cells, RED re-verified by run after the
+  resolution. `0d0ea4e0`'s plan-doc hunks drop (this section
+  supersedes them).
+  SIBLING MANIFESTATION (round-1 finding 5, AGENTS
+  weakness-disposition): `InheritedSuperclassResolution
+  .isInheritedIntoPackage` (:267-280) carries the SAME JLS 9.5
+  misread (an interface-superclass member type reads unmodified —
+  not inherited — the shadow fails — a false admit through the
+  extends-resolution guard). Per the blocking-defect rule this
+  closes IN THIS ITEM: transpose the isInterfaceType conjunct at
+  the accessibility table (the isAccessibleMethod precedent,
+  TextLayer19:80-87), with a K209-series control cell (an
+  interface-superclass namesake shape) — folded into the thread-2
+  item's GREEN, not a separate PR.
 - **Thread 13 (4923679913)** — the direct same-file static-import
   backstop exercise: the K210f-shape unit cell (== true, the
   same-file-before-private ORDER pin) + the field-only unit cell
@@ -64,7 +92,14 @@ receipt anchor). Per thread:
   K211/K212 cells), `d73f733b` (GREEN: POST_NAME_DIMS in both
   arms), `26c1f629` (REFACTOR hoist), `0d0ea4e0` (fold: the
   trailing-comma pin, the javacTypeShapeDivergence-absence pin,
-  src/test parts only).
+  src/test parts only). COMPOSITION RED (round-1 finding 4): the
+  #274 RED cells never touch the observer suppression path — a
+  K211o cell pins the OBSERVER collision directly (a witnessed
+  observer base with `on(@Observes Foo<TAB>x[])` and a child
+  `on(Foo x)`: pre-pick the identical textSignatureKey suppresses
+  the base witness and the entrypoint disappears; post-pick the
+  keys differ and the entrypoint survives), written and verified
+  RED BY RUN on the v2 tree BEFORE the picks land.
 - **Thread 1 (4923679865, MAJOR, #278 item 1)** — the witness
   channel's child gate ignores candidate-ROW activity. The
   thread's spec sanctions the DROP choice ("either drop that
@@ -98,30 +133,41 @@ wildcard/spaced-import marker through the fallback — a scoped
 subclass passes the member gate and constructors bypass the
 witness lookup entirely: a false injection fact.
 
-**Fix.** Add the inherited-namesake conjunct to the shared
-simple-spelling arbitration BEFORE both legs (the wildcard admit
-and the fallback), mirroring the witness-local wrapper's shape:
-`inheritedMemberTypeShadowsImportIncludingSelf(scanner, file,
-"Inject", owner)`. QUALIFIED Jakarta spellings stay eligible (the
-fallback requires a simple-spelling occurrence — the qualified arm
-never consults this check); unshadowed simple spellings stay
-valid. The same check serves the Produces arbitration
-(FrameworkBeanScanning:423-425/:544-546's shared helper) — audit
-and close both in this item (AGENTS class-closure).
+**Fix (REV 2 round-1 finding 1 — gate the WHOLE mint decision).**
+All three mint sites are `registryDeclared || arbitratedAdmit`
+(:79-87, :176-188, :142-149); a conjunct inside
+`arbitratedSimpleInjectAdmit` alone leaves the REGISTRY arm
+(canonical-strict single-type imports) admitting the shadowed
+spelling — and the house's own K36 receipt (:166-169: an inherited
+member type shadows BOTH the single-type and the on-demand import)
+makes that the same false-DEFINITE class. The inherited-namesake
+check therefore gates the WHOLE disjunction at EACH mint site,
+mirroring the witness lane's order (the check before the canonical
+single-type arm). QUALIFIED Jakarta spellings stay eligible (the
+check fires only on a simple-spelling occurrence — the K36/K35
+shape); unshadowed simple spellings stay valid. PRODUCES AUDIT
+(round-1 finding 9, CLOSED): both Produces arms already consult the
+inherited check — compact `declinedByShadow`
+(FrameworkBeanScanning:444-450) and the spaced path (:530-534); the
+K220 produces control is a born-green PIN, no new conjunct.
 
 **RED cells (K220).** Cross-file `Parent { public @interface
-Inject {} }` + scoped `Child extends Parent` with
-`import jakarta.inject.*;` and a plain `@Inject Helper dep;` →
-the foreign member type binds (javac-probed), the point must NOT
-admit (0 facts; pre-fix 1 — the false admit). Arms: the wildcard
-import; the spaced single-type import
+Inject {} }` + scoped `Child extends Parent` with a plain
+`@Inject Helper dep;` → the foreign member type binds
+(javac-probed), the point must NOT admit (0 facts; pre-fix 1 — the
+false admit). Arms: the WILDCARD import; the COMPACT single-type
+import (`import jakarta.inject.Inject;` — the registry arm,
+round-1 finding 1); the SPACED single-type import
 (`import jakarta . inject . Inject;`); the FIELD site; the
 INITIALIZER site; the CONSTRUCTOR site (the bypass path); the
-produces-namesake control (a Parent-nested `@interface Produces`
-vetoes the wildcard producer admit); the unshadowed control
-(no parent namesake → 1 fact); the qualified-spelling control
-(`@jakarta.inject.Inject Helper dep;` → 1 fact, the qualified arm
-stays eligible). Mutation M42: remove the conjunct → the
+unshadowed control (no parent namesake → 1 fact); the
+qualified-spelling control (`@jakarta.inject.Inject Helper dep;`
+→ 1 fact). ACCESSIBILITY AXIS (round-1 finding 10): an INACCESSIBLE
+inherited namesake (private parent member; cross-package
+package-private parent member) must NOT shadow (1 fact) and a
+same-package package-private parent member MUST shadow (0 facts).
+The produces-namesake control is a born-green PIN (the audit's
+finding). Mutation M42: remove the mint-site gate → the
 false-admit arms red.
 
 ## G. Thread 4 (4923679871, MAJOR, perf) — resolve each superclass once per scan
@@ -132,32 +178,29 @@ InheritedSuperclassResolution:85-89/:103-124 — a full file scan
 per call): N bases × M children = N×M×files visits (the 1,000×
 1,000 shape ≈ 2 billion).
 
-**Fix (K221).** Build a SCAN-LOCAL index ONCE per
+**Fix (K221) — REV 2: a REFACTOR under green tests, not RED/GREEN
+(round-1 finding 3).** Build a SCAN-LOCAL index ONCE per
 inheritedInjectionWitnesses build: one pass over
 files×typeDeclarations resolving each child's direct superclass
 (extendedSuperclass) — keyed by resolved superclass name → the
 list of (file, type, typeName) children; UNRESOLVED results are
-cached too (a sentinel empty-list entry keyed by the child's
-type name, so a repeated failure never rescans). The per-base
-witness walk then iterates ONLY the indexed children of that
-base (replacing the files×types loop inside
+cached too, keyed by the (file path, typeName) PAIR — round-1
+finding 2: the resolution is FILE-DEPENDENT (samePackageTypeName
+filters by file.packageName()), so a type-name-only key poisons
+file B with file A's failure; the pair key keeps repeated
+failures from rescanning without cross-file poisoning. The
+per-base witness walk then iterates ONLY the indexed children of
+that base (replacing the files×types loop inside
 witnessedByBeanChild); the per-member claim checks
 (unclaimedMethodKeys) run unchanged on the indexed children.
-BEHAVIOR-IDENTICAL for the counts: the index enumerates exactly
-the children the old loop found (same resolution, same filters —
-the loop's `members == null` base-side guard moves to the
-indexed iteration). RED: a source-count probe cell (a
-fixture-macro shape is impractical at 1,000 — pin the INDEX's
-behavior: a K-cell asserting the witness map is IDENTICAL
-pre/post refactor on the existing K20/K151/K187 family
-fixtures, plus a unit probe that the resolution cache is
-consulted once — instrument via a counting subclass? NO —
-receipted by the existing green cells + the perf note; the plan
-review decides whether a mechanical count cell is required).
-Mutation M43: bypass the index (fall back to the full scan) →
-all witness cells still green (behavior-identical by design —
-the mutation is a PERF regression, receipted by inspection, not
-a red).
+BEHAVIOR-IDENTICAL by construction (the index enumerates exactly
+the children the old loop found). COMMIT SHAPE: ONE REFACTOR
+commit under the green suite — the full existing green suite IS
+the K221 pre/post equivalence pin (a parallel reference path
+would double the seam); the perf claim is receipted by inspection
+(the N×M×files walk becomes N+M+Σindexed). M43 DROPPED — a
+behavior-identical mutation cannot redden; calling it a kill
+would be vacuous.
 
 ## B. Threads 5+12 — receiver exclusion and K188b
 
@@ -167,12 +210,16 @@ Helper helper)` on a witnessed base, the key builder excludes
 binding resolution and shifts `helper` to index 1. FIX: the
 receiver-free parameter list for BOTH the count (:206-209) and
 the fact loop — `helper` emits at index 0, no receiver fact,
-receiver-free initializers keep their indices. RED (K216): a
-witnessed base with an explicit receiver initializer — assert
-exactly ONE fact (helper at parameterIndex=0), no receiver fact;
-a receiver-free initializer control (indices unchanged). The
-receiver detection: a parameter named `this` (the K208
-tab-receiver precedent).
+receiver-free initializers keep their indices. RECEIVER
+PREDICATE (round-1 finding 13): a FIRST-POSITION parameter named
+`this` — the key side's own closure predicate (the K199/K200f/
+K200t/K200g/K208 family) — so qualified/generic/tab receivers
+are covered and illegal non-leading `this`-named shapes cannot
+over-drop. RED (K216): a witnessed base with an explicit
+receiver initializer — assert exactly ONE fact (helper at
+parameterIndex=0), no receiver fact; a receiver-free initializer
+control (indices unchanged); a tab-receiver control (the K208
+shape's indices stay correct).
 **Thread 12 (4923679905).** K188b inspects ALL facts for
 `Base188b#init`: exactly one Helper188b fact with
 injection_point parameterIndex=0 (post-thread-5 the shifted
@@ -189,9 +236,16 @@ cap reason does not reach `selectedFacts`/`limitation`
 the witness-abstention flag into the fact request so the
 limitation arm reports the UNPROVEN INITIALIZER OVERRIDE
 IDENTITY as the cap reason when (and only when) the witness cap
-alone lowered the grade; the stronger-UNRESOLVED explanations
-are preserved (the arms order: stronger caps keep their
-messages). `certainty` itself is UNCHANGED. RED: the K186b shape
+alone lowered the grade. MECHANISM (round-1 finding 12): the
+limitation builder recomputes the would-be-DEFINITE arms (absent
+the :642-644 witness-cap return) alongside its existing inputs;
+the arm is inserted AFTER `competitorQualifierDeclined` (:858)
+and the matchCount>1 ternary (:864), BEFORE the default (:866) —
+a K186-shaped point (a stronger UNRESOLVED cap) keeps its
+existing message. LIMITATION STRING (pinned): 'Exact framework
+selection metadata selects one candidate, but the inherited
+initializer override identity is unproven, so the witness cap
+limits certainty.' `certainty` itself is UNCHANGED. RED: the K186b shape
 (exact metadata + witness abstention) asserts the limitation
 string names the unproven override identity; pre-fix it names
 incomplete metadata.
@@ -203,14 +257,18 @@ method extractor accepts the declaration but
 `annotationOccurrences`' qualified-name regex permits no
 whitespace (TextLayer09:40-42), so both producer admission paths
 drop the owner. FIX (K218): whitespace-tolerant qualified-name
-recognition in the shared `annotationOccurrences` (the
-K201/K203 mixed-spacing precedent's transposition), preserving
-complete identifier boundaries. RED: a spaced-qualified
-`@Produces` producer in an unscoped nested Factory admits its
-owner (the helper-count surface); the compact spelling control
-stays green. (The thread's diagnostic alternative is taken only
-if a shape cannot be recognized — the fix keeps the shape
-recognized, no diagnostic needed.)
+recognition in the shared `TextLayer09.annotationOccurrences`
+(round-1 finding 15: `canonicalAnnotationOccurrences` is
+TextLayer12 — untouched), preserving complete identifier
+boundaries. BLAST RADIUS (round-1 finding 11): the seam serves
+every Inject/@Observes consumer — the K218 RED covers a
+spaced-qualified `@Produces` producer in an unscoped nested
+Factory (the helper-count surface) AND a spaced-qualified
+`@jakarta . inject . Inject` injection occurrence (the
+Inject-side arm); the compact spelling controls stay green. (The
+thread's diagnostic alternative is taken only if a shape cannot
+be recognized — the fix keeps the shape recognized, no
+diagnostic needed.)
 
 ## E. Thread 8 (4923679877) — identifier-ignorable suffixes
 
@@ -218,11 +276,15 @@ recognized, no diagnostic needed.)
 (U+200C is an identifier part); the new lookahead rejects it and
 the observer entrypoint disappears. FIX (K219): normalize
 identifier-ignorable characters for annotation-name comparison
-in the TextLayer09 lookahead (the canonicalAnnotationOccurrences
-family); `@Observes$Other`-style SUBSTANTIVE suffixes stay
-rejected. RED: `on(@Observes<U+200C> Event<X> event)` on a scoped
-bean emits the observer entrypoint; `$Other` control stays
-declined. Bot-probed on OpenJDK 17.0.21.1 (the thread's receipt).
+in the `TextLayer09.annotationOccurrences` lookahead (:40-42 —
+round-1 finding 15); `@Observes$Other`-style SUBSTANTIVE
+suffixes stay rejected. RED: `on(@Observes<U+200C> Event<X>
+event)` on a scoped bean emits the observer entrypoint; `$Other`
+control stays declined. Bot-probed on OpenJDK 17.0.21.1 (the
+thread's receipt). PAIRWISE PROBE (round-1 finding 11): one
+combined spaced-qualified + ignorable-suffix shape
+(`@jakarta . inject . Inject<U+200C>`) — the D+E seam arms
+compose; pin by run at RED.
 
 ## H. Thread 10 (4923679886) — index guards (test-only)
 
@@ -268,6 +330,38 @@ escalate stalemates.
 
 ## Revision log
 
+- REV 2 (2026-12-14): adversarial plan-review round 1 folded (verdict
+  15 actionable, confidence 88; the pick sequence probe-verified
+  viable):
+  1. (BLOCKER) F's fix gates the WHOLE `registryDeclared ||
+     arbitratedAdmit` disjunction at each mint site (the registry arm
+     alone would keep the compact-single-type false admit); the
+     compact-single-type arm added to the K220 matrix.
+  2. (MAJOR) G's unresolved cache keyed by the (file, typeName) PAIR
+     (resolution is file-dependent; a type-name key cross-poisons).
+  3. (MAJOR) G relabeled a REFACTOR under green tests; M43 dropped as
+     vacuous.
+  4. (MAJOR) A K211o: the observer-collision composition RED, red by
+     run pre-pick.
+  5. (MAJOR) A: the isInheritedIntoPackage sibling manifestation
+     (JLS 9.5 misread) closes IN the thread-2 item per the
+     blocking-defect rule.
+  6-7. (Minor) the precise tree-identity claim; the 00a25dc2 UU
+     conflict rule (keep both, 273/274 before 278, RED re-verified).
+  8. (Minor) K214/K215 reserved; only K209-K213 land.
+  9-10. (Minor) the Produces audit recorded CLOSED (born-green pin);
+     the K220 accessibility-axis cells (private/cross-package
+     package-private must not shadow; same-package must).
+  11. (Minor) D+E: the Inject-side spaced-qualified arm and the
+     combined spaced+ignorable pairwise probe.
+  12. (Minor) C: the K217 mechanism named (arm order after
+     competitorQualifierDeclined and the matchCount ternary, before
+     the default) and the limitation string pinned.
+  13. (Minor) B: the first-position+name receiver predicate (the key
+     side's own closure).
+  14-15. (Nit) the two javadoc-correction picks (5ea3b977,
+     a2d302dd); the seam named precisely
+     (TextLayer09.annotationOccurrences).
 - REV 1 (2026-12-14): initial consolidation from the fourteen
   PR-#280 thread bodies (fetched via gh api, full text), the
   sibling-branch receipts (issue-273-accessibility,
