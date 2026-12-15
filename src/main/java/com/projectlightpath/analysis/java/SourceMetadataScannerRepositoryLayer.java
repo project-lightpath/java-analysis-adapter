@@ -158,30 +158,9 @@ abstract class SourceMetadataScannerRepositoryLayer
         || verdict == WildcardBindingResolution.Verdict.UNPROVABLE;
   }
 
-  /** Checks one masked compilation unit for any type declaration named Query. */
-  private static boolean declaresQueryType(String maskedSource) {
-    return java.util.regex.Pattern
-        .compile("\\b(?:@?interface|class|enum|record)\\s+Query\\b")
-        .matcher(maskedSource).find();
-  }
-
-  /**
-   * Checks whether an app-declared extended interface supplies Query as an
-   * inherited member type (single level, per the AGENTS site-filter rule).
-   */
-  private boolean inheritedQueryMemberType(SourceFile file) {
-    for (String superType : extendedFragmentInterfaces(file)) {
-      Optional<SourceFile> superFile = files().stream()
-          .filter(candidate -> candidate.typeName().equals(superType))
-          .findFirst();
-      if (superFile.isPresent()
-          && declaresQueryType(
-              SourceMetadataScannerFileExtracts.of(superFile.get()).literalMaskedSource())) {
-        return true;
-      }
-    }
-    return false;
-  }
+  // #264: declaresQueryType/inheritedQueryMemberType were deleted with
+  // the hand-rolled wildcard arm (the ladder's rungs 2/4 replace them;
+  // UnusedPrivateMethod confirmed the orphaning at the lint gate).
 
   /** Checks for a bare @Query spelling (not a qualified or lookalike name). */
   private static boolean bareQuerySpelling(String block) {
