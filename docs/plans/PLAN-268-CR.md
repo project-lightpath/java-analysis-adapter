@@ -253,9 +253,24 @@ so the EXISTING trust-and-mark fallback (`trustedArguments`, :115-119)
 recovers the value and the existing marker gate fires. The
 mirror-ANSWERED wildcard shape (a value-bearing stub) keeps today's
 answered-from-mirror path (the axis-10a analog). A new profile cell
-pins it: no-arg `@Profile` + wildcard import + the Profile stub →
-profiles present (trusted), NO `javacProfileAbstention`, marker
-present. RED on the unfixed tree.
+pins the regression (plan-review round 3, finding 1 — the corrected
+expectation): no-arg `@Profile` + wildcard import + the Profile stub
+→ the block does NOT fail closed (NO `javacProfileAbstention`, the
+fact keeps its clean ladder answer), the profiles value is EMPTY (a
+no-arg annotation has no profile names to recover — the value-bearing
+wildcard shape answers from the mirror instead and is NOT the RED
+shape), and the marker `profile_values_wildcard_ambiguous` is
+present. RED on the unfixed tree (the unfixed arm fails the block
+closed with the abstention).
+**Boundary receipt (AGENTS rule):** a bare `@Profile` occurrence
+yields `arguments() == ""` (TextLayer09:32-40 initializes `arguments`
+to the empty string when no `(` follows the name — never null), so the
+newly-reachable trusted-arguments fallback adds an empty-string
+argument and `values(...)` yields an empty list; the fallback cannot
+NPE. The value-bearing pin, if wanted later, needs a DIFFERENT RED
+shape (a resolved stub whose mirror render is unusable while the raw
+occurrence holds a value) — deliberately out of scope here; the
+no-arg shape is the regression's own footprint.
 
 ### 1.4 F6 — the cap pin strengthened
 
