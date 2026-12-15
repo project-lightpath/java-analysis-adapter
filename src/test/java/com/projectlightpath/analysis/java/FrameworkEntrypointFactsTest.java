@@ -20820,6 +20820,92 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K224 (#280 R15 T2, 4935586388 — Minor: qualified constructor
+   * receivers reach the fact loop). The R13 item-B predicate dropped
+   * only the BARE `this` receiver; the QUALIFIED constructor receiver
+   * (`Outer Outer.this`, JLS 8.8.1) has NAME `Outer.this`, bypassed
+   * the exact check, and flowed into the count and the fact loop as
+   * an ordinary parameter — the receiver was resolved as an
+   * injection dependency and `h` shipped at index 1 (the receipted
+   * fact-side residual, now fixed per the thread). GREEN: the same
+   * receiver-name predicate as the javac shape guard
+   * (JavacInjectionTypeShapes:78 — `this` OR endsWith `.this`) at
+   * receiverFreeParameters, which both the count and the fact loop
+   * route through. The fixture replicates the bot's probe-confirmed
+   * dual-class shape VERBATIM (a standalone probe confirmed the
+   * constructor capture): a top-level Bean in Bean.java PLUS a
+   * separate Outer containing the inner Bean — the wildcard marker
+   * import route (`import jakarta.inject.*;`, the K222 lane) makes
+   * the constructor mint reachable, and the inner constructor's
+   * ownerType is pinned so a fixture that mints nothing or mints
+   * the TOP-LEVEL Bean cannot pass silently (the K127b/K123
+   * pins-nothing lesson). The bare-`this` K216 cell stays green
+   * (control). Boundary probe pinned: `"this".endsWith(".this")` is
+   * FALSE — the bare predicate must stay a DISJUNCT.
+   * Mutation M48: drop the `.this` disjunct -> this cell reds; K216
+   * unaffected.
+   */
+  @Test
+  void k224QualifiedConstructorReceiverExcludedFromFacts() throws IOException {
+    Path root = quarkusRoot("quarkus-k224a/src/main/java");
+    write(root, "demo/Helper224.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper224 { }
+        """);
+    // the bot's probe-confirmed shape, one file: a top-level Bean (the
+    // file's simpleTypeName — the ONE constructor-extraction rule keys
+    // the quoted constructor name on it) and a separate Outer
+    // co-declared in the same file containing the inner Bean whose
+    // constructor carries the qualified receiver.
+    write(root, "demo/Bean.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        public class Bean { }
+        class Outer {
+          @ApplicationScoped
+          public class Bean {
+            @Inject
+            Bean(Outer Outer.this, Helper224 h) { }
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> constructorFacts = injectionsFor(facts).stream()
+        .filter(item -> item.caller().contains("Bean#<init>"))
+        .toList();
+    assertEquals(1, constructorFacts.size(),
+        "exactly ONE fact for the inner constructor — the QUALIFIED "
+            + "receiver (`Outer Outer.this`, JLS 8.8.1) produces no "
+            + "binding-resolution fact (pre-fix the receiver was "
+            + "resolved as an injection dependency and TWO facts "
+            + "shipped — 4935586388); facts: " + injectionsFor(facts));
+    assertTrue(
+        constructorFacts.get(0).caller().matches(".*Outer[.$]Bean#<init>"),
+        "the constructor fact belongs to the INNER Bean "
+            + "(ownerType Outer.Bean, never the top-level demo.Bean — "
+            + "the pins-nothing guard); caller: "
+            + constructorFacts.get(0).caller());
+    List<SemanticCallFacts.Evidence> injectionPoint =
+        constructorFacts.get(0).evidence().stream()
+            .filter(evidence -> evidence.kind().equals("injection_point"))
+            .toList();
+    assertEquals("0",
+        injectionPoint.get(0).attributes().get("parameterIndex"),
+        "the HELPER parameter emits at receiver-free index 0 (pre-fix "
+            + "it shipped at index 1); evidence: " + injectionPoint);
+    // the boundary probe (AGENTS: never verify by inspection): the
+    // bare `this` does NOT end with `.this` — the two disjuncts are
+    // disjoint, and both are required.
+    assertFalse("this".endsWith(".this"),
+        "the boundary probe: the bare receiver name must fail the "
+            + "qualified predicate (no prefix/suffix overlap)");
+  }
+
+  /**
    * K209i (PLAN-243-CR3-R13 item A — the isInheritedIntoPackage
    * sibling close-in, thread 4923679861's class-closure obligation):
    * the shadow walk's member-accessibility table carries the SAME
