@@ -21006,6 +21006,158 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K225 (#280 R15 T4, 4935586411 — Minor: compact source units poison
+   * the package-level namesake scan). A compact unit's members belong
+   * to its implicit class (JEP 512), never the unnamed package's top
+   * level — but samePackageTopLevelTypeNamesake read them textually
+   * (the implicit class is not a textual declaration, so a member
+   * reads top-level), vetoing a sibling's wildcard admit through ALL
+   * THREE call arms: the Inject walk (InheritedInjectionKeys:729),
+   * the compact-Produces arm (FrameworkBeanScanning:397), and the
+   * spaced-Produces arm (:543 inside spacedWildcardProducerAdmits).
+   * GREEN: the walk skips compact candidates
+   * (CompactSourceFileDetection.isCompactUnit — the
+   * InheritedSuperclassResolution:126-132 skip precedent, release-25
+   * gated so no pre-25 cell moves). Fixtures satisfy ALL THREE
+   * isCompactUnit gates (release 25 via the analyze harness, UNNAMED
+   * package, unenclosed void main()) and sit in the SAME default
+   * package as the ordinary sibling (the packagePrefixOf comparison).
+   * The ORDINARY-sibling namesake control (the K207-era shape) keeps
+   * the veto — the skip is compact-only.
+   * Mutation M49: revert the compact-skip -> all three arms red.
+   */
+  @Test
+  void k225CompactSiblingDoesNotVetoWildcardNamesakes() throws IOException {
+    // (a) the INJECT arm: the compact sibling's member @interface
+    // Inject must not veto the ordinary bean's wildcard admit.
+    Path injectRoot = quarkusRoot("quarkus-k225a/src/main/java");
+    write(injectRoot, "App225a.java", """
+        @interface Inject { }
+        void main() { }
+        """);
+    write(injectRoot, "Helper225a.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper225a { }
+        """);
+    write(injectRoot, "Holder225a.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Holder225a {
+          @Inject Helper225a dep;
+        }
+        """);
+    SemanticCallFacts injectFacts = analyze(AnalysisContext.Framework.QUARKUS,
+        injectRoot, List.of(metadata("quarkus-cdi-annotations")), 25);
+    assertEquals(1, injectionsFor(injectFacts).stream()
+            .filter(item -> item.caller().contains("Holder225a#dep"))
+            .count(),
+        "(a) the compact sibling's member @interface Inject belongs to "
+            + "its IMPLICIT CLASS (never the package's top level) and "
+            + "must not veto the wildcard admit — the bean's inherited "
+            + "fact stays (pre-fix the compact sibling's namesake "
+            + "false-vetoed it — 4935586411); facts: "
+            + injectionsFor(injectFacts));
+    // (a-control) the ORDINARY sibling namesake keeps the veto
+    // (non-compact: no unenclosed method).
+    Path ordinaryRoot = quarkusRoot("quarkus-k225o/src/main/java");
+    write(ordinaryRoot, "Ordinary225a.java", """
+        public @interface Inject { }
+        """);
+    write(ordinaryRoot, "Helper225a.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper225a { }
+        """);
+    write(ordinaryRoot, "Holder225a.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Holder225a {
+          @Inject Helper225a dep;
+        }
+        """);
+    SemanticCallFacts ordinaryFacts = analyze(AnalysisContext.Framework.QUARKUS,
+        ordinaryRoot, List.of(metadata("quarkus-cdi-annotations")), 25);
+    assertEquals(0, injectionsFor(ordinaryFacts).stream()
+            .filter(item -> item.caller().contains("Holder225a#dep"))
+            .count(),
+        "the ORDINARY same-package top-level namesake still vetoes the "
+            + "wildcard admit (the skip is compact-ONLY — a blanket "
+            + "same-package skip would re-open the K207/K38 class); "
+            + "facts: " + injectionsFor(ordinaryFacts));
+    // (b) the compact-Produces arm: the compact sibling's member
+    // @interface Produces must not veto the wildcard producer admit.
+    Path producesRoot = quarkusRoot("quarkus-k225b/src/main/java");
+    write(producesRoot, "App225b.java", """
+        @interface Produces { }
+        void main() { }
+        """);
+    write(producesRoot, "Helper225b.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper225b { }
+        """);
+    write(producesRoot, "Widget225b.java", """
+        public class Widget225b { }
+        """);
+    write(producesRoot, "Host225b.java", """
+        import jakarta.enterprise.inject.*;
+        import jakarta.inject.Inject;
+        public class Host225b {
+          public static class Factory225b {
+            @Produces Widget225b make() { return null; }
+            @Inject Helper225b dep;
+          }
+        }
+        """);
+    SemanticCallFacts producesFacts = analyze(AnalysisContext.Framework.QUARKUS,
+        producesRoot, List.of(metadata("quarkus-cdi-annotations")), 25);
+    assertEquals(1, injectionsFor(producesFacts).stream()
+            .filter(item -> item.caller().contains("Host225b$Factory225b#dep"))
+            .count(),
+        "(b) the compact sibling's member @interface Produces must not "
+            + "veto the COMPACT-wildcard producer admit — the owner "
+            + "keeps its producer evidence and its @Inject member emits "
+            + "(pre-fix the false veto dropped the evidence); facts: "
+            + injectionsFor(producesFacts));
+    // (c) the spaced-Produces arm (:543): the same shape through the
+    // spaced wildcard spelling.
+    Path spacedRoot = quarkusRoot("quarkus-k225c/src/main/java");
+    write(spacedRoot, "App225c.java", """
+        @interface Produces { }
+        void main() { }
+        """);
+    write(spacedRoot, "Helper225c.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper225c { }
+        """);
+    write(spacedRoot, "Widget225c.java", """
+        public class Widget225c { }
+        """);
+    write(spacedRoot, "Host225c.java", """
+        import jakarta . enterprise . inject . * ;
+        import jakarta.inject.Inject;
+        public class Host225c {
+          public static class Factory225c {
+            @Produces Widget225c make() { return null; }
+            @Inject Helper225c dep;
+          }
+        }
+        """);
+    SemanticCallFacts spacedFacts = analyze(AnalysisContext.Framework.QUARKUS,
+        spacedRoot, List.of(metadata("quarkus-cdi-annotations")), 25);
+    assertEquals(1, injectionsFor(spacedFacts).stream()
+            .filter(item -> item.caller().contains("Host225c$Factory225c#dep"))
+            .count(),
+        "(c) the SPACED-wildcard mirror of (b) — the compact sibling "
+            + "must not veto the :543 spaced-producer admit either; "
+            + "facts: " + injectionsFor(spacedFacts));
+  }
+
+  /**
    * K209i (PLAN-243-CR3-R13 item A — the isInheritedIntoPackage
    * sibling close-in, thread 4923679861's class-closure obligation):
    * the shadow walk's member-accessibility table carries the SAME
