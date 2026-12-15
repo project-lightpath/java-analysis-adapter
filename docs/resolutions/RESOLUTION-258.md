@@ -2,13 +2,21 @@
 
 Issue: project-lightpath/java-analysis-adapter#258
 Branch: `issue-258-spring-binding-metadata` (RED/GREEN/EVIDENCE commits).
-Plan: `docs/plans/PLAN-258.md` (11 adversarial review rounds, 40 findings
-incorporated, plan confidence 0.96-0.97; round 11 closed the loop with NO
-NEW ADDRESSABLE FINDINGS).
+Plan: `docs/plans/PLAN-258.md` as retained on branch
+`issue-258-spring-binding-metadata` (tip `785c073d`, closed PR #265; that
+path reaches `main` with Part A, PR #269) — 11 adversarial review rounds,
+40 findings incorporated, plan confidence 0.96-0.97; round 11 closed the
+loop with NO NEW ADDRESSABLE FINDINGS.
+
+This record spans the #258 split: Part A = `issue-258-capture-harness`
+(PR #269), Part B = `issue-258-composition-guard` (PR #271), Part C =
+`issue-258-characterization-scenarios` (PR #272, this tree). The items
+below name the part that delivers each one.
 
 ## What landed
 
-1. **Capture harness** — `tools/capture/SpringBindingMetadataCapture.java`:
+1. **Capture harness (Part A, PR #269)** —
+   `tools/capture/SpringBindingMetadataCapture.java`:
    a reflection-only, Java-8-syntax, single-file harness the target
    application compiles and runs on its own runtime classpath. It boots
    the app headlessly
@@ -19,7 +27,8 @@ NEW ADDRESSABLE FINDINGS).
    `--app-packages` matches nothing, default-package classes are outside
    the gate, non-singleton and lazy-uninstantiated beans abstain,
    unattributable edges abstain, and a failed boot writes no file.
-2. **One minimal production change** — the D3 contradiction guard in
+2. **One minimal production change (Part B, PR #271)** — the D3
+   contradiction guard in
    `BoundedFrameworkModel.InjectionScanning.certainty`: when
    `selectedRows.size() > 1` for one injection point, the metadata-only
    arms (`exactCandidateSelection`, `exactActiveSet`) do not fire; the
@@ -27,7 +36,7 @@ NEW ADDRESSABLE FINDINGS).
    the `selectedRows.isEmpty()` case is untouched; zero diagnostics
    (no scan-global blast radius). This closes the issue's scope bullet
    "grades DEFINITE only when that metadata selects one candidate."
-3. **Carrier** — the e2e sidecar grammar gains
+3. **Carrier (Part B, PR #271)** — the e2e sidecar grammar gains
    `analysisContext.frameworkBindingMetadata` (fail-loud row validation,
    kind-gated) and the `spring-binding-metadata` context kind
    (`E2eScenarioSidecar`, `E2eScenarioSuiteTest`, `E2eFixtureSupport`
@@ -42,8 +51,13 @@ NEW ADDRESSABLE FINDINGS).
   attributes) together with PLAN-102's existing C2 cell.
 - **Without metadata it still grades `unique_candidate_wiring`**: the
   `spring-binding-absent` scenario (full pipeline) plus PLAN-102's C1.
-- **Tests cover both cases**: H1–H22/H16b plus two R1 boundary cells (28 harness-lane cells against
-  the test-owned mini bean factory) and G1–G8 (11 new e2e scenarios).
+- **Tests cover both cases**: H1–H22/H16b plus two R1 boundary cells (28
+  harness-lane cells against the test-owned mini bean factory; Part A,
+  PR #269) and G1–G8 (eleven e2e scenarios across the split: the two
+  Part-B red cells `spring-binding-contradictory` and
+  `spring-binding-duplicate` (PR #271, present at this branch's merge
+  base) plus nine scenarios new in this PR —
+  `spring-binding-{absent,definite,deselected,inactive,index-mismatch,qualifier-conflict,two-active,unjoinable,identity-claim}`).
 
 ## EVIDENCE_258 receipts (scratch run, outside the tree)
 

@@ -34,5 +34,11 @@
       "evidence": []
     }
   ],
-  "expectedAbsent": []
+  "expectedAbsent": [
+    {
+      "relationshipType": "dependency_injection",
+      "caller": "spring:injection:demo.AccountService#<init>(AccountRepository)",
+      "callee": "demo.AccountRepository#<init>"
+    }
+  ]
 }
