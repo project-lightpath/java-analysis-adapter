@@ -617,3 +617,42 @@ authorization.
      compact-sibling precedents are the #266 CR2-4 cells
      (JavacBinaryNameMigrationTest:759-792,
      SpiSuperTypeConsistencyTest:171-220).
+
+## EVIDENCE (2026-12-15, head 8d6a5241)
+
+All ten items delivered. Per-item neighborhood runs in the RED/GREEN
+commit messages; the full gates on the head:
+
+- `make adapter-test`: 2,308 tests, ZERO failures (1,975 default —
+  up from 1,966 with K223-K232 + their arms — + 1 large-archive + 332
+  sootup).
+- `make java-lint`: PASS, no findings outside the reviewed baseline
+  (one NEW GodClass finding on FrameworkBeanScanning from the T3
+  short-circuit — suppressed at class level with the receipt
+  precedent, commit 8d6a5241).
+- `make adapter-coverage`: PASS — all JaCoCo coverage checks met
+  (the 85% line floor, ManualAnalysisMain excluded, java25 execution
+  appended under the digest-pinned JDK 25).
+
+Commit trail: RED_223 d81f7130 / GREEN_223 483aaf6e (M47 killed) /
+RED_224 1fb1ea56 / GREEN_224 a692b417 (M48) / REFACTOR_230 f8bd2462
+(K230 pre/post identity probe) / RED_225 41e38653 / GREEN_225
+6d0a15a8 (M49) / RED_226 ebe0c456 / GREEN_226 1e34adbd (M50) /
+RED_227 594efe6f / GREEN_227 67bcc680 (M51) / REFACTOR_218 00c482e7
+(growth-curve probe 18ms->3,201ms vs flat 0ms; TextLayer07:172 probed
+exempt; IIK:564 probed polynomial) / RED_229 dd391304 / GREEN_229
+4ae22e57 (M52 — the kill run doubled as the final-shape RED proof:
+default path /x instead of /api/x) / RED_231 836b7ca9 / GREEN_231
+bbe54fbd (M54; 20 test classes; the pin's first draft's own leak
+probe-observed and fixed in-cell) / RED_228 f22274c4 / GREEN_228
+a600a78f (M53; the stash run proved K228+K232a RED against the
+pre-fix tree).
+
+Probe receipts (run, never inspection): the T2 endsWith boundary
+(K224), the T6 seam-vs-shadow divergence (U+200C both ignorable and
+identifier-part), the T8 growth curve, the T8 sibling exemptions
+(TextLayer07:172 no failing continuation; IIK:564 flat through k=32),
+the T9 no-args branch (StringIndexOutOfBoundsException on the literal
+splice), the T10 pin leak (the @BeforeEach write hides the true
+incoming), the T7 captured-value corruptions (ReflectionLayer `a',
+State:157 `. inject . Inject Helper', FIS:498 empty block).
