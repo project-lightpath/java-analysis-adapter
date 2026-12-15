@@ -1,0 +1,73 @@
+{
+  "scenarioId": "framework-models/spring-binding-two-active",
+  "matrixProvenance": {
+    "caseId": "spring-binding-two-active",
+    "expectedRelationship": null,
+    "note": "G5a: two selected rows referencing two active candidates keep both matches \u2014 no exact arm fires, both facts POSSIBLE (characterization cell)."
+  },
+  "analysisContext": {
+    "kind": "spring-binding-metadata",
+    "note": "G5a: two selected rows referencing two active candidates keep both matches \u2014 no exact arm fires, both facts POSSIBLE (characterization cell).",
+    "frameworkBindingMetadata": {
+      "resolvedBindings": [
+        {
+          "id": "binding-x",
+          "injectionOwner": "demo.AccountService",
+          "injectionMember": "<init>",
+          "injectionType": "demo.AccountRepository",
+          "parameterIndex": 0,
+          "candidateId": "demo.AccountRepository",
+          "selected": true,
+          "active": true,
+          "selectionReason": "runtime-observed container binding"
+        },
+        {
+          "id": "binding-y",
+          "injectionOwner": "demo.AccountService",
+          "injectionMember": "<init>",
+          "injectionType": "demo.AccountRepository",
+          "parameterIndex": 0,
+          "candidateId": "demo.InMemoryAccountRepository",
+          "selected": true,
+          "active": true,
+          "selectionReason": "runtime-observed container binding"
+        }
+      ]
+    }
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "dependency_injection",
+      "caller": "spring:injection:demo.AccountService#<init>(AccountRepository)",
+      "callee": "demo.AccountRepository#<init>",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "bean_candidate",
+          "attributes": {
+            "candidateCount": "2",
+            "candidateId": "demo.AccountRepository"
+          }
+        }
+      ]
+    },
+    {
+      "relationshipType": "dependency_injection",
+      "caller": "spring:injection:demo.AccountService#<init>(AccountRepository)",
+      "callee": "demo.InMemoryAccountRepository#<init>",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "bean_candidate",
+          "attributes": {
+            "candidateCount": "2",
+            "candidateId": "demo.InMemoryAccountRepository"
+          }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}

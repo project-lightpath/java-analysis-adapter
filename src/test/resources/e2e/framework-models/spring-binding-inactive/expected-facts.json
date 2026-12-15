@@ -1,0 +1,44 @@
+{
+  "scenarioId": "framework-models/spring-binding-inactive",
+  "matrixProvenance": {
+    "caseId": "spring-binding-inactive",
+    "expectedRelationship": null,
+    "note": "G3b: selected:true with active:false collapses the same all-deselected arm \u2014 UNRESOLVED no-match."
+  },
+  "analysisContext": {
+    "kind": "spring-binding-metadata",
+    "note": "G3b: selected:true with active:false collapses the same all-deselected arm \u2014 UNRESOLVED no-match.",
+    "frameworkBindingMetadata": {
+      "resolvedBindings": [
+        {
+          "id": "binding-inactive",
+          "injectionOwner": "demo.AccountService",
+          "injectionMember": "<init>",
+          "injectionType": "demo.AccountRepository",
+          "parameterIndex": 0,
+          "candidateId": "demo.AccountRepository",
+          "selected": true,
+          "active": false,
+          "selectionReason": "runtime-observed container binding"
+        }
+      ]
+    }
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "dependency_injection",
+      "caller": "spring:injection:demo.AccountService#<init>(AccountRepository)",
+      "callee": "AccountRepository#<unresolved-bean>",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": []
+    }
+  ],
+  "expectedAbsent": [
+    {
+      "relationshipType": "dependency_injection",
+      "caller": "spring:injection:demo.AccountService#<init>(AccountRepository)",
+      "callee": "demo.AccountRepository#<init>"
+    }
+  ]
+}
