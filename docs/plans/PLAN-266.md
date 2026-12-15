@@ -847,8 +847,8 @@ without authorization)
   TextLayer19 `parameters()` itself — javac-correct for ALL consumers
   (`request[]` is never meaningful name content; moving dims to the
   type is strictly more accurate) and mirroring CR-6's shared-seam
-  discipline. BLAST RADIUS (plan-review round 2, finding 1 — every
-  consumer audited): (a) `FrameworkMainMethodScanning.isClassicMain`'s
+  discipline. BLAST RADIUS (plan-review rounds 2-3 — every consumer
+  audited): (a) `FrameworkMainMethodScanning.isClassicMain`'s
   C_STYLE_STRING_ARRAY arm becomes redundant and its load-bearing
   comment ("the CommandLineRunner lifecycle path keeps its behavior")
   becomes FALSE — the GREEN commit updates the comment and retires the
@@ -859,10 +859,23 @@ without authorization)
   IDENTITY for name-side dims — the fixtures at
   FrameworkEntrypointFactsTest:695/:707/:1349/:1709/:1826 sit in
   derangement-window cells whose today-abstaining vector mismatch may
-  newly correlate. CR-6's clause applies VERBATIM: no existing cell
-  may flip without a behavioral receipt. Multi-dim name-side shapes
-  (`int grid[][]`) follow the strip-every-rank precedent
-  (JavacOverloadBijection:129-135) and join the boundary probe list.
+  newly correlate; (d) `SourceMetadataScannerReflectionLayer00:146`
+  (`parameter.name().equals(variable)`) WIDENS in the ADMIT direction
+  — today `String args[]` stores name `args[]` so a reflection
+  variable lookup for `args` declines; after the normalization the
+  name becomes `args` and the lookup MATCHES — the primary bug class
+  direction: the GREEN commit carries a receipt (a behavioral note or
+  cell) for this widening, not silence; (e)
+  `SourceMetadataScannerReflectionLayer00:202-204` (receiver
+  resolution), `InheritedObserverScanning:438` (the observer-method
+  identity key), and `BoundedFrameworkModelIdentity:63-64`
+  (injection-point identity) change TEXTUAL IDENTITY for name-side
+  dims — receipted. CR-6's clause applies VERBATIM: no existing cell
+  may flip without a behavioral receipt; where no cell covers the
+  shape (the (d) widening), the receipt names the behavior change
+  explicitly. Multi-dim name-side shapes (`int grid[][]`) follow the
+  strip-every-rank precedent (JavacOverloadBijection:129-135) and
+  join the boundary probe list.
   Type-side dims already decline (the resolver's array arm appends
   `[]`, which `familyBound.contains` rejects — pinned by a cell).
   Matrix row 21; axis home: axis 9.
