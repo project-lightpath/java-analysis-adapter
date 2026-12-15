@@ -20230,6 +20230,106 @@ final class FrameworkEntrypointFactsTest {
             + "round-10 branch already — both forms must veto (the "
             + "kill-attribution control for M37); facts: "
             + explicitInjections);
+
+
+  }
+
+  /**
+   * K230 (#280 R15 T3, 4935586401 — the SHORT-CIRCUIT EQUIVALENCE
+   * probe, born-green on BOTH sides of the reorder). The walk's
+   * identity window was walked empty on the tree (empty occurrences →
+   * the final admit is false either way — cdiProducerAnnotation is an
+   * anyMatch over the SAME occurrence set and spacedWildcardProducerAdmits
+   * dies at its own simple-occurrence gate; a qualified-canonical
+   * occurrence is immune to every skipped conjunct through the
+   * !qualifiedCanonicalProduces envelope). This cell pins the two
+   * DIVERGENT-DIRECTION shapes a naive reorder could break, run
+   * pre-change (baseline receipt) and post-change (identity receipt):
+   * (a) a QUALIFIED-CANONICAL-ONLY block — no simple occurrence, no
+   * admitting imports — must keep its producer evidence (an early
+   * `return occurrences.isEmpty() ? false : ...` that lost the
+   * qualified arm would drop it); (b) a FOREIGN single-type Produces
+   * import BESIDE a qualified-canonical occurrence — the qualified
+   * spelling is immune to the foreign-import decline (the K201x
+   * envelope) and the evidence must stand. The @Inject member of each
+   * producer owner emits only through producerEvidenceOwners (the
+   * K209p observation channel).
+   */
+  @Test
+  void k230ProducerShortCircuitDivergenceProbe() throws IOException {
+    // (a) qualified-canonical ONLY: no wildcard, no simple occurrence.
+    Path qualifiedOnlyRoot = quarkusRoot("quarkus-k230a/src/main/java");
+    write(qualifiedOnlyRoot, "demo/Helper230.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper230 { }
+        """);
+    write(qualifiedOnlyRoot, "demo/Widget230.java", """
+        package demo;
+        public class Widget230 { }
+        """);
+    write(qualifiedOnlyRoot, "demo/Host230.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        public class Host230 {
+          public static class Factory230 {
+            @jakarta.enterprise.inject.Produces Widget230 make() { return null; }
+            @Inject Helper230 dep;
+          }
+        }
+        """);
+    SemanticCallFacts qualifiedOnly = analyze(AnalysisContext.Framework.QUARKUS,
+        qualifiedOnlyRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(qualifiedOnly).stream()
+            .filter(item -> item.caller().contains("Host230$Factory230#dep"))
+            .count(),
+        "(a) the QUALIFIED-CANONICAL-ONLY producer keeps its evidence "
+            + "(the owner enters producerEvidenceOwners and its @Inject "
+            + "member emits) — an occurrence-count short-circuit that "
+            + "dropped the qualified arm would lose this; facts: "
+            + injectionsFor(qualifiedOnly));
+    // (b) foreign single-type Produces import BESIDE a
+    // qualified-canonical occurrence: the qualified spelling is immune.
+    Path foreignRoot = quarkusRoot("quarkus-k230b/src/main/java");
+    write(foreignRoot, "other/Holder230.java", """
+        package other;
+        public class Holder230 {
+          public @interface Produces { }
+        }
+        """);
+    write(foreignRoot, "demo/Helper230.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper230 { }
+        """);
+    write(foreignRoot, "demo/Widget230.java", """
+        package demo;
+        public class Widget230 { }
+        """);
+    write(foreignRoot, "demo/Host230.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        import other.Holder230.Produces;
+        public class Host230 {
+          public static class Factory230 {
+            @jakarta.enterprise.inject.Produces Widget230 make() { return null; }
+            @Inject Helper230 dep;
+          }
+        }
+        """);
+    SemanticCallFacts foreign = analyze(AnalysisContext.Framework.QUARKUS,
+        foreignRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(foreign).stream()
+            .filter(item -> item.caller().contains("Host230$Factory230#dep"))
+            .count(),
+        "(b) the foreign single-type Produces import declines the SIMPLE "
+            + "spelling only — the QUALIFIED-canonical occurrence is "
+            + "immune (the K201x envelope) and the evidence stands "
+            + "(the naive early-true/early-false pair that consulted "
+            + "the foreign import BEFORE the qualified arm would flip "
+            + "this); facts: " + injectionsFor(foreign));
   }
 
   /**

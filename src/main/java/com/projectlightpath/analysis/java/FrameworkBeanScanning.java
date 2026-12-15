@@ -329,12 +329,34 @@ final class FrameworkBeanScanning {
       // now EXTENDS the shadow base — an unscoped conjunct would
       // lose that genuine producer).
       String owner = scanner.ownerTypeFor(file, method);
-      boolean qualifiedCanonicalProduces =
-          SourceMetadataScanner.annotationOccurrences(maskedBlock, "Produces")
-              .stream()
-              .anyMatch(occurrence -> occurrence.source().contains(".")
-                  && SourceMetadataScannerState.CDI_PRODUCER_ANNOTATIONS.contains(
-                      SourceMetadataScanner.annotationType(occurrence.source())));
+      // #280 R15 T3 (4935586401 — the occurrence SHORT-CIRCUIT, perf):
+      // the occurrence scan is REUSED — a block with NO @Produces
+      // occurrence returns false BEFORE the import/namesake walks
+      // (the bot's cost model: a CDI-wildcard file ran the
+      // same-package namesake scan for every eligible instance
+      // method), and a QUALIFIED-CANONICAL occurrence returns true
+      // (immune to every shadow conjunct through the
+      // !qualifiedCanonicalProduces envelope below — the identity
+      // walked empty on the tree and receipted by the K230 probe
+      // cell run pre/post: empty → false either way via
+      // cdiProducerAnnotation's anyMatch on the SAME occurrence set
+      // and spacedWildcardProducerAdmits's own simple-occurrence
+      // gate; qualified-canonical → true either way via
+      // cdiProducerAnnotation's FQN disjunct). Import and shadow
+      // arbitration runs ONLY for a simple @Produces occurrence.
+      java.util.List<SourceMetadataScannerState.AnnotationOccurrence>
+          producesOccurrences =
+              SourceMetadataScanner.annotationOccurrences(maskedBlock, "Produces");
+      if (producesOccurrences.isEmpty()) {
+        return false;
+      }
+      boolean qualifiedCanonicalProduces = producesOccurrences.stream()
+          .anyMatch(occurrence -> occurrence.source().contains(".")
+              && SourceMetadataScannerState.CDI_PRODUCER_ANNOTATIONS.contains(
+                  SourceMetadataScanner.annotationType(occurrence.source())));
+      if (qualifiedCanonicalProduces) {
+        return true;
+      }
       // CR3 §5.8 (round-7 implrev-3, K198 — the K191 clause-(d)
       // arbitration transposed to Produces): a SAME-PACKAGE TOP-LEVEL
       // @interface Produces in another compilation unit binds the
