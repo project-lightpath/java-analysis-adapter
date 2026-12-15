@@ -301,6 +301,29 @@ final class GeneratedConditionSurfaceMatrixTest {
             "condition_values_wildcard_ambiguous");
       }));
 
+      // Axis 14 (trusted arm x declined sibling — impl-review round 1,
+      // finding 1): a wildcard-bound trusted name BESIDE a canonical
+      // QUALIFIED sibling occurrence with NO stub (canonical presence
+      // true, mirror absent -> declined). The trusted arm's
+      // answeredConflict state sets conflictPresent; CR-1 dominance
+      // (conflictPresent && declined) fails the whole block closed —
+      // the decline-safe direction (no false DEFINITE), pinned here so
+      // the composition class is loud (the RESOLUTION-268 residual).
+      tests.add(cell(row, "trusted-arm-declined-sibling-fail-close-pin", () -> {
+        String declinedName = "ConditionalOnMissingClass".equals(name)
+            ? "ConditionalOnBean" : "ConditionalOnMissingClass";
+        String declinedFqn = "org.springframework.boot.autoconfigure.condition."
+            + declinedName;
+        Path root = root(prefix, "trusted-declined-sibling");
+        String spelling = "@" + declinedFqn + "(\"y\")\n" + source;
+        writeCandidate(root, method, candidateSource(
+            row, spelling, wildcardImports(row, null), ""));
+        write(root, "demo/Bean.java", consumerSource());
+        SemanticCallFacts.Fact fact = assertFactExists(analyze(temp, root));
+        assertEquals("condition_mirror_unattributed",
+            attribute(fact, "javacConditionAbstention"), fact.evidence().toString());
+      }));
+
       // Axis 12 (no-arg wildcard, stub root — CodeRabbit F3): a RESOLVED
       // no-arg condition under a wildcard import must NOT fail the
       // block closed. The trusted arm contributes the raw source; the

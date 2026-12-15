@@ -105,6 +105,15 @@ per the AGENTS weakness-disposition discipline.
   guard; the Quarkus arm passes the owner (strictly stricter). The
   asymmetry is the route-seam precedent and is recorded here as the
   lane's form of it.
+- **The trusted-arm × declined-sibling composition** (#268-CR
+  impl-review round 1, finding 1): a wildcard-bound trusted name
+  (answeredConflict state) beside a canonically-present,
+  mirror-absent sibling (declined) trips the CR-1 dominance
+  (conflictPresent && declined) and fails the whole block closed with
+  `condition_mirror_unattributed` — where the pre-trusted-arm code
+  answered DECLINED and re-guessed. The decline-safe direction (no
+  false DEFINITE); pinned per row by the axis-14 cell so the
+  composition class is loud.
 - **The escape-conflict JVM-major sensitivity** (REVIEW_268_02): the
   UNPROVABLE-conflict manifestation for unresolved imports is
   JVM-major-sensitive (newer JDKs render the mirror with the written

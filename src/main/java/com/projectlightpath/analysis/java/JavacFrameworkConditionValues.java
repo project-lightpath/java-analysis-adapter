@@ -53,8 +53,10 @@ final class JavacFrameworkConditionValues {
    * canonical SET — a lookalike occurrence never drives a parity
    * conflict and a lookalike mirror is never adopted. The CR-1
    * dominance controller, the #202 conflict grades, and the #209
-   * mirror-answer chain are the SHARED private core — byte-identical
-   * between this form and the boolean (Spring) form.
+   * mirror-answer chain are the SHARED controller — behavior-identical
+   * between this form and the boolean (Spring) FORM (the per-name core
+   * itself is NOT shared-identical: the trusted arm is set-form only,
+   * #268-CR §1.3).
    *
    * <p>Presence rides the RAW VALUES channel deliberately (PLAN-268
    * §1.3): the canonical occurrences over the RAW block, NOT the
