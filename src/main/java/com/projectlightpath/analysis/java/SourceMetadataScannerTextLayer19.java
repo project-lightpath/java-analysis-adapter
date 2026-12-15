@@ -11,16 +11,6 @@ import java.util.stream.Stream;
 /** Responsibility layer for the source-backed Java metadata scanner. */
 abstract class SourceMetadataScannerTextLayer19 extends SourceMetadataScannerTextLayer18 {
 
-  /**
-   * #274 item 1 (4918885360): a parameter NAME token followed by
-   * compact `[]` rank groups — group 1 the name, group 2 the ranks to
-   * relocate onto the type. Hoisted per the impl-review round-1
-   * finding 7 (was per-call compile); Unicode identifier classes.
-   */
-  private static final java.util.regex.Pattern POST_NAME_DIMS =
-      java.util.regex.Pattern
-          .compile("([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)((?:\\[\\])+)");
-
   SourceMetadataScannerTextLayer19(AnalysisContext context) {
     super(context);
   }
@@ -191,43 +181,48 @@ static List<Parameter> parameters(SourceFile file, String source) {
       String cleaned = maskAnnotationArguments(stripComments(raw))
           .replaceAll("@[A-Za-z_][\\w.]*", " ").trim();
       cleaned = cleaned.replaceAll("\\b(final|volatile|transient)\\b", "").trim();
+      // CR-5 boundary shape: whitespace inside/around array brackets
+      // (`String args []`, `int grid[ ]`) collapses to the tight form
+      // BEFORE the type/name split — the retired C-style arm once
+      // admitted `args []` and the plain split would corrupt both
+      // fields (impl-review finding 4).
+      cleaned = cleaned.replaceAll("\\s*\\[\\s*\\]", "[]").trim();
+      // CR2-2 (PLAN-266 §6): the collapse can eat the type/name
+      // boundary (`String []args` → `String[]args`) — re-insert it
+      // whenever a `[]` or varargs `...` is immediately followed by an
+      // identifier character (`String[]args` and `String...args` are
+      // legal Java and previously dropped).
+      cleaned = cleaned.replaceAll("\\[\\](?=[A-Za-z_$\\p{L}])", "[] ");
+      cleaned = cleaned.replaceAll("\\.\\.\\.(?=[A-Za-z_$\\p{L}])", "... ");
       if (cleaned.isBlank()) {
         continue;
       }
-      // CR3 §14.2 (round-10, 4917185133 — the tab-separated parameter
-      // class): the separator index is computed on a WHITESPACE-
-      // NORMALIZED length-preserving copy — every Java whitespace
-      // character separates the type from the name, never only the
-      // ASCII space (pre-fix `int\tx` was SKIPPED outright and
-      // `Child200h< T >\tthis` parsed the name as `>\tthis`, keeping
-      // the receiver and shipping the FALSE DEFINITE — the bot's
-      // step-by-step, reproduced by run). The replaceAll is
-      // single-char-for-single-char, so the ORIGINAL string's
-      // substring indexes stay aligned. Boundary-probed: tab inside
-      // type arguments, tab before the name, CRLF.
-      int separator = cleaned.replaceAll("\\s", " ").lastIndexOf(' ');
+      // CR2-1: the split reads the last JAVA WHITESPACE — tabs and
+      // newlines separate a parameter's type and name too
+      // (`main(String\targs[])` lost its entrypoint under the
+      // ASCII-space split).
+      int separator = -1;
+      for (int index = cleaned.length() - 1; index >= 0; index--) {
+        if (Character.isWhitespace(cleaned.charAt(index))) {
+          separator = index;
+          break;
+        }
+      }
       if (separator < 0) {
         continue;
       }
       String type = cleaned.substring(0, separator).trim();
       String name = cleaned.substring(separator + 1).trim();
-      // #274 item 1 (4918885360): post-name array dimension ranks
-      // belong to the TYPE — `Helper\th[]` is Helper[]/h (the [] may
-      // follow the declarator name, JLS 8.4.1). The relocation runs on
-      // the NAME token only (Unicode identifier classes, compact [] —
-      // RECEIPTED RESIDUAL (PLAN-243-CR3-R13 REV 5 item 4): a bracket
-      // group SEPARATED from the name (`Foo x []`) splits at the
-      // last whitespace, name=`[]`, type=`Foo x` — the same
-      // pre-existing seam, out of the thread-9 compact scope
-      // groups): `Helper[]\th` keeps its type-side ranks, the overlap
-      // `Helper[]\th[]` composes to Helper[][]/h, and receiver/scalar
-      // shapes are untouched. The ranks previously stayed on the name
-      // and parameter.type() corrupted the emitted evidence and the
-      // javac-descriptor repair paths.
-      java.util.regex.Matcher postNameDims = POST_NAME_DIMS.matcher(name);
-      if (postNameDims.matches()) {
-        type = type + postNameDims.group(2);
-        name = postNameDims.group(1);
+      // CR-5 (#266, matrix row 21): fold name-side array dimensions
+      // into the effective type — `String args[]` parses as
+      // type `String[]`, name `args` (every rank; `int grid[][]` →
+      // `int[][] grid`). A C-style trailing [] is never meaningful
+      // name content, so the move is javac-correct for every consumer;
+      // a name-side-dim overload can then no longer masquerade as the
+      // scalar callback shape.
+      while (name.endsWith("[]")) {
+        name = name.substring(0, name.length() - 2);
+        type = type + "[]";
       }
       if (type.endsWith("...")) {
         type = type.substring(0, type.length() - 3) + "[]";
