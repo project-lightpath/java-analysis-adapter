@@ -59,14 +59,17 @@ InheritedInjectionKeys:364-369) is otherwise left out — the open cell
 `@Inject @Autowired` + the spaced canonical Inject import + a parent
 `@interface Autowired` + no Autowired import would still die):**
 `qualifiedCanonical(marker)`
-`∨ (TextLayer12.canonicalAnnotationOccurrences(file, owner, window,
-marker, canonicalSet(marker), …) non-empty ∧ ¬inheritedNamesake(marker))`
+`∨ (AnnotationSurfaceRegistry.surfaceDeclared(row(INJECTION_MARKER,
+marker), file, owner, window) ∧ ¬inheritedNamesake(marker))`
 `∨ (marker == Inject ∧ arbitratedSimpleInjectAdmit(scanner, file,
 owner, window) ∧ ¬inheritedNamesake(Inject))`
 
 — leg 2 is the registry's own per-marker canonical-occurrence consult
-(static, same package, TextLayer12:49-86; the gate already holds
-scanner/file/owner/maskedBlock); leg 3 is the arbiter's OWN admit
+(REV 4 round-3 finding 3: specified as `surfaceDeclared` — the
+mint's own per-marker form — so the elided `headerScoped` boolean is
+fixed structurally to the injection-marker rows' METHOD_BLOCK
+(false); its internal arg-masking over the gate's already-masked
+window is idempotent); leg 3 is the arbiter's OWN admit
 decision (static in the gate's class, InheritedInjectionKeys) with
 BOTH its legs (wildcard AND spaced single-type) riding for free, the
 namesake conjunct applied on top. A marker with no occurrence admits
@@ -101,9 +104,29 @@ false; the qualified pre-gate short-circuits per marker.
 - `quarkus-k222m` (the method-arm twin, round-1 finding 7): the
   k222a shape on an `@Inject public void init(...)` initializer →
   1 fact post-fix (the second mint site).
-Mutation M44: revert to the any-shadowed-marker block → k222a/k222c
-red (the qualified/unshadowed-binding admits die); k222b/k222d
-unaffected (kill-attributed).
+- `quarkus-k222e` (REV 4 round-3 finding 1 — leg 3's SPACED
+  single-type arm, the exact cell the REV 3 fold names): a child
+  `extends` a parent declaring `public @interface Autowired {}`,
+  `import jakarta . inject . Inject ;` (the spaced spelling), the
+  window `@Inject @Autowired Helper222e dep;`, NO Autowired import →
+  0 facts pre-fix (the shadowed Autowired blocks the window — the
+  wildcard-only leg 3 leaves the Inject dead too), 1 fact post-fix
+  (Inject admits via leg 3's second arbiter leg). Kill-attributed to
+  the new M45 (leg-3 wildcard-only revert): k222e reds, k222a/m admit
+  via leg 1, k222c via leg 2 — k222e is the ONLY cell that
+  discriminates the full-arbiter leg 3 (the K205b/K205c cells predate
+  the gate and carry no namesake — they pin the arbiter's spaced leg
+  in isolation, never the GATE's leg 3).
+- `quarkus-k222x` (REV 4 round-3 finding 2 — the CONSTRUCTOR-site
+  twin): the k222a shape on an `@Inject public Child222x(...)`
+  constructor (the third mint site — the one whose only inherited
+  defense is this gate, FrameworkInjectionScanning:143-145) → 1 fact
+  post-fix.
+Mutations: M44 (revert to the any-shadowed-marker block) →
+k222a/k222c/k222e/k222x red (the admits die); M45 (leg-3
+wildcard-only revert — the REV 2 state) → k222e alone reds (the
+spaced-import Inject dies); k222b/k222d unaffected both times
+(kill-attributed).
 
 ## 2. Fix B (4925333269, on thread 4923679886) — the guard moves BY PROBE, not by inspection
 
@@ -172,6 +195,19 @@ receipts its targeted neighborhood).
 
 - REV 1 (2026-12-15): consolidated from the three bot follow-up
   replies and the af584d0a seam reads.
+- REV 4 (2026-12-15): adversarial plan-review round 3 folded (verdict
+  3 actionable, confidence 92; the direct consults' callability, the
+  no-double-masking proof, the block-condition directionality, the
+  guard-stripped probe — all verified sound):
+  1. (MAJOR) k222e added — leg 3's SPACED single-type arm pinned (the
+     exact cell the REV 3 prose names; K205b/K205c pin the arbiter's
+     leg in isolation, never the gate's); mutation M45 added (the
+     leg-3 wildcard-only revert reddens k222e alone).
+  2. (Minor) k222x added — the CONSTRUCTOR-site twin (the gate's most
+     exposed mint site, its only inherited defense).
+  3. (Nit) leg 2 specified as the mint's own per-marker
+     surfaceDeclared consult (headerScoped fixed structurally to
+     METHOD_BLOCK/false).
 - REV 3 (2026-12-15): adversarial plan-review round 2 folded (verdict
   6 actionable, confidence 91; the k222 window semantics, Fix C's
   tautology, the observer audit, the rebase superset trace — all
