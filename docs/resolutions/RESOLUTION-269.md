@@ -509,3 +509,46 @@ shapes over-reject (the conservative direction).
   changes only the test fixture and a javadoc comment). Merge readiness
   rested only on the full-gate re-run at `a36a5388`, which is green
   (both exits 0, zero failures, zero findings).
+
+## CodeRabbit re-review round 12 (head 6655f0fe, 18:26Z)
+
+Seven findings (plus the two older open threads awaiting this pass) —
+all fixed in GREEN_269n (`c26e13f2`, RED_269n `a4e36e69` before it;
+four cells verified red; the adversarial review verified every claim
+against the adapter's matcher code and Spring 5.3.31, qualified GO
+90/100 with three minor items folded in):
+
+1. **H29a edge removal** (Minor): the eager branch alone admits the row.
+2. **H35 Named coverage** (Minor): `javax.inject.Named` restored on the
+   setter parameter.
+3. **H12 JSON escaping** (Minor): the context document's path
+   placeholders are JSON-escaped; pinned by **H12b** (a `we"ird`
+   directory round-trips); the dead `.formatted` call dropped.
+4. **Factory-producer row identity** (Minor/Heavy): a @Bean
+   FactoryBean-producer row carries the DECLARED return type — the
+   identity the adapter's source producer candidate records
+   (`FrameworkBeanScanning` uses the method return type; the reviewer
+   verified the join semantics against
+   `BoundedFrameworkModelCandidateMetadata`) — while the CR3
+   product-scope/activeness semantics still gate the row. H58b's
+   assertion moved to the declared identity (the join precondition);
+   the Spring Data shape keeps the product identity.
+5. **Rule F v2** (Major): an optional @Autowired constructor beside a
+   public no-arg is unidentifiable through the observable surface
+   (owner-level edges are never member-attributed) — the whole
+   constructor abstains; H60 unchanged; **H60b reworked** to an
+   abstention cell. The `required=true` over-abstention is a declared
+   residual (the harness never reads the attribute; the conservative
+   direction).
+6. **Nested raw-class equality** (Minor): the nested raw leg compares
+   the raw class for EQUALITY — `Repo<OrderList>` rejects under
+   `Repo<List<User>>` (H65); the raw-EQUAL leg pinned (H67a).
+7. **Lower-bound Class direction** (Major): a Class argument under a
+   parameterized lower bound is checked against the bound's raw —
+   `Repo<String>` rejects `? super List<User>` (H66), `Repo<Object>`
+   stays eligible (H66b), the raw-equal leg pinned (H67b).
+
+Gates at `c26e13f2` (rebased onto the coordinator's main merge
+`5e3bfa12`): adapter-test exit 0 (332 tests, zero failures),
+java-lint exit 0; the H lane is 102/102 (logs
+`/tmp/269-adapter-test-13.log`, `/tmp/269-java-lint-13.log`).
