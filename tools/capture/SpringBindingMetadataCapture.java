@@ -1,3 +1,4 @@
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -10,6 +11,7 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -18,7 +20,7 @@ import java.util.Set;
 /**
  * Captures real Spring binding/bean metadata from a booted application
  * context and writes the bare {@code frameworkBindingMetadata} envelope
- * (PLAN-258, issue #258).
+ * (PLAN-258, issue #258; PLAN-269 remediation).
  *
  * <p>Reflection-only (compiles against no Spring classes) and Java-8
  * compatible: the TARGET application's toolchain compiles and runs this
@@ -34,20 +36,23 @@ import java.util.Set;
  * ({@code spring.main.web-application-type=none}), walks the live
  * bean factory after refresh, and emits ONLY what the container
  * reports — no synthesis. Where an observation cannot be attributed
- * to a single injection point, it emits NO row (abstention; the
- * adapter keeps the source-only grade). A failed boot writes no file
- * and returns non-zero.
+ * to a single injection point or proven through the observable
+ * surface, it emits NO row (abstention; the adapter keeps the
+ * source-only grade). A failed boot writes no file and returns
+ * non-zero.
  *
- * <p>Declared abstentions (PLAN-258 D2): inherited-superclass injection
- * points, {@code @Resource}/{@code @Inject} members, non-public
- * constructors, non-singleton-scoped beans,
+ * <p>Declared abstentions (PLAN-258 D2, PLAN-269): inherited-superclass
+ * injection points, {@code @Resource}/{@code @Inject} members,
+ * non-public constructors, non-singleton-scoped beans (and factory
+ * products whose {@code FactoryBean#isSingleton()} is false),
  * {@code ObjectProvider}/{@code Provider} shapes, collection/array/map
- * injection, and definition-level qualifier/profile evidence emit no
- * claims — qualifier and profile attributes are not observable through
- * the bean-definition surface the harness reads, so the emitted rows
- * carry no qualifier/profile fields and the adapter's empty-list
- * wildcard semantics apply (an ABSENT qualifier list never filters a
- * candidate; review finding 1). The
+ * injection, definition-level qualifier/profile evidence,
+ * factory-product constructors (the factory method invoked them — Rule
+ * A), members requesting a type another member of the same owner also
+ * requests (Rule B), non-autowire-candidate targets (Rule C),
+ * qualifier-annotated members/parameters (Rule D), factory-shaped
+ * beans as injection owners, and edge-less non-eager factory products
+ * (product creation unobservable — PLAN-269 CR3). The
  * {@code --app-packages} gate fails closed: an empty list matches
  * nothing, an unknown {@code --} option aborts with usage, and
  * default-package (dot-less) class names are outside the gate.
@@ -58,6 +63,24 @@ public final class SpringBindingMetadataCapture {
       "org.springframework.data.repository.Repository";
   private static final String AUTOWIRED_ANNOTATION =
       "org.springframework.beans.factory.annotation.Autowired";
+  private static final String FACTORY_BEAN_INTERFACE =
+      "org.springframework.beans.factory.FactoryBean";
+  private static final String SMART_FACTORY_BEAN_INTERFACE =
+      "org.springframework.beans.factory.SmartFactoryBean";
+  /**
+   * Rule D's qualifier FQN set (PLAN-269): Spring 5.3's
+   * QualifierAnnotationAutowireCandidateResolver honors the javax
+   * variants and @Named, so a Spring-@Qualifier-only check leaves the
+   * qualified-counterexample reachable through them. tryLoad'd: absent
+   * classes are inert, preserving the reflection-only contract.
+   */
+  private static final String[] QUALIFIER_ANNOTATIONS = {
+      "org.springframework.beans.factory.annotation.Qualifier",
+      "javax.inject.Qualifier",
+      "javax.inject.Named",
+      "jakarta.inject.Qualifier",
+      "jakarta.inject.Named",
+  };
 
   private SpringBindingMetadataCapture() {}
 
@@ -131,6 +154,16 @@ public final class SpringBindingMetadataCapture {
     List<String> bindingsJson = new ArrayList<>();
     // One row per bean name, in definition order.
     String[] names = (String[]) invoke(factory, "getBeanDefinitionNames");
+    // PLAN-269 CR3: a recorded dependency edge naming a bean proves that
+    // bean's PRODUCT was created (Spring records edges only through real
+    // product-dereference interactions, each of which fully creates the
+    // product first; @DependsOn's getBean(dep) included).
+    Set<String> inboundEdges = new LinkedHashSet<>();
+    for (String name : names) {
+      for (String dep : (String[]) invoke(factory, "getDependenciesForBean", name)) {
+        inboundEdges.add(dep);
+      }
+    }
     Set<String> activeAppBeans = new LinkedHashSet<>();
     for (String name : names) {
       Object definition = invoke(factory, "getBeanDefinition", name);
@@ -141,59 +174,176 @@ public final class SpringBindingMetadataCapture {
         continue;
       }
       Class<?> type = (Class<?>) invoke(factory, "getType", name);
-      if (type == null || !insideAppPackages(type.getName(), packages)) {
+      if (type == null) {
         continue;
       }
-      // A CGLIB-proxied bean's runtime type is the generated subclass
-      // (..EnhancerBySpringCGLIB..): the definition's bean class carries
-      // the SOURCE identity — prefer it when it resolves to an
-      // app-package class, so emitted owners/candidateTypes stay
-      // joinable to the source spelling.
-      Class<?> identityType = type;
-      String definitionClass = text(invoke(definition, "getBeanClassName"));
-      if (definitionClass != null && insideAppPackages(definitionClass, packages)) {
-        Class<?> declared = tryLoad(definitionClass);
-        if (declared != null) {
-          identityType = declared;
+      if (isFactoryShaped(definition, factory)) {
+        // PLAN-269 CR3: a FactoryBean-created bean is three different
+        // observations (factory instance, factory scope, product type) —
+        // never a loop-2 injection owner, and a candidates row only
+        // through the scoped observability rule.
+        String row = factoryProductRow(factory, name, definition, type,
+            repositoryMarker, packages, inboundEdges);
+        if (row != null) {
+          candidatesJson.add(row);
         }
+        continue;
+      }
+      // CR1: recover the SOURCE identity BEFORE the gate. A JDK-proxied
+      // app service's getType is the proxy class; the definition's bean
+      // class carries the source identity.
+      Class<?> identityType = resolveSourceType(type, definition, packages);
+      String factoryMethod = text(invoke(definition, "getFactoryMethodName"));
+      // CR2: a factory-method row's identity is the PRODUCT (the
+      // definition carries the configuration class); the gate is applied
+      // to the product, never to the definition-recovered config class.
+      Class<?> productType = factoryMethod != null ? type : identityType;
+      if (isGeneratedName(productType.getName())) {
+        // Generated identities (CGLIB enhancers, JDK proxies) have no
+        // recoverable source spelling — abstain the row and the
+        // ownership (no loop-2 reflection over a generated class).
+        continue;
+      }
+      if (!insideAppPackages(productType.getName(), packages)) {
+        continue;
       }
       boolean instantiated = (Boolean) invoke(factory, "containsSingleton", name);
       if (instantiated) {
         activeAppBeans.add(name);
       }
-      String candidate = candidateRow(factory, name, type, identityType, definition,
+      String candidate = candidateRow(factory, name, type, productType, definition,
           repositoryMarker, packages, instantiated);
       if (candidate != null) {
         candidatesJson.add(candidate);
       }
     }
-    for (String name : names) {
-      if (!activeAppBeans.contains(name)) {
-        // Only instantiated singleton app beans contribute injection points.
-        continue;
-      }
+    for (String name : activeAppBeans) {
       Class<?> type = (Class<?>) invoke(factory, "getType", name);
       if (type == null) {
         continue;
       }
       Object definition = invoke(factory, "getBeanDefinition", name);
-      Class<?> identityType = type;
-      String definitionClass = text(invoke(definition, "getBeanClassName"));
-      if (definitionClass != null && insideAppPackages(definitionClass, packages)) {
-        Class<?> declared = tryLoad(definitionClass);
-        if (declared != null) {
-          identityType = declared;
-        }
-      }
-      collectBindings(factory, name, identityType, bindingsJson);
+      String factoryMethod = text(invoke(definition, "getFactoryMethodName"));
+      // PLAN-269 (loop-2 owner identity): a factory-method bean's
+      // injection surface is the PRODUCT class (Spring's post-processors
+      // inject its @Autowired fields/setters); the configuration class's
+      // members are scanned once, for the config bean itself.
+      Class<?> ownerType = factoryMethod != null ? type
+          : resolveSourceType(type, definition, packages);
+      collectBindings(factory, name, ownerType, bindingsJson, factoryMethod != null);
     }
     return envelope(candidatesJson, bindingsJson);
   }
 
+  /**
+   * The source identity: the definition's bean class when it resolves to
+   * an app-package class, else the observed type (CR1).
+   */
+  private static Class<?> resolveSourceType(Class<?> type, Object definition,
+      Set<String> packages) throws Exception {
+    String definitionClass = text(invoke(definition, "getBeanClassName"));
+    if (definitionClass != null && insideAppPackages(definitionClass, packages)) {
+      Class<?> declared = tryLoad(definitionClass);
+      if (declared != null) {
+        return declared;
+      }
+    }
+    return type;
+  }
+
+  /**
+   * True when the definition's bean class is a {@code FactoryBean} (the
+   * interface is loaded reflectively; absent = inert = not factory-shaped).
+   */
+  private static boolean isFactoryShaped(Object definition, Object factory)
+      throws Exception {
+    Class<?> factoryBeanInterface = tryLoad(FACTORY_BEAN_INTERFACE);
+    if (factoryBeanInterface == null) {
+      return false;
+    }
+    String definitionClass = text(invoke(definition, "getBeanClassName"));
+    if (definitionClass == null) {
+      return false;
+    }
+    Class<?> declared = tryLoad(definitionClass);
+    return declared != null && factoryBeanInterface.isAssignableFrom(declared);
+  }
+
+  /**
+   * PLAN-269 CR3: a factory-shaped bean's candidates row. Emits ONLY what
+   * the surface proves: the product identity from {@code getType}, the
+   * product's singleton semantics from the factory instance's
+   * {@code isSingleton()}, and the product's active state either from the
+   * factory's absence (an honest negative) or from provable creation
+   * (eager SmartFactoryBean, or an inbound recorded edge). Anything else
+   * abstains — never a fabricated flag, never an instantiation probe.
+   */
+  private static String factoryProductRow(Object factory, String name, Object definition,
+      Class<?> productType, Class<?> repositoryMarker, Set<String> packages,
+      Set<String> inboundEdges) throws Exception {
+    if (isGeneratedName(productType.getName())
+        || !insideAppPackages(productType.getName(), packages)) {
+      return null;
+    }
+    Object factoryInstance = invoke(factory, "getSingleton", name);
+    boolean active;
+    if (factoryInstance == null) {
+      // The factory was never created, so neither was the product.
+      active = false;
+    } else {
+      Boolean productSingleton = reflectivelyInvokeBoolean(factoryInstance,
+          "isSingleton");
+      if (productSingleton == null || !productSingleton.booleanValue()) {
+        // Unreadable or non-singleton product semantics: the existing
+        // non-singleton abstention (a singleton-scoped factory definition
+        // can produce non-singleton products).
+        return null;
+      }
+      boolean eager = isEagerFactory(factoryInstance);
+      active = eager || inboundEdges.contains(name);
+      if (!active) {
+        // A plain (non-eager) FactoryBean's product is created on demand
+        // and cached out of sight: with no recorded inbound edge its
+        // creation state is unobservable — abstain rather than synthesize.
+        return null;
+      }
+    }
+    return candidateRow(factory, name, productType, productType, definition,
+        repositoryMarker, packages, active);
+  }
+
+  /**
+   * Spring 5.3's preInstantiateSingletons eagerly creates a factory's
+   * product only for eager {@code SmartFactoryBean}s; plain FactoryBean
+   * products are on demand. Reflection-only: absent interface = plain.
+   */
+  private static boolean isEagerFactory(Object factoryInstance) {
+    try {
+      Class<?> smart = tryLoad(SMART_FACTORY_BEAN_INTERFACE);
+      if (smart == null || !smart.isInstance(factoryInstance)) {
+        return false;
+      }
+      Boolean eager = reflectivelyInvokeBoolean(factoryInstance, "isEagerInit");
+      return eager != null && eager.booleanValue();
+    } catch (Throwable t) {
+      return false;
+    }
+  }
+
+  /** Invokes a no-arg boolean method reflectively; null when unreadable. */
+  private static Boolean reflectivelyInvokeBoolean(Object target, String method) {
+    try {
+      Object result = target.getClass().getMethod(method).invoke(target);
+      return result instanceof Boolean ? (Boolean) result : null;
+    } catch (Throwable t) {
+      return null;
+    }
+  }
+
   /** One candidates row, or null when the identity is ambiguous (abstain). */
   private static String candidateRow(Object factory, String name, Class<?> type,
-      Class<?> identityType, Object definition, Class<?> repositoryMarker,
-      Set<String> packages, boolean instantiated) throws Exception {
+      Class<?> productType, Object definition, Class<?> repositoryMarker,
+      Set<String> packages, boolean active) throws Exception {
     String factoryMethod = text(invoke(definition, "getFactoryMethodName"));
     String factoryBean = text(invoke(definition, "getFactoryBeanName"));
     String candidateType;
@@ -205,8 +355,10 @@ public final class SpringBindingMetadataCapture {
       kind = repositoryMarker != null && repositoryMarker.isAssignableFrom(type)
           ? "repository" : "component";
     } else {
+      // CR2: factory-method rows carry the PRODUCT identity; ordinary
+      // rows carry the recovered source identity.
       List<Class<?>> appInterfaces = new ArrayList<>();
-      collectAppInterfaces(identityType, packages, appInterfaces);
+      collectAppInterfaces(productType, packages, appInterfaces);
       if (repositoryMarker != null) {
         List<Class<?>> repoInterfaces = new ArrayList<>();
         for (Class<?> iface : appInterfaces) {
@@ -218,7 +370,7 @@ public final class SpringBindingMetadataCapture {
           candidateType = normalize(repoInterfaces.get(0).getName());
           kind = "repository";
         } else if (repoInterfaces.isEmpty()) {
-          candidateType = normalize(identityType.getName());
+          candidateType = normalize(productType.getName());
           kind = "component";
         } else {
           // More than one app-package Repository interface: which one is
@@ -231,7 +383,7 @@ public final class SpringBindingMetadataCapture {
           // interface — abstain rather than guess (H21).
           return null;
         }
-        candidateType = normalize(identityType.getName());
+        candidateType = normalize(productType.getName());
         kind = "component";
       }
     }
@@ -243,37 +395,177 @@ public final class SpringBindingMetadataCapture {
     row.append(", \"candidateType\": ").append(jsonString(candidateType));
     row.append(", \"kind\": ").append(jsonString(kind));
     if (factoryMethod != null) {
-      String declaringType = null;
-      if (factoryBean != null) {
-        Class<?> declaring = (Class<?>) invoke(factory, "getType", factoryBean);
-        if (declaring != null) {
-          declaringType = normalize(declaring.getName());
-        }
-      }
+      String declaringType = resolveDeclaringType(factory, definition, factoryBean);
       if (declaringType != null) {
         row.append(", \"declaringType\": ").append(jsonString(declaringType));
       }
       row.append(", \"producerMethod\": ").append(jsonString(factoryMethod));
     }
     boolean primary = (Boolean) invoke(definition, "isPrimary");
-    row.append(", \"active\": ").append(instantiated);
+    row.append(", \"active\": ").append(active);
     row.append(", \"primary\": ").append(primary);
     row.append("}");
     return row.toString();
   }
 
+  /**
+   * PLAN-269 CR2/CR4: the producer row's declaring type. For an instance
+   * factory bean, {@code getType(factoryBean)} returns the CGLIB-enhanced
+   * configuration class — walk to the first non-generated ancestor; the
+   * walk reaching {@code java.lang.Object} (no source ancestor) omits the
+   * field rather than serializing a generated name. For a static factory
+   * (factoryBeanName null) the definition's bean class IS the
+   * configuration class — recovered for free (round-4 INFO 9).
+   */
+  private static String resolveDeclaringType(Object factory, Object definition,
+      String factoryBean) throws Exception {
+    Class<?> declaring = null;
+    if (factoryBean != null) {
+      declaring = (Class<?>) invoke(factory, "getType", factoryBean);
+      declaring = sourceClass(declaring);
+    } else {
+      String definitionClass = text(invoke(definition, "getBeanClassName"));
+      if (definitionClass != null) {
+        declaring = tryLoad(definitionClass);
+        if (declaring != null && isGeneratedName(declaring.getName())) {
+          declaring = sourceClass(declaring);
+        }
+      }
+    }
+    if (declaring == null || isGeneratedName(declaring.getName())) {
+      return null;
+    }
+    return normalize(declaring.getName());
+  }
+
+  /**
+   * Walks up from a CGLIB-enhanced class to the first non-generated
+   * ancestor; null when none exists (the chain ends at Object).
+   */
+  private static Class<?> sourceClass(Class<?> enhanced) {
+    Class<?> current = enhanced;
+    while (current != null && isGeneratedName(current.getName())) {
+      current = current.getSuperclass();
+    }
+    if (current == null || current == Object.class) {
+      return null;
+    }
+    return current;
+  }
+
+  /**
+   * Generated binary names: Spring's CGLIB enhancer markers (5.3 and 6)
+   * and JDK dynamic proxies (com.sun.proxy.$ProxyNN and the JDK-17+
+   * jdk.proxyN.$ProxyNN). A user class legally named {@code A$$B} and a
+   * nested {@code Outer$Inner} never match (the markers require the full
+   * token; proxies require the {@code .$Proxy} segment).
+   */
+  private static boolean isGeneratedName(String binaryName) {
+    return binaryName.contains("$$EnhancerBySpringCGLIB$$")
+        || binaryName.contains("$$SpringCGLIB$$")
+        || binaryName.contains(".$Proxy");
+  }
+
   /** Emits one binding row per observed, injection-point-attributable edge. */
   private static void collectBindings(Object factory, String ownerName, Class<?> ownerType,
-      List<String> bindings) throws Exception {
+      List<String> bindings, boolean factoryProduced) throws Exception {
     Class<?> autowired = tryLoad(AUTOWIRED_ANNOTATION);
     if (autowired == null) {
       return;
+    }
+    List<Class<?>> qualifierAnnotations = new ArrayList<>();
+    for (String fqn : QUALIFIER_ANNOTATIONS) {
+      Class<?> qualifier = tryLoad(fqn);
+      if (qualifier != null) {
+        qualifierAnnotations.add(qualifier);
+      }
     }
     String owner = normalize(ownerType.getName());
     String[] dependencies = (String[]) invoke(factory, "getDependenciesForBean", ownerName);
     Set<String> dependencySet = new LinkedHashSet<>(Arrays.asList(dependencies));
 
-    // Constructor injection: the single constructor, or the @Autowired one.
+    // Gather the owner's injection points first: Rule B abstains a type
+    // requested by more than one member (a singleton edge cannot say
+    // which member received it), and Rule D abstains qualifier-annotated
+    // members/parameters (rows carry no qualifier fields, so filtered
+    // selection cannot be verified — abstention is the only honest
+    // direction).
+    List<Object[]> points = new ArrayList<>();
+    // Rule A: a factory-product constructor was invoked by the factory
+    // method, never Spring-autowired — abstain the whole constructor.
+    if (!factoryProduced) {
+      Constructor<?> chosen = chooseConstructor(ownerType, autowired);
+      if (chosen != null) {
+        Class<?>[] parameters = chosen.getParameterTypes();
+        Annotation[][] parameterAnnotations = chosen.getParameterAnnotations();
+        for (int i = 0; i < parameters.length; i++) {
+          if (hasQualifier(chosen.getAnnotations(), qualifierAnnotations)
+              || hasQualifier(parameterAnnotations[i], qualifierAnnotations)) {
+            continue;
+          }
+          Object[] point = {"<init>", parameters[i], Integer.valueOf(i)};
+          points.add(point);
+        }
+      }
+    }
+    // Field injection: declared fields of the owner class only
+    // (inherited-superclass points are a declared abstention, H18).
+    // Static fields are skipped: Spring 5.3.31 skips static @Autowired
+    // members (CR5).
+    for (Field field : ownerType.getDeclaredFields()) {
+      if (Modifier.isStatic(field.getModifiers())) {
+        continue;
+      }
+      if (field.isAnnotationPresent((Class<? extends java.lang.annotation.Annotation>)
+          (Class<?>) autowired)) {
+        if (hasQualifier(field.getAnnotations(), qualifierAnnotations)) {
+          continue;
+        }
+        Object[] point = {field.getName(), field.getType(), null};
+        points.add(point);
+      }
+    }
+    // Setter injection: one-parameter @Autowired methods (static skipped,
+    // CR5; parameter qualifiers checked, Rule D).
+    for (Method method : ownerType.getDeclaredMethods()) {
+      if (Modifier.isStatic(method.getModifiers())
+          || method.getParameterTypes().length != 1) {
+        continue;
+      }
+      if (method.isAnnotationPresent((Class<? extends java.lang.annotation.Annotation>)
+          (Class<?>) autowired)) {
+        if (hasQualifier(method.getAnnotations(), qualifierAnnotations)
+            || hasQualifier(method.getParameterAnnotations()[0], qualifierAnnotations)) {
+          continue;
+        }
+        Object[] point = {method.getName(), method.getParameterTypes()[0], null};
+        points.add(point);
+      }
+    }
+    // Rule B: group by erased parameter type; a type requested by more
+    // than one member abstains for ALL of them.
+    Map<String, Integer> typeRequestCount = new LinkedHashMap<>();
+    for (Object[] point : points) {
+      Class<?> parameterType = (Class<?>) point[1];
+      Integer count = typeRequestCount.get(parameterType.getName());
+      typeRequestCount.put(parameterType.getName(),
+          count == null ? Integer.valueOf(1) : Integer.valueOf(count.intValue() + 1));
+    }
+    for (Object[] point : points) {
+      Class<?> parameterType = (Class<?>) point[1];
+      if (typeRequestCount.get(parameterType.getName()).intValue() != 1) {
+        continue;
+      }
+      emitBinding(factory, ownerName, owner, (String) point[0], parameterType,
+          (Integer) point[2], dependencySet, bindings);
+    }
+  }
+
+  /**
+   * The single public constructor, or the @Autowired one (non-public
+   * constructors are a declared abstention).
+   */
+  private static Constructor<?> chooseConstructor(Class<?> ownerType, Class<?> autowired) {
     Constructor<?>[] constructors = ownerType.getDeclaredConstructors();
     Constructor<?> chosen = null;
     for (Constructor<?> constructor : constructors) {
@@ -297,31 +589,30 @@ public final class SpringBindingMetadataCapture {
         chosen = publicOnes.get(0);
       }
     }
-    if (chosen != null) {
-      Class<?>[] parameters = chosen.getParameterTypes();
-      for (int i = 0; i < parameters.length; i++) {
-        emitBinding(factory, ownerName, owner, "<init>", parameters[i],
-            Integer.valueOf(i), dependencySet, bindings);
+    return chosen;
+  }
+
+  /**
+   * Rule D detection: any qualifier annotation present directly, or ONE
+   * meta-annotation level deep (a custom @JdbcRepo meta-annotated with
+   * @Qualifier filters Spring's resolution exactly like a direct
+   * @Qualifier).
+   */
+  private static boolean hasQualifier(Annotation[] annotations,
+      List<Class<?>> qualifierAnnotations) {
+    if (annotations == null) {
+      return false;
+    }
+    for (Annotation annotation : annotations) {
+      for (Class<?> qualifier : qualifierAnnotations) {
+        if (qualifier.isInstance(annotation)
+            || annotation.annotationType().isAnnotationPresent(
+                (Class<? extends java.lang.annotation.Annotation>) (Class<?>) qualifier)) {
+          return true;
+        }
       }
     }
-    // Field injection: declared fields of the owner class only
-    // (inherited-superclass points are a declared abstention, H18).
-    for (Field field : ownerType.getDeclaredFields()) {
-      if (field.isAnnotationPresent((Class<? extends java.lang.annotation.Annotation>)
-          (Class<?>) autowired)) {
-        emitBinding(factory, ownerName, owner, field.getName(), field.getType(),
-            null, dependencySet, bindings);
-      }
-    }
-    // Setter injection: one-parameter @Autowired methods.
-    for (Method method : ownerType.getDeclaredMethods()) {
-      if (method.getParameterTypes().length == 1
-          && method.isAnnotationPresent((Class<? extends java.lang.annotation.Annotation>)
-              (Class<?>) autowired)) {
-        emitBinding(factory, ownerName, owner, method.getName(),
-            method.getParameterTypes()[0], null, dependencySet, bindings);
-      }
-    }
+    return false;
   }
 
   /**
@@ -347,11 +638,37 @@ public final class SpringBindingMetadataCapture {
       return;
     }
     String bound = intersection.get(0);
+    // CR7: a registered singleton without a bean definition makes
+    // getBeanDefinition throw (it does not return null); abstain the
+    // binding rather than fail the whole capture.
+    if (!((Boolean) invoke(factory, "containsBeanDefinition", bound))) {
+      return;
+    }
     Object definition = invoke(factory, "getBeanDefinition", bound);
-    if (definition == null || !((Boolean) invoke(definition, "isSingleton"))
-        || !((Boolean) invoke(factory, "containsSingleton", bound))) {
-      // Non-singleton or lazy-uninstantiated bound bean: no fabricated
-      // active row (H17, H20).
+    if (isFactoryShaped(definition, factory)) {
+      // CR3: the binding edge itself proves the product was created (an
+      // edge is recorded only through a product-dereference interaction),
+      // so the observable checks are the factory instance's existence and
+      // the product's singleton semantics.
+      Object factoryInstance = invoke(factory, "getSingleton", bound);
+      if (factoryInstance == null) {
+        return;
+      }
+      Boolean productSingleton = reflectivelyInvokeBoolean(factoryInstance, "isSingleton");
+      if (productSingleton == null || !productSingleton.booleanValue()) {
+        return;
+      }
+    } else {
+      if (!(((Boolean) invoke(definition, "isSingleton"))
+          && ((Boolean) invoke(factory, "containsSingleton", bound)))) {
+        // Non-singleton or lazy-uninstantiated bound bean: no fabricated
+        // active row (H17, H20).
+        return;
+      }
+    }
+    // Rule C: a type-match that is not an autowire candidate was never
+    // Spring's selection — abstain rather than fabricate it.
+    if (!((Boolean) invoke(definition, "isAutowireCandidate"))) {
       return;
     }
     String bindingId = digest(owner + "#" + member + "#" + parameterIndex);

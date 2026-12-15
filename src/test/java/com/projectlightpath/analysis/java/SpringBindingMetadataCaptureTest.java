@@ -658,9 +658,10 @@ class SpringBindingMetadataCaptureTest {
                 + "  @Autowired RepoB repoB;\n"
                 + "}\n")
         .appPackages("demo"));
-    // The service row exists; the definition-less binding abstained, the
+    // The service and repoB rows exist (externalRepo has no definition,
+    // so no candidates row); the definition-less binding abstained, the
     // different-type binding survived.
-    assertEquals(1, envelope.path("candidates").size());
+    assertEquals(2, envelope.path("candidates").size());
     assertEquals(1, envelope.path("resolvedBindings").size());
     assertEquals("repoB", onlyBinding(envelope).path("injectionMember").asText());
   }
