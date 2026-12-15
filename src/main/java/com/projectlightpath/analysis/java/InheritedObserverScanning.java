@@ -548,8 +548,8 @@ final class InheritedObserverScanning {
         }
       }
     }
-     return Set.copyOf(witnessed);
-   }
+    return Set.copyOf(witnessed);
+  }
 
   /**
    * The K183 same-file text-twin test (one helper — the PMD
