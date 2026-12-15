@@ -166,27 +166,39 @@ transposed-copy drift.
    files). REFACTOR (behavior-identical on all legal names); the
    K218/K219 cells pin. SIBLING SWEEP (REV 4 round-3 finding 3 —
    the backtracking CLASS, not just the flagged site):
-   - TextLayer07:172 (`maskAnnotationArguments`) — the bracket
-     class explicitly includes the dot AND the repeated group
-     matches dots: the same two-owners-per-dot ambiguity. The
-     {0,64} bound caps StackOverflow, not the 2^k failed-match
-     time, and the site's own receipt (:158-159) states the scanner
-     reads files that fail advisory javac — reachability identical.
-     FIX to the per-segment tail form, re-running the bound64 /
-     bound65 / hostile-9k cells; OR run an empirical timing probe
-     and receipt the disposition by fact.
+   - TextLayer07:172 (`maskAnnotationArguments`) — REV 5
+     (round-4 finding 2, disposition CORRECTED): probed — the
+     pattern has NO failing continuation (it ends after the
+     bounded group, so `find()` always succeeds greedily at
+     every `@`+identifier-start and the dot-ownership ambiguity
+     is never explored; measured 2,000 spaced joins → 0 ms,
+     3,000 all-fail positions → 0 ms). There is no 2^k
+     failed-match time at this site; the EXEMPT receipt is the
+     timing probe itself, and the {0,64} StackOverflow receipt
+     (:164-165) stands. NO fix — the proposed per-segment tail
+     form would be behavior-affecting on >64-join tight names,
+     and the bound64/bound65/hostile-9k cells pin the current
+     dot-admitting tail class as the masking mechanism.
    - InheritedInjectionKeys:564
      (`((?:[\p{javaJavaIdentifierPart}\s]*\.\s*)+)`) —
      whitespace-run splits BETWEEN iterations: POLYNOMIAL, not
-     exponential → RECEIPT by a timing probe, disposition by fact.
+     exponential → RECEIPT by a timing probe, disposition by
+     fact. (REV 5: the round-4 probe CONFIRMED — flat through
+     k=32 on late-failure, near-miss, and wide-gap shapes; the
+     mandatory per-iteration `\.` pins iteration boundaries so
+     the whitespace splits never compose.)
    PROBE (REV 4 round-3 finding 4 — a growth-curve receipt, not a
    40-dot wall): the old pattern's 40-dot rejected shape explores
    ~2^40 partitions and would not complete. The scratch harness
-   times a GROWTH CURVE under a watchdog (k = 16, 20, 24 dots; old
-   pattern roughly doubling per +4 dots, new pattern flat /
-   sub-millisecond), on the rejected tail shape (`@a.a.….a.$X` —
+   times a GROWTH CURVE under a watchdog (k = 16, 20, 24 dots;
+   the receipt is the MEASURED curve — REV 5 round-4 finding 4:
+   the probe measured 19 ms -> 216 ms -> 3,455 ms at k=16/20/24,
+   an 11-16x rate per +4 dots, not "doubling"; the new pattern
+   flat at 0 ms at all k), on the rejected tail shape (`@a.a.….a.$X` —
    the backtracking fires on the failing match, not an accepted
-   one). The curve IS the exponential contrast receipt.
+   one). The curve IS the exponential contrast receipt; a
+   steeper-than-doubling curve is the expected signature, not a
+   failed probe.
 8. **T9 (4935586479)** — the argument cursor after an ignorable
    suffix: `matcher.end()` stops before the U+200C, so
    `("/x")` is skipped and empty arguments recorded. FIX (REV 2
@@ -270,6 +282,38 @@ transposed-copy drift.
      Disposition BY FACT: check whether the §11.1 receipt covers
      this boundary shape; if not, fix-or-receipt it in T6's
      boundary work, never leave "re-sweep" unresolved.
+   REV 5 (round-4 finding 1) — the sweep extends beyond the
+   annotation-strip sites to the FULL compact-only
+   `@[A-Za-z_][\w.]*` class, each fix-or-exempt receipted BY
+   FACT, RED cells for any live manifestation:
+   - FrameworkInjectionScanning:498 (`constructorInfos` — the
+     SHARED extraction rule the javac shape guard re-applies):
+     annotation arm followed by
+     `Pattern.quote(file.simpleTypeName())`; a spaced qualified
+     annotation (`@jakarta . inject . Inject Bean(…)`, legal
+     Java, admitted by the TextLayer09 seam per R13 item D)
+     breaks the quoted-name continuation → the constructor site
+     is silently unextracted — a false DECLINE, the
+     "incomplete scans must be visible" defect class per AGENTS
+     → FIX + RED cell.
+   - TextLayer11:31 (`extractConstructors`) — same quoted-name
+     continuation, same live manifestation → FIX + RED cell.
+     (The constructor-extractor miss interacts with T2's seam —
+     noted in T2's stale-prose audit.)
+   - State:157 (`INJECT_FIELD`, consumed at
+     InjectionMemberScanning:53) — the residue is absorbed into
+     the CAPTURED type group (3) (`[\w.$<>?,\[\] ]+` admits dots
+     and spaces): the exact TextLayer19 corruption class, NOT
+     the State:23 exempt shape (State:23's residue lands in an
+     uncaptured region) → FIX + RED cell.
+   - ReflectionLayer02:21 (`FIELD_START`) and ReflectionLayer03:23/28
+     (shared-declaration patterns) — type capture
+     `[A-Za-z_$][\w$.]*` cannot start at the residue's leading
+     `.` → spaced-annotated field/local declarations are missed
+     (false decline) → FIX-or-receipt by probe.
+   - TextLayer15:23 (`INITIALIZER_FIELD`) — residue absorbed by
+     an uncaptured-type class → likely EXEMPT; the exemption
+     receipt is owed by fact.
    Each FIXED site gets a RED-or-exemption-receipt cell (REV 3
    round-2 finding 2 of the first reviewer: fixing TextLayer02
    without its own red-first cell would violate TDD). RED (K228):
@@ -301,9 +345,17 @@ transposed-copy drift.
     NestedSourceRootScopeTest:40, JavacSymbolIndexDefaultOnTest:41,
     JavacValuesMirrorAnswerTest:53, JavacAnnotationMigrationTest:38,
     JavacSourceSymbolIndexTest:52, JavacAbstentionEvidenceTest:51,
-    JavacValuesDeclineAuthorityTest:56, JavacProxyTargetMigrationTest:52,
-    JavacInjectionContractMigrationTest:50,
-    JavacQualifierDeclineAuthorityTest:57. Disposition per class BY
+    JavacValuesDeclineAuthorityTest:56,
+    JavacQualifierDeclineAuthorityTest:57. REV 5 (round-4
+    finding 3): TWO former members are ALREADY CORRECT —
+    JavacInjectionContractMigrationTest (the `initialFlag`
+    save/restore with the CodeRabbit 4724438578 receipt) and
+    JavacProxyTargetMigrationTest both implement the exact
+    null-safe pattern prescribed here. They are PRECEDENTS
+    (like ObserverSignatureKeyFlagStateTest), not defects: the
+    buggy family is 18 (+ the 2 thread-named classes), and
+    M54's revert target must point at a fixed sibling, never
+    already-correct code. Disposition per class BY
     FACT: fix, or receipt "backstop-only — cells restore in
     finally / assert their own flag writes" explicitly. A JVM
     started with `-Dflpth.java.symbolindex=false` loses the operator
@@ -456,3 +508,32 @@ authorization.
      boundary work, never "re-sweep."
   10. (Nit) Header SHA discipline restated (the plan head is
        this revision's commit; 29a3f624 remains the pushed base).
+- REV 5 (2026-12-15): adversarial plan-review round 4 folded
+  (4 actionable, confidence 92 — two Majors forced the round):
+  1. (MAJOR) T7 sweep extended to the FULL compact-only
+     `@[A-Za-z_][\w.]*` class: FrameworkInjectionScanning:498 and
+     TextLayer11:31 (quoted-name continuation breaks — silent
+     constructor-site unextraction, false declines, the
+     incomplete-scan defect class) FIXED with RED cells;
+     State:157 INJECT_FIELD (residue absorbed into the CAPTURED
+     type group — the TextLayer19 corruption class, not the
+     State:23 exempt shape) FIXED with a RED cell;
+     ReflectionLayer02:21 / ReflectionLayer03:23/28 fix-or-probe;
+     TextLayer15:23 exemption receipt owed.
+  2. (MAJOR) T8/TextLayer07:172 disposition CORRECTED — the site
+     has NO failing continuation (probed: find() always succeeds
+     greedily; 2,000 spaced joins and 3,000 all-fail positions
+     both 0 ms), so there is no 2^k failed-match time; the timing
+     probe IS the exempt receipt, no fix (the per-segment tail
+     would be behavior-affecting on >64-join tight names and the
+     bound64/bound65/hostile-9k cells pin the current masking
+     mechanism). The InheritedInjectionKeys:564 polynomial
+     receipt CONFIRMED by the round-4 probe.
+  3. (Minor) T10: JavacInjectionContractMigrationTest and
+     JavacProxyTargetMigrationTest are ALREADY CORRECT — moved
+     from the buggy family to the precedent list (buggy family
+     18 + 2 thread-named); M54's revert target guarded.
+  4. (Nit) T8 probe rate restated as MEASURED (19 ms -> 216 ms ->
+     3,455 ms at k=16/20/24 — 11-16x per +4 dots, new pattern
+     flat at 0 ms); a steeper-than-doubling curve is the expected
+     signature.
