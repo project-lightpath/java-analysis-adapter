@@ -233,8 +233,10 @@ final class InheritedInjectionKeys {
     //   ∨ surfaceDeclared(marker) ∧ ¬inheritedNamesake(marker)
     //   ∨ (Inject ∧ arbitratedSimpleInjectAdmit ∧ ¬inheritedNamesake)
     // gate-admits ⊆ mint-admits, so no-block always leaves the mint a
-    // genuine ground; block fires exactly when the mint could admit
-    // only through an inherited-blind leg.
+    // genuine ground; block fires whenever no marker would bind
+    // canonically (a superset of the inherited-blind-admit case — a
+    // foreign-qualified-only window blocks too, and the mint's own
+    // consults decline it anyway; decline-safe both directions).
     boolean anyAdmittingMarker = false;
     boolean anyOccurrence = false;
     for (String marker : List.of("Inject", "Autowired", "Resource")) {
