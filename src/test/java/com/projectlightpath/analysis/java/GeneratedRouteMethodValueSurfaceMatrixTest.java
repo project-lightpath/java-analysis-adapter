@@ -144,16 +144,12 @@ final class GeneratedRouteMethodValueSurfaceMatrixTest {
             + " { return r; }\n"
             + "}\n");
         SemanticCallFacts facts = quarkusRoutes(temp, root);
-        // The trust-and-mark fold (owner direction; the follow-up charter
-        // is #264): when the probe's in-file shadowing checks pass, the
-        // wildcard-bound method @Path is TRUSTED — the route carries the
-        // CORRECT /api/items (not the wrong class-only path) — and the
-        // route_values_wildcard_ambiguous marker stays, because the
-        // cross-file same-package/inherited shadow (the fragment
-        // boundary, #264) can still flip the binding.
+        // #264 (the §4 sanctioned flip): the no-shadow wildcard shape is
+        // PROVEN by the full type universe — the trusted value stays and
+        // the marker is ABSENT (the cross-file shadow residual is closed;
+        // the marker narrows to the genuinely ambiguous shapes).
         assertRoutePaths(facts, CALLEE, List.of("/api/items"));
-        assertEquals("route_values_wildcard_ambiguous",
-            routeAbstentionCode(facts, CALLEE));
+        assertEquals("", routeAbstentionCode(facts, CALLEE));
         // Control 1 (CodeRabbit round 3, the mirror-answer refinement):
         // with the jakarta.ws.rs.Path stub in the fixture root, the
         // mirror answers the wildcard binding authoritatively — the
