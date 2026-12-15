@@ -340,9 +340,16 @@ final class GeneratedConditionSurfaceMatrixTest {
         // concurrent flag-writing test (the suite's javac-migration
         // families) can disable it mid-lane — the full-lane receipt
         // (14/14 cells flaked red in the first run, green in
-        // isolation). With the index off there are NO mirrors and the
-        // fixed/mutated trees are identical: the strict asserts skip
-        // (the pinned-17 vacuity precedent, accepted).
+        // isolation; that run was a working-tree artifact — the
+        // mutation check's git checkout had wiped the uncommitted
+        // arm). With the index off there are NO mirrors and the
+        // fixed/mutated trees are identical: the strict asserts skip.
+        // NOTE (impl-review pass-3b, finding 1): unlike the profile
+        // conjunct-4 pin (whose no-stub fixture is genuinely
+        // JVM-sensitive), THIS fixture's stub makes the escape mirror
+        // render under the pinned 17 TOO — mutation-verified live on
+        // both pinned JDKs (17 and 25): the strict asserts RUN in the
+        // gate lane, not vacuously.
         if (!JavacSourceSymbolIndex.enabled()) {
           return;
         }

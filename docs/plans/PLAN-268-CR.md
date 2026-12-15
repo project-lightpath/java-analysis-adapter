@@ -478,9 +478,13 @@ audit trail.
 `escape-hybrid-fail-close-pin`: the row's stub + the wildcard import
 + `@{Name-with-escape}(MISSING)` + `@Override(@{Name})` (the nested
 no-arg visible occurrence; the Override carrier in the row's own
-package shape). JVM-CONDITIONAL (the escape mirror renders only under
-newer JDKs — the conjunct-4 pin's arm-detection pattern): the probe
-fixture detects the arm; where adopted, assert
+package shape). The arm-detection probe (the conjunct-4 pin's
+pattern) guards the INDEX-ARMED state; unlike the profile pin's
+no-stub fixture, THIS fixture's stub makes the escape mirror render
+under the pinned 17 as well (impl-review pass-3b, finding 1 — the
+strict asserts are mutation-verified live on BOTH pinned JDKs, 17
+and 25; the earlier "pinned-17 vacuity" framing was an under-claim).
+Where adopted, assert
 `javacConditionAbstention == condition_mirror_unattributed`,
 `javacConditionWildcard == ""`, and no trusted evidence; where not
 adopted, the hermetic invariants (nothing minted from the sentinel).
