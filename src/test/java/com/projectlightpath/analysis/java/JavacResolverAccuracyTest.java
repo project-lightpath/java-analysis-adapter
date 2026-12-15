@@ -305,6 +305,15 @@ class JavacResolverAccuracyTest {
     assertEquals("this", receiver.get(0).name());
     // the empty-component control: no phantom parameter.
     assertTrue(SourceMetadataScanner.parameters(file, "").isEmpty());
+    // the trailing-comma path through splitArguments: the empty tail
+    // emits no PHANTOM parameter — the one real parameter parses
+    // (Helper[]/h) and the count stays one (impl-review round-1 probe
+    // receipt, re-probed by run).
+    List<SourceMetadataScannerState.Parameter> trailingComma =
+        SourceMetadataScanner.parameters(file, "Helper h[],");
+    assertEquals(1, trailingComma.size());
+    assertEquals("Helper[]", trailingComma.get(0).type());
+    assertEquals("h", trailingComma.get(0).name());
   }
 
   @Test
