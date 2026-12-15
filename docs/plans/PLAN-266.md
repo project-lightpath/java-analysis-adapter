@@ -870,9 +870,30 @@ without authorization)
   resolution), `InheritedObserverScanning:438` (the observer-method
   identity key), and `BoundedFrameworkModelIdentity:63-64`
   (injection-point identity) change TEXTUAL IDENTITY for name-side
-  dims — receipted. CR-6's clause applies VERBATIM: no existing cell
+  dims — receipted; (f) the remaining `Parameter::type()` render sites
+  — `BoundedFrameworkModel`'s fact targets/symbols/site attributes
+  (~:226-:822), `BoundedFrameworkModelCandidateMetadata:167`
+  (`jvmDescriptor`), `JavacRepositoryContractCorrelation:68` and
+  `SourceMetadataScannerRepositoryLayer:70` (repository type tokens),
+  `FrameworkInjectionScanning:383` (pass-through rebuild) — are
+  TEXTUAL-IDENTITY changes receipted by the adapter-test green run
+  (no fixture exercises name-side dims there); (g)
+  `ReflectionLayer00:195-196` (the correlated branch's
+  `declared.get(index).name().equals(variable)`) and `:203` (the
+  receiver-resolution `.filter(parameter ->
+  parameter.name().equals(variable))`) are BOTH (d)-class
+  ADMIT-direction widenings (round-4 finding 1 — a target
+  `void handle(String args[])` declines the `args` lookup today and
+  matches post-normalization) — the explicit receipt covers both;
+  (h) `QuartzJobRegistrationScanning:147` — `parameters.get(0).type()`
+  feeds the quartz entry gate: today `execute(JobExecutionContext
+  ctx[])` resolves the scalar FQN and the gate ADMITS the array
+  overload (the exact CR-5 fabrication class, in the quartz lane);
+  post-normalization the array arm declines — a decline-direction
+  flip receipted (and a fourth fabrication CR-5 closes). CR-6's
+  clause applies VERBATIM: no existing cell
   may flip without a behavioral receipt; where no cell covers the
-  shape (the (d) widening), the receipt names the behavior change
+  shape (the (d)/(g) widenings), the receipt names the behavior change
   explicitly. Multi-dim name-side shapes (`int grid[][]`) follow the
   strip-every-rank precedent (JavacOverloadBijection:129-135) and
   join the boundary probe list.
