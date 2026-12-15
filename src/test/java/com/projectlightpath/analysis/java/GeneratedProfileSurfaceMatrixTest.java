@@ -379,6 +379,52 @@ final class GeneratedProfileSurfaceMatrixTest {
         "profile_values_wildcard_ambiguous");
   }
 
+  // ------------------------------------------------------------------
+  // The #268-CR 4.1 pin (CodeRabbit pass-2 N1): an UNREADABLE
+  // VALUE-BEARING mirror keeps the fail-close. @Profile(MISSING) — a
+  // resolved type with an unresolved CONSTANT (the <error> sentinel,
+  // the #216 family) — beside @Override(@Profile("production")) under
+  // a wildcard import: the gate's conjuncts 3 and 4 both fail, the
+  // block fails closed, and "production" is NEVER minted. RED on the
+  // unfixed tree (the two-conjunct gate recovers it). The cell carries
+  // the demo.Override carrier AND the Profile stub (MISSING must be an
+  // unresolved constant, not an unresolved type — the constructibility
+  // receipt).
+  // ------------------------------------------------------------------
+
+  @Test
+  void unreadableValueBearingWildcardProfileConflictStaysFailClosed() throws IOException {
+    Path root = temp.resolve("unreadable-wildcard-profile/src/main/java");
+    write(root, "org/springframework/context/annotation/Profile.java",
+        "package org.springframework.context.annotation;\n"
+            + "public @interface Profile { String value() default \"\"; }\n");
+    write(root, "demo/Override.java",
+        "package demo;\n"
+            + "import org.springframework.context.annotation.Profile;\n"
+            + "public @interface Override { Profile value(); }\n");
+    write(root, "demo/Helper.java", "package demo;\n"
+        + "import jakarta.enterprise.context.ApplicationScoped;\n"
+        + "import org.springframework.context.annotation.*;\n"
+            + "@ApplicationScoped @Profile(MISSING)\n"
+            + "@Override(@Profile(\"production\"))\n"
+            + "public class Helper { }\n");
+    write(root, "demo/Bean.java", consumerSource());
+    List<SemanticCallFacts.Fact> facts = analyze(temp, root).frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertFalse(facts.isEmpty(), "the fixture must mint its injection fact");
+    for (SemanticCallFacts.Fact fact : facts) {
+      String profiles = ConditionProfileSurfaceMatrixSupport.attribute(fact, "profiles");
+      assertFalse(profiles.contains("production"),
+          "the unreadable value must never mint: " + fact.evidence());
+      if (!ConditionProfileSurfaceMatrixSupport.attribute(fact, "javacProfileAbstention")
+          .isEmpty()) {
+        assertEquals(
+            SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(), fact.toString());
+      }
+    }
+  }
+
   @FunctionalInterface
   private interface TestBody {
     void run() throws IOException;

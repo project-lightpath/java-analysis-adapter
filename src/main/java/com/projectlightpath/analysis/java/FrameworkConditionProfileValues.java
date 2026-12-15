@@ -175,17 +175,32 @@ final class FrameworkConditionProfileValues {
             AnnotationSurfaceRegistry.canonicalSet(row));
     List<String> trusted = AnnotationSurfaceWildcard.trustedArguments(
         row, site.file(), site.owner(), site.block());
-    // #268-CR §1.3b (CodeRabbit F3's profile analog): a VISIBLE
-    // wildcard-bound occurrence with an UNANSWERABLE mirror is NOT
-    // capture-invisible — the wildcard import + no-arg resolved stub
-    // shape must not fail the block closed. The gate demotes the
-    // mirrorUnattributed outcome to DECLINED so the EXISTING
-    // trust-and-mark fallback recovers (a no-arg annotation yields
-    // the empty value — arguments() is the empty string,
-    // TextLayer09:32-40) and the marker fires. The escape shapes
-    // (raw-visible EMPTY) and the probe-false raw-visible shapes keep
-    // the fail-close — the gate requires trusted != null.
-    if (outcome.mirrorUnattributed() && trusted == null) {
+    // #268-CR §1.3b + §4.1 (CodeRabbit F3's analog, then pass-2 N1):
+    // the gate demotes the mirrorUnattributed outcome to DECLINED ONLY
+    // for the intended visible NO-ARGUMENT shape — ALL FOUR conjuncts
+    // required:
+    // (1) the probe fired on a raw-visible simple occurrence
+    //     (trusted != null — the escape shapes keep the fail-close);
+    // (2) the canonical arguments are EMPTY (canonical-present parity
+    //     conflicts fail closed);
+    // (3) every raw-visible SIMPLE occurrence carries BLANK arguments
+    //     (a value-bearing occurrence like @Profile(MISSING) keeps the
+    //     fail-close);
+    // (4) the covering mirror's explicit-value map is EMPTY (an
+    //     unreadable value-bearing mirror — the <error> sentinel, the
+    //     #216 family — keeps the fail-close; a resolved no-arg stub
+    //     has an empty map and passes).
+    // The demoted shape reaches the EXISTING trust-and-mark fallback
+    // below (a no-arg annotation yields the empty value — arguments()
+    // is the empty string, TextLayer09:32-40) and the marker fires.
+    if (outcome.mirrorUnattributed()
+        && (trusted == null
+            || !canonicalArguments.isEmpty()
+            || !allRawSimpleOccurrencesBlank(row, site)
+            || JavacFrameworkAnnotationValues
+                .uniqueMirror(mirrors, "Profile",
+                    AnnotationSurfaceRegistry.canonicalSet(row))
+                .map(mirror -> !mirror.values().isEmpty()).orElse(false))) {
       return new BlockValues(List.of(), true, JavacAbstentionEvidence.NONE);
     }
     List<String> values = outcome.value().orElseGet(() ->
@@ -201,6 +216,20 @@ final class FrameworkConditionProfileValues {
         ? AnnotationSurfaceWildcard.ambiguityEvidence(
             row, site.file(), site.owner(), site.block(), site.wildcardIdentity())
         : JavacAbstentionEvidence.NONE);
+  }
+
+  /**
+   * The N1 gate's conjunct (3): every raw-visible SIMPLE occurrence of
+   * the row's name carries BLANK arguments (the pinned predicate —
+   * qualified spellings excluded; they are closed by conjunct 2).
+   */
+  private static boolean allRawSimpleOccurrencesBlank(
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row, ValuesSite site) {
+    return SourceMetadataScanner
+        .annotationOccurrences(site.block(), row.simpleName()).stream()
+        .filter(occurrence -> SourceMetadataScanner
+            .annotationType(occurrence.source()).equals(row.simpleName()))
+        .allMatch(occurrence -> occurrence.arguments().isBlank());
   }
 
   /**

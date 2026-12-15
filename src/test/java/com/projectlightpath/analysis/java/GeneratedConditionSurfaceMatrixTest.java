@@ -301,15 +301,13 @@ final class GeneratedConditionSurfaceMatrixTest {
             "condition_values_wildcard_ambiguous");
       }));
 
-      // Axis 14 (trusted arm x declined sibling — impl-review round 1,
-      // finding 1): a wildcard-bound trusted name BESIDE a canonical
-      // QUALIFIED sibling occurrence with NO stub (canonical presence
-      // true, mirror absent -> declined). The trusted arm's
-      // answeredConflict state sets conflictPresent; CR-1 dominance
-      // (conflictPresent && declined) fails the whole block closed —
-      // the decline-safe direction (no false DEFINITE), pinned here so
-      // the composition class is loud (the RESOLUTION-268 residual).
-      tests.add(cell(row, "trusted-arm-declined-sibling-fail-close-pin", () -> {
+      // Axis 14 (trusted arm x declined sibling — impl-review round 1
+      // pinned the fail-close; RE-BASELINED at pass-2 N2): the trusted
+      // sources are ORDINARY evidence (no mirror answered them), so the
+      // CR-1 dominance is NOT tripped — the declined sibling flows the
+      // normal DECLINED path, the re-guess recovers the trusted
+      // evidence, and the marker fires. The abstention stays silent.
+      tests.add(cell(row, "trusted-arm-declined-sibling-recovery-pin", () -> {
         String declinedName = "ConditionalOnMissingClass".equals(name)
             ? "ConditionalOnBean" : "ConditionalOnMissingClass";
         String declinedFqn = "org.springframework.boot.autoconfigure.condition."
@@ -320,8 +318,11 @@ final class GeneratedConditionSurfaceMatrixTest {
             row, spelling, wildcardImports(row, null), ""));
         write(root, "demo/Bean.java", consumerSource());
         SemanticCallFacts.Fact fact = assertFactExists(analyze(temp, root));
-        assertEquals("condition_mirror_unattributed",
-            attribute(fact, "javacConditionAbstention"), fact.evidence().toString());
+        assertConditionContains(fact, source);
+        assertEquals("", attribute(fact, "javacConditionAbstention"),
+            fact.evidence().toString());
+        assertWildcardMarker(fact, "javacConditionWildcard",
+            "condition_values_wildcard_ambiguous");
       }));
 
       // Axis 12 (no-arg wildcard, stub root — CodeRabbit F3): a RESOLVED

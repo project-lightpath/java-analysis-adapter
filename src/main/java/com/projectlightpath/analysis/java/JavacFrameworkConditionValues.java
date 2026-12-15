@@ -250,9 +250,15 @@ final class JavacFrameworkConditionValues {
           conditionEvidence(mirror.orElseThrow(), answered.orElseThrow())));
     }
     if (trustedSources != null && !trustedSources.isEmpty()) {
+      // #268-CR N2 (CodeRabbit pass 2): the trusted sources are
+      // ORDINARY evidence — no mirror answered them, so the
+      // answeredConflict tag (reserved for mirror-provable conflicts)
+      // would trip the CR-1 dominance beside a declined sibling and
+      // abstain the whole block. Ordinary evidence keeps the DECLINED
+      // path reachable: the re-guess recovers, the marker fires.
       List<ConditionName> trusted = new ArrayList<>();
       for (String source : trustedSources) {
-        trusted.add(new ConditionName(false, true, false, source));
+        trusted.add(new ConditionName(false, false, false, source));
       }
       return List.copyOf(trusted);
     }
