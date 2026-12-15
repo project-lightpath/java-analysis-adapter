@@ -37,22 +37,38 @@ Consumes, Produces — CR-…137 names all three).
 each `$`-prefix, innermost first). At each level, resolve that level's
 single-level superclass over the full universe and check its DIRECT
 members (JLS 8.5/8.2 visibility) — the existing rung-4 machinery,
-looped. Scope rules (JLS 6.3 / JDK-4901280):
+looped. **The walk is EXHAUSTIVE (round-1 M-3 fold): it collects
+abstentions and continues — SHADOWED is returned only on a PROVEN
+member; if no level proves a member and any in-scope level abstained,
+the verdict is UNPROVABLE; only an all-levels-clear walk reaches the
+next rung.** Scope rules (JLS 6.3 / JDK-4901280):
 - CLASS-HEADER occurrence on type X: X's OWN inherited members are NOT
   in scope at X's header — skip level X's inherited check; every
   ENCLOSING level (proper ancestors) IS in scope — check them.
 - METHOD-BLOCK occurrence in type X: X's own inherited members ARE in
   scope (the `…IncludingSelf` shape) — check X and all enclosing
   levels.
+- **The veto site's scope key (M-3's ruling, javac-probed):** rung 4
+  keys off the OCCURRENCE SITE, not the legacy `headerScoped` flag
+  the call site passes for rung 2. `ArcVetoScanning`'s class-header
+  veto occurrence therefore SKIPS the owner's own inherited members
+  (the JDK-4901280 rule): `@Vetoed class Usage extends Base` with a
+  public `Base.Vetoed` binds the wildcard import at the header — the
+  veto FIRES post-fix (CR-…108: "the `Base.Vetoed` variant wrongly
+  suppresses a real consumer" — today's decline is the defect). The
+  rung-2 SELF-MEMBER shape keeps its legacy body scope UNCHANGED (the
+  #243 boundary ruling — a separate owner-ruled over-decline, never
+  fixed in-PR). Blast radius: the veto-lane header-with-inherited-
+  namesake shape flips from decline-to-fire; stated in the commit
+  message per AGENTS. Implementation: adjudicate gains a SECOND
+  scope parameter (the rung-4 site form) alongside the legacy
+  `headerScoped` (rung 2); the route arms and FES pass the site form
+  matching their occurrence, the veto passes rung-4 header + rung-2
+  false.
 - The 4b clause abstention composes per level: an unenumerable
-  superclass set at ANY in-scope level ⇒ UNPROVABLE (marker); a SHADOW
-  found at any in-scope level ⇒ SHADOWED (definite, order-free since
-  SHADOWED and UNPROVABLE differ only in the marker for the value
-  arms — but the repository mapping makes the distinction load-bearing:
-  SHADOWED declines, UNPROVABLE admits — so the walk must return
-  SHADOWED only when a member is PROVEN; enumeration-abstention at a
-  deeper level after a shadow at a shallower one keeps the SHADOW
-  (definite beats abstention, the 4-before-4b order per level)).
+  superclass set at ANY in-scope level ⇒ UNPROVABLE (marker); a
+  proven member at any in-scope level ⇒ SHADOWED (definite beats
+  abstention, the 4-before-4b order per level).
 
 **(c) Probes:** javac: `class Outer extends Base { class Inner {
 @KafkaListener ... } }` with `Base.KafkaListener` (error-typed ⇒ in
@@ -131,11 +147,26 @@ same fixture (route loses the value, no marker).
   handling — when the prefix names a TYPE in the full universe (or a
   binary entry `pkg/Prefix.class`), consult its accessible member
   types as suppliers; nested top-level exclusion (CR-…246) applies to
-  the PACKAGE branch only.
+  the PACKAGE branch only. **Both-namespace prefix (round-1 minor-4):
+  a prefix that resolves as BOTH a package and a type (JLS 6.5.4/
+  7.5.2 separate namespaces) is ambiguous at the supplier level ⇒
+  abstention (supplier present ⇒ UNPROVABLE), never an ordering
+  between the branches.**
 - Static-on-demand inherited members: `staticOnDemandSupplierPresent`
   — after resolving the base type, check direct members AND the
   base's single-level superclass members (the same 8.5/8.2 rules);
-  unenumerable hierarchy ⇒ abstain (supplier present).
+  unenumerable hierarchy ⇒ abstain (supplier present). **Protected-
+  member over-approximation (round-1 minor-5):** the supplier checks
+  reuse `isInheritedIntoPackage`, which admits `protected` members —
+  protected members are not importable at an import site (JLS 6.6.2)
+  — a DISPOSITIONED over-approximation (abstention, the safe
+  direction), stated here per the AGENTS weakness-disposition rule.
+- **CR-…209's dotted-match widening (round-1 minor-3):** letting
+  `declaredNameOf` return nested declarations on exact dotted
+  matches also makes rung-4 superclass resolution accept nested
+  superclasses (`extends other.Outer.Child`) where today it abstains
+  — a safe/improved direction and a deliberate behavior change to a
+  MAJOR-scoped rung; probed and pinned by its own cell.
 
 **(c) Probes:** javac: a comment line `// import static x.Y.Query;`
 must not affect binding (compile with real on-demand import ⇒ binds
@@ -171,28 +202,33 @@ static-on-demand base).
   Path>` stops at the first `>` and "misses `Path`… can receive
   PROVEN_CANONICAL and lose its ambiguity marker."
 
-**(b) Sibling sweep:** the METHOD extractor
-(`WildcardBindingResolution.methodTypeParameters`) and the CLASS
-extractor (`declaresTypeParameterNamed`) — both rewritten to balanced
-angle-bracket scans anchored at the declaration. The method extractor
-must anchor at the OCCURRENCE'S OWN method declarator: the caller
-passes the MethodInfo (not the pre-extracted list — see GROUP E's
-lazy-extraction restructure), and the extractor scans backward from
-the method's declared start to its annotation block boundary.
-**Callers swept:** FES mechanism, co-annotation (header ⇒ no method
-arm), ArcVeto (header ⇒ none), repository (MethodInfo in hand),
-route arms (MethodInfo in hand). The header-site `List.of()` contract
-is unchanged.
+**(b) REUSE, not re-invention (round-1 M-1):** the codebase already
+ships the hardened clause parser —
+`JavacTypeParameterClause.parse(file, declaration, indexName)`:
+anchors at the declaration header located via the parameter list with
+the METHOD'S OWN NAME VERIFIED (the overload-miss defense CR-…125
+demands, stronger than any window scan), balanced `clauseEnd`/
+`splitTopLevel` handling `Usage<T extends Comparable<T>, Path>` with
+fail-closed `unparsed()`, `prefixEnd` explicitly excluding generic
+returns (`List<String> pick` documented in-source), and whole-file
+comment+literal masking. GROUP C rewrites BOTH extractors as thin
+adapters over `JavacTypeParameterClause` (`parse` for the method arm,
+`typeClauseNames(masked, type)` for the class arm), preserving the
+null/List.of() sentinel contract (GROUP E minor-6 mapping below). No
+second clause parser enters the tree; the divergence that caused
+CR-…125 (the javac lane had the hardened parser, the text lane a
+regex) is closed by convergence. **Callers swept:** FES mechanism,
+co-annotation (header ⇒ no method arm), ArcVeto (header ⇒ none),
+repository, route arms — all pass the MethodInfo (or null) after
+GROUP E's restructure.
 
-**(c) Probes (boundary conditions per the skill):** javac/regex-probe
-the matrix {generic return, non-generic method} × {type params
-present/absent} × {nested bounds, `Usage<T extends Comparable<T>,
-Path>`} × {overload pairs in one window} × {whitespace past the
-window} × {empty list `< >`(illegal — parse failure ⇒ null)} ×
-{single-char names}. Regex behavior on REJECTED shapes asserted by
-test cells (the four CR-…125 errors each pin a red cell first).
-**Test cells:** the four method-extraction errors; the nested-bound
-class case; `Usage<T, Path>` regression (stays green).
+**(c) Probes:** the four CR-…125 error shapes each pin a red-first
+cell against the OLD regex (generic return on a non-generic method,
+overload pairs in one window, `<Path extends Comparable<String>>`,
+whitespace past the window); the CR-…179 nested-bound class case;
+the `Usage<T, Path>` regression (stays green); empty clause `< >`
+(illegal Java — parse failure ⇒ unparsed ⇒ abstain); single-char
+names. Rejected-shape behavior asserted by cells, never inspection.
 
 ### GROUP D — resolution uniqueness + health (CR-4938266963 MAJOR + CR-4937287197 MAJOR + CR-4938266954 MINOR)
 
@@ -221,24 +257,38 @@ resolution). The binary-health unreadable-directory check covers
 `binaryEntryDeclares`/`dependencyContains` directory branch
 (the shared helper — a tri-state result: FOUND / ABSENT / UNREADABLE;
 UNREADABLE feeds the health gate).
-**The CR-…954 design decision (owner-flagged):** scan-global
-diagnostics block DEFINITE promotion (`isUnique`) — an out-of-scope
-declared root missing (a production-only checkout with no
-`src/test/java`) is COMMON and pre-#264 was never a diagnostic;
-making it one now would downgrade every such scan to POSSIBLE. The
-narrow design: the health-gate reasons ride the FACT-level attributes
-of affected facts (a `wildcard_universe_health` evidence attribute on
-every fact whose adjudication returned UNPROVABLE through rung 7) —
-visible per-fact, no scan-global blast. If the plan review or owner
-contests this and rules scan-global visibility required, the
-diagnostic lands with its blast radius stated in the commit message
-(the AGENTS rule).
+**The CR-…954 design ruling (round-1 M-2 fold + owner-flagged):**
+- FACT-LEVEL visibility, not scan-global: the health-gate reasons
+  ride a `wildcard_universe_health` evidence attribute on EVERY fact
+  whose adjudication consulted an unhealthy walk — REGARDLESS of
+  verdict (a scan-global diagnostic would block DEFINITE promotion
+  via `isUnique` and a missing TEST-scope root is common in
+  production-only checkouts; the AGENTS blast-radius rule argues
+  against the wholesale downgrade — the owner-escalation note).
+- **The SHADOWED-on-unhealthy-walk gap closed (M-2's core):** rung
+  3's count==1 ⇒ SHADOWED verdict depends on same-package UNIQUENESS
+  over the walk — on an unhealthy walk the count is not provably
+  unique (a second namesake can hide in the missing root; javac
+  would be ambiguous ⇒ the duplicates-abstain verdict). Therefore
+  rung 3's unique-match SHADOWED degrades to UNPROVABLE whenever the
+  walk is unhealthy (rung 7's gate widened to cover the
+  uniqueness-dependent verdicts, not just rung 8). Rung 4/5
+  POSITIVE hits stay SHADOWED on an unhealthy walk (a found member/
+  classfile is definite regardless of walk health — "a hit is a
+  hit"). The repository lane's inverted mapping is thereby safe:
+  unhealthy-walk shapes can no longer mint a DEFINITE delegate
+  through a uniqueness verdict.
+- The probe matrix gains the SHADOWED-through-rung-3-on-unhealthy-
+  walk cell (missing TEST root + a unique selected namesake ⇒
+  UNPROVABLE + the health attribute; the repository lane admits —
+  no DEFINITE delegate).
 **(c) Probes:** duplicate qualified declarations across two declared
 roots (illegal Java — the parser accepts; assert the abstain);
-unreadable directory (chmod 000 in a scratch probe — assert UNPROVABLE
-and the attribute); missing TEST-scope root (assert the health
-attribute appears on affected facts while the scan's DEFINITE facts
-elsewhere are untouched).
+unreadable directory (chmod 000 in a scratch probe — assert
+UNPROVABLE and the attribute); missing TEST-scope root (assert the
+health attribute appears on affected facts — both the rung-8
+PROVEN-blocked shape AND the rung-3 uniqueness-degraded shape — while
+the scan's DEFINITE facts elsewhere are untouched).
 **Test cells:** one per shape above.
 
 ### GROUP E — the performance fold (CR-4938266942 MINOR)
@@ -251,13 +301,17 @@ once per method still leaves quadratic preprocessing."
 WHOLE file source per call, inside the 14-entry FES listener loop for
 EVERY method (with or without a matching annotation). Fix: (1)
 adjudicate takes the MethodInfo (nullable) and extracts type
-parameters LAZILY — only after rung 1 confirms the name is
-wildcard-bound (the extraction never runs for annotation-absent
-methods); (2) the masked-source slice is computed from the
-`SourceMetadataScannerFileExtracts` cached literal-masked source
-(shared, file-level — no per-call remasking). Callers swept: the FES
-mechanism loop, co-annotation, ArcVeto, repository, route arms (all
-pass MethodInfo or null).
+parameters LAZILY via the shared `JavacTypeParameterClause` parser —
+only after rung 1 confirms the name is wildcard-bound (the extraction
+never runs for annotation-absent methods); (2) the parser's masked
+source rides the shared `SourceMetadataScannerFileExtracts` cache
+(file-level — no per-call remasking). **The sentinel mapping
+(round-1 minor-6, load-bearing): null MethodInfo ⇒ an EMPTY list
+(header site — no method arm, no abstention); a non-null MethodInfo
+whose clause parse fails ⇒ ABSTENTION (UNPROVABLE). The two nulls
+must never be conflated; `typeParameterNamesake` maps them
+distinctly.** Callers swept: the FES mechanism loop, co-annotation,
+ArcVeto, repository, route arms (all pass MethodInfo or null).
 **(c) Probes:** a 1,000-method fixture scan asserts the masked-source
 extraction call count (a counter seam or the probe measures lane time
 — the cell asserts the lazy gate via a fixture with zero wildcard
@@ -269,16 +323,30 @@ path makes it structurally uncallable without an occurrence).
 ### GROUP F — stale-prose audit (skill clause (d))
 
 Every comment/javadoc the fixes make stale:
+- **A leftover conflict-marker remnant in the tree (round-1 minor-1):
+  `AnnotationSurfaceRegistry.java:341` ends with `>>>>>>> 839a22bf
+  (GREEN_264_01 (wip): …)` inside a javadoc comment — a rebase-fixup
+  remnant that compiles but pollutes permanent prose. Cleaned in this
+  round.**
 - the ledger's REVIEW_264 minor-4 sentence (single-static-FIELD
   over-decline "safe-direction") — FALSIFIED by CR-…148 in the
   repository lane; rewritten to the kind-unknown abstention.
 - the ledger's REVIEW_264 minor-2 sentence (both-canonical
   over-marker "safe-direction") — still true (marker-only), kept.
+- `WildcardBindingResolution`'s rung-1 javadoc ("no
+  single-static-import of the name ⇒ NOT_WILDCARD_BOUND") — becomes
+  "no single-static-TYPE import" after GROUP B's kind-unknown
+  abstention (round-1 minor-2a).
+- `ArcVetoScanning`'s class javadoc ("the shadow guards are the same
+  single-level arms… deeper inheritance the documented house
+  residual") — stale after GROUP A's enclosing-chain walk
+  (round-1 minor-2b).
 - `AnnotationSurfaceWildcard`'s ladder-channel javadoc (the rung
   description gains the enclosing-chain walk and the header-scope
   rule); the class javadoc of `WildcardBindingResolution` (the rung
   list: rung 4 becomes the chain walk; rung 6's supplier semantics
-  gain type-on-demand).
+  gain type-on-demand; rung 7's gate widens to the
+  uniqueness-dependent verdicts).
 - `WildcardBindingUniverse`'s method javadocs (resolveQualified
   uniqueness; isInheritedIntoPackage implicit-public).
 - RESOLUTION-264 gains the CodeRabbit-round section.
@@ -305,10 +373,17 @@ Every comment/javadoc the fixes make stale:
 
 ## Confidence
 
-0.87 pre-review. Deductions: the CR-…954 visibility design (the
-scan-global vs fact-level diagnostic ruling is a policy judgment —
-owner-flagged); the CR-…125 method-header anchoring requires the
-MethodInfo threading (GROUP E) whose lazy-extraction restructure
-touches every adjudicate call site; the enclosing-chain walk (GROUP A)
-re-derives rung 4's scope table and must preserve the four green
-contract pins and #283's byte-identical legacy lane.
+**0.90 pre-round-2** (round 1: NEEDS-WORK 0.74 — all nine findings
+folded: M-1 the `JavacTypeParameterClause` reuse replaces the
+re-invented parser; M-2 the health gate widens to rung 3's
+uniqueness-dependent verdicts, closing the false-DEFINITE gap, and
+the attribute covers all verdicts on an unhealthy walk; M-3 the
+veto's rung-4 scope keyed off the occurrence site (javac-probed,
+#243 boundary preserved for rung 2) with the exhaustive-walk
+composition rule stated; six minors folded including the conflict-
+marker remnant, the two stale javadoc sites, the dotted-match
+widening pin, the both-namespace abstention, the protected-member
+disposition, and the sentinel mapping). Remaining deductions: the
+CR-…954 fact-level-vs-scan-global ruling stays owner-flagged; the
+veto-lane flip's blast radius; the GROUP E call-site sweep executes
+against the real tree at RED.
