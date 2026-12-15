@@ -481,7 +481,6 @@ final class InheritedObserverScanning {
     // finding 2: iterate ONLY the indexed children of THIS base.
     for (ObserverChild child : indexedChildren) {
       SourceMetadataScannerState.SourceFile file = child.file();
-      SourceMetadataScannerState.TypeInfo type = child.type();
       String typeName = child.typeName();
       if (typeName.equals(baseTypeName)) {
         continue;
