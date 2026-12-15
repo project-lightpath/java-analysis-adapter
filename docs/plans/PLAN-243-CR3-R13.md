@@ -369,6 +369,23 @@ escalate stalemates.
 
 ## Revision log
 
+- REV 6 (2026-12-15, the implementation-review round-2 folds — verdict
+  5 actionable, confidence 90; the three round-1 Majors verified
+  closed, the isInterfaceType conjunct-class sweep clean, the N×M
+  sweep clean):
+  1. (MAJOR) The Resource NAMESAKE arm added (cross-file
+      `Parent { public @interface Resource {} }` + compact
+      `import jakarta.annotation.Resource;` + plain `@Resource` → 0
+      facts) — the blocking leg's own pin: a regression dropping
+      "Resource" from the gate's marker list, or breaking its
+      pre-gate/namesake leg, now reds k220rn.
+  2. (Minor) The spaced-bracket residual receipt repointed IN-TREE
+      (PLAN-243-CR3-R13 REV 5 item 4 — the PLAN-273-274 pointer was
+      itself a dangling ref) and the seam notes added beside both
+      POST_NAME_DIMS "compact" comments.
+  3-5. (Nit) The ObserverChild.type component dropped; the transposed
+      child-walk body re-indented one level left; the doubled
+      close-paren in the repointed comment fixed.
 - REV 5 (2026-12-15, the implementation-review round-1 folds — verdict
   11 actionable, confidence 88; all 14 threads verified implemented):
   1. (MAJOR) The K220 matrix's four dropped arms ADDED: the Resource

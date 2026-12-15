@@ -103,7 +103,10 @@ static String parameterType(String parameter) {
       // #274 item 1 (4918885360): the post-name `[]` ranks belong to
       // the type — the same relocation as TextLayer19.parameters, run
       // on the discarded name tail before the varargs/whitespace
-      // normalizations compose.
+      // normalizations compose. RECEIPTED RESIDUAL (the same
+      // compact-forms note as TextLayer19's — a bracket group
+      // separated from the name is out of the thread-9 scope,
+      // PLAN-243-CR3-R13 REV 5 item 4).
       String namePart = normalized.substring(nameSeparator + 1).trim();
       java.util.regex.Matcher postNameDims = POST_NAME_DIMS.matcher(namePart);
       normalized = postNameDims.matches()

@@ -214,7 +214,11 @@ static List<Parameter> parameters(SourceFile file, String source) {
       // #274 item 1 (4918885360): post-name array dimension ranks
       // belong to the TYPE — `Helper\th[]` is Helper[]/h (the [] may
       // follow the declarator name, JLS 8.4.1). The relocation runs on
-      // the NAME token only (Unicode identifier classes, compact []
+      // the NAME token only (Unicode identifier classes, compact [] —
+      // RECEIPTED RESIDUAL (PLAN-243-CR3-R13 REV 5 item 4): a bracket
+      // group SEPARATED from the name (`Foo x []`) splits at the
+      // last whitespace, name=`[]`, type=`Foo x` — the same
+      // pre-existing seam, out of the thread-9 compact scope
       // groups): `Helper[]\th` keeps its type-side ranks, the overlap
       // `Helper[]\th[]` composes to Helper[][]/h, and receiver/scalar
       // shapes are untouched. The ranks previously stayed on the name

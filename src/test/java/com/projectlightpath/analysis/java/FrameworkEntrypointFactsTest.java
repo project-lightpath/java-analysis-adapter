@@ -21191,6 +21191,43 @@ final class FrameworkEntrypointFactsTest {
             + "omits Factory and the helper fact declines (both "
             + "Produces arms' pre-existing inherited checks); facts: "
             + injectionsFor(produces));
+    // the RESOURCE NAMESAKE arm (round-2 finding 1 — the blocking
+    // leg's own pin: a regression dropping "Resource" from the
+    // gate's marker list, or breaking its pre-gate/namesake leg,
+    // ships a false DEFINITE for the shadowed @Resource and passes
+    // every other cell).
+    Path resourceNamesakeRoot = quarkusRoot("quarkus-k220rn/src/main/java");
+    write(resourceNamesakeRoot, "demo/Parent220.java", """
+        package demo;
+        public class Parent220 {
+          public @interface Resource { }
+        }
+        """);
+    write(resourceNamesakeRoot, "demo/Helper220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper220 { }
+        """);
+    write(resourceNamesakeRoot, "demo/Child220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.annotation.Resource;
+        @ApplicationScoped
+        public class Child220 extends Parent220 {
+          @Resource Helper220 dep;
+        }
+        """);
+    SemanticCallFacts resourceNamesake = analyze(AnalysisContext.Framework.QUARKUS,
+        resourceNamesakeRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(resourceNamesake).stream()
+            .filter(item -> item.caller().contains("demo.Child220#dep"))
+            .count(),
+        "the RESOURCE NAMESAKE arm: the inherited public member type "
+            + "shadows the compact single-type import (the K36 "
+            + "receipt) — no fact (a regression dropping Resource "
+            + "from the gate's marker list cannot pass this); facts: "
+            + injectionsFor(resourceNamesake));
     // the Autowired marker axis (the Spring false admit).
     Path springRoot = temp.resolve("quarkus-k220a");
     Path springSource = springRoot.resolve("src/main/java");

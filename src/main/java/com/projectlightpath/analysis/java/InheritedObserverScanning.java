@@ -107,7 +107,7 @@ final class InheritedObserverScanning {
         InheritedSuperclassResolution.extendedSuperclass(scanner, file, typeName)
             .ifPresent(resolved ->
                 childrenBySuperclass.computeIfAbsent(resolved, key -> new ArrayList<>())
-                    .add(new ObserverChild(file, type, typeName)));
+                    .add(new ObserverChild(file, typeName)));
       }
     }
     Map<String, Set<String>> result = new HashMap<>();
@@ -451,7 +451,6 @@ final class InheritedObserverScanning {
   /** One indexed observer child: its file, declaration, and rendered type name. */
   private record ObserverChild(
       SourceMetadataScannerState.SourceFile file,
-      SourceMetadataScannerState.TypeInfo type,
       String typeName) {}
 
   /**
@@ -483,71 +482,71 @@ final class InheritedObserverScanning {
       SourceMetadataScannerState.SourceFile file = child.file();
       String typeName = child.typeName();
       if (typeName.equals(baseTypeName)) {
+      continue;
+      }
+      // P2.15 F5: the SCHEDULER auto-add-scope promotions are a
+      // third witness evidence kind here (#238 item 2: they are
+      // ALSO the scanner's type-level observer evidence — no longer
+      // witness-only, R3 closed); the raw-index static branch
+      // promotes no bean (FV5, K93b's instance-only filter).
+      if (!(consumeEventAutoAddScopeTypes.contains(typeName)
+          || schedulerAutoAddScopeTypes.contains(typeName)
+          || FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
+              scanner, file, typeName))) {
         continue;
       }
-        // P2.15 F5: the SCHEDULER auto-add-scope promotions are a
-        // third witness evidence kind here (#238 item 2: they are
-        // ALSO the scanner's type-level observer evidence — no longer
-        // witness-only, R3 closed); the raw-index static branch
-        // promotes no bean (FV5, K93b's instance-only filter).
-        if (!(consumeEventAutoAddScopeTypes.contains(typeName)
-            || schedulerAutoAddScopeTypes.contains(typeName)
-            || FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
-                scanner, file, typeName))) {
-          continue;
-        }
-        // #238 item 1 (R2): a subclass's colliding declaration costs
-        // only ITS key — ArC dedupes per MethodSignatureKey, so every
-        // base key this subclass does not declare stays witnessed
-        // through THIS bean (and per-key through any other bean
-        // subclass that does not declare it). C7vvP: the child's
-        // declared-key set is precomputed per type (one
-        // observerSignatureKey pass), not re-probed per base key.
-        // #238 seed S2 (C-p1N): the child walk is pre-filtered by
-        // NAME — both key domains start method.name() + '\u0000', so
-        // key equality implies name equality; a child method whose
-        // name is not among the base keys' name prefixes can never
-        // contribute a colliding key and is skipped BEFORE the
-        // correlation walk (bounds the per-method walk C7vvP left).
-        ChildSignatureView view =
-            declaredSignatureView(scanner, file, typeName, baseNames);
-        Set<String> declared = view.declared();
-        for (String key : baseObserverSignatureKeys) {
-          // #243 CodeRabbit round-4 4905615063 (K183): the SAME-FILE
-          // text-twin suppression. The strict retry canonicalizes the
-          // BASE's key while a comment-corrupted child override stays
-          // TEXT — the pre-#243 text-text suppression would have cost
-          // the base its key, and the cross-domain comparison cannot.
-          // Identical parameter text in ONE compilation unit binds
-          // identically (JLS 6.4.1 — one CU, one import context), so
-          // the child's declared TEXT twin suppresses the base key.
-          // NEVER cross-file: a same-spelled parameter can resolve to
-          // a DIFFERENT type in another CU (the K163 hazard) — hence
-          // the base-declaration file threaded here and the twin map
-          // built per (file, type) beside the base keys, never at the
-          // union-merge or the lookup (where a same-named base from
-          // another file could match a cross-file twin). The guard
-          // fires only for CANONICAL base keys (the textual fall-back
-          // arm is the text key itself and needs no twin).
-          // DOCUMENTED RESIDUAL (decline-direction, unpinned): an
-          // intra-CU member/local namesake (the K125 mechanism) can
-          // rebind an identical spelling in the child scope while its
-          // correlation abstains comment-corrupted — the twin still
-          // matches and the base's genuine observer is over-suppressed
-          // (a lost fact, contrived; every pinned obscuring cell —
-          // K125 — is cross-file). Any widening is follow-up scope.
-          // PMD CognitiveComplexity forced the comparison into ONE helper
-           // (textTwinSuppresses) — behavior identical, placement
-           // documented per AGENTS.
-            if (!declared.contains(key)
-                && !textTwinSuppresses(
-                    file, baseDeclarationFile, textTwinKeyByCanonicalKey, key, declared)
-                && !childSideTwinSuppresses(
-                    file, baseDeclarationFile,
-                    view.canonicalTwinByCanonicalKey(), key, declared)) {
-              witnessed.add(key);
-            }
-         }
+      // #238 item 1 (R2): a subclass's colliding declaration costs
+      // only ITS key — ArC dedupes per MethodSignatureKey, so every
+      // base key this subclass does not declare stays witnessed
+      // through THIS bean (and per-key through any other bean
+      // subclass that does not declare it). C7vvP: the child's
+      // declared-key set is precomputed per type (one
+      // observerSignatureKey pass), not re-probed per base key.
+      // #238 seed S2 (C-p1N): the child walk is pre-filtered by
+      // NAME — both key domains start method.name() + '\u0000', so
+      // key equality implies name equality; a child method whose
+      // name is not among the base keys' name prefixes can never
+      // contribute a colliding key and is skipped BEFORE the
+      // correlation walk (bounds the per-method walk C7vvP left).
+      ChildSignatureView view =
+          declaredSignatureView(scanner, file, typeName, baseNames);
+      Set<String> declared = view.declared();
+      for (String key : baseObserverSignatureKeys) {
+        // #243 CodeRabbit round-4 4905615063 (K183): the SAME-FILE
+        // text-twin suppression. The strict retry canonicalizes the
+        // BASE's key while a comment-corrupted child override stays
+        // TEXT — the pre-#243 text-text suppression would have cost
+        // the base its key, and the cross-domain comparison cannot.
+        // Identical parameter text in ONE compilation unit binds
+        // identically (JLS 6.4.1 — one CU, one import context), so
+        // the child's declared TEXT twin suppresses the base key.
+        // NEVER cross-file: a same-spelled parameter can resolve to
+        // a DIFFERENT type in another CU (the K163 hazard) — hence
+        // the base-declaration file threaded here and the twin map
+        // built per (file, type) beside the base keys, never at the
+        // union-merge or the lookup (where a same-named base from
+        // another file could match a cross-file twin). The guard
+        // fires only for CANONICAL base keys (the textual fall-back
+        // arm is the text key itself and needs no twin).
+        // DOCUMENTED RESIDUAL (decline-direction, unpinned): an
+        // intra-CU member/local namesake (the K125 mechanism) can
+        // rebind an identical spelling in the child scope while its
+        // correlation abstains comment-corrupted — the twin still
+        // matches and the base's genuine observer is over-suppressed
+        // (a lost fact, contrived; every pinned obscuring cell —
+        // K125 — is cross-file). Any widening is follow-up scope.
+        // PMD CognitiveComplexity forced the comparison into ONE helper
+         // (textTwinSuppresses) — behavior identical, placement
+         // documented per AGENTS.
+          if (!declared.contains(key)
+              && !textTwinSuppresses(
+                  file, baseDeclarationFile, textTwinKeyByCanonicalKey, key, declared)
+              && !childSideTwinSuppresses(
+                  file, baseDeclarationFile,
+                  view.canonicalTwinByCanonicalKey(), key, declared)) {
+            witnessed.add(key);
+          }
+       }
        }
      return Set.copyOf(witnessed);
    }
