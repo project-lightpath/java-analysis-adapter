@@ -266,6 +266,40 @@ class E2eScenarioSidecarValidationTest {
     assertTrue(error.getMessage().contains("'callee'"), error.getMessage());
   }
 
+  /** Impl-review round 1 cells (PLAN-271-review): sibling cells of the closed class. */
+  @Test
+  void f6EvidenceNotArrayRejected() {
+    ObjectNode evidence = JSON.createObjectNode();
+    evidence.put("kind", "bean_candidate");
+    factRow().set("evidence", evidence);
+    IllegalStateException error =
+        assertThrows(IllegalStateException.class, () -> load());
+    assertTrue(error.getMessage().contains("must be an array"), error.getMessage());
+    assertTrue(error.getMessage().contains("'evidence'"), error.getMessage());
+  }
+
+  @Test
+  void g7RequiredTextMissingRequiredBranchPinned() {
+    ObjectNode absent = JSON.createObjectNode();
+    absent.put("callee", "demo.AccountRepositoryImpl");
+    baseSidecar.putArray("expectedAbsent").add(absent);
+    IllegalStateException error =
+        assertThrows(IllegalStateException.class, () -> load());
+    // relationshipType has no requireField guard: this is requiredText's
+    // own missing-required branch, message-unified in GREEN_271R2.
+    assertTrue(error.getMessage().contains("missing required field"),
+        error.getMessage());
+    assertTrue(error.getMessage().contains("'relationshipType'"), error.getMessage());
+  }
+
+  @Test
+  void g8AbsentScenarioIdKeepsDirectoryNameDefault() throws IOException {
+    baseSidecar.remove("scenarioId");
+    Files.writeString(scenarioDir.resolve("expected-facts.json"),
+        baseSidecar.toString());
+    assertDoesNotThrow(() -> E2eScenarioSidecar.load(scenarioDir));
+  }
+
   private void load() throws IOException {
     Files.writeString(scenarioDir.resolve("expected-facts.json"),
         baseSidecar.toString());
