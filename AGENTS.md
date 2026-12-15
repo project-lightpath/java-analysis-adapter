@@ -22,6 +22,53 @@ was too big. Chunk instead:
 - Never split a PR mid-review-loop: the bot's thread resolutions and
   receipts are anchored to the PR and cannot move.
 
+## Standing CodeRabbit resolution loop (owner prompt of record, 2026-12-15)
+The owner's standing prompt for addressing unresolved CodeRabbit threads on
+any PR in this repo. The escalation-prevention additions (versus the
+pre-#280 form) are the plan's mandatory sibling sweeps, empirical probes,
+and the pre-push fresh-eyes pass — those three are what catch a round's
+edge findings before the bot does.
+
+> Address unresolved comments. Triage with engram using the provided
+> prompt to fix the issue from coderabbit and consolidate the changes
+> in a plan. The plan must, for EVERY finding: (a) restate the bot's
+> requirement verbatim as the spec of record, (b) enumerate every
+> sibling site of the same pattern across the ENTIRE codebase — fix or
+> explicitly receipt each, never fix only the flagged site, (c) list
+> the empirical probes required (boundary conditions: empty,
+> single-char, prefix/suffix overlap, exact-boundary lengths;
+> rejected-shape timing for any regex change — the backtracking fires
+> on the failing match, not an accepted one; fixture-gate
+> satisfaction for any new test — e.g. the three isCompactUnit gates),
+> and (d) audit every javadoc/comment the change makes stale.
+>
+> Then dispatch a subagent for an adversarial/coderabbit-style review
+> on the plan grounded in facts, performing a FULL review — including
+> verifying the sibling-sweep list is complete and the probes are the
+> right probes. Loop with full reviews each time until no actionable
+> items are disclosed and confidence is >90%, then implement the plan.
+>
+> After implementation, dispatch another subagent to perform a full
+> review of the implementation to ensure it aligns with the plan, AND
+> a fresh-eyes subagent that reviews the entire cumulative PR diff as
+> if it were a brand-new PR (regex complexity/backtracking,
+> data-integrity edges, sibling patterns, stale prose/javadoc claims,
+> test hygiene: pins-nothing fixtures, save/restore correctness, leak
+> pins), grounded in facts using engram. Loop over these reviews with
+> subsequent full reviews until no actionable items and confidence is
+> >90%, or escalate.
+>
+> Before pushing, run the mandatory gates — `make adapter-test` (zero
+> failures), `make java-lint` (zero findings), `make adapter-coverage`
+> (85% floor met) — AND every probe the plan promised. No probe may be
+> dispositioned by inspection alone; run it.
+>
+> Then commit and push, and reply inline to coderabbit comments with
+> our actions, quoting only pushed hashes, >=65s apart. DO NOT resolve
+> the comments without authorization. Loop until coderabbit has
+> resolved all comments (old and new) or there is no actionable
+> resolution and escalate.
+
 ## What this codebase must not do
 - The adapter's purpose is accurate call facts with explicit certainty. A
   false DEFINITE (a fabricated provider/framework fact) is the primary bug
