@@ -1,120 +1,178 @@
 # PLAN-243-CR3-R14 — the three CodeRabbit round-13 follow-up replies
 
-Branch `issue-243-heavy-lifts-v2` (af584d0a, pushed). Three follow-ups
-on the round-13 receipts; the same standing loop applies (plan review
-> 90, RED-first, gates, impl review > 90, push, inline receipts, no
-thread resolution without authorization).
+Branch `issue-243-heavy-lifts-v2` (af584d0a + the rebase onto b7a79248,
+the #284 SPI-super-type-rows head — see the rebase note below). Three
+follow-ups on the round-13 receipts; the same standing loop applies.
 
-## 1. Fix A (4925269556, on thread 4923679856) — the mint gate admits PER MARKER
+## REBASE NOTE (pre-implementation)
 
-**Defect (the bot's exact shape, verified against the code).** With
-`Parent { public @interface Autowired {} }` in a separate file and a
-child field `@jakarta.inject.Inject @Autowired Helper dep;`, the
-per-marker loop in `inheritedNamesakeBlocksMint`
-(InheritedInjectionKeys ~:216-247) skips the Inject marker at the
-qualified-canonical pre-gate, then finds Autowired's simple occurrence
-shadowed and returns TRUE for the WHOLE window — the field mint
-declines and the CANONICAL qualified `@jakarta.inject.Inject` fact is
-lost (a false DECLINE of a genuine marker — the exact over-veto
-receipted as REV 5 item 11, now escalated by the bot to a required
-fix).
+Main advanced to b7a79248 (#284). Two files conflict; the resolution:
+- `SourceMetadataScannerTextLayer19.parameters` — TAKE MAIN'S version
+  wholesale: #284's CR-5 (`while (name.endsWith("[]"))` fold) +
+  CR2-1 (the last-Java-whitespace split) is a SUPERSET of our
+  POST_NAME_DIMS relocation (it also normalizes prefix-attached
+  `Foo[]x`); our TextLayer19 POST_NAME_DIMS constant and its use in
+  that method drop (TextLayer02's own copy stays — #284 did not touch
+  it). The K211/K212/K211o cells must pass unchanged under main's
+  version (verified by the post-rebase suite run; the K211o
+  index-off class runs too).
+- `InheritedSuperclassResolution` — keep BOTH sides: #284's
+  `firstSuperclassSpelling` extraction (a CPD fold) + compact-unit
+  gates compose with our isInheritedIntoPackage conjunct and the
+  threaded superTypeName.
+The full gate sequence runs on the rebased head BEFORE the round-14
+implementation starts (the rebase is its own commit batch; the
+EVIDENCE receipt covers it).
 
-**Fix.** The block fires only when NO marker independently admits:
-return TRUE iff (a) at least one marker has a simple occurrence whose
-inherited namesake shadows it, AND (b) NO marker in the window has a
-qualified-canonical occurrence, AND (c) NO marker has an unshadowed
-simple occurrence. Equivalently: any marker with a
-qualified-canonical occurrence, or a simple occurrence that is NOT
-shadowed, vetoes the block for the whole window (that marker is a
-genuine injection marker for this member).
+## 1. Fix A (4925269556, on thread 4923679856) — the mint gate admits PER BINDING MARKER
 
-**RED cell (K222).** The bot's shape verbatim: cross-file
-`Parent222 { public @interface Autowired {} }`; a scoped
-`Child222 extends Parent222` with
-`@jakarta.inject.Inject @Autowired Helper222 dep;` → the qualified
-Inject fact MUST admit (pre-fix 0 facts — the block kills it; the
-RED). Controls: the same shape WITHOUT the qualified Inject (simple
-`@Inject @Autowired` under the Autowired namesake — the wildcard
-Inject arm is also shadowed? NO — the parent declares only Autowired;
-the simple `@Inject` is UNSHADOWED → admits under clause (c) → 1
-fact, the unshadowed-simple control); the pure shadowed arm
-(`@Autowired` alone → 0 facts, the K220rn behavior preserved); the
-mixed `@Inject @Resource` under a parent `@interface Resource` (the
-original REV-5 item-11 receipt shape — now admits via the unshadowed
-simple Inject).
+**Defect (the bot's shape, verified).** With `Parent { public
+@interface Autowired {} }` cross-file and a child field
+`@jakarta.inject.Inject @Autowired Helper dep;`, the per-marker loop
+skips the qualified Inject at the pre-gate, then finds Autowired's
+simple occurrence shadowed and blocks the WHOLE window — the canonical
+qualified Inject fact is lost.
 
-**Mutation M44.** Revert to the any-shadowed-marker block → the
-qualified-mixed arm reds.
+**REV 2 BLOCKER FOLD (round-1 finding 1): the naive "unshadowed
+simple admits" clause FABRICATES.** An unshadowed simple occurrence
+binds nothing canonical by itself (`@Autowired` with no Spring import
+declines at the registry's canonicalImport conjunct) — the
+counterexample: `Parent222 { public @interface Inject {} }` + child
+wildcard `import jakarta.inject.*;` + `@Inject @Autowired Helper
+dep;` with NO Autowired import: the naive clause (c) vetoes the block
+on Autowired's unshadowed simple occurrence, the arbiter's wildcard
+leg admits the shadowed `@Inject` (the same-file namesake checks miss
+the inherited one), and a FALSE DEFINITE ships. The block condition is
+therefore a per-marker BINDING disjunction:
 
-## 2. Fix B (4925333269, on thread 4923679886) — the three misplaced guards
+**Block iff NO marker in the window admits under:**
+`qualifiedCanonical(marker)`
+`∨ (registrySimpleBinding(marker) ∧ ¬inheritedNamesake(marker))`
+`∨ (marker == Inject ∧ arbitratedWildcardShape(window) ∧
+¬inheritedNamesake(Inject))`
 
-**Defect.** The round-13 guard pass regex-matched the FIRST method
-per K-prefix: `k150ClassHeaderShadowDoesNotSuppressCoAnnotation`,
-`k161NoteGatedOnLaunchShape`,
-`k162AnonymousContainedNamesakeOutOfScope` got guards; the bot's
-thread-spec cells — `k150InheritedInitializerDedup` (~:21681),
-`k161InitializerParameterIdentity` (~:14729),
-`k162SameArityOverloadsLocateByOffset` (~:14795) — remain unguarded
-(index-off they fail their canonical-suppression/identity
-assertions).
+where `registrySimpleBinding` is the registry's own per-marker
+canonical-import binding (the TextLayer12 canonicalImport conjunct
+transposed per marker: Autowired/Resource need their canonical import
+present), and `arbitratedWildcardShape` is the arbiter's wildcard-leg
+window shape (wide wildcard present + simple occurrence +
+same-package-top-level clear). A marker with no occurrence admits
+false; the qualified pre-gate short-circuits per marker.
 
-**Fix.** Read each of the six cells and guard exactly the
-index-dependent ones: the three named cells gain the
-`Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled())` guard
-before fixture setup (the K116 pattern); the three mis-guarded cells
-KEEP their guards only if their own assertions are index-dependent
-(read by fact — the ClassHeader/NoteGated/Anonymous cells' claims
-decide), else the guard moves off them (an unnecessary guard SKIPS a
-flag-off run that could pass, reducing coverage). No JVM property
-writes from this class.
+**RED cells (K222) — all fixtures carry explicit import blocks
+(round-1 finding 6):**
+- `quarkus-k222a` (the bot's shape): cross-file `Parent222 { public
+  @interface Autowired {} }`; `demo/Child222 extends Parent222` with
+  `import jakarta.inject.*;` (the wildcard; the Inject occurrence is
+  QUALIFIED so the import does not matter for it, but the fixture
+  states it) + the field window
+  `@jakarta.inject.Inject @Autowired Helper222 dep;` → the qualified
+  Inject fact MUST admit (1 fact; pre-fix 0 — the block kills it).
+- `quarkus-k222b` (the counterexample control, round-1 finding 1):
+  cross-file `Parent222b { public @interface Inject {} }`; child with
+  `import jakarta.inject.*;` + `@Inject @Autowired Helper222b dep;`
+  and NO Autowired import → 0 facts BOTH sides (the shadowed Inject
+  blocks; Autowired binds nothing) — the pin that the naive clause
+  would have broken (pre-naive-clause green; the guard against the
+  under-veto regression).
+- `quarkus-k222c` (the unshadowed-binding control): the k222b shape
+  WITH `import org.springframework...Autowired;` present → the
+  Autowired simple occurrence binds canonical, unshadowed → 1 fact
+  (the SPRING admit survives beside the blocked Inject).
+- `quarkus-k222d` (the pure shadowed control): `@Autowired` alone
+  under the parent namesake + the Spring import → 0 facts (the K220rn
+  behavior preserved).
+- `quarkus-k222m` (the method-arm twin, round-1 finding 7): the
+  k222a shape on an `@Inject public void init(...)` initializer →
+  1 fact post-fix (the second mint site).
+Mutation M44: revert to the any-shadowed-marker block → k222a/k222c
+red (the qualified/unshadowed-binding admits die); k222b/k222d
+unaffected (kill-attributed).
 
-**RED shape.** Guards are skip-l semantics — a "red" is not
-available in the default lane (the guards only matter flag-off).
-Receipt: with `-Dflpath.java.symbolindex=false`, the three newly
-guarded cells SKIP instead of failing (verified by a dedicated-class
-probe run per the K211o precedent — NOT from FactsTest; a one-shot
-scratch invocation, receipted in the commit message). Tests-only.
+## 2. Fix B (4925333269, on thread 4923679886) — the guard moves BY PROBE, not by inspection
 
-## 3. Fix C (4925276778, on thread 4923679871) — the claim check reuses the index resolution
+**REV 2 fold (round-1 finding 2): one scratch flag-off probe decides
+BOTH the additions and the moves.** A dedicated-class scratch run
+(the K211o precedent: @Isolated + SAME_THREAD +
+`setProperty("flpath.java.symbolindex","false")`) executes all six
+cells BEFORE any edit: k150InheritedInitializerDedup (~:21681),
+k161InitializerParameterIdentity (~:14729),
+k162SameArityOverloadsLocateByOffset (~:14795) — expected FAIL (the
+bot's index-dependence claims) — and the three mis-guarded
+(k150ClassHeaderShadow..., k161NoteGated...,
+k162Anonymous...) — expected PASS-or-skip. The run's outcomes decide:
+the failing cells gain the guard; a mis-guarded cell that PASSES
+flag-off loses its guard (an unnecessary skip is a coverage loss); a
+mis-guarded cell that FAILS flag-off keeps it. BOTH runs (pre- and
+post-edit) are receipted in the commit message. No JVM property
+writes from FactsTest.
 
-**Defect.** The index build resolves each child's superclass ONCE,
-but `unclaimedMethodKeys` (InheritedInjectionKeys ~:1213-1219) calls
-`InheritedSuperclassResolution.extendedSuperclass` AGAIN for every
-indexed child (the `.map(survey.baseTypeName()::equals).orElse(false)`
-guard) — for simple superclass names this re-scans the selected
-files, re-introducing the N×M resolution cost the index removed (the
-bot's line evidence :1216; the pair-cache never consulted).
+## 3. Fix C (4925276778, on thread 4923679871) — the claim check drops the tautological re-resolution
 
-**Fix.** Thread the RESOLVED superclass from the index into the
-claim check: the `ChildType` record carries the resolved superclass
-name (computed once at the index build); `unclaimedMethodKeys`
-receives it (a new parameter or a per-child record) and the extends
-guard compares it against `survey.baseTypeName()` directly — NO
-second `extendedSuperclass` call. The observer channel's
-`ObserverChild` gains the same field where its walk re-resolves (the
-bot's second script highlighted the observer's `levelShadows` chain —
-audit and close any remaining re-resolution inside the two walks by
-the same threading; the deep `inheritedMemberTypeShadowsImport*`
-chain resolves OTHER levels (enclosing scopes), which the index does
-not cover — those stay as the AGENTS multi-level residual, receipted,
-NOT re-cached).
+**Defect.** Children reach `unclaimedMethodKeys` only via
+`childrenBySuperclass.getOrDefault(baseTypeName, ...)` — keyed by the
+RESOLVED superclass — so the guard's second `extendedSuperclass`
+call (InheritedInjectionKeys ~:1216-1218) recomputes a value already
+known to be `survey.baseTypeName()`: tautologically redundant
+(round-1 finding 4), and for simple superclass names it re-scans the
+selected files.
 
-**Behavior-identity.** The index's resolved value IS the value the
-guard recomputes (same function, same inputs) — the full green suite
-is the pin; no RED (a pure perf/structure change). REFACTOR-shaped
-but rides Fix A's commit boundary: land as its own REFACTOR commit.
+**Fix (REV 2, the deletion form).** DELETE the
+`extendedSuperclass(...).map(baseTypeName::equals).orElse(false)`
+disjunct; keep only the same-name check (`typeName.equals(base)`) —
+the index guarantees the superclass equality, and the same-name
+check stays as the self-witness guard. No signature change, no
+ChildType field. `resolutionCache` (InheritedInjectionScanning ~:109)
+is KEPT as the defensive pair-key pin (the REV 5 item-10 receipt
+stands: no re-entrant caller today, the cache guards future
+re-entry).
+
+**Observer audit outcome (REV 2, round-1 finding 3): the observer
+walk has NO re-resolution to close.** `witnessedObserverSignatureKeys`
+filters the indexed children and builds declared views with no
+`extendedSuperclass` call anywhere in the per-child walk; the
+`levelShadows` chain lives in the PER-BASE key/twin passes
+(unshadowedCanonicalObservesMethods), outside the index's reach and
+frozen as the AGENTS multi-level residual. NO ObserverChild change;
+the earlier "bot's second script" attribution is DROPPED (not
+quoteable from the reply text).
 
 ## Item order
 
-1. Fix A (RED → GREEN → M44) — the only behavior change.
-2. Fix C (REFACTOR under green tests).
-3. Fix B (tests-only; the guard moves + the flag-off probe receipt).
-Gates after the batch (the plan is small; the EVIDENCE head carries
-the full sequence). Plan-review loop > 90 BEFORE implementation; impl
-review > 90 after; push; inline receipts on the three threads.
+1. The rebase (its own batch; full gates on the rebased head).
+2. Fix A (RED → GREEN → M44).
+3. Fix C (REFACTOR under green tests — one-line deletion).
+4. Fix B (the probe decides; tests-only).
+Gates: per AGENTS the sequence runs after every item; the round-13
+REV 5 item-9 batch-cadence deviation receipt carries (the owner
+sanctioned batching for this PR; the EVIDENCE head carries the full
+sequence and each item commit receipts its targeted neighborhood).
 
 ## Revision log
 
 - REV 1 (2026-12-15): consolidated from the three bot follow-up
-  replies (4925269556, 4925333269, 4925276778 — fetched by ID, full
-  text) and the af584d0a seam reads.
+  replies and the af584d0a seam reads.
+- REV 2 (2026-12-15): adversarial plan-review round 1 folded (verdict
+  7 actionable, confidence 93):
+  1. (BLOCKER) Fix A's block condition rewritten as the per-marker
+     BINDING disjunction (qualifiedCanonical ∨
+     registrySimpleBinding∧¬shadowed ∨ Inject-arbiter∧¬shadowed); the
+     naive unshadowed-simple clause FABRICATES (the k222b
+     counterexample control added).
+  2. (MAJOR) Fix B decided by ONE scratch flag-off probe over all six
+     cells (both pre- and post-edit runs receipted) — not by
+     inspection.
+  3. (Minor) Fix C's observer sentence corrected: the walk was
+     audited, has NO re-resolution, no ObserverChild change; the
+     un-quoteable attribution dropped.
+  4. (Minor) Fix C takes the DELETION form (the recompute is
+     tautologically redundant); resolutionCache KEPT as the
+     receipted defensive pin.
+  5. (Minor) The gates cadence carries the owner-sanctioned batch
+     receipt (round-13 REV 5 item 9).
+  6-7. (Nit) The K222 fixtures state their import blocks; the
+     method-arm twin (k222m) added.
+  Plus the REBASE NOTE: main's #284 superset taken for
+  TextLayer19.parameters; both sides kept in
+  InheritedSuperclassResolution; full gates on the rebased head
+  before the round-14 items begin.
