@@ -79,8 +79,9 @@ activeness, or attribution the observed surface does not prove.
 ## Gates (run on helios08, 2026-12-15, offloaded per coordinator)
 
 At GREEN head `dc0f34f3` and confirmed again at `a36a5388`, `34247ddb`,
-`d06fd202`, `6d97c374`, and `e4da6e31` (the re-review-fix heads; logs
-`/tmp/269-adapter-test-*.log`, `/tmp/269-java-lint-*.log` on helios08):
+`d06fd202`, `6d97c374`, `e4da6e31`, and `26644752` (the re-review-fix
+heads; logs `/tmp/269-adapter-test-*.log`, `/tmp/269-java-lint-*.log` on
+helios08):
 
 - `make adapter-test`: BUILD SUCCESS, exit 0 — zero failures across all
   surefire executions (final default-execution summary 332 tests, 0
@@ -246,6 +247,60 @@ Gates at `e4da6e31`: adapter-test exit 0 (332 tests, zero failures),
 java-lint exit 0; the H lane is 62/62. All seven ORIGINAL CodeRabbit
 threads are resolved by CodeRabbit; the remaining open threads are the
 round-3/4 follow-ups awaiting its next pass.
+
+## CodeRabbit re-review round 5 (head e66120d6, 07:29/07:39Z)
+
+Ten findings (one follow-up + nine new, several with CodeRabbit's own
+Spring 5.3.31 probes) — all fixed in GREEN_269f (`26644752`, RED_269f
+before it), each semantic change re-probed against Spring 5.3.31's own
+`DefaultListableBeanFactory#isTypeMatch` on helios08 (fresh
+spring-core/spring-beans/commons-logging jars):
+
+1. **Overload incompleteness** (07:29, follow-up): mixed-form overloads
+   (a parameterized return and a concrete-class return) join the
+   ambiguity check — the concrete return cannot be excluded as the
+   producer (H46).
+2. **H42 edge** (Minor): the inner bean now carries an edge to the
+   registered `Outer` singleton, so a positional mispairing of the
+   shorter generic array would emit a spurious binding — the
+   skip-assertion now discriminates.
+3. **H43c discrimination** (Minor): the member requests
+   `Repo<? extends Parent>` and the overloads return `Repo<Parent>` /
+   `Repo<Child>` — either alone would be compatible, so the
+   zero-binding assertion detects selection of either overload.
+4. **Mini lookup flags** (Minor): the explicit overloads honor their
+   boolean flags (a regression to `true` trips the flag); H41 also
+   asserts the binding, proving the lookups ran.
+5. **Declared return through supertypes** (Major): a seeded BFS
+   resolves `Narrow<Order>` (`Narrow<T> extends Repo<T>`) as
+   `Repo<Order>` — probed 5a/5b (H45/H45b).
+6. **User-class factory reflection** (Major): factory-method
+   reflection reads the source configuration class (the `sourceClass`
+   walk) — a CGLIB-enhanced subclass may lose generic signatures.
+7. **Unreadable overload signatures** (Major): a
+   `TypeNotPresentException` from a class absent at runtime marks the
+   shape ambiguous and the binding abstains — the capture never aborts
+   after a successful boot (defensive; the lane cannot model a
+   compile-only class, documented here).
+8. **Generic arrays** (Major): compared structurally through component
+   recursion — probed 8a/8b (H48/H48b).
+9. **Class arrays covariant** (Minor, a real injection the invariant
+   rule LOST): `Repo<Integer[]>` satisfies `Repo<Number[]>` — probed
+   9a/9b/9c (H49/H49b).
+10. **Mixed argument forms** (Major): `Repo<String>` rejects
+    `Repo<List<User>>` — probed 10 (H50).
+
+**Doctrine change (probes):** Spring's `isTypeMatch` REJECTS raw and
+unresolved (type-variable) instantiations against parameterized members
+(`rawRepo`/`genericRepo` against `Repo<User>` = false), overturning the
+erasure-era "unresolved matches" reading — Rule E v3 abstains on
+unresolved forms, and H9 was reworked to an abstention cell (the
+original expectation emitted a binding Spring would not have made; the
+erased-spelling rule lives on in the matching controls).
+
+Gates at `26644752`: adapter-test exit 0 (332 tests, zero failures),
+java-lint exit 0; the H lane is 70/70 (logs `/tmp/269-adapter-test-7.log`,
+`/tmp/269-java-lint-7.log` on helios08).
 
 ## Review-loop record
 
