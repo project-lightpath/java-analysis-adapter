@@ -27,7 +27,8 @@ import java.util.Set;
  * scanners consult rows instead of hardcoding names. Existing bespoke
  * scanners stay untouched (the migration discipline: families migrate
  * opportunistically); the Quarkus REST family and the three injection
- * markers are the pilot's seventeen rows.
+ * markers are the pilot's seventeen rows; #268 adds the Quarkus
+ * condition/profile lane's sixteen rows (thirty-three total).
  *
  * <p>The trust mechanism is generated from each row: the JLS matrix
  * (lookalike decline, canonical admit, javax admit, qualified admit,
@@ -58,7 +59,9 @@ final class AnnotationSurfaceRegistry {
 
   /** The engine-adapter + generated-cell harness selector. */
   enum Kind { ROUTE_CLASS_GATE, ROUTE_CLASS_VALUE, ROUTE_METHOD_VALUE, ROUTE_VERB,
-    ROUTE_MEDIA_CLASS, ROUTE_MEDIA_METHOD, INJECTION_MARKER }
+    ROUTE_MEDIA_CLASS, ROUTE_MEDIA_METHOD, INJECTION_MARKER,
+    /** #268: the Quarkus condition/profile lane — one kind per site form, per family. */
+    PROFILE_CLASS, PROFILE_METHOD, CONDITION_CLASS, CONDITION_METHOD }
 
   /**
    * The declaring-type qualification for one scan (the FES Gate shape,
@@ -105,6 +108,43 @@ final class AnnotationSurfaceRegistry {
   /** CodeRabbit finding (PR #263): injection facts legitimately reach DEFINITE through exactBindingSelection/exactCandidateSelection (BoundedFrameworkModel certainty:516-518) — the per-kind ceiling. */
   private static final SemanticCallFacts.Certainty INJECTION_CEILING =
       SemanticCallFacts.Certainty.DEFINITE;
+  /**
+   * CodeRabbit finding (PR #263) precedent applied to the #268 lane: the
+   * profile/condition identity rides {@code bean_candidate} evidence of
+   * {@code dependency_injection} facts that legitimately reach DEFINITE
+   * through exactBindingSelection/exactCandidateSelection
+   * (BoundedFrameworkModel certainty:514-518) — the per-kind ceiling.
+   */
+  private static final SemanticCallFacts.Certainty CONDITION_PROFILE_CEILING =
+      SemanticCallFacts.Certainty.DEFINITE;
+  /**
+   * The condition-family simple names, in the lane's canonical
+   * aggregation order (the FrameworkBeanScanning order; the #268
+   * aggregation pin: name-loop order, per-name occurrence order, no
+   * dedup — byte-matching the pre-migration raw shape).
+   */
+  static final List<String> CONDITION_NAMES = List.of(
+      "Conditional", "ConditionalOnBean", "ConditionalOnMissingBean", "ConditionalOnClass",
+      "ConditionalOnMissingClass", "ConditionalOnProperty", "ConditionalOnExpression");
+  private static final String CONDITION_PKG =
+      "org.springframework.boot.autoconfigure.condition";
+  private static final String PROFILE_FQN =
+      "org.springframework.context.annotation.Profile";
+  /**
+   * The per-name condition FQNs — CodeRabbit F1 (PR #283): Conditional
+   * lives in the CONTEXT package (the Spring map's spelling,
+   * State:244), the six ConditionalOn* names in the Boot package. The
+   * uniform Boot concatenation was the wrong-identity defect.
+   */
+  private static final java.util.Map<String, String> CONDITION_FQNS =
+      java.util.Map.of(
+          "Conditional", "org.springframework.context.annotation.Conditional",
+          "ConditionalOnBean", CONDITION_PKG + ".ConditionalOnBean",
+          "ConditionalOnMissingBean", CONDITION_PKG + ".ConditionalOnMissingBean",
+          "ConditionalOnClass", CONDITION_PKG + ".ConditionalOnClass",
+          "ConditionalOnMissingClass", CONDITION_PKG + ".ConditionalOnMissingClass",
+          "ConditionalOnProperty", CONDITION_PKG + ".ConditionalOnProperty",
+          "ConditionalOnExpression", CONDITION_PKG + ".ConditionalOnExpression");
 
   private static List<String> verbSet(String verb) {
     return List.of("jakarta.ws.rs." + verb, "javax.ws.rs." + verb);
@@ -114,7 +154,7 @@ final class AnnotationSurfaceRegistry {
     return List.of("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS");
   }
 
-  /** The seventeen pilot rows: one row per consumed site form. */
+  /** The thirty-three rows: the seventeen #262 pilot rows + the sixteen #268 rows. */
   static List<AnnotationSurfaceRow> rows() {
     List<AnnotationSurfaceRow> result = new ArrayList<>();
     result.add(new AnnotationSurfaceRow("Path", WS_RS_PATH, Scope.CLASS_HEADER,
@@ -161,6 +201,31 @@ final class AnnotationSurfaceRegistry {
         Scope.METHOD_BLOCK, Kind.INJECTION_MARKER, Gate.BEAN, List.of(), INJECTION_CEILING,
         "#262 (issuecomment-7682242120): the injection markers gain canonical"
             + " identity."));
+    // #268: the Quarkus condition/profile lane — sixteen rows (one per
+    // consumed site form; the Spring side stays on its merged-set
+    // delegation, byte-identical — the JFCV:96 receipt). No jakarta or
+    // javax spelling exists for any of the eight names.
+    result.add(new AnnotationSurfaceRow("Profile", List.of(PROFILE_FQN),
+        Scope.CLASS_HEADER, Kind.PROFILE_CLASS, Gate.BEAN, List.of(),
+        CONDITION_PROFILE_CEILING,
+        "#268: the Quarkus class-header @Profile values — canonical identity"
+            + " (the lookalike fabrication the lane carried, FBS:149-163)."));
+    result.add(new AnnotationSurfaceRow("Profile", List.of(PROFILE_FQN),
+        Scope.METHOD_BLOCK, Kind.PROFILE_METHOD, Gate.BEAN, List.of(),
+        CONDITION_PROFILE_CEILING,
+        "#268: the Quarkus producer-method @Profile values — canonical identity."));
+    for (String condition : CONDITION_NAMES) {
+      result.add(new AnnotationSurfaceRow(condition, List.of(CONDITION_FQNS.get(condition)),
+          Scope.CLASS_HEADER, Kind.CONDITION_CLASS, Gate.BEAN, List.of(),
+          CONDITION_PROFILE_CEILING,
+          "#268: the Quarkus class-header " + condition + " evidence — canonical"
+              + " identity (the JFCV:94/:124 raw reads this row replaces)."));
+      result.add(new AnnotationSurfaceRow(condition, List.of(CONDITION_FQNS.get(condition)),
+          Scope.METHOD_BLOCK, Kind.CONDITION_METHOD, Gate.BEAN, List.of(),
+          CONDITION_PROFILE_CEILING,
+          "#268: the Quarkus producer-method " + condition + " evidence — canonical"
+              + " identity."));
+    }
     return List.copyOf(result);
   }
 
@@ -267,128 +332,19 @@ final class AnnotationSurfaceRegistry {
         SourceMetadataScanner.values(arguments, null));
   }
 
-  /**
-   * The trust-and-mark value fallback's argument list (the owner
-   * direction, PR #263; the follow-up charter is #264), or NULL when the
-   * probe declines: when the wildcard probe's in-file shadowing checks
-   * pass, the simple occurrences bind the ONE canonical package — their
-   * arguments (plus the qualified-canonical ones') are TRUSTED for
-   * value extraction instead of dropped. The caller keeps the
-   * {@code route_values_wildcard_ambiguous} marker: the cross-file
-   * same-package/inherited shadow (the fragment boundary, #264) can
-   * still flip the binding.
-   */
-  static List<String> wildcardTrustedArguments(
-      AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
-      String owner, String rawBlock) {
-    if (!wildcardCanonicalAmbiguity(row, file, owner, rawBlock)) {
-      return null;
-    }
-    List<String> result = new ArrayList<>();
-    for (SourceMetadataScannerState.AnnotationOccurrence occurrence
-        : SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())) {
-      String type = SourceMetadataScanner.annotationType(occurrence.source());
-      if (type.equals(row.simpleName()) || canonicalSet(row).contains(type)) {
-        result.add(occurrence.arguments());
-      }
-    }
-    return result;
-  }
+   // The wildcard trust-and-mark machinery (the probe, the trusted
+   // argument/source collectors, and the visibility marker) lives in
+   // {@link AnnotationSurfaceWildcard} since #268 — a PMD-forced,
+   // behavior-identical extraction (the registry's WMC crossed the
+   // GodClass threshold when the lane's collectors landed beside the
+   // route ones; placement documented per AGENTS).
 
-  /**
-   * The wildcard-canonical ambiguity probe (CodeRabbit round 2,
-   * PR #263): TRUE when a simple-spelling occurrence of the row's name
-   * is present in the raw block, the canonical policy DECLINED it (no
-   * simple-bound canonical occurrence), and the file carries an
-   * on-demand import of one of the row's canonical packages — the
-   * simple name MAY bind canonically at runtime (JLS 6.4.1: a
-   * same-package namesake wins over an on-demand import, so the
-   * binding is genuinely ambiguous to the textual seam). A
-   * wildcard-bound value is NOT error-typed when the framework is on
-   * the compilation classpath: the runtime value is real, and a
-   * mirror-disarmed fallback that drops it mints the route at the
-   * WRONG path — the marker below makes that manifestation loud.
-   */
-  static boolean wildcardCanonicalAmbiguity(
-      AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
-      String owner, String rawBlock) {
-    boolean canonicalSimple = SourceMetadataScanner.canonicalAnnotationOccurrences(
-            file, owner, rawBlock, row.simpleName(), canonicalSet(row),
-            row.scope() == Scope.CLASS_HEADER)
-        .stream()
-        .anyMatch(occurrence -> SourceMetadataScanner.annotationType(occurrence.source())
-            .equals(row.simpleName()));
-    if (canonicalSimple) {
-      return false;
-    }
-    // CodeRabbit round 3 (PR #263): an EXPLICIT single-type import of the
-    // simple name — canonical or not — provably wins the binding over
-    // the on-demand import (JLS 6.4.1: single-type beats on-demand), so
-    // the wildcard is not the binding force and there is no ambiguity.
-    // (A canonical import already returned false above; a noncanonical
-    // one makes the binding provably NOT canonical — no marker.)
-    if (!SourceMetadataScanner.importedTypes(row.simpleName(), file).isEmpty()) {
-      return false;
-    }
-    // CodeRabbit round 5 (the trust-path shadow fix, a Major): the
-    // IN-FILE namesake shadows also provably win over the on-demand
-    // import, and TRUSTING a shadowed occurrence fabricates its value.
-    // Two forms, scope-aware (JLS 6.4.1/6.3):
-    // (a) a same-compilation-unit TOP-LEVEL type named X — in scope for
-    //     the whole CU, above the on-demand form;
-    // (b) a MEMBER type named X in the occurrence owner's enclosing
-    //     chain — the #246-B guard, body-scoped for method blocks,
-    //     header-scoped for class headers (JDK-4901280: a SELF-member
-    //     namesake does not shadow at its own header).
-    if (RegistrationCallSiteTextualScanning.sameFileTopLevelNamesake(
-        file, row.simpleName())) {
-      return false;
-    }
-    if (row.scope() == Scope.CLASS_HEADER
-        ? SourceMetadataScanner.memberTypeShadowsImportForHeader(
-            file, row.simpleName(), owner)
-        : SourceMetadataScanner.memberTypeShadowsImportFor(
-            file, row.simpleName(), owner)) {
-      return false;
-    }
-    boolean simplePresent = SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())
-        .stream()
-        .anyMatch(occurrence -> SourceMetadataScanner.annotationType(occurrence.source())
-            .equals(row.simpleName()));
-    if (!simplePresent) {
-      return false;
-    }
-    return row.canonicalFqns().stream()
-        .map(fqn -> fqn.substring(0, fqn.lastIndexOf('.')))
-        .anyMatch(SourceMetadataScanner.onDemandImportPackages(file)::contains);
-  }
-
-  /**
-   * A same-compilation-unit TOP-LEVEL type named {@code simpleName} (a
-   * declaration not nested inside any other declared type) — in scope
-   * for the whole compilation unit, ranking above an on-demand import
-   * (JLS 6.4.1). Nested member namesakes are NOT top-level; their
-   * scope-aware handling is the #246-B guard.
-   */
-  private static boolean sameFileTopLevelNamesake(
-      SourceMetadataScannerState.SourceFile file, String simpleName) {
-    return RegistrationCallSiteTextualScanning.sameFileTopLevelNamesake(file, simpleName);
-  }
-
-  /**
-   * The wildcard-ambiguity abstention evidence for one value-arm site
-   * (NONE when unambiguous). Visibility-only by the #209
-   * javacRouteAbstention channel contract: the marked facts keep their
-   * textual values, certainty, status, limitation, and ID.
-   */
-  static JavacAbstentionEvidence wildcardAmbiguityEvidence(
-      AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
-      String owner, String rawBlock, String memberIdentity) {
-    return wildcardCanonicalAmbiguity(row, file, owner, rawBlock)
-        ? new JavacAbstentionEvidence(
-            "route_values_wildcard_ambiguous", memberIdentity, List.of())
-        : JavacAbstentionEvidence.NONE;
-  }
+  // The wildcard trust-and-mark machinery (the probe, the trusted
+  // argument/source collectors, and the visibility marker) lives in
+  // {@link AnnotationSurfaceWildcard} since #268 — a PMD-forced,
+  // behavior-identical extraction (the registry's WMC crossed the
+  // GodClass threshold when the lane's collectors landed beside the
+  // route ones; placement documented per AGENTS).
 
   private AnnotationSurfaceRegistry() {}
 }

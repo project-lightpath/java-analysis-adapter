@@ -27,17 +27,19 @@ final class AnnotationSurfaceMatrixSupport {
 
   /** The engine-adapter + cell-harness selector (the plan's seven pilot kinds). */
   enum Kind { ROUTE_CLASS_GATE, ROUTE_CLASS_VALUE, ROUTE_METHOD_VALUE, ROUTE_VERB,
-    ROUTE_MEDIA_CLASS, ROUTE_MEDIA_METHOD, INJECTION_MARKER }
+    ROUTE_MEDIA_CLASS, ROUTE_MEDIA_METHOD, INJECTION_MARKER,
+    PROFILE_CLASS, PROFILE_METHOD, CONDITION_CLASS, CONDITION_METHOD }
 
   /** One declarative annotation-surface row: the identity data the adapters consume. */
   record RowSpec(String simpleName, List<String> canonicalFqns, Scope scope, Kind kind,
       String rationale) {}
 
   /**
-   * The seventeen pilot rows — GREEN form: delegated to the production
+   * The registry rows — GREEN form: delegated to the production
    * {@link AnnotationSurfaceRegistry} (one source of truth; the RED
    * stage's test-declared specs collapsed into the production
-   * declaration).
+   * declaration; #268 folded the condition/profile lane's sixteen rows
+   * into the same thirty-three-row inventory).
    */
   static List<RowSpec> rows() {
     return AnnotationSurfaceRegistry.rows().stream()

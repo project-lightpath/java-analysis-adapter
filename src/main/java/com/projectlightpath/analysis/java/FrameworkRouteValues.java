@@ -92,7 +92,7 @@ final class FrameworkRouteValues {
               ? routeAbstention(file.typeName(), outcome.mirrorUnattributed())
               : FrameworkRouteValues.firstPresent(
                   routeAbstention(file.typeName(), outcome.mirrorUnattributed()),
-                  AnnotationSurfaceRegistry.wildcardAmbiguityEvidence(
+                  AnnotationSurfaceWildcard.ambiguityEvidence(
                       pathRow, file, file.typeName(), classBlock, file.typeName())));
     }
     JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =
@@ -139,7 +139,7 @@ final class FrameworkRouteValues {
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
       List<String> canonicalArguments) {
-    List<String> trusted = AnnotationSurfaceRegistry.wildcardTrustedArguments(
+    List<String> trusted = AnnotationSurfaceWildcard.trustedArguments(
         row, file, owner, rawBlock);
     return trusted != null ? trusted : canonicalArguments;
   }
@@ -265,14 +265,14 @@ final class FrameworkRouteValues {
             // CodeRabbit round 3: an authoritative mirror answer resolves
             // the wildcard binding correctly — no abstention.
             ? JavacAbstentionEvidence.NONE
-            : AnnotationSurfaceRegistry.wildcardAmbiguityEvidence(
+            : AnnotationSurfaceWildcard.ambiguityEvidence(
                 classRow, question.file(), question.file().typeName(),
                 classBlock, question.file().typeName());
     JavacAbstentionEvidence methodWildcard = methodRow == null
         ? JavacAbstentionEvidence.NONE
         : methodOutcome.value().isPresent()
             ? JavacAbstentionEvidence.NONE
-            : AnnotationSurfaceRegistry.wildcardAmbiguityEvidence(
+            : AnnotationSurfaceWildcard.ambiguityEvidence(
                 methodRow, question.file(),
                 scanner.ownerTypeFor(question.file(), question.method()),
                 methodBlock, methodIdentity);

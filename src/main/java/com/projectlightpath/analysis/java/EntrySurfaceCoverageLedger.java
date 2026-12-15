@@ -17,8 +17,9 @@ import java.util.List;
  *
  * <p>This is a STANDALONE declaration (the plan's LEDGER HOME ruling): the
  * registry references it; it is never absorbed. The Quarkus REST route
- * rows and the injection-marker rows carry their own coverage; the
- * surfaces below are the declared remainder.
+ * rows, the injection-marker rows, and the #268 condition/profile rows
+ * carry their own coverage; the surfaces below are the declared
+ * remainder.
  */
 final class EntrySurfaceCoverageLedger {
 
@@ -229,22 +230,14 @@ final class EntrySurfaceCoverageLedger {
                 + " ever silently closed). The FES AnnotationMechanism schema stays"
                 + " un-unified with the new registry schema in the pilot (migration"
                 + " discipline boundary)."),
-        // 11. The Quarkus condition/profile lane (impl-review round 1, finding 5).
-        new OutOfCoverageEntry(
-            "quarkus-condition-profile-lane",
-            "FABRICATION",
-            "NOT_COVERED",
-            "#262",
-            "The profile/condition lane runs SIMPLE-NAME identity under QUARKUS"
-                + " (FrameworkBeanScanning:150-156 passes !quarkus, so"
-                + " JavacFrameworkConditionValues:94/:124 read the condition"
-                + " annotations (@ConditionalOnProperty-class) raw, and the @Profile"
-                + " arm reads raw at JavacFrameworkAnnotationValues:348-350 +"
-                + " FrameworkBeanScanning:175 scanner.profileValues) — a lookalike"
-                + " condition or profile annotation on a"
-                + " Quarkus bean mints bean-registration evidence today. Pre-existing,"
-                + " untouched by the registry pilot, outside the route/injection charter;"
-                + " a follow-up registry-row candidate (the Spring side is canonical)."),
+        // 11. REMOVED at #268: the Quarkus condition/profile lane became
+        // SIXTEEN REGISTRY ROWS (PROFILE_CLASS/PROFILE_METHOD +
+        // CONDITION_CLASS/CONDITION_METHOD — the #259/#262 row-migration
+        // pattern; the Spring side stays on its merged-set delegation,
+        // byte-identical). The lane's own residuals live with the rows:
+        // the wildcard trust-and-mark markers (the #264 cross-file-shadow
+        // boundary, entry 9's family) and the VALUE-nested leak (entry
+        // 10's family — the lane's leak-pin axis pins it per row).
         // 12. Qualifier enrichment on admitted injection points (CodeRabbit, PR #263).
         new OutOfCoverageEntry(
             "injection-qualifier-enrichment-residual",
