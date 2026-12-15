@@ -126,6 +126,8 @@ per name:
     else if rawVisible && wildcardProbe(row):        [NEW trusted arm]
         evidence = the raw occurrence SOURCES; answeredConflict-state;
         (the trust-and-mark fold at the occurrence level)
+        [SUPERSEDED by §4.2 pass-2 N2: the tag is ORDINARY evidence —
+        answeredConflict is reserved for mirror-provable conflicts]
     else:                  unchanged arms — including the probe-FALSE
                            raw-visible shapes (explicit noncanonical
                            imports, in-file shadows): SKIP, exactly as

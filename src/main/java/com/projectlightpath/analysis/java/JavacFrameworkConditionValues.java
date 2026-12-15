@@ -75,10 +75,13 @@ final class JavacFrameworkConditionValues {
    * an explicit noncanonical import, an in-file shadow). When the
    * canonical presence is false, a raw-visible occurrence exists, the
    * probe fired, and the row's mirror did not answer, the trusted arm
-   * contributes the sources as evidence (answeredConflict-state) —
-   * a resolved no-arg mirror (CodeRabbit F3) and an unresolved
-   * wildcard name beside answered siblings (F4) keep their evidence
-   * instead of failing the block closed or silently dropping. The
+   * contributes the sources as ORDINARY evidence (#268-CR pass-2 N2:
+   * no mirror answered them, so the answeredConflict tag — reserved
+   * for mirror-provable conflicts — would trip the CR-1 dominance
+   * beside a declined sibling) — a resolved no-arg mirror (CodeRabbit
+   * F3) and an unresolved wildcard name beside answered siblings (F4)
+   * keep their evidence instead of failing the block closed or
+   * silently dropping. The
    * trusted-arm channel is controller-DEDUPED (the re-guess channel
    * keeps the no-dedup pin — the divergence is recorded). The escape
    * shapes (raw-visible EMPTY) and the probe-false raw-visible shapes

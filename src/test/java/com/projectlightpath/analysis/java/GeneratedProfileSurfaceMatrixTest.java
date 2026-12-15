@@ -19,6 +19,7 @@ import static com.projectlightpath.analysis.java.ConditionProfileSurfaceMatrixSu
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -421,6 +422,79 @@ final class GeneratedProfileSurfaceMatrixTest {
           .isEmpty()) {
         assertEquals(
             SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(), fact.toString());
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // The conjunct-4 pin (#268-CR pass-3 review, finding 2): the
+  // escape-spelled VALUE-BEARING occurrence beside a value-nested
+  // NO-ARG wildcard occurrence — the hybrid only conjunct 4 closes
+  // (conjuncts 1-3 all pass: the probe fires on the bare nested
+  // occurrence, the canonical set is empty, the only raw-visible
+  // simple occurrence is blank). The closure class is INTRINSICALLY
+  // JVM-conditional (the escape mirror renders the written FQN only
+  // under newer JDKs — the #64 sensitivity, values edition; under the
+  // pinned 17 the mirror is not adopted and the arms are identical
+  // fixed/regressed), so the pin DETECTS the arm first: where the
+  // escape mirror is adopted, the hybrid MUST fail closed — a
+  // conjunct-4 regression demotes it, loses the abstention, and
+  // mints the wildcard marker instead (the discrimination).
+  // ------------------------------------------------------------------
+
+  @Test
+  void conjunctFourHybridFailsClosedWhereTheEscapeMirrorRenders() throws IOException {
+    // Arm detection: the escape-only shape (no bare simple occurrence,
+    // no wildcard import needed) — does javac adopt the escape mirror?
+    Path probeRoot = temp.resolve("conjunct4-arm-probe/src/main/java");
+    write(probeRoot, "org/springframework/context/annotation/Profile.java",
+        "package org.springframework.context.annotation;\n"
+            + "public @interface Profile { String value() default \"\"; }\n");
+    write(probeRoot, "demo/Helper.java", "package demo;\n"
+        + "import jakarta.enterprise.context.ApplicationScoped;\n"
+        + "import org.springframework.context.annotation.Profile;\n"
+        + "@ApplicationScoped @Profil\\u0065(MISSING) public class Helper { }\n");
+    write(probeRoot, "demo/Bean.java", consumerSource());
+    boolean escapeMirrorAdopted = analyze(temp, probeRoot).frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .anyMatch(item -> !ConditionProfileSurfaceMatrixSupport.attribute(
+            item, "javacProfileAbstention").isEmpty());
+
+    // The hybrid: escape-spelled value-bearing + value-nested no-arg
+    // simple occurrence, under a wildcard import.
+    Path root = temp.resolve("conjunct4-hybrid/src/main/java");
+    write(root, "org/springframework/context/annotation/Profile.java",
+        "package org.springframework.context.annotation;\n"
+            + "public @interface Profile { String value() default \"\"; }\n");
+    write(root, "demo/Override.java",
+        "package demo;\n"
+            + "import org.springframework.context.annotation.Profile;\n"
+            + "public @interface Override { Profile value(); }\n");
+    write(root, "demo/Helper.java", "package demo;\n"
+        + "import jakarta.enterprise.context.ApplicationScoped;\n"
+        + "import org.springframework.context.annotation.*;\n"
+            + "@ApplicationScoped @Profil\\u0065(MISSING)\n"
+            + "@Override(@Profile)\n"
+            + "public class Helper { }\n");
+    write(root, "demo/Bean.java", consumerSource());
+    List<SemanticCallFacts.Fact> facts = analyze(temp, root).frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertFalse(facts.isEmpty(), "the hybrid fixture must mint its injection fact");
+    for (SemanticCallFacts.Fact fact : facts) {
+      String profiles = ConditionProfileSurfaceMatrixSupport.attribute(fact, "profiles");
+      assertTrue(profiles.isBlank(),
+          "no value may mint from the unreadable sentinel shape: " + fact.evidence());
+      if (escapeMirrorAdopted) {
+        // Conjunct 4 is LIVE on this JVM: the hybrid fails closed.
+        assertFalse(ConditionProfileSurfaceMatrixSupport.attribute(
+            fact, "javacProfileAbstention").isEmpty(),
+            "the value-bearing escape mirror must fail the block closed: "
+                + fact.evidence());
+        assertEquals(SemanticCallFacts.Certainty.UNRESOLVED,
+            fact.certainty(), fact.toString());
+        assertEquals("", ConditionProfileSurfaceMatrixSupport.attribute(
+            fact, "javacProfileWildcard"), fact.evidence().toString());
       }
     }
   }
