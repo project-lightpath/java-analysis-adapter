@@ -667,16 +667,18 @@ public final class SpringBindingMetadataCapture {
     // while the declared return type carries `Order`.
     Type returnType = factoryMethodGenericReturnType(factory, definition);
     if (returnType == AMBIGUOUS_FACTORY_RETURN) {
-      // Overloaded factory methods with disagreeing return types: which
-      // method produced the bean is unobservable — abstain.
       return false;
     }
-    if (returnType instanceof ParameterizedType
-        && ((ParameterizedType) returnType).getRawType()
-            .equals(declared.getRawType())) {
-      Type[] beanArguments = ((ParameterizedType) returnType).getActualTypeArguments();
-      Type[] declaredArguments = declared.getActualTypeArguments();
-      if (beanArguments.length == declaredArguments.length) {
+    if (returnType instanceof ParameterizedType) {
+      ParameterizedType returnParameterized = (ParameterizedType) returnType;
+      Class<?> declaredRaw = (Class<?>) declared.getRawType();
+      Class<?> returnRaw = (Class<?>) returnParameterized.getRawType();
+      if (returnRaw == declaredRaw) {
+        Type[] beanArguments = returnParameterized.getActualTypeArguments();
+        Type[] declaredArguments = declared.getActualTypeArguments();
+        if (beanArguments.length != declaredArguments.length) {
+          return true;
+        }
         Map<TypeVariable<?>, Type> empty = new LinkedHashMap<>();
         for (int i = 0; i < beanArguments.length; i++) {
           if (!argumentCompatible(declaredArguments[i], beanArguments[i], empty)) {
@@ -685,87 +687,47 @@ public final class SpringBindingMetadataCapture {
         }
         return true;
       }
-      return true;
+      if (declaredRaw.isAssignableFrom(returnRaw)) {
+        // The declared return type realizes the declared raw through its
+        // own hierarchy (CodeRabbit round-5: `Narrow<Order>` with
+        // `Narrow<T> extends Repo<T>` resolves as `Repo<Order>`) — seed
+        // the resolution with the return type's arguments and compare.
+        Map<TypeVariable<?>, Type> seed = new LinkedHashMap<>();
+        TypeVariable<?>[] variables = returnRaw.getTypeParameters();
+        Type[] returnArguments = returnParameterized.getActualTypeArguments();
+        for (int i = 0; i < variables.length && i < returnArguments.length; i++) {
+          seed.put(variables[i], returnArguments[i]);
+        }
+        Object[] resolution = genericArgumentsOf(declaredRaw, returnRaw, seed);
+        if (resolution == null) {
+          // Raw or unresolvable instantiation: Spring's isTypeMatch
+          // REJECTS it against a parameterized member (probed against
+          // 5.3.31) — abstain.
+          return false;
+        }
+        return compareResolvedArguments(declared, resolution);
+      }
+      // An unrelated declared return type carries no generic identity —
+      // fall through to the runtime class, which will reject or resolve.
     }
     Class<?> boundType = (Class<?>) invoke(factory, "getType", bound, Boolean.FALSE);
     if (boundType == null) {
-      return true;
+      // Unreadable without initialization: abstain.
+      return false;
     }
-    return genericArgumentsCompatible(declared, boundType);
-  }
-
-  /**
-   * The declared generic return type of the bound bean's factory method,
-   * reflected off the configuration class; null when unavailable (not a
-   * factory-method bean, unreadable declaring class, no method match, or
-   * a raw/type-variable return — the runtime class is the fallback).
-   * Factory methods WITH parameters are resolved too; overloaded methods
-   * must agree on their generic return type or the shape is ambiguous —
-   * the caller treats ambiguity as incompatible (abstention, the safe
-   * direction).
-   */
-  private static Type factoryMethodGenericReturnType(Object factory, Object definition)
-      throws Exception {
-    String factoryMethod = text(invoke(definition, "getFactoryMethodName"));
-    if (factoryMethod == null) {
-      return null;
-    }
-    Class<?> declaringClass = null;
-    String factoryBean = text(invoke(definition, "getFactoryBeanName"));
-    if (factoryBean != null) {
-      declaringClass = (Class<?>) invoke(factory, "getType", factoryBean, Boolean.FALSE);
-    } else {
-      String definitionClass = text(invoke(definition, "getBeanClassName"));
-      if (definitionClass != null) {
-        declaringClass = tryLoad(definitionClass);
-      }
-    }
-    if (declaringClass == null) {
-      return null;
-    }
-    Type agreed = null;
-    for (Method method : declaringClass.getDeclaredMethods()) {
-      if (!method.getName().equals(factoryMethod)) {
-        continue;
-      }
-      Type returnType = method.getGenericReturnType();
-      if (!(returnType instanceof ParameterizedType)) {
-        continue;
-      }
-      if (agreed == null) {
-        agreed = returnType;
-      } else if (!agreed.equals(returnType)) {
-        // Ambiguous overloads: which method produced the bean is not
-        // observable — abstain rather than guess.
-        return AMBIGUOUS_FACTORY_RETURN;
-      }
-    }
-    return agreed;
-  }
-
-  /** Marker: overloaded factory methods with disagreeing return types. */
-  private static final Type AMBIGUOUS_FACTORY_RETURN = new Type() {
-    @Override
-    public String toString() {
-      return "<ambiguous factory return type>";
-    }
-  };
-
-  /**
-   * True when the bound bean's instantiation of the declared
-   * parameterized type is compatible with the declared generic
-   * arguments. A bean that does not declare the interface generically
-   * (a raw instantiation, or not at all in its closure) carries no
-   * generic constraint.
-   */
-  private static boolean genericArgumentsCompatible(ParameterizedType declared,
-      Class<?> beanType) {
-    Class<?> rawType = (Class<?>) declared.getRawType();
-    Object[] resolution = genericArgumentsOf(rawType, beanType);
+    Object[] resolution = genericArgumentsOf(
+        (Class<?>) declared.getRawType(), boundType, null);
     if (resolution == null) {
-      // Not found, or found as a raw instantiation: no constraint.
-      return true;
+      // Raw or unresolvable instantiation (probed against Spring
+      // 5.3.31's isTypeMatch): REJECTED against a parameterized member.
+      return false;
     }
+    return compareResolvedArguments(declared, resolution);
+  }
+
+  /** Compares the declared arguments against a resolved instantiation. */
+  private static boolean compareResolvedArguments(ParameterizedType declared,
+      Object[] resolution) {
     @SuppressWarnings("unchecked")
     Type[] beanArguments = (Type[]) resolution[0];
     @SuppressWarnings("unchecked")
@@ -784,16 +746,93 @@ public final class SpringBindingMetadataCapture {
   }
 
   /**
+   * The declared generic return type of the bound bean's factory method,
+   * reflected off the user configuration class (the CGLIB-enhanced
+   * subclass is walked to the source class first — its declared methods
+   * may lose generic information, CodeRabbit round-5); null when
+   * unavailable. Factory methods WITH parameters are resolved; ALL
+   * name-matching overloads — including concrete-class returns — must
+   * agree on their return type or the shape is AMBIGUOUS (which method
+   * produced the bean is not observable; abstention, the safe
+   * direction). An unreadable signature (e.g. a type referenced only in
+   * another overload's generic signature being absent from the runtime
+   * classpath, throwing TypeNotPresentException) is also treated as
+   * ambiguous rather than aborting the whole capture.
+   */
+  private static Type factoryMethodGenericReturnType(Object factory, Object definition)
+      throws Exception {
+    String factoryMethod = text(invoke(definition, "getFactoryMethodName"));
+    if (factoryMethod == null) {
+      return null;
+    }
+    Class<?> declaringClass = null;
+    String factoryBean = text(invoke(definition, "getFactoryBeanName"));
+    if (factoryBean != null) {
+      declaringClass = (Class<?>) invoke(factory, "getType", factoryBean, Boolean.FALSE);
+      declaringClass = sourceClass(declaringClass);
+    } else {
+      String definitionClass = text(invoke(definition, "getBeanClassName"));
+      if (definitionClass != null) {
+        declaringClass = tryLoad(definitionClass);
+      }
+    }
+    if (declaringClass == null) {
+      return null;
+    }
+    try {
+      Type agreed = null;
+      for (Method method : declaringClass.getDeclaredMethods()) {
+        if (!method.getName().equals(factoryMethod)) {
+          continue;
+        }
+        Type returnType;
+        try {
+          returnType = method.getGenericReturnType();
+        } catch (Throwable unreadable) {
+          // A signature referencing an absent class: exclude nothing —
+          // this overload might be the producer.
+          return AMBIGUOUS_FACTORY_RETURN;
+        }
+        if (returnType == null) {
+          continue;
+        }
+        if (agreed == null) {
+          agreed = returnType;
+        } else if (!agreed.equals(returnType)) {
+          // Ambiguous overloads: which method produced the bean is not
+          // observable — abstain rather than guess.
+          return AMBIGUOUS_FACTORY_RETURN;
+        }
+      }
+      return agreed;
+    } catch (Throwable unreadableHierarchy) {
+      return AMBIGUOUS_FACTORY_RETURN;
+    }
+  }
+
+  /** Marker: overloaded factory methods with disagreeing return types. */
+  private static final Type AMBIGUOUS_FACTORY_RETURN = new Type() {
+    @Override
+    public String toString() {
+      return "<ambiguous factory return type>";
+    }
+  };
+
+  /**
    * The actual type arguments under which {@code beanType} (or a
    * supertype in its closure, with type variables substituted through
-   * the accumulated instantiation) realizes {@code target}, plus the
-   * active substitution map; null when the target is realized RAW or
-   * not found — both carry no generic constraint.
+   * the accumulated instantiation, seeded from a declared factory
+   * return type's arguments when given) realizes {@code target}, plus
+   * the active substitution map; null when the target is realized RAW
+   * or not found — both REJECTED against a parameterized member
+   * (probed against Spring 5.3.31's isTypeMatch).
    */
-  private static Object[] genericArgumentsOf(Class<?> target, Class<?> beanType) {
+  private static Object[] genericArgumentsOf(Class<?> target, Class<?> beanType,
+      Map<TypeVariable<?>, Type> seed) {
     List<Object[]> frontier = new ArrayList<>();
     Map<TypeVariable<?>, Type> empty = new LinkedHashMap<>();
-    frontier.add(new Object[] {beanType, empty});
+    Map<TypeVariable<?>, Type> initial = seed == null ? empty : seed;
+    frontier.add(new Object[] {beanType, initial});
     Set<String> seen = new LinkedHashSet<>();
     while (!frontier.isEmpty()) {
       Object[] entry = frontier.remove(frontier.size() - 1);
@@ -852,28 +891,60 @@ public final class SpringBindingMetadataCapture {
 
   /**
    * One generic-argument compatibility check, matching Spring 5.3's
-   * generics-as-qualifiers semantics: INVARIANT equality for concrete
-   * classes, wildcard bounds enforced on both sides, nested
-   * parameterized types recursed (the substitution resolving the bean
-   * side's type variables), and unresolved shapes carrying no
-   * constraint.
+   * generics-as-qualifiers semantics (probed against
+   * DefaultListableBeanFactory#isTypeMatch): INVARIANT equality for
+   * concrete classes, COVARIANT matching inside class arrays,
+   * structural comparison of generic arrays, wildcard bounds enforced
+   * on both sides, nested parameterized types recursed with the bean
+   * side's type variables substituted — and REJECTION of unresolved
+   * forms (a raw or type-variable instantiation does not satisfy a
+   * parameterized member; the erasure-era "unresolved matches" reading
+   * was disproved by the probe).
    */
   private static boolean argumentCompatible(Type declared, Type bean,
       Map<TypeVariable<?>, Type> substitution) {
     Type resolvedBean = resolveThrough(bean, substitution);
-    if (isUnresolved(resolvedBean)) {
-      return true;
-    }
     if (declared instanceof WildcardType) {
-      return wildcardAccepts((WildcardType) declared, resolvedBean);
+      if (isUnresolved(resolvedBean)) {
+        return false;
+      }
+      return wildcardAccepts((WildcardType) declared, resolvedBean, substitution);
     }
     if (resolvedBean instanceof WildcardType) {
-      return wildcardAccepts((WildcardType) resolvedBean, declared);
+      if (isUnresolved(declared)) {
+        return false;
+      }
+      return wildcardAccepts((WildcardType) resolvedBean, declared, substitution);
+    }
+    if (declared instanceof GenericArrayType
+        && resolvedBean instanceof GenericArrayType) {
+      return argumentCompatible(
+          ((GenericArrayType) declared).getGenericComponentType(),
+          ((GenericArrayType) resolvedBean).getGenericComponentType(), substitution);
+    }
+    if (isUnresolved(declared) || isUnresolved(resolvedBean)) {
+      // Probed against Spring 5.3.31's isTypeMatch: an unresolved
+      // (raw/type-variable/generic-array) instantiation does not
+      // satisfy a parameterized member — abstain rather than emit a
+      // binding Spring would not have made. (A generic-array PAIR was
+      // already compared structurally above.)
+      return false;
     }
     if (declared instanceof Class && resolvedBean instanceof Class) {
+      Class<?> declaredClass = (Class<?>) declared;
+      Class<?> beanClass = (Class<?>) resolvedBean;
+      if (declaredClass.isArray() && beanClass.isArray()) {
+        return arrayComponentsCompatible(declaredClass, beanClass);
+      }
       // Invariant: Spring does not inject a Repo<Child> bean into a
       // Repo<Parent> member (CodeRabbit round-3 finding 3).
-      return declared.equals(resolvedBean);
+      return declaredClass.equals(beanClass);
+    }
+    if (declared instanceof GenericArrayType
+        && resolvedBean instanceof GenericArrayType) {
+      return argumentCompatible(
+          ((GenericArrayType) declared).getGenericComponentType(),
+          ((GenericArrayType) resolvedBean).getGenericComponentType(), substitution);
     }
     if (declared instanceof ParameterizedType && resolvedBean instanceof ParameterizedType) {
       ParameterizedType declaredParameterized = (ParameterizedType) declared;
@@ -893,35 +964,65 @@ public final class SpringBindingMetadataCapture {
         }
         return true;
       }
-      // Different nested raw types: probed against Spring 5.3.31's
-      // ResolvableType (GenericTypeAwareAutowireCandidateResolver's
-      // check), generics-as-qualifiers matching is EXACT —
-      // Repo<ArrayList<User>> does not satisfy Repo<List<User>>, an
-      // assignable-but-unequal raw is a mismatch.
+      // Different nested raw types: probed against Spring 5.3.31 —
+      // generics-as-qualifiers matching is EXACT (Repo<ArrayList<User>>
+      // does not satisfy Repo<List<User>>).
       return false;
     }
-    return true;
+    // Resolved-but-different argument forms (e.g. a Class against a
+    // ParameterizedType): a known mismatch — reject (CodeRabbit
+    // round-5, probed: Repo<String> does not satisfy Repo<List<User>>).
+    return false;
+  }
+
+  /**
+   * Class arrays are covariant in Java and Spring honors that (probed:
+   * a Repo&lt;Integer[]&gt; bean is injected into a Repo&lt;Number[]&gt;
+   * member; Repo&lt;String[]&gt; is rejected) — compare component types
+   * with assignability, recursing through nested arrays.
+   */
+  private static boolean arrayComponentsCompatible(Class<?> declared,
+      Class<?> bean) {
+    Class<?> declaredComponent = declared;
+    Class<?> beanComponent = bean;
+    while (declaredComponent.isArray() && beanComponent.isArray()) {
+      declaredComponent = declaredComponent.getComponentType();
+      beanComponent = beanComponent.getComponentType();
+    }
+    return declaredComponent.isAssignableFrom(beanComponent);
   }
 
   /**
    * True when {@code other} satisfies the wildcard's bounds: within the
    * upper bounds and above the lower bounds (`? extends User` accepts
    * User and its subtypes; `? super User` accepts User's supertypes).
+   * Parameterized bounds compare recursively.
    */
-  private static boolean wildcardAccepts(WildcardType wildcard, Type other) {
-    if (!(other instanceof Class)) {
-      return true;
-    }
-    Class<?> otherClass = (Class<?>) other;
+  private static boolean wildcardAccepts(WildcardType wildcard, Type other,
+      Map<TypeVariable<?>, Type> substitution) {
     for (Type upper : wildcard.getUpperBounds()) {
-      if (upper instanceof Class && upper != Object.class
-          && !((Class<?>) upper).isAssignableFrom(otherClass)) {
+      if (upper == Object.class) {
+        continue;
+      }
+      if (upper instanceof Class && other instanceof Class) {
+        if (!((Class<?>) upper).isAssignableFrom((Class<?>) other)) {
+          return false;
+        }
+      } else if (upper instanceof ParameterizedType
+          && other instanceof ParameterizedType) {
+        if (!argumentCompatible(upper, other, substitution)) {
+          return false;
+        }
+      } else {
         return false;
       }
     }
     for (Type lower : wildcard.getLowerBounds()) {
-      if (lower instanceof Class
-          && !otherClass.isAssignableFrom((Class<?>) lower)) {
+      if (lower instanceof Class && other instanceof Class) {
+        if (!((Class<?>) other).isAssignableFrom((Class<?>) lower)) {
+          return false;
+        }
+      } else {
         return false;
       }
     }
