@@ -193,9 +193,21 @@ abstract class SourceMetadataScannerRepositoryLayer
     return false;
   }
 
-  /** Checks for a bare @Query spelling (not a qualified or lookalike name). */
+  /**
+   * Checks for a bare @Query spelling (not a qualified or lookalike name).
+   *
+   * <p>#280 R15 T7 (4935586449): the tail is the TextLayer09 seam's
+   * OWN ignorable-tolerant constant, CONSULTED directly (the
+   * transposed-copy rule) — the former ASCII {@code \b} fired at the
+   * {@code $}/Unicode junction, so a lookalike {@code @Query$Other}
+   * matched as a bare @Query (the §11.1 truncated-occurrence class,
+   * NOT covered by that receipt — this is a separate regex) and an
+   * ignorable-suffixed {@code @Query<U+200C>} missed while the
+   * occurrence seam admitted it (the T6 boundary class).
+   */
   private static boolean bareQuerySpelling(String block) {
-    return java.util.regex.Pattern.compile("@Query\\b")
+    return java.util.regex.Pattern.compile(
+            "@Query" + SourceMetadataScannerTextLayer09.IGNORABLE_TOLERANT_TAIL)
         .matcher(stripComments(maskStringLiterals(block == null ? "" : block))).find();
   }
 }

@@ -17,8 +17,16 @@ abstract class SourceMetadataScannerReflectionLayer02 extends SourceMetadataScan
 
 
 
+  // #280 R15 T7 (4935586449): the per-segment LINEAR annotation arm —
+  // the former compact-only @[A-Za-z_][\w.]* backtracked one character
+  // on a spaced qualified annotation (@jakarta . inject . Inject
+  // Helper dep;) and the type capture started INSIDE the first
+  // segment (probed: captured type `a' — the State:157 captured-group
+  // corruption class, with false-attribution potential against a
+  // real short type name; a presence probe returns a FALSE exemption,
+  // so the pinned cell asserts the captured VALUE).
   static final Pattern FIELD_START = Pattern.compile(
-      "(?m)(?:^|[;{}])\\s*(?:@[A-Za-z_][\\w.]*(?:\\s*\\([^;]*\\))?\\s*)*"
+      "(?m)(?:^|[;{}])\\s*(?:@[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*(?:\\s*\\([^;]*\\))?\\s*)*"
           + "(?:(?:public|protected|private|static|final|transient|volatile|strictfp)\\s+)*"
           + "([A-Za-z_$][\\w$.]*(?:\\s*<[^;=(){}]+>)?(?:\\s*\\[\\])*)\\s+");
 

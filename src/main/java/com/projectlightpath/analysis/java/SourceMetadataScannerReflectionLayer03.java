@@ -17,15 +17,21 @@ abstract class SourceMetadataScannerReflectionLayer03 extends SourceMetadataScan
 
 
 
-private static final Pattern SHARED_DECLARATION = Pattern.compile(
+  // #280 R15 T7 (4935586449): BOTH declaration arms carry the
+  // per-segment LINEAR annotation arm — the ReflectionLayer02
+  // FIELD_START corruption class (probed: a spaced qualified
+  // annotation's greedy give-back put the type capture inside the
+  // first segment, captured type `a'); one form, all three
+  // declaration patterns (the transposed-copy rule).
+  private static final Pattern SHARED_DECLARATION = Pattern.compile(
       "(?m)(?:^|[;{}:])\\s*"
           + "(?:(?:final|volatile|transient)\\s+"
-          + "|@[A-Za-z_][\\w.]*(?:\\s*\\([^;]*\\))?\\s*)*"
+          + "|@[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*(?:\\s*\\([^;]*\\))?\\s*)*"
           + "([A-Za-z_$][\\w$.]*(?:\\s*<[^;=(){}]+>)?(?:\\s*\\[\\])*)\\s+");
   private static final Pattern BASIC_FOR_SHARED_DECLARATION = Pattern.compile(
       "(?m)\\bfor\\s*\\(\\s*"
           + "(?:(?:final|volatile|transient)\\s+"
-          + "|@[A-Za-z_][\\w.]*(?:\\s*\\([^;]*\\))?\\s*)*"
+          + "|@[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*(?:\\s*\\([^;]*\\))?\\s*)*"
           + "([A-Za-z_$][\\w$.]*(?:\\s*<[^;=(){}]+>)?(?:\\s*\\[\\])*)\\s+");
 
   static Optional<LocalDeclaration> sharedLocalDeclaration(

@@ -21329,6 +21329,94 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K232 (#280 R15 T7, 4935586449 — the per-site sweep cells for the
+   * compact-only @[A-Za-z_][\\w.]* class). Each FIXED site gets a
+   * RED-or-exemption-receipt pin: the unit arms assert the CAPTURED
+   * VALUE (never extraction-presence — the round-5 probe showed a
+   * presence probe returns a FALSE exemption on the ReflectionLayer
+   * give-back shape); the end-to-end arm asserts the constructor
+   * injection FACT. EXEMPTION receipts (in-tree comments):
+   * TextLayer12.returnType (trailing token, grammar-positioned),
+   * JavacTypeParameterClause.clauseNames (abstain, safe direction),
+   * TextLayer15.INITIALIZER_FIELD (uncaptured type region),
+   * State:23 METHOD arm (uncapped return-type region — now carries
+   * the same per-segment form anyway, the transposed-copy rule).
+   * ReflectionLayer03's SHARED_DECLARATION pair is private; its pin
+   * is ReflectionLayer02's cell + the one-form comment.
+   */
+  @Test
+  void k232SpacedQualifiedAnnotationSweepSites() throws IOException {
+    // (a) TextLayer02.parameterType — the javac-descriptor repair
+    // input renders the clean declared type (pre-fix
+    // `.enterprise.event.ObservesString').
+    assertEquals("Helper232",
+        SourceMetadataScannerTextLayer02.parameterType(
+            "@jakarta . inject . Inject Helper232 h"),
+        "(a) parameterType strips the WHOLE spaced qualified name; "
+            + "value: " + SourceMetadataScannerTextLayer02.parameterType(
+                "@jakarta . inject . Inject Helper232 h"));
+    // (b) State:157 INJECT_FIELD — the CAPTURED type group (3) is the
+    // declared type (probed pre-fix: `. inject . Inject Helper').
+    java.util.regex.Matcher injectField =
+        SourceMetadataScannerState.INJECT_FIELD
+            .matcher("@jakarta . inject . Inject Helper232 dep;");
+    assertTrue(injectField.find(), "(b) the spaced-annotated field matches");
+    assertEquals("Helper232", injectField.group(3),
+        "(b) the CAPTURED type is the declared type — the residue is "
+            + "consumed by the annotation arm, never the type group; "
+            + "captured: " + injectField.group(3));
+    // (c) ReflectionLayer02 FIELD_START — the CAPTURED type is the
+    // declared type (probed pre-fix: `a' via the greedy give-back —
+    // a presence probe would FALSELY exempt this site).
+    java.util.regex.Matcher fieldStart =
+        SourceMetadataScannerReflectionLayer02.FIELD_START
+            .matcher("@jakarta . inject . Inject Helper232 dep;");
+    assertTrue(fieldStart.find(), "(c) the spaced-annotated field matches");
+    assertEquals("Helper232", fieldStart.group(1),
+        "(c) the CAPTURED type is the declared type, never the first "
+            + "segment fragment; captured: " + fieldStart.group(1));
+    // (d) the rendering companion — a spaced qualified capture renders
+    // the clean simple name (pre-fix ` Observes' with the leading
+    // space, the bogus-qualifier fallback).
+    assertEquals("Observes",
+        SourceMetadataScannerTextLayer06.simpleName(
+            "jakarta . enterprise . event . Observes"),
+        "(d) simpleName normalizes internal whitespace before the "
+            + "last-segment cut");
+    assertEquals("Inject",
+        SourceMetadataScannerTextLayer06.simpleName("jakarta.inject.Inject"),
+        "(d-control) byte-identical for compact spellings");
+    // (e) the constructor-extractor pair (FIS:498 + TextLayer11:31):
+    // the spaced-qualified @Inject constructor MINTS its injection
+    // fact (pre-fix FIS:498 captured an EMPTY annotation block and
+    // the fact was lost — the incomplete-scan defect class).
+    Path root = quarkusRoot("quarkus-k232e/src/main/java");
+    write(root, "demo/Helper232.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper232 { }
+        """);
+    write(root, "demo/Host232.java", """
+        package demo;
+        public class Host232 {
+          @jakarta . inject . Inject
+          Host232(Helper232 h) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS,
+        root, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(facts).stream()
+            .filter(item -> item.caller().contains("demo.Host232#<init>"))
+            .count(),
+        "(e) the spaced-qualified @Inject constructor MINTS its "
+            + "injection fact — the annotation block is captured whole "
+            + "(pre-fix FIS:498's block was EMPTY and the fact was "
+            + "silently lost, TextLayer11:31's match missing entirely); "
+            + "facts: " + injectionsFor(facts));
+  }
+
+  /**
    * K229 (#280 R15 T9, 4935586479 — Minor: arguments lost after an
    * ignorable suffix). matcher.end() stops BEFORE the U+200C (the
    * zero-width ignorable-tolerant tail), so the argument cursor — a

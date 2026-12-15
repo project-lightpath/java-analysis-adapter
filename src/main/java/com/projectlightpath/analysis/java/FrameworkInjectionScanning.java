@@ -494,8 +494,18 @@ final class FrameworkInjectionScanning {
       if (cached != null) {
         return cached;
       }
+      // #280 R15 T7 (4935586449): the per-segment LINEAR annotation
+      // arm — the TextLayer11 arm's form, ONE shared extraction rule.
+      // Probed pre-fix: a spaced qualified constructor annotation
+      // (@jakarta . inject . Inject Bean(...)) broke the quoted-name
+      // continuation and g1 captured an EMPTY annotation block (the
+      // constructor's injection fact silently lost — the
+      // incomplete-scan defect class); the fix restores g1 AND the
+      // match offset (the empty-block match's start had shifted to
+      // the space before the constructor name, moving the
+      // ConstructorInfo offset the phantom-site guard consumes).
       Pattern constructor = Pattern.compile(
-          "(?s)((?:(?:@[A-Za-z_][\\w.]*(?:\\([^)]*\\))?\\s*)*))"
+          "(?s)((?:(?:@[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*(?:\\([^)]*\\))?\\s*)*))"
               + "(?:public|protected|private)?\\s*"
               + Pattern.quote(file.simpleTypeName())
               + "\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[^\\{]+)?\\s*\\{");

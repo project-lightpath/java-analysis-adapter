@@ -17,7 +17,19 @@ abstract class SourceMetadataScannerTextLayer12 extends SourceMetadataScannerTex
 
 
 
-  /** Extracts the outer return type, retaining generic arguments for producer matching. */
+  /**
+   * Extracts the outer return type, retaining generic arguments for producer matching.
+   *
+   * <p>#280 R15 T7 (4935586449) — RECEIPTED EXEMPT from the spaced-strip
+   * class: this arm returns the TRAILING token
+   * ({@code parts[parts.length - 1]}), and an annotation residue
+   * strictly PRECEDES the return type in the Java grammar
+   * (annotations, modifiers, return type, name), so the trailing
+   * token is unaffected — probed: the spaced qualified
+   * {@code @jakarta . inject . Inject Helper make()} still renders
+   * {@code Helper}. The compact strip stays AS-IS (a redundant
+   * per-segment change would churn a receipted-exempt site).
+   */
 static String returnType(String declaration) {
     String cleaned = maskAnnotationArguments(stripComments(declaration))
         .replaceAll("@[A-Za-z_][\\w.]*", " ")

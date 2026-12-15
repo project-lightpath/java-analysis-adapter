@@ -30,8 +30,12 @@ final class JavacFrameworkQualifierFamilies {
   /**
    * The textual occurrence pattern of {@code qualifierNames}; used to walk
    * occurrences in textual order, never for value extraction.
+   * #280 R15 T7 (4935586449): the per-segment LINEAR capture — the PAIR
+   * of TextLayer18.qualifierNames' pattern (they must not drift; the
+   * spaced qualified spelling walks the same occurrence order).
    */
-  private static final Pattern TEXTUAL_ANNOTATION_NAME = Pattern.compile("@([A-Za-z_][\\w.]*)");
+  private static final Pattern TEXTUAL_ANNOTATION_NAME =
+      Pattern.compile("@([A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*)");
 
   private JavacFrameworkQualifierFamilies() {}
 

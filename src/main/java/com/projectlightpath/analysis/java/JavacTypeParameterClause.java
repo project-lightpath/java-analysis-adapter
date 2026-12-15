@@ -100,6 +100,13 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
   private static Set<String> clauseNames(String clause) {
     Set<String> names = new HashSet<>();
     for (String segment : splitTopLevel(clause)) {
+      // #280 R15 T7 (4935586449) — RECEIPTED EXEMPT from the spaced-strip
+      // class: the failure mode here is ABSTAIN (a spaced-annotation
+      // residue makes the first token a non-identifier, the
+      // `[A-Za-z_$][\\w$]*` name check rejects, clauseNames yields
+      // nothing, and the caller unparses()) — the SAFE direction per
+      // AGENTS (feeding name comparisons via abstention only, never a
+      // corrupted name).
       String cleaned = segment.replaceAll("@[A-Za-z_][\\w.]*\\s+", "").trim();
       String name = cleaned.split("[\\s<]")[0];
       if (!name.matches("[A-Za-z_$][\\w$]*")) {

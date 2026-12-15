@@ -22,8 +22,17 @@ static String qualify(String name, String packageName) {
   }
 
 static String simpleName(String value) {
-    int dot = value.lastIndexOf('.');
-    return dot < 0 ? value : value.substring(dot + 1);
+    // #280 R15 T7 (4935586449 — the RENDERING COMPANION at the
+    // parseAnnotation seam): internal whitespace is stripped BEFORE
+    // the last-segment cut, so a SPACED qualified capture
+    // (jakarta . enterprise . event . Observes) renders the clean
+    // simple name (Observes) — the former bare lastIndexOf('.')
+    // produced " Observes" (leading space), missed every
+    // annotationQualifiers check, and emitted a bogus fallback
+    // qualifier. Byte-identical for compact spellings.
+    String normalized = value.replaceAll("\\s+", "");
+    int dot = normalized.lastIndexOf('.');
+    return dot < 0 ? normalized : normalized.substring(dot + 1);
   }
 
   /** Checks a token on the source line attributed to a provider call. */

@@ -94,8 +94,15 @@ static String parameterType(String parameter) {
     // `Stringx` and `final\tString\tx` as `finalString`, corrupting
     // the javac-descriptor repair paths (JavacAnnotationAccess,
     // JavacOverloadBijection).
+    // #280 R15 T7 (4935586449): the per-segment LINEAR strip (the
+    // TextLayer19 arm's form) — a spaced qualified annotation loses
+    // its WHOLE qualified name (the former compact @[A-Za-z_][\w.]*
+    // left the `. enterprise . event . Observes' residue, corrupting
+    // the javac-descriptor repair rendering —
+    // `.enterprise.event.ObservesString'). Never the [\w.]* form (the
+    // T8 backtracking class).
     String normalized = parameter.trim()
-        .replaceAll("@[A-Za-z_][\\w.]*", "")
+        .replaceAll("@[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*", "")
         .replaceAll("\\bfinal\\s+", "")
         .trim();
     int nameSeparator = normalized.replaceAll("\\s", " ").lastIndexOf(' ');
