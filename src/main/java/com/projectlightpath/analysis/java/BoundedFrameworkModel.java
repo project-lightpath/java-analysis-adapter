@@ -826,13 +826,13 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
             model.matchingCandidateMetadata(context, scanner, candidate).stream().findFirst().orElse(null);
         AnalysisContext.ResolvedBindingMetadata binding = bindingForCandidate(
             candidate, candidateMetadata, bindingRows);
-        String limitation = limitation(
+        String limitation = limitation(new LimitationRequest(
             certainty, conditionUnknown, profileUnknown, matches.size(),
             request.typeShape(), parameter.type(),
             request.competitorQualifierDeclined(), valuesDeclined,
             request.witnessRetentionAbstention()
                 && certainty == SemanticCallFacts.Certainty.POSSIBLE
-                && definiteArmsHold(request.certaintyRequest()));
+                && definiteArmsHold(request.certaintyRequest())));
         facts.add(model.injectionFact(new InjectionFactRequest(
             context,
             injection,
@@ -869,7 +869,13 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
                   .orElse(null));
     }
 
-    private static String limitation(
+    /**
+     * The limitation builder's inputs (the PMD ExcessiveParameterList
+     * extraction over the nine-parameter form — behavior identical,
+     * placement documented per AGENTS; PLAN-243-CR3-R13 item C adds
+     * witnessCapAloneLowered).
+     */
+    private record LimitationRequest(
         SemanticCallFacts.Certainty certainty,
         boolean conditionUnknown,
         boolean profileUnknown,
@@ -878,7 +884,18 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         String requestedType,
         boolean competitorQualifierDeclined,
         boolean valuesDeclined,
-        boolean witnessCapAloneLowered) {
+        boolean witnessCapAloneLowered) {}
+
+    private static String limitation(LimitationRequest request) {
+      SemanticCallFacts.Certainty certainty = request.certainty();
+      boolean conditionUnknown = request.conditionUnknown();
+      boolean profileUnknown = request.profileUnknown();
+      boolean valuesDeclined = request.valuesDeclined();
+      TypeShapeAuthority typeShape = request.typeShape();
+      String requestedType = request.requestedType();
+      boolean competitorQualifierDeclined = request.competitorQualifierDeclined();
+      boolean witnessCapAloneLowered = request.witnessCapAloneLowered();
+      int matchCount = request.matchCount();
       if (certainty == SemanticCallFacts.Certainty.DEFINITE) {
         return null;
       }
