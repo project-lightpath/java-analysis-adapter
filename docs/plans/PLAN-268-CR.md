@@ -399,8 +399,11 @@ is superseded by the fix.
 
 The N2 tag change contradicts the §1.3-era prose —
 JavacFrameworkConditionValues:78 ("answeredConflict-state"), the class
-javadoc :71-86, FrameworkConditionProfileValues:118-121, and §1.3's
-own wording — all revised to the ordinary-evidence semantics
+javadoc :71-86, FrameworkConditionProfileValues:118-121, §1.3's own
+wording, AND the axis-14 cell's comment + name
+(GeneratedConditionSurfaceMatrixTest:304-312 — the pass-2 convergence
+round's addendum: the cell narrates the superseded fail-close and its
+name encodes it) — all revised to the ordinary-evidence semantics
 (mirror-provable conflicts keep `answeredConflict`; the trusted arm's
 sources are ordinary evidence).
 
