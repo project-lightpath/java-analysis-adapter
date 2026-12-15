@@ -144,7 +144,14 @@ abstract class SourceMetadataScannerConfigurationLayer
     return false;
   }
 
-  private static boolean dependencyContains(Path entry, String relative) {
+  /**
+   * Checks whether one declared binary entry contains the relative
+   * classfile: a directory resolves the path, a jar consults the
+   * archive. Package-private: {@link WildcardBindingUniverse} shares
+   * this shape for its rung-5 binary consult (#264; the CPD gate
+   * forced the single declaration — behavior identical).
+   */
+  static boolean dependencyContains(Path entry, String relative) {
     if (!Files.exists(entry)) {
       return false;
     }

@@ -1,12 +1,10 @@
 package com.projectlightpath.analysis.java;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.zip.ZipFile;
@@ -289,26 +287,14 @@ final class WildcardBindingUniverse {
 
   /**
    * True when one declared binary entry contains the relative
-   * classfile (the {@code dependencyContains} shape: a directory
-   * resolves the path, a jar consults the archive). A declared entry
-   * that exists but cannot be read fails CLOSED ({@link #jarReadable}
-   * consults the same shape for the health gate).
+   * classfile — the shared {@code dependencyContains} shape (a
+   * directory resolves the path, a jar consults the archive; a
+   * declared entry that exists but cannot be read fails CLOSED, and
+   * {@link #jarReadable} consults the same shape for the health gate).
    */
   static boolean binaryEntryDeclares(Path entry, String relative) {
-    if (!Files.exists(entry)) {
-      return false;
-    }
-    if (Files.isDirectory(entry)) {
-      return Files.isRegularFile(entry.resolve(relative));
-    }
-    if (!entry.toString().toLowerCase(Locale.ROOT).endsWith(".jar")) {
-      return false;
-    }
-    try (ZipFile archive = new ZipFile(entry.toFile())) {
-      return archive.getEntry(relative) != null;
-    } catch (IOException error) {
-      return false;
-    }
+    return SourceMetadataScannerConfigurationLayer
+        .dependencyContains(entry, relative);
   }
 
   /** True when the jar opens (the health-gate counterpart of the contains check). */
