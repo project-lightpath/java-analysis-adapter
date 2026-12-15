@@ -54,9 +54,36 @@ compiler's file naming.
 
 **Lint folds** — PMD forced the GodClass split
 (`WildcardBindingUniverse`), the CC decompositions (adjudicate,
-inheritedMemberAdjudication), the jarReadable unused-local fix, and
-confirmed the orphaned repository helpers' deletion
-(declaresQueryType/inheritedQueryMemberType).
+inheritedMemberAdjudication), the CPD dedupe (dependencyContains
+shared with the ConfigurationLayer, package-private widening), the
+orphaned repository helpers' deletion
+(declaresQueryType/inheritedQueryMemberType), and two reviewed GodClass
+baseline entries (the #244 degenerate-TCC pattern; fingerprints derived
+from the validator's own canonical JSON).
+
+**REVIEW_264 (adversarial implementation round 1, NEEDS-WORK 0.90)**
+— one MAJOR folded as a review-driven triple (RED_264_02/GREEN_264_02):
+the type-parameter extraction missed legal shapes (generic return
+types, annotated type parameters) and fell through toward PROVEN — the
+fabrication direction — while its javadoc claimed an abstention that
+did not exist (probe-confirmed). The fix: annotations stripped off
+type-parameter names, generic returns spanned, and the ABSTENTION the
+javadoc claimed implemented for real (an unparseable list ⇒ null ⇒
+UNPROVABLE, never PROVEN); header sites pass List.of() so null is
+unambiguous; four new cells pin the shapes (the method-arm cells
+exercised a fixture-order subtlety — the grammar's only legal order
+puts annotations before the type parameter, REVIEW_264's own red-hunt
+finding); a first backstop draft regressed the repository cells
+(JpaRepository's extends-clause generics read as a type-parameter
+list) and was scoped to the declarator. Four minors folded: rung 6b's
+local-class arm added (a `$digit` owner segment, defense-in-depth);
+the both-canonical arm's missing declare-the-name check and the
+single-static-FIELD over-decline ledgered in entry 9 (both
+safe-direction); java.lang already ledgered. Everything else verified
+clean: rung-by-rung plan alignment, the repository lane mapping
+against the fact-minting path, strict-path preservation at all three
+opt-in sites, marker narrowing at all three call sites, the cache
+lifecycle, the orphan sweep, and the pins' discriminating power.
 
 **EVIDENCE_264** — ledger entry 9 rewritten (the residual closed for
 every shape the declared universe can prove; the marker's narrowed
