@@ -233,6 +233,13 @@ public final class SpringBindingMetadataCapture {
       // ambiguous overloads abstain.
       Class<?> productType;
       if (factoryMethod != null) {
+        // The CR2 residual (restored after the round-9 gate refactor): a
+        // GENERATED runtime product abstains even when the declared return
+        // type is resolvable — the generated class is never emitted as a
+        // candidate nor reflected for bindings.
+        if (isGeneratedName(type.getName())) {
+          continue;
+        }
         productType = producerIdentityType(factory, definition, type);
         if (productType == null) {
           continue;
