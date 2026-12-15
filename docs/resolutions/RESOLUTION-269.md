@@ -79,7 +79,7 @@ activeness, or attribution the observed surface does not prove.
 ## Gates (run on helios08, 2026-12-15, offloaded per coordinator)
 
 At GREEN head `dc0f34f3` and confirmed again at `a36a5388`, `34247ddb`,
-`d06fd202`, and `6d97c374` (the re-review-fix heads; logs
+`d06fd202`, `6d97c374`, and `e4da6e31` (the re-review-fix heads; logs
 `/tmp/269-adapter-test-*.log`, `/tmp/269-java-lint-*.log` on helios08):
 
 - `make adapter-test`: BUILD SUCCESS, exit 0 — zero failures across all
@@ -217,6 +217,35 @@ fixed in GREEN_269d (`6d97c374`, RED_269d before it):
 Gates at `6d97c374`: adapter-test exit 0 (332 tests, zero failures),
 java-lint exit 0 (logs `/tmp/269-adapter-test-5.log`,
 `/tmp/269-java-lint-5.log` on helios08); the H lane is 57/57.
+
+## CodeRabbit re-review round 4 (head 363a4864, 06:56/06:57Z)
+
+Two follow-ups on the round-3 threads — both resolved in GREEN_269e
+(`e4da6e31`, RED_269e before it), each verified against real Spring
+5.3.31 semantics (jars fetched fresh on helios08; probe:
+`ResolvableType.forClassWithGenerics(...)` matching, the check
+`GenericTypeAwareAutowireCandidateResolver` uses):
+
+1. **Nested raw exactness** (invariance thread): `Repo<List<User>>`
+   does NOT accept `Repo<ArrayList<User>>` — Spring's
+   generics-as-qualifiers matching is exact at every nesting level
+   (probed: A `Repo<List<User>> <- Repo<ArrayList<User>>` = false; B a
+   class implementing `Repo<ArrayList<User>>` = false; D top-level
+   subtype = false). The previous hierarchy-resolving branch accepted
+   the assignable-but-unequal raw; it now requires equal raws and
+   abstains otherwise (H44; equal-nested control H44b).
+2. **Factory methods with parameters** (factory-return thread): the
+   return-type lookup no longer matches only zero-argument methods —
+   `Repo<Order> orderRepoBean(Dependency dep)` resolves its declared
+   generics (H43/H43b); overloaded methods must agree on their generic
+   return type, and disagreeing overloads mark the shape ambiguous —
+   which method produced the bean is not observable — so the binding
+   abstains (H43c, the safe direction).
+
+Gates at `e4da6e31`: adapter-test exit 0 (332 tests, zero failures),
+java-lint exit 0; the H lane is 62/62. All seven ORIGINAL CodeRabbit
+threads are resolved by CodeRabbit; the remaining open threads are the
+round-3/4 follow-ups awaiting its next pass.
 
 ## Review-loop record
 
