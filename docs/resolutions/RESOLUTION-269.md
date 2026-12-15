@@ -80,9 +80,10 @@ activeness, or attribution the observed surface does not prove.
 
 At GREEN head `dc0f34f3` and confirmed again at `a36a5388`, `34247ddb`,
 `d06fd202`, `6d97c374`, `e4da6e31`, `26644752`, `db9b6156`,
-`b2968b1c`, and `dd43daa9` (the re-review-fix heads; logs
-`/tmp/269-adapter-test-*.log` on helios08 for the first nine,
-`/tmp/269-local-*.log` locally for the last — the gate-host fallback):
+`b2968b1c`, `dd43daa9`/`171895e1`, and `57f5d9ea` (the re-review-fix
+heads; logs `/tmp/269-adapter-test-*.log` and
+`/tmp/269-java-lint-*.log` on helios08, `/tmp/269-local-*.log` locally
+for the two fallback rounds):
 
 - `make adapter-test`: BUILD SUCCESS, exit 0 — zero failures across all
   surefire executions (final default-execution summary 332 tests, 0
@@ -414,6 +415,58 @@ LOCALLY per the coordinator's fallback guidance at `dd43daa9` and
 again at `171895e1`: adapter-test exit 0 (332 tests, zero failures),
 java-lint exit 0 (`/tmp/269-local-adapter-test*.log`,
 `/tmp/269-local-java-lint*.log`); the H lane is 79/79.
+
+## CodeRabbit re-review round 10 (head 3fe1190f, 15:24/15:29Z)
+
+Twelve findings (ten new + two follow-ups) — all fixed in GREEN_269l
+(`57f5d9ea`, RED_269l `35000ce0` before it; eight cells verified red
+pre-fix):
+
+1. **H8 discrimination** (Minor): the member requests a RAW List so
+   only the collection guard abstains it.
+2. **H29e edge** (Minor): an inbound edge isolates the candidate-side
+   product-scope check.
+3. **H46 discrimination** (Minor): both overloads independently pass
+   Rule E (a concrete `UserRepo implements Repo<User>` return plus the
+   parameterized `Repo<User>` return).
+4. **H55 clobber** (Minor): a unique per-run relative name — the cell
+   never deletes or clobbers a pre-existing working-directory file.
+5. **H35 discrimination** (Minor): the two qualified members request
+   DIFFERENT types so Rule B cannot mask the qualifier guards.
+6. **Short temp prefix** (Minor): `.cr-` — their Corretto probe showed
+   a 255-character basename plus the old suffix overflowing the
+   filename limit.
+7. **FactoryBean-returned producers** (Major): a `@Bean` method
+   returning a FactoryBean routes to the CR3 observability rule —
+   product identity from the non-initializing type lookup, product
+   scope and activeness from the factory instance (the singleton); a
+   non-singleton product abstains (H58), a singleton product with an
+   edge emits the PRODUCT identity (H58b).
+8. **Lazy eager flag** (Minor): `isEagerFactory` consults the
+   definition — a LAZY definition never earns the eager flag (their
+   probe: product creations zero after refresh) (H59; the mini gains
+   `isLazyInit` and the lazy-factory registration).
+9. **Optional-constructor selection** (Major, Rule F): when the class
+   has a public no-arg constructor and the chosen constructor is the
+   `@Autowired` (skippable) one, Spring may have run the no-arg (their
+   probe) — proof that the autowired constructor ran is EVERY
+   parameter satisfied (type-match ∩ edge); without it the whole
+   constructor abstains (H60), with it both bindings emit (H60b).
+10. **Mixed array forms** (follow-up): a raw `List[]` component under
+    a declared `List<User>[]` carries no constraint (H61a); the
+    parameterized mismatch still rejects (H61b).
+11. **Non-initializing metadata loads** (Minor): `tryLoad` uses
+    `Class.forName(name, false, loader)` — a marker-writing static
+    block stays silent during capture (H63).
+12. **Parameterized wildcard bounds** (follow-up): the upper bound
+    resolves through the bean's supertype closure SEEDED with the
+    bean's own arguments (`ArrayList<User>` under `? extends
+    List<User>`, H62a/b); parameterized lower bounds match exactly
+    (H62c/d).
+
+Gates at `57f5d9ea` (helios08 back online): adapter-test exit 0 (332
+tests, zero failures), java-lint exit 0; the H lane is 91/91 (logs
+`/tmp/269-adapter-test-11.log`, `/tmp/269-java-lint-11.log`).
 
 ## Review-loop record
 
