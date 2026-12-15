@@ -118,8 +118,13 @@ transposed-copy drift.
    producer evidence stays (pre-fix the false veto); K225c (REV 4):
    the spaced-producer spelling of the same shape. The
    ordinary-sibling-namesake control (K207-era) keeps the veto.
-   NOTE: compact-unit cells need the release-25 lane (the
-   K116b/compact precedent shapes) — the cells run javaRelease(25).
+   NOTE: compact-unit cells need the release-25 lane — REV 7
+   (round-6 finding 2) re-points the precedent citation to the
+   #266 CR2-4 compact-sibling cells:
+   JavacBinaryNameMigrationTest.compactSiblingUnitDoesNotProveDeclarationChainBinaries
+   (:759-792) and SpiSuperTypeConsistencyTest (:171-220) — the
+   former "K116b" label was a dangling citation (no such cell
+   exists). The cells run javaRelease(25).
    MUTATION (M49): revert the compact-skip → all K225 arms red.
    STALE-PROSE (REV 4): the shared helper's javadoc
    (InheritedInjectionKeys:732-737) gains the compact-skip note,
@@ -220,7 +225,22 @@ transposed-copy drift.
    byte-identically to today (the whitespace skip stays on the
    `(`-detection path only). This is strictly safer than sweeping
    every `AnnotationOccurrence.source()` consumer for a dropped-
-   space delta. RED (K229): a Spring `@RequestMapping<U+200C>("/x")`-shaped
+   space delta). REV 7 (round-6 finding 1 — the no-argument-list
+   branch specified): on an ignorable-tail annotation with NO `(`
+   (the common shape, e.g. `@RequestMapping\u200C String x;`),
+   `argumentCursorPastIgnorables` (16) > `matcher.end()` (15) and
+   the literal two-substring formula THROWS
+   StringIndexOutOfBoundsException — probed. The branch is
+   pinned: record the NAME ONLY through `matcher.end()`,
+   arguments EMPTY, the ignorable NOWHERE — byte-identical to
+   today's recording for this shape. K229's matrix ADDS the
+   no-args ignorable-tail arm and (exact-boundary spelling) the
+   empty-args `()` form; every prior K229 arm carried an
+   argument list, so this boundary was in no probe — reachable
+   the moment T9 lands via T6's own K227 fixture
+   (`@Observes\u200C`, no args) flowing through
+   annotationOccurrences. M52's revert target covers the branch
+   too. RED (K229): a Spring `@RequestMapping<U+200C>("/x")`-shaped
    cell pins the argument capture AND the clean identity (the
    K201y family precedent); a spaced-legal-spelling control arm
    pins `@RequestMapping ("/x")` records unchanged. MUTATION (M52):
@@ -580,3 +600,20 @@ authorization.
      replaced with the pin itself: K224 keeps the COMPACT
      `@Inject` spelling (spaced-qualified constructor spellings
      belong to T7's K-cells — K224 runs before T7).
+- REV 7 (2026-12-15): adversarial plan-review round 6 folded
+  (2 actionable, confidence 93 — one more fold to the zero bar):
+  1. (Minor) T9's no-argument-list branch specified — an
+     ignorable-tail annotation with NO `(` (e.g.
+     `@RequestMapping\u200C String x;`) makes
+     argumentCursorPastIgnorables > matcher.end() and the
+     literal SPLICE formula THROWS (probed). The branch records
+     the NAME ONLY (arguments empty, ignorable nowhere,
+     byte-identical to today); K229's matrix gains the no-args
+     ignorable-tail arm and the empty-args `()` spelling;
+     M52's revert target covers the branch. Reachable the
+     moment T9 lands via T6's K227 fixture.
+  2. (Nit) T4's release-25 lane citation re-pointed — "K116b"
+     was a dangling label (no such cell exists); the real
+     compact-sibling precedents are the #266 CR2-4 cells
+     (JavacBinaryNameMigrationTest:759-792,
+     SpiSuperTypeConsistencyTest:171-220).
