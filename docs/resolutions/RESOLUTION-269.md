@@ -552,3 +552,25 @@ Gates at `c26e13f2` (rebased onto the coordinator's main merge
 `5e3bfa12`): adapter-test exit 0 (332 tests, zero failures),
 java-lint exit 0; the H lane is 102/102 (logs
 `/tmp/269-adapter-test-13.log`, `/tmp/269-java-lint-13.log`).
+
+### Round-12 follow-ups (18:49Z pass)
+
+- **Jackson path serialization** (H12 thread): `jsonPath` serializes
+  through Jackson — every JSON control character is escaped (a newline
+  or tab in a valid path no longer breaks the document); H12b
+  round-trips a quote-bearing path through the parsed document.
+- **The join test** (FactoryBean-producer thread): the new e2e
+  scenario `spring-binding-factory-producer-join` matches the captured
+  row against the SCANNED `@Bean` producer candidate through the real
+  adapter pipeline — the consumer's `@Autowired SingletonDemoFactory`
+  field fact grades DEFINITE with `claim=resolved_bean_binding` and
+  the binding evidence (`candidateMetadataId=widget`,
+  `candidateId=demo.Config#widget()`,
+  `bindingMetadataId=binding-consumer-factory`). Discriminating check
+  run: flipping the row's `candidateType` to the pre-fix product
+  identity (`demo.Widget`) breaks the join and fails the scenario.
+
+Gates at `767d5569`: adapter-test exit 0 (333 tests, zero failures —
+the join scenario added one), java-lint exit 0; the H lane is 102/102
+and the e2e suite 98/98 (logs `/tmp/269-adapter-test-14.log`,
+`/tmp/269-java-lint-14.log` on helios08).
