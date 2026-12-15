@@ -905,7 +905,14 @@ without authorization)
   name-side-dim injection parameter carries the scalar type and can
   match a scalar binding row (admit-direction); post-normalization
   the `[]` type declines the row — receipted by the adapter-test
-  green run (no fixture exercises name-side dims there). CR-6's
+  green run (no fixture exercises name-side dims there);
+  `JavacInjectionTypeShapes:77` (`hasReceiverParameter`'s
+  `.name()` read) — unchanged for compilable inputs (a legal
+  parameter cannot be named `this`); the uncompilable `Consumer
+  this[]` shape flips non-receiver→receiver, i.e. whole-site
+  abstention — decline-direction, fail-closed, receipted
+  (plan-review round 6, the last straggler: the accessor-level
+  sweep found no other Parameter consumer). CR-6's
   clause applies VERBATIM: no existing cell
   may flip without a behavioral receipt; where no cell covers the
   shape (the (d)/(g) widenings), the receipt names the behavior change
