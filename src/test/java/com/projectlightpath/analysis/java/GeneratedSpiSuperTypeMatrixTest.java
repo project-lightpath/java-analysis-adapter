@@ -28,7 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
  * (servlet, websocket-endpoint, websocket-handler, jms-listener) × the
  * superclass-reference JLS matrix of PLAN-266 §2. The quartz rows are
  * EXCLUDED (LEGACY-consult registry data; their pins live in
- * {@code QuartzSpiMigrationPinTest} at REFACTOR).
+ * {@code QuartzSpiMigrationPinTest}, landed with the REFACTOR).
  *
  * <p>RED discipline (PLAN-266 §2.1): every ADMIT-shaped cell FAILS on
  * the unchanged tree (nothing mints for these surfaces today — the
@@ -223,8 +223,8 @@ final class GeneratedSpiSuperTypeMatrixTest {
   }
 
   // ------------------------------------------------------------------
-  // Axis 7 — inherited member namesake (Base → Outer → Usage; the
-  // arm-B lived-bug class; decline, matrix row 6).
+  // Axes 6-7 — same-package / same-CU-top-level namesake files and the
+  // inherited member namesake (declines; rows 4b/5/6/12).
   // ------------------------------------------------------------------
 
   private void axis7InheritedNamesakeDecline(List<DynamicTest> tests, SpiRowSpec row) {
@@ -232,17 +232,19 @@ final class GeneratedSpiSuperTypeMatrixTest {
       Path root = root(row, "same-cu-top-level");
       writeStubs(root, "jakarta", row);
       // Same-CU top-level namesake, NO import (the legal shape — with a
-      // canonical single-type import javac rejects the CU): the clause
-      // binds the namesake, and the importedTypes-only arm declines the
-      // simple spelling mechanically. Guards the wildcard-exclusion
-      // discipline against a future on-demand-fallback regression
-      // (impl-review round 1, finding 1 — the axis-8 cell covers the
-      // wildcard channel only).
+      // canonical single-type import javac rejects the CU; the namesake
+      // itself is package-private so the two-top-level-types CU is legal,
+      // JLS 7.6 — impl-review round 2, finding 1): the clause binds the
+      // namesake, and the importedTypes-only arm declines the simple
+      // spelling mechanically. Guards the wildcard-exclusion discipline
+      // against a future on-demand-fallback regression (impl-review
+      // round 1, finding 1 — the axis-8 cell covers the wildcard
+      // channel only).
       String simple = simpleNameOf(jakartaFqn(row));
       String decl = row.clause() == ClauseForm.EXTENDS ? "class" : "interface";
       writeUsage(root, "package demo;\n"
           + paramImports(row, "jakarta")
-          + "\npublic " + decl + " " + simple + " { }\n"
+          + "\n" + decl + " " + simple + " { }\n"
           + "public class Usage " + clause(row, simple) + " {\n"
           + allMembers(row, "public") + "}\n");
       assertAllMembers(row, analyze(temp, framework(row), root,

@@ -10,11 +10,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The #266 registry-b generated-matrix support (RED stage): the
- * test-declared SPI row specs the GREEN registry will carry, and the
- * shared fixture/assertion builders. Per PLAN-266 §2.1: the JLS matrix
- * is IDENTICAL per row — only the canonical set and the harness vary —
- * and cells are GENERATED so no family can skip a matrix cell.
+ * The #266 registry-b generated-matrix support: the SPI row specs
+ * (delegated to the production {@code SpiSuperTypeRegistry} — one
+ * source of truth) and the shared fixture/assertion builders. Per
+ * PLAN-266 §2.1: the JLS matrix is IDENTICAL per row — only the
+ * canonical set and the harness vary — and cells are GENERATED so no
+ * family can skip a matrix cell.
  *
  * <p>GREEN form (the #262 pilot's RED discipline, now collapsed): the
  * row specs delegate to the production {@code SpiSuperTypeRegistry}
