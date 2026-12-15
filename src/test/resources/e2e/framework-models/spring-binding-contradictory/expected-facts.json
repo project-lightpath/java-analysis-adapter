@@ -1,0 +1,71 @@
+{
+  "scenarioId": "framework-models/spring-binding-contradictory",
+  "matrixProvenance": {
+    "caseId": "spring-binding-contradictory",
+    "expectedRelationship": null,
+    "note": "G5b (D3 guard red cell): two selected+active rows, X's candidates row active, Y's inactive \u2014 matches collapse to [X] with eligibleCandidateCount 2, so the pre-guard ladder fires exactActiveSet DEFINITE; the guard blocks both arms to POSSIBLE."
+  },
+  "analysisContext": {
+    "kind": "spring-binding-metadata",
+    "note": "G5b (D3 guard red cell): two selected+active rows, X's candidates row active, Y's inactive \u2014 matches collapse to [X] with eligibleCandidateCount 2, so the pre-guard ladder fires exactActiveSet DEFINITE; the guard blocks both arms to POSSIBLE.",
+    "frameworkBindingMetadata": {
+      "candidates": [
+        {
+          "id": "accountRepository",
+          "candidateType": "demo.AccountRepository",
+          "kind": "repository",
+          "active": true
+        },
+        {
+          "id": "inMemoryAccountRepository",
+          "candidateType": "demo.InMemoryAccountRepository",
+          "kind": "component",
+          "active": false
+        }
+      ],
+      "resolvedBindings": [
+        {
+          "id": "binding-x",
+          "injectionOwner": "demo.AccountService",
+          "injectionMember": "<init>",
+          "injectionType": "demo.AccountRepository",
+          "parameterIndex": 0,
+          "candidateId": "demo.AccountRepository",
+          "selected": true,
+          "active": true,
+          "selectionReason": "runtime-observed container binding"
+        },
+        {
+          "id": "binding-y",
+          "injectionOwner": "demo.AccountService",
+          "injectionMember": "<init>",
+          "injectionType": "demo.AccountRepository",
+          "parameterIndex": 0,
+          "candidateId": "demo.InMemoryAccountRepository",
+          "selected": true,
+          "active": true,
+          "selectionReason": "runtime-observed container binding"
+        }
+      ]
+    }
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "dependency_injection",
+      "caller": "spring:injection:demo.AccountService#<init>(AccountRepository)",
+      "callee": "demo.AccountRepository#<init>",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "bean_candidate",
+          "attributes": {
+            "candidateCount": "2",
+            "candidateId": "demo.AccountRepository"
+          }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}
