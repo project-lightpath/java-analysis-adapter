@@ -21158,6 +21158,160 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K226 (#280 R15 T5, 4935586428 — Minor: the METHOD pattern's
+   * literal `throws ` accepts exactly one ASCII space). A child
+   * override whose throws-list token starts on the NEXT LINE (or
+   * after a tab, or across a CRLF) is NOT extracted — its key is
+   * absent from declaredInitializerKeys, classifyRetention reads the
+   * absence as CERTAIN retention, and the base @Inject initializer
+   * the child overrides ships certainly retained (the
+   * false-CERTAIN-retention class — the false-DEFINITE (admit)
+   * direction per AGENTS, NEVER decline-direction). GREEN: the
+   * shared METHOD pattern accepts any Java whitespace after
+   * `throws` (throws\s+). All three spellings (newline, tab, CRLF)
+   * suppress the same inherited initializer as the one-line control.
+   * Mutation M50: revert to the `throws ` literal -> all three
+   * whitespace arms red, the one-line control green.
+   */
+  @Test
+  void k226SplitLineThrowsOverrideSuppressesInitializer() throws IOException {
+    // (a) the NEWLINE spelling — the bot's step-by-step shape.
+    Path newlineRoot = quarkusRoot("quarkus-k226a/src/main/java");
+    write(newlineRoot, "demo/Helper226.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper226 { }
+        """);
+    write(newlineRoot, "demo/Base226.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base226 {
+          @Inject public void init(Helper226 h) { }
+        }
+        """);
+    write(newlineRoot, "demo/Child226.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child226 extends Base226 {
+          public void init(Helper226 h) throws
+        RuntimeException { }
+        }
+        """);
+    SemanticCallFacts newline = analyze(AnalysisContext.Framework.QUARKUS,
+        newlineRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(newline).stream()
+            .filter(item -> item.caller().contains("demo.Base226#init"))
+            .count(),
+        "(a) the NEWLINE split of the throws-list token: the child "
+            + "override IS extracted and suppresses the base's inherited "
+            + "initializer (pre-fix the child was unextracted, the "
+            + "absence read as CERTAIN retention, and the false "
+            + "certain-witnessed fact shipped — 4935586428); facts: "
+            + injectionsFor(newline));
+    // (b) the TAB spelling — the old literal missed it too, same cell.
+    Path tabRoot = quarkusRoot("quarkus-k226b/src/main/java");
+    write(tabRoot, "demo/Helper226.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper226 { }
+        """);
+    write(tabRoot, "demo/Base226.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base226 {
+          @Inject public void init(Helper226 h) { }
+        }
+        """);
+    write(tabRoot, "demo/Child226.java",
+        "package demo;\n"
+            + "import jakarta.enterprise.context.ApplicationScoped;\n"
+            + "@ApplicationScoped\n"
+            + "public class Child226 extends Base226 {\n"
+            + "  public void init(Helper226 h) throws\tRuntimeException { }\n"
+            + "}\n");
+    SemanticCallFacts tab = analyze(AnalysisContext.Framework.QUARKUS,
+        tabRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(tab).stream()
+            .filter(item -> item.caller().contains("demo.Base226#init"))
+            .count(),
+        "(b) the TAB spelling: suppresses identically; facts: "
+            + injectionsFor(tab));
+    // (c) the CRLF spelling — the whole declaration may carry
+    // Windows line endings.
+    Path crlfRoot = quarkusRoot("quarkus-k226c/src/main/java");
+    write(crlfRoot, "demo/Helper226.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper226 { }
+        """);
+    write(crlfRoot, "demo/Base226.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base226 {
+          @Inject public void init(Helper226 h) { }
+        }
+        """);
+    write(crlfRoot, "demo/Child226.java",
+        "package demo;\r\n"
+            + "import jakarta.enterprise.context.ApplicationScoped;\r\n"
+            + "@ApplicationScoped\r\n"
+            + "public class Child226 extends Base226 {\r\n"
+            + "  public void init(Helper226 h) throws\r\n"
+            + "  RuntimeException { }\r\n"
+            + "}\r\n");
+    SemanticCallFacts crlf = analyze(AnalysisContext.Framework.QUARKUS,
+        crlfRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(crlf).stream()
+            .filter(item -> item.caller().contains("demo.Base226#init"))
+            .count(),
+        "(c) the CRLF spelling: suppresses identically; facts: "
+            + injectionsFor(crlf));
+    // the ONE-LINE control: the already-supported spelling stays.
+    Path oneLineRoot = quarkusRoot("quarkus-k226d/src/main/java");
+    write(oneLineRoot, "demo/Helper226.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper226 { }
+        """);
+    write(oneLineRoot, "demo/Base226.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base226 {
+          @Inject public void init(Helper226 h) { }
+        }
+        """);
+    write(oneLineRoot, "demo/Child226.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child226 extends Base226 {
+          public void init(Helper226 h) throws RuntimeException { }
+        }
+        """);
+    SemanticCallFacts oneLine = analyze(AnalysisContext.Framework.QUARKUS,
+        oneLineRoot, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(oneLine).stream()
+            .filter(item -> item.caller().contains("demo.Base226#init"))
+            .count(),
+        "the ONE-LINE control: the already-supported spelling "
+            + "suppresses as before (unchanged); facts: "
+            + injectionsFor(oneLine));
+  }
+
+  /**
    * K209i (PLAN-243-CR3-R13 item A — the isInheritedIntoPackage
    * sibling close-in, thread 4923679861's class-closure obligation):
    * the shadow walk's member-accessibility table carries the SAME
