@@ -1241,10 +1241,17 @@ final class InheritedInjectionKeys {
       SourceMetadataScannerState.TypeInfo type,
       String typeName) {
     SourceMetadataScanner scanner = survey.scanner();
-    if (typeName.equals(survey.baseTypeName())
-        || !InheritedSuperclassResolution.extendedSuperclass(scanner, file, typeName)
-            .map(survey.baseTypeName()::equals)
-            .orElse(false)) {
+    // R14 Fix C (the bot's 4925276778): children reach this check ONLY
+    // through the scan-local index keyed by the RESOLVED superclass
+    // (childrenBySuperclass.getOrDefault(baseTypeName, ...) — the
+    // index build resolved extendedSuperclass ONCE per child), so the
+    // second resolution here recomputed a value already known to be
+    // survey.baseTypeName() — tautologically redundant, and for simple
+    // superclass names it re-scanned the selected files per child (the
+    // N×M cost the index removed). DELETED; the same-name check stays
+    // as the self-witness guard. Behavior-identical for the sole
+    // caller (no test callers; the full green suite is the pin).
+    if (typeName.equals(survey.baseTypeName())) {
       return null;
     }
     // #278 item 1 (4920894523 — MAJOR, Data Integrity): the witnessing
