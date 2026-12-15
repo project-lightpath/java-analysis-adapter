@@ -1343,7 +1343,7 @@ class SpringBindingMetadataCaptureTest {
     // The inner bean's constructor points are skipped; the sibling's
     // binding survives.
     assertEquals(1, envelope.path("resolvedBindings").size());
-    assertEquals("sibling", onlyBinding(envelope).path("injectionOwner").asText());
+    assertEquals("demo.Sibling", onlyBinding(envelope).path("injectionOwner").asText());
   }
 
   /** H34: an autowire-candidate=false type-match singleton is not
