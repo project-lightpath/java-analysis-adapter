@@ -1053,19 +1053,25 @@ VALID against the tree; the same protocol)
   never package-level types), release-25-gated so no pre-25 cell can
   flip; the full adapter-test suite is the regression gate. The
   same-CU lexical checks stay untouched (a compact unit is its own
-  CU). FOURTH MANIFESTATION (plan-review round 2, finding 1 — a
-  ledger'd release-25 residual, NOT fixed in-PR): the delegated
-  resolver's own same-package arm
-  (`TextLayer21.resolveContractType:62-70`,
-  `file.simpleTypeName().equals(normalized)`) matches a compact
-  unit's scanner-derived implicit-class name — not referable from a
-  sibling CU per the same javac precedent — affecting NON-SPI
-  consumers (Spring Data gate, fragment/configuration layers,
-  inherited-observer) at release 25; BENIGN for the #266 rows (the
-  returned name flows only into `selectedTypeFile`, which never
-  matches a compact unit — the implicit class is not a textual
-  declaration, so `typeContaining` never yields it). The residual is
-  recorded in RESOLUTION-266; closing it is the owner's call.
+  CU). FOURTH MANIFESTATION (plan-review rounds 2-3, finding 1 — a
+  ledger'd release-25 residual, NOT fixed in-PR): BOTH delegated
+  same-package arms — `TextLayer21.resolveContractType:62-70` and
+  `TextLayer14.resolveReferenceType`'s own same-package arm (:70-81) —
+  match a compact unit's scanner-derived implicit-class name; the
+  phantom is always UNDOTTED (TextLayer07:74-90: the compact branch
+  requires no package), so BENIGN for the #266 rows via the
+  dotted-canonical filters (the
+  `resolveKnownFrameworkType` `.filter(canonicalTypes::contains)` tail
+  and the row's family-bound sets) plus the no-import decl-anyway
+  shape (a parent spelling reaching the arm has no single-type
+  import — the wildcard exclusion declines it regardless); the live
+  UNFILTERED consumers at release 25 are the TL22 contract sets
+  (addResolvedContracts/resolveContractExpression, TextLayer22:40-76),
+  resolveParentType's parent names (TL21:145), and the dynamic-proxy
+  interface qualification (SourceMetadataScanner:281-285, which finds
+  the compact unit's file by name and mints proxy features over its
+  methods). The residual is recorded in RESOLUTION-266; closing it is
+  the owner's call.
 - **CR2-5 (ledger line 70) — the contradiction the round-1 reply
   claimed fixed**: the hybrid entry still names
   `jakarta.ws.rs.core.Application + javax spelling` as the

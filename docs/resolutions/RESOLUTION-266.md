@@ -115,12 +115,14 @@ receipt below.
   files — a same-package `jakarta` namesake outside the selected set
   is missed and the qualified clause admits (fabrication direction;
   the same selected-file-set residual family as inherited
-  superclasses, #264/FLPATH-5124); (a2) the delegated resolver's own
-  same-package arm (resolveContractType:62-70) matches a compact
-  unit's implicit-class name at release 25 — benign for the #266 rows
-  (selectedTypeFile never matches a compact unit) but a live residual
-  for non-SPI consumers (the Spring Data gate, the fragment/
-  configuration layers, inherited-observer); (b) CR-6's constructor hole — a
+  superclasses, #264/FLPATH-5124); (a2) BOTH delegated same-package
+  arms (TextLayer21.resolveContractType:62-70 and the TL14 resolver's
+  own same-package arm :70-81) match a compact unit's undotted
+  implicit-class name at release 25 — benign for the #266 rows (the
+  dotted-canonical filters + the no-import decl-anyway shape) but
+  live for the unfiltered consumers: the TL22 contract sets,
+  resolveParentType's parent names, and the dynamic-proxy interface
+  qualification (SourceMetadataScanner:281-285); (b) CR-6's constructor hole — a
   type-parameterized constructor's sites admit the import (the method
   extraction cannot see constructors; bounded by the landed rows and
   the reflection lanes); (c) CR-6 re-masks the whole file per 3-arg
