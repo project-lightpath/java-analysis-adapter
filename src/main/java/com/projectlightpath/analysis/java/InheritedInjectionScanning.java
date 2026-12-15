@@ -1,6 +1,8 @@
 package com.projectlightpath.analysis.java;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Optional;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -87,6 +89,35 @@ final class InheritedInjectionScanning {
       Set<String> inactiveChildTypes) {
     Map<String, Set<InheritedInjectionKeys.DeclaredMemberKey>> membersByOwner =
         InheritedInjectionKeys.memberKeysByOwner(scanner, injectionPoints);
+    // PLAN-243-CR3-R13 item G (thread 4923679871, perf REFACTOR under
+    // green tests): the SCAN-LOCAL index of direct children keyed by
+    // resolved superclass — ONE resolution pass over
+    // files×typeDeclarations (the (file path, typeName)-pair cache
+    // retains UNRESOLVED results too, so a repeated failure never
+    // rescans; resolution is FILE-DEPENDENT, samePackageTypeName
+    // filters by file.packageName(), so a type-name-only key would
+    // cross-poison). The per-base witness walk then iterates ONLY the
+    // indexed children — the N-bases × M-children × files walk
+    // becomes N + M + Σindexed. BEHAVIOR-IDENTICAL: the index
+    // enumerates exactly the children the old per-base loop found.
+    Map<String, List<ChildType>> childrenBySuperclass = new HashMap<>();
+    Map<String, Optional<String>> resolutionCache = new HashMap<>();
+    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(file)) {
+        String typeName = scanner.typeContaining(file, type.start());
+        String cacheKey = file.path() + "\u0000" + typeName;
+        Optional<String> superclass = resolutionCache.get(cacheKey);
+        if (superclass == null) {
+          superclass = InheritedSuperclassResolution.extendedSuperclass(
+              scanner, file, typeName);
+          resolutionCache.put(cacheKey, superclass);
+        }
+        superclass.ifPresent(resolved ->
+            childrenBySuperclass.computeIfAbsent(resolved, key -> new ArrayList<>())
+                .add(new ChildType(file, type, typeName)));
+      }
+    }
     Map<String, Set<InheritedInjectionKeys.WitnessedMember>> result = new HashMap<>();
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (SourceMetadataScannerState.TypeInfo type
@@ -101,7 +132,8 @@ final class InheritedInjectionScanning {
         }
         Set<InheritedInjectionKeys.WitnessedMember> witnessed =
             witnessedByBeanChild(scanner, typeName, members, promotedTypes,
-                producerEvidenceOwners, inactiveChildTypes);
+                producerEvidenceOwners, inactiveChildTypes,
+                childrenBySuperclass.getOrDefault(typeName, List.of()));
         if (!witnessed.isEmpty()) {
           // Same-named bases across files are UNION-MERGED with
           // CERTAIN-DOMINANCE on equal keys (the observer channel's
@@ -156,13 +188,20 @@ final class InheritedInjectionScanning {
    * — a lost fact, never a fabrication. The map being built is
    * never consulted here (non-circularity, K20).
    */
+  /** One indexed child: its file, declaration, and rendered type name. */
+  private record ChildType(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type,
+      String typeName) {}
+
   private static Set<InheritedInjectionKeys.WitnessedMember> witnessedByBeanChild(
       SourceMetadataScanner scanner,
       String baseTypeName,
       Set<InheritedInjectionKeys.DeclaredMemberKey> baseMembers,
       Set<String> promotedTypes,
       Set<String> producerEvidenceOwners,
-      Set<String> inactiveChildTypes) {
+      Set<String> inactiveChildTypes,
+      List<ChildType> indexedChildren) {
     Set<InheritedInjectionKeys.DeclaredMemberKey> baseFieldKeys = new HashSet<>();
     List<InheritedInjectionKeys.DeclaredMemberKey> baseMethodKeys =
         new java.util.ArrayList<>();
@@ -184,23 +223,22 @@ final class InheritedInjectionScanning {
             baseMethodKeys, baseNames, inactiveChildTypes);
     Map<String, Boolean> witnessedByCertainty = new HashMap<>();
     boolean fieldWitness = false;
-    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(file)) {
-        String typeName = scanner.typeContaining(file, type.start());
-        Map<String, Boolean> unclaimed =
-            InheritedInjectionKeys.unclaimedMethodKeys(survey, file, type, typeName);
-        if (unclaimed == null) {
-          continue;
-        }
-        fieldWitness = true;
-        for (Map.Entry<String, Boolean> entry : unclaimed.entrySet()) {
-          // CR2 §2's multi-witness rule: CERTAIN dominates across
-          // children (and later across same-named-base merges via
-          // unionWitnessed).
-          witnessedByCertainty.merge(entry.getKey(), entry.getValue(),
-              Boolean::logicalOr);
-        }
+    // item G: iterate ONLY the indexed children of THIS base (the
+    // per-child claim checks run unchanged).
+    for (ChildType child : indexedChildren) {
+      Map<String, Boolean> unclaimed =
+          InheritedInjectionKeys.unclaimedMethodKeys(
+              survey, child.file(), child.type(), child.typeName());
+      if (unclaimed == null) {
+        continue;
+      }
+      fieldWitness = true;
+      for (Map.Entry<String, Boolean> entry : unclaimed.entrySet()) {
+        // CR2 §2's multi-witness rule: CERTAIN dominates across
+        // children (and later across same-named-base merges via
+        // unionWitnessed).
+        witnessedByCertainty.merge(entry.getKey(), entry.getValue(),
+            Boolean::logicalOr);
       }
     }
     Set<InheritedInjectionKeys.WitnessedMember> witnessed = new HashSet<>();
