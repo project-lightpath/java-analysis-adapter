@@ -20750,6 +20750,76 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K223 (#280 R15 T1, 4935586322 — Minor: producer rows poison the
+   * inactive-child set). The #278 item-1 set build keyed every
+   * INACTIVE-row candidate by candidateType, but a producer row's
+   * candidateType is its RETURN type: an inactive
+   * Factory#make() returning Child writes Child into
+   * inactiveChildTypes, and the ACTIVE class Child's witness is
+   * dropped (the false-decline — the class row is active, ArC
+   * instantiates it, and its inherited point ships certain-witnessed
+   * today). GREEN: the set build filters !candidate.producer() (the
+   * bot's diff). RED by run pre-fix (the fact is lost); the
+   * inactive-CLASS-row removal is pinned by k213a (the control
+   * keeps the removal); the union semantics by k213m.
+   * Mutation M47: drop the producer filter -> this cell reds
+   * (the certain-witnessed fact reappears); k213a/b/c/v/m
+   * unaffected.
+   */
+  @Test
+  void k223ProducerRowsDoNotPoisonInactiveChildWitnessSet() throws IOException {
+    Path root = quarkusRoot("quarkus-k223a/src/main/java");
+    write(root, "demo/Helper223.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper223 { }
+        """);
+    write(root, "demo/Base223.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base223 {
+          @Inject Helper223 dep;
+        }
+        """);
+    write(root, "demo/Child223.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child223 extends Base223 { }
+        """);
+    write(root, "demo/Factory223.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        @ApplicationScoped
+        public class Factory223 {
+          @Produces
+          public Child223 make() { return new Child223(); }
+        }
+        """);
+    SemanticCallFacts facts = analyzeVerifiedRows(root, List.of(
+        new AnalysisContext.BindingCandidateMetadata(
+            "demo.Child223", "demo.Child223", List.of("demo.Child223"), List.of(),
+            "class", Boolean.TRUE, false, false),
+        new AnalysisContext.BindingCandidateMetadata(
+            "demo.Factory223#make", "demo.Child223", List.of("demo.Child223"), List.of(),
+            "producer", "demo.Factory223", "make", null,
+            List.of(), List.of(), Boolean.FALSE, false, false, null, null)));
+    assertEquals(1, injectionsFor(facts).stream()
+            .filter(item -> item.caller().contains("demo.Base223#dep"))
+            .count(),
+        "the child's CLASS row is ACTIVE (ArC instantiates it), so its "
+            + "witness must stand: the INACTIVE producer row's "
+            + "candidateType (the RETURN type Child223) must NOT poison "
+            + "inactiveChildTypes (pre-fix the set carried Child223 and "
+            + "the certain-witnessed fact was lost — 4935586322); facts: "
+            + injectionsFor(facts));
+  }
+
+  /**
    * K209i (PLAN-243-CR3-R13 item A — the isInheritedIntoPackage
    * sibling close-in, thread 4923679861's class-closure obligation):
    * the shadow walk's member-accessibility table carries the SAME
