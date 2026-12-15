@@ -315,3 +315,64 @@ DEFINITE). The guard itself stays JDK-conditional.
   implementation loop to the same bar.
 - Commit + push; reply inline to each CodeRabbit comment with the
   action taken. Comments are NOT resolved without authorization.
+
+## 4. The second CodeRabbit pass (two new findings on the fix branch)
+
+### 4.1 N1 (FCPV:188) — the profile gate is broader than its spec
+
+The §1.3b gate checks only `trusted == null`; the plan's own wording
+requires "the canonical arguments are EMPTY". Two shapes leak through:
+
+- **A canonical-present count-parity conflict**: two canonical no-arg
+  `@Profile` occurrences (qualified + held) → `canonicalArguments`
+  size 2 → the parity arm → value-less mirror covers blank args →
+  `mirrorUnattributed` — but the probe fires (qualified occurrences
+  do not count for `canonicalSimple`) and the gate recovers textual
+  values where the #202 semantics demand the fail-close.
+- **An unreadable VALUE-BEARING conflict**: `@Profile(MISSING)` (the
+  `<error>` sentinel, an unresolved constant) beside
+  `@Override(@Profile("production"))` under a wildcard import — raw
+  count 2, one unreadable mirror; the historical path failed closed;
+  the gate recovers "production" (CodeRabbit's javac 17.0.21.1 probe:
+  the mirror retains `{"<error>"}` — a value-bearing, unreadable
+  conflict).
+
+**Fix**: the gate fires ONLY for the intended shape —
+`canonicalArguments.isEmpty()` AND every RAW-VISIBLE simple occurrence
+of the name carries BLANK arguments (the no-arg case; a value-bearing
+occurrence with an unanswerable mirror keeps the fail-close). Applied
+to both class and method rows.
+
+### 4.2 N2 (JFCV:255) — the trusted arm misuses the answeredConflict tag
+
+With symbol indexing OFF (or a mirror-absent canonically-present
+sibling), a wildcard-bound trusted source beside a DECLINED sibling
+trips the CR-1 dominance (`conflictPresent && declined`) and abstains
+the whole block — but no mirror answered the trusted source, so the
+answeredConflict tag is semantically wrong: it is ORDINARY evidence.
+**Fix**: the trusted arm tags its sources as ordinary evidence
+(`ConditionName(false, false, false, source)`) — mirror-provable
+conflicts keep `answeredConflict`. The composition then flows the
+normal DECLINED path: the re-guess recovers the trusted sources and
+the marker fires. **Consequence**: the axis-14 cell's expectation
+FLIPS (it pinned the fail-close composition; the corrected behavior
+is no abstention + evidence via the re-guess + marker) — the axis-14
+re-baseline is sanctioned here, and the RESOLUTION-268 residual entry
+is superseded by the fix.
+
+### 4.3 Cells
+
+- A profile cell pinning N1's unreadable-value-bearing shape:
+  `@Profile(MISSING)` beside `@Override(@Profile("production"))` under
+  a wildcard import → `javacProfileAbstention` PRESENT (the fail-close
+  preserved), the "production" value NOT minted. RED on the unfixed
+  tree (the gate recovers it).
+- The axis-14 re-baseline (N2): trusted + declined sibling → NO
+  abstention, the trusted evidence present, the marker present.
+
+### 4.4 Gates and loop
+
+The same gates; the same reply protocol. This addendum goes through
+one adversarial plan round, then the implementation + one
+implementation round, then push + inline replies to all EIGHT
+CodeRabbit comments.
