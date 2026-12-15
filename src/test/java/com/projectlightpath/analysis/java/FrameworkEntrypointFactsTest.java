@@ -21362,15 +21362,22 @@ final class FrameworkEntrypointFactsTest {
         new AnalysisContext.FrameworkMetadata(
             "spring-mvc-handler-mappings", "runtime_or_build_metadata",
             AnalysisContext.MetadataStatus.NOT_CAPTURED, null));
-    // (a) the ignorable-suffixed argumented route — the RED arm.
+    // (a) the ignorable-suffixed CLASS-LEVEL qualified mapping — the
+    // RED arm. The bot's shape: a spaced, fully qualified
+    // @RequestMapping with a literal U+200C before ("/api") — the
+    // class-level block bypasses the method extractor (whose name
+    // conjunct cannot carry the ignorable), flows through the
+    // occurrence seam, and pre-fix the textual mapping parser read
+    // EMPTY class arguments and used the DEFAULT path.
     Path root = quarkusRoot("spring-k229a/src/main/java");
     write(root, "demo/Suffixed229.java",
         "package demo;\n"
-            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
             + "import org.springframework.web.bind.annotation.RestController;\n"
             + "@RestController\n"
+            + "@org . springframework . web . bind . annotation . RequestMapping\u200c(\"/api\")\n"
             + "public class Suffixed229 {\n"
-            + "  @RequestMapping\u200c(\"/x\") public String handle() { return \"ok\"; }\n"
+            + "  @GetMapping(\"/x\") public String handle() { return \"ok\"; }\n"
             + "}\n");
     SemanticCallFacts suffixed = analyze(AnalysisContext.Framework.SPRING_BOOT,
         root, spring, 17);
@@ -21382,11 +21389,12 @@ final class FrameworkEntrypointFactsTest {
             "the ignorable-suffixed route EMITS with its clean identity "
                 + "(the recorded source carries the ignorable nowhere); "
                 + "facts: " + suffixed.frameworkFacts()));
-    assertEquals("/x", suffixedRoute.selectionCriteria().pathTemplate(),
+    assertEquals("/api/x", suffixedRoute.selectionCriteria().pathTemplate(),
         "(a) the argument list after the U+200C suffix is CAPTURED — the "
-            + "path template reaches the route (pre-fix the whitespace-only "
-            + "cursor never reached the '(' and the arguments recorded "
-            + "EMPTY — 4935586479); fact: " + suffixedRoute);
+            + "CLASS-level \"/api\" prefix reaches the route (pre-fix the "
+            + "whitespace-only cursor never reached the '(' and the "
+            + "textual mapping parser read EMPTY class arguments, using the "
+            + "DEFAULT path — 4935586479); fact: " + suffixedRoute);
     // (b) the spaced-legal control: records unchanged.
     Path spacedRoot = quarkusRoot("spring-k229b/src/main/java");
     write(spacedRoot, "demo/Spaced229.java", """
@@ -21410,16 +21418,18 @@ final class FrameworkEntrypointFactsTest {
             + "(the cursor skips ignorables ONLY — whitespace stays on the "
             + "'('-detection path); fact: " + spacedRoute);
     // (c) the no-args ignorable tail: byte-identity with today (the
-    // branch records name-only — the REV-7 fold).
+    // branch records name-only — the REV-7 fold; the shape is
+    // CLASS-level because the METHOD extractor's name conjunct
+    // cannot carry the ignorable — receipted in the cell javadoc).
     Path noArgsRoot = quarkusRoot("spring-k229c/src/main/java");
     write(noArgsRoot, "demo/NoArgs229.java",
         "package demo;\n"
-            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
             + "import org.springframework.web.bind.annotation.RestController;\n"
             + "@RestController\n"
-            + "@RequestMapping(\"/base\")\n"
+            + "@org . springframework . web . bind . annotation . RequestMapping\u200c\n"
             + "public class NoArgs229 {\n"
-            + "  @RequestMapping\u200c public String handle() { return \"ok\"; }\n"
+            + "  @GetMapping(\"/base\") public String handle() { return \"ok\"; }\n"
             + "}\n");
     SemanticCallFacts noArgs = analyze(AnalysisContext.Framework.SPRING_BOOT,
         noArgsRoot, spring, 17);
@@ -21437,12 +21447,12 @@ final class FrameworkEntrypointFactsTest {
     Path emptyRoot = quarkusRoot("spring-k229d/src/main/java");
     write(emptyRoot, "demo/Empty229.java",
         "package demo;\n"
-            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
             + "import org.springframework.web.bind.annotation.RestController;\n"
             + "@RestController\n"
-            + "@RequestMapping(\"/base\")\n"
+            + "@org . springframework . web . bind . annotation . RequestMapping\u200c()\n"
             + "public class Empty229 {\n"
-            + "  @RequestMapping\u200c() public String handle() { return \"ok\"; }\n"
+            + "  @GetMapping(\"/base\") public String handle() { return \"ok\"; }\n"
             + "}\n");
     SemanticCallFacts empty = analyze(AnalysisContext.Framework.SPRING_BOOT,
         emptyRoot, spring, 17);

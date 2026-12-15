@@ -82,11 +82,24 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
         "@(?:[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*\\s*\\.\\s*)?" + Pattern.quote(name)
             + IGNORABLE_TOLERANT_TAIL).matcher(searchSource);
     while (matcher.find()) {
-      int end = matcher.end();
+      int nameEnd = matcher.end();
+      // #280 R15 T9 (4935586479): the argument cursor skips ONLY
+      // identifier-ignorables — NEVER whitespace (the whitespace skip
+      // stays on the '('-detection path below, so spaced legal
+      // spellings record byte-identically to today). The zero-width
+      // IGNORABLE_TOLERANT_TAIL leaves the ignorable run for THIS
+      // cursor to consume.
+      int ignorableCursor = nameEnd;
+      while (ignorableCursor < source.length()
+          && Character.isIdentifierIgnorable(source.charAt(ignorableCursor))) {
+        ignorableCursor++;
+      }
+      int end = ignorableCursor;
       while (end < source.length() && Character.isWhitespace(source.charAt(end))) {
         end++;
       }
       String arguments = "";
+      boolean argumentList = false;
       if (end < source.length() && source.charAt(end) == '(') {
         int closing = matchingDelimiter(source, end, '(', ')');
         if (closing < 0) {
@@ -94,10 +107,30 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
         }
         arguments = source.substring(end + 1, closing);
         end = closing + 1;
+        argumentList = true;
+      }
+      // The SPLICE: when ignorables were skipped, the recorded source
+      // carries the ignorable NOWHERE — the clean name through
+      // matcher.end() plus the argument span from the post-ignorable
+      // cursor (annotationType cuts at '(' and every canonical
+      // comparison holds). With NO ignorables the recording is
+      // EXACTLY today's substring(start, end) — byte-identical. The
+      // no-argument-list branch records NAME-ONLY through
+      // matcher.end() (byte-identical to today's name-only
+      // recording; the two-substring form would throw on this
+      // shape — cursor > end — the REV-7 probe).
+      String recorded;
+      if (!argumentList) {
+        recorded = source.substring(matcher.start(), nameEnd);
+      } else if (ignorableCursor == nameEnd) {
+        recorded = source.substring(matcher.start(), end);
+      } else {
+        recorded = source.substring(matcher.start(), nameEnd)
+            + source.substring(ignorableCursor, end);
       }
       result.add(new AnnotationOccurrence(
           arguments,
-          source.substring(matcher.start(), end).replaceAll("\\s+", " ").trim()));
+          recorded.replaceAll("\\s+", " ").trim()));
     }
     return List.copyOf(result);
   }
