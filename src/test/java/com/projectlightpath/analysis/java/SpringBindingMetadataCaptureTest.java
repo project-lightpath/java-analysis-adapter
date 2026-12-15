@@ -1042,6 +1042,62 @@ class SpringBindingMetadataCaptureTest {
         "no declaringType when the walk finds no non-generated ancestor");
   }
 
+  /** H36: Spring 5.3 uses generic type arguments as autowiring qualifiers —
+   *  a `Repo<User>` member does NOT match a bean implementing
+   *  `Repo<Order>`, even when the erased raw types match and a
+   *  (here @DependsOn-provided) edge exists. The harness must abstain
+   *  rather than emit a selected binding Spring never made. */
+  @Test
+  void h36GenericArgumentsAreQualifiersMismatchAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.GenericMismatchService",
+            new String[] {"orderRepo"})
+        .bean("orderRepo", "demo.OrderRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class OrderRepo implements Repo<Order> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class GenericMismatchService {\n"
+                + "  @Autowired(required = false) Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a generic-argument mismatch must not emit a selected binding");
+  }
+
+  /** H36b: the positive control — matching generic arguments still emit
+   *  (the erased injectionType spelling is unchanged, H9's rule). */
+  @Test
+  void h36bMatchingGenericArgumentsEmit() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.GenericMatchService",
+            new String[] {"userRepo"})
+        .bean("userRepo", "demo.UserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class UserRepo implements Repo<User> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class GenericMatchService {\n"
+                + "  @Autowired Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    JsonNode binding = onlyBinding(envelope);
+    assertEquals("demo.Repo", binding.path("injectionType").asText());
+    assertEquals("userRepo", binding.path("candidateId").asText());
+  }
+
   /** H34: an autowire-candidate=false type-match singleton is not
    *  selection evidence — Rule C abstains it. */
   @Test
