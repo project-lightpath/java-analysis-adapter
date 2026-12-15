@@ -78,12 +78,16 @@ activeness, or attribution the observed surface does not prove.
 
 ## Gates (run on helios08, 2026-12-15, offloaded per coordinator)
 
+At GREEN head `dc0f34f3` and confirmed again at `a36a5388`:
+
 - `make adapter-test`: BUILD SUCCESS, exit 0 — zero failures across all
   surefire executions (final default-execution summary 332 tests, 0
   failures, 0 errors; 113 per-class "Tests run" lines across the three
-  executions; log `/tmp/269-adapter-test.log` on helios08).
+  executions; logs `/tmp/269-adapter-test.log`,
+  `/tmp/269-adapter-test-2.log` on helios08).
 - `JDK_BOOTSTRAP=/root/jdk17 make java-lint`: BUILD SUCCESS, exit 0 —
-  zero PMD findings (log `/tmp/269-java-lint.log` on helios08).
+  zero PMD findings (logs `/tmp/269-java-lint.log`,
+  `/tmp/269-java-lint-2.log` on helios08).
 
 ## Implementation review
 
@@ -111,4 +115,11 @@ discriminates Rule A — without it the cell emits 2 rows).
 
 - Plan review: six rounds, 42 → 58 → 74 → 84 → 90 → 93 (GO).
 - Implementation review: round 1 88/100 (one actionable: H31
-  pins-nothing — fixed); round 2 recorded below when complete.
+  pins-nothing — fixed); round 2 **95/100 GO** — the H31 discrimination
+  proven empirically in a scratch worktree (removing either CR5 guard
+  flips the cell; the field and setter guards each pin independently;
+  all other 46 cells unaffected), all round-1 findings dispositioned,
+  no remaining actionable, full-tree sweep carried over (the fix commit
+  changes only the test fixture and a javadoc comment). Merge readiness
+  rested only on the full-gate re-run at `a36a5388`, which is green
+  (both exits 0, zero failures, zero findings).
