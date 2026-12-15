@@ -734,6 +734,17 @@ final class InheritedInjectionKeys {
    * boolean decline form, parameterized over the namesake simple
    * name — package-private for the producer-evidence walk's own
    * admit in FrameworkBeanScanning (the K198 transposition).
+   *
+   * <p>#280 R15 T4 (4935586411): compact candidate units are SKIPPED
+   * (the InheritedSuperclassResolution:126-132 skip precedent): a
+   * compact unit's members belong to its implicit class (JEP 512),
+   * never the package's top level, and cannot bind a simple spelling
+   * for a sibling CU — textually they read top-level (the implicit
+   * class is no textual declaration), so the walk must consult
+   * CompactSourceFileDetection.isCompactUnit (release-25-gated, so no
+   * pre-25 cell moves; K225 pins all three call arms: the Inject walk
+   * and both Produces spellings, with the ordinary-sibling control
+   * keeping the veto).
    */
   static boolean samePackageTopLevelTypeNamesake(
       SourceMetadataScanner scanner,
@@ -746,6 +757,14 @@ final class InheritedInjectionKeys {
         continue;
       }
       if (!packagePrefixOf(candidate.typeName()).equals(ownerPackage)) {
+        continue;
+      }
+      // #280 R15 T4 (4935586411): a compact sibling's members belong
+      // to its implicit class — never package-level types — and
+      // cannot bind a simple spelling for a sibling CU (the
+      // javac-probed compact mirror precedent;
+      // CompactSourceFileDetection.isCompactUnit, release-25-gated).
+      if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
         continue;
       }
       for (SourceMetadataScannerState.TypeInfo type
