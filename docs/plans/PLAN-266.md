@@ -8,12 +8,20 @@ the worktree initially branched from the pre-pilot parent `dcb79f4e` and was
 reset to origin/main BEFORE any work — the pilot artifacts were absent from
 the stale base).
 
-CONFIDENCE: 0.90 post-round-6 (rounds 1-5: 0.88/0.82/0.78/0.90/0.82 →
-all folded; round 6: NEEDS-WORK 0.80 → one MAJOR + four minors
-folded; the round-5 folds, the modifier-gate pointer, fact-id
-collision-safety, the symbols shape, every line pointer, the full
-§2.1 RED-prediction walk, and charter/AGENTS compliance verified
-clean in round 6). Round-6 folds: (a) the WILDCARD EXCLUSION is
+CONFIDENCE: 0.91 post-round-7 (rounds 1-6: 0.88/0.82/0.78/0.90/0.82/
+0.80 → all folded; round 7: NEEDS-WORK 0.86 → one MAJOR + two minors
+folded, and the round-7 reviewer pre-certifies the folded plan
+READY-FOR-RED; the wildcard-exclusion mechanism verified implementable
+and contradiction-free — importedTypes is structurally blind to
+wildcards, the qualified admit path is upstream of the on-demand arms,
+and the LEGACY consults are untouched). Round-7 folds: (a) the
+wildcard exclusion is CLAUSE-scoped; the member-PARAMETER position
+KEEPS the composite resolver's on-demand arm (javac-accurate when the
+stub tree is visible, family-bounded by row 15, the quartz entryMethod
+precedent) — pinned by axis 9(n); (b) matrix row 5's operative
+sentence aligned with row 12 (same-package canonical is a family
+DECLINE); (c) axis 8 states the stub-tree precondition that makes the
+pin load-bearing. Round-6 folds: (a) the WILDCARD EXCLUSION is
 named and mechanized — the NEW rows admit simple clause spellings
 ONLY through the single-type-import arm (`importedTypes`-only, the
 #264 annotation-adapter discipline transplanted to type references;
@@ -321,7 +329,14 @@ Design notes:
    `resolveKnownFrameworkType`. Inherited or differently-shaped
    overloads are not followed (documented false-silence, §3).
    Position-awareness is per-parameter (a method with reversed
-   parameter order declines).
+   parameter order declines). WILDCARD SCOPE (round-7 finding 1): the
+   wildcard exclusion is CLAUSE-resolution-scoped; the
+   member-PARAMETER position KEEPS the composite resolver's on-demand
+   arm (TL14:82-88) — javac-accurate when the stub tree is visible,
+   family-bounded against cross-family shapes by row 15, and the
+   quartz entryMethod precedent's exact behavior. Axis 9(n) pins it:
+   canonical single-type clause import + wildcard parameter import +
+   simple parameter spellings → 1 fact.
 5. Emit `FrameworkEntrypointMethod` roots: kind = row family, mechanism
    = the member name, symbols = the resolved clause spelling + the
    member signature; consumed by the fact channel.
@@ -519,7 +534,7 @@ Quartz/FLPATH-5124 machinery applied at the clause site:
 | 3 | Simple + NONcanonical single-type import | the import | DECLINE (the import resolves first; binds elsewhere — ambiguity abstains empty) |
 | 4a | Simple + SAME-CU MEMBER namesake in the type's OWN body, WITH canonical import | the IMPORT (JDK-4901280: the own header is outside the member's scope; the javac-probed `memberTypeShadowsImportForHeader` form, TextLayer12:170-189) | ADMIT under HEADER mode (the NEW rows — javac-accurate); DECLINE under LEGACY arm-B (the body-scoped guard fires on self-members — the preserved over-decline, pinned axis 11) |
 | 4b | Simple + member namesake in an ENCLOSING type, or same-CU TOP-LEVEL namesake | the namesake | DECLINE (shadows the import, JLS 6.4.1/6.3 — the enclosing chain is in scope at the clause) — HEADER mode: `memberTypeShadowsImportForHeader` (its enclosing-chain arm) + the same-CU-top-level condition; LEGACY arm-B: `memberTypeShadowsImportFor` (round-6 finding 2: the body-scoped guard is never wired in HEADER mode) |
-| 5 | Simple + same-package namesake (any position, unique) | the namesake | DECLINE unless it IS the canonical FQN (pathological same-package canonical — family decline, ledger 9) |
+| 5 | Simple + same-package namesake (any position, unique) | the namesake | DECLINE — including when the namesake IS the canonical FQN (pathological same-package canonical, row 12, family decline per ledger 9; the importedTypes-only discipline declines the simple spelling mechanically regardless) |
 | 6 | Simple + inherited member namesake (single level, cross-file) | the inherited member | DECLINE (`inheritedMemberTypeShadowsImport` — the lived arm-B fabrication bug class) — both modes |
 | 7 | Simple + on-demand import of a canonical package | possibly the canonical type | DECLINE — the §1.2 step-2 wildcard exclusion: the NEW rows admit simple spellings ONLY through the single-type-import arm (`importedTypes`-only; the on-demand arms of resolveReferenceType/resolveContractType are excluded at entry gates, #264's strict-gate policy transplanted to type references; axis 8 pins it) |
 | 8 | Simple + no import, no namesake, no wildcard | unresolvable | DECLINE (resolveReferenceType abstains) |
@@ -576,7 +591,10 @@ applicable axis, one named dynamic test with a fresh fixture root:
 7. inherited-namesake-decline: enclosing type's superclass contributes the
    namesake → 0 facts (the arm-B lived-bug class).
 8. wildcard-decline: `import jakarta.servlet.http.*;` + simple spelling →
-   0 facts (the #264 strict-gate pin, SPI edition).
+   0 facts, WITH the canonical stub package among the fixture's
+   selected files (the compiling condition; without it the cell pins
+   nothing — `onDemandImportedTypes` finds no candidate) — the #264
+   strict-gate pin, SPI edition.
 9. member-shape cells (all rows): matched clause + (a) no own member,
    (b) wrong parameter type, (c) wrong arity, (d) inherited member only,
    (e) abstract type → 0 facts; own correctly-shaped member → 1 fact;
@@ -597,7 +615,11 @@ applicable axis, one named dynamic test with a fresh fixture root:
    clause (row 17): the matching element
    admits while a sibling non-matching element declines; (m)
    private/static same-signature member (row 18) → 0 facts each
-   (final stays admitted — one subcell asserts 1 fact).
+   (final stays admitted — one subcell asserts 1 fact); (n)
+   wildcard-imported parameter (round-7 finding 1): canonical
+   single-type clause import + wildcard parameter import + simple
+   parameter spellings → 1 fact (the parameter position KEEPS the
+   composite on-demand arm — clause-scoped exclusion only).
 10. metadata ladder (one row): canonical fixture WITHOUT metadata
     observation → UNRESOLVED with the incomplete-metadata limitation;
     with → POSSIBLE (the #160 ladder cell).
