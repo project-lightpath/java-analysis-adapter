@@ -6,8 +6,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.zip.ZipFile;
 
 /**
  * Issue #264 (PLAN-264 §1 rungs 3-6): the FULL-UNIVERSE consults of the
@@ -88,6 +90,21 @@ final class WildcardBindingUniverse {
     if (names.isEmpty()) {
       return WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
     }
+    return firstNameAdjudication(scanner, file, names, implementsClause, simpleName);
+  }
+
+  /**
+   * The FIRST extends name's member check (before any clause
+   * abstention — the plan's 4-before-4b order), then the unenumerable
+   * remainder (a multi-name clause, an implements clause, or a
+   * resolvable extends/implements clause on the resolved superclass).
+   */
+  private static WildcardBindingResolution.Verdict firstNameAdjudication(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      List<String> names,
+      boolean implementsClause,
+      String simpleName) {
     Optional<SourceMetadataScannerState.SourceFile> superFile =
         fullUniverseTypeFile(scanner, file, names.get(0));
     if (superFile.isEmpty()) {

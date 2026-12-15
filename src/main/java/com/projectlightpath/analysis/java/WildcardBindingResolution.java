@@ -98,23 +98,14 @@ final class WildcardBindingResolution {
       return Verdict.UNPROVABLE;
     }
     // Rung 2 — the in-file namesakes (the #246-B guard, scope-aware).
-    if (sameFileTopLevelNamesake(file, simpleName)
-        || (headerScoped
-                ? SourceMetadataScannerTextLayer12
-                    .memberTypeShadowsImportForHeader(file, simpleName, owner)
-                : SourceMetadataScannerTextLayer12
-                    .memberTypeShadowsImportFor(file, simpleName, owner))) {
+    if (inFileNamesake(file, owner, rawBlock, simpleName, headerScoped)) {
       return Verdict.SHADOWED;
     }
     // Rung 3 — a cross-file same-package TOP-LEVEL namesake over the
     // full universe (unique ⇒ shadow; duplicates ⇒ abstain).
-    List<String> samePackage =
-        WildcardBindingUniverse.samePackageTopLevelNamesakes(scanner, file, simpleName);
-    if (samePackage.size() == 1) {
-      return Verdict.SHADOWED;
-    }
-    if (samePackage.size() > 1) {
-      return Verdict.UNPROVABLE;
+    Verdict samePackage = samePackageAdjudication(scanner, file, simpleName);
+    if (samePackage != Verdict.PROVEN_CANONICAL) {
+      return samePackage;
     }
     // Rungs 4/4b — the inherited member namesake and the unenumerable
     // inherited sets, over the full universe.
@@ -133,9 +124,7 @@ final class WildcardBindingResolution {
       return Verdict.UNPROVABLE;
     }
     // Rung 6b — the unresolvable owner chain (defense-in-depth).
-    if (owner != null
-        && (SourceMetadataScanner.isAnonymousOwner(owner)
-            || owner.contains("$" + SourceMetadataScanner.ANONYMOUS_OWNER))) {
+    if (unresolvableOwner(owner)) {
       return Verdict.UNPROVABLE;
     }
     // Rung 7 — the health gates (PROVEN-only: shadows above still veto).
@@ -144,6 +133,54 @@ final class WildcardBindingResolution {
     }
     // Rung 8 — proven.
     return Verdict.PROVEN_CANONICAL;
+  }
+
+  /**
+   * Rung 2: TRUE when an in-file namesake shadows the wildcard — a
+   * same-CU TOP-LEVEL type, or an enclosing-chain MEMBER namesake
+   * (the #246-B guard, header/body scoped; JDK-4901280 at headers).
+   */
+  private static boolean inFileNamesake(
+      SourceMetadataScannerState.SourceFile file,
+      String owner,
+      String rawBlock,
+      String simpleName,
+      boolean headerScoped) {
+    if (sameFileTopLevelNamesake(file, simpleName)) {
+      return true;
+    }
+    if (SourceMetadataScanner.annotationOccurrences(rawBlock, simpleName).isEmpty()) {
+      return false;
+    }
+    return headerScoped
+        ? SourceMetadataScannerTextLayer12
+            .memberTypeShadowsImportForHeader(file, simpleName, owner)
+        : SourceMetadataScannerTextLayer12
+            .memberTypeShadowsImportFor(file, simpleName, owner);
+  }
+
+  /**
+   * Rung 3: SHADOWED on a unique cross-file same-package TOP-LEVEL
+   * namesake over the full universe; UNPROVABLE on duplicates (illegal
+   * Java); PROVEN_CANONICAL when none.
+   */
+  private static Verdict samePackageAdjudication(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName) {
+    int count = WildcardBindingUniverse
+        .samePackageTopLevelNamesakes(scanner, file, simpleName).size();
+    if (count == 1) {
+      return Verdict.SHADOWED;
+    }
+    return count > 1 ? Verdict.UNPROVABLE : Verdict.PROVEN_CANONICAL;
+  }
+
+  /** Rung 6b: the anonymous marker anywhere in the owner chain. */
+  private static boolean unresolvableOwner(String owner) {
+    return owner != null
+        && (SourceMetadataScanner.isAnonymousOwner(owner)
+            || owner.contains("$" + SourceMetadataScanner.ANONYMOUS_OWNER));
   }
 
   /**
