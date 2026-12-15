@@ -9,7 +9,23 @@ import java.util.Set;
  * The test-implemented mini ConfigurableListableBeanFactory: registers
  * beans with their types, dependency edges, and instantiation state per
  * the scenario, so the harness's reflection runs against real semantics
- * (PLAN-258 R2-3).
+ * (PLAN-258 R2-3; PLAN-269 mini-container upgrades).
+ *
+ * <p>Spring-contract modeling notes (PLAN-269):
+ * <ul>
+ * <li>{@link #getBeanDefinition(String)} THROWS for unknown names (real
+ * Spring's getBeanDefinition does not return null) — the
+ * {@code containsBeanDefinition} guard is what makes definition-less
+ * singletons abstain instead of failing the capture.</li>
+ * <li>{@link #getSingleton(String)} returns a non-null marker instance
+ * when the singleton exists and null otherwise; it never instantiates.
+ * For a factory-shaped bean the returned object is the FACTORY instance
+ * (the factory is the singleton cached under the plain name, matching
+ * Spring).</li>
+ * <li>An instantiated factory bean also adds its name to the
+ * instantiated-singletons set, so {@code containsSingleton} observes the
+ * factory (Spring semantics).</li>
+ * </ul>
  */
 public final class MiniFactory {
 
@@ -17,31 +33,106 @@ public final class MiniFactory {
   private final Map<String, MiniBeanDefinition> definitions = new LinkedHashMap<>();
   private final Map<String, String[]> dependencies = new LinkedHashMap<>();
   private final Set<String> instantiatedSingletons = new LinkedHashSet<>();
+  private final Map<String, Object> singletonInstances = new LinkedHashMap<>();
 
   public void addBean(String name, Class<?> type, boolean singleton, boolean primary,
       String[] dependencies) {
+    addBean(name, type, singleton, primary, dependencies, true);
+  }
+
+  /** PLAN-269 CR6 Rule C: the autowire-candidate knob (default true above). */
+  public void addBean(String name, Class<?> type, boolean singleton, boolean primary,
+      String[] dependencies, boolean autowireCandidate) {
     types.put(name, type);
     definitions.put(name, new MiniBeanDefinition(
-        type == null ? null : type.getName(), null, null, singleton, primary));
+        type == null ? null : type.getName(), null, null, singleton, primary,
+        autowireCandidate));
     this.dependencies.put(name, dependencies);
     if (singleton) {
       instantiatedSingletons.add(name);
+      singletonInstances.put(name, new Object());
     }
   }
 
-  public void addProducerBean(String name, Class<?> type, String factoryBeanName,
-      String factoryMethodName) {
-    types.put(name, type);
+  /**
+   * A JDK-proxied bean (PLAN-269 CR1): {@code getType} returns the
+   * runtime (proxy) type while the definition carries the source class.
+   */
+  public void addProxiedBean(String name, Class<?> runtimeType, Class<?> definitionClass,
+      String[] dependencies) {
+    types.put(name, runtimeType);
     definitions.put(name, new MiniBeanDefinition(
-        null, factoryBeanName, factoryMethodName, true, false));
-    dependencies.put(name, new String[0]);
+        definitionClass.getName(), null, null, true, false, true));
+    this.dependencies.put(name, dependencies);
     instantiatedSingletons.add(name);
+    singletonInstances.put(name, new Object());
+  }
+
+  /**
+   * An instance {@code @Bean} product in Spring's real definition shape
+   * (PLAN-269 CR2): the definition's bean class name is the CONFIGURATION
+   * class (the registered factory bean's type), the factory method name
+   * is recorded, and the product type resolves via {@code getType}.
+   */
+  public void addProducerBean(String name, Class<?> productType, String factoryBeanName,
+      String factoryMethodName, String[] dependencies) {
+    types.put(name, productType);
+    Class<?> factoryType = types.get(factoryBeanName);
+    definitions.put(name, new MiniBeanDefinition(
+        factoryType == null ? null : factoryType.getName(), factoryBeanName,
+        factoryMethodName, true, false, true));
+    this.dependencies.put(name, dependencies);
+    instantiatedSingletons.add(name);
+    singletonInstances.put(name, new Object());
+  }
+
+  /**
+   * A static {@code @Bean} product (PLAN-269 CR2): bean class name is the
+   * configuration class, factory bean name is null.
+   */
+  public void addStaticProducerBean(String name, Class<?> productType,
+      String factoryMethodName, Class<?> configClass, String[] dependencies) {
+    types.put(name, productType);
+    definitions.put(name, new MiniBeanDefinition(
+        configClass.getName(), null, factoryMethodName, true, false, true));
+    this.dependencies.put(name, dependencies);
+    instantiatedSingletons.add(name);
+    singletonInstances.put(name, new Object());
+  }
+
+  /**
+   * A registered singleton with NO bean definition (PLAN-269 CR7).
+   */
+  public void addDefinitionLessSingleton(String name, Class<?> type, String[] dependencies) {
+    types.put(name, type);
+    this.dependencies.put(name, dependencies);
+    instantiatedSingletons.add(name);
+    singletonInstances.put(name, new Object());
+  }
+
+  /**
+   * A factory-shaped bean (PLAN-269 CR3): definition bean class name is
+   * the factory class, {@code getType} resolves the product type, and
+   * {@code getSingleton} returns a fresh factory instance when
+   * instantiated.
+   */
+  public void addFactoryBean(String name, Class<?> factoryInstanceClass,
+      Class<?> productType, boolean instantiated) throws Exception {
+    types.put(name, productType);
+    definitions.put(name, new MiniBeanDefinition(
+        factoryInstanceClass.getName(), null, null, true, false, true));
+    dependencies.put(name, new String[0]);
+    if (instantiated) {
+      instantiatedSingletons.add(name);
+      singletonInstances.put(name,
+          factoryInstanceClass.getDeclaredConstructor().newInstance());
+    }
   }
 
   public void addNotInstantiated(String name, Class<?> type) {
     types.put(name, type);
     definitions.put(name, new MiniBeanDefinition(
-        type == null ? null : type.getName(), null, null, true, false));
+        type == null ? null : type.getName(), null, null, true, false, true));
     dependencies.put(name, new String[0]);
   }
 
@@ -49,8 +140,18 @@ public final class MiniFactory {
     return definitions.keySet().toArray(new String[0]);
   }
 
+  public boolean containsBeanDefinition(String name) {
+    return definitions.containsKey(name);
+  }
+
+  /** Real Spring's contract: throws for unknown names, never returns null. */
   public MiniBeanDefinition getBeanDefinition(String name) {
-    return definitions.get(name);
+    MiniBeanDefinition definition = definitions.get(name);
+    if (definition == null) {
+      throw new IllegalArgumentException(
+          "No bean named '" + name + "' is defined");
+    }
+    return definition;
   }
 
   public Class<?> getType(String name) {
@@ -77,5 +178,10 @@ public final class MiniFactory {
 
   public boolean containsSingleton(String name) {
     return instantiatedSingletons.contains(name);
+  }
+
+  /** Never instantiates: returns the existing singleton or null. */
+  public Object getSingleton(String name) {
+    return singletonInstances.get(name);
   }
 }

@@ -8,14 +8,17 @@ public final class MiniBeanDefinition {
   private final String factoryMethodName;
   private final boolean singleton;
   private final boolean primary;
+  private final boolean autowireCandidate;
 
   public MiniBeanDefinition(String beanClassName, String factoryBeanName,
-      String factoryMethodName, boolean singleton, boolean primary) {
+      String factoryMethodName, boolean singleton, boolean primary,
+      boolean autowireCandidate) {
     this.beanClassName = beanClassName;
     this.factoryBeanName = factoryBeanName;
     this.factoryMethodName = factoryMethodName;
     this.singleton = singleton;
     this.primary = primary;
+    this.autowireCandidate = autowireCandidate;
   }
 
   public String getBeanClassName() {
@@ -36,5 +39,10 @@ public final class MiniBeanDefinition {
 
   public boolean isPrimary() {
     return primary;
+  }
+
+  /** PLAN-269 CR6 Rule C: Spring's autowire-candidate filter. */
+  public boolean isAutowireCandidate() {
+    return autowireCandidate;
   }
 }

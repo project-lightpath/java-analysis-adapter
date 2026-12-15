@@ -418,14 +418,18 @@ class SpringBindingMetadataCaptureTest {
 
   @Test
   void h16RepositoryGatePicksTheRepositoryInterface() throws Exception {
+    // PLAN-269 CR8: a CONCRETE implementation exercises the selection
+    // gate (candidateRow's else-branch), not the interface shortcut.
     JsonNode envelope = capture(new Fixture()
-        .bean("accountRepository", "demo.AccountRepository", new String[0])
+        .bean("accountRepository", "demo.JpaAccountRepository", new String[0])
         .sources(
             "package demo;\n"
-                + "public interface BaseRepository extends\n"
+                + "public interface CustomBase {}\n",
+            "package demo;\n"
+                + "public interface AccountRepository extends CustomBase,\n"
                 + "    org.springframework.data.repository.Repository {}\n",
             "package demo;\n"
-                + "public interface AccountRepository extends BaseRepository {}\n")
+                + "public class JpaAccountRepository implements AccountRepository {}\n")
         .appPackages("demo"));
     JsonNode row = candidateRow(envelope, "accountRepository");
     assertEquals("demo.AccountRepository", row.path("candidateType").asText());
@@ -570,6 +574,516 @@ class SpringBindingMetadataCaptureTest {
     assertEquals("widget", binding.path("candidateId").asText());
     assertTrue(candidateRows(envelope, "widget").isEmpty(),
         "an out-of-app-package bean must have no candidates row");
+  }
+
+  // ---------------------------------------------------------------------
+  // PLAN-269 (CodeRabbit round-1 remediation) cells H23-H35.
+  // ---------------------------------------------------------------------
+
+  /** H23: a factory-product constructor is user-invoked, never
+   *  Spring-autowired — Rule A abstains it; the product's @Autowired
+   *  FIELD (distinct type) still emits. */
+  @Test
+  void h23FactoryProductConstructorAbstainsFieldEmits() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .producer("service", "demo.Service", "config", "service",
+            new String[] {"repoA", "repoB"})
+        .bean("repoA", "demo.RepoA", new String[0])
+        .bean("repoB", "demo.RepoB", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface RepoA {}\n",
+            "package demo;\n"
+                + "public interface RepoB {}\n",
+            "package demo;\n"
+                + "public class Config {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class Service {\n"
+                + "  public Service(RepoA repoA) {}\n"
+                + "  @Autowired RepoB repoB;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    JsonNode binding = onlyBinding(envelope);
+    assertEquals("demo.Service", binding.path("injectionOwner").asText());
+    assertEquals("repoB", binding.path("injectionMember").asText());
+  }
+
+  /** H24: two members requesting the same type cannot be attributed —
+   *  Rule B abstains both; a different-type member still emits. */
+  @Test
+  void h24TwoSameTypeMembersAbstain() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.Service",
+            new String[] {"repoA", "repoB"})
+        .bean("repoA", "demo.RepoA", new String[0])
+        .bean("repoB", "demo.RepoB", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface RepoA {}\n",
+            "package demo;\n"
+                + "public interface RepoB {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class Service {\n"
+                + "  @Autowired RepoA repoA;\n"
+                + "  @Autowired void setRepoA(RepoA repoA) {}\n"
+                + "  @Autowired RepoB repoB;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    assertEquals("repoB", onlyBinding(envelope).path("injectionMember").asText());
+  }
+
+  /** H25: a definition-less singleton binding target abstains instead of
+   *  failing the capture (the mini's getBeanDefinition throws). */
+  @Test
+  void h25DefinitionLessSingletonTargetAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.Service",
+            new String[] {"externalRepo", "repoB"})
+        .definitionLess("externalRepo", "demo.Repo", new String[0])
+        .bean("repoB", "demo.RepoB", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public interface RepoB {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class Service {\n"
+                + "  public Service(Repo repo) {}\n"
+                + "  @Autowired RepoB repoB;\n"
+                + "}\n")
+        .appPackages("demo"));
+    // The service row exists; the definition-less binding abstained, the
+    // different-type binding survived.
+    assertEquals(1, envelope.path("candidates").size());
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    assertEquals("repoB", onlyBinding(envelope).path("injectionMember").asText());
+  }
+
+  /** H26: a JDK-proxied app service is gated on its SOURCE class (the
+   *  definition class), not the proxy class. */
+  @Test
+  void h26JdkProxiedServiceRecoversSourceIdentity() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .proxied("service", "proxy.$Proxy12", "demo.Service", new String[0])
+        .sources(
+            "package proxy;\n"
+                + "public class $Proxy12 {}\n",
+            "package demo;\n"
+                + "public class Service {}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "service");
+    assertEquals("demo.Service", row.path("candidateType").asText());
+  }
+
+  /** H27: a static @Bean product's identity is the PRODUCT, with the
+   *  configuration class recovered as declaringType. */
+  @Test
+  void h27StaticProducerIdentityIsTheProduct() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("widget", "demo.Widget", "widget", "demo.Config",
+            new String[0])
+        .sources(
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Widget widget() { return new Widget(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Widget {}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "widget");
+    assertEquals("producer", row.path("kind").asText());
+    assertEquals("demo.Widget", row.path("candidateType").asText());
+    assertEquals("demo.Config", row.path("declaringType").asText());
+    assertEquals("widget", row.path("producerMethod").asText());
+  }
+
+  /** H28: the declaringType walk recovers demo.Config from a class
+   *  literally named Config$$EnhancerBySpringCGLIB$$abc. */
+  @Test
+  void h28EnhancedConfigClassWalksToTheSourceConfig() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config$$EnhancerBySpringCGLIB$$abc", new String[0])
+        .producer("widget", "demo.Widget", "config", "widget", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public class Config {}\n",
+            "package demo;\n"
+                + "public class Config$$EnhancerBySpringCGLIB$$abc extends Config {}\n",
+            "package demo;\n"
+                + "public class Widget {}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "widget");
+    assertEquals("demo.Config", row.path("declaringType").asText());
+  }
+
+  /** H29a (characterization): an eager SmartFactoryBean's product is
+   *  observable — row with the product identity, active. */
+  @Test
+  void h29aEagerSmartFactoryBeanProductIsActive() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .factoryBean("accountRepository", "repo.support.EagerFactory",
+            "demo.AccountRepository", true)
+        .bean("accountService", "demo.AccountService",
+            new String[] {"accountRepository"})
+        .sources(
+            "package repo.support;\n"
+                + "public class EagerFactory implements\n"
+                + "    org.springframework.beans.factory.SmartFactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return demo.AccountRepository.class; }\n"
+                + "  public boolean isSingleton() { return true; }\n"
+                + "  public boolean isEagerInit() { return true; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public interface AccountRepository {}\n",
+            "package demo;\n"
+                + "public class AccountService {\n"
+                + "  public AccountService(AccountRepository repository) {}\n"
+                + "}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "accountRepository");
+    assertEquals("demo.AccountRepository", row.path("candidateType").asText());
+    assertTrue(row.path("active").asBoolean());
+  }
+
+  /** H29b (characterization): the REAL Spring-Data shape — a plain
+   *  FactoryBean in a framework package, repository-interface product,
+   *  inbound edge from a service — stays observable (demo acceptance). */
+  @Test
+  void h29bSpringDataShapeWithEdgeStaysObservable() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .factoryBean("accountRepository", "repo.support.JpaFactory",
+            "demo.AccountRepository", true)
+        .bean("accountService", "demo.AccountService",
+            new String[] {"accountRepository"})
+        .sources(
+            "package repo.support;\n"
+                + "public class JpaFactory implements\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return demo.AccountRepository.class; }\n"
+                + "  public boolean isSingleton() { return true; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public interface AccountRepository {}\n",
+            "package demo;\n"
+                + "public class AccountService {\n"
+                + "  public AccountService(AccountRepository repository) {}\n"
+                + "}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "accountRepository");
+    assertEquals("demo.AccountRepository", row.path("candidateType").asText());
+    assertTrue(row.path("active").asBoolean());
+    assertEquals("accountRepository",
+        onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H29c (characterization): an absent factory instance is an honest
+   *  active:false. */
+  @Test
+  void h29cAbsentFactoryInstanceIsInactive() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .factoryBean("accountRepository", "repo.support.JpaFactory",
+            "demo.AccountRepository", false)
+        .sources(
+            "package repo.support;\n"
+                + "public class JpaFactory implements\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return demo.AccountRepository.class; }\n"
+                + "  public boolean isSingleton() { return true; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public interface AccountRepository {}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "accountRepository");
+    assertFalse(row.path("active").asBoolean());
+  }
+
+  /** H29d: a plain FactoryBean product with NO inbound edge is
+   *  unobservable — no row. */
+  @Test
+  void h29dEdgelessFactoryProductAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .factoryBean("accountRepository", "repo.support.JpaFactory",
+            "demo.AccountRepository", true)
+        .sources(
+            "package repo.support;\n"
+                + "public class JpaFactory implements\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return demo.AccountRepository.class; }\n"
+                + "  public boolean isSingleton() { return true; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public interface AccountRepository {}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "accountRepository").isEmpty(),
+        "an edge-less plain-FactoryBean product must emit no candidates row");
+  }
+
+  /** H29e: a factory declaring NON-singleton product semantics is the
+   *  non-singleton abstention (the definition itself is singleton — the
+   *  factory's scope — so only the product check catches it). */
+  @Test
+  void h29eNonSingletonFactoryProductAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .factoryBean("accountRepository", "repo.support.PrototypeFactory",
+            "demo.AccountRepository", true)
+        .sources(
+            "package repo.support;\n"
+                + "public class PrototypeFactory implements\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return demo.AccountRepository.class; }\n"
+                + "  public boolean isSingleton() { return false; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public interface AccountRepository {}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "accountRepository").isEmpty(),
+        "a non-singleton factory product must emit no candidates row");
+  }
+
+  /** H30: a binding to a factory-shaped target with non-singleton product
+   *  semantics abstains; the singleton-product leg emits. */
+  @Test
+  void h30FactoryShapedBindingTargetChecksProductSemantics() throws Exception {
+    JsonNode singletonLeg = capture(new Fixture()
+        .factoryBean("accountRepository", "repo.support.JpaFactory",
+            "demo.AccountRepository", true)
+        .bean("accountService", "demo.AccountService",
+            new String[] {"accountRepository"})
+        .sources(
+            "package repo.support;\n"
+                + "public class JpaFactory implements\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return demo.AccountRepository.class; }\n"
+                + "  public boolean isSingleton() { return true; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public interface AccountRepository {}\n",
+            "package demo;\n"
+                + "public class AccountService {\n"
+                + "  public AccountService(AccountRepository repository) {}\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("accountRepository",
+        onlyBinding(singletonLeg).path("candidateId").asText());
+
+    JsonNode nonSingletonLeg = capture(new Fixture()
+        .factoryBean("accountRepository", "repo.support.PrototypeFactory",
+            "demo.AccountRepository", true)
+        .bean("accountService", "demo.AccountService",
+            new String[] {"accountRepository", "repoB"})
+        .bean("repoB", "demo.RepoB", new String[0])
+        .sources(
+            "package repo.support;\n"
+                + "public class PrototypeFactory implements\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return demo.AccountRepository.class; }\n"
+                + "  public boolean isSingleton() { return false; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public interface AccountRepository {}\n",
+            "package demo;\n"
+                + "public interface RepoB {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class AccountService {\n"
+                + "  public AccountService(AccountRepository repository) {}\n"
+                + "  @Autowired RepoB repoB;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, nonSingletonLeg.path("resolvedBindings").size());
+    assertEquals("repoB", onlyBinding(nonSingletonLeg).path("injectionMember").asText());
+  }
+
+  /** H31: static @Autowired members are skipped (Spring 5.3.31); instance
+   *  members still emit. */
+  @Test
+  void h31StaticMembersAbstain() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.StaticService",
+            new String[] {"repoA", "repoB"})
+        .bean("repoA", "demo.RepoA", new String[0])
+        .bean("repoB", "demo.RepoB", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface RepoA {}\n",
+            "package demo;\n"
+                + "public interface RepoB {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class StaticService {\n"
+                + "  @Autowired static RepoA staticRepoA;\n"
+                + "  @Autowired static void setStaticRepoA(RepoA repoA) {}\n"
+                + "  @Autowired RepoB repoB;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    assertEquals("repoB", onlyBinding(envelope).path("injectionMember").asText());
+  }
+
+  /** H32: loop 2 reflects the PRODUCT class for factory-method beans —
+   *  the config's members are scanned once (for the config bean itself),
+   *  never duplicated under the product. */
+  @Test
+  void h32LoopTwoOwnerIsTheProductNotTheConfig() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[] {"repoB"})
+        .producer("widget", "demo.Widget", "config", "widget",
+            new String[] {"repoA"})
+        .bean("repoA", "demo.RepoA", new String[0])
+        .bean("repoB", "demo.RepoB", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface RepoA {}\n",
+            "package demo;\n"
+                + "public interface RepoB {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class Config {\n"
+                + "  @Autowired RepoB repoB;\n"
+                + "  public Widget widget() { return new Widget(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class Widget {\n"
+                + "  @Autowired RepoA repoA;\n"
+                + "}\n")
+        .appPackages("demo"));
+    List<String> owners = new ArrayList<>();
+    java.util.Set<String> ids = new java.util.HashSet<>();
+    for (JsonNode binding : envelope.path("resolvedBindings")) {
+      owners.add(binding.path("injectionOwner").asText() + "#"
+          + binding.path("injectionMember").asText());
+      ids.add(binding.path("id").asText());
+    }
+    assertEquals(List.of("demo.Config#repoB", "demo.Widget#repoA"), owners);
+    assertEquals(2, ids.size(), "no duplicate binding digests");
+  }
+
+  /** H33a (characterization): a user class legally named A$$B still emits
+   *  its normalized identity (the generated-name rule must not abstain
+   *  it — the CGLIB markers require the full token). */
+  @Test
+  void h33aUserNamedDoubleDollarClassEmits() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("weird", "demo.A$$B", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public class A$$B {}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "weird");
+    // F4 normalization replaces every '$' with '.', so the row's spelling
+    // is demo.A..B — unjoinable to the source demo.A$$B (the pre-existing
+    // F4 gap this cell documents); the pin is that the row EMITS at all.
+    assertEquals("demo.A..B", row.path("candidateType").asText());
+  }
+
+  /** H33b: a nested Outer$Inner @Bean product emits its .-spelled
+   *  identity, not the config class. */
+  @Test
+  void h33bNestedProductIdentityIsDotSpelled() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("inner", "demo.Outer$Inner", "inner", "demo.Config",
+            new String[0])
+        .sources(
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Outer.Inner inner() { return new Outer.Inner(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Outer {\n"
+                + "  public static class Inner {}\n"
+                + "}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "inner");
+    assertEquals("demo.Outer.Inner", row.path("candidateType").asText());
+  }
+
+  /** H33c: a declaring class whose walk reaches java.lang.Object omits
+   *  declaringType rather than serializing a generated name. */
+  @Test
+  void h33cObjectWalkOmitsDeclaringType() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("enh", "demo.Widget$$EnhancerBySpringCGLIB$$xyz", new String[0])
+        .producer("product", "demo.Product", "enh", "make", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public class Widget$$EnhancerBySpringCGLIB$$xyz {}\n",
+            "package demo;\n"
+                + "public class Product {}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "product");
+    assertTrue(row.path("declaringType").isMissingNode()
+        || row.path("declaringType").isNull(),
+        "no declaringType when the walk finds no non-generated ancestor");
+  }
+
+  /** H34: an autowire-candidate=false type-match singleton is not
+   *  selection evidence — Rule C abstains it. */
+  @Test
+  void h34NonAutowireCandidateAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.Service",
+            new String[] {"repoA", "repoB"})
+        .nonAutowireCandidate("repoA", "demo.RepoA", new String[0])
+        .bean("repoB", "demo.RepoB", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface RepoA {}\n",
+            "package demo;\n"
+                + "public interface RepoB {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class Service {\n"
+                + "  @Autowired RepoA repoA;\n"
+                + "  @Autowired RepoB repoB;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    assertEquals("repoB", onlyBinding(envelope).path("injectionMember").asText());
+  }
+
+  /** H35: members/parameters carrying any qualifier annotation (Spring
+   *  @Qualifier, javax @Named — Rule D's FQN set) abstain; unqualified
+   *  members still emit. */
+  @Test
+  void h35QualifiedMembersAbstain() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.Service",
+            new String[] {"repoA", "repoB"})
+        .bean("repoA", "demo.RepoA", new String[0])
+        .bean("repoB", "demo.RepoB", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface RepoA {}\n",
+            "package demo;\n"
+                + "public interface RepoB {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "import org.springframework.beans.factory.annotation.Qualifier;\n"
+                + "import javax.inject.Named;\n"
+                + "public class Service {\n"
+                + "  @Autowired @Qualifier(\"jdbc\") RepoA qualifiedField;\n"
+                + "  @Autowired void setQualified(@Named(\"jdbc\") RepoA repoA) {}\n"
+                + "  @Autowired RepoB repoB;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    assertEquals("repoB", onlyBinding(envelope).path("injectionMember").asText());
   }
 
   // ---------------------------------------------------------------------
@@ -720,26 +1234,73 @@ class SpringBindingMetadataCaptureTest {
     }
 
     Fixture bean(String name, String type, String[] dependencies) {
-      return addRegistration(name, type, dependencies, "singleton", false, false);
+      return addRegistration(name, type, dependencies, "singleton");
     }
 
     Fixture producer(String name, String type, String factoryBean, String factoryMethod) {
-      Object[] row = {name, type, null, "producer", false, false, factoryBean, factoryMethod};
+      return producer(name, type, factoryBean, factoryMethod, new String[0]);
+    }
+
+    /** PLAN-269: producer rows carry their factory-method edges. */
+    Fixture producer(String name, String type, String factoryBean, String factoryMethod,
+        String[] dependencies) {
+      Object[] row = {name, type, dependencies, "producer", factoryBean, factoryMethod, null};
+      beans.add(row);
+      return this;
+    }
+
+    /** PLAN-269 CR2: a static @Bean product (config class, no factory bean). */
+    Fixture staticProducer(String name, String type, String factoryMethod,
+        String configClass, String[] dependencies) {
+      Object[] row = {name, type, dependencies, "staticProducer", configClass, factoryMethod,
+          null};
+      beans.add(row);
+      return this;
+    }
+
+    /** PLAN-269 CR1: getType returns the runtime (proxy) type, the
+     *  definition carries the source class. */
+    Fixture proxied(String name, String runtimeType, String definitionClass,
+        String[] dependencies) {
+      Object[] row = {name, runtimeType, dependencies, "proxied", definitionClass, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    /** PLAN-269 CR7: a registered singleton with no bean definition. */
+    Fixture definitionLess(String name, String type, String[] dependencies) {
+      Object[] row = {name, type, dependencies, "definitionLess", null, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    /** PLAN-269 CR3: a factory-shaped bean (definition class = the factory
+     *  instance class, getType = the product type). */
+    Fixture factoryBean(String name, String factoryInstanceClass, String productType,
+        boolean instantiated) {
+      Object[] row = {name, productType, new String[0], "factory", factoryInstanceClass,
+          Boolean.valueOf(instantiated), null};
+      beans.add(row);
+      return this;
+    }
+
+    /** PLAN-269 CR6 Rule C: an autowire-candidate=false singleton. */
+    Fixture nonAutowireCandidate(String name, String type, String[] dependencies) {
+      Object[] row = {name, type, dependencies, "nonCandidate", null, null, null};
       beans.add(row);
       return this;
     }
 
     Fixture prototype(String name, String type) {
-      return addRegistration(name, type, new String[0], "prototype", false, false);
+      return addRegistration(name, type, new String[0], "prototype");
     }
 
     Fixture notInstantiated(String name, String type) {
-      return addRegistration(name, type, new String[0], "lazy", false, false);
+      return addRegistration(name, type, new String[0], "lazy");
     }
 
-    private Fixture addRegistration(String name, String type, String[] deps,
-        String mode, boolean primary, boolean instantiated) {
-      Object[] row = {name, type, deps, mode, primary, instantiated, null, null};
+    private Fixture addRegistration(String name, String type, String[] deps, String mode) {
+      Object[] row = {name, type, deps, mode, null, null, null};
       beans.add(row);
       return this;
     }
@@ -809,17 +1370,14 @@ class SpringBindingMetadataCaptureTest {
       Files.createDirectories(file.getParent());
       Files.writeString(file, source);
     }
-    // Compile stubs + app sources + the harness together. The harness
-    // compiles against NO Spring classes beyond the stubs in this source
-    // set (D1's reflection-only rule); everything lands in the scratch
+    // Compile in TWO passes (PLAN-269 CR9): the harness FIRST, alone, with
+    // --release 8 and an EMPTY classpath AND sourcepath — a direct
+    // reference from the harness to any Spring stub fails this compile
+    // (D1's reflection-only rule enforced mechanically). Then the stubs
+    // and fixture sources for execution. Everything lands in the scratch
     // directory outside target/ (F9/R2-7).
-    List<Path> sources = new ArrayList<>();
-    try (Stream<Path> files = Files.walk(scratch)) {
-      sources.addAll(files.filter(Files::isRegularFile).toList());
-    }
     Path harnessSource = Path.of("tools/capture/SpringBindingMetadataCapture.java");
     assertTrue(Files.exists(harnessSource), "harness source must exist: " + harnessSource);
-    sources.add(harnessSource);
     Path classes = scratch.resolve("classes");
     Files.createDirectories(classes);
     JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
@@ -827,11 +1385,30 @@ class SpringBindingMetadataCaptureTest {
       throw new IllegalStateException("a JDK compiler is required for the capture test lane");
     }
     try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(null, null, null)) {
+      boolean harnessCompiled = compiler.getTask(
+          null,
+          fileManager,
+          null,
+          // --release 8 pins the harness's Java-8 source floor mechanically
+          // (the plan's R8-8 language rule): a record, text block, or switch
+          // expression sneaking into the harness fails THIS compile; the
+          // empty -classpath and -sourcepath pin its standalone contract.
+          List.of("--release", "8", "-classpath", "", "-sourcepath", "",
+              "-d", classes.toString()),
+          null,
+          fileManager.getJavaFileObjectsFromFiles(List.of(harnessSource.toFile()))).call();
+      assertTrue(harnessCompiled,
+          "harness must compile standalone against no Spring classes");
+    }
+    List<Path> stubAndAppSources = new ArrayList<>();
+    try (Stream<Path> files = Files.walk(scratch)) {
+      files.filter(Files::isRegularFile)
+          .filter(file -> !file.startsWith(classes))
+          .forEach(stubAndAppSources::add);
+    }
+    try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(null, null, null)) {
       var units = fileManager.getJavaFileObjectsFromFiles(
-          sources.stream().map(Path::toFile).toList());
-      // --release 8 pins the harness's Java-8 source floor mechanically
-      // (the plan's R8-8 language rule): a record, text block, or switch
-      // expression sneaking into the harness fails THIS compile.
+          stubAndAppSources.stream().map(Path::toFile).toList());
       boolean compiled = compiler.getTask(
           null,
           fileManager,
@@ -849,8 +1426,21 @@ class SpringBindingMetadataCaptureTest {
         loader.loadClass("minicontainer.MiniFactory").getDeclaredConstructor().newInstance();
     Method addBean = factory.getClass().getMethod(
         "addBean", String.class, Class.class, boolean.class, boolean.class, String[].class);
+    Method addBeanNonCandidate = factory.getClass().getMethod(
+        "addBean", String.class, Class.class, boolean.class, boolean.class, String[].class,
+        boolean.class);
     Method addProducer = factory.getClass().getMethod(
-        "addProducerBean", String.class, Class.class, String.class, String.class);
+        "addProducerBean", String.class, Class.class, String.class, String.class,
+        String[].class);
+    Method addStaticProducer = factory.getClass().getMethod(
+        "addStaticProducerBean", String.class, Class.class, String.class, Class.class,
+        String[].class);
+    Method addProxied = factory.getClass().getMethod(
+        "addProxiedBean", String.class, Class.class, Class.class, String[].class);
+    Method addDefinitionLess = factory.getClass().getMethod(
+        "addDefinitionLessSingleton", String.class, Class.class, String[].class);
+    Method addFactoryBean = factory.getClass().getMethod(
+        "addFactoryBean", String.class, Class.class, Class.class, boolean.class);
     Method addNotInstantiated = factory.getClass().getMethod(
         "addNotInstantiated", String.class, Class.class);
     for (Object[] row : fixture.beans) {
@@ -859,7 +1449,19 @@ class SpringBindingMetadataCaptureTest {
       String[] deps = (String[]) row[2];
       String mode = (String) row[3];
       if ("producer".equals(mode)) {
-        addProducer.invoke(factory, name, type, row[6], row[7]);
+        addProducer.invoke(factory, name, type, row[4], row[5], deps);
+      } else if ("staticProducer".equals(mode)) {
+        addStaticProducer.invoke(factory, name, type, row[5],
+            loader.loadClass((String) row[4]), deps);
+      } else if ("proxied".equals(mode)) {
+        addProxied.invoke(factory, name, type, loader.loadClass((String) row[4]), deps);
+      } else if ("definitionLess".equals(mode)) {
+        addDefinitionLess.invoke(factory, name, type, deps);
+      } else if ("factory".equals(mode)) {
+        addFactoryBean.invoke(factory, name, loader.loadClass((String) row[4]), type,
+            row[5]);
+      } else if ("nonCandidate".equals(mode)) {
+        addBeanNonCandidate.invoke(factory, name, type, true, false, deps, false);
       } else if ("lazy".equals(mode)) {
         addNotInstantiated.invoke(factory, name, type);
       } else if ("prototype".equals(mode)) {
@@ -903,8 +1505,9 @@ class SpringBindingMetadataCaptureTest {
   }
 
   private static String typeNameOf(String source) {
+    // [$\w]+: legal Java identifiers may contain '$' (H26/H33a fixtures).
     java.util.regex.Matcher matcher = java.util.regex.Pattern
-        .compile("(?:class|interface|record|enum)\\s+(\\w+)").matcher(source);
+        .compile("(?:class|interface|record|enum)\\s+([$\\w]+)").matcher(source);
     assertTrue(matcher.find());
     return matcher.group(1);
   }
