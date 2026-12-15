@@ -277,25 +277,32 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
         boolean witnessRetentionAbstention) {}
 
     /**
-     * PLAN-243-CR3-R13 item B (thread 4923679837): the receiver-free
-     * parameter list — a FIRST-POSITION parameter NAMED {@code this}
-     * is excluded. IMPL-REVIEW R13 round-1 finding 7: this is the
-     * NAME-ONLY form, NOT the key side's full closure predicate
-     * (receiverDropped additionally requires the type-match
-     * conjunct); they coincide on every legal explicit-receiver
-     * spelling (receipted by K216's controls), and the divergence is
-     * receipted as the fact-side residual: a QUALIFIED constructor
-     * receiver (`Outer.this`, JLS 8.8.1) is not bare-{@code this} so
-     * it flows through as an ordinary parameter
-     * (decline-direction, contrived — receipted beside the key side's
-     * residual (ii) in InheritedInjectionKeys.receiverDropped's
-     * javadoc). Illegal non-leading {@code this}-named shapes cannot
-     * over-drop; receiver-free lists pass through unchanged.
+     * PLAN-243-CR3-R13 item B (thread 4923679837), amended R15 T2
+     * (4935586388): the receiver-free parameter list — a FIRST-POSITION
+     * parameter named {@code this} OR ending in {@code .this} (the
+     * QUALIFIED constructor receiver `Outer.this`, JLS 8.8.1 — the
+     * SAME receiver-name predicate as the javac shape guard,
+     * JavacInjectionTypeShapes:78) is excluded. IMPL-REVIEW R13
+     * round-1 finding 7: this is the NAME-ONLY form, NOT the key
+     * side's full closure predicate (receiverDropped additionally
+     * requires the type-match conjunct); they coincide on every
+     * legal explicit-receiver spelling (receipted by K216's and
+     * K224's controls). The qualified-receiver residual is CLOSED
+     * here (K224: the receiver emits no binding-resolution fact and
+     * the helper ships at receiver-free index 0); the key side's
+     * residual (ii) — the non-`this` NAME spelling
+     * (`Inner(Outer ClassName)`) — REMAINS (InheritedInjectionKeys
+     * receiverDropped's javadoc). The two disjuncts are DISJOINT by
+     * the pinned boundary probe (`"this".endsWith(".this")` is
+     * false — K224). Illegal non-leading {@code this}-named shapes
+     * cannot over-drop; receiver-free lists pass through unchanged.
      */
     private static List<SourceMetadataScannerState.Parameter> receiverFreeParameters(
         SourceMetadataScannerState.InjectionPoint injection) {
       List<SourceMetadataScannerState.Parameter> parameters = injection.parameters();
-      if (!parameters.isEmpty() && parameters.get(0).name().equals("this")) {
+      if (!parameters.isEmpty()
+          && ("this".equals(parameters.get(0).name())
+              || parameters.get(0).name().endsWith(".this"))) {
         return parameters.subList(1, parameters.size());
       }
       return parameters;

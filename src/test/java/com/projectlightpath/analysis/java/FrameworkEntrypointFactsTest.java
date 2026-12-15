@@ -20884,9 +20884,9 @@ final class FrameworkEntrypointFactsTest {
             + "resolved as an injection dependency and TWO facts "
             + "shipped — 4935586388); facts: " + injectionsFor(facts));
     assertTrue(
-        constructorFacts.get(0).caller().matches(".*Outer[.$]Bean#<init>"),
+        constructorFacts.get(0).caller().contains("demo.Outer$Bean#<init>"),
         "the constructor fact belongs to the INNER Bean "
-            + "(ownerType Outer.Bean, never the top-level demo.Bean — "
+            + "(ownerType Outer$Bean, never the top-level demo.Bean — "
             + "the pins-nothing guard); caller: "
             + constructorFacts.get(0).caller());
     List<SemanticCallFacts.Evidence> injectionPoint =

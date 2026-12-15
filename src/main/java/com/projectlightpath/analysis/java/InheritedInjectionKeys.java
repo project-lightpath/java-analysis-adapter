@@ -1429,15 +1429,16 @@ final class InheritedInjectionKeys {
    * decline-direction only there (a lost suppression = an extra
    * observer fact, the documented one-side over-approximation; no
    * ladder interaction). The RECEIVER PARAMETER'S OWN minted
-   * point is CLOSED at the fact loop (PLAN-243-CR3-R13 item B:
-   * receiverFreeParameters excludes a first-position bare-`this`
-   * receiver from the count and the loop — K188b pins exactly one
-   * Helper fact at index 0 with the receiver fact ABSENT). The
-   * remaining fact-side residual is the QUALIFIED constructor
-   * receiver (`Outer.this`, JLS 8.8.1): not bare-`this`, it flows
-   * through receiverFreeParameters into the fact loop as an
-   * ordinary parameter — receipted here, decline-direction,
-   * contrived. CLASS
+   * point is CLOSED at the fact loop (PLAN-243-CR3-R13 item B,
+   * amended R15 T2/4935586388: receiverFreeParameters excludes a
+   * first-position receiver named `this` OR ending in `.this` —
+   * the SAME predicate as the javac shape guard,
+   * JavacInjectionTypeShapes:78 — from the count and the loop;
+   * K188b pins the bare form, K224 pins the QUALIFIED constructor
+   * receiver `Outer.this`: no receiver fact, the helper at
+   * receiver-free index 0). NO fact-side receiver residual
+   * remains; the key side's residual (ii) above (the non-`this`
+   * NAME spelling) is the standing follow-up. CLASS
    * PRECEDENT (AGENTS): receiverParameterAbstains
    * (JavacInjectionContractMigrationTest, CodeRabbit 4724039702) is
    * the prior fixed instance of the receiver-arity class — the
