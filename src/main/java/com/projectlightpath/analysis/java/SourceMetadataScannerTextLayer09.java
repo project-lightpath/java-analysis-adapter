@@ -37,9 +37,21 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     // (canonicalAnnotationOccurrences, the wildcard leg's conjuncts),
     // the walk-local spaced admit, the mint, and the @Observes
     // occurrence streams (the class-sweep receipt, PLAN-243-CR3 §11.1).
+    // PLAN-243-CR3-R13 items D+E (threads 4923679851/4923679877):
+    // (D) the qualified prefix tolerates WHITESPACE around the
+    // separators (`@jakarta . enterprise . inject . Produces` — the
+    // method extractor accepts the declaration; the identity
+    // normalization happens at annotationType, the consumer-sweep
+    // seam); (E) the tail is a zero-width IGNORABLE run followed by
+    // the complete-identifier boundary — U+200C is an identifier part
+    // to javac, so `@Observes<U+200C>` IS the annotation Observes,
+    // while substantive suffixes (`$Other`) stay rejected; the
+    // zero-width form keeps matcher.end() after the NAME so the
+    // recorded source never carries the ignorables (every
+    // annotationType equality holds unchanged).
     Matcher matcher = Pattern.compile(
-        "@(?:[A-Za-z_][\\w.]*\\.)?" + Pattern.quote(name)
-            + "(?![\\p{javaJavaIdentifierPart}])").matcher(searchSource);
+        "@(?:[A-Za-z_][\\w.]*(?:\\s*\\.\\s*[\\w$][\\w.]*)*\\s*\\.\\s*)?" + Pattern.quote(name)
+            + "(?=(?:\\p{javaIdentifierIgnorable})*(?![\\p{javaJavaIdentifierPart}]))").matcher(searchSource);
     while (matcher.find()) {
       int end = matcher.end();
       while (end < source.length() && Character.isWhitespace(source.charAt(end))) {

@@ -11358,6 +11358,11 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k150ClassHeaderShadowDoesNotSuppressCoAnnotation() throws IOException {
+    // Thread 4923679886 (PLAN-243-CR3-R13 item H): this cell requires
+    // the advisory javac index (canonical suppression / correlation
+    // dependent) — the K116/K189b assumption guard; the JVM property
+    // is never touched from this class.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = springRoot("k150-header-shadow/src/main/java");
     write(root, "demo/Header150.java", """
         package demo;
@@ -12350,6 +12355,11 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k162AnonymousContainedNamesakeOutOfScope() throws IOException {
+    // Thread 4923679886 (PLAN-243-CR3-R13 item H): this cell requires
+    // the advisory javac index (canonical suppression / correlation
+    // dependent) — the K116/K189b assumption guard; the JVM property
+    // is never touched from this class.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = quarkusRoot("quarkus-k162/src/main/java");
     // The runner repro (compact App.java, release 25).
     write(root, "App.java", """
@@ -12478,6 +12488,11 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k161NoteGatedOnLaunchShape() throws IOException {
+    // Thread 4923679886 (PLAN-243-CR3-R13 item H): this cell requires
+    // the advisory javac index (canonical suppression / correlation
+    // dependent) — the K116/K189b assumption guard; the JVM property
+    // is never touched from this class.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = springRoot("k161-note-gating/src/main/java");
     write(root, "Launch161.java", """
         public class Launch161 {
@@ -14978,6 +14993,11 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k169CrossPackagePublicOverrideClaims() throws IOException {
+    // Thread 4923679886 (PLAN-243-CR3-R13 item H): this cell requires
+    // the advisory javac index (canonical suppression / correlation
+    // dependent) — the K116/K189b assumption guard; the JVM property
+    // is never touched from this class.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = quarkusRoot("quarkus-k169/src/main/java");
     write(root, "help/Helper169.java", """
         package help;
@@ -15037,6 +15057,11 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k170SamePackagePublicChildClaimsPackageBase() throws IOException {
+    // Thread 4923679886 (PLAN-243-CR3-R13 item H): this cell requires
+    // the advisory javac index (canonical suppression / correlation
+    // dependent) — the K116/K189b assumption guard; the JVM property
+    // is never touched from this class.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = quarkusRoot("quarkus-k170/src/main/java");
     write(root, "demo/Helper170.java", """
         package demo;
@@ -16099,6 +16124,11 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k184SameNameSiblingScopeAndCertainRide() throws IOException {
+    // Thread 4923679886 (PLAN-243-CR3-R13 item H): this cell requires
+    // the advisory javac index (canonical suppression / correlation
+    // dependent) — the K116/K189b assumption guard; the JVM property
+    // is never touched from this class.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = quarkusRoot("quarkus-k184/src/main/java");
     write(root, "demo/Helper184.java", """
         package demo;
@@ -16173,6 +16203,11 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k185RulesDeclineRetentionRidesCertain() throws IOException {
+    // Thread 4923679886 (PLAN-243-CR3-R13 item H): this cell requires
+    // the advisory javac index (canonical suppression / correlation
+    // dependent) — the K116/K189b assumption guard; the JVM property
+    // is never touched from this class.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = quarkusRoot("quarkus-k185/src/main/java");
     write(root, "help/Helper185.java", """
         package help;
@@ -16461,6 +16496,227 @@ final class FrameworkEntrypointFactsTest {
             + "classification; the pre-fix tree returned POSSIBLE at "
             + "the witness cap first and skipped the UNRESOLVED); "
             + "facts: " + injections);
+  }
+
+  /**
+   * K218 (thread 4923679851 — the spaced qualified annotation): an
+   * unscoped static nested Factory can declare a valid producer as
+   * {@code @jakarta . enterprise . inject . Produces Product make()}.
+   * The method extractor accepts the declaration but
+   * annotationOccurrences' qualified-name regex permitted no
+   * whitespace, so BOTH producer admission paths dropped the owner
+   * (the bot's disposable Java 17 regex probe receipt). GREEN: the
+   * spaced-prefix pattern + the annotationType identity
+   * normalization (the consumer-sweep seam). Arms: the Produces
+   * producer (the helper-count surface) and the Inject-side
+   * occurrence; the compact controls stay green.
+   */
+  @Test
+  void k218SpacedQualifiedAnnotationsAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-k218/src/main/java");
+    write(root, "demo/Helper218.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper218 { }
+        """);
+    write(root, "demo/Widget218.java", """
+        package demo;
+        public class Widget218 { }
+        """);
+    write(root, "demo/Host218.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import jakarta.inject.Inject;
+        public class Host218 {
+          public static class Factory {
+            @jakarta . enterprise . inject . Produces Widget218 make() { return null; }
+            @Inject Helper218 helper;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(facts).stream()
+            .filter(item -> item.caller().contains("Host218$Factory#helper"))
+            .count(),
+        "the SPACED-QUALIFIED producer admits its owner (the "
+            + "producer-evidence arm keeps the helper fact; pre-fix the "
+            + "owner set omitted Factory and the member gate declined — "
+            + "4923679851); facts: " + injectionsFor(facts));
+    // the Inject-side arm at the OCCURRENCE level (the thread's own
+    // scope is the producer-owner path; the fully-spaced QUALIFIED
+    // field annotation is not extracted by the INJECT_FIELD
+    // annotation-cluster seam — a decline-direction residual
+    // receipted here, the K203 spaced-import family handles the
+    // SIMPLE spelling).
+    Path occurrenceRoot = quarkusRoot("quarkus-k218i");
+    write(occurrenceRoot, "src/main/java/demo/Bean218.java", """
+        package demo;
+        public class Bean218 {
+          @jakarta . inject . Inject String dep;
+        }
+        """);
+    AnalysisContext occurrenceContext = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(17)
+        .repositoryRoot(occurrenceRoot)
+        .applicationClasses(occurrenceRoot.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", occurrenceRoot.resolve("src/main/java"),
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SourceMetadataScanner occurrenceScanner = new SourceMetadataScanner(occurrenceContext);
+    SourceMetadataScannerState.SourceFile occurrenceFile = occurrenceScanner.files().stream()
+        .filter(file -> file.path().toString().endsWith("Bean218.java"))
+        .findFirst().orElseThrow();
+    List<SourceMetadataScannerState.AnnotationOccurrence> occurrences =
+        SourceMetadataScanner.annotationOccurrences(occurrenceFile.source(), "Inject");
+    assertEquals(1, occurrences.size(),
+        "the spaced-qualified Inject OCCURRENCE is found (the widened "
+            + "prefix pattern); occurrences: " + occurrences);
+    assertEquals("jakarta.inject.Inject",
+        SourceMetadataScanner.annotationType(occurrences.get(0).source()),
+        "the identity normalizes (the canonical comparisons hold); "
+            + "source: " + occurrences.get(0).source());
+    // the compact control stays green.
+    Path compactRoot = quarkusRoot("quarkus-k218c/src/main/java");
+    write(compactRoot, "demo/Helper218.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper218 { }
+        """);
+    write(compactRoot, "demo/Widget218.java", """
+        package demo;
+        public class Widget218 { }
+        """);
+    write(compactRoot, "demo/Host218.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import jakarta.inject.Inject;
+        public class Host218 {
+          public static class Factory {
+            @jakarta.enterprise.inject.Produces Widget218 make() { return null; }
+            @Inject Helper218 helper;
+          }
+        }
+        """);
+    SemanticCallFacts compact = analyze(AnalysisContext.Framework.QUARKUS, compactRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(compact).stream()
+            .filter(item -> item.caller().contains("Host218$Factory#helper"))
+            .count(),
+        "the COMPACT spelling control (unchanged); facts: "
+            + injectionsFor(compact));
+  }
+
+  /**
+   * K219 (thread 4923679877 — the identifier-ignorable suffix): a
+   * scoped bean's {@code on(@Observes<U+200C> Event<X> event)} — the
+   * LITERAL U+200C, an identifier part to javac — IS the annotation
+   * Observes (the bot's OpenJDK 17.0.21.1 probe receipt); the
+   * round-9 complete-identifier lookahead rejected it and the
+   * observer entrypoint disappeared. GREEN: the tail is a zero-width
+   * ignorable run followed by the boundary — matcher.end() stays
+   * after the NAME so every annotationType equality holds; the
+   * substantive {@code $Other} suffix stays rejected. The combined
+   * D+E pairwise probe rides the same cell (a spaced-qualified
+   * ignorable-tailed Inject occurrence).
+   */
+  @Test
+  void k219IdentifierIgnorableSuffixPreserved() throws IOException {
+    Path root = quarkusRoot("quarkus-k219/src/main/java");
+    write(root, "demo/Payload219.java", """
+        package demo;
+        public class Payload219 { }
+        """);
+    write(root, "demo/Bean219.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Bean219 {
+          void on(@Observes\u200c Payload219 event) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-observer-annotations")));
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().contains("demo.Bean219#on"))
+            .count(),
+        "the U+200C-tailed @Observes IS the annotation Observes "
+            + "(javac-verified by the bot's probe) — the observer "
+            + "entrypoint emits (pre-fix the lookahead rejected the "
+            + "spelling and the entrypoint disappeared — 4923679877); "
+            + "facts: " + facts.frameworkFacts());
+    // the SUBSTANTIVE suffix control stays rejected.
+    Path otherRoot = quarkusRoot("quarkus-k219o/src/main/java");
+    write(otherRoot, "demo/Payload219.java", """
+        package demo;
+        public class Payload219 { }
+        """);
+    write(otherRoot, "demo/Bean219.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Bean219 {
+          void on(@Observes$Other Payload219 event) { }
+        }
+        """);
+    SemanticCallFacts other = analyze(AnalysisContext.Framework.QUARKUS, otherRoot,
+        List.of(metadata("quarkus-cdi-observer-annotations")));
+    assertEquals(0, other.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().contains("demo.Bean219#on"))
+            .count(),
+        "the SUBSTANTIVE $Other suffix stays rejected (a DIFFERENT "
+            + "annotation name); facts: " + other.frameworkFacts());
+    // the combined D+E pairwise probe: a spaced-qualified
+    // ignorable-tailed Inject occurrence normalizes AND survives the
+    // boundary.
+    Path comboRoot = quarkusRoot("quarkus-k219x");
+    write(comboRoot, "src/main/java/demo/Bean219x.java", """
+        package demo;
+        public class Bean219x {
+          @jakarta . inject . Inject\u200c String dep;
+        }
+        """);
+    AnalysisContext comboContext = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(17)
+        .repositoryRoot(comboRoot)
+        .applicationClasses(comboRoot.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", comboRoot.resolve("src/main/java"),
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SourceMetadataScanner comboScanner = new SourceMetadataScanner(comboContext);
+    SourceMetadataScannerState.SourceFile comboFile = comboScanner.files().stream()
+        .filter(file -> file.path().toString().endsWith("Bean219x.java"))
+        .findFirst().orElseThrow();
+    List<SourceMetadataScannerState.AnnotationOccurrence> combo =
+        SourceMetadataScanner.annotationOccurrences(comboFile.source(), "Inject");
+    assertEquals(1, combo.size(),
+        "the combined spaced+ignorable shape is found; occurrences: "
+            + combo);
+    assertEquals("jakarta.inject.Inject",
+        SourceMetadataScanner.annotationType(combo.get(0).source()),
+        "the combined identity normalizes; source: "
+            + combo.get(0).source());
   }
 
   /**
@@ -17016,6 +17272,11 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k193OwnerFilterConsistencyUnderTwinMachinery() throws IOException {
+    // Thread 4923679886 (PLAN-243-CR3-R13 item H): this cell requires
+    // the advisory javac index (canonical suppression / correlation
+    // dependent) — the K116/K189b assumption guard; the JVM property
+    // is never touched from this class.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = quarkusRoot("quarkus-k193/src/main/java");
     write(root, "demo/Base193.java", """
         package demo;
@@ -21326,6 +21587,20 @@ final class FrameworkEntrypointFactsTest {
           @Inject Helper151 widget;
         }
         """);
+    // Thread 4923679922 (PLAN-243-CR3-R13 item J): run the
+    // NO-SUBCLASS case BEFORE adding either child — a regression
+    // that admits the field only when the subclass search is EMPTY
+    // cannot otherwise be caught.
+    SemanticCallFacts noSubclass = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, noSubclass.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("dependency_injection"))
+            .filter(item -> item.caller().contains("Lonely151#widget"))
+            .count(),
+        "the NO-SUBCLASS case: Lonely151 and its helper alone — no "
+            + "witness exists, no Lonely151#widget fact (a regression "
+            + "admitting the field on an empty subclass search cannot "
+            + "pass this); facts: " + noSubclass.frameworkFacts());
     write(root, "demo/AbstractChild151.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -21562,6 +21837,11 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void k153cCommentCorruptedParametersStayAbstained() throws IOException {
+    // Thread 4923679886 (PLAN-243-CR3-R13 item H): this cell requires
+    // the advisory javac index (canonical suppression / correlation
+    // dependent) — the K116/K189b assumption guard; the JVM property
+    // is never touched from this class.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = quarkusRoot("quarkus-k153c/src/main/java");
     write(root, "demo/Base153c.java", """
         package demo;
