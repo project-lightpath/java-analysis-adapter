@@ -124,18 +124,35 @@ public final class SpringBindingMetadataCapture {
       }
     }
     // Fail closed (PLAN-258 R8-2): an empty package list matches nothing.
-    System.setProperty("spring.main.web-application-type", "none");
+    // Headless mode is a run ARGUMENT, not a JVM-global property
+    // (CodeRabbit round-13): the caller's JVM state is never touched or
+    // left behind, and concurrent boots cannot interfere.
     try {
       Class<?> appClass = Class.forName(mainClass);
       Class<?> springApp = Class.forName("org.springframework.boot.SpringApplication");
       Method run = springApp.getMethod("run", Class.class, String[].class);
-      Object context = run.invoke(null, appClass, new String[0]);
+      Object context = run.invoke(null, appClass,
+          new String[] {"--spring.main.web-application-type=none"});
       if (context == null) {
         System.err.println("capture: context refresh failed (no context returned)");
         return 1;
       }
       Object factory = context.getClass().getMethod("getBeanFactory").invoke(context);
-      String json = capture(factory, packages);
+      String json;
+      try {
+        json = capture(factory, packages);
+      } catch (Throwable captureFailure) {
+        // Close the context on EVERY path after a successful boot
+        // (implementation-review round 13): a failed capture must not leak
+        // a running context into an in-process caller's JVM either.
+        closeContext(context);
+        throw captureFailure;
+      }
+      // Close the context before publication (CodeRabbit round-13): an
+      // in-process caller must not leak a running context, and a close
+      // failure fails the capture. The mini test context has no close
+      // method — the reflective close tolerates its absence.
+      closeContext(context);
       // Write the file only on success, atomically: a failed or partial
       // write must never leave a partial envelope that looks complete at
       // the requested path (CodeRabbit round-6). Files.write can leave a
@@ -171,6 +188,19 @@ public final class SpringBindingMetadataCapture {
       System.err.println("capture: " + cause);
       return 1;
     }
+  }
+
+  /** Closes the context when it exposes a close method (a missing close
+   *  method is tolerated — the mini test context has none); a close
+   *  FAILURE fails the capture (CodeRabbit round-13). */
+  private static void closeContext(Object context) throws Exception {
+    Method close;
+    try {
+      close = context.getClass().getMethod("close");
+    } catch (NoSuchMethodException ignored) {
+      return;
+    }
+    close.invoke(context);
   }
 
   // ---------------------------------------------------------------------
@@ -305,7 +335,13 @@ public final class SpringBindingMetadataCapture {
           : resolveSourceType(type, definition, packages);
       collectBindings(factory, name, ownerType, bindingsJson, factoryMethod != null);
     }
-    return envelope(candidatesJson, bindingsJson);
+    // CodeRabbit round-13: two bean definitions of the SAME class produce
+    // identical (site, target) observations — identical row strings — that
+    // the D3 guard would misread as contradictory selections. Coalesce
+    // them into one row (the digest id is part of the row string).
+    List<String> coalescedBindings =
+        new ArrayList<>(new LinkedHashSet<>(bindingsJson));
+    return envelope(candidatesJson, coalescedBindings);
   }
 
   /** The source identity: the definition's bean class when it resolves to
@@ -363,6 +399,14 @@ public final class SpringBindingMetadataCapture {
       Set<String> packages, Set<String> inboundEdges) throws Exception {
     if (isGeneratedName(productType.getName())
         || !insideAppPackages(productType.getName(), packages)) {
+      return null;
+    }
+    // CodeRabbit round-13: the EMITTED identity is gated too — a
+    // vendor-declared FactoryBean return type is outside the app packages
+    // even when the runtime product is inside.
+    if (rowIdentity != productType
+        && (isGeneratedName(rowIdentity.getName())
+            || !insideAppPackages(rowIdentity.getName(), packages))) {
       return null;
     }
     Object factoryInstance = invoke(factory, "getSingleton", name);
@@ -640,21 +684,26 @@ public final class SpringBindingMetadataCapture {
       if (chosen != null
           && chosen.getParameterTypes().length
               == chosen.getGenericParameterTypes().length) {
-        // Rule F v2 (CodeRabbit round-12): when the class has a public
-        // no-arg constructor AND the chosen constructor is the @Autowired
-        // (skippable) one, the constructor that ran is UNIDENTIFIABLE
-        // through the observable surface — erased type-match-plus-edge is
-        // not proof (a raw match can pass while the generic resolution
-        // fails, and edges can exist without the constructor running).
-        // The whole constructor abstains; the single-unambiguous-
-        // constructor path is untouched, and fields and methods keep
-        // scanning.
+        // Rule F v2 (CodeRabbit round-12/13): when the class has ANY
+        // no-arg constructor (Spring can fall back to a non-public one —
+        // probed) AND the chosen constructor is the @Autowired one, the
+        // constructor that ran is UNIDENTIFIABLE through the observable
+        // surface — erased type-match-plus-edge is not proof (a raw match
+        // can pass while the generic resolution fails, and edges can
+        // exist without the constructor running). The whole constructor
+        // abstains; the single-unambiguous-constructor path is untouched,
+        // and fields and methods keep scanning. A required=true
+        // constructor never falls back (probed — Spring fails the boot),
+        // so counting its sibling no-arg over-abstains a provable binding:
+        // the declared residual, the safe direction.
         boolean ambiguousConstructor = false;
         if (chosen.isAnnotationPresent((Class<? extends java.lang.annotation.Annotation>)
             (Class<?>) autowired)) {
           for (Constructor<?> candidate : ownerType.getDeclaredConstructors()) {
-            if (candidate.getParameterTypes().length == 0
-                && Modifier.isPublic(candidate.getModifiers())) {
+            // CodeRabbit round-13: Spring can fall back to a NON-PUBLIC
+            // no-arg constructor — any no-arg alternative makes the
+            // selection unidentifiable.
+            if (candidate.getParameterTypes().length == 0) {
               ambiguousConstructor = true;
               break;
             }
@@ -1403,7 +1452,23 @@ public final class SpringBindingMetadataCapture {
         return;
       }
     }
-    if (isFactoryShaped(definition, factory)) {
+    // CodeRabbit round-13: an @Bean method returning a FactoryBean is the
+    // SAME factory shape in the binding pass — the candidate pass's
+    // classification applies here too (the definition's bean class is the
+    // configuration class, so isFactoryShaped alone misses it).
+    boolean beanFactoryProducer = false;
+    String boundFactoryMethod = text(invoke(definition, "getFactoryMethodName"));
+    if (!isFactoryShaped(definition, factory) && boundFactoryMethod != null) {
+      Class<?> factoryBeanInterface = tryLoad(FACTORY_BEAN_INTERFACE);
+      Type returnType = factoryMethodGenericReturnType(factory, definition);
+      if (factoryBeanInterface != null && returnType instanceof ParameterizedType) {
+        Class<?> raw = (Class<?>) ((ParameterizedType) returnType).getRawType();
+        beanFactoryProducer = factoryBeanInterface.isAssignableFrom(raw);
+      } else if (factoryBeanInterface != null && returnType instanceof Class) {
+        beanFactoryProducer = factoryBeanInterface.isAssignableFrom((Class<?>) returnType);
+      }
+    }
+    if (isFactoryShaped(definition, factory) || beanFactoryProducer) {
       // CR3: the binding edge itself proves the product was created (an
       // edge is recorded only through a product-dereference interaction),
       // so the observable checks are the factory instance's existence and

@@ -2794,6 +2794,20 @@ class SpringBindingMetadataCaptureTest {
     assertEquals("rawListRepo", onlyBinding(envelope).path("candidateId").asText());
   }
 
+  /** Round-13 review item 4: a path containing a TEMPLATE TOKEN
+   *  round-trips — the single-pass substitution never rescans the
+   *  serialized replacement (the sequential chain corrupted it). */
+  @Test
+  void h12cTokenBearingPathRoundTrips() throws Exception {
+    Path tokeny = Files.createDirectories(temp.resolve("@SRC@"));
+    String document = minimalContextDocument(JSON.createObjectNode(),
+        tokeny, tokeny, tokeny);
+    JsonNode parsed = JSON.readTree(document);
+    assertEquals(tokeny.toString(),
+        parsed.path("sourceRoots").get(0).path("path").asText(),
+        "a path containing a template token must round-trip");
+  }
+
   /** Round-12 review item 5: pin the JSON path escaping directly — a
    *  quote-bearing path must round-trip through the context document
    *  (Jackson-serialized: every JSON control character is escaped). */
@@ -3048,7 +3062,7 @@ class SpringBindingMetadataCaptureTest {
   /** A minimal but complete 0.2.0 context document embedding the envelope. */
   private String minimalContextDocument(JsonNode envelope, Path sourceRoot, Path classes,
       Path dependency) {
-    return """
+    String documentTemplate = """
         {
           "schemaVersion": "0.2.0",
           "contextDigest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
@@ -3102,11 +3116,25 @@ class SpringBindingMetadataCaptureTest {
           },
           "limitations": ["manual run"]
         }
-        """
-            .replace("@ENVELOPE@", envelope.toString())
-            .replace("@T@", jsonPath(temp))
-            .replace("@SRC@", jsonPath(sourceRoot))
-            .replace("@CLS@", jsonPath(classes));
+        """;
+    // CodeRabbit round-13: ALL tokens substitute in a SINGLE pass —
+    // Matcher.appendReplacement never rescans the replacement text, so a
+    // serialized path that itself contains a token cannot corrupt the
+    // document.
+    java.util.Map<String, String> tokens = new java.util.HashMap<>();
+    tokens.put("ENVELOPE", envelope.toString());
+    tokens.put("T", jsonPath(temp));
+    tokens.put("SRC", jsonPath(sourceRoot));
+    tokens.put("CLS", jsonPath(classes));
+    java.util.regex.Matcher matcher = java.util.regex.Pattern
+        .compile("@(ENVELOPE|T|SRC|CLS)@").matcher(documentTemplate);
+    StringBuilder document = new StringBuilder();
+    while (matcher.find()) {
+      matcher.appendReplacement(document,
+          java.util.regex.Matcher.quoteReplacement(tokens.get(matcher.group(1))));
+    }
+    matcher.appendTail(document);
+    return document.toString();
   }
 
   // ---------------------------------------------------------------------

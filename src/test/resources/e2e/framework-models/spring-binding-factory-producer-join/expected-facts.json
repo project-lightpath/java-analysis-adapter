@@ -3,11 +3,11 @@
   "matrixProvenance": {
     "caseId": "spring-binding-factory-producer-join",
     "expectedRelationship": null,
-    "note": "CodeRabbit round-12 join test: a FactoryBean-returned @Bean producer's captured row carries the DECLARED return type (demo.SingletonDemoFactory) \u2014 the identity the source producer candidate records \u2014 so the row joins the scanned @Bean producer candidate and the consumer's DI fact grades DEFINITE."
+    "note": "CodeRabbit round-12 join test: a FactoryBean-returned @Bean producer's captured row carries the DECLARED return type (demo.SingletonDemoFactory) \u2014 the identity the source producer candidate records \u2014 so the row joins the scanned @Bean producer candidate and the consumer's DI fact grades DEFINITE. Round-13 claim narrowed: this scenario pins the ADAPTER join for the captured producer-row shape; factory-OBJECT (dereference) injection capture is the declared &-abstention residual in PLAN-269 (Spring records &name for such injections)."
   },
   "analysisContext": {
     "kind": "spring-binding-metadata",
-    "note": "The join test: the factory-producer row must match the scanned @Bean producer candidate (PLAN-269 round 12, finding 4).",
+    "note": "The join test: the factory-producer row must match the scanned @Bean producer candidate (PLAN-269 round 12 finding 4; round 13 claim narrowed to the adapter join).",
     "frameworkBindingMetadata": {
       "candidates": [
         {
