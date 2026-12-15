@@ -455,13 +455,17 @@ final class WildcardBindingResolutionTest {
   }
 
   // ------------------------------------------------------------------
-  // Cell 24: an occurrence whose owner chain cannot be resolved to
-  // declared positions (a LOCAL class in a method body) — abstain with
-  // the marker. RED on both.
+  // Cell 24 (round-8-verification fold): local/anonymous-class methods
+  // never mint route facts at all (the FV11 binary-owner-unnameable
+  // discipline — the lane skips them before any binding question), so
+  // rung 6b has NO reachable observable in the route lane. The cell
+  // pins the SKIP (green today and post — a lane guard, not a ladder
+  // probe); the rung stays as defense-in-depth production logic, and
+  // the fixture-impossibility is ledgered in the plan (§5 cell 24).
   // ------------------------------------------------------------------
 
   @Test
-  void unresolvableOwnerChainAbstains() throws IOException {
+  void localClassMethodMintsNoRoute() throws IOException {
     Path root = root("local-owner");
     write(root, "demo/Usage.java",
         "package demo;\n"
@@ -475,10 +479,11 @@ final class WildcardBindingResolutionTest {
         + "  }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
-    assertRoutePaths(facts, "demo.Usage$1Local#h", List.of("/api"));
-    assertEquals("route_values_wildcard_ambiguous",
-        routeAbstentionCode(facts, "demo.Usage$1Local#h"),
-        "the local-class owner chain is unresolvable: the marker stays");
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .noneMatch(item -> item.callee().contains("Local")),
+        "a local-class method never mints a route (FV11): no observable for rung 6b "
+            + "in the route lane; facts: " + facts.frameworkFacts());
   }
 
   // ------------------------------------------------------------------
@@ -540,7 +545,12 @@ final class WildcardBindingResolutionTest {
         "package demo;\npublic @interface Vetoed { }\n");
     SemanticCallFacts facts = analyzeQuarkus(root, testRoot, null, null,
         List.of("quarkus-consume-event-annotations"));
-    assertEquals(1, entrypoints(facts, "demo.WildcardVetoedConsumer#onEvent").size(),
+    // Quarkus event-consumer facts invert the Spring shape: caller is the
+    // container, callee is the method.
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().equals("demo.WildcardVetoedConsumer#onEvent"))
+            .count(),
         "the unselected lookalike provably wins the binding: the veto does not fire; facts: "
             + facts.frameworkFacts());
   }
@@ -615,9 +625,10 @@ final class WildcardBindingResolutionTest {
         + "}\n");
     SemanticCallFacts facts = analyzeSpring(root, null, classes, null,
         List.of("spring-bean-annotations", "spring-data-repository-contract"));
-    assertTrue(delegationFactsFor(facts, "demo.AccountRepository#findAll").isEmpty(),
-        "the 4b abstention preserves the admission: no delegation fact on either side "
-            + "of the change; facts: " + facts.frameworkFacts());
+    assertEquals("org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        delegationCallee(facts, "demo.AccountRepository#findAll"),
+        "the 4b abstention preserves the admission: the query-annotated delegation "
+            + "(string-query machinery) is today's behavior on both sides of the change");
   }
 
   /** Cell 6's repository half: the inherited namesake's superclass in an unselected file. RED. */
@@ -657,9 +668,10 @@ final class WildcardBindingResolutionTest {
         + "  java.util.List<Account> findAll();\n"
         + "}\n",
         "package demo;\npublic class Sibling { @interface Query { String value(); } }\n"));
-    assertTrue(delegationFactsFor(facts, "demo.AccountRepository#findAll").isEmpty(),
+    assertEquals("org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        delegationCallee(facts, "demo.AccountRepository#findAll"),
         "a sibling-nested Query is never in scope by simple name (JLS 6.3/z23c10): "
-            + "the method stays query-annotated; facts: " + facts.frameworkFacts());
+            + "the method stays query-annotated (no crud backing)");
   }
 
   /** Cell 21: a LOCAL Query in a DIFFERENT method — same suppression. RED. */
@@ -676,9 +688,10 @@ final class WildcardBindingResolutionTest {
         "package demo;\npublic class Helper {\n"
         + "  void other() { class Query { } }\n"
         + "}\n"));
-    assertTrue(delegationFactsFor(facts, "demo.AccountRepository#findAll").isEmpty(),
-        "a method-local Query in another CU is out of scope (JLS 6.3/K90); facts: "
-            + facts.frameworkFacts());
+    assertEquals("org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        delegationCallee(facts, "demo.AccountRepository#findAll"),
+        "a method-local Query in another CU is out of scope (JLS 6.3/K90): "
+            + "the method stays query-annotated (no crud backing)");
   }
 
   /** Cell 22: the superclass's Query is a LOCAL class — never an inherited member (JLS 8.5). RED. */
@@ -700,8 +713,10 @@ final class WildcardBindingResolutionTest {
         + "}\n");
     SemanticCallFacts facts = analyzeSpring(root, null, null, null,
         List.of("spring-bean-annotations", "spring-data-repository-contract"));
-    assertTrue(delegationFactsFor(facts, "demo.AccountRepository#findAll").isEmpty(),
-        "a local class is never an inherited member (JLS 8.5); facts: " + facts.frameworkFacts());
+    assertEquals("org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        delegationCallee(facts, "demo.AccountRepository#findAll"),
+        "a local class is never an inherited member (JLS 8.5): the method stays "
+            + "query-annotated (no crud backing)");
   }
 
   // ------------------------------------------------------------------
