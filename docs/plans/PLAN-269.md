@@ -617,3 +617,53 @@ Residual (round-1 INFO 4, conservative direction): the contrived
 shape is over-rejected (the bean-side wildcard triggers the H51
 candidate-wildcard rejection); Spring accepts it. Nested-wildcard
 bounds stay over-rejected rather than fabricate.
+
+## Round 12 (18:26Z pass — seven findings)
+
+All seven actionable; none pre-dispositioned. Fixes:
+
+1. **H29a edge removal** (Minor): the eager-only candidate cell drops
+   its inbound edge so the eager branch alone admits the row (H29b
+   keeps the edge leg, H59 the edge-less lazy case).
+2. **H35 Named coverage** (Minor): the setter parameter carries
+   `javax.inject.Named` again (the round-10 rework regressed it to
+   Spring `@Qualifier`); distinct requested types and edges retained.
+3. **H12 JSON escaping** (Minor): the context document's path
+   placeholders are JSON-escaped (a quote or backslash in the temp
+   path no longer breaks the document before the envelope is checked).
+4. **Factory-producer row identity** (Minor/Heavy): a row for a
+   `@Bean` FactoryBean producer carries the DECLARED return type (the
+   FactoryBean class — the type the adapter's source producer
+   candidate records) as `candidateType`, while the CR3
+   product-scope/activeness semantics still gate the row. The product
+   type never joins a source candidate, so emitting it dropped the
+   bean's bindings. H58b's assertion moves to the declared identity —
+   the join precondition. (Definition-FactoryBean rows — Spring Data —
+   keep the product type: `getType` resolves the repository interface,
+   which IS the source candidate's type.)
+5. **Rule F v2** (Major): an optional (`@Autowired`) constructor
+   alongside a public no-arg alternative is UNIDENTIFIABLE through the
+   observable surface — erased type-match-plus-edge is not proof (a
+   generic-mismatched raw match leaves the parameter unsatisfied while
+   the edges exist). The whole constructor abstains whenever the no-arg
+   alternative exists; the single-unambiguous-constructor path is
+   untouched; fields and methods keep scanning. H60 unchanged;
+   **H60b reworked** to an abstention cell (conservative
+   over-abstention, the safe direction — their own probe showed Spring
+   may have run the autowired ctor, but capture cannot identify it).
+6. **Nested raw-class equality** (Minor): the declared-ParameterizedType
+   / bean-Class nested branch compares the raw class for EQUALITY, not
+   assignability — `Repo<OrderList>` (OrderList extends
+   ArrayList<Order>) rejects under a declared `Repo<List<User>>`
+   (Spring compares nested arguments invariantly), while the raw `List[]`
+   component control (H61a) still matches exactly. New cell **H65**.
+7. **Parameterized lower bound vs Class argument** (Major): a Class
+   argument under a parameterized lower bound is checked against the
+   bound's RAW (`String` rejects `? super List<User>`; `Repo<Object>`
+   stays eligible) instead of carrying no constraint. New cells
+   **H66/H66b**.
+
+TDD: RED_269n (H65, H66 red pre-fix; H58b's and H60b's reworked
+assertions red against the current head) → GREEN_269n; gates on
+helios08 after every item; replies on all seven threads; the two
+older open threads await the same pass.

@@ -739,11 +739,11 @@ class SpringBindingMetadataCaptureTest {
    *  observable — row with the product identity, active. */
   @Test
   void h29aEagerSmartFactoryBeanProductIsActive() throws Exception {
+    // CodeRabbit round-12: no inbound edge — the EAGER branch alone must
+    // admit the row (H29b owns the edge leg, H59 the edge-less lazy case).
     JsonNode envelope = capture(new Fixture()
         .factoryBean("accountRepository", "repo.support.EagerFactory",
             "demo.AccountRepository", true)
-        .bean("accountService", "demo.AccountService",
-            new String[] {"accountRepository"})
         .sources(
             "package repo.support;\n"
                 + "public class EagerFactory implements\n"
@@ -1782,6 +1782,9 @@ class SpringBindingMetadataCaptureTest {
                 + "public class User {}\n",
             "package demo;\n"
                 + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
                 + "public class StringRepo implements Repo<String> {}\n",
             "package demo;\n"
                 + "import java.util.List;\n"
@@ -2155,10 +2158,13 @@ class SpringBindingMetadataCaptureTest {
                 + "}\n")
         .appPackages("demo"));
     JsonNode row = candidateRow(envelope, "widget");
-    assertEquals("demo.Widget", row.path("candidateType").asText(),
-        "the PRODUCT identity is the candidate identity for a"
-            + " FactoryBean-returned producer");
-    assertTrue(row.path("active").asBoolean());
+    // CodeRabbit round-12: the row carries the DECLARED return type — the
+    // identity the adapter's source producer candidate records — so the
+    // join fires. The product type never joins a source candidate.
+    assertEquals("demo.SingletonDemoFactory", row.path("candidateType").asText(),
+        "the declared return type is the joinable producer identity");
+    assertTrue(row.path("active").asBoolean(),
+        "the CR3 product-activeness semantics still gate the row");
   }
 
   /** H59: a LAZY definition never earns the eager flag — a lazy
@@ -2216,10 +2222,14 @@ class SpringBindingMetadataCaptureTest {
             + " fabricate a binding for the skipped one");
   }
 
-  /** H60b: the positive control — every parameter satisfied proves the
-   *  autowired constructor ran, and both bindings emit. */
+  /** H60b (reworked, CodeRabbit round-12): even with every parameter
+   *  satisfiable, the constructor that ran is UNIDENTIFIABLE through the
+   *  observable surface (erased matches are not proof — a raw match can
+   *  pass while the generic resolution fails), so the optional
+   *  constructor abstains whenever the no-arg alternative exists. The
+   *  conservative direction. */
   @Test
-  void h60bOptionalConstructorRunEmits() throws Exception {
+  void h60bOptionalConstructorUnidentifiableAbstains() throws Exception {
     JsonNode envelope = capture(new Fixture()
         .bean("service", "demo.OptionalCtorService",
             new String[] {"repo", "missing"})
@@ -2238,7 +2248,8 @@ class SpringBindingMetadataCaptureTest {
                 + "  public OptionalCtorService(Repo repo, Missing missing) {}\n"
                 + "}\n")
         .appPackages("demo"));
-    assertEquals(2, envelope.path("resolvedBindings").size());
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "the constructor selection is unidentifiable — abstain");
   }
 
   /** H61a: a mixed array form — a raw List[] component under a declared
@@ -2621,6 +2632,106 @@ class SpringBindingMetadataCaptureTest {
         onlyBinding(envelope).path("candidateId").asText());
   }
 
+  /** H65: a NESTED raw class argument must EQUAL the declared raw type —
+   *  `Repo<OrderList>` (OrderList extends ArrayList<Order>) rejects under a
+   *  declared `Repo<List<User>>`; Spring compares nested arguments
+   *  invariantly (CodeRabbit round-12). */
+  @Test
+  void h65NestedRawClassMustEqualDeclaredRaw() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.NestedRawClassService",
+            new String[] {"orderListRepo"})
+        .bean("orderListRepo", "demo.OrderListRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class OrderList extends ArrayList<Order> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class OrderListRepo implements Repo<OrderList> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NestedRawClassService {\n"
+                + "  @Autowired(required = false) Repo<List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "an assignable-but-unequal nested raw class is a mismatch");
+  }
+
+  /** H66: a CLASS argument under a parameterized lower bound is checked
+   *  against the bound's raw — `Repo<String>` rejects `? super List<User>`
+   *  (CodeRabbit round-12 probe: Spring leaves the field unset). */
+  @Test
+  void h66ClassArgumentUnderParameterizedLowerBoundRejects() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"stringRepo"})
+        .bean("stringRepo", "demo.StringRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class StringRepo implements Repo<String> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a Class argument that does not accept the lower bound rejects");
+  }
+
+  /** H66b: the positive control — Repo<Object> accepts ? super List<User>. */
+  @Test
+  void h66bObjectArgumentUnderParameterizedLowerBoundMatches() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"objectRepo"})
+        .bean("objectRepo", "demo.ObjectRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class ObjectRepo implements Repo<Object> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("objectRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
   /** H34: an autowire-candidate=false type-match singleton is not
    *  selection evidence — Rule C abstains it. */
   @Test
@@ -2669,7 +2780,7 @@ class SpringBindingMetadataCaptureTest {
                 + "import org.springframework.beans.factory.annotation.Qualifier;\n"
                 + "public class Service {\n"
                 + "  @Autowired @Qualifier(\"jdbc\") RepoA qualifiedField;\n"
-                + "  @Autowired void setQualified(@Qualifier(\"jdbc\") RepoB repoB) {}\n"
+                + "  @Autowired void setQualified(@javax.inject.Named(\"jdbc\") RepoB repoB) {}\n"
                 + "  @Autowired RepoC repoC;\n"
                 + "}\n")
         .appPackages("demo"));
@@ -2727,6 +2838,13 @@ class SpringBindingMetadataCaptureTest {
     assertEquals("runtime-observed container binding", binding.selectionReason());
   }
 
+  /** JSON-escapes a path for embedding in the context document
+   *  (CodeRabbit round-12: a quote or backslash in the temp path must not
+   *  break the document). */
+  private static String jsonPath(Path path) {
+    return path.toString().replace("\\", "\\\\").replace("\"", "\\\"");
+  }
+
   /** A minimal but complete 0.2.0 context document embedding the envelope. */
   private String minimalContextDocument(JsonNode envelope, Path sourceRoot, Path classes,
       Path dependency) {
@@ -2736,20 +2854,20 @@ class SpringBindingMetadataCaptureTest {
           "contextDigest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
           "id": "capture-roundtrip",
           "fixtureId": "capture-roundtrip",
-          "fixture": {"id": "capture-roundtrip", "javaRelease": 17, "repositoryPath": "%s"},
+          "fixture": {"id": "capture-roundtrip", "javaRelease": 17, "repositoryPath": "@T@"},
           "profile": {"id": "capture-roundtrip", "version": "1.0.0", "digest": "profile-digest"},
           "application": {"id": "capture-roundtrip", "name": "Capture",
             "repository": "https://github.com/example/app"},
           "framework": "spring-boot",
           "frameworkVersion": "2.7.18",
           "javaRelease": 17,
-          "repositoryRoot": "%s",
+          "repositoryRoot": "@T@",
           "sourceRevision": "0123456789012345678901234567890123456789",
           "selectedProfile": "default",
           "analysisScope": "production",
           "sourceRoots": [{
             "declaredPath": "src/main/java",
-            "path": "%s",
+            "path": "@SRC@",
             "scope": "production",
             "generated": false,
             "included": true,
@@ -2765,7 +2883,7 @@ class SpringBindingMetadataCaptureTest {
           "frameworkBindingMetadata": @ENVELOPE@,
           "dependencyClasspath": [],
           "dependencyClasspathRequired": false,
-          "applicationClasses": "%s",
+          "applicationClasses": "@CLS@",
           "provenance": {
             "sourceRepository": "https://github.com/example/app.git",
             "sourceReference": "0123456789012345678901234567890123456789",
@@ -2784,8 +2902,12 @@ class SpringBindingMetadataCaptureTest {
           },
           "limitations": ["manual run"]
         }
-        """.formatted(temp, temp, sourceRoot, classes)
-            .replace("@ENVELOPE@", envelope.toString());
+        """.formatted(jsonPath(temp), jsonPath(sourceRoot), jsonPath(classes),
+            jsonPath(temp))
+            .replace("@ENVELOPE@", envelope.toString())
+            .replace("@T@", jsonPath(temp))
+            .replace("@SRC@", jsonPath(sourceRoot))
+            .replace("@CLS@", jsonPath(classes));
   }
 
   // ---------------------------------------------------------------------
