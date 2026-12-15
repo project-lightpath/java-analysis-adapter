@@ -218,12 +218,32 @@ final class InheritedInjectionKeys {
       SourceMetadataScannerState.SourceFile file,
       String owner,
       String maskedBlock) {
+    // R14 Fix A (the bot's 4925269556): the block is PER BINDING
+    // MARKER — a sibling marker's shadowed simple occurrence must not
+    // veto a window where ANOTHER marker independently binds
+    // canonical (the bot's shape: the qualified @jakarta.inject.Inject
+    // died beside a shadowed @Autowired). The naive "unshadowed
+    // simple admits" clause FABRICATES (an unshadowed simple
+    // occurrence binds nothing without its import — the k222b
+    // counterexample), so each marker admits only under the BINDING
+    // disjunction, the arms CONSULTED DIRECTLY (never transposed — a
+    // 3-conjunct copy of the arbiter's 7-conjunct leg is a drift
+    // hazard and left the spaced single-type arm open):
+    //   qualifiedCanonical(marker)
+    //   ∨ surfaceDeclared(marker) ∧ ¬inheritedNamesake(marker)
+    //   ∨ (Inject ∧ arbitratedSimpleInjectAdmit ∧ ¬inheritedNamesake)
+    // gate-admits ⊆ mint-admits, so no-block always leaves the mint a
+    // genuine ground; block fires exactly when the mint could admit
+    // only through an inherited-blind leg.
+    boolean anyAdmittingMarker = false;
+    boolean anyOccurrence = false;
     for (String marker : List.of("Inject", "Autowired", "Resource")) {
       List<SourceMetadataScannerState.AnnotationOccurrence> occurrences =
           SourceMetadataScanner.annotationOccurrences(maskedBlock, marker);
       if (occurrences.isEmpty()) {
         continue;
       }
+      anyOccurrence = true;
       boolean qualifiedCanonical = occurrences.stream()
           .anyMatch(occurrence -> occurrence.source().contains(".")
               && AnnotationSurfaceRegistry.canonicalSet(
@@ -231,19 +251,28 @@ final class InheritedInjectionKeys {
                           AnnotationSurfaceRegistry.Kind.INJECTION_MARKER, marker))
                   .contains(SourceMetadataScanner.annotationType(occurrence.source())));
       if (qualifiedCanonical) {
+        anyAdmittingMarker = true;
         continue;
       }
-      boolean simpleOccurrence = occurrences.stream()
-          .anyMatch(occurrence -> !occurrence.source().contains("."));
-      if (!simpleOccurrence) {
+      boolean shadowed =
+          InheritedSuperclassResolution.inheritedMemberTypeShadowsImportIncludingSelf(
+              scanner, file, marker, owner);
+      if (shadowed) {
         continue;
       }
-      if (InheritedSuperclassResolution.inheritedMemberTypeShadowsImportIncludingSelf(
-          scanner, file, marker, owner)) {
-        return true;
+      if (AnnotationSurfaceRegistry.surfaceDeclared(
+              AnnotationSurfaceRegistry.row(
+                  AnnotationSurfaceRegistry.Kind.INJECTION_MARKER, marker),
+              file, owner, maskedBlock)) {
+        anyAdmittingMarker = true;
+        continue;
+      }
+      if ("Inject".equals(marker)
+          && arbitratedSimpleInjectAdmit(scanner, file, owner, maskedBlock)) {
+        anyAdmittingMarker = true;
       }
     }
-    return false;
+    return anyOccurrence && !anyAdmittingMarker;
   }
   /**
    * MERGE_FIX (#253, PR #263 reconciliation, 2026-12-14): the
