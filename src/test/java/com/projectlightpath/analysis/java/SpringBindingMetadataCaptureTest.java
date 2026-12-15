@@ -1986,6 +1986,64 @@ class SpringBindingMetadataCaptureTest {
     Files.deleteIfExists(relative);
   }
 
+  /** H56: the package gate applies to the DECLARED producer identity — a
+   *  producer declared as `vendor.Gateway gateway()` returning a
+   *  `demo.StripeGateway` is OUTSIDE `--app-packages=demo` and emits no
+   *  row (PLAN-258 D2: the gate uses the factory method return type). */
+  @Test
+  void h56PackageGateUsesTheDeclaredProducerIdentity() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("gateway", "demo.StripeGateway", "gateway",
+            "demo.Config", new String[0])
+        .sources(
+            "package vendor;\n"
+                + "public interface Gateway {}\n",
+            "package demo;\n"
+                + "public class StripeGateway implements vendor.Gateway {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static vendor.Gateway gateway() { return new StripeGateway(); }\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "gateway").isEmpty(),
+        "a declared identity outside the app packages must emit no row");
+  }
+
+  /** H56b: the reverse — a producer declared as `demo.Gateway` returning a
+   *  vendor runtime class stays INSIDE the gate and emits its declared
+   *  identity (the runtime-class gate would have dropped it). */
+  @Test
+  void h56bDeclaredInsideRuntimeOutsideEmits() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("gateway", "vendor.StripeGateway", "gateway",
+            "demo.Config", new String[0])
+        .bean("service", "demo.GatewayService",
+            new String[] {"gateway"})
+        .sources(
+            "package demo;\n"
+                + "public interface Gateway {}\n",
+            "package vendor;\n"
+                + "public class StripeGateway implements demo.Gateway {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Gateway gateway() { return new vendor.StripeGateway(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class GatewayService {\n"
+                + "  @Autowired(required = false) Gateway gateway;\n"
+                + "}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "gateway");
+    assertEquals("producer", row.path("kind").asText());
+    assertEquals("demo.Gateway", row.path("candidateType").asText());
+    // Member discovery stays on the runtime class path; the erased lookup
+    // of the declared interface admits the binding.
+    assertEquals("gateway", onlyBinding(envelope).path("candidateId").asText());
+  }
+
   /** H34: an autowire-candidate=false type-match singleton is not
    *  selection evidence — Rule C abstains it. */
   @Test
