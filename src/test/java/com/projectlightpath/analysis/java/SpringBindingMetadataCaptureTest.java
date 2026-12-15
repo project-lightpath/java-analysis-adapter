@@ -2794,6 +2794,24 @@ class SpringBindingMetadataCaptureTest {
     assertEquals("rawListRepo", onlyBinding(envelope).path("candidateId").asText());
   }
 
+  /** H72: a FAILING getBeanFactory still closes the booted context —
+   *  the lookup sits inside the cleanup-protected block (CodeRabbit
+   *  round-14). */
+  @Test
+  void h72FailingFactoryLookupStillClosesContext() throws Exception {
+    CaptureRun run = compileAndBoot(new Fixture()
+        .bean("accountService", "demo.AccountService", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public class AccountService {}\n")
+        .appPackages("demo")
+        .factoryLookupFails(true));
+    assertEquals(1, run.exitCode(), "the failed capture returns non-zero");
+    assertTrue(run.contextClosed(),
+        "the booted context must close even when the factory lookup fails");
+    assertFalse(Files.exists(run.outputFile()));
+  }
+
   /** Round-13 review item 4: a path containing a TEMPLATE TOKEN
    *  round-trips — the single-pass substitution never rescans the
    *  serialized replacement (the sequential chain corrupted it). */
@@ -3149,6 +3167,7 @@ class SpringBindingMetadataCaptureTest {
     private final List<Object[]> beans = new ArrayList<>();
     private String appPackages = "demo";
     private boolean contextNull;
+    private boolean factoryLookupFails;
     private String outputOverride;
     private final List<String> extraArgs = new ArrayList<>();
 
@@ -3169,6 +3188,12 @@ class SpringBindingMetadataCaptureTest {
 
     Fixture contextNull(boolean value) {
       contextNull = value;
+      return this;
+    }
+
+    /** CodeRabbit round-14: the context's getBeanFactory throws. */
+    Fixture factoryLookupFails(boolean value) {
+      factoryLookupFails = value;
       return this;
     }
 
@@ -3306,7 +3331,8 @@ class SpringBindingMetadataCaptureTest {
   }
 
   /** One capture execution's observable outcome. */
-  private record CaptureRun(int exitCode, Path outputFile, boolean typeLookupInitialized) {}
+  private record CaptureRun(int exitCode, Path outputFile, boolean typeLookupInitialized,
+      boolean contextClosed) {}
 
   private CaptureRun compileAndBoot(Fixture fixture) throws Exception {
     Path scratch = Files.createTempDirectory(temp, "capture-");
@@ -3454,7 +3480,10 @@ class SpringBindingMetadataCaptureTest {
       }
     }
     Object context = null;
-    if (!fixture.contextNull) {
+    if (fixture.factoryLookupFails) {
+      context = loader.loadClass("minicontainer.ClosableFailingContext")
+          .getDeclaredConstructor().newInstance();
+    } else if (!fixture.contextNull) {
       context = loader.loadClass("minicontainer.MiniContext")
           .getDeclaredConstructor(loader.loadClass("minicontainer.MiniFactory"))
           .newInstance(factory);
@@ -3482,7 +3511,13 @@ class SpringBindingMetadataCaptureTest {
     boolean typeLookupInitialized =
         (Boolean) loader.loadClass("minicontainer.MiniFactory")
             .getField("TYPE_LOOKUP_INITIALIZED").get(null);
-    return new CaptureRun(exit, outputFile, typeLookupInitialized);
+    boolean contextClosed = false;
+    if (fixture.factoryLookupFails) {
+      contextClosed =
+          (Boolean) loader.loadClass("minicontainer.ClosableFailingContext")
+              .getField("CLOSED").get(null);
+    }
+    return new CaptureRun(exit, outputFile, typeLookupInitialized, contextClosed);
   }
 
   private static String packageNameOf(String source) {

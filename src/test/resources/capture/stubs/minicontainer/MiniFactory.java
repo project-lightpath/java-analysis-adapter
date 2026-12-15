@@ -231,8 +231,11 @@ public final class MiniFactory {
     for (Map.Entry<String, Class<?>> entry : types.entrySet()) {
       boolean matches = entry.getValue() != null && type.isAssignableFrom(entry.getValue());
       if (!matches && factoryTypes.containsKey(entry.getKey())) {
-        // Spring matches a FactoryBean-returned bean against BOTH the
-        // product type and the factory instance class (the &name lookup).
+        // A FactoryBean-returned bean type-matches its factory instance
+        // class too (CodeRabbit round-14 correction: this mini models the
+        // PLAIN name; real Spring records &name for the dereference —
+        // same outcome for the fixture shapes, and the &-dereference
+        // capture itself is the declared PLAN-269 residual).
         Class<?> factoryClass = factoryTypes.get(entry.getKey());
         matches = type.isAssignableFrom(factoryClass);
       }

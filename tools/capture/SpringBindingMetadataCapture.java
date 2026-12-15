@@ -137,9 +137,12 @@ public final class SpringBindingMetadataCapture {
         System.err.println("capture: context refresh failed (no context returned)");
         return 1;
       }
-      Object factory = context.getClass().getMethod("getBeanFactory").invoke(context);
+      // CodeRabbit round-14: the factory lookup itself joins the
+      // cleanup-protected block — a failing getBeanFactory must not leak
+      // the booted context either.
       String json;
       try {
+        Object factory = context.getClass().getMethod("getBeanFactory").invoke(context);
         json = capture(factory, packages);
       } catch (Throwable captureFailure) {
         // Close the context on EVERY path after a successful boot
