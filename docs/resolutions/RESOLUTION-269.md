@@ -78,7 +78,9 @@ activeness, or attribution the observed surface does not prove.
 
 ## Gates (run on helios08, 2026-12-15, offloaded per coordinator)
 
-At GREEN head `dc0f34f3` and confirmed again at `a36a5388`:
+At GREEN head `dc0f34f3` and confirmed again at `a36a5388` and `34247ddb`
+(the re-review-fix head; logs `/tmp/269-adapter-test-3.log`,
+`/tmp/269-java-lint-3.log`):
 
 - `make adapter-test`: BUILD SUCCESS, exit 0 — zero failures across all
   surefire executions (final default-execution summary 332 tests, 0
