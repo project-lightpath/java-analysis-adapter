@@ -548,6 +548,11 @@ Quartz/FLPATH-5124 machinery applied at the clause site:
 | 16 | QUALIFIED PARAMETER spelling, no import (`onMessage(jakarta.jms.Message m)`) | the named type | ADMIT (round-5 finding 1, inverted): the composite `resolveReferenceType` falls through to the offset-blind arm whose qualified-spelling rule returns the normalized FQN whenever the first character is lowercase (TextLayer14:67-68) — `jakarta.*`/`javax.*`/`org.*` all qualify, so the member match is javac-correct (a qualified spelling is unambiguous). A positive PIN cell (1 fact) names the fallback arm. An uppercase-initial qualified spelling abstains through the resolver's own lowercase-initial rule (TL14:67-68) and declines via row 10 when the first segment is a type name — no residual (round-6 finding 4: uppercase package segments are LEGAL Java; the decline is the resolver's condition, not illegality) |
 | 17 | MULTI-INTERFACE implements clause (`implements Job, Serializable` / `implements A, B<C, D>`) | each clause element separately | the reader enumerates ALL clause elements (FrameworkLayer01:83's `typeNames` discipline, unlike the extends single-element read); cell pins admit-on-the-matching-element and decline-on-the-other (round-3 finding 6) |
 | 18 | PRIVATE/STATIC same-signature own member (`private doGet(...)`, `static onMessage(...)`) | a NEW method / hiding — javac never treats it as an override; the container never dispatches it | DECLINE — the modifier gate (§1.2 step 4, round-4 finding 2; the same non-override fabrication class as row 15). `final` stays admitted (a final override dispatches) |
+| 19 | BOTH-namespace implementor (`implements jakarta.jms.MessageListener, javax.jms.MessageListener`, both overloads declared) | each namespace's interface separately | ADMIT BOTH — every canonical clause match returns; each namespace's callback family evaluated separately (§5 CR-3; a mixed-namespace overload still declines via the family binding) |
+| 20 | QUALIFIED spelling whose FIRST SEGMENT is type-bound (a top-level/member/inherited `class jakarta`, a same-package `jakarta.java`, `import demo.jakarta;`) | the member/package-named type — the whole spelling is a member-qualified name | DECLINE — the §5 CR-4 guard: ANY type binding of the first segment declines (enclosing-chain, inherited, same-CU-top-level, same-package, importedTypes non-empty); the ordinary qualified spelling stays admitted |
+| 21 | NAME-SIDE array dimensions (`doPost(HttpServletRequest request[], ...)`) | an array overload — never the scalar callback | DECLINE — the §5 CR-5 TextLayer19 normalization folds name-side dims into the type for every consumer; type-side dims already decline via the resolver's array arm |
+| 22 | METHOD TYPE-PARAMETER binder (`<HttpServletRequest> void doPost(HttpServletRequest ...)`) | the type variable — in scope through the declaration, JLS 6.3 | DECLINE — the §5 CR-6 short-circuit at the TL21 seam, defeating both resolution arms; the enclosing-type type-parameter shapes join this row |
+| 23 | CLASS/ENCLOSING-CLASS TYPE-PARAMETER binder at the clause (`class Foo<jakarta> implements jakarta...`, `class X<MessageListener>` + import) | uncompilable — implementing/extending a type variable is an error | Derived-closed illegal-input residual (the row-4b class); documented, optionally guardable via enclosingTypeParameterNames |
 
 Pairwise interactions probed per row: namesake × import (rows 3/4 — the
 import present vs absent), namesake × clause form (extends vs implements),
@@ -824,7 +829,15 @@ without authorization)
   forms. Matrix row 20; axis home: the axis-5 namesake group gains
   the top-level-`jakarta`-namesake and import-bound-first-segment
   cells; the ordinary qualified spelling stays admitted (axis 4 pins
-  it).
+  it). TYPE-PARAMETER BINDER DISPOSITION (plan-review round 2,
+  finding 3, matrix row 23): class/enclosing-class type parameters
+  are in scope at the header (JLS 8.1.2) and shadow imports —
+  `class Foo<jakarta>` qualified-first-segment and
+  `class X<MessageListener>` simple shapes are UNCOMPILABLE inputs
+  (implementing/extending a type variable is an error), the same
+  illegal-input residual class row 4b dispositions; documented, not
+  silently skipped (a future guard can reuse
+  `enclosingTypeParameterNames`).
 - **CR-5 (the member selector) — name-side array dimensions**: the
   parser stores `request[]` as the NAME and bare `HttpServletRequest`
   as the type (TL19:187-196), so `doPost(HttpServletRequest request[],
@@ -834,7 +847,22 @@ without authorization)
   TextLayer19 `parameters()` itself — javac-correct for ALL consumers
   (`request[]` is never meaningful name content; moving dims to the
   type is strictly more accurate) and mirroring CR-6's shared-seam
-  discipline; the full adapter-test suite is the regression gate.
+  discipline. BLAST RADIUS (plan-review round 2, finding 1 — every
+  consumer audited): (a) `FrameworkMainMethodScanning.isClassicMain`'s
+  C_STYLE_STRING_ARRAY arm becomes redundant and its load-bearing
+  comment ("the CommandLineRunner lifecycle path keeps its behavior")
+  becomes FALSE — the GREEN commit updates the comment and retires the
+  redundant arm; (b) `commandLineRunnerParameters` newly accepts
+  `String args[]` — a behavior WIDENING for the CommandLineRunner
+  lifecycle lane; (c) `repositoryMethodSignature` and
+  `JavacOverloadBijection.resolvedParameterVector` change TEXTUAL
+  IDENTITY for name-side dims — the fixtures at
+  FrameworkEntrypointFactsTest:695/:707/:1349/:1709/:1826 sit in
+  derangement-window cells whose today-abstaining vector mismatch may
+  newly correlate. CR-6's clause applies VERBATIM: no existing cell
+  may flip without a behavioral receipt. Multi-dim name-side shapes
+  (`int grid[][]`) follow the strip-every-rank precedent
+  (JavacOverloadBijection:129-135) and join the boundary probe list.
   Type-side dims already decline (the resolver's array arm appends
   `[]`, which `familyBound.contains` rejects — pinned by a cell).
   Matrix row 21; axis home: axis 9.
@@ -854,9 +882,11 @@ without authorization)
   `enclosingTypeParameterNames`, TextLayer14:106; the unparsed-clause
   abstention is already fail-closed; the enclosing-method lookup at
   an offset follows the `methodContains` precedent,
-  QuartzRegistrarSiteScanning:153). Blast radius: the 3-arg callers
-  are QuartzJobRegistrationScanning:146, JavacReflectionReceivers:116,
-  JavacReflectionArguments:70, QuartzRegistrarSiteScanning:239,
+  TextLayer06:47). Blast radius (completed round 2, finding 2): the
+  3-arg callers are QuartzJobRegistrationScanning:146,
+  JavacReflectionReceivers:116, JavacReflectionArguments:70,
+  QuartzRegistrarSiteScanning:83-85 AND :239,
+  SourceMetadataScannerFrameworkLayer01:62-63,
   SpiSuperTypeScanning:189 — all decline-direction beneficiaries; the
   full adapter-test suite is the regression gate; no existing cell may
   flip without a behavioral receipt. Matrix row 22; axis home: axis 9.
