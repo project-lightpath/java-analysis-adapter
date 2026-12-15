@@ -662,24 +662,33 @@ final class GeneratedSpiSuperTypeMatrixTest {
       // entrypoint — that pin lives in SpiSuperTypeConsistencyTest).
       String canonical = canonicalParams(row, first.name());
       String firstType = canonical.substring(0, canonical.indexOf(' '));
-      String firstRest = canonical.contains(",")
-          ? ", " + canonical.substring(canonical.indexOf(", ") + 2) : "";
+      String firstName = canonical.substring(firstType.length() + 1,
+          canonical.contains(",") ? canonical.indexOf(",") : canonical.length());
+      // Varargs must sit on the LAST parameter (javac: a varargs
+      // parameter is last); single-param rows collapse to the only
+      // parameter.
+      String varargsLast;
+      int lastComma = canonical.lastIndexOf(", ");
+      if (lastComma >= 0) {
+        String lastParam = canonical.substring(lastComma + 2);
+        String lastTypeToken = lastParam.substring(0, lastParam.indexOf(' '));
+        varargsLast = canonical.substring(0, lastComma + 2) + lastTypeToken + "... "
+            + lastParam.substring(lastParam.indexOf(' ') + 1);
+      } else {
+        varargsLast = firstType + "... " + firstName;
+      }
       String[] variants = {
           // Tab-separated NAME-SIDE dims (the scalar tab shape is the
           // RETAINED-callback direction — pinned by the classic-main
           // tab cell in SpiSuperTypeConsistencyTest).
           dims.toString().replaceFirst(" ", "\t"),
-          firstType + " []" + canonical.substring(firstType.length() + 1) + firstRest,
-          firstType + "[]" + canonical.substring(firstType.length() + 1) + firstRest,
-          firstType + "... " + canonical.substring(firstType.length() + 1) + firstRest,
-          // The remaining probe shapes (impl-review round 1, finding 2):
-          // multi-rank whitespace dims, no-space varargs + bracket, the
-          // final-modified no-space form, the newline separator, and
-          // the no-space varargs alone.
+          firstType + " []" + canonical.substring(firstType.length() + 1),
+          firstType + "[]" + canonical.substring(firstType.length() + 1),
+          varargsLast,
           dims.toString().replaceFirst(" ", "\n"),
-          firstType + "[]... " + canonical.substring(firstType.length() + 1) + firstRest,
-          "final " + firstType + "[]" + canonical.substring(firstType.length() + 1) + firstRest,
-          firstType + "..." + canonical.substring(firstType.length() + 1) + firstRest,
+          varargsLast.replace("... ", "[]... "),
+          "final " + firstType + "[]" + canonical.substring(firstType.length() + 1),
+          varargsLast.replace("... ", "..."),
           dims.toString().replace("[]", "[ ] []"),
       };
       for (int variant = 0; variant < variants.length; variant++) {

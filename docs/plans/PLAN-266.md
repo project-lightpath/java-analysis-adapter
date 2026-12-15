@@ -1095,4 +1095,12 @@ SpiSuperTypeConsistencyTest (compact Holder.java sibling + qualified
 clause in the unnamed package → false decline today → admit
 post-fix; the text seam runs at any release, so the DEFAULT lane
 suffices — the compact detection is context-gated, not JVM-gated);
-CR2-5 is doc-only.
+CR2-5 is doc-only. The FOURTH compact-skip site
+(JvmDeclarationChains.fileSetBinaries, added by the implementation
+review's fifth-manifestation fold) gets its own regression cell in
+JavacBinaryNameMigrationTest — a SANCTIONED EDIT to that existing
+file (the reviewer's finding 2: without it the skip is unguarded —
+reverting it flips no test; the cell builds a release-25 compact
+sibling whose textual chain prefix-matches a canonical and asserts
+the declaration-chain binary is never proven; the plan sanctions a
+release-parameterized context() overload in that file for it).
