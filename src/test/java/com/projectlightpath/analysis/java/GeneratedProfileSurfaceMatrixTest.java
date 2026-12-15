@@ -188,6 +188,51 @@ final class GeneratedProfileSurfaceMatrixTest {
         assertProfiles(assertFactExists(analyze(temp, root)), Set.of("leak", "real"));
       }));
 
+      // Axis 11 wildcard-plus-qualified parity (impl-review round 2,
+      // finding 1): a qualified canonical occurrence BESIDE a
+      // wildcard-bound simple one — the parity set is the CANONICAL
+      // [qualified] only (size 1 — the pre-migration raw parity was 2,
+      // a fail-closed count conflict), so the re-guess emits BOTH
+      // trusted values with the visibility marker. With a canonical
+      // stub the TWO mirrors void uniqueMirror (not unique) — the same
+      // decline path. PINS the parity-set identity change beyond
+      // lookalike exclusion (the route-lane fold precedent).
+      tests.add(cell(row, "wildcard-plus-qualified-parity", () -> {
+        Path root = root(prefix, "wildcard-qualified");
+        String imports = "import " + row.pkg() + ".*;\n";
+        String spelling = "@" + row.canonicalFqn() + "(\"real\")\n@"
+            + name + "(\"w\")";
+        if (method) {
+          write(root, "demo/Helper.java", helperSource());
+          write(root, "demo/Config.java", candidateSource(row, spelling, imports, ""));
+        } else {
+          write(root, "demo/Helper.java", candidateSource(row, spelling, imports, ""));
+        }
+        write(root, "demo/Bean.java", consumerSource());
+        SemanticCallFacts.Fact fact = assertFactExists(analyze(temp, root));
+        assertProfiles(fact, Set.of("real", "w"));
+        assertWildcardMarker(fact, "javacProfileWildcard",
+            "profile_values_wildcard_ambiguous");
+
+        // The stub variant: two set-matching mirrors void uniqueMirror —
+        // the decline path answers through the SAME trust-and-mark fold.
+        Path stub = root(prefix, "wildcard-qualified-stub");
+        write(stub, "org/springframework/context/annotation/Profile.java",
+            "package org.springframework.context.annotation;\n"
+            + "public @interface Profile { String value() default \"\"; }\n");
+        if (method) {
+          write(stub, "demo/Helper.java", helperSource());
+          write(stub, "demo/Config.java", candidateSource(row, spelling, imports, ""));
+        } else {
+          write(stub, "demo/Helper.java", candidateSource(row, spelling, imports, ""));
+        }
+        write(stub, "demo/Bean.java", consumerSource());
+        SemanticCallFacts.Fact stubFact = assertFactExists(analyze(temp, stub));
+        assertProfiles(stubFact, Set.of("real", "w"));
+        assertWildcardMarker(stubFact, "javacProfileWildcard",
+            "profile_values_wildcard_ambiguous");
+      }));
+
       // Axis 9 wildcard-ambiguity-visibility: the trust-and-mark fold.
       // RED: the value is present (the raw arm) but the marker is not.
       tests.add(cell(row, "wildcard-ambiguity-visibility", () -> {

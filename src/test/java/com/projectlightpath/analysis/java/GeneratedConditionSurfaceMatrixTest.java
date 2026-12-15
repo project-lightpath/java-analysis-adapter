@@ -160,6 +160,36 @@ final class GeneratedConditionSurfaceMatrixTest {
             Set.of(source, source.replace("\"x\"", "\"leak\"")));
       }));
 
+      // Axis 11 wildcard-plus-qualified parity (impl-review round 2,
+      // finding 1): the canonical parity set holds the QUALIFIED
+      // occurrence only (size 1 — pre-migration raw parity was 2, a
+      // fail-closed count conflict), so the re-guess emits BOTH
+      // trusted sources with the visibility marker. The stub variant
+      // voids uniqueMirror through the two set-matching mirrors — the
+      // same decline path.
+      tests.add(cell(row, "wildcard-plus-qualified-parity", () -> {
+        Path root = root(prefix, "wildcard-qualified");
+        String imports = "import " + row.pkg() + ".*;\n";
+        String qualified = "@" + row.canonicalFqn() + "(\"real\")";
+        String spelling = qualified + "\n" + source;
+        writeCandidate(root, method, candidateSource(row, spelling, imports, ""));
+        write(root, "demo/Bean.java", consumerSource());
+        SemanticCallFacts.Fact fact = assertFactExists(analyze(temp, root));
+        assertConditionSet(fact, Set.of(qualified, source));
+        assertWildcardMarker(fact, "javacConditionWildcard",
+            "condition_values_wildcard_ambiguous");
+
+        Path stub = root(prefix, "wildcard-qualified-stub");
+        write(stub, "org/springframework/boot/autoconfigure/condition/"
+            + name + ".java", stubSource(row.canonicalFqn()));
+        writeCandidate(stub, method, candidateSource(row, spelling, imports, ""));
+        write(stub, "demo/Bean.java", consumerSource());
+        SemanticCallFacts.Fact stubFact = assertFactExists(analyze(temp, stub));
+        assertConditionSet(stubFact, Set.of(qualified, source));
+        assertWildcardMarker(stubFact, "javacConditionWildcard",
+            "condition_values_wildcard_ambiguous");
+      }));
+
       // Axis 9 wildcard-ambiguity-visibility: the trust-and-mark fold.
       // RED: the evidence is present (the raw arm) but the marker is not.
       tests.add(cell(row, "wildcard-ambiguity-visibility", () -> {
