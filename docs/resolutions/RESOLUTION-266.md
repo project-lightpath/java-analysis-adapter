@@ -182,7 +182,9 @@ lint PASS.
   reviewed baseline".
 - `make adapter-coverage`: PASS — jacoco `check@coverage-floor` "All
   coverage checks have been met" across the JDK-17 and JDK-25 lanes
-  (run at GREEN_266_01; re-run due at close-out on the final tree).
+  on the FINAL tree (the close-out re-run: GREEN_266_01, re-run after
+  the CodeRabbit-phase folds; the new compact-skip branch in
+  JvmDeclarationChains rides the fold cells).
 - Generated-matrix receipts: RED 40 failures exactly as predicted;
   GREEN 101/101; the CodeRabbit-fold rounds: RED_266_02 19
   index-exact → GREEN 118/118; RED_266_03 3 index-exact → GREEN
