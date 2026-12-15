@@ -110,14 +110,14 @@ per the AGENTS weakness-disposition discipline.
   asymmetry is the route-seam precedent and is recorded here as the
   lane's form of it.
 - **The trusted-arm × declined-sibling composition** (#268-CR
-  impl-review round 1, finding 1): a wildcard-bound trusted name
-  (answeredConflict state) beside a canonically-present,
-  mirror-absent sibling (declined) trips the CR-1 dominance
-  (conflictPresent && declined) and fails the whole block closed with
-  `condition_mirror_unattributed` — where the pre-trusted-arm code
-  answered DECLINED and re-guessed. The decline-safe direction (no
-  false DEFINITE); pinned per row by the axis-14 cell so the
-  composition class is loud.
+  impl-review round 1, finding 1 — SUPERSEDED by the pass-2 N2 fix):
+  the trusted arm now tags its sources ORDINARY evidence (no mirror
+  answered them), so the composition flows the normal DECLINED path —
+  the re-guess recovers the evidence and the marker fires, no
+  abstention. The axis-14 cell pins the RECOVERY expectation (the
+  fail-close pin was the pre-N2 behavior; the historical entry read
+  "(answeredConflict state) ... fails the whole block closed" —
+  correct for its time, wrong post-N2).
 - **The escape-conflict JVM-major sensitivity** (REVIEW_268_02): the
   UNPROVABLE-conflict manifestation for unresolved imports is
   JVM-major-sensitive (newer JDKs render the mirror with the written
