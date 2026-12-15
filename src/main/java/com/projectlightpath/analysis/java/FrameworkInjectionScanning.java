@@ -141,6 +141,16 @@ final class FrameworkInjectionScanning {
      */
     private static boolean markerDeclared(
         SourceMetadataScanner scanner, SourceFile file, String owner, String annotations) {
+      // PLAN-243-CR3-R13 item F: the per-marker inherited-namesake
+      // gate before the disjunction (constructors bypass the witness
+      // lookup entirely — the gate is their ONLY inherited defense).
+      if (InheritedInjectionKeys.inheritedNamesakeBlocksMint(
+          scanner, file, owner,
+          SourceMetadataScanner.maskAnnotationArguments(
+              SourceMetadataScanner.maskStringLiterals(
+                  SourceMetadataScanner.stripComments(annotations))))){
+        return false;
+      }
       return AnnotationSurfaceRegistry.injectionAnnotationDeclared(file, owner, annotations)
           || InheritedInjectionKeys.arbitratedSimpleInjectAdmit(
               scanner, file, owner,

@@ -190,6 +190,61 @@ final class InheritedInjectionKeys {
     return true;
   }
 
+
+  /**
+   * PLAN-243-CR3-R13 item F (thread 4920879856 — the mint-site
+   * inherited-namesake gate, the per-marker form): a cross-file
+   * superclass's PUBLIC member type named an injection marker
+   * shadows the subclass's SIMPLE spelling per JLS 6.4.1 (the K36
+   * receipt: inherited member types sit above BOTH the single-type
+   * import and the on-demand import) — but the three mint sites
+   * (InjectionMemberScanning fields/initializers,
+   * FrameworkInjectionScanning constructors) consult only the
+   * window-level registry/arbiter arms, which see same-file
+   * namesakes, never the inherited one. The gate is evaluated PER
+   * ADMITTING MARKER (Inject/Autowired/Resource with their own
+   * canonical sets): a marker with a SIMPLE occurrence in the
+   * window whose inherited namesake shadows it declines the mint —
+   * UNLESS the window also carries a QUALIFIED CANONICAL occurrence
+   * of that marker (the pre-gate; qualified spellings resolve
+   * directly per JLS 6.5 and never see the namesake check's
+   * simple-name input — the witness lane's own :157-164 order,
+   * transposed). Fail-closed for the mint: an over-veto drops a
+   * genuine admit (decline-direction), an under-veto fabricates a
+   * fact (the primary bug class).
+   */
+  static boolean inheritedNamesakeBlocksMint(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner,
+      String maskedBlock) {
+    for (String marker : List.of("Inject", "Autowired", "Resource")) {
+      List<SourceMetadataScannerState.AnnotationOccurrence> occurrences =
+          SourceMetadataScanner.annotationOccurrences(maskedBlock, marker);
+      if (occurrences.isEmpty()) {
+        continue;
+      }
+      boolean qualifiedCanonical = occurrences.stream()
+          .anyMatch(occurrence -> occurrence.source().contains(".")
+              && AnnotationSurfaceRegistry.canonicalSet(
+                      AnnotationSurfaceRegistry.row(
+                          AnnotationSurfaceRegistry.Kind.INJECTION_MARKER, marker))
+                  .contains(SourceMetadataScanner.annotationType(occurrence.source())));
+      if (qualifiedCanonical) {
+        continue;
+      }
+      boolean simpleOccurrence = occurrences.stream()
+          .anyMatch(occurrence -> !occurrence.source().contains("."));
+      if (!simpleOccurrence) {
+        continue;
+      }
+      if (InheritedSuperclassResolution.inheritedMemberTypeShadowsImportIncludingSelf(
+          scanner, file, marker, owner)) {
+        return true;
+      }
+    }
+    return false;
+  }
   /**
    * MERGE_FIX (#253, PR #263 reconciliation, 2026-12-14): the
    * #243 wildcard and spaced-single-type admit legs, hoisted out of

@@ -20415,6 +20415,304 @@ final class FrameworkEntrypointFactsTest {
             + "false admit shipped); facts: " + injectionsFor(facts));
   }
 
+  /**
+   * K220 (thread 4920879856, MAJOR — the mint-site inherited-namesake
+   * matrix): a cross-file superclass's PUBLIC member type named an
+   * injection marker shadows the subclass's SIMPLE spelling per JLS
+   * 6.4.1 (the K36 receipt — above BOTH the single-type import and
+   * the on-demand import); the three mint sites consulted only
+   * same-file namesakes. The per-marker gate (the
+   * qualified-canonical pre-gate + the inherited check) closes all
+   * three sites. Arms: wildcard, compact single-type (the registry
+   * arm), spaced single-type, the field/initializer/constructor
+   * sites, the unshadowed and qualified controls, the
+   * accessibility axis, and the Autowired/Resource marker axis.
+   * Mutation M42: remove the gate → the false-admit arms red.
+   */
+  @Test
+  void k220InheritedNamesakeBlocksMintSites() throws IOException {
+    // the wildcard FIELD arm.
+    Path wildRoot = quarkusRoot("quarkus-k220w/src/main/java");
+    write(wildRoot, "demo/Parent220.java", """
+        package demo;
+        public class Parent220 {
+          public @interface Inject { }
+        }
+        """);
+    write(wildRoot, "demo/Helper220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper220 { }
+        """);
+    write(wildRoot, "demo/Child220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Child220 extends Parent220 {
+          @Inject Helper220 dep;
+        }
+        """);
+    SemanticCallFacts wild = analyze(AnalysisContext.Framework.QUARKUS, wildRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(wild).stream()
+            .filter(item -> item.caller().contains("demo.Child220#dep"))
+            .count(),
+        "the WILDCARD field arm: the inherited public member type "
+            + "shadows the on-demand import — no fact (pre-fix the "
+            + "false admit shipped); facts: " + injectionsFor(wild));
+    // the COMPACT single-type arm (the registry arm).
+    Path compactRoot = quarkusRoot("quarkus-k220c/src/main/java");
+    write(compactRoot, "demo/Parent220.java", """
+        package demo;
+        public class Parent220 {
+          public @interface Inject { }
+        }
+        """);
+    write(compactRoot, "demo/Helper220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper220 { }
+        """);
+    write(compactRoot, "demo/Child220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class Child220 extends Parent220 {
+          @Inject Helper220 dep;
+        }
+        """);
+    SemanticCallFacts compact = analyze(AnalysisContext.Framework.QUARKUS, compactRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(compact).stream()
+            .filter(item -> item.caller().contains("demo.Child220#dep"))
+            .count(),
+        "the COMPACT single-type arm (the registry): the inherited "
+            + "member type shadows the single-type import per the K36 "
+            + "receipt — no fact; facts: " + injectionsFor(compact));
+    // the SPACED single-type arm.
+    Path spacedRoot = quarkusRoot("quarkus-k220s/src/main/java");
+    write(spacedRoot, "demo/Parent220.java", """
+        package demo;
+        public class Parent220 {
+          public @interface Inject { }
+        }
+        """);
+    write(spacedRoot, "demo/Helper220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper220 { }
+        """);
+    write(spacedRoot, "demo/Child220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta . inject . Inject;
+        @ApplicationScoped
+        public class Child220 extends Parent220 {
+          @Inject Helper220 dep;
+        }
+        """);
+    SemanticCallFacts spaced = analyze(AnalysisContext.Framework.QUARKUS, spacedRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(spaced).stream()
+            .filter(item -> item.caller().contains("demo.Child220#dep"))
+            .count(),
+        "the SPACED single-type arm — the fallback leg is gated too; "
+            + "facts: " + injectionsFor(spaced));
+    // the INITIALIZER site arm.
+    Path initRoot = quarkusRoot("quarkus-k220i/src/main/java");
+    write(initRoot, "demo/Parent220.java", """
+        package demo;
+        public class Parent220 {
+          public @interface Inject { }
+        }
+        """);
+    write(initRoot, "demo/Helper220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper220 { }
+        """);
+    write(initRoot, "demo/Child220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Child220 extends Parent220 {
+          @Inject public void init(Helper220 h) { }
+        }
+        """);
+    SemanticCallFacts init = analyze(AnalysisContext.Framework.QUARKUS, initRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(init).stream()
+            .filter(item -> item.caller().contains("demo.Child220#init"))
+            .count(),
+        "the INITIALIZER site arm — the second mint site is gated; "
+            + "facts: " + injectionsFor(init));
+    // the CONSTRUCTOR site arm (the witness bypass).
+    Path ctorRoot = quarkusRoot("quarkus-k220k/src/main/java");
+    write(ctorRoot, "demo/Parent220.java", """
+        package demo;
+        public class Parent220 {
+          public @interface Inject { }
+        }
+        """);
+    write(ctorRoot, "demo/Helper220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper220 { }
+        """);
+    write(ctorRoot, "demo/Child220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Child220 extends Parent220 {
+          @Inject public Child220(Helper220 h) { }
+        }
+        """);
+    SemanticCallFacts ctor = analyze(AnalysisContext.Framework.QUARKUS, ctorRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(0, injectionsFor(ctor).stream()
+            .filter(item -> item.caller().contains("demo.Child220#<init>"))
+            .count(),
+        "the CONSTRUCTOR site arm (constructors bypass the witness "
+            + "lookup — the gate is their only inherited defense); "
+            + "facts: " + injectionsFor(ctor));
+    // the UNSHADOWED control.
+    Path plainRoot = quarkusRoot("quarkus-k220u/src/main/java");
+    write(plainRoot, "demo/Helper220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper220 { }
+        """);
+    write(plainRoot, "demo/Child220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Child220 {
+          @Inject Helper220 dep;
+        }
+        """);
+    SemanticCallFacts plain = analyze(AnalysisContext.Framework.QUARKUS, plainRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(plain).stream()
+            .filter(item -> item.caller().contains("demo.Child220#dep"))
+            .count(),
+        "the UNSHADOWED control: a plain wildcard admit survives the "
+            + "gate; facts: " + injectionsFor(plain));
+    // the QUALIFIED control (the pre-gate).
+    Path qualifiedRoot = quarkusRoot("quarkus-k220q/src/main/java");
+    write(qualifiedRoot, "demo/Parent220.java", """
+        package demo;
+        public class Parent220 {
+          public @interface Inject { }
+        }
+        """);
+    write(qualifiedRoot, "demo/Helper220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper220 { }
+        """);
+    write(qualifiedRoot, "demo/Child220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child220 extends Parent220 {
+          @jakarta.inject.Inject Helper220 dep;
+        }
+        """);
+    SemanticCallFacts qualified = analyze(AnalysisContext.Framework.QUARKUS, qualifiedRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(qualified).stream()
+            .filter(item -> item.caller().contains("demo.Child220#dep"))
+            .count(),
+        "the QUALIFIED control: a qualified canonical spelling "
+            + "resolves directly (JLS 6.5) and the namesake gate "
+            + "never fires — the admit survives; facts: "
+            + injectionsFor(qualified));
+    // the ACCESSIBILITY axis: an INACCESSIBLE inherited namesake
+    // must NOT shadow.
+    Path privateRoot = quarkusRoot("quarkus-k220p/src/main/java");
+    write(privateRoot, "demo/Parent220.java", """
+        package demo;
+        public class Parent220 {
+          private @interface Inject { }
+        }
+        """);
+    write(privateRoot, "demo/Helper220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper220 { }
+        """);
+    write(privateRoot, "demo/Child220.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Child220 extends Parent220 {
+          @Inject Helper220 dep;
+        }
+        """);
+    SemanticCallFacts priv = analyze(AnalysisContext.Framework.QUARKUS, privateRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(priv).stream()
+            .filter(item -> item.caller().contains("demo.Child220#dep"))
+            .count(),
+        "the PRIVATE parent member is never inherited (JLS 8.2) — the "
+            + "jakarta admit survives; facts: " + injectionsFor(priv));
+    // the Autowired marker axis (the Spring false admit).
+    Path springRoot = temp.resolve("quarkus-k220a");
+    Path springSource = springRoot.resolve("src/main/java");
+    write(springSource, "demo/Parent220.java", """
+        package demo;
+        public class Parent220 {
+          public @interface Autowired { }
+        }
+        """);
+    write(springSource, "demo/Helper220.java", """
+        package demo;
+        public class Helper220 { }
+        """);
+    write(springSource, "demo/Child220.java", """
+        package demo;
+        import org.springframework.beans.factory.annotation.Autowired;
+        public class Child220 extends Parent220 {
+          @Autowired Helper220 dep;
+        }
+        """);
+    SemanticCallFacts spring = new JavaAnalysisAdapter().analyze(AnalysisContext.builder()
+        .id("spring-production")
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("fsi-spring-boot")
+        .javaRelease(17)
+        .repositoryRoot(springRoot)
+        .applicationClasses(springRoot.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", springSource, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(metadata("spring-bean-annotations"))
+        .build(), AnalysisGraph.empty());
+    assertEquals(0, injectionsFor(spring).stream()
+            .filter(item -> item.caller().contains("demo.Child220#dep"))
+            .count(),
+        "the AUTOWIRED axis: the inherited public member type shadows "
+            + "the single-type import — no SPRING fact (pre-fix the "
+            + "registry arm admitted it); facts: " + injectionsFor(spring));
+  }
+
   /** The multi-row variant of the analyzeVerified harness (the K213 family). */
   private SemanticCallFacts analyzeVerifiedRows(
       Path sourceRoot, List<AnalysisContext.BindingCandidateMetadata> rows) {

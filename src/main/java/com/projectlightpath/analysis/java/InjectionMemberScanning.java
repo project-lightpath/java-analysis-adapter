@@ -76,6 +76,16 @@ final class InjectionMemberScanning {
       // canonical chain (comments, then literals, then annotation
       // args) so a nested-VALUE or literal-carried token never
       // feeds the occurrence conjunct.
+      // PLAN-243-CR3-R13 item F (thread 4920879856): the per-marker
+      // inherited-namesake gate BEFORE the registry/arbiter
+      // disjunction (the qualified-canonical pre-gate rides inside).
+      if (InheritedInjectionKeys.inheritedNamesakeBlocksMint(
+          scanner, file, owner,
+          SourceMetadataScanner.maskAnnotationArguments(
+              SourceMetadataScanner.maskStringLiterals(
+                  SourceMetadataScanner.stripComments(annotations))))){
+        continue;
+      }
       boolean registryDeclared = AnnotationSurfaceRegistry.injectionAnnotationDeclared(
           file, owner, annotations);
       boolean arbitratedAdmit = InheritedInjectionKeys.arbitratedSimpleInjectAdmit(
@@ -172,7 +182,15 @@ final class InjectionMemberScanning {
       // the #77/#90 declarationStart normalization is a pure function)
       // for the canonical marker consult.
       String owner = scanner.ownerTypeFor(file, method);
+      // PLAN-243-CR3-R13 item F: the per-marker inherited-namesake
+      // gate before the disjunction (same masked window).
+      boolean namesakeBlocksMint = InheritedInjectionKeys.inheritedNamesakeBlocksMint(
+          scanner, file, owner,
+          SourceMetadataScanner.maskAnnotationArguments(
+              SourceMetadataScanner.maskStringLiterals(
+                  SourceMetadataScanner.stripComments(method.annotationBlock()))));
       if (method.name().equals(file.simpleTypeName())
+          || namesakeBlocksMint
           || !AnnotationSurfaceRegistry.injectionAnnotationDeclared(
               file, owner, method.annotationBlock())
           // MERGE_FIX (#253, the #263 reconciliation): the #243
