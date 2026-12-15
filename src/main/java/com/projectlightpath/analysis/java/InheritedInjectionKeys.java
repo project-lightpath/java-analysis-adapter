@@ -1260,7 +1260,10 @@ final class InheritedInjectionKeys {
     // child's candidate-ROW activity — an INACTIVE binding row means
     // ArC never instantiates the child, so the injection site it would
     // supply has no runtime site and the child witnesses NOTHING
-    // (field keys and method keys alike). FAIL-OPEN ON ABSENCE (the
+    // (field keys and method keys alike). K223 (4935586322): the set
+    // carries CLASS rows only — a producer row's candidateType is its
+    // RETURN type, never a witnessing child, so only the child's own
+    // CLASS row can remove it. FAIL-OPEN ON ABSENCE (the
     // provider filter's convention, BoundedFrameworkModel:317): no
     // row, a null-active row, or an active row stays admitted. The
     // @Vetoed discipline is ALREADY in every source arm below (the

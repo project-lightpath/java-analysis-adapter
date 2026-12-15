@@ -156,7 +156,11 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // #278 item 1 (4920894523): the witnessing child's candidate-ROW
       // activity set — computed ONCE per model build (the promotedTypes
       // precedent): the candidates whose binding rows are INACTIVE
-      // (candidateMetadataActive == FALSE), keyed by candidate type.
+      // (candidateMetadataActive == FALSE), keyed by candidate type —
+      // CLASS rows only (K223, 4935586322): a producer row's
+      // candidateType is its RETURN type, so an inactive producer
+      // Factory#make() returning Child would poison the set and drop
+      // the ACTIVE class Child's witness.
       // FAIL-OPEN ON ABSENCE — the provider filter's own convention
       // (:317): a child with no row stays admitted, so every existing
       // no-row cell is unchanged. COVERAGE BOUNDARY (receipted in
@@ -166,6 +170,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       java.util.Set<String> inactiveChildTypes =
           model.framework == AnalysisContext.Framework.QUARKUS
               ? candidates.stream()
+                  .filter(candidate -> !candidate.producer())
                   .filter(candidate -> model.candidateMetadataActive(
                       context, scanner, candidate) == Boolean.FALSE)
                   .map(SourceMetadataScannerState.BeanCandidate::candidateType)
