@@ -222,6 +222,9 @@ references.
   7. (round-5, P4) `class Grand { interface Query {} } class Mid extends
      Grand {} class Foo extends Mid` ⇒ ERROR — the multi-level extends
      premise (rung 4b's extends arm).
+  8. (RED-run, P5/PROBE-M) a METHOD's own type parameter IS in scope at
+     the method's annotations (`@Path("/x") <Path> void m()` ⇒ ERROR) —
+     rung 2b's method arm confirmed.
 
 ## 1. The design — `WildcardBindingResolution` (the ladder)
 
