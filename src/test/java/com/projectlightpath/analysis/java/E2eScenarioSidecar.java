@@ -143,7 +143,9 @@ final class E2eScenarioSidecar {
           + " key would otherwise pass green): " + scenarioDirectory);
     }
     // Textual discipline (PLAN-271-review): a numeric scenarioId would
-    // silently coerce via asText and name the run wrongly.
+    // silently coerce via asText and mislabel the scenario in assertion
+    // failure messages (the run id itself comes from the directory
+    // names in E2eScenarioSuiteTest).
     JsonNode scenarioIdNode = root.path("scenarioId");
     if (!scenarioIdNode.isMissingNode() && !scenarioIdNode.isNull()
         && !scenarioIdNode.isTextual()) {
@@ -371,8 +373,15 @@ final class E2eScenarioSidecar {
           Set.of("relationshipType", "caller", "callee", "certainty", "status", "evidence"));
       requireField(node, scenarioDirectory, "expectedFact", "callee");
       requireField(node, scenarioDirectory, "expectedFact", "certainty");
+      JsonNode evidenceRows = node.path("evidence");
+      if (!evidenceRows.isMissingNode() && !evidenceRows.isNull()
+          && !evidenceRows.isArray()) {
+        throw new IllegalStateException("invalid sidecar " + scenarioDirectory
+            + ": expectedFact field 'evidence' must be an array, got "
+            + evidenceRows.getNodeType());
+      }
       List<ExpectedEvidence> evidence = new ArrayList<>();
-      for (Iterator<JsonNode> it = node.path("evidence").elements(); it.hasNext();) {
+      for (Iterator<JsonNode> it = evidenceRows.elements(); it.hasNext();) {
         evidence.add(ExpectedEvidence.parse(it.next(), scenarioDirectory));
       }
       return new ExpectedFact(

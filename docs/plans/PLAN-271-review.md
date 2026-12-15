@@ -39,7 +39,9 @@ then silently coerced via `asText()`) and one pre-merge
     false-match a `"2"` attribute), and a NON-OBJECT `attributes`
     node yields zero fields via `fields()` — silently loosening the
     match to any same-kind evidence.
-  - Top-level `scenarioId` coerces via `asText(default)`.
+  - Top-level `scenarioId` coerces via `asText(default)` (reach: it
+    mislabels assertion-failure messages; the run id comes from the
+    directory names, impl-review round 1 finding 3).
   - Attribute KEYS are JSON-object keys, hence strings by
     construction; a typo'd key fails loud in `matches()` — no guard
     needed (disposition).
@@ -162,3 +164,13 @@ the committed G-cell precedent of pinning existing rules).
   built; 3 minor — message wording, attributes shape, C2 site
   accuracy; 1 nit — parse-order masking), 70%. This residual
   revision incorporates all of them.
+- Implementation review round 1 (on RED_271R2/GREEN_271R2): 4
+  findings at 88% — f6: non-array `expectedFacts[].evidence`
+  iterates the node's values (an object's fields become rows; an
+  empty object would pin zero evidence and match vacuously) — the
+  same silent-loosening class, closed with an array-shape guard in
+  GREEN_271R3; g7: `requiredText`'s unified missing-required branch
+  pinned via `expectedAbsent.relationshipType`; g8: the
+  absent-`scenarioId` directory-name default pinned; nit 3: the
+  scenarioId comment reach corrected (failure-message labels, not
+  the run id). All four closed in the same change per AGENTS.
