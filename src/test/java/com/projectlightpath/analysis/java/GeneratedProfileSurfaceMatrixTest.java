@@ -29,10 +29,11 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * #268 generated matrix — the two PROFILE rows (class header + producer
- * method block). RED stage (PLAN-268 §2): axes 1 lookalike, 5 namesake
- * (method row), 7 mixed, 9 wildcard FAIL on the unchanged tree — the
- * Quarkus @Profile arm reads simple names today (FrameworkBeanScanning
- * :149-163 + the raw re-guess :165-180); axes 2 canonical, 4 qualified,
+ * method block). RED-stage history (PLAN-268 §2): axes 1 lookalike, 5
+ * namesake (method row), 7 mixed, 9 wildcard FAILED on the
+ * pre-migration tree — the Quarkus @Profile arm read simple names
+ * (FrameworkBeanScanning beanValues + the raw re-guess, pre-2675d744);
+ * axes 2 canonical, 4 qualified,
  * 6 header-scope, 8 leak PASS. GREEN closes the failing axes with the
  * registry rows; every cell keeps the same name and fixture.
  *

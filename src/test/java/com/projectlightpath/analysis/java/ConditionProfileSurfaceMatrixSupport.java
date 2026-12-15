@@ -17,13 +17,14 @@ import java.util.Set;
  * and the shared fixture/assertion builders — the PLAN-262
  * AnnotationSurfaceMatrixSupport pattern, the #268 lane edition.
  *
- * <p>RED discipline (PLAN-268 §2): the sixteen row specs live HERE,
- * test-declared, because the production registry still carries the
- * seventeen #262 pilot rows; a generator filtering the new kinds
- * would iterate zero rows (the vacuous-pass defect the K127b
- * discipline bars). At GREEN the specs collapse into
- * {@code AnnotationSurfaceRegistry.rows()} — one source of truth; the
- * RED receipt lives in the commit message.
+ * <p>RED-to-GREEN history (PLAN-268 §2): the RED stage carried the
+ * sixteen row specs HERE, test-declared, because the production
+ * registry still held the seventeen #262 pilot rows; at GREEN
+ * (2675d744) the specs collapsed into
+ * {@code AnnotationSurfaceRegistry.rows()} — ONE source of truth. Do
+ * NOT re-introduce test-declared specs against the production
+ * declaration; the assertSpecInventory guards the production inventory
+ * now.
  *
  * <p>Assertion contract (PLAN-268 §2): the profile/condition identity
  * rides the {@code profiles}/{@code conditions} attributes of the
@@ -286,23 +287,9 @@ final class ConditionProfileSurfaceMatrixSupport {
     assertEquals(expected, profileSet(fact), () -> fact.evidence().toString());
   }
 
-  /** Asserts the exact condition-evidence set. */
-  static void assertConditions(SemanticCallFacts.Fact fact, Set<String> expected) {
-    assertEquals(expected, conditionSet(fact), () -> fact.evidence().toString());
-  }
-
   /** Asserts the wildcard marker attribute's presence and code (or its absence). */
   static void assertWildcardMarker(SemanticCallFacts.Fact fact, String key, String code) {
     assertEquals(code, attribute(fact, key), () -> fact.evidence().toString());
-  }
-
-  /** Asserts NO values abstention of either kind (the ladder stays untouched). */
-  static void assertNoValuesAbstention(SemanticCallFacts.Fact fact) {
-    assertEquals("", attribute(fact, "javacProfileAbstention"), fact.evidence().toString());
-    assertEquals("", attribute(fact, "javacConditionAbstention"), fact.evidence().toString());
-    assertTrue(attribute(fact, "javacProfileWildcard").isEmpty()
-        && attribute(fact, "javacConditionWildcard").isEmpty(),
-        "no wildcard marker outside the trust-and-mark cells: " + fact.evidence());
   }
 
   private ConditionProfileSurfaceMatrixSupport() {}

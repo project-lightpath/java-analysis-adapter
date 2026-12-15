@@ -119,7 +119,13 @@ final class FrameworkConditionProfileValues {
               trusted != null ? trusted : canonicalArguments, null));
       // The marker fires only when the MIRROR supplied no value (the
       // FRS:319-322 round-3 rule): an authoritative mirror answer
-      // resolves the wildcard binding correctly.
+      // resolves the wildcard binding correctly. Asymmetric with the
+      // condition arm by design (impl-review round 1, finding 5): a
+      // PRESENT-BUT-EMPTY profile answer (a resolved canonical stub
+      // with an empty-args annotation) counts as answered — no
+      // re-guess, the empty value stands — while the condition arm's
+      // all-skip empty answer re-guesses (the #268 reachability note
+      // below). Both directions decline-safe and visibility-only.
       return new BlockValues(values, false, outcome.value().isEmpty()
           ? AnnotationSurfaceWildcard.ambiguityEvidence(
               row, file, owner, block, site.memberIdentity())

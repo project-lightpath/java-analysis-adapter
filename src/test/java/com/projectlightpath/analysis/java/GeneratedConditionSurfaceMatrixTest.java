@@ -33,14 +33,14 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * #268 generated matrix — the fourteen CONDITION rows (seven names ×
- * class header + producer method block). RED stage (PLAN-268 §2): axes
- * 1 lookalike, 5 namesake (method rows), 7 mixed, 9 wildcard, 10b
- * lookalike-bound stub cell FAIL on the unchanged tree — the Quarkus
- * condition arm reads simple names today (JavacFrameworkConditionValues
- * :94/:124 + the raw re-guess); axes 2 canonical, 4 qualified, 6
- * header-scope, 8 leak, 10a wildcard-bound stub pin PASS. GREEN closes
- * the failing axes with the registry rows; every cell keeps its name
- * and fixture.
+ * class header + producer method block). RED-stage history (PLAN-268
+ * §2): axes 1 lookalike, 5 namesake (method rows), 7 mixed, 9
+ * wildcard, 10b lookalike-bound stub cell FAILED on the pre-migration
+ * tree — the Quarkus condition arm read simple names
+ * (JavacFrameworkConditionValues raw consults, pre-2675d744); axes 2
+ * canonical, 4 qualified, 6 header-scope, 8 leak, 10a wildcard-bound
+ * stub pin passed. GREEN closed the failing axes with the registry
+ * rows; every cell kept its name and fixture.
  *
  * <p>Axis 10 (the stub exception, PLAN-268 §2): value-bearing canonical
  * mirrors REQUIRE fixture-root stubs, these cells ONLY — a blanket stub
@@ -227,8 +227,12 @@ final class GeneratedConditionSurfaceMatrixTest {
         write(wildcardRoot, "demo/Bean.java", consumerSource());
         SemanticCallFacts.Fact wildcardFact =
             assertFactExists(analyze(temp, wildcardRoot));
+        // Impl-review round 1, finding 1: the probed evidence always
+        // carries an argument render ("(value=...)"), so the FQN + "("
+        // is precise — the bare FQN cannot discriminate for the
+        // Conditional row, whose FQN is a substring of the sibling's.
         assertConditionContains(wildcardFact, siblingFqn);
-        assertConditionContains(wildcardFact, row.canonicalFqn());
+        assertConditionContains(wildcardFact, row.canonicalFqn() + "(");
         assertNotConditionContains(wildcardFact, "demo." + name);
         assertNoAbstention(wildcardFact);
         assertWildcardMarker(wildcardFact, "javacConditionWildcard", "");
