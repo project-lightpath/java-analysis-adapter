@@ -259,12 +259,13 @@ class SpringBindingMetadataCaptureTest {
 
   @Test
   void h9GenericParameterTypeIsErased() throws Exception {
-    // PLAN-269 (CodeRabbit round-5 probes, confirmed against Spring
-    // 5.3.31's isTypeMatch): a bean whose generic instantiation is
-    // RAW/unresolved does NOT satisfy a parameterized member — Spring
-    // rejects it, so the harness abstains rather than emit a selected
-    // binding Spring never made. The erased-spelling rule lives on in
-    // the matching cells (H36b/H37b/H40b/H43b/H44b).
+    // PLAN-269 round-6 (CodeRabbit probes): Spring's isTypeMatch returns
+    // false for a raw/unresolved instantiation against a parameterized
+    // member, while the actual autowiring path may still inject it — the
+    // two disagree. The capture cannot ESTABLISH generic compatibility,
+    // so it abstains (a conservative capture rule, the safe direction).
+    // The erased-spelling rule lives on in the matching cells
+    // (H36b/H37b/H40b/H43b/H44b).
     JsonNode envelope = capture(new Fixture()
         .bean("genericService", "demo.GenericService", new String[] {"genericRepository"})
         .bean("genericRepository", "demo.GenericRepository", new String[0])
@@ -277,7 +278,8 @@ class SpringBindingMetadataCaptureTest {
                 + "}\n")
         .appPackages("demo"));
     assertEquals(0, envelope.path("resolvedBindings").size(),
-        "a raw/unresolved generic instantiation must abstain (Spring rejects it)");
+        "capture cannot establish generic compatibility for a raw/unresolved"
+            + " instantiation — abstain");
   }
 
   // ---------------------------------------------------------------------
@@ -1340,9 +1342,11 @@ class SpringBindingMetadataCaptureTest {
         .sources(
             "package demo;\n"
                 + "import java.util.List;\n"
-                + "public class Outer {\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Outer implements Repo<String> {\n"
                 + "  public class Inner {\n"
-                + "    public Inner(List<String> names) {}\n"
+                + "    public Inner(Repo<String> repo) {}\n"
                 + "  }\n"
                 + "}\n",
             "package demo;\n"
@@ -1352,10 +1356,11 @@ class SpringBindingMetadataCaptureTest {
                 + "  public Sibling(AccountRepository repository) {}\n"
                 + "}\n")
         .appPackages("demo"));
-    // The inner bean has an edge to the registered Outer singleton, so a
-    // positional mispairing of the shorter generic array would emit a
-    // spurious Outer binding — the skip must hold, and the sibling's
-    // binding must survive (CodeRabbit round-5 strengthening).
+    // Outer implements Repo<String> and the inner bean has an edge to the
+    // registered Outer singleton, so a positional mispairing of the shorter
+    // generic array (Outer paired with Repo<String>) would PASS Rule E and
+    // emit a spurious binding — the skip must hold, and the sibling's
+    // binding must survive (CodeRabbit round-5/6 strengthening).
     assertEquals(1, envelope.path("resolvedBindings").size());
     assertEquals("demo.Sibling", onlyBinding(envelope).path("injectionOwner").asText());
   }
@@ -1780,6 +1785,142 @@ class SpringBindingMetadataCaptureTest {
         .appPackages("demo"));
     assertEquals(0, envelope.path("resolvedBindings").size(),
         "a resolved-but-different argument form must not emit");
+  }
+
+  /** H51: a CANDIDATE-side wildcard does not prove a concrete binding —
+   *  a `Repo<? extends User>` factory return must not bind a `Repo<User>`
+   *  member (CodeRabbit round-6 probe: Spring left the field unset);
+   *  the wildcard on the INJECTION point keeps its bounds-checked support
+   *  (H37/H37b). */
+  @Test
+  void h51CandidateWildcardDoesNotProveConcreteBinding() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("repoBean", "demo.GenericRepo", "repoBean",
+            "demo.Config", new String[0])
+        .bean("service", "demo.CandidateWildcardService",
+            new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class GenericRepo<T> implements Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Repo<? extends User> repoBean()\n"
+                + "      { return new GenericRepo<User>(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class CandidateWildcardService {\n"
+                + "  @Autowired(required = false) Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a candidate wildcard must not prove a concrete binding");
+  }
+
+  /** H52: the producer row's identity is the DECLARED factory-method return
+   *  type (`@Bean Gateway gateway()` returning a StripeGateway emits
+   *  candidateType=demo.Gateway — the source producer's type), while the
+   *  runtime product class stays the member-discovery target. */
+  @Test
+  void h52ProducerIdentityIsTheDeclaredReturnType() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("gateway", "demo.StripeGateway", "gateway",
+            "demo.Config", new String[0])
+        .bean("service", "demo.GatewayService",
+            new String[] {"gateway"})
+        .sources(
+            "package demo;\n"
+                + "public interface Gateway {}\n",
+            "package demo;\n"
+                + "public class StripeGateway implements Gateway {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Gateway gateway() { return new StripeGateway(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class GatewayService {\n"
+                + "  @Autowired(required = false) Gateway gateway;\n"
+                + "}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "gateway");
+    assertEquals("producer", row.path("kind").asText());
+    assertEquals("demo.Gateway", row.path("candidateType").asText());
+    assertEquals("demo.Config", row.path("declaringType").asText());
+    // The member is resolved against the declared type: the erased lookup
+    // of the runtime class still admits the bean through the interface.
+    assertEquals("gateway", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H53: an enhanced @Configuration bean (its definition class replaced by
+   *  the CGLIB subclass) recovers its SOURCE ancestor — the candidate row
+   *  and the bindings owned by the configuration bean survive. */
+  @Test
+  void h53EnhancedConfigurationBeanRecoversSourceClass() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config$$EnhancerBySpringCGLIB$$abc",
+            new String[] {"repoB"})
+        .producer("widget", "demo.Widget", "config", "widget",
+            new String[] {"repoA"})
+        .bean("repoA", "demo.RepoA", new String[0])
+        .bean("repoB", "demo.RepoB", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface RepoA {}\n",
+            "package demo;\n"
+                + "public interface RepoB {}\n",
+            "package demo;\n"
+                + "public class Config {}\n",
+            "package demo;\n"
+                + "public class Config$$EnhancerBySpringCGLIB$$abc extends Config {\n"
+                + "  public Widget widget() { return new Widget(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class Widget {\n"
+                + "  @Autowired RepoA repoA;\n"
+                + "}\n")
+        .appPackages("demo"));
+    JsonNode configRow = candidateRow(envelope, "config");
+    assertEquals("demo.Config", configRow.path("candidateType").asText(),
+        "the enhanced configuration bean recovers its source identity");
+    assertEquals(2, envelope.path("resolvedBindings").size(),
+        "the config bean's own binding and the product's both emit");
+  }
+
+  /** H41b: the generic path's type lookups stay non-initializing too — a
+   *  parameterized member with a concrete implementation (a path that
+   *  reaches Rule E's lookups) must emit its binding with the flag unset
+   *  (CodeRabbit round-6 strengthening). */
+  @Test
+  void h41bGenericPathTypeLookupsNeverInitialize() throws Exception {
+    CaptureRun run = compileAndBoot(new Fixture()
+        .bean("userRepo", "demo.UserRepo", new String[0])
+        .bean("service", "demo.GenericLookupService", new String[] {"userRepo"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class UserRepo implements Repo<User> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class GenericLookupService {\n"
+                + "  @Autowired Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, run.exitCode(), "capture must succeed");
+    assertFalse(run.typeLookupInitialized(),
+        "the generic path's type lookups must also be non-initializing");
+    JsonNode envelope = JSON.readTree(Files.readString(run.outputFile()));
+    assertEquals("userRepo", onlyBinding(envelope).path("candidateId").asText());
   }
 
   /** H34: an autowire-candidate=false type-match singleton is not
