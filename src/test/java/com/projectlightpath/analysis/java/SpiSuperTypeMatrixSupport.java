@@ -16,14 +16,13 @@ import java.util.List;
  * is IDENTICAL per row — only the canonical set and the harness vary —
  * and cells are GENERATED so no family can skip a matrix cell.
  *
- * <p>RED discipline (the #262 pilot's): this class plus the generated
- * matrix are TESTS-ONLY (zero production edits); the row specs here are
- * the same data the production {@code SpiSuperTypeRegistry} will carry
- * at GREEN, where {@link #rows()} re-points at the production
- * declaration (one source of truth). The quartz rows are declared here
- * for inventory completeness but are EXCLUDED from the generated
- * fact-axis loop (PLAN-266 §2.1 axis 11: they are LEGACY-consult
- * registry data whose facts flow through quartzFacts only).
+ * <p>GREEN form (the #262 pilot's RED discipline, now collapsed): the
+ * row specs delegate to the production {@code SpiSuperTypeRegistry}
+ * (one source of truth; the RED stage's test-declared specs were the
+ * same data). The quartz rows are declared for inventory completeness
+ * but are EXCLUDED from the generated fact-axis loop (PLAN-266 §2.1
+ * axis 11: they are LEGACY-consult registry data whose facts flow
+ * through quartzFacts only).
  *
  * <p>Lane placement: default (non-sootup) surefire lane — no cell
  * builds a SootUp scene; fixtures are in-JVM javac compilations.

@@ -228,6 +228,26 @@ final class GeneratedSpiSuperTypeMatrixTest {
   // ------------------------------------------------------------------
 
   private void axis7InheritedNamesakeDecline(List<DynamicTest> tests, SpiRowSpec row) {
+    tests.add(cell(row, "same-cu-top-level-namesake-decline", () -> {
+      Path root = root(row, "same-cu-top-level");
+      writeStubs(root, "jakarta", row);
+      // Same-CU top-level namesake, NO import (the legal shape — with a
+      // canonical single-type import javac rejects the CU): the clause
+      // binds the namesake, and the importedTypes-only arm declines the
+      // simple spelling mechanically. Guards the wildcard-exclusion
+      // discipline against a future on-demand-fallback regression
+      // (impl-review round 1, finding 1 — the axis-8 cell covers the
+      // wildcard channel only).
+      String simple = simpleNameOf(jakartaFqn(row));
+      String decl = row.clause() == ClauseForm.EXTENDS ? "class" : "interface";
+      writeUsage(root, "package demo;\n"
+          + paramImports(row, "jakarta")
+          + "\npublic " + decl + " " + simple + " { }\n"
+          + "public class Usage " + clause(row, simple) + " {\n"
+          + allMembers(row, "public") + "}\n");
+      assertAllMembers(row, analyze(temp, framework(row), root,
+          row.metadataId(), true), CALLEE_TYPE, 0);
+    }));
     tests.add(cell(row, "inherited-namesake-decline", () -> {
       Path root = root(row, "inherited-namesake");
       writeStubs(root, "jakarta", row);

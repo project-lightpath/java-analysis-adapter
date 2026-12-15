@@ -72,7 +72,13 @@ final class SpiClauseResolution {
       SpiSuperTypeRegistry.SpiSuperTypeRow row) {
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.typeHeader(file, typeName));
-    int implementsIndex = SourceMetadataScanner.keywordIndex(header, "implements");
+    // Depth-aware (PLAN-266 §1.2 step 2): a type-parameter bound admits
+    // only `extends`, so `implements` cannot appear at non-clause depth —
+    // the depth-aware form is behavior-identical for this keyword and
+    // keeps the NEW reader off the plain keywordIndex the LEGACY arm-A
+    // consult preserves.
+    int implementsIndex =
+        SourceMetadataScanner.topLevelKeywordIndex(header, "implements");
     if (implementsIndex < 0) {
       return Optional.empty();
     }
@@ -163,6 +169,12 @@ final class SpiClauseResolution {
     if (spelling == null) {
       return false;
     }
+    // Behavior-identity note (impl-review round 1, finding 5): the
+    // pre-#266 form passed the LITERAL "QuartzJobBean" to both shadow
+    // guards; this form passes the ACTUAL spelling — outcome-identical
+    // on every input (the only simple spelling that can admit is
+    // QuartzJobBean itself; any other spelling declines at the
+    // resolveKnownFrameworkType filter either way).
     if (spelling.indexOf('.') < 0
         && (SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
                 file, spelling, typeName)
