@@ -161,7 +161,7 @@ final class FrameworkEntrypointScanning {
                   "org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationUnsubscribeConfirmationMapping",
                   "io.awspring.cloud.messaging.endpoint.annotation.NotificationUnsubscribeConfirmationMapping",
                   "io.awspring.cloud.sns.annotation.endpoint.NotificationUnsubscribeConfirmationMapping"),
-              CONTROLLER_GATE, List.of())));
+              CONTROLLER_GATE, List.of(), List.of())));
 
   /** Spring scheduled-task annotation with its canonical names. */
   private static final Map<String, AnnotationMechanism> SPRING_SCHEDULED_ANNOTATIONS =
