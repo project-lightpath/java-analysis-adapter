@@ -863,6 +863,11 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // values) and visible under their own per-kind keys.
       attributes.putAll(candidate.profileAbstention().profileAttributes());
       attributes.putAll(candidate.conditionAbstention().conditionAttributes());
+      // #268: the trust-and-mark markers — VISIBILITY-ONLY, never the
+      // fail-closed fields, so the #202 caps at certainty:469-473 are
+      // untouched (the migration changes IDENTITY, not the ladder).
+      attributes.putAll(candidate.profileWildcard().profileWildcardAttributes());
+      attributes.putAll(candidate.conditionWildcard().conditionWildcardAttributes());
       if (candidate.producer()) {
         JavacDescriptorOutcome descriptor = model.producerDescriptor(scanner, candidate);
         descriptor.descriptor()

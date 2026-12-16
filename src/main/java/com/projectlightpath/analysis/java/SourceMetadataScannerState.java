@@ -647,6 +647,8 @@ static final List<String> SUPPORTED_HTTP_METHODS =
       JavacAbstentionEvidence qualifierAbstention,
       JavacAbstentionEvidence profileAbstention,
       JavacAbstentionEvidence conditionAbstention,
+      JavacAbstentionEvidence profileWildcard,
+      JavacAbstentionEvidence conditionWildcard,
       String ownerType) {
     BeanCandidate(SourceFile file, Set<String> contracts, String kind) {
       this(
@@ -663,6 +665,8 @@ static final List<String> SUPPORTED_HTTP_METHODS =
           null,
           null,
           null,
+          JavacAbstentionEvidence.NONE,
+          JavacAbstentionEvidence.NONE,
           JavacAbstentionEvidence.NONE,
           JavacAbstentionEvidence.NONE,
           JavacAbstentionEvidence.NONE,
@@ -686,6 +690,10 @@ static final List<String> SUPPORTED_HTTP_METHODS =
           profileAbstention == null ? JavacAbstentionEvidence.NONE : profileAbstention;
       conditionAbstention =
           conditionAbstention == null ? JavacAbstentionEvidence.NONE : conditionAbstention;
+      profileWildcard =
+          profileWildcard == null ? JavacAbstentionEvidence.NONE : profileWildcard;
+      conditionWildcard =
+          conditionWildcard == null ? JavacAbstentionEvidence.NONE : conditionWildcard;
     }
 
     boolean producer() {
