@@ -1329,7 +1329,10 @@ loader pair, including the `callSiteBound` evidence attribute.
 
 The full review on the CR4 head: 1 MAJOR + 6 MINOR, ALL triaged
 VALID. No new diagnostics anywhere in the fold (no blast-radius
-clause).
+clause). Finding-count ledger (round-2 MINOR 3): the CodeRabbit
+round contributed CR5-1 (MAJOR) + CR5-2..7 (6 MINOR); the
+plan-review rounds then folded their OWN findings into those
+bullets (round 1: 1 MAJOR + 5 MINOR; round 2: 1 MAJOR + 4 MINOR).
 
 - **CR5-1 MAJOR (the enclosing-type gap):**
   `UnresolvedSignature.check` walks DECLARED type arguments, arrays,
@@ -1367,6 +1370,75 @@ clause).
   route literal) asserting their interiors stay verbatim — these
   two pass at RED today (regression pins for the GREEN rewrite)
   unless the naive rewrite breaks them.
+- **CR5-3 MINOR (bare single-parameter lambda namesakes):**
+  `lambdaParameterNamesake` starts only at `(` — the
+  `Quarkus -> Quarkus.run(args)` form (and
+  `JobBuilder -> JobBuilder.newJob(MyJob.class)`) is invisible, so
+  the shadowing lambda declines nothing and the scanner fabricates a
+  registration the source never makes. GREEN: the helper recognizes
+  a bare identifier immediately before `->`, with the SWITCH-LABEL
+  exclusion defined in CR5-4. In-scope regressions for BOTH
+  receivers (the sibling-site sweep: the Quartz registrar body at
+  RegistrationCallSiteTextualScanning:147 and the Quarkus main body
+  at FrameworkMainMethodScanning:587).
+- **CR5-4 MINOR (parenthesized switch labels are not lambdas):**
+  `case (Quarkus) -> 1` in a switch — the helper sees `(Quarkus)`
+  followed by `->`, matches the strict token, and declines the whole
+  body: a genuine `Quarkus.run(args)`/`JobBuilder.newJob` after the
+  switch block is dropped (an over-decline that changes the OUTPUT
+  classification, not an abstention). GREEN: the switch-label
+  exclusion — from every `->` candidate (bare or parenthesized), the
+  backward token run (identifiers, commas, AND DOTS — the plan-review
+  round-1 MAJOR: `case Const.JobBuilder ->` is a valid qualified
+  enum-constant label; a dot-less run would false-decline it, the
+  exact class this fold removes; WHITESPACE is skipped between run
+  tokens — round-2 MINOR 2: `case Const . X ->` is a legal spelling)
+  is scanned; if the token before the run is the `case` keyword (or
+  the candidate itself is `default`), it is a switch label — skip,
+  never decline. THE RUN'S STOP SET (round-2 MAJOR — two
+  false-DEFINITE shapes a generous run fabricates): the run STOPS at
+  any `->` (`case 1 -> JobBuilder -> JobBuilder.newJob(...)` — a
+  genuine shadowing lambda as an unbraced case body — must DECLINE,
+  not be swallowed into the label), at any `(` OTHER than the
+  candidate's own paren group
+  (`case 1 -> foo((JobBuilder) -> JobBuilder.newJob(...))` — a
+  parenthesized shadowing lambda inside a case-body invocation —
+  must DECLINE), and at every other non-run char; the converse
+  misread (a label treated as a lambda) is an over-decline, the safe
+  direction. The 4096 window cap stays paren-span-scoped and is
+  N/A to the bare form (helper javadoc states this). PROBE MATRIX
+  (both receivers, per AGENTS pairwise; the Java-17 legality note
+  below governs every cell): `case X ->` and `case A, X ->`
+  multi-label with a genuine registration after → ADMIT;
+  `case Const.X ->` and `case A, Const.X ->` qualified-constant
+  labels with a genuine registration after → ADMIT (the
+  GREEN-regression pin — today's code already admits them, the
+  dot-extended run must keep it); `case (X) ->` with a genuine
+  registration after → ADMIT (RED fails today); `case Box(X b) ->`
+  record deconstruction → ADMIT (the strict token inequality,
+  unchanged); the bare `X -> X.run(...)` shadowing lambda → DECLINE
+  (RED fails today, CR5-3); `case 1 -> { foo(X -> X.run(...)); }` —
+  a REAL shadowing lambda inside a braced case body → DECLINE (the
+  lambda × switch-body pairwise cell, the plan-review round-1
+  MINOR 3; today's helper misses it, the bare-identifier
+  recognition is what makes it detectable); the two STOP-SET cells
+  — the unbraced-case-body bare lambda and the
+  case-body-invocation parenthesized lambda → DECLINE; the
+  parenthesized shadowing lambda stays DECLINE (cells 8b/8e
+  unchanged).
+  JAVA-17 LEGALITY (round-2 MINOR 4 — the fixture-identity note):
+  at `maven.compiler.release=17` the LEGAL arrow-label shapes are
+  plain enum-constant labels (`case X ->`, `case A, X ->`,
+  UNQUALIFIED only — `X` is a same-file ENUM CONSTANT or int
+  constant named `JobBuilder`/`Quarkus`, the 17-legal form) and
+  `default ->`; qualified constants (`case Const.X ->`),
+  parenthesized patterns (`case (X) ->`), and record patterns
+  (`case Box(X b) ->`) are Java 21+ syntax and DO NOT COMPILE at 17
+  — every such fixture inherits cell 8f's committed discipline
+  (GeneratedQuartzRegistrarMatrixTest:601-606: the textual lane's
+  error tolerance is relied on BY DESIGN, the assertion is ADMIT so
+  a fail-closed regression fails the cell, and a RED failure is
+  never "fixed" by making the fixture compile).
 - **CR5-5 MINOR (Quartz cell 5 — corrected premise, plan-review
   round-1 MINOR 2):** CodeRabbit's stated premise is EMPIRICALLY
   FALSE — the wildcard-only return-type gate does NOT reject before
@@ -1392,45 +1464,6 @@ clause).
   (ii) the same shape PLUS a genuine lambda namesake in the same
   scanned body → DECLINE (which also satisfies CR5-4's quartz
   lambda × switch-body pairwise arm).
-- **CR5-3 MINOR (bare single-parameter lambda namesakes):**
-  `lambdaParameterNamesake` starts only at `(` — the
-  `Quarkus -> Quarkus.run(args)` form (and
-  `JobBuilder -> JobBuilder.newJob(MyJob.class)`) is invisible, so
-  the shadowing lambda declines nothing and the scanner fabricates a
-  registration the source never makes. GREEN: the helper recognizes
-  a bare identifier immediately before `->`, with the SWITCH-LABEL
-  exclusion (CR5-4's shared rule). In-scope regressions for BOTH
-  receivers (the sibling-site sweep: the Quartz registrar body at
-  RegistrationCallSiteTextualScanning:147 and the Quarkus main body
-  at FrameworkMainMethodScanning:587).
-- **CR5-4 MINOR (parenthesized switch labels are not lambdas):**
-  `case (Quarkus) -> 1` in a switch — the helper sees `(Quarkus)`
-  followed by `->`, matches the strict token, and declines the whole
-  body: a genuine `Quarkus.run(args)`/`JobBuilder.newJob` after the
-  switch block is dropped (an over-decline that changes the OUTPUT
-  classification, not an abstention). GREEN: the switch-label
-  exclusion — from every `->` candidate (bare or parenthesized), the
-  backward token run (identifiers, commas, AND DOTS — the plan-review
-  round-1 MAJOR: `case Const.JobBuilder ->` is a valid qualified
-  enum-constant label; a dot-less run would false-decline it, the
-  exact class this fold removes) is scanned; if the token before the
-  run is the `case` keyword (or the candidate itself is `default`),
-  it is a switch label — skip, never decline. PROBE MATRIX (both
-  receivers, per AGENTS pairwise): `case X ->` and `case A, X ->`
-  multi-label with a genuine registration after → ADMIT;
-  `case Const.X ->` and `case A, Const.X ->` qualified-constant
-  labels with a genuine registration after → ADMIT (the
-  GREEN-regression pin — today's code already admits them, the
-  dot-extended run must keep it); `case (X) ->` with a genuine
-  registration after → ADMIT (RED fails today); `case Box(X b) ->`
-  record deconstruction → ADMIT (the strict token inequality,
-  unchanged); the bare `X -> X.run(...)` shadowing lambda → DECLINE
-  (RED fails today, CR5-3); `case 1 -> { foo(X -> X.run(...)); }` —
-  a REAL shadowing lambda inside a case body → DECLINE (the
-  lambda × switch-body pairwise cell, the plan-review round-1
-  MINOR 3; today's helper misses it, the bare-identifier
-  recognition is what makes it detectable); the parenthesized
-  shadowing lambda stays DECLINE (cells 8b/8e unchanged).
 - **CR5-7 MINOR (the SL twins' negative fixtures are not
   correlatable):** cells 12/13 stop at `load(...)` with no
   `record()` invocation, so even a WRONG admission leaves
@@ -1450,7 +1483,11 @@ clause).
   CR5-1a (the enclosing-type decline), CR5-2's verbatim-spelling
   cell, CR5-3's bare-lambda cells (both receivers), CR5-4's
   PARENTHESIZED-switch-label admit cell and the lambda-in-case-body
-  decline cell. PASSING at RED (identity pins / regression pins,
+  decline cell (braced form; the two STOP-SET cells pass at RED
+  today — the unbraced-case-body bare lambda and the
+  case-body-invocation parenthesized lambda are invisible to
+  today's helper, so they are GREEN-regression pins, not seam
+  gaps). PASSING at RED (identity pins / regression pins,
   never to be mis-triaged as green-at-RED anomalies):
   CR5-1b (the positive control), CR5-2's escape/text-block probes,
   CR5-4's unparenthesized `case X ->` and `case A, X ->` cells
@@ -1466,6 +1503,6 @@ clause).
   (`UnresolvedSignature` enclosing-type walk, the literal-aware
   `spelling()` normalizer on the LiteralMasker machinery, the
   `lambdaParameterNamesake` bare-identifier + switch-label
-  extension) with the failing cells turning green; gates per §8;
-  impl review; push; INLINE REPLIES (no resolution without
-  authorization).
+  extension with the STOP-SET rule) with the failing cells turning
+  green; gates per §8; impl review; push; INLINE REPLIES (no
+  resolution without authorization).
