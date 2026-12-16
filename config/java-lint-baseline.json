@@ -18,7 +18,7 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "d3b97ab814598d55183b0cb48f50b1976d3e37e4c88cf91b0986adc1ad84c3ac",
+        "fingerprint": "83ec54660279b875d2d103671f40c31f06a59d9ec5839f1332e8bbe66cbd43fa",
         "rationale": "#264 CodeRabbit round 4: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%); the WMC crossed 161 with the GROUP E lexical rung and the GROUP F containment chain (both run-verified on the round-4 cells). It was extracted from WildcardBindingResolution at the PMD GodClass threshold (the ISR split precedent, GREEN_264_01) and holds the ladder's rungs 3-6 plus the round-4 resolution machinery - one universe-consultation surface over one walk, not separable state machines. The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
       },
       {
@@ -143,7 +143,7 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "4867d2129eaafdb9674728b06fd0a4179e4e4ee2518682dc9b8309c75eea5537",
+        "fingerprint": "16729b1473057f6599be583299a3fbedc85e312220461071a2471dbcaca84b19",
         "rationale": "#264 CodeRabbit round 4: the class-level cyclomatic complexity (161) rides the same degenerate-TCC all-static shape as the GodClass entry above - the universe consults are one protocol over one walk; measured under the pinned Temurin 17."
       },
       {
