@@ -1846,8 +1846,6 @@ final class WildcardBindingResolutionTest {
   void unreadableDeepBinaryLookupDegrades() throws IOException {
     Path root = root("unreadable-deep-binary");
     Path classes = temp.resolve("unreadable-deep-binary/classes");
-    write(root, "demo/Path.java",
-        "package demo;\npublic @interface Path { String value() default \"\"; }\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
         + "import jakarta.ws.rs.*;\n"
