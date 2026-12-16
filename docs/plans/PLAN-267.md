@@ -934,3 +934,78 @@ authorization).
   router channel skips BOTH the per-file entries and the
   compile-wide failure entry (one shared rule); when no SL edge
   exists, the router channel is the sole bearer of both.
+
+## 11. The CodeRabbit round-2 follow-up folds (PR #282, reviewed head 53732dac)
+
+CodeRabbit re-reviewed the fold replies: 2 threads RESOLVED (the
+static-import fix and the bound-signature fix), 6 carried actionable
+follow-ups (4 "not marking as addressed yet", 2 new observations) —
+all triaged VALID against the tree:
+
+- **CR2-1 (the classpath-origin cell, DSL matrix):** the precompile
+  covers LibHandler + ServerRequest but the cell never verifies
+  RouteConfig itself compiles clean — a config compile error would
+  make the absence assertion pass on the error-drop, not the
+  provenance rule. FIX: the cell precompiles RouteConfig (with the
+  stub tree on its sourcepath) and asserts the compile is clean
+  BEFORE asserting the provenance decline.
+- **CR2-2 (the long ordinary call with a TRAILING LAMBDA argument):**
+  `sink(null, ..., null, (x) -> x)` — the outer probe pairs the
+  call's `(` with the LAMBDA's `)` (the first close), the arrow
+  check passes, and the >4096 span cap DECLINES a legitimate
+  registration. FIX: the scan tracks PAREN DEPTH from each open to
+  its MATCHING close (a linear counter, still stack-bounded); only a
+  matching-close followed by `->` is a lambda parameter list (the
+  cap applies, fail-closed); a matching close NOT followed by an
+  arrow is an ordinary call — the scan advances INSIDE it so nested
+  lambdas still probe, and the over-long ordinary call never
+  declines. Probe cells: the 1000-null trailing-lambda shape ADMITS.
+- **CR2-3 (the SL-edge output gap + the parse-error gap):**
+  (a) when SL edges exist, the resolver errors reach the SL fact
+  evidence (withSourceDiagnostics) but NOT the output
+  `SemanticCallFacts.diagnostics()` — the one-shared-rule skip left
+  the OUTPUT channel bare. FIX: the enrich-level diagnostics list
+  always carries the resolver's router-relevant errors (the skip is
+  refined: the SL lane's isUnique dedup stays governed by the
+  withSourceDiagnostics lane, but the OUTPUT diagnostics carry the
+  router files either way — the adapter merges them into the
+  diagnostics list unconditionally, and the SL-edge skip now governs
+  only the RESOLVER-side emission to avoid the FACT-evidence
+  duplicate, with a cell asserting the output diagnostics in BOTH
+  arms). (b) a config error that prevents route() from reaching
+  site collection (a parse error before the call) leaves the file
+  out of routerDropped — FIXED by keying the dropped set on the
+  error files that carry a route() textual marker OR collected
+  sites OR handler declines (the marker scan is the fail-safe arm;
+  a parse-error config with a route() call still visible in the
+  masked source is caught).
+- **CR2-4 (Mono<Missing> — the nested unresolved signature):** the
+  top-level TypeKind of a generic return wrapping an error
+  (Mono<Missing>) is DECLARED, not ERROR — signatureUnresolved must
+  RECURSE into type arguments, array components, and wildcard
+  bounds. FIX: a recursive error-type walk over the return type and
+  every parameter type. Cells: a handler declaring
+  `Mono<Missing> handle(...)` declines (the stub tree gains a
+  minimal Mono type).
+- **CR2-5 (the scope controls):** (a) the different-method lambda
+  control uses a QUALIFIED receiver — it bypasses the simple-arm
+  lambda guard entirely; FIX: `JobBuilder.newJob(...)` (simple,
+  canonical import present). (b) no out-of-scope controls for
+  local/catch/for-each/resource variables; FIX: paired out-of-scope
+  control cells (the composite scope walk is scope-aware — a catch
+  parameter in a DIFFERENT method, a resource in a helper, do not
+  decline). (c) cell 8b2's call sits OUTSIDE the lambda body — it
+  pins the same-method whole-body over-decline; RELABELED (8b pins
+  the in-scope shape; 8b2's comment now states the whole-body
+  superset it actually exercises).
+- **CR2-6 (the πJobBuilder static form):** `new
+  πJobBuilder().newJob(...)` puts `()` between JobBuilder and
+  .newJob — the receiver pattern cannot match; FIX: the static
+  `πJobBuilder.newJob(MyJob.class)` spelling with the class file
+  named `πJobBuilder.java`, so the identifier boundary is genuinely
+  exercised.
+
+**Protocol:** the same fold discipline — plan review loop, red-first
+cells where behavior changes, the implementation review loop, gates
+after every item, push, INLINE REPLIES (no resolution without the
+owner's authorization).
