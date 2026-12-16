@@ -387,6 +387,117 @@ final class GeneratedServiceLoaderMatrixTest {
                   .anyMatch(item -> item.code().equals("router_scan_source_error")),
               "the no-SL-edge arm carries the router code in the OUTPUT"
                   + " diagnostics (the channel's purpose)");
+        }),
+        DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
+            + "/10-router-diagnostic-prevents-definite", () -> {
+          // CR3-1(b) (CodeRabbit round 3, PLAN §12.1): the
+          // DEFINITE-prevention control — cell 7's clean unique-provider
+          // shape run in a scan that ALSO carries a router-error config:
+          // the isUnique empty-diagnostics conjunct keeps the certainty
+          // at POSSIBLE. The assertion split (§12.1): (i) certainty
+          // POSSIBLE, (ii) the fact evidence carries the SL lane's
+          // javac_source_error ONCE and NEVER the router code (the
+          // §11.3 merge-skip), (iii) the router code appears ONLY in
+          // the output diagnostics().
+          Path controlRoot = temp.resolve("definite-prevention");
+          Path controlSource = controlRoot.resolve("src/main/java");
+          RegistrationCallSiteMatrixSupport.routerStubs(controlSource, "servlet");
+          RegistrationCallSiteMatrixSupport.springContextStubs(controlSource);
+          RegistrationCallSiteMatrixSupport.write(controlSource, "demo/DemoHandler.java", """
+              package demo;
+              import org.springframework.web.servlet.function.ServerRequest;
+              public class DemoHandler {
+                public String handle(ServerRequest request) { return "x"; }
+              }
+              """);
+          RegistrationCallSiteMatrixSupport.write(controlSource, "demo/RouteConfig.java", """
+              package demo;
+              import org.springframework.web.servlet.function.RequestPredicates;
+              import org.springframework.web.servlet.function.RouterFunction;
+              import org.springframework.web.servlet.function.RouterFunctions;
+              import org.springframework.context.annotation.Bean;
+              import org.springframework.context.annotation.Configuration;
+              @Configuration
+              public class RouteConfig {
+                private final DemoHandler handler = new DemoHandler();
+                @Bean
+                public RouterFunction<String> routes() {
+                  Missing undefined = null;
+                  return RouterFunctions.route(RequestPredicates.GET("/x"), handler::handle);
+                }
+              }
+              """);
+          RegistrationCallSiteMatrixSupport.write(controlSource, "demo/Bridge.java", """
+              package demo;
+              import java.util.*;
+              class Bridge {
+                void audit() { ServiceLoader.load(demo.Api.class).findFirst().ifPresent(value -> value.record()); }
+              }
+              """);
+          RegistrationCallSiteMatrixSupport.write(controlSource, "demo/Api.java", """
+              package demo;
+              public interface Api { void record(); }
+              """);
+          RegistrationCallSiteMatrixSupport.write(controlSource, "demo/ProviderImpl.java", """
+              package demo;
+              public class ProviderImpl implements Api {
+                public void record() { }
+              }
+              """);
+          RegistrationCallSiteMatrixSupport.compile(
+              List.of(controlSource.resolve("demo/Api.java"),
+                  controlSource.resolve("demo/ProviderImpl.java")),
+              controlRoot.resolve("classes"));
+          AnalysisContext context = AnalysisContext.builder()
+              .id("definite-prevention")
+              .framework(AnalysisContext.Framework.SPRING_BOOT)
+              .frameworkVersion("2.7.18")
+              .fixtureId("k267-definite-prevention")
+              .javaRelease(17)
+              .repositoryRoot(controlRoot)
+              .applicationClasses(controlRoot.resolve("classes"))
+              .selectedProfile("test")
+              .analysisScope(AnalysisContext.Scope.PRODUCTION)
+              .sourceRoot("src/main/java", controlSource,
+                  AnalysisContext.Scope.PRODUCTION, true)
+              .dependencyClasspathRequired(false)
+              .provenance(AnalysisContext.Provenance.forTesting())
+              .build();
+          CallEdge edge = new CallEdge(
+              new MethodSymbol("demo.Bridge", "audit", "()V"),
+              new MethodSymbol("demo.ProviderImpl", "record", "()V"),
+              4, "src/main/java/demo/Bridge.java",
+              SemanticCallFacts.Certainty.DEFINITE, "service_loader");
+          AnalysisGraph withSlEdge = new AnalysisGraph(
+              List.of(edge), List.of(), java.util.Set.of(), "SootUp", "3.0.1", 1, 1);
+          SemanticCallFacts facts = new JavaAnalysisAdapter()
+              .analyze(context, withSlEdge);
+          // (iii) the router code ONLY in the output.
+          assertTrue(facts.diagnostics().stream()
+                  .anyMatch(item -> item.code().equals("router_scan_source_error")),
+              "the output carries the router code (diagnostics: "
+                  + facts.diagnostics() + ")");
+          // (i)+(ii) the provider fact: POSSIBLE, the SL lane's code in
+          // the evidence ONCE, the router code NEVER in the evidence.
+          List<SemanticCallFacts.Fact> slFacts = facts.providerFacts().stream()
+              .filter(item -> item.relationshipType().equals("service_loader"))
+              .toList();
+          assertFalse(slFacts.isEmpty(), "the SL edge resolves (facts: "
+              + facts.providerFacts() + ")");
+          for (SemanticCallFacts.Fact fact : slFacts) {
+            assertTrue(fact.certainty() != SemanticCallFacts.Certainty.DEFINITE,
+                "the router diagnostic must prevent DEFINITE (certainty: "
+                    + fact.certainty() + ")");
+            assertTrue(fact.evidence().stream()
+                    .filter(item -> item.kind().equals("service_loader_scan_diagnostic"))
+                    .filter(item -> item.path().endsWith("RouteConfig.java"))
+                    .count() == 1,
+                "the error file appears ONCE in the evidence (the merge skip)");
+            assertTrue(fact.evidence().stream()
+                    .noneMatch(item -> "router_scan_source_error"
+                        .equals(item.attributes().get("diagnosticCode"))),
+                "the router code must NEVER enter the Scan evidence");
+          }
         }));
   }
 

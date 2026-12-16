@@ -476,6 +476,31 @@ final class GeneratedRouterDslMatrixTest {
             "the handler file's error must be visible (the TYPEVAR arm"
                 + " declined it — diagnostics: " + facts.diagnostics() + ")");
       }));
+      tests.add(cell(row, "12b-route-fails-to-bind-emits-diagnostic", () -> {
+        // CR3-1(a) (CodeRabbit round 3, PLAN §12.1): a config whose
+        // route() call itself FAILS TO BIND — handler::nonexistent —
+        // the javac error lands ON the route line; no site ever
+        // collects (every collector path declines), so the MARKER arm
+        // carries the diagnostic. Path-scoped to RouteConfig.java
+        // (the recordHandlerErrorDecline mislabel — an error-typed
+        // handler symbol against a clean owner — may add an extra
+        // entry; the over-report direction, receipted at RED).
+        Path root = root(variant, pkg, "bind-failure");
+        write(root, "demo/RouteConfig.java",
+            configSource(pkg, "@Configuration", """
+                return RouterFunctions.route(RequestPredicates.GET("/x"), handler::nonexistent);"""));
+        SemanticCallFacts facts = routerFacts(temp, root, true);
+        assertNoEntrypoint(facts, HANDLER_CALLEE);
+        assertTrue(facts.frameworkFacts().stream()
+                .noneMatch(item -> item.relationshipType().equals("framework_entrypoint")
+                    && item.modelRule().equals("spring-router-function")),
+            "no router-handler fact may mint (facts: " + facts.frameworkFacts() + ")");
+        assertTrue(facts.diagnostics().stream()
+                .anyMatch(item -> item.code().equals("router_scan_source_error")
+                    && item.path().endsWith("RouteConfig.java")),
+            "the bind-failure config must surface the marker-arm diagnostic"
+                + " (diagnostics: " + facts.diagnostics() + ")");
+      }));
       tests.add(cell(row, "12-erroring-config-emits-diagnostic", () -> {
         // CR-M5 (CodeRabbit round 1): a javac error in the router CONFIG
         // drops its sites — the miss must be VISIBLE as a scan-global

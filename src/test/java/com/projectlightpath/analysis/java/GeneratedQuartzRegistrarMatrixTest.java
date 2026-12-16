@@ -712,6 +712,45 @@ final class GeneratedQuartzRegistrarMatrixTest {
       assertEntrypoint(quartzFacts(temp, root), JOB_CALLEE,
           SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
     }));
+    tests.add(cell(row, "15-in-method-out-of-scope-variable-controls-admit", () -> {
+      // CR3-2 (CodeRabbit round 3, PLAN §12.1): the IN-METHOD
+      // out-of-scope controls — local, catch, for-each, and resource
+      // named JobBuilder, each declared in the REGISTRAR method but
+      // OUT OF SCOPE at the call (JLS 6.3: a local declared after
+      // the call, a catch/for-each/resource in a sibling block).
+      // The composite walk is POSITIONAL and block-scope-aware
+      // (simpleLocalDeclaration's region cap + declarationIsActive's
+      // block checks) — all four ADMIT. The LAMBDA guard alone is
+      // the whole-method superset (the 8b pin + the #277 residual);
+      // FIELDS have no in-method out-of-scope shape by design.
+      Path root = root("in-method-out-of-scope");
+      write(root, "demo/Config.java", """
+          package demo;
+          import java.io.ObjectInputStream;
+          import java.util.List;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            @Bean
+            public JobDetail myJobDetail() {
+              JobDetail first = JobBuilder.newJob(MyJob.class).build();
+              try {
+                ObjectInputStream stream = null;
+              } catch (RuntimeException JobBuilder) {
+              }
+              for (Object JobBuilder : List.of()) { }
+              try (ObjectInputStream JobBuilder = null) { } catch (Exception e) { }
+              Object JobBuilder = null;
+              return first;
+            }
+          }
+          """);
+      assertEntrypoint(quartzFacts(temp, root), JOB_CALLEE,
+          SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
+    }));
     tests.add(cell(row, "14-unbalanced-paren-declines-fail-closed", () -> {
       // §11.1 (the impl-review round-1 fold): an UNBALANCED open (no
       // close at all) DECLINES fail-closed — a direct unit cell of the
