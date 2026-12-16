@@ -590,6 +590,12 @@ final class GeneratedQuartzRegistrarMatrixTest {
       // The strict-token probe (PLAN §10.1): a record-deconstruction
       // arrow's token is `JobBuilder b`, NOT `JobBuilder` — the switch
       // arrow shape must not trigger the lambda-parameter decline.
+      // NOTE (fold impl review round 2): record patterns are Java-21
+      // syntax but the analyzer runs javaRelease(17) — the cell relies
+      // on the textual lane's error tolerance by design (an ADMIT
+      // assertion, so a fail-closed regression fails the cell); a
+      // future release bump may make the fixture compilable, which
+      // must not be confused with a behavior change.
       Path root = root("switch-arrow");
       write(root, "demo/Config.java", """
           package demo;
