@@ -80,7 +80,7 @@ static List<String> extractImportedNames(String source) {
     // R4-11/fold-6: Java identifier classes in every qualified segment
     // (`import other.$Holder.Child;` is legal — the P5 family).
     Matcher matcher = Pattern.compile(
-            "(?m)\bimport\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}.]*)\s*;")
+            "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}.]*)\\s*;")
         .matcher(source);
     List<String> result = new ArrayList<>();
     while (matcher.find()) {
@@ -92,7 +92,7 @@ static List<String> extractImportedNames(String source) {
   /** Parses on-demand import packages once per file. */
 static Set<String> extractOnDemandImportPackages(String source) {
     Matcher matcher = Pattern.compile(
-            "(?m)\bimport\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}.]*)\.\*\s*;")
+            "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}.]*)\\.\\*\\s*;")
         .matcher(source);
     Set<String> packages = new LinkedHashSet<>();
     while (matcher.find()) {
