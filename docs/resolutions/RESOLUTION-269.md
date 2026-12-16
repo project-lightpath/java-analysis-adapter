@@ -563,8 +563,10 @@ java-lint exit 0; the H lane is 102/102 (logs
   or tab in a valid path no longer breaks the document); H12b
   round-trips a quote-bearing path through the parsed document.
 - **The join test** (FactoryBean-producer thread): the new e2e
-  scenario `spring-binding-factory-producer-join` matches the captured
-  row against the SCANNED `@Bean` producer candidate through the real
+  scenario `spring-binding-factory-producer-join` matches the HAND-WRITTEN
+  row (shaped exactly as the capture harness emits it, passed from the
+  scenario's frameworkBindingMetadata block) against the SCANNED `@Bean`
+  producer candidate through the real
   adapter pipeline — the consumer's `@Autowired SingletonDemoFactory`
   field fact grades DEFINITE with `claim=resolved_bean_binding` and
   the binding evidence (`candidateMetadataId=widget`,
@@ -866,7 +868,13 @@ the harness and mini):
     registration time is unobservable through this surface; the
     eager-flag path is retained for pre-refresh registrations (the
     overwhelmingly common case), and the late-registration shape is
-    documented in PLAN-269.
+    documented in PLAN-269. **Distinguished from abstention (round-24)**:
+    for a late-registered eager SmartFactoryBean the harness can emit
+    `active:true` even when the product was not created — a FALSE-ACTIVE
+    row, not a safe abstention; a plain-name dependency edge can produce
+    the same false-active result. The edge-less non-eager case ABSTAINS
+    (no row). These are two different outcomes: the false-active cases
+    are the residual; the abstention cases are the safe direction.
 
 Interim status (issue #297): items 9-13 are in the delegation scope;
 the round-20 replies carry the #297 reference on those threads.
@@ -957,3 +965,41 @@ Nine findings (classified under the disposition policy) — all fixed in
 Gates at `503264b7`/`f499ecaf`: adapter-test exit 0 (335 tests, zero
 failures), java-lint exit 0; the H lane is 134/134 (logs
 `/tmp/269-adapter-test-24.log`, `/tmp/269-java-lint-24.log`).
+
+## CodeRabbit re-review round 24 (head cd85ba67, 23:07Z)
+
+Fifteen findings — the core class-1 fixes and identity corrections are
+in `8a670404`; the docs corrections and the remaining test
+strengthenings follow in this commit:
+
+1. **Composed @Lazy detection** (class-1): `hasLazy` walks the
+   meta-annotation graph with cycle protection — a runtime annotation
+   carrying `@Lazy` abstains like a direct one.
+2. **Parameterized lower-bound direction** (class-1): the candidate
+   argument must ACCEPT the whole lower bound — the comparison
+   direction is the outer `? super`'s, not the inner upper-bound's.
+   `Repo<List<Integer>>` does NOT satisfy `? super List<? extends
+   Number>` (round-24 probe).
+3. **No startup retry** (class-1): a FAILURE from the application
+   itself must NOT be retried — only API-shape failures
+   (NoSuchMethod/ClassNotFound from an old Boot) take the legacy
+   fallback; application failures fail the capture.
+4. **Partial-observation by SOURCE owner** (identity): the guard keys
+   by the source-resolved identity (the definition class), not the
+   runtime proxy class — a proxied active bean and its lazy sibling
+   share the source class.
+5. **Provider wrappers by FQCN** (identity): javax.inject.Provider,
+   ObjectProvider, and ObjectFactory are excluded by their FQCNs — an
+   application's own demo.Provider stays eligible; H7 reworked with
+   the real JSR-330 interface.
+6. **Producer identity wording** (docs): PLAN-258 states the
+   declared-return rule for producer rows.
+7. **Active-vs-abstention distinction** (docs): RESOLUTION-269
+   distinguishes the false-active late-registration cases from the
+   safe abstention cases.
+8. **Hand-written join row** (docs): the join scenario's rows are
+   hand-written (shaped as the capture emits), not captured — the
+   wording is corrected.
+
+Gates at `8a670404`: adapter-test exit 0 (335 tests, zero failures),
+java-lint exit 0; the H lane is 134/134.

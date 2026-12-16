@@ -38,6 +38,11 @@ the producing side does not exist.
 - Spring Data repository interfaces enter the scanner as bean candidates
   with `candidateId = candidateType =` the interface FQCN
   (`FrameworkBeanScanning` gate, `BeanCandidate` default id).
+- **Producer rows use the DECLARED factory-method return type as
+  `candidateType`** (round-9/12 rule): `@Bean Gateway gateway()` returning
+  `demo.StripeGateway` emits `candidateType=demo.Gateway` — the runtime
+  product class remains only the member-discovery target and the
+  generated-class exclusion (PLAN-269 rounds 9-12, H56).
 - The adapter pom has NO Spring dependency and must not gain one: the
   capture harness runs on the TARGET application's runtime classpath, so
   the harness is reflection-based and shipped as a standalone source file
