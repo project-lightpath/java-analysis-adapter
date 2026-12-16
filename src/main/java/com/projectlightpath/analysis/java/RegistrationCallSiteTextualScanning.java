@@ -245,34 +245,122 @@ final class RegistrationCallSiteTextualScanning {
    * {@code JobBuilder b}). A TOKEN-WINDOW cap-hit on a genuine
    * {@code )->} shape DECLINES (fail-closed). Probe cells pin every
    * shape (8b2, 8e, 8f, the CR2-2 trailing-lambda cell).
+   *
+   * <p>CR5-3 (CodeRabbit round 5, PLAN-267 §13): the BARE
+   * single-parameter lambda ({@code JobBuilder -> ...}) — the
+   * pre-fold scan started only at {@code (}, so the shadowing lambda
+   * was invisible and the simple arm fabricated a registration the
+   * source never makes. The bare scan probes every {@code ->}: a sole
+   * identifier token before the arrow is a lambda parameter (the
+   * paren form is the paren loop's job; other tokens — {@code default},
+   * constants — cannot equal {@code simpleName}).
+   *
+   * <p>CR5-4: the SWITCH-LABEL exclusion — an arrow-label
+   * ({@code case X ->}, {@code case A, X ->},
+   * {@code case Const.X ->}, {@code case (X) ->}) is NOT a lambda.
+   * From every arrow candidate (bare or parenthesized) the BACKWARD
+   * RUN (identifier parts, dots, commas, whitespace between them — the
+   * qualified-constant and whitespace-dotted spellings) is collected;
+   * when its LEFTMOST token is the {@code case} keyword the candidate
+   * is a label — skip, never decline. The run's STOP SET
+   * (plan-review round-2 MAJOR): it stops at any {@code ->}
+   * ({@code case 1 -> JobBuilder -> ...} — an unbraced case-body
+   * lambda stays a DECLINE), at any {@code (} other than the
+   * candidate's own group ({@code case 1 -> foo((JobBuilder) -> ...)}
+   * stays a DECLINE), and at every other non-run character. The
+   * converse misread — a label treated as a lambda — is an
+   * over-decline, the safe direction. The 4096 window cap stays
+   * PAREN-SPAN-scoped and is N/A to the bare form (a bare parameter
+   * list is one token).
    */
   static boolean lambdaParameterNamesake(String maskedBody, String simpleName) {
     int search = 0;
     while (search < maskedBody.length()) {
       int open = maskedBody.indexOf('(', search);
       if (open < 0) {
-        return false;
+        break;
       }
       int close = matchingClose(maskedBody, open);
       if (close < 0) {
         // Unbalanced: fail-closed (the §10.2 rule).
         return true;
       }
-      if (!startsWithArrow(maskedBody, close + 1)) {
-        // An ordinary parenthesized run: resume INSIDE so nested
-        // lambdas get their own probe.
-        search = open + 1;
-        continue;
+      if (startsWithArrow(maskedBody, close + 1)
+          && !isSwitchLabel(maskedBody, open)) {
+        if (close - open > 4096) {
+          return true;
+        }
+        if (parameterListHasToken(maskedBody, open + 1, close, simpleName)) {
+          return true;
+        }
       }
-      if (close - open > 4096) {
-        return true;
-      }
-      if (parameterListHasToken(maskedBody, open + 1, close, simpleName)) {
-        return true;
-      }
+      // An ordinary parenthesized run (or a switch label): resume
+      // INSIDE so nested lambdas get their own probe.
       search = open + 1;
     }
+    return bareLambdaNamesake(maskedBody, simpleName);
+  }
+
+  /** CR5-3: the bare single-parameter lambda — {@code simpleName -> ...}. */
+  private static boolean bareLambdaNamesake(String body, String simpleName) {
+    int arrow = body.indexOf("->");
+    while (arrow >= 0) {
+      int paramEnd = arrow - 1;
+      while (paramEnd >= 0 && Character.isWhitespace(body.charAt(paramEnd))) {
+        paramEnd--;
+      }
+      if (paramEnd >= 0) {
+        char last = body.charAt(paramEnd);
+        if (last == ')') {
+          // The parenthesized lambda form — the paren loop's job.
+        } else if (Character.isJavaIdentifierPart(last)) {
+          int start = paramEnd;
+          while (start > 0
+              && Character.isJavaIdentifierPart(body.charAt(start - 1))) {
+            start--;
+          }
+          if (body.substring(start, paramEnd + 1).equals(simpleName)
+              && !isSwitchLabel(body, start)) {
+            return true;
+          }
+        }
+      }
+      arrow = body.indexOf("->", arrow + 2);
+    }
     return false;
+  }
+
+  /**
+   * CR5-4: TRUE when the arrow candidate at {@code candidateStart} (the
+   * '(' of a paren form, or the identifier start of a bare form) is a
+   * switch label — the backward run's leftmost token is the
+   * {@code case} keyword.
+   */
+  private static boolean isSwitchLabel(String body, int candidateStart) {
+    int index = candidateStart - 1;
+    while (index >= 0) {
+      char current = body.charAt(index);
+      if (Character.isWhitespace(current)
+          || Character.isJavaIdentifierPart(current)
+          || current == '.' || current == ',') {
+        index--;
+        continue;
+      }
+      // STOP SET: '->', any '(' other than the candidate's own group,
+      // and every other non-run character.
+      break;
+    }
+    int runStart = index + 1;
+    while (runStart < candidateStart
+        && Character.isWhitespace(body.charAt(runStart))) {
+      runStart++;
+    }
+    int tokenEnd = runStart;
+    while (tokenEnd < candidateStart
+        && Character.isJavaIdentifierPart(body.charAt(tokenEnd))) {
+      tokenEnd++;
+    }
+    return body.substring(runStart, tokenEnd).equals("case");
   }
 
   /** The matching close paren (depth-counted), or -1 when unbalanced. */

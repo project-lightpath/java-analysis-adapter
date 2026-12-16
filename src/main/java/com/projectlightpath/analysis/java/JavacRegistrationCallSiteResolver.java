@@ -597,7 +597,15 @@ final class JavacRegistrationCallSiteResolver {
           return false;
         }
         if (type instanceof javax.lang.model.type.DeclaredType declared) {
-          return declaredArguments(declared, visited);
+          // CR5-1 (CodeRabbit round 5, PLAN-267 §13): a nested handler
+          // return type (Outer&lt;Missing&gt;.Inner) carries the ERROR
+          // argument in getEnclosingType(), NOT in its own arguments —
+          // Inner's mirror is top-level DECLARED with zero type
+          // arguments. A non-inner type's enclosing mirror is a
+          // NONE-kind NoType the walk returns false on, and the visited
+          // set breaks any cyclic enclosure.
+          return check(declared.getEnclosingType(), visited)
+              || declaredArguments(declared, visited);
         }
         if (type instanceof javax.lang.model.type.ArrayType array) {
           return check(array.getComponentType(), visited);
@@ -761,10 +769,14 @@ final class JavacRegistrationCallSiteResolver {
       long endPosition = trees.getSourcePositions()
           .getEndPosition(path.getCompilationUnit(), path.getLeaf());
       try {
+        // CR5-2 (CodeRabbit round 5, PLAN-267 §13): the literal-aware
+        // normalizer — whitespace collapses ONLY outside string/char/
+        // text-block literals, so two route literals differing only in
+        // interior whitespace keep distinct evidence spellings.
         return endPosition > position
-            ? path.getCompilationUnit().getSourceFile().getCharContent(true)
-                .subSequence((int) position, (int) endPosition).toString()
-                .replaceAll("\\s+", " ")
+            ? JavaSourceText.normalizeLiteralAware(
+                path.getCompilationUnit().getSourceFile().getCharContent(true)
+                    .subSequence((int) position, (int) endPosition).toString())
             : row.method();
       } catch (IOException error) {
         return row.method();
