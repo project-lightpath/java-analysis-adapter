@@ -125,8 +125,10 @@ public final class MiniFactory {
     dependencies.put(name, new String[0]);
     if (instantiated) {
       instantiatedSingletons.add(name);
-      singletonInstances.put(name,
-          factoryInstanceClass.getDeclaredConstructor().newInstance());
+      java.lang.reflect.Constructor<?> ctor =
+          factoryInstanceClass.getDeclaredConstructor();
+      ctor.setAccessible(true);
+      singletonInstances.put(name, ctor.newInstance());
     }
   }
 
@@ -146,8 +148,10 @@ public final class MiniFactory {
     this.dependencies.put(name, dependencies);
     if (instantiated) {
       instantiatedSingletons.add(name);
-      singletonInstances.put(name,
-          factoryInstanceClass.getDeclaredConstructor().newInstance());
+      java.lang.reflect.Constructor<?> ctor =
+          factoryInstanceClass.getDeclaredConstructor();
+      ctor.setAccessible(true);
+      singletonInstances.put(name, ctor.newInstance());
     }
   }
 

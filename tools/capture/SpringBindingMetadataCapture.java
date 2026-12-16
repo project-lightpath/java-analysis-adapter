@@ -147,8 +147,14 @@ public final class SpringBindingMetadataCapture {
       } catch (Throwable captureFailure) {
         // Close the context on EVERY path after a successful boot
         // (implementation-review round 13): a failed capture must not leak
-        // a running context into an in-process caller's JVM either.
-        closeContext(context);
+        // a running context into an in-process caller's JVM either. A
+        // failing close is SUPPRESSED onto the original failure (CodeRabbit
+        // round-16) — it must not hide the capture failure.
+        try {
+          closeContext(context);
+        } catch (Throwable closeFailure) {
+          captureFailure.addSuppressed(closeFailure);
+        }
         throw captureFailure;
       }
       // Close the context before publication (CodeRabbit round-13): an
@@ -189,6 +195,12 @@ public final class SpringBindingMetadataCapture {
     } catch (Throwable t) {
       Throwable cause = t.getCause() != null ? t.getCause() : t;
       System.err.println("capture: " + cause);
+      for (Throwable suppressed : t.getSuppressed()) {
+        System.err.println("capture: suppressed: " + suppressed);
+      }
+      for (Throwable suppressed : cause.getSuppressed()) {
+        System.err.println("capture: suppressed: " + suppressed);
+      }
       return 1;
     }
   }
@@ -433,8 +445,9 @@ public final class SpringBindingMetadataCapture {
       // follow-up; same doctrine as the non-singleton abstention).
       return null;
     } else {
+      Class<?> factoryIface = tryLoad(FACTORY_BEAN_INTERFACE);
       Boolean productSingleton = reflectivelyInvokeBoolean(factoryInstance,
-          "isSingleton");
+          "isSingleton", factoryIface);
       if (productSingleton == null || !productSingleton.booleanValue()) {
         // Unreadable or non-singleton product semantics: the existing
         // non-singleton abstention (a singleton-scoped factory definition
@@ -479,17 +492,37 @@ public final class SpringBindingMetadataCapture {
           && ((Boolean) invoke(definition, "isLazyInit")).booleanValue()) {
         return false;
       }
-      Boolean eager = reflectivelyInvokeBoolean(factoryInstance, "isEagerInit");
+      Boolean eager = reflectivelyInvokeBoolean(factoryInstance, "isEagerInit",
+          smart);
       return eager != null && eager.booleanValue();
     } catch (Throwable t) {
       return false;
     }
   }
 
-  /** Invokes a no-arg boolean method reflectively; null when unreadable. */
-  private static Boolean reflectivelyInvokeBoolean(Object target, String method) {
+  /**
+   * Invokes a no-arg boolean method reflectively, resolving it on the
+   * PUBLIC INTERFACE when given (CodeRabbit round-16: a package-private
+   * factory implementation is invoked through its public FactoryBean
+   * interface — concrete-class invocation throws IllegalAccessException);
+   * null when unreadable.
+   */
+  private static Boolean reflectivelyInvokeBoolean(Object target, String method,
+      Class<?>... publicInterfaces) {
     try {
-      Object result = target.getClass().getMethod(method).invoke(target);
+      Method resolved = null;
+      for (Class<?> iface : publicInterfaces) {
+        try {
+          resolved = iface.getMethod(method);
+          break;
+        } catch (NoSuchMethodException notOnThisInterface) {
+          // try the next
+        }
+      }
+      if (resolved == null) {
+        resolved = target.getClass().getMethod(method);
+      }
+      Object result = resolved.invoke(target);
       return result instanceof Boolean ? (Boolean) result : null;
     } catch (Throwable t) {
       return null;
@@ -1005,11 +1038,34 @@ public final class SpringBindingMetadataCapture {
       return null;
     }
     try {
+      // CodeRabbit round-16: the producing method may be INHERITED from a
+      // base class or declared as an interface DEFAULT method — getMethods()
+      // covers both (public inherited). Declared methods are scanned first
+      // so package-private producers keep working.
       Type agreed = null;
+      java.util.List<Method> candidates = new ArrayList<>();
       for (Method method : declaringClass.getDeclaredMethods()) {
-        if (!method.getName().equals(factoryMethod)) {
-          continue;
+        if (method.getName().equals(factoryMethod)) {
+          candidates.add(method);
         }
+      }
+      if (candidates.isEmpty()) {
+        for (Method method : declaringClass.getMethods()) {
+          if (method.getName().equals(factoryMethod)
+              && method.getDeclaringClass() != Object.class) {
+            candidates.add(method);
+          }
+        }
+      }
+      // No declaration found anywhere (the test lane's synthetic producer
+      // registrations often do not model the config class's method): the
+      // runtime product class remains the fallback identity, exactly as
+      // before — the round-16 fix is the HIERARCHICAL search that finds
+      // inherited and default declarations when they DO exist.
+      if (candidates.isEmpty()) {
+        return null;
+      }
+      for (Method method : candidates) {
         Type returnType;
         try {
           returnType = method.getGenericReturnType();
@@ -1330,7 +1386,7 @@ public final class SpringBindingMetadataCapture {
           if (!otherRaw.isAssignableFrom(lowerRaw)) {
             return false;
           }
-          Map<TypeVariable<?>, Type> seed = new LinkedHashMap<>();
+          Map<TypeVariable<?>, Type> seed = new LinkedHashMap<>(substitution);
           TypeVariable<?>[] variables = lowerRaw.getTypeParameters();
           Type[] lowerArguments = lowerParameterized.getActualTypeArguments();
           for (int i = 0; i < variables.length && i < lowerArguments.length; i++) {
@@ -1382,10 +1438,12 @@ public final class SpringBindingMetadataCapture {
       return true;
     }
     if (boundRaw.isAssignableFrom(otherRaw)) {
-      // Seed the resolution with the OTHER type's own arguments so its
-      // type variables resolve through the hierarchy (an ArrayList<User>
-      // realizes List<User>, not an unresolved E).
-      Map<TypeVariable<?>, Type> seed = new LinkedHashMap<>();
+      // Seed the resolution with the INCOMING substitution FIRST (CodeRabbit
+      // round-16: UserRepo extends Base<User> with Base<T> implements
+      // Repo<ArrayList<T>> — the outer traversal already recorded T→User and
+      // dropping it abstains a valid binding), then the OTHER type's own
+      // arguments so its variables resolve through the hierarchy.
+      Map<TypeVariable<?>, Type> seed = new LinkedHashMap<>(substitution);
       TypeVariable<?>[] variables = otherRaw.getTypeParameters();
       Type[] otherArguments = other.getActualTypeArguments();
       for (int i = 0; i < variables.length && i < otherArguments.length; i++) {
@@ -1512,7 +1570,9 @@ public final class SpringBindingMetadataCapture {
       if (factoryInstance == null) {
         return;
       }
-      Boolean productSingleton = reflectivelyInvokeBoolean(factoryInstance, "isSingleton");
+      Class<?> factoryIface = tryLoad(FACTORY_BEAN_INTERFACE);
+      Boolean productSingleton = reflectivelyInvokeBoolean(factoryInstance,
+          "isSingleton", factoryIface);
       if (productSingleton == null || !productSingleton.booleanValue()) {
         return;
       }
@@ -1546,13 +1606,19 @@ public final class SpringBindingMetadataCapture {
     bindings.add(row.toString());
   }
 
-  /** Abstains for provider, collection, map, and array shapes (H7/H8). */
+  /** Abstains for provider, collection, map, array, and Optional shapes
+   *  (H7/H8; CodeRabbit round-16: Spring UNWRAPS Optional<Repo> injection
+   *  points to Repo and injects Optional.empty() when unsatisfied — an
+   *  Optional point is never bound to an Optional-typed bean). */
   private static boolean isBindableShape(Class<?> type) {
     if (type.isArray()) {
       return false;
     }
     String simpleName = type.getSimpleName();
     if ("Provider".equals(simpleName) || "ObjectProvider".equals(simpleName)) {
+      return false;
+    }
+    if ("Optional".equals(simpleName)) {
       return false;
     }
     if (Collection.class.isAssignableFrom(type) || Map.class.isAssignableFrom(type)) {
