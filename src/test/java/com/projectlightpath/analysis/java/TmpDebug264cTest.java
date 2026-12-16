@@ -54,7 +54,7 @@ final class TmpDebug264cTest {
     SourceMetadataScanner scanner = new SourceMetadataScanner(builder.build());
     scanner.files();
     var repoFile = scanner.files().stream()
-        .filter(f -> f.simpleTypeName().equals("Source1")).findFirst().orElseThrow();
+        .filter(f -> f.simpleTypeName().equals("AccountRepository")).findFirst().orElseThrow();
     var method = SourceMetadataScanner.methods(repoFile).stream()
         .filter(m -> m.name().equals("findAll")).findFirst().orElseThrow();
     System.out.println("DBG params=[" + method.parameters() + "] start=" + method.start());
