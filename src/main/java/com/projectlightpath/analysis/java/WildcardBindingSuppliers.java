@@ -26,13 +26,21 @@ final class WildcardBindingSuppliers {
   // The single-static-import kind consult (CR-…148).
 
   /**
-   * The kind of one single-static import's member: TYPE when the
-   * prefix resolves to a source type declaring a MEMBER TYPE of the
-   * name (shadows — JLS 6.4.1/7.5.1); FIELD_OR_ERROR when the prefix
-   * resolves but declares no such member type (a field never shadows a
-   * type; a nonexistent member is a compile error — either way the
-   * ladder continues); UNKNOWN when the prefix is binary-only or
-   * unresolvable (unenumerable ⇒ the ABSTENTION, CR-…148).
+   * The kind of one single-static import's member (the round-4 GROUP B
+   * rewrite). The ERROR class is split by probes: TYPE when an
+   * importer-accessible, static-eligible member type exists — direct,
+   * or single-level inherited into the PREFIX's own hierarchy (never
+   * the lexical enclosing walk, R4-3; P2c/P2d: the member type wins
+   * in @-position even over a same-named field); UNKNOWN (the
+   * ABSTENTION) when the prefix's hierarchy is unenumerable OR a
+   * declared member of the name is neither importable (P7/P10:
+   * private, cross-package protected — subclass or not) nor
+   * static-eligible (P2c-4: the import line errors and the
+   * error-recovered binding is unverifiable); FIELD_OR_ERROR (the
+   * ladder continues) only when NO member of the name exists at all —
+   * the failed import contributes nothing (the CR-…148 discipline,
+   * guard-pinned; a same-named accessible static FIELD lands here too:
+   * the field imports cleanly and never shadows a type).
    */
   static StaticImportKind singleStaticImportKind(
       SourceMetadataScanner scanner,
@@ -42,9 +50,6 @@ final class WildcardBindingSuppliers {
     Optional<SourceMetadataScannerState.SourceFile> prefixFile =
         WildcardBindingUniverse.resolveQualified(scanner, prefix);
     if (prefixFile.isEmpty()) {
-      // Binary-only prefix (a classfile entry exists) or nothing at
-      // all: the member kind is unenumerable / the import is a
-      // compile error — either way the kind cannot be resolved.
       return StaticImportKind.UNKNOWN;
     }
     String declared = WildcardBindingUniverse.declaredNameOf(
@@ -52,34 +57,180 @@ final class WildcardBindingSuppliers {
     if (declared == null) {
       return StaticImportKind.UNKNOWN;
     }
-    if (hasDirectMember(scanner, prefixFile.get(), declared, simpleName)) {
+    String importerPackage = file.packageName();
+    if (importableStaticMemberType(
+        scanner, prefixFile.get(), declared, simpleName, importerPackage)) {
       return StaticImportKind.TYPE;
     }
-    // R2-3: a single-static import also imports INHERITED static member
-    // types (JLS 7.5.1 through 8.2) — the prefix's supertype chain is
-    // consulted through the rung-4 machinery; an unenumerable chain
-    // abstains (UNKNOWN), never a kind-blind continue.
-    WildcardBindingResolution.Verdict inherited = WildcardBindingUniverse
-        .inheritedMemberAdjudication(scanner, prefixFile.get(), declared,
-            simpleName, false);
-    if (inherited == WildcardBindingResolution.Verdict.SHADOWED) {
-      return StaticImportKind.TYPE;
+    StaticImportKind inherited = prefixHierarchyKind(
+        scanner, prefixFile.get(), declared, simpleName, importerPackage);
+    if (inherited != StaticImportKind.FIELD_OR_ERROR) {
+      return inherited;
     }
-    if (inherited == WildcardBindingResolution.Verdict.UNPROVABLE) {
+    if (declaredMemberOfName(scanner, prefixFile.get(), declared, simpleName)) {
+      // A declared member type of the name exists but is neither
+      // importable (inaccessible — P7/P10) nor static-eligible
+      // (P2c-4): import-line-error territory, the ABSTENTION.
       return StaticImportKind.UNKNOWN;
     }
     return StaticImportKind.FIELD_OR_ERROR;
   }
 
-  private static boolean hasDirectMember(
+  /**
+   * True when the prefix declares a MEMBER TYPE of the name that is
+   * importable by the importer (public, implicitly-public interface
+   * member, or same-package; cross-package protected is NOT —
+   * P1/P7/P9) and eligible for static import (explicitly static, an
+   * interface/enum/record/@interface member, or interface-enclosed —
+   * all implicitly static; P2c).
+   */
+  private static boolean importableStaticMemberType(
       SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String owner,
+      SourceMetadataScannerState.SourceFile typeFile,
+      String declared,
+      String simpleName,
+      String importerPackage) {
+    for (SourceMetadataScannerState.TypeInfo member
+        : SourceMetadataScanner.typeDeclarations(typeFile)) {
+      if (!simpleName.equals(member.name())
+          || !scanner.typeContaining(typeFile, member.start())
+              .equals(declared + "$" + simpleName)) {
+        continue;
+      }
+      if (importableToImporter(scanner, typeFile, member, importerPackage)
+          && staticEligible(typeFile, member)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** True when any declared member TYPE of the name exists on the prefix (access-agnostic). */
+  private static boolean declaredMemberOfName(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile typeFile,
+      String declared,
       String simpleName) {
-    return SourceMetadataScanner.typeDeclarations(file).stream()
+    return SourceMetadataScanner.typeDeclarations(typeFile).stream()
         .anyMatch(member -> simpleName.equals(member.name())
-            && scanner.typeContaining(file, member.start())
-                .equals(owner + "$" + simpleName));
+            && scanner.typeContaining(typeFile, member.start())
+                .equals(declared + "$" + simpleName));
+  }
+
+  /**
+   * The prefix's OWN single-level inherited consult (R4-3: never the
+   * lexical enclosing walk — {@code Holder.Child.Query} imports only
+   * what Child's hierarchy supplies). TYPE on an importable,
+   * static-eligible inherited member type (both directions consulted:
+   * inherited into the prefix AND importable by the importer); UNKNOWN
+   * when the hierarchy is unenumerable or a declared member of the
+   * name exists but fails either discipline; FIELD_OR_ERROR (NONE)
+   * when the enumerable hierarchy carries no member of the name.
+   */
+  private static StaticImportKind prefixHierarchyKind(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile prefixFile,
+      String declared,
+      String simpleName,
+      String importerPackage) {
+    String header = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.typeHeader(prefixFile, declared));
+    int extendsIndex =
+        SourceMetadataScanner.topLevelKeywordIndex(header, "extends");
+    boolean implementsClause =
+        SourceMetadataScanner.keywordIndexAfter(header, "implements", 0) >= 0;
+    if (extendsIndex < 0) {
+      return implementsClause
+          ? StaticImportKind.UNKNOWN : StaticImportKind.FIELD_OR_ERROR;
+    }
+    int permitsIndex =
+        SourceMetadataScanner.keywordIndexAfter(header, "permits", extendsIndex);
+    int end = permitsIndex >= 0 ? permitsIndex : header.length();
+    List<String> names = SourceMetadataScanner.typeNames(
+        header.substring(extendsIndex + "extends".length(), end));
+    if (names.isEmpty()) {
+      return StaticImportKind.FIELD_OR_ERROR;
+    }
+    if (names.size() > 1 || implementsClause) {
+      return StaticImportKind.UNKNOWN;
+    }
+    WildcardBindingUniverse.TypeResolution superResolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, prefixFile, declared, names.get(0));
+    if (superResolution.abstain() || superResolution.resolved() == null) {
+      return StaticImportKind.UNKNOWN;
+    }
+    WildcardBindingUniverse.ResolvedType resolved = superResolution.resolved();
+    boolean anyMember = false;
+    for (SourceMetadataScannerState.TypeInfo member
+        : SourceMetadataScanner.typeDeclarations(resolved.file())) {
+      if (!simpleName.equals(member.name())
+          || !scanner.typeContaining(resolved.file(), member.start())
+              .equals(resolved.declaredName() + "$" + simpleName)) {
+        continue;
+      }
+      anyMember = true;
+      if (WildcardBindingUniverse.isInheritedIntoPackage(
+              scanner, resolved.file(), member, prefixFile.packageName())
+          && importableToImporter(scanner, resolved.file(), member, importerPackage)
+          && staticEligible(resolved.file(), member)) {
+        return StaticImportKind.TYPE;
+      }
+    }
+    if (anyMember) {
+      return StaticImportKind.UNKNOWN;
+    }
+    String superHeader = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.typeHeader(resolved.file(), resolved.declaredName()));
+    if (SourceMetadataScanner.topLevelKeywordIndex(superHeader, "extends") >= 0
+        || SourceMetadataScanner.keywordIndexAfter(superHeader, "implements", 0) >= 0) {
+      return StaticImportKind.UNKNOWN;
+    }
+    return StaticImportKind.FIELD_OR_ERROR;
+  }
+
+  /**
+   * The import-site accessibility discipline (the GROUP H predicate):
+   * private never; public and interface-declared members always;
+   * protected and package-private only within their own package
+   * (P1/P7/P9: a cross-package protected member type is not
+   * importable by ANY importer, subclass or not).
+   */
+  private static boolean importableToImporter(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile typeFile,
+      SourceMetadataScannerState.TypeInfo member,
+      String importerPackage) {
+    String annotations = scanner.typeAnnotationBlock(typeFile, member.start());
+    if (SourceMetadataScanner.hasModifier(annotations, "private")) {
+      return false;
+    }
+    if (SourceMetadataScanner.hasModifier(annotations, "public")) {
+      return true;
+    }
+    if (WildcardBindingUniverse.declaringKind(typeFile, member).equals("interface")) {
+      return true;
+    }
+    return typeFile.packageName().equals(importerPackage);
+  }
+
+  /**
+   * Static-import eligibility (P2c): an explicitly static member, an
+   * interface/enum/record/@interface member, or a member enclosed by
+   * an interface — all implicitly static (JLS 8.10/9.5).
+   */
+  private static boolean staticEligible(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo member) {
+    String annotations = SourceMetadataScanner.typeAnnotationBlock(file, member.start());
+    if (SourceMetadataScanner.hasModifier(annotations, "static")) {
+      return true;
+    }
+    String kind = member.kind();
+    if ("interface".equals(kind) || "enum".equals(kind) || "record".equals(kind)) {
+      return true;
+    }
+    return WildcardBindingUniverse.declaringKind(file, member).equals("interface");
   }
 
   // Rung 6 — the competing on-demand suppliers.
@@ -203,15 +354,23 @@ final class WildcardBindingSuppliers {
       // members, and that path keeps its own consult below).
       return Branch.NAMES;
     }
-    String prefixClass = prefix.replace('.', '/') + ".class";
+    // R4-6: a nested prefix's classfile is ALL-$ (`other/Holder$Child.class`)
+    // or package-split (`other/Holder/Child.class`) — never only the slash
+    // form; every split of the dotted prefix is probed.
     AnalysisContext context = scanner.context;
     Path classes = context.applicationClasses();
-    boolean binaryType = (classes != null
-            && WildcardBindingUniverse.binaryEntryDeclares(classes, prefixClass))
-        || context.dependencyClasspath().stream()
-            .anyMatch(entry -> WildcardBindingUniverse.binaryEntryDeclares(entry,
-                prefixClass));
-    return binaryType ? Branch.SUPPLIES : Branch.ABSENT;
+    for (String prefixClass : prefixClassSpellings(prefix)) {
+      if (classes != null
+          && WildcardBindingUniverse.binaryEntryDeclares(classes, prefixClass)) {
+        return Branch.SUPPLIES;
+      }
+      if (context.dependencyClasspath().stream()
+          .anyMatch(entry -> WildcardBindingUniverse.binaryEntryDeclares(entry,
+              prefixClass))) {
+        return Branch.SUPPLIES;
+      }
+    }
+    return Branch.ABSENT;
   }
 
   /**
@@ -255,16 +414,35 @@ final class WildcardBindingSuppliers {
   private static boolean isPublic(
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo type) {
+    // R4-8/R4-9: the COMPLETE declaration prefix — an
+    // annotation-argument-aware backward boundary (paren depth
+    // shields `@Ann({...})` groups; the source is literal-masked, so
+    // braces inside literals cannot reach the scan) replaces the
+    // 200-character window and its raw-delimiter boundary.
     String masked =
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
-    int from = Math.max(0, type.start() - 200);
-    String window = masked.substring(from, type.start());
-    int boundary = Math.max(window.lastIndexOf('{'),
-        Math.max(window.lastIndexOf('}'), window.lastIndexOf(';')));
-    String modifiers = boundary >= 0
-        ? window.substring(boundary + 1) : window;
+    int boundary = declarationPrefixBoundary(masked, type.start());
+    String modifiers = masked.substring(boundary, type.start());
     return java.util.regex.Pattern
         .compile("\\bpublic\\b").matcher(modifiers).find();
+  }
+
+  /** The previous declaration delimiter at parenthesis depth zero, scanning backwards. */
+  private static int declarationPrefixBoundary(String masked, int from) {
+    int depth = 0;
+    int index = from;
+    while (index > 0) {
+      char current = masked.charAt(index - 1);
+      if (current == ')') {
+        depth++;
+      } else if (current == '(') {
+        depth--;
+      } else if (depth == 0 && (current == '{' || current == '}' || current == ';')) {
+        break;
+      }
+      index--;
+    }
+    return index;
   }
 
   /**
@@ -276,21 +454,64 @@ final class WildcardBindingSuppliers {
   private static boolean binaryPrefixConsult(
       SourceMetadataScanner scanner, String prefix, String simpleName,
       boolean emptyClasspathMeansPresent) {
-    String relative = prefix.replace('.', '/') + "/" + simpleName + ".class";
+    // R4-6: the member spellings enumerate every split of the dotted
+    // prefix — package part with slashes, type part joined by `$`, the
+    // member joining the type part by `$` — plus the pure-package form
+    // (the member as a top-level classfile of a real package prefix).
     AnalysisContext context = scanner.context;
-    if (context.applicationClasses() != null
-        && WildcardBindingUniverse.binaryEntryDeclares(
-            context.applicationClasses(), relative)) {
-      return true;
-    }
-    boolean binaryDeclared = false;
-    for (Path entry : context.dependencyClasspath()) {
-      if (WildcardBindingUniverse.binaryEntryDeclares(entry, relative)) {
+    for (String relative : memberClassSpellings(prefix, simpleName)) {
+      if (context.applicationClasses() != null
+          && WildcardBindingUniverse.binaryEntryDeclares(
+              context.applicationClasses(), relative)) {
         return true;
       }
-      binaryDeclared = true;
+      for (Path entry : context.dependencyClasspath()) {
+        if (WildcardBindingUniverse.binaryEntryDeclares(entry, relative)) {
+          return true;
+        }
+      }
+    }
+    // R4-7: only AVAILABLE inputs count as searched suppliers (the
+    // health gate's own predicate) — a MISSING optional JAR is
+    // declared-absent (§1a), and an all-missing list behaves as the
+    // empty classpath. The applicationClasses entry counts
+    // symmetrically (the round-2 finding-10 ruling).
+    boolean binaryDeclared =
+        context.applicationClasses() != null
+            && WildcardBindingUniverse.binaryEntryEnumerable(
+                context.applicationClasses());
+    for (Path entry : context.dependencyClasspath()) {
+      if (java.nio.file.Files.exists(entry)
+          && WildcardBindingUniverse.binaryEntryEnumerable(entry)) {
+        binaryDeclared = true;
+      }
     }
     return emptyClasspathMeansPresent && !binaryDeclared;
+  }
+
+  /** The classfile spellings of a dotted TYPE prefix (every package/type split). */
+  private static List<String> prefixClassSpellings(String prefix) {
+    List<String> segments = List.of(prefix.split("\\."));
+    List<String> spellings = new ArrayList<>();
+    for (int split = 1; split < segments.size(); split++) {
+      spellings.add(String.join("/", segments.subList(0, split)) + "/"
+          + String.join("$", segments.subList(split, segments.size())) + ".class");
+    }
+    spellings.add(prefix.replace('.', '/') + ".class");
+    return spellings;
+  }
+
+  /** The classfile spellings of one member of a dotted prefix (every split, `$`-joined, plus the package form). */
+  private static List<String> memberClassSpellings(String prefix, String simpleName) {
+    List<String> segments = List.of(prefix.split("\\."));
+    List<String> spellings = new ArrayList<>();
+    for (int split = 1; split < segments.size(); split++) {
+      spellings.add(String.join("/", segments.subList(0, split)) + "/"
+          + String.join("$", segments.subList(split, segments.size()))
+          + "$" + simpleName + ".class");
+    }
+    spellings.add(prefix.replace('.', '/') + "/" + simpleName + ".class");
+    return spellings;
   }
 
   /**
@@ -307,6 +528,25 @@ final class WildcardBindingSuppliers {
       String declared,
       String simpleName,
       String importerPackage) {
+    return accessibleMemberSupplies(scanner, typeFile, declared, simpleName,
+        importerPackage, false);
+  }
+
+  /**
+   * The shared member-supplier predicate. {@code requireStaticEligible}
+   * filters for the STATIC-import consults only (JLS 7.5.4 imports
+   * static members — a non-static member class is not imported, the
+   * P2c-4 family); the PLAIN type-on-demand form keeps the R3-1
+   * discipline (declared accessible member types, staticness
+   * irrelevant).
+   */
+  private static boolean accessibleMemberSupplies(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile typeFile,
+      String declared,
+      String simpleName,
+      String importerPackage,
+      boolean requireStaticEligible) {
     for (SourceMetadataScannerState.TypeInfo member
         : SourceMetadataScanner.typeDeclarations(typeFile)) {
       if (!simpleName.equals(member.name())
@@ -323,10 +563,21 @@ final class WildcardBindingSuppliers {
       if (SourceMetadataScanner.hasModifier(annotations, "private")) {
         continue;
       }
+      // GROUP H (R4-10, the P1/P7/P9 receipts): a cross-package
+      // PROTECTED member type is not importable at an import site by
+      // ANY importer — it is not a supplier. Same-package protected
+      // stays (the P1 public control errors ambiguous, the protected
+      // shape binds the canonical).
+      boolean protectedAccessible =
+          SourceMetadataScanner.hasModifier(annotations, "protected")
+              && typeFile.packageName().equals(importerPackage);
       if (SourceMetadataScanner.hasModifier(annotations, "public")
-          || SourceMetadataScanner.hasModifier(annotations, "protected")
+          || protectedAccessible
           || WildcardBindingUniverse.declaringKind(typeFile, member).equals("interface")
           || typeFile.packageName().equals(importerPackage)) {
+        if (requireStaticEligible && !staticEligible(typeFile, member)) {
+          continue;
+        }
         return true;
       }
     }
@@ -348,8 +599,11 @@ final class WildcardBindingSuppliers {
       String simpleName) {
     String masked =
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    // R4-11/fold-6: Java identifier classes in every qualified segment
+    // (`import static other.$Holder.*;` is legal and supplies — P5).
     java.util.regex.Matcher staticOnDemand = java.util.regex.Pattern
-        .compile("(?m)\\bimport\\s+static\\s+([A-Za-z_][\\w.]*)\\.\\*\\s*;")
+        .compile("(?m)\\bimport\\s+static\\s+"
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}.]*)\\.\\*\\s*;")
         .matcher(masked);
     while (staticOnDemand.find()) {
       String base = staticOnDemand.group(1);
@@ -363,7 +617,7 @@ final class WildcardBindingSuppliers {
         return true;
       }
       if (accessibleMemberSupplies(scanner, baseFile.get(), declared,
-              simpleName, file.packageName())) {
+              simpleName, file.packageName(), true)) {
         return true;
       }
       // The base's single-level inherited members (CR-…259): the base's

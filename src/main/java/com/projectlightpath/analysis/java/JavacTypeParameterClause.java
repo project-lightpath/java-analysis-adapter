@@ -119,6 +119,18 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
         searchFrom = token.end();
         continue;
       }
+      // R4-16 (B′): the anchor must not bind INSIDE a leading annotation
+      // — MethodInfo.start() includes the annotations (TextLayer13), so
+      // `@Query @meta.findAll()` anchors at the annotation's findAll()
+      // first. A match covered by an annotation's span (qualified name
+      // or balanced arguments) is skipped and the search resumes past
+      // the annotation; the declarator always follows.
+      int covering = coveringAnnotationEnd(masked,
+          declarationBoundary(masked, at), at);
+      if (covering >= 0) {
+        searchFrom = covering;
+        continue;
+      }
       String header = masked.substring(
           declarationBoundary(masked, at), at);
       int clauseStart = prefixEnd(header);
@@ -242,6 +254,27 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
       nameStart--;
     }
     return masked.substring(nameStart, nameEnd).equals(indexName) ? nameStart : -1;
+  }
+
+  /**
+   * The end of the annotation whose span COVERS the match position, or
+   * -1 when no annotation in the window covers it (R4-16): every
+   * {@code @} between the declaration boundary and the match is
+   * parsed with the balanced {@code annotationEnd} semantics; a span
+   * reaching past the match means the match sits inside the
+   * annotation's qualified name or argument list.
+   */
+  private static int coveringAnnotationEnd(
+      String masked, int boundary, int matchStart) {
+    for (int atSign = masked.lastIndexOf('@', matchStart - 1);
+        atSign >= boundary;
+        atSign = masked.lastIndexOf('@', atSign - 1)) {
+      int spanEnd = annotationEnd(masked, atSign);
+      if (spanEnd > matchStart) {
+        return spanEnd;
+      }
+    }
+    return -1;
   }
 
   /**

@@ -142,8 +142,13 @@ abstract class SourceMetadataScannerRepositoryLayer
     // full type universe, with the round-8 lane mapping: declining a
     // @Query MINTS the delegated_implementation fact at DEFINITE, so
     // the lane's abstention is the ADMISSION — SHADOWED declines (the
-    // fact emits), PROVEN and UNPROVABLE admit (the fact stays
-    // suppressed), NOT_WILDCARD_BOUND keeps the strict decline.
+    // fact emits); PROVEN and UNPROVABLE admit: for a GUARANTEED
+    // method the override suppresses the SimpleJpaRepository fact
+    // (queryOverriddenGuaranteedNames), and for a DECLARED method the
+    // delegation REROUTES to the string-query machinery
+    // (AbstractStringBasedJpaQuery#execute) — the fact never
+    // disappears on admission (the round-4 run-verified correction);
+    // NOT_WILDCARD_BOUND keeps the strict decline.
     if (!bareQuerySpelling(method.annotationBlock())) {
       return false;
     }

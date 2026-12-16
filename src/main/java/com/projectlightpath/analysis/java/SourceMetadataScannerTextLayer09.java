@@ -18,31 +18,166 @@ abstract class SourceMetadataScannerTextLayer09 extends SourceMetadataScannerTex
 
 
   /** Finds annotation occurrences with balanced argument extraction. */
-static List<AnnotationOccurrence> annotationOccurrences(String block, String name) {
+  static List<AnnotationOccurrence> annotationOccurrences(String block, String name) {
     List<AnnotationOccurrence> result = new ArrayList<>();
     String source = stripComments(block == null ? "" : block);
     String searchSource = maskStringLiterals(source);
     Matcher matcher = Pattern.compile(
-        "@(?:[A-Za-z_][\\w.]*\\.)?" + Pattern.quote(name) + "\\b").matcher(searchSource);
+        "@(?:[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}.]*\\.)?"
+            + Pattern.quote(name) + "\\b").matcher(searchSource);
     while (matcher.find()) {
+      int occurrenceStart = matcher.start();
       int end = matcher.end();
       while (end < source.length() && Character.isWhitespace(source.charAt(end))) {
         end++;
       }
       String arguments = "";
+      int argumentsStart = -1;
       if (end < source.length() && source.charAt(end) == '(') {
         int closing = matchingDelimiter(source, end, '(', ')');
         if (closing < 0) {
           continue;
         }
         arguments = source.substring(end + 1, closing);
+        argumentsStart = end;
         end = closing + 1;
       }
       result.add(new AnnotationOccurrence(
           arguments,
-          source.substring(matcher.start(), end).replaceAll("\\s+", " ").trim()));
+          source.substring(occurrenceStart, end).replaceAll("\\s+", " ").trim(),
+          occurrenceStart,
+          end,
+          argumentsStart));
     }
     return List.copyOf(result);
+  }
+
+  /**
+   * The APPLIED-POSITION check (the round-4 GROUP A selection): one
+   * occurrence is APPLIED to the declaration when the text from its
+   * end reaches the BLOCK END over the declaration vocabulary —
+   * whitespace, balanced annotations, modifiers, and the declarator
+   * tail with angle-bracket depth (a comma or {@code ?} inside angle
+   * brackets is not a terminator; {@code =} {@code )} {@code ;} or a
+   * depth-zero comma mean the occurrence sits in an argument interior
+   * and is NOT applied — fail closed on any other character, the
+   * invisible-skip discipline). Offsets are relative to
+   * {@code stripComments(block)} — the same string the scan built.
+   */
+  static boolean appliedToEnd(String block, AnnotationOccurrence occurrence) {
+    String source = stripComments(block == null ? "" : block);
+    int cursor = occurrence.end();
+    int angleDepth = 0;
+    while (cursor < source.length()) {
+      char current = source.charAt(cursor);
+      if (Character.isWhitespace(current)) {
+        cursor++;
+      } else if (current == '@') {
+        int annotationEnd = appliedScanAnnotationEnd(source, cursor);
+        if (annotationEnd < 0) {
+          return false;
+        }
+        cursor = annotationEnd;
+      } else if (Character.isJavaIdentifierStart(current)) {
+        while (cursor < source.length()
+            && Character.isJavaIdentifierPart(source.charAt(cursor))) {
+          cursor++;
+        }
+      } else if (current == '.' || current == '[' || current == ']') {
+        cursor++;
+      } else if (current == '<') {
+        angleDepth++;
+        cursor++;
+      } else if (current == '>') {
+        if (angleDepth > 0) {
+          angleDepth--;
+        }
+        cursor++;
+      } else if (angleDepth > 0 && (current == ',' || current == '?')) {
+        cursor++;
+      } else if (startsModifierKeyword(source, cursor)) {
+        cursor = modifierKeywordLength(source, cursor);
+      } else {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static final List<String> APPLIED_SCAN_MODIFIERS = List.of(
+      "public", "protected", "private", "static", "final", "synchronized",
+      "abstract", "native", "default", "strictfp", "sealed", "transient",
+      "volatile");
+
+  private static boolean startsModifierKeyword(String source, int cursor) {
+    return APPLIED_SCAN_MODIFIERS.stream().anyMatch(keyword ->
+        source.startsWith(keyword, cursor)
+            && !isIdentifierPartBefore(source, cursor)
+            && !isIdentifierPartAfter(source, cursor + keyword.length()));
+  }
+
+  private static int modifierKeywordLength(String source, int cursor) {
+    return APPLIED_SCAN_MODIFIERS.stream()
+        .filter(keyword -> source.startsWith(keyword, cursor))
+        .filter(keyword -> !isIdentifierPartBefore(source, cursor)
+            && !isIdentifierPartAfter(source, cursor + keyword.length()))
+        .mapToInt(String::length)
+        .max().orElse(0);
+  }
+
+  private static boolean isIdentifierPartBefore(String source, int cursor) {
+    return cursor > 0 && Character.isJavaIdentifierPart(source.charAt(cursor - 1));
+  }
+
+  private static boolean isIdentifierPartAfter(String source, int cursor) {
+    return cursor < source.length()
+        && Character.isJavaIdentifierPart(source.charAt(cursor));
+  }
+
+  /**
+   * The index just past one annotation at {@code from} — its qualified
+   * name and, when present, its BALANCED argument list; -1 when the
+   * annotation cannot be parsed (the JavacTypeParameterClause
+   * {@code annotationEnd} semantics, local to this scan's string).
+   */
+  private static int appliedScanAnnotationEnd(String source, int from) {
+    int nameEnd = from + 1;
+    while (nameEnd < source.length()
+        && (Character.isJavaIdentifierPart(source.charAt(nameEnd))
+            || source.charAt(nameEnd) == '.')) {
+      nameEnd++;
+    }
+    while (nameEnd < source.length()
+        && Character.isWhitespace(source.charAt(nameEnd))) {
+      nameEnd++;
+    }
+    if (nameEnd >= source.length() || source.charAt(nameEnd) != '(') {
+      return nameEnd;
+    }
+    int closing = matchingDelimiter(source, nameEnd, '(', ')');
+    return closing < 0 ? -1 : closing + 1;
+  }
+
+  /**
+   * True when one occurrence lies INSIDE a repeatable container's
+   * argument span (the round-4 container carve-out): the container
+   * annotation's occurrence encloses this one. Used only by the
+   * widened FES selection.
+   */
+  static boolean containedByContainer(
+      String block, AnnotationOccurrence occurrence, Set<String> containerNames) {
+    if (containerNames.isEmpty() || occurrence.start() < 0) {
+      return false;
+    }
+    for (String containerName : containerNames) {
+      for (AnnotationOccurrence container : annotationOccurrences(block, containerName)) {
+        if (container.start() < occurrence.start()
+            && occurrence.end() <= container.end()) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /** Returns the outermost generic argument text from one declared type. */

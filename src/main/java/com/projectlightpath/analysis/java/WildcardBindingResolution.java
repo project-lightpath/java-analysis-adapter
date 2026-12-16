@@ -134,7 +134,7 @@ final class WildcardBindingResolution {
     // (a definite shadow at a later rung still wins; the flag degrades
     // only the final PROVEN).
     TypeParameterState typeParameter =
-        typeParameterState(file, owner, simpleName, method);
+        typeParameterState(scanner, file, owner, simpleName, method);
     if (typeParameter == TypeParameterState.NAMESAKE) {
       return Verdict.UNPROVABLE;
     }
@@ -239,8 +239,11 @@ final class WildcardBindingResolution {
     String masked =
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> result = new ArrayList<>();
+    // R4-11/fold-6: Java identifier classes in every qualified segment
+    // (`import static other.$Holder.Query;` is legal — P5).
     Matcher matcher = Pattern
-        .compile("(?m)\\bimport\\s+static\\s+([A-Za-z_][\\w.]*)\\s*;")
+        .compile("(?m)\\bimport\\s+static\\s+"
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}.]*)\\s*;")
         .matcher(masked);
     while (matcher.find()) {
       String imported = matcher.group(1);
@@ -270,7 +273,8 @@ final class WildcardBindingResolution {
           String simpleName,
           Set<String> canonical,
           boolean headerScoped,
-          SourceMetadataScannerState.MethodInfo method) {
+          SourceMetadataScannerState.MethodInfo method,
+          Set<String> containerNames) {
     List<SourceMetadataScannerState.AnnotationOccurrence> strict =
         SourceMetadataScanner.canonicalAnnotationOccurrences(
             file, owner, block, simpleName, canonical, headerScoped);
@@ -287,7 +291,19 @@ final class WildcardBindingResolution {
         .stream()
         .filter(occurrence -> {
           String type = SourceMetadataScanner.annotationType(occurrence.source());
-          return canonical.contains(type) || type.equals(simpleName);
+          if (canonical.contains(type)) {
+            return true;
+          }
+          if (!type.equals(simpleName)) {
+            return false;
+          }
+          // R4-1 (GROUP A): the APPLIED-POSITION selection — a value
+          // nested inside another annotation's arguments is not an
+          // application; the repeatable-container carve-out admits
+          // the container's contained annotations (@KafkaListeners).
+          return SourceMetadataScannerTextLayer09.appliedToEnd(block, occurrence)
+              || SourceMetadataScannerTextLayer09.containedByContainer(
+                  block, occurrence, containerNames);
         })
         .toList();
   }
@@ -310,6 +326,7 @@ final class WildcardBindingResolution {
    * OWNER CHAIN's class clauses parse through {@code typeClauseNames}.
    */
   private static TypeParameterState typeParameterState(
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String owner,
       String simpleName,
@@ -342,7 +359,7 @@ final class WildcardBindingResolution {
     if (owner == null || owner.isBlank()) {
       return abstained ? TypeParameterState.ABSTAIN : TypeParameterState.CLEAR;
     }
-    return ownerChainState(file, owner, simpleName, abstained);
+    return ownerChainState(scanner, file, owner, simpleName, abstained);
   }
 
   /**
@@ -354,28 +371,37 @@ final class WildcardBindingResolution {
    * NAMESAKE immediately.
    */
   private static TypeParameterState ownerChainState(
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String owner,
       String simpleName,
       boolean abstained) {
+    // GROUP F: the levels come from DECLARATION CONTAINMENT (the
+    // round-4 fix — a `$`-name split borrowed a same-CU sibling's
+    // clauses for a top-level type literally named `Usage$Nested`).
+    // A local-class level COLLECTS the abstention and the walk
+    // continues (an outer level's definite namesake still wins).
+    List<SourceMetadataScannerState.TypeInfo> chain =
+        WildcardBindingUniverse.declarationChain(scanner, file, owner);
+    if (chain == null) {
+      return TypeParameterState.ABSTAIN;
+    }
     String masked =
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
-    int cursor = owner.length();
-    while (true) {
-      String level = cursor == owner.length()
-          ? owner : owner.substring(0, cursor);
-      java.util.Set<String> names = classTypeParameterNames(file, masked, level);
+    for (SourceMetadataScannerState.TypeInfo levelType : chain) {
+      if (SourceMetadataScannerTextLayer13.isLocalType(file, levelType)) {
+        abstained = true;
+        continue;
+      }
+      java.util.Set<String> names = classTypeParameterNames(file, masked,
+          scanner.typeContaining(file, levelType.start()));
       if (names == null) {
         abstained = true;
       } else if (names.contains(simpleName)) {
         return TypeParameterState.NAMESAKE;
       }
-      int dollar = level.lastIndexOf('$');
-      if (dollar <= 0) {
-        return abstained ? TypeParameterState.ABSTAIN : TypeParameterState.CLEAR;
-      }
-      cursor = dollar;
     }
+    return abstained ? TypeParameterState.ABSTAIN : TypeParameterState.CLEAR;
   }
 
   /** The rung-2b tri-state: a definite namesake, a collected abstention, or clear. */
@@ -481,12 +507,16 @@ final class WildcardBindingResolution {
   // Rung 6b — the unresolvable owner chain.
   // ------------------------------------------------------------------
 
-  /** Rung 6b: the anonymous marker or a local-class link (a {@code $} digit segment). */
+  /**
+   * Rung 6b: the anonymous markers only (GROUP F: the `$digit` name
+   * regex is GONE — a `$digit` segment can only be a DECLARED name;
+   * the local-class defense is the declaration-based
+   * {@code isLocalType} check inside the containment walks).
+   */
   private static boolean unresolvableOwner(String owner) {
     return owner != null
         && (SourceMetadataScanner.isAnonymousOwner(owner)
-            || owner.contains("$" + SourceMetadataScanner.ANONYMOUS_OWNER)
-            || owner.matches(".*\\$\\d.*"));
+            || owner.contains("$" + SourceMetadataScanner.ANONYMOUS_OWNER));
   }
 
   // ------------------------------------------------------------------

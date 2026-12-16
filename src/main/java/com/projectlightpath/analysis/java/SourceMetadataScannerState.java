@@ -788,7 +788,13 @@ static final List<String> SUPPORTED_HTTP_METHODS =
       String implementationType,
       List<RepositoryMethod> methods) {}
 
-  record AnnotationOccurrence(String arguments, String source) {}
+  record AnnotationOccurrence(
+      String arguments, String source, int start, int end, int argumentsStart) {
+    /** The pre-#264 shape (arguments + source only) — the legacy readers. */
+    AnnotationOccurrence(String arguments, String source) {
+      this(arguments, source, -1, -1, -1);
+    }
+  }
 
   record ParsedAnnotation(String name, String arguments, String source) {}
 }

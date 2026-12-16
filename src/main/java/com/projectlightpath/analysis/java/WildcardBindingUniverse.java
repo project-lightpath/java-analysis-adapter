@@ -55,19 +55,19 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * Rung 4 (GROUP A): the ENCLOSING-CHAIN inherited-member walk. At
-   * each lexical level of the owner chain (innermost first), the
-   * level's single-level superclass is resolved over the full universe
-   * and its DIRECT members checked (JLS 8.5/8.2, interface members
-   * implicitly public). The walk is EXHAUSTIVE — abstentions are
-   * collected and the walk continues; SHADOWED is returned only on a
-   * PROVEN member; a collected abstention with no proven member ⇒
-   * UNPROVABLE; all levels clear ⇒ PROVEN_CANONICAL. Scope: at a
-   * CLASS-HEADER occurrence ({@code occurrenceHeader}) the owner's OWN
-   * inherited members are out of scope (JDK-4901280) — the level-0
-   * check is skipped; every enclosing level is in scope at both site
-   * forms; METHOD-BLOCK occurrences see level 0 too (the
-   * {@code …IncludingSelf} shape).
+   * Rung 4 (GROUP A): the ENCLOSING-CHAIN inherited-member walk. The
+   * levels come from DECLARATION CONTAINMENT (the round-4 GROUP F
+   * fix: a top-level type literally named {@code Usage$Nested} is
+   * never a level of the sibling {@code Usage} — a `$`-name split
+   * borrowed the sibling's hierarchy); zero or multiple matching
+   * declarations ABSTAIN (fail closed, stronger than the ISR prefix
+   * test — the divergence stated in the plan). A level whose
+   * declaration {@code isLocalType} COLLECTS an abstention and the
+   * walk continues — a definite shadow at an outer level still wins
+   * (the definite-beats-abstention rule; the round-4 chain-flip
+   * cell). Otherwise the walk is EXHAUSTIVE with the same discipline
+   * as before: SHADOWED only on a proven member; a collected
+   * abstention with no proven member ⇒ UNPROVABLE.
    */
   static WildcardBindingResolution.Verdict inheritedMemberAdjudication(
       SourceMetadataScanner scanner,
@@ -78,16 +78,28 @@ final class WildcardBindingUniverse {
     if (unresolvableChain(owner)) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
+    List<SourceMetadataScannerState.TypeInfo> chain =
+        declarationChain(scanner, file, owner);
+    if (chain == null) {
+      // Ambiguous declaration (multiple matches) — fail closed.
+      return WildcardBindingResolution.Verdict.UNPROVABLE;
+    }
     boolean abstained = false;
-    int levelIndex = 0;
-    int cursor = owner.length();
-    while (true) {
-      String level = cursor == owner.length()
-          ? owner : owner.substring(0, cursor);
+    for (int levelIndex = 0; levelIndex < chain.size(); levelIndex++) {
+      SourceMetadataScannerState.TypeInfo levelType = chain.get(levelIndex);
+      if (SourceMetadataScannerTextLayer13.isLocalType(file, levelType)) {
+        // GROUP F: the declaration-based local-class defense replaces
+        // the `$digit` name regex (a declared `Usage$1` proceeds; a
+        // local-class level abstains — collected, an outer SHADOWED
+        // still wins).
+        abstained = true;
+        continue;
+      }
       boolean levelInScope = !(occurrenceHeader && levelIndex == 0);
       if (levelInScope) {
         WildcardBindingResolution.Verdict verdict =
-            levelInheritedVerdict(scanner, file, level, simpleName);
+            levelInheritedVerdict(scanner, file,
+                scanner.typeContaining(file, levelType.start()), simpleName);
         if (verdict == WildcardBindingResolution.Verdict.SHADOWED) {
           return verdict;
         }
@@ -95,14 +107,61 @@ final class WildcardBindingUniverse {
           abstained = true;
         }
       }
-      int dollar = level.lastIndexOf('$');
-      if (dollar <= 0) {
-        return abstained
-            ? WildcardBindingResolution.Verdict.UNPROVABLE
-            : WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
+    }
+    return abstained
+        ? WildcardBindingResolution.Verdict.UNPROVABLE
+        : WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
+  }
+
+  /**
+   * The DECLARATION-CONTAINMENT chain of one owner string, innermost
+   * level first (GROUP F): the TypeInfo whose typeContaining equals
+   * the owner, then each enclosing declaration by range containment.
+   * NULL when the owner matches MULTIPLE declarations (ambiguous —
+   * the callers abstain); an EMPTY list when no declaration matches
+   * (the defense-in-depth missing-level branch, the row-24
+   * precedent).
+   */
+  static List<SourceMetadataScannerState.TypeInfo> declarationChain(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner) {
+    List<SourceMetadataScannerState.TypeInfo> matches = new ArrayList<>();
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (scanner.typeContaining(file, type.start()).equals(owner)) {
+        matches.add(type);
       }
-      cursor = dollar;
-      levelIndex++;
+    }
+    if (matches.size() > 1) {
+      return null;
+    }
+    if (matches.isEmpty()) {
+      return List.of();
+    }
+    List<SourceMetadataScannerState.TypeInfo> chain = new ArrayList<>();
+    SourceMetadataScannerState.TypeInfo current = matches.get(0);
+    chain.add(current);
+    while (true) {
+      SourceMetadataScannerState.TypeInfo enclosing = null;
+      boolean ambiguous = false;
+      for (SourceMetadataScannerState.TypeInfo outer
+          : SourceMetadataScanner.typeDeclarations(file)) {
+        if (outer.start() < current.start() && current.start() < outer.end()) {
+          if (enclosing == null || outer.start() > enclosing.start()) {
+            if (enclosing != null && outer.start() > enclosing.start()) {
+              // keep the deepest; ambiguity here means two innermost
+              // enclosers with equal starts, impossible for distinct types
+            }
+            enclosing = outer;
+          }
+        }
+      }
+      if (enclosing == null) {
+        return chain;
+      }
+      chain.add(enclosing);
+      current = enclosing;
     }
   }
 
@@ -157,8 +216,8 @@ final class WildcardBindingUniverse {
     if (names.isEmpty()) {
       return WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
     }
-    return firstNameVerdict(scanner, file, names, implementsClause, simpleName,
-        accessibilityPackage);
+    return firstNameVerdict(scanner, file, level, names, implementsClause,
+        simpleName, accessibilityPackage);
   }
 
   private static int clauseEnd(String header, int extendsIndex) {
@@ -170,21 +229,23 @@ final class WildcardBindingUniverse {
   private static WildcardBindingResolution.Verdict firstNameVerdict(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
+      String level,
       List<String> names,
       boolean implementsClause,
       String simpleName,
       String accessibilityPackage) {
-    Optional<SourceMetadataScannerState.SourceFile> superFile =
-        fullUniverseTypeFile(scanner, file, names.get(0));
-    if (superFile.isEmpty()) {
+    TypeResolution superResolution =
+        fullUniverseTypeFile(scanner, file, level, names.get(0));
+    if (superResolution.abstain() || superResolution.resolved() == null) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
-    String superTypeName =
-        declaredNameOf(scanner, superFile.get(), names.get(0));
-    if (superTypeName == null) {
-      return WildcardBindingResolution.Verdict.UNPROVABLE;
-    }
-    if (inheritedMemberHit(scanner, superFile.get(), superTypeName,
+    ResolvedType resolved = superResolution.resolved();
+    // GROUP E fold-2: the RESOLVED declaration identity flows through —
+    // the caller never re-resolves the raw spelling through the
+    // top-level-only fallback (the P4 decoy shape: the lexical
+    // Outer.Base wins, the empty same-package demo.Base must not be
+    // consulted).
+    if (inheritedMemberHit(scanner, resolved.file(), resolved.declaredName(),
             simpleName,
             accessibilityPackage != null ? accessibilityPackage
                 : file.packageName())) {
@@ -194,12 +255,216 @@ final class WildcardBindingUniverse {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
     String superHeader = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.typeHeader(superFile.get(), superTypeName));
+        SourceMetadataScanner.typeHeader(resolved.file(), resolved.declaredName()));
     if (SourceMetadataScanner.topLevelKeywordIndex(superHeader, "extends") >= 0
         || SourceMetadataScanner.keywordIndexAfter(superHeader, "implements", 0) >= 0) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
     return WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
+  }
+
+  /** One resolved full-universe type: the file and its `$`-form declared name. */
+  record ResolvedType(
+      SourceMetadataScannerState.SourceFile file, String declaredName) {}
+
+  /** The tri-state superclass resolution: a hit, an abstention, or provably none. */
+  record TypeResolution(ResolvedType resolved, boolean abstain) {
+
+    static TypeResolution hit(ResolvedType resolved) {
+      return new TypeResolution(resolved, false);
+    }
+
+    static TypeResolution none() {
+      return new TypeResolution(null, false);
+    }
+
+    static TypeResolution abstain() {
+      return new TypeResolution(null, true);
+    }
+  }
+
+  /**
+   * Resolves one extends-clause spelling over the full universe, JLS
+   * 6.4.1 precedence with the round-4 GROUP E LEXICAL rung above every
+   * import consult: for a SIMPLE spelling the in-scope member types of
+   * the declaring level's ENCLOSING CHAIN — their declared members and
+   * their single-level inherited members (P4/P6/P8/P11b receipts)
+   * resolve FIRST; an in-scope hit wins outright, an UNESTABLISHABLE
+   * lexical scope ABSTAINS (never falls back to a package namesake or
+   * an imported type). A qualified spelling resolves directly
+   * (duplicates abstain); a single-type import resolves against the
+   * walk; a simple spelling then consults the same package (any
+   * position, unique match).
+   */
+  static TypeResolution fullUniverseTypeFile(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String spelling) {
+    if (spelling.indexOf('.') >= 0) {
+      Optional<SourceMetadataScannerState.SourceFile> qualified =
+          resolveQualified(scanner, spelling);
+      if (qualified.isEmpty()) {
+        return TypeResolution.none();
+      }
+      String declared = declaredNameOf(scanner, qualified.get(), spelling);
+      return declared == null
+          ? TypeResolution.none() : TypeResolution.hit(new ResolvedType(qualified.get(), declared));
+    }
+    TypeResolution lexical = lexicalScopeType(scanner, file, level, spelling);
+    if (lexical.abstain() || lexical.resolved() != null) {
+      return lexical;
+    }
+    if (!SourceMetadataScanner.importedTypes(spelling, file).isEmpty()) {
+      String imported = SourceMetadataScanner.importedTypes(spelling, file).get(0);
+      Optional<SourceMetadataScannerState.SourceFile> importedFile =
+          resolveQualified(scanner, imported);
+      if (importedFile.isEmpty()) {
+        return TypeResolution.abstain();
+      }
+      String declared = declaredNameOf(scanner, importedFile.get(), imported);
+      return declared == null
+          ? TypeResolution.abstain()
+          : TypeResolution.hit(new ResolvedType(importedFile.get(), declared));
+    }
+    Optional<SourceMetadataScannerState.SourceFile> samePackage =
+        resolveSamePackageUnique(scanner, file, spelling);
+    if (samePackage.isEmpty()) {
+      return TypeResolution.none();
+    }
+    String declared = declaredNameOf(scanner, samePackage.get(), spelling);
+    return declared == null
+        ? TypeResolution.none()
+        : TypeResolution.hit(new ResolvedType(samePackage.get(), declared));
+  }
+
+  /**
+   * The GROUP E lexical rung: the in-scope member types of the level's
+   * enclosing chain — each enclosing level's DECLARED members and its
+   * SINGLE-LEVEL inherited members (P6: the level's OWN body members
+   * are not in scope at its extends clause; P8/P11b: the enclosing
+   * level's inherited members ARE). Innermost level wins; an
+   * unestablishable scope ABSTAINS.
+   */
+  private static TypeResolution lexicalScopeType(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String spelling) {
+    List<SourceMetadataScannerState.TypeInfo> chain =
+        declarationChain(scanner, file, level);
+    if (chain == null) {
+      return TypeResolution.abstain();
+    }
+    for (int index = 1; index < chain.size(); index++) {
+      SourceMetadataScannerState.TypeInfo enclosingType = chain.get(index);
+      String enclosingDeclared =
+          scanner.typeContaining(file, enclosingType.start());
+      Optional<ResolvedType> direct =
+          declaredMemberType(scanner, file, enclosingDeclared, spelling);
+      if (direct.isPresent()) {
+        return TypeResolution.hit(direct.get());
+      }
+      TypeResolution inherited =
+          enclosingInheritedScopeType(scanner, file, enclosingDeclared, spelling);
+      if (inherited.abstain() || inherited.resolved() != null) {
+        return inherited;
+      }
+    }
+    return TypeResolution.none();
+  }
+
+  private static Optional<ResolvedType> declaredMemberType(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String enclosingDeclared,
+      String spelling) {
+    List<SourceMetadataScannerState.TypeInfo> matches = new ArrayList<>();
+    for (SourceMetadataScannerState.TypeInfo member
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (spelling.equals(member.name())
+          && scanner.typeContaining(file, member.start())
+              .equals(enclosingDeclared + "$" + spelling)) {
+        matches.add(member);
+      }
+    }
+    if (matches.size() != 1) {
+      // zero or duplicates (illegal Java) — duplicates make the scope
+      // unestablishable, handled by the caller's abstain discipline
+      return Optional.empty();
+    }
+    return Optional.of(new ResolvedType(file, enclosingDeclared + "$" + spelling));
+  }
+
+  /**
+   * One enclosing level's SINGLE-LEVEL inherited member named
+   * {@code spelling} (P8/P11b): the enclosing's extends first name
+   * resolves through the STANDARD precedence (recursing the lexical
+   * rung at the enclosing's own site), and the resolved superclass's
+   * member — inheritance-visible into the enclosing's package — is in
+   * scope. Unenumerable shapes (implements, multi-name, unresolvable,
+   * the superclass's own clauses) ABSTAIN: an unestablishable scope
+   * never falls back to a package namesake (the round-4 fold-8
+   * ruling).
+   */
+  private static TypeResolution enclosingInheritedScopeType(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String enclosingDeclared,
+      String spelling) {
+    String header = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.typeHeader(file, enclosingDeclared));
+    int extendsIndex =
+        SourceMetadataScanner.topLevelKeywordIndex(header, "extends");
+    boolean implementsClause =
+        SourceMetadataScanner.keywordIndexAfter(header, "implements", 0) >= 0;
+    if (extendsIndex < 0) {
+      return implementsClause ? TypeResolution.abstain() : TypeResolution.none();
+    }
+    int end = clauseEnd(header, extendsIndex);
+    List<String> names = SourceMetadataScanner.typeNames(
+        header.substring(extendsIndex + "extends".length(), end));
+    if (names.isEmpty()) {
+      return TypeResolution.none();
+    }
+    if (names.size() > 1 || implementsClause) {
+      return TypeResolution.abstain();
+    }
+    TypeResolution superResolution =
+        fullUniverseTypeFile(scanner, file, enclosingDeclared, names.get(0));
+    if (superResolution.abstain() || superResolution.resolved() == null) {
+      return TypeResolution.abstain();
+    }
+    ResolvedType resolved = superResolution.resolved();
+    List<SourceMetadataScannerState.TypeInfo> members = new ArrayList<>();
+    for (SourceMetadataScannerState.TypeInfo member
+        : SourceMetadataScanner.typeDeclarations(resolved.file())) {
+      if (spelling.equals(member.name())
+          && scanner.typeContaining(resolved.file(), member.start())
+              .equals(resolved.declaredName() + "$" + spelling)) {
+        members.add(member);
+      }
+    }
+    if (members.size() > 1) {
+      return TypeResolution.abstain();
+    }
+    if (members.isEmpty()) {
+      // the superclass's own clauses make the set beyond level one
+      // unenumerable — the scope for the spelling stays unestablishable
+      String superHeader = SourceMetadataScanner.maskStringLiterals(
+          SourceMetadataScanner.typeHeader(resolved.file(), resolved.declaredName()));
+      if (SourceMetadataScanner.topLevelKeywordIndex(superHeader, "extends") >= 0
+          || SourceMetadataScanner.keywordIndexAfter(superHeader, "implements", 0) >= 0) {
+        return TypeResolution.abstain();
+      }
+      return TypeResolution.none();
+    }
+    if (!isInheritedIntoPackage(scanner, resolved.file(), members.get(0),
+        file.packageName())) {
+      return TypeResolution.none();
+    }
+    return TypeResolution.hit(new ResolvedType(resolved.file(),
+        resolved.declaredName() + "$" + spelling));
   }
 
   private static boolean inheritedMemberHit(
@@ -329,7 +594,7 @@ final class WildcardBindingUniverse {
    * public (JLS 9.x), accessible without an explicit modifier;
    * package-private CLASS members stay excluded.
    */
-  private static boolean isInheritedIntoPackage(
+  static boolean isInheritedIntoPackage(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile superFile,
       SourceMetadataScannerState.TypeInfo member,
@@ -572,10 +837,14 @@ final class WildcardBindingUniverse {
   }
 
   private static boolean unresolvableChain(String owner) {
+    // GROUP F: the `$digit` name regex is GONE — a `$digit` segment in
+    // an owner string can only be a DECLARED name (local classes carry
+    // the ordinal in the TypeInfo chain and are caught by the
+    // declaration-based isLocalType defense; anonymous positions carry
+    // the ANONYMOUS_OWNER marker, kept below).
     return owner == null || owner.isBlank()
         || SourceMetadataScanner.isAnonymousOwner(owner)
-        || owner.contains("$" + SourceMetadataScanner.ANONYMOUS_OWNER)
-        || owner.matches(".*\\$\\d.*");
+        || owner.contains("$" + SourceMetadataScanner.ANONYMOUS_OWNER);
   }
 
   private static boolean samePhysicalFile(

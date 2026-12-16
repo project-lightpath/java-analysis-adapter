@@ -35,25 +35,44 @@ import java.util.Set;
 final class FrameworkEntrypointScanning {
   private FrameworkEntrypointScanning() {}
 
-  /** One annotation mechanism: canonical FQNs plus a class-level gate. */
+  /**
+   * One annotation mechanism: canonical FQNs, a class-level gate, and
+   * the round-4 GROUP A repeatable-CONTAINER simple names (a value
+   * occurrence nested inside a container's arguments is applied
+   * THROUGH the container — {@code @KafkaListeners({@KafkaListener})}).
+   */
   record AnnotationMechanism(
       List<String> canonicalNames,
-      List<ClassCoAnnotation> classCoAnnotations) {
+      List<ClassCoAnnotation> classCoAnnotations,
+      List<String> containerNames) {
     AnnotationMechanism {
       canonicalNames = List.copyOf(canonicalNames);
       // Map.entry rejects null values: mechanisms without a co-annotation
       // gate carry an empty list, never null (PLAN-94 round 2, finding 7).
       classCoAnnotations = List.copyOf(
           classCoAnnotations == null ? List.of() : classCoAnnotations);
+      containerNames = List.copyOf(
+          containerNames == null ? List.of() : containerNames);
     }
 
     static AnnotationMechanism of(String... canonicalNames) {
-      return new AnnotationMechanism(List.of(canonicalNames), List.of());
+      return new AnnotationMechanism(List.of(canonicalNames), List.of(), List.of());
+    }
+
+    static AnnotationMechanism ofContainers(
+        List<String> canonicalNames, List<String> containerNames) {
+      return new AnnotationMechanism(canonicalNames, List.of(), containerNames);
     }
   }
 
   /** A class-level annotation required on the declaring type (any-of). */
-  record ClassCoAnnotation(String simpleName, List<String> canonicalNames) {}
+  record ClassCoAnnotation(
+      String simpleName, List<String> canonicalNames, List<String> containerNames) {
+
+    static ClassCoAnnotation of(String simpleName, List<String> canonicalNames) {
+      return new ClassCoAnnotation(simpleName, canonicalNames, List.of());
+    }
+  }
 
   /** How the declaring type qualifies for one scan (PLAN-94 §2.1). */
   private enum Gate {
@@ -67,20 +86,23 @@ final class FrameworkEntrypointScanning {
 
   /** Controller spellings that qualify a handler class (any-of). */
   private static final List<ClassCoAnnotation> CONTROLLER_GATE = List.of(
-      new ClassCoAnnotation("Controller",
+      ClassCoAnnotation.of("Controller",
           List.of("org.springframework.stereotype.Controller")),
-      new ClassCoAnnotation("RestController",
+      ClassCoAnnotation.of("RestController",
           List.of("org.springframework.web.bind.annotation.RestController")));
 
   /** Spring message-listener annotations with their canonical names. */
   private static final Map<String, AnnotationMechanism> SPRING_LISTENER_ANNOTATIONS =
       Map.ofEntries(
-          Map.entry("KafkaListener", AnnotationMechanism.of(
-              "org.springframework.kafka.annotation.KafkaListener")),
-          Map.entry("RabbitListener", AnnotationMechanism.of(
-              "org.springframework.amqp.rabbit.annotation.RabbitListener")),
-          Map.entry("JmsListener", AnnotationMechanism.of(
-              "org.springframework.jms.annotation.JmsListener")),
+          Map.entry("KafkaListener", AnnotationMechanism.ofContainers(
+              List.of("org.springframework.kafka.annotation.KafkaListener"),
+              List.of("KafkaListeners"))),
+          Map.entry("RabbitListener", AnnotationMechanism.ofContainers(
+              List.of("org.springframework.amqp.rabbit.annotation.RabbitListener"),
+              List.of("RabbitListeners"))),
+          Map.entry("JmsListener", AnnotationMechanism.ofContainers(
+              List.of("org.springframework.jms.annotation.JmsListener"),
+              List.of("JmsListeners"))),
           Map.entry("EventListener", AnnotationMechanism.of(
               "org.springframework.context.event.EventListener")),
           Map.entry("StreamListener", AnnotationMechanism.of(
@@ -90,16 +112,18 @@ final class FrameworkEntrypointScanning {
           Map.entry("RabbitHandler", new AnnotationMechanism(
               List.of("org.springframework.amqp.rabbit.annotation.RabbitHandler"),
               List.of(new ClassCoAnnotation("RabbitListener",
-                  List.of("org.springframework.amqp.rabbit.annotation.RabbitListener"))))),
+                  List.of("org.springframework.amqp.rabbit.annotation.RabbitListener"),
+                  List.of("RabbitListeners"))), List.of())),
           Map.entry("KafkaHandler", new AnnotationMechanism(
               List.of("org.springframework.kafka.annotation.KafkaHandler"),
               List.of(new ClassCoAnnotation("KafkaListener",
-                  List.of("org.springframework.kafka.annotation.KafkaListener"))))),
+                  List.of("org.springframework.kafka.annotation.KafkaListener"),
+                  List.of("KafkaListeners"))), List.of())),
           Map.entry("TransactionalEventListener", AnnotationMechanism.of(
               "org.springframework.transaction.event.TransactionalEventListener")),
           Map.entry("MessageMapping", new AnnotationMechanism(
               List.of("org.springframework.messaging.handler.annotation.MessageMapping"),
-              CONTROLLER_GATE)),
+              CONTROLLER_GATE, List.of())),
           Map.entry("SqsListener", AnnotationMechanism.of(
               "org.springframework.cloud.aws.messaging.listener.annotation.SqsListener",
               "io.awspring.cloud.messaging.listener.annotation.SqsListener",
@@ -109,24 +133,25 @@ final class FrameworkEntrypointScanning {
                   "org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationMessageMapping",
                   "io.awspring.cloud.messaging.endpoint.annotation.NotificationMessageMapping",
                   "io.awspring.cloud.sns.annotation.endpoint.NotificationMessageMapping"),
-              CONTROLLER_GATE)),
+              CONTROLLER_GATE, List.of())),
           Map.entry("NotificationSubscriptionMapping", new AnnotationMechanism(
               List.of(
                   "org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationSubscriptionMapping",
                   "io.awspring.cloud.messaging.endpoint.annotation.NotificationSubscriptionMapping",
                   "io.awspring.cloud.sns.annotation.endpoint.NotificationSubscriptionMapping"),
-              CONTROLLER_GATE)),
+              CONTROLLER_GATE, List.of())),
           Map.entry("NotificationUnsubscribeConfirmationMapping", new AnnotationMechanism(
               List.of(
                   "org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationUnsubscribeConfirmationMapping",
                   "io.awspring.cloud.messaging.endpoint.annotation.NotificationUnsubscribeConfirmationMapping",
                   "io.awspring.cloud.sns.annotation.endpoint.NotificationUnsubscribeConfirmationMapping"),
-              CONTROLLER_GATE)));
+              CONTROLLER_GATE, List.of())));
 
   /** Spring scheduled-task annotation with its canonical names. */
   private static final Map<String, AnnotationMechanism> SPRING_SCHEDULED_ANNOTATIONS =
-      Map.of("Scheduled", AnnotationMechanism.of(
-          "org.springframework.scheduling.annotation.Scheduled"));
+      Map.of("Scheduled", AnnotationMechanism.ofContainers(
+          List.of("org.springframework.scheduling.annotation.Scheduled"),
+          List.of("Schedules")));
 
   /**
    * Quarkus scheduled-task annotation with its canonical names.
@@ -318,7 +343,7 @@ final class FrameworkEntrypointScanning {
       List<String> symbols = WildcardBindingResolution
           .canonicalOccurrencesResolved(scanner, file, declaringType, block,
               entry.getKey(), Set.copyOf(entry.getValue().canonicalNames()), false,
-              method)
+              method, Set.copyOf(entry.getValue().containerNames()))
           .stream()
           .map(SourceMetadataScannerState.AnnotationOccurrence::source)
           .distinct()
@@ -348,7 +373,8 @@ final class FrameworkEntrypointScanning {
       if (!WildcardBindingResolution
           .canonicalOccurrencesResolved(scanner, file, declaringType, classBlock,
               coAnnotation.simpleName(),
-              Set.copyOf(coAnnotation.canonicalNames()), true, null).isEmpty()) {
+              Set.copyOf(coAnnotation.canonicalNames()), true, null,
+              Set.copyOf(coAnnotation.containerNames())).isEmpty()) {
         return true;
       }
     }
