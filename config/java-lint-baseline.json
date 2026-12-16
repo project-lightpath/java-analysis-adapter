@@ -6,6 +6,11 @@
   },
   "pmd": {
     "findings": [
+  {
+    "classification": "config-noise",
+    "fingerprint": "a26f6bfef599cd400ff9eb26e89b5bf0b478af2508f043646d456daa4c812b10",
+    "rationale": "#264 CodeRabbit round 2: the record's total cyclomatic complexity crossed 120 when the DEDICATED parseNoArgument entry landed beside the hardened parse (the no-arg anchor). The record is the #263-era fail-closed clause parser — a single cohesive protocol (anchor, boundary scan, balanced clause, fail-closed abstention) whose extraction would separate one JLS 5.1 clause rule into shards; the degenerate-TCC record shape is the #244 precedent. The complexity is inherent to the balanced-scan state machine and covered by the #263-era javac-lane tests plus the #264 wildcard cells."
+  },
       {
         "classification": "intentional",
         "fingerprint": "0392fcd6b56be88c3355218dece1413e28b7dd1aa8f553f133671562a3e61aa6",
@@ -13,12 +18,12 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "e57ad02ff163c171f1bf0c0eba12afc2030e22f14a1104f99b8820ae48568384",
+        "fingerprint": "64329ccdcaa4756dace5f7dc38e1d1a56209c7907705a1b72835e64119561d5b",
         "rationale": "#264 WildcardBindingResolution: the GodClass metric fires on this all-static adjudication ladder solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%). The class was already split once at the PMD threshold (the full-universe consults extracted to WildcardBindingUniverse, the ISR precedent); the remaining rung sequence (entry gate, type parameters, in-file namesakes, the full-universe delegations, health gates, the widened scan) is one adjudication protocol - splitting the ladder from its own rungs would separate one JLS 6.4.1 precedence rule into artificial shards. The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
       },
       {
         "classification": "config-noise",
-        "fingerprint": "4679d0a8af5b8bbb4b2619c4f1695b865d34abc2aefdf161c3c13e395fb5e4be",
+        "fingerprint": "2788fee2d839008d02ff54c8909da44e7d22ce4733d9bcecb3f91009bc143443",
         "rationale": "#264 WildcardBindingUniverse: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%). It was extracted from WildcardBindingResolution at the PMD GodClass threshold (the ISR split precedent, GREEN_264_01) and holds exactly the ladder's rungs 3-6 (same-package top-level, inherited member + clause abstention, binary shadow, competing suppliers) - one universe-consultation surface over one walk, not separable state machines. The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
       },
       {
