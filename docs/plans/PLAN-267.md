@@ -1051,3 +1051,37 @@ owner's authorization).
   WILDCARD upper/lower bounds, TYPEVAR upper bounds, and
   INTERSECTION components; the TYPEVAR-bound shape (`<T extends
   Missing>`) gets a named cell alongside the Mono<Missing> cell.
+
+### 11.2 The CR2 plan-review round-2 folds
+
+- **CR2-3(a) merge dedup RE-KEYED (round-2 MAJOR — the (code,path)
+  key was a no-op):** the router channel and the SL lane emit
+  DIFFERENT codes for the same error file
+  (`router_scan_source_error` vs `javac_source_error`), so a
+  code-keyed skip never matches. The dedup key is the PATH (the
+  §10.2 "the SL lane covers every error file" rule, made
+  operational): at the `ProviderFactNormalizer` merge, an
+  adapter-level diagnostic whose PATH matches a diagnostic the SL
+  lane's `withSourceDiagnostics` emits for the same file is SKIPPED
+  (the SL lane wins — its evidence rendering is the established
+  one); the router channel's own code appears only in the
+  no-SL-edge arm. The compile-wide entries skip on the
+  `selected-sources` path. The single-evidence cell now asserts
+  exactly ONE evidence entry for the error file in the SL-edge arm
+  (the SL lane's `javac_source_error`) and exactly one
+  `router_scan_source_error` in the no-SL-edge arm. The output-side
+  `(code, path, detail)` sort+distinct stays as the final canonical
+  collapse (SemanticCallFacts:620-625 — the plan's earlier
+  "(code,path)" citation corrected here).
+- **CR2-3(b) marker lookbehind FIXED (round-2 MAJOR — the qualified
+  form silently missed):** the `.` is DROPPED from the negated
+  class — `(?<![\\p{javaJavaIdentifierPart}])route\\s*\\(` — so
+  `RouterFunctions.route(` matches (the canonical spelling, the
+  exact shape the fail-safe arm exists for); the over-report
+  approximation (a user helper named `route` in an
+  already-erroring file) stays the named accepted direction, now
+  covering the member-select case too.
+- **§11 CR2-3(a) stale sentence SUPERSEDED:** §11's "the SL-edge
+  skip now governs only the RESOLVER-side emission" is superseded
+  by §11.1/§11.2 — the skip is REMOVED entirely; the path-keyed
+  merge dedup is the sole dedup mechanism.
