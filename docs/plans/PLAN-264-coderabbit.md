@@ -733,3 +733,23 @@ verdicts:
 | 1 | The ERROR-class split (round-4 fold 1) leaves the DECLARED-but-STATIC-INELIGIBLE member (a public non-static member class, no field competitor — the P2c-4 shape) unclassified; the natural GROUP B(iii) reading ("FIELD_OR_ERROR territory" + the current code's continue discipline) lands it in the continue arm ⇒ false-PROVEN exposure the residual does not enumerate — the round-4 Major's own manifestation class | The declared-static-ineligible member joins the ABSTAIN arm (the P10-consistent safe direction: identical import-line-error observable — javac's `cannot find symbol` on the import line — and unverifiable error-recovered binding). The ERROR class's final inventory: ABSTAIN — the inaccessible member (P7/P10), the static-ineligible member (P2c-4, direct and inherited arms); CONTINUE (residual, guard-cell-labeled) — the nonexistent member only. The R4-4 RED cell's expected verdict for the no-field variant: UNKNOWN ⇒ UNPROVABLE with the marker kept; the round-1 fold-5 cell (non-static inherited member through `import static`) expects the same |
 
 Confidence after round-6 folds: 0.92 — round-7 close-out pending.
+
+### Round-7 adversarial plan review (READY-FOR-RED, zero behavior-changing findings)
+
+The full ERROR-class cross product verified complete (11 cells, each
+mapped to TYPE/FIELD/ABSTAIN with a probe or pinned-cell backing; no
+pinned cell flips). One non-blocking observation, folded as the loop's
+closing sentence:
+
+- **Cell 10 (static-ineligible type + accessible FIELD competitor)**:
+  the P2 shape compiles CLEAN (no import-line error — javac binds the
+  FIELD), so it is NOT an abstention case: the kind gate answers FIELD
+  and the ladder CONTINUES (the CR-…148 probed clean-field discipline;
+  P2 receipt "bound: FIELD"). The abstain arm covers only the
+  import-line-error shapes (inaccessible member, static-ineligible
+  member with no field).
+
+**Loop closed**: seven adversarial rounds (15+11+7+4+5+1+0
+behavior-changing findings), all folded; probes P1-P10 receipt every
+semantic claim; the RED-cell ledger is final and consistent. **Verdict
+READY-FOR-RED at confidence 0.92.**
