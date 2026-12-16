@@ -26,7 +26,8 @@ Concrete case: CVE-2022-1471, `org.yaml.snakeyaml.Yaml#<init>()V`.
 ## 2. Design rulings
 
 - **D1 — vocabulary is a property of the language profile.** One map
-  constant, `KINDS_BY_LANGUAGE: Map<String, Set<String>>`, keyed by the
+  constant, `KINDS_BY_LANGUAGE: Map<String, List<String>>` (ordered lists
+  per D5a, not Sets, so the message is deterministic), keyed by the
   symbol's *effective* language. Adding a language later adds a profile
   entry, not a new `if` (issue's own note, mirrored in VPE#53).
 - **D2 — effective language.** `symbol.language() == null` resolves to the
@@ -83,7 +84,7 @@ Cell numbering continues the M-series of `AnalysisManifestTest` (last is M8).
 | M10 | `kind: "constructor"`, no `language` | loads (defaults to java target) | FAILS |
 | M11 | `kind: "function"` (python-only), `language: "java"` | rejected; message contains `"java"`, `"method"`, `"constructor"`, `"function"` (D5a template) | FAILS (message) |
 | M12 | `kind: "class"`, `language: "java"` (M4's input plus an explicit java language; M4's fixture itself has no `language` field) | rejected; same D5a message assertions (M4's `contains("kind")` also still holds) | FAILS (message; rejection itself already green) |
-| M13 | `kind: "constructor"`, `language: "python"` | rejected with message containing `"attestation symbol language must be 'java'"` — the language error's distinctive text (`AnalysisManifest.java:80`), pinning that the LANGUAGE check fires first post-GREEN. A plain `contains("language")` pin would not distinguish the two checks if either message ever gains that substring; the distinctive text pins which check fired (round 3, finding 1; prose corrected round 4) | FAILS (today's rejection comes from the kind check, whose message lacks that text) |
+| M13 | `kind: "function"`, `language: "python"` (doubly invalid — impl-review round 1, finding 1: a single-invalid input would reject under either ordering and pin nothing) | rejected with message containing `"attestation symbol language must be 'java'"` — the language error's distinctive text (`AnalysisManifest.java:80`), pinning that the LANGUAGE check fires first post-GREEN. A plain `contains("language")` pin would not distinguish the two checks if either message ever gains that substring; the distinctive text pins which check fired (round 3, finding 1; prose corrected round 4) | FAILS (today's rejection comes from the kind check, whose message lacks that text) |
 | M14 | `kind: null` | rejected with a validation error (never an NPE from Set.of contains) | green pre-GREEN (today's `"method".equals(null)` is false → kind error) |
 | M15 | `kind: "function"`, no `language` | rejected; message contains `"java"` and `"function"` — proves the vocabulary is profile-scoped under the DEFAULTING path (acceptance bullet 4, strongest form) | FAILS (message) |
 | M16 | `kind: ""`, and case variants `"Method"` / `"CONSTRUCTOR"` (one cell, three rejection assertions) | rejected as vocabulary misses (boundary-condition rule; no message pins) | green pre-GREEN |

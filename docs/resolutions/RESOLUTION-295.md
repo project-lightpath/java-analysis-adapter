@@ -45,7 +45,11 @@ after four adversarial review rounds).
 - `make adapter-test` — zero failures across all three executions
   (default 2101 cells, large-archive 332, sootup 2; one transient
   disk-pressure flake in `ServiceLoaderCoverageTest` passed in isolation
-  and in the full rerun; disk freed before the receipt run).
+  and in the full rerun; disk freed before the receipt run). Receipt
+  note: the GREEN_295_01 commit message says "sootup 1" — that count was
+  written before the golden regeneration made the second sootup cell
+  pass; the authoritative lane count is 2 (S1 + S17, both pre-existing
+  cells).
 - `make java-lint` — PASS (no findings outside the reviewed baseline).
 - `make adapter-coverage` runs in CI (merge-blocking, 85% floor); the
   new `validate()` branch is measured. Receipt to be appended from the
@@ -61,3 +65,11 @@ after four adversarial review rounds).
   blocked on this issue (VPE#53 proves the FLPATH-5007 fixture ingests).
 - R4: out of scope by issue: `relationship` enum, R2 coverage /
   attestation envelope (FLPATH-5202).
+- R5 (impl-review round 1, finding 4): pre-existing M4's javadoc still
+  says "kind must be a method — class-level symbols are not a join
+  target"; post-change the rule is profile-scoped. Not edited (AGENTS
+  zero-edit rule; no plan sanction) — follow-up only.
+- R6 (impl-review round 1, finding 5, declined): M16 pins rejection only,
+  not message vocabulary substrings. Keeping it message-free is what makes
+  the cell green pre-GREEN exactly as the plan's RED-state table records;
+  message pinning is already covered by M11/M12/M15.

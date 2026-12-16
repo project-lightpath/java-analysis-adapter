@@ -276,9 +276,10 @@ class AnalysisManifestTest {
   }
 
   /**
-   * M13: with an invalid language, the LANGUAGE check fires first — the
-   * error text is the language guard's distinctive message, not the kind
-   * vocabulary's.
+   * M13: with an invalid language AND a foreign kind, the LANGUAGE check
+   * fires first — the error text is the language guard's distinctive
+   * message, not the kind vocabulary's. Doubly-invalid input is what pins
+   * the ordering: a single-invalid input would reject under either order.
    */
   @Test
   void languageCheckFiresBeforeTheKindVocabulary() {
@@ -286,9 +287,8 @@ class AnalysisManifestTest {
         () -> AnalysisManifest.load(write("""
             {
               "symbols": [
-                { "kind": "constructor", "className": "org.yaml.snakeyaml.Yaml",
-                  "methodName": "<init>", "descriptor": "()V",
-                  "language": "python", "relationship": "public_entry_point" }
+                { "kind": "function", "className": "demo.A", "methodName": "m",
+                  "language": "python", "relationship": "directly_affected_public_api" }
               ]
             }
             """)));
