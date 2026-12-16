@@ -896,3 +896,19 @@ Gates: `make adapter-test` (zero failures), `make java-lint` (PASS),
 `make adapter-coverage` (85% floor) — sequential on helios08; the
 legacy #268/#283 byte-identity pins ride the adapter-test suite; the
 lint baseline refreshes for any WMC shifts (the #244 precedent).
+
+### Round-7 plan review round 2 (NEEDS-WORK 0.74 → folded)
+
+Four findings (2 Major, 2 Minor), all folded:
+
+| # | Finding | Fold |
+|---|---------|------|
+| 1 | The shared parameter-terminal walk had NO anchor — value-nested occurrences inside parameter lists (`@A({@B, @C}) int x`, `@A(p = @B) int x`) would be wrongly admitted by forward-only walking | The PARAMETER-APPLIED rule: an occurrence is parameter-applied iff (a) the ANCHOR — the paren depth at its start, computed over the parameter-list block from the list's beginning, is ZERO (a value-nested occurrence sits inside its annotation's argument parens, depth ≥ 1; `@A(@B)`'s inner is at depth 1; `@A({@B, @C})` likewise) — AND (b) the forward walk (the existing vocabulary) reaches the parameter's boundary: a depth-zero comma or the block end. The declaration mode keeps its fail-closed semantics untouched (the modes share the vocabulary, not the terminals). Cells: the two parameter-context value-nested negatives, the both-positions observer pair, and the declaration-mode multi-declarator pin (`@Foo int a, b;` stays declined) |
+| 2 | Fold 8's collected entry-gate UNKNOWN let a rung-3 SHADOWED mint DEFINITE — defeating CR-…148's documented protection; the error-state binding is unverifiable (P15a: the import errors at the line; `-XDshould-stop.ifError=FLOW` yields nothing, P10's receipt) | The entry-gate UNKNOWN is COLLECTED (the rungs run, the abstention reason is precise) but the flag POISONS definite answers: a SHADOWED with the flag set returns UNPROVABLE. The route lane is byte-identical for every entry-gate-UNKNOWN shape (both verdicts render untrusted+marker); the repository lane never mints DEFINITE over a possibly-error-typed site. R7-9's residual precision concern (which POSSIBLE target the admission selects) is owner-flagged: both arms are non-DEFINITE and the admission direction is unchanged |
+| 3 | The `$`-package cache/fallback consistency: the GROUP J cache pattern now captures `$` packages the CACHEABLE routing still sends to the fallback | The two paths must agree: the cache pattern captures `$`/Unicode segments and the raw fallback keeps its pinned behavior; the existing `ScannerExtractionCacheTest` `a$b` pin (test:431) joins the guard list |
+| 4 | R7-5/6 are behavior-neutral with no red cell while the ledger claims one-per-finding | Labeled REFACTOR-class in the ledger (no red cell, per the repo's TDD rules; the empty-parameter early return keeps the masked-overload behavior and the laziness move is behavior-identical) |
+
+**P15a receipt**: `import static other.holder.Does.Not.Exist.Path;` errors
+AT THE IMPORT LINE (`package … does not exist`); the error-recovered
+site binding is unverifiable (P10's `-XDshould-stop.ifError=FLOW`
+receipt) — the CR-…148 protection stands, per fold 2.
