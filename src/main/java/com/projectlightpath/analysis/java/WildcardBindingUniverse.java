@@ -405,6 +405,44 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * The health-gate REASONS for one adjudication's evidence channel
+   * (CR-…954, the fact-level propagation): the missing declared roots,
+   * the unparsed declared files, and the unreadable binary inputs —
+   * EMPTY when the universe is healthy. Fact-level by the PLAN-264
+   * GROUP D ruling: a scan-global diagnostic would block DEFINITE
+   * promotion for the WHOLE scan (`isUnique` requires empty
+   * diagnostics) and a missing out-of-scope root is common in
+   * production-only checkouts — the wholesale downgrade is the
+   * owner-flagged escalation, not the default.
+   */
+  static List<String> universeHealthReasons(SourceMetadataScanner scanner) {
+    List<String> reasons = new ArrayList<>();
+    AdvisoryDeclaredRootWalk walk = scanner.declaredRootWalk();
+    for (String root : walk.missingDeclaredRoots()) {
+      reasons.add("missing_declared_root:" + root);
+    }
+    for (String file : walk.unparsedDeclaredFiles()) {
+      reasons.add("unparsed_declared_file:" + file);
+    }
+    AnalysisContext context = scanner.context;
+    if (context.applicationClasses() != null
+        && !WildcardBindingResolution.declaredUniverseHealthy(scanner)) {
+      Path classes = context.applicationClasses();
+      if (java.nio.file.Files.exists(classes)
+          && !WildcardBindingUniverse.binaryEntryEnumerable(classes)) {
+        reasons.add("unreadable_binary_input:" + classes);
+      }
+      for (Path entry : context.dependencyClasspath()) {
+        if (java.nio.file.Files.exists(entry)
+            && !WildcardBindingUniverse.binaryEntryEnumerable(entry)) {
+          reasons.add("unreadable_binary_input:" + entry);
+        }
+      }
+    }
+    return List.copyOf(reasons);
+  }
+
+  /**
    * The rung-6 competing-supplier consult (delegated to
    * {@link WildcardBindingSuppliers} — the PMD split; behavior
    * identical).

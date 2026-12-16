@@ -92,11 +92,17 @@ final class AnnotationSurfaceWildcard {
       SourceMetadataScannerState.SourceFile file,
       String owner, String rawBlock, String memberIdentity,
       SourceMetadataScannerState.MethodInfo method) {
-    return ladderVerdict(row, scanner, file, owner, rawBlock, method)
-            == WildcardBindingResolution.Verdict.UNPROVABLE
-        ? new JavacAbstentionEvidence(
-            markerCode(row.kind()), memberIdentity, List.of())
-        : JavacAbstentionEvidence.NONE;
+    if (ladderVerdict(row, scanner, file, owner, rawBlock, method)
+        != WildcardBindingResolution.Verdict.UNPROVABLE) {
+      return JavacAbstentionEvidence.NONE;
+    }
+    // CR-…954 (the fact-level propagation): the health-gate reasons ride
+    // the marker evidence's diagnostics — visible per fact, never a
+    // scan-global diagnostic (the GROUP D ruling). EMPTY when the
+    // universe is healthy (the ambiguity came from a shape, not a gap).
+    return new JavacAbstentionEvidence(
+        markerCode(row.kind()), memberIdentity,
+        WildcardBindingUniverse.universeHealthReasons(scanner));
   }
 
   // ------------------------------------------------------------------
