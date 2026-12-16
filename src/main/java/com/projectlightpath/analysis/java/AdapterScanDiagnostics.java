@@ -44,6 +44,35 @@ final class AdapterScanDiagnostics {
   }
 
   /**
+   * CR-M5 (CodeRabbit round 1, PLAN-267 §10.1(a)-(c)): the Router
+   * visibility sub-producer — rejected router config files and
+   * compile-wide failures become scan-global diagnostics so a Spring
+   * scan with no ServiceLoader edges never drops Router facts as a
+   * silent clean scan. Gated on SPRING_BOOT (the Router rows' gate);
+   * SKIPPED when ServiceLoader edges exist in the materialized graph —
+   * the {@code withSourceDiagnostics} lane then covers every error
+   * file plus the compile-wide failure (the one-shared-rule dedup; the
+   * synchronous {@code hasServiceLoaderEdges} precedent,
+   * ProviderFactNormalizer:60-64). SCAN-GLOBAL BLAST RADIUS: one router
+   * diagnostic downgrades every ServiceLoader edge in the scan to
+   * POSSIBLE ({@code isUnique} requires an empty diagnostics channel) —
+   * the incomplete-scan-visibility rule's documented semantics.
+   */
+  static List<SemanticCallFacts.Diagnostic> routerDiagnostics(
+      AnalysisContext context, SourceMetadataScanner scanner, AnalysisGraph graph) {
+    if (context.framework() != AnalysisContext.Framework.SPRING_BOOT
+        || scanner == null) {
+      return List.of();
+    }
+    boolean hasServiceLoaderEdges = graph.calls().stream()
+        .anyMatch(edge -> edge.relationshipType().equals("service_loader"));
+    if (hasServiceLoaderEdges) {
+      return List.of();
+    }
+    return JavacRegistrationCallSiteResolver.routerDiagnostics(scanner);
+  }
+
+  /**
    * Issue #237 item C — one walk, one truth: derives the adapter-level
    * scan-global diagnostics from the SHARED scanner's cached walk (the
    * run's root-state snapshot) instead of independent disk pre-checks.

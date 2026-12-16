@@ -343,16 +343,22 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
       return List.of();
     }
     boolean metadataAvailable = context.metadataObserved(ROUTER_FUNCTION_METADATA);
+    // CR-M3: the grouping key carries the BOUND SIGNATURE so two
+    // overloaded handler methods mint TWO facts; routes binding the
+    // SAME overload share one. The DISPLAY callee keeps
+    // binaryName#name (the consumer contract).
     Map<String, List<RouterRouteCallSite>> byHandler = new LinkedHashMap<>();
     for (List<RouterRouteCallSite> fileSites : sites.get().values()) {
       for (RouterRouteCallSite site : fileSites) {
-        byHandler.computeIfAbsent(site.handlerMember(), ignored -> new ArrayList<>())
+        byHandler.computeIfAbsent(
+            site.handlerMember() + "|" + site.handlerSignature(),
+            ignored -> new ArrayList<>())
             .add(site);
       }
     }
     List<SemanticCallFacts.Fact> facts = new ArrayList<>();
     for (Map.Entry<String, List<RouterRouteCallSite>> entry : byHandler.entrySet()) {
-      String handlerMember = entry.getKey();
+      String handlerMember = entry.getValue().get(0).handlerMember();
       Map<Path, List<RouterRouteCallSite>> byFile = new LinkedHashMap<>();
       for (RouterRouteCallSite site : entry.getValue()) {
         byFile.computeIfAbsent(site.file(), ignored -> new ArrayList<>()).add(site);
@@ -485,6 +491,7 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
         "router_handler",
         "router_dsl",
         handlerMember,
+        anchor.handlerSignature(),
         anchor.receiverFqn(),
         handlerDisplayPath,
         Integer.toString(anchor.handlerLine()));

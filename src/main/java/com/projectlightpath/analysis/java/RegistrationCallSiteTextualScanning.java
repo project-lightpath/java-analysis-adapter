@@ -179,6 +179,15 @@ final class RegistrationCallSiteTextualScanning {
    * {@code memberTypeShadowsImportFor} guard deliberately skips
    * top-level declarations (its enclosing-owner returns null for them),
    * so this check stands beside it.
+   *
+   * <p>CR-m6 (CodeRabbit round 1): a declaration CONTAINED IN AN
+   * ANONYMOUS BODY is NOT top-level (the namesakeEnclosingOwner
+   * anonymousTypes precedent, TextLayer12:145-158) — the k162 repro
+   * was exactly this defect class re-introduced by the shared guard at
+   * the Quarkus.run site (an anon-contained {@code static class
+   * Quarkus} borrowed the top-level treatment and declined the
+   * canonical runner). Excluded here; a GENUINE top-level conflict
+   * stays declining (the quartz axis-6 cell).
    */
   static boolean sameFileTopLevelNamesake(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
@@ -191,7 +200,17 @@ final class RegistrationCallSiteTextualScanning {
       boolean nested = declarations.stream()
           .anyMatch(other -> other.start() < type.start()
               && type.start() < other.end());
-      if (!nested) {
+      if (nested) {
+        continue;
+      }
+      // CR-m6: the anonymous-body exclusion — a declaration inside an
+      // anonymous range is scoped to that body (JLS), never CU-wide
+      // (the TextLayer12:154-156 inclusive-both-ends precedent).
+      boolean anonymousContained =
+          SourceMetadataScannerFileExtracts.of(file).anonymousTypes().stream()
+              .anyMatch(range ->
+                  range.start() <= type.start() && type.start() <= range.end());
+      if (!anonymousContained) {
         return true;
       }
     }
@@ -207,14 +226,64 @@ final class RegistrationCallSiteTextualScanning {
    * it; a whole-body decline is a deliberate SUPERSET of the JLS 6.3
    * lambda-body scope (the local-class guard precedent; over-decline is
    * the safe direction).
+   *
+   * <p>CR-M1 (CodeRabbit round 1): STACK-BOUNDED — the pre-fix nested
+   * quantifier regex recursed to StackOverflowError on long ordinary
+   * argument lists (a 5000-arg probe). The scan is iterative: it walks
+   * each {@code (} to its closing {@code )}; only a {@code )} followed
+   * by {@code ->} (the sole lambda shape) is examined further — an
+   * ordinary call exits early at its closing paren, never crashing.
+   * The parameter tokens are compared by STRICT whole-token equality
+   * (a record-deconstruction {@code case Box(JobBuilder b) ->} does
+   * NOT match — its token is {@code JobBuilder b}). A window cap-hit
+   * DECLINES (fail-closed, PLAN-267 §10.2: under-matching a shadow
+   * detector is the ADMIT/fabrication direction; an over-long
+   * UNDECIDED list is treated as a namesake present).
    */
   static boolean lambdaParameterNamesake(String maskedBody, String simpleName) {
-    return Pattern.compile(
-        "\\(\\s*(?:[\\p{L}$_][\\p{javaJavaIdentifierPart}]*\\s*,\\s*)*"
-            + Pattern.quote(simpleName)
-            + "\\s*(?:\\s*,\\s*[\\p{L}$_][\\p{javaJavaIdentifierPart}]*\\s*)*\\)\\s*->")
-        .matcher(maskedBody)
-        .find();
+    int search = 0;
+    while (true) {
+      int open = maskedBody.indexOf('(', search);
+      if (open < 0) {
+        return false;
+      }
+      // A bounded window: any realistic list closes far inside it; a
+      // list that cannot close within the window is UNDECIDED and
+      // declines (fail-closed).
+      int windowEnd = Math.min(maskedBody.length(), open + 4096);
+      int close = maskedBody.indexOf(')', open);
+      if (close < 0 || close > windowEnd) {
+        return true;
+      }
+      if (startsWithArrow(maskedBody, close + 1)
+          && parameterListHasToken(maskedBody, open + 1, close, simpleName)) {
+        return true;
+      }
+      search = close + 1;
+    }
+  }
+
+  /** True when the position (after whitespace) begins the lambda arrow {@code ->}. */
+  private static boolean startsWithArrow(String body, int position) {
+    int index = position;
+    while (index < body.length()
+        && (body.charAt(index) == ' ' || body.charAt(index) == '\t'
+            || body.charAt(index) == '\n' || body.charAt(index) == '\r')) {
+      index++;
+    }
+    return index + 1 < body.length()
+        && body.charAt(index) == '-' && body.charAt(index + 1) == '>';
+  }
+
+  /** True when the comma-separated parameter list (bounds inside the parens) holds the strict token. */
+  private static boolean parameterListHasToken(
+      String body, int from, int to, String simpleName) {
+    for (String token : body.substring(from, to).split(",")) {
+      if (token.strip().equals(simpleName)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

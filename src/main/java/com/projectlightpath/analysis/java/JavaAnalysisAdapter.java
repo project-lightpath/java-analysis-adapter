@@ -188,6 +188,17 @@ public final class JavaAnalysisAdapter {
             ? new SourceMetadataScanner(context) : null;
     List<SemanticCallFacts.Diagnostic> diagnostics =
         AdapterScanDiagnostics.scanDiagnostics(context, sharedScanner);
+    // CR-M5 (CodeRabbit round 1): the Router visibility sub-producer —
+    // the same shared scanner, the same WeakHashMap-cached compile, ONE
+    // pass; the scan-global blast radius is documented at the
+    // sub-producer (one router diagnostic downgrades every SL edge in
+    // the scan to POSSIBLE — the AGENTS "state this blast radius in
+    // the commit message" rule; see the GREEN commit message).
+    List<SemanticCallFacts.Diagnostic> allDiagnostics =
+        new ArrayList<>(diagnostics);
+    allDiagnostics.addAll(
+        AdapterScanDiagnostics.routerDiagnostics(context, sharedScanner, graph));
+    diagnostics = List.copyOf(allDiagnostics);
     // CodeRabbit CR-1 (PR #241): materialize the shared content
     // snapshot BEFORE any intervening IO — the walk above fixed the
     // root-state inventory, and this read fixes its CONTENT, so the
