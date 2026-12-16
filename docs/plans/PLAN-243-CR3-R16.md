@@ -258,15 +258,19 @@ records vary with javac's unit-iteration order (a child attributed
 before its superclass records cant.resolve; after, it does not) —
 the family, never one observation's codes, is what the allowlist
 must cover. The K234e cell (added during the fold, beyond this
-plan's TDD list) pins the member-degraded shape: a NON-BRACE-
+plan's TDD list) pins the parse-errored shape: a NON-BRACE-
 CORRUPTING parse error (`int broken = ( ;` — the first draft's `{`
-broke the textual channel and minted nothing) before a miss-family
-override → the zero index count abstains → POSSIBLE; M57's kill
-list extends to it (harmless extra kill). The residual (admit-
-direction, bounded by contrivedness): a parse error dropping ONE of
-two same-name overloads while the extractor misses the other (a
-DOUBLE fault) can still false-attest — per-member error joins (#76)
-are follow-up scope.
+broke the textual channel and minted nothing) in the child file →
+the retention abstains → POSSIBLE. R17 RE-RECEIPT (mechanism
+corrected, probed by run): this error shape KEEPS the override
+indexed — R16 abstained via PARITY (index 1 > extractor 0); under
+R17 the UNCONDITIONAL member-preserving check abstains (the
+member match backstops). M57's kill list extends to it (harmless
+extra kill). The residual (admit-direction, bounded by
+contrivedness) was CLOSED by R17's Fix A (the unconditional check
+abstains every parse-errored child file, positive counts included
+— K235b); the one standing shape is the contrived same-line body
+phantom, receipted in the R17 plan and the oracle javadoc.
 
 ## Gates/loop
 

@@ -156,10 +156,12 @@ direction).
   non-family codes without breaking the textual channel). Under
   R16/Fix-B-only: member-match passes, counts equal → FALSE-ATTEST;
   Fix A's UNCONDITIONAL abstention (the parse codes) kills it.
-  Assert POSSIBLE. This cell is M59's ONLY kill (census-pending per
-  round-2 finding 6 — if the error-code census finds another
-  positive-count out-of-family code, the exact-partition receipt
-  gains a second cell and the mutation receipt is updated):
+  Assert POSSIBLE. This cell is M59's ONLY kill (CENSUS RECEIPTED
+  by run at EVIDENCE: M59 and M60 were each run over the full
+  blast-radius neighborhood — K184/K185/K188/K188b/K199/K200/K213/
+  K226 — and all 8 cells stayed green under BOTH mutations, so the
+  exact partition holds: M59 kills K235b only, M60 kills K235a
+  only):
   reverting Fix A to the zero-count-sited check leaves the base
   name's index count
   POSITIVE (1) → no error check → false-attest → reds.

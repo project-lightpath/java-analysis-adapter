@@ -20687,7 +20687,7 @@ final class FrameworkEntrypointFactsTest {
             + "extraction stays CERTAIN and rides the ladder to "
             + "DEFINITE (the guard does not over-cap K184/K185's "
             + "class of verdict); fact: " + noneFact);
-    // (d) the parity-scoping arm: the (c) child additionally
+    // (d) the member-match-scoping arm: the (c) child additionally
     // declares an UNRELATED MISS-FAMILY method (`marker`, outside
     // the base's names) — the name-scoped guard stays green; an
     // all-names guard would over-cap and red here.
