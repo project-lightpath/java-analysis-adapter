@@ -540,6 +540,7 @@ final class WildcardBindingSuppliers {
     // symmetrically (the round-2 finding-10 ruling).
     boolean binaryDeclared =
         context.applicationClasses() != null
+            && java.nio.file.Files.exists(context.applicationClasses())
             && WildcardBindingUniverse.binaryEntryEnumerable(
                 context.applicationClasses());
     for (Path entry : context.dependencyClasspath()) {
