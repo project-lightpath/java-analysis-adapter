@@ -1614,6 +1614,331 @@ final class WildcardBindingResolutionTest {
             + " static-on-demand form: no supplier, PROVEN");
   }
 
+  // ------------------------------------------------------------------
+  // ROUND 7 (CodeRabbit round-7, PLAN_264_27..31, GROUP J/N/O/T): the
+  // whitespace-import normalization, the kind-gate hiding/field
+  // discipline, the rung-5 tri-state, and the two hardenings.
+  // ------------------------------------------------------------------
+
+  /**
+   * R7-10: `import other . *;` (whitespace around the dots) is legal
+   * Java — the normalized cache must see the competitor package. The
+   * cross-package public Path is a supplier: UNPROVABLE with the
+   * marker. RED (today the extractor misses the import, no supplier,
+   * PROVEN with no marker).
+   */
+  @Test
+  void whitespaceImportSeesCompetingSupplier() throws IOException {
+    Path root = root("whitespace-import-supplier");
+    write(root, "other/Path.java",
+        "package other;\npublic @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import other . * ;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the whitespace import is normalized into the cache: the"
+            + " competitor supplier is present — UNPROVABLE with the marker");
+  }
+
+  /**
+   * R7-1: `import static com . x . Outer . Path;` (whitespace) is a
+   * single-static TYPE import — NOT wildcard-bound. RED on the paths
+   * (today the extractor misses it, the ladder runs, and PROVEN
+   * trusts the method value).
+   */
+  @Test
+  void whitespaceStaticImportIsNotWildcardBound() throws IOException {
+    Path root = root("whitespace-static-import");
+    write(root, "com/x/Outer.java",
+        "package com.x;\npublic class Outer {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static com . x . Outer . Path ;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the whitespace static import is normalized and resolved: the"
+            + " type provably binds — NOT wildcard-bound, no marker");
+  }
+
+  /**
+   * R7-12 (the P12 hiding shape): a PRIVATE direct member type plus an
+   * accessible static field HIDES the inherited public member for the
+   * import — the field imports cleanly, the canonical binds (P12
+   * reflection receipt): PROVEN, no marker. RED on the paths (today
+   * the inherited consult returns TYPE first and declines).
+   */
+  @Test
+  void privateDirectMemberHidesInheritedForImport() throws IOException {
+    Path root = root("hiding-private-direct");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder extends Parent {\n"
+        + "  private @interface Path { String value() default \"\"; }\n"
+        + "  public static String Path = \"field\";\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the private direct member HIDES Parent's for the import (JLS"
+            + " 8.5, access-independent): the field imports, the canonical"
+            + " is free — PROVEN");
+  }
+
+  /**
+   * R7-12 GUARD: the hiding-public shape still SHADOWS — the direct
+   * member is inherited-into-package-visible and resolves the import
+   * to the type. Green today and post-fix.
+   */
+  @Test
+  void publicDirectMemberHidesInheritedAsType() throws IOException {
+    Path root = root("hiding-public-direct");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder extends Parent {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the public direct member resolves the import to the type:"
+            + " NOT wildcard-bound");
+  }
+
+  /**
+   * R7-14: `static public String Path = "field";` (modifier order) —
+   * the full declarator modifier list is read; the field imports and
+   * the canonical is free: PROVEN. RED on the paths.
+   */
+  @Test
+  void staticPublicFieldOrderIsAccessible() throws IOException {
+    Path root = root("static-public-order");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+        + "  private @interface Path { String value() default \"\"; }\n"
+        + "  static public String Path = \"field\";\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the modifier list is read around the declarator regardless of"
+            + " order: the field imports — PROVEN");
+  }
+
+  /**
+   * R7-13: a method-local variable (`int Scheduled = 0;` inside
+   * `public static void init()`) and a static-initializer local are
+   * NOT fields — the member-level brace-depth rule rejects them; the
+   * declared member type is the import's only candidate: the
+   * ABSTENTION. RED on the marker (today the local reads as a field
+   * and the ladder continues to PROVEN).
+   */
+  @Test
+  void methodLocalVariableIsNotAField() throws IOException {
+    Path root = root("local-var-not-field");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+        + "  private @interface Path { String value() default \"\"; }\n"
+        + "  public static void init() {\n"
+        + "    int Path = 0;\n"
+        + "  }\n"
+        + "  static {\n"
+        + "    int Path = 0;\n"
+        + "  }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "locals (method-body and static-initializer) are not fields:"
+            + " the private member type is the import's only candidate —"
+            + " the ABSTENTION");
+  }
+
+  /**
+   * R7-15: `class Usage extends Base implements Flag` — the extends
+   * slice ends at top-level implements; Base resolves and its member
+   * shadows: SHADOWED, no marker. RED on the paths (today the slice
+   * reads `Base implements Flag` as one name and abstains).
+   */
+  @Test
+  void extendsSliceEndsAtImplements() throws IOException {
+    Path root = root("extends-implements-slice");
+    write(root, "demo/Base.java",
+        "package demo;\npublic class Base {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Flag.java",
+        "package demo;\npublic interface Flag { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base implements Flag {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the extends slice ends at top-level implements: Base's member"
+            + " Path shadows — SHADOWED, no marker");
+  }
+
+  /**
+   * R7-16: an UNREADABLE package directory inside a readable
+   * applicationClasses root must NOT read as absent — rung 5 degrades
+   * to UNPROVABLE (a PROVEN over an unreadable shadow consult is the
+   * CR-…197 class). RED on the marker (today UNREADABLE falls
+   * through and the ladder PROVES).
+   */
+  @Test
+  void unreadableDeepBinaryLookupDegrades() throws IOException {
+    Path root = root("unreadable-deep-binary");
+    Path classes = temp.resolve("unreadable-deep-binary/classes");
+    write(root, "demo/Path.java",
+        "package demo;\npublic @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    Path demoDir = classes.resolve("demo");
+    Files.createDirectories(demoDir);
+    Files.writeString(demoDir.resolve("Path.class"), "stub");
+    Path locked = classes.resolve("locked");
+    Files.createDirectories(locked);
+    Files.writeString(locked.resolve("Marker.class"), "stub");
+    org.junit.jupiter.api.Assumptions.assumeTrue(locked.toFile().setReadable(false, false),
+        "POSIX permissions unavailable — the root-skip discipline");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("unreadable-deep-binary")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-264")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "an unreadable package-level lookup never reads as absent: rung 5"
+            + " degrades to UNPROVABLE (never a PROVEN over an unreadable"
+            + " shadow consult)");
+  }
+
+  /**
+   * R7-17: the media-shadow cell asserts the surviving route first —
+   * a dropped route must fail the cell, not pass vacuously.
+   */
+  @Test
+  void inheritedMediaShadowRouteSurvives() throws IOException {
+    Path root = root("media-shadow-survives");
+    write(root, "demo/Produces.java",
+        "package demo;\npublic @interface Produces { String[] value(); }\n");
+    write(root, "demo/Media.java", """
+        package demo;
+        import jakarta.ws.rs.*;
+        public class Media {
+          @Path("/media")
+          @Produces({"application/json"})
+          public String get(String r) { return r; }
+        }
+        """);
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, "demo.Media#get", List.of("/media"));
+    assertRouteConsumes(facts, "demo.Media#get", List.of());
+  }
+
+  /**
+   * R7-18: the no-arg body-call anchor keeps a same-name call in the
+   * body — `return h();` — so a parser selecting the LAST token fails
+   * the cell.
+   */
+  @Test
+  void noArgAnchorKeepsBodyCallPinned() throws IOException {
+    Path root = root("anchor-body-call");
+    write(root, "demo/Query.java",
+        "package demo;\npublic @interface Query { String value(); }\n");
+    write(root, "demo/Repo.java", """
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface Repo
+            extends org.springframework.data.jpa.repository.JpaRepository<Object, Long> {
+          @Query("select 1")
+          <Query> java.util.List<Object> findAll ();
+          default java.util.List<Object> callIt() { return findAll(); }
+        }
+        """);
+    SemanticCallFacts facts = analyzeSpring(springRoot("anchor-body-call/src/main/java"),
+        null, null, null, List.of("spring-data-repository-contract"));
+    assertTrue(delegationFactsFor(facts, "demo.Repo#findAll").isEmpty(),
+        "the <Query> type-parameter namesake abstains the site: the"
+            + " occurrence is query-annotated (the ADMISSION), no delegation"
+            + " fact; facts: " + facts.frameworkFacts());
+  }
+
   /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */
   @Test
   void unreadableBinaryInputFailsHealth() throws IOException {

@@ -3550,6 +3550,235 @@ final class FrameworkEntrypointFactsTest {
   }
 
   // ------------------------------------------------------------------
+  // ROUND 7 (CodeRabbit round-7, PLAN_264_27..31, GROUP K/L/J): the
+  // parameter-applied observers, the container identity, the
+  // whitespace-import and identifier-boundary shapes. The
+  // parameter-position block arrives F1-masked (nested values blank),
+  // so the value-nested cells pin the mask; the comma-terminal and
+  // anchor cells are RED.
+  // ------------------------------------------------------------------
+
+  /**
+   * R7-3 (the observer core): `@Observes String event, String other`
+   * — the applied-position walk must reach the PARAMETER boundary (a
+   * depth-zero comma is a separator, not a terminator) — the observer
+   * fact EMITS. RED (today the walk fail-closes at the comma and the
+   * fact is lost).
+   */
+  @Test
+  void r7ObserverInNonFinalParameterEmits() throws IOException {
+    Path root = quarkusRoot("r7-observer-first-position/src/main/java");
+    write(root, "demo/ObsFirst.java", """
+        package demo;
+        import jakarta.enterprise.event.*;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class ObsFirst {
+          void listen(@Observes String event, String other) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.ObsFirst#listen").size(),
+        "the observer in a non-final parameter position still applies"
+            + " (the parameter boundary is the terminal); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * R7-3/fold-1 (the after-generic positive): `@Observes List<String>
+   * l, String other` — the walk seeds its angle state from the block
+   * start and reaches the boundary comma. RED (today the angle
+   * undercount fail-closes at the comma).
+   */
+  @Test
+  void r7ObserverAfterGenericParameterEmits() throws IOException {
+    Path root = quarkusRoot("r7-observer-after-generic/src/main/java");
+    write(root, "demo/ObsGeneric.java", """
+        package demo;
+        import jakarta.enterprise.event.*;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import java.util.List;
+        @ApplicationScoped
+        public class ObsGeneric {
+          void listen(@Observes List<String> events, String other) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.ObsGeneric#listen").size(),
+        "the observer applies after a generic parameter type (the angle"
+            + " state is seeded from the block start); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * R7-3 GUARDS: the parameter-context masks and anchors — the
+   * value-nested occurrences are blanked by the F1 mask (never
+   * applied), and a TYPE-ARGUMENT observer sits at angle depth >= 1
+   * (the anchor excludes it). Green today (fail-closed) and post-fix
+   * (the anchor); the literal-mask cell pins that a literal `<`
+   * cannot shift the depths.
+   */
+  @Test
+  void r7ParameterAnchorGuards() throws IOException {
+    Path root = quarkusRoot("r7-parameter-guards/src/main/java");
+    write(root, "demo/ObsGuards.java", """
+        package demo;
+        import jakarta.enterprise.event.*;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import java.util.function.Function;
+        import java.util.List;
+        @ApplicationScoped
+        public class ObsGuards {
+          void masked(@SuppressWarnings({"a", "b"}) String event) { }
+          void typeArg(Function<@Observes String, Integer> f) { }
+          void literalMask(@SuppressWarnings("<") List<String> x, @Observes String y) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-observer-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(entrypoints(facts, "demo.ObsGuards#masked").isEmpty(),
+        "a parameter with no @Observes emits nothing; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.ObsGuards#typeArg").isEmpty(),
+        "a TYPE-ARGUMENT @Observes (angle depth >= 1) is not applied to"
+            + " the parameter; facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.ObsGuards#literalMask").size(),
+        "the masked literal cannot shift the anchor depths — the second"
+            + " parameter's observer applies; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * R7-4 (container identity): a USER-defined `@demo.KafkaListeners`
+   * container must NOT qualify the contained canonical — the
+   * container's binding is proven before its values count. RED
+   * (today the simple name qualifies and the listener fact emits).
+   */
+  @Test
+  void r7UserContainerDoesNotQualify() throws IOException {
+    Path root = springRoot("r7-user-container/src/main/java");
+    write(root, "demo/KafkaListeners.java", """
+        package demo;
+        import org.springframework.kafka.annotation.KafkaListener;
+        public @interface KafkaListeners { KafkaListener[] value(); }
+        """);
+    write(root, "demo/UserContainer.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.kafka.annotation.*;
+        @Component
+        public class UserContainer {
+          @demo.KafkaListeners({@KafkaListener(topics = "orders")})
+          public void onKafka(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.UserContainer#onKafka").isEmpty(),
+        "the user-defined container is not the canonical container: its"
+            + " contained values do not apply to the method; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * R7-4 GUARD: the QUALIFIED canonical container
+   * `@org.springframework.kafka.annotation.KafkaListeners({...})`
+   * still qualifies its contained values (the canonical-spelling arm
+   * of the container identity check). Green today and post-fix.
+   */
+  @Test
+  void r7QualifiedContainerStillQualifies() throws IOException {
+    Path root = springRoot("r7-qualified-container/src/main/java");
+    write(root, "demo/QualifiedContainer.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.kafka.annotation.*;
+        @Component
+        public class QualifiedContainer {
+          @org.springframework.kafka.annotation.KafkaListeners({@KafkaListener(topics = "orders")})
+          public void onKafka(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertEquals(1, entrypoints(facts, "demo.QualifiedContainer#onKafka").size(),
+        "the qualified canonical container qualifies its contained"
+            + " listener; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * R7-11 (identifier boundary): `@Vetoed$Other` is a DIFFERENT
+   * annotation — the occurrence must not inner-match `@Vetoed`. RED
+   * (today the \b boundary lets the partial name veto and the
+   * consumer fact is suppressed).
+   */
+  @Test
+  void r7VetoedDollarOtherDoesNotVeto() throws IOException {
+    Path root = quarkusRoot("r7-vetoed-dollar-other/src/main/java");
+    write(root, "demo/Vetoed$Other.java", """
+        package demo;
+        public @interface Vetoed$Other { }
+        """);
+    write(root, "demo/DollarOtherConsumer.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import io.quarkus.vertx.ConsumeEvent;
+        @Vetoed$Other
+        public class DollarOtherConsumer {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.DollarOtherConsumer#onEvent").size(),
+        "@Vetoed$Other is a different annotation: no veto, the consumer"
+            + " emits; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * R7-11 GUARD: the qualified-continuation flip — `@Vetoed.Other`
+   * (a nested annotation) no longer inner-matches `@Vetoed`. Green
+   * post-fix; pins the blast radius stated in the plan.
+   */
+  @Test
+  void r7QualifiedVetoedContinuationDoesNotVeto() throws IOException {
+    Path root = quarkusRoot("r7-vetoed-continuation/src/main/java");
+    write(root, "demo/Vetoed.java", """
+        package demo;
+        public @interface Vetoed {
+          @interface Other { }
+        }
+        """);
+    write(root, "demo/ContinuationConsumer.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import io.quarkus.vertx.ConsumeEvent;
+        @demo.Vetoed.Other
+        public class ContinuationConsumer {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.ContinuationConsumer#onEvent").size(),
+        "the qualified nested annotation is a different type: no veto;"
+            + " facts: " + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
   // ROUND 4 (CodeRabbit round-4, PLAN-264_17..26, GROUP A): the
   // applied-position occurrence selection. A value-nested listener
   // (@Carrier(@KafkaListener(…))) is NOT an application of the
