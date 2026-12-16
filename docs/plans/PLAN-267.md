@@ -723,6 +723,8 @@ measured, documented fold, never a scope cut.
 
 ## 9. Confidence
 
+**CODE-RABBIT ROUND 1 FOLD SECTION — see §10 below (PR #282 review).**
+
 **0.96 post-round-7.** Seven adversarial rounds, all findings folded:
 round 1 NEEDS-WORK 0.82 (rename/test sanctions, JLS 6.5 variable
 family, the real arbiter name); round 2 NEEDS-WORK 0.88 (schema
@@ -750,3 +752,107 @@ stands (the stereotype.Component stub surface, self-correcting at
 RED). The remaining unknowns are RED-stage empirical probes, not
 plan defects. Escalate to the owner if any RED probe materially
 changes scope.
+
+## 10. The CodeRabbit PR-#282 review folds (round 1, reviewed head a1b801ac)
+
+The review landed 2026-12-16T00:07Z: 5 MAJOR + 6 MINOR, every one
+triaged VALID against the tree (the Engram-unavailable structural
+proof stands, §0-receipt). The folds, consolidated:
+
+**PRODUCTION FIXES (the five MAJORs):**
+
+- **CR-M1 (TextualScanning:215 — StackOverflowError in the
+  lambda-parameter guard).** The nested-quantifier regex recurses on
+  long ordinary argument lists (CodeRabbit's probe: 5000 comma args
+  to `sink(...)` overflows). FIX: replace the regex with a
+  STACK-BOUNDED iterative scan — find each `(...)` followed by `->`
+  token-wise (a bounded substring from the paren to the NEXT `->` or
+  a length cap), split the parameter list on commas, trim, and
+  compare tokens against the simple name. A long ordinary call is
+  then merely skipped (ordinary calls never end with `)` followed by
+  `->`), never a crash; a probe cell pins the 5000-arg shape.
+- **CR-M2 (Resolver:590 — static-imported `route` drops the
+  handler).** `import static ...RouterFunctions.route;` +
+  `route(pred, handler::m)` is an IDENTIFIER select — the
+  MemberSelectTree gate skips it. FIX: accept IdentifierTree selects
+  for the Router rows (resolve the element; the bound-owner FQN and
+  overload checks still decline lookalikes); the ServiceLoader
+  syntax gate stays unchanged (behavior identity). Cell: a
+  static-import admit.
+- **CR-M3 (Resolver:521 — overloaded handlers collapse).** Two
+  bound overloads of `handle` (servlet + reactive ServerRequest in
+  one class) mint the same `binaryName#handle` string — one fact,
+  one handler_method evidence. FIX: the site carries the BOUND
+  SIGNATURE (the erased parameter types, `;`-joined — javac's
+  descriptor shape); the fact grouping key and the fact-id digest
+  include it; the DISPLAY callee stays `binaryName#name` (consumer
+  contract unchanged). Cells: two overloads → two facts; two routes
+  to the SAME overload → one fact.
+- **CR-M4 (Resolver:415 — unresolved handler signatures mint).** A
+  handler declaring `static Missing handle(...)` resolves as
+  ExecutableElement METHOD; the clean-config filter never sees the
+  error (it is in the HANDLER's file). FIX: reject handlers whose
+  return type or any parameter type is TypeKind.ERROR before
+  creating the site (the SL class-literal arm's error-decline
+  precedent, :321). Cells: a two-file fixture — Missing-return
+  declines, ServerResponse-return admits.
+- **CR-M5 (Resolver:136 / routerFacts — router errors drop facts
+  WITHOUT a diagnostic; the AGENTS incomplete-scan-visibility
+  violation).** A javac error in a router config file drops its
+  sites silently — and routerFacts cannot tell a FAILED compile
+  from a clean no-sites scan. FIX (the design): the resolver's
+  routerSites accessor gains a diagnostic surface mirroring
+  `withSourceDiagnostics`: rejected router files and compile-wide
+  router failures become SCAN-GLOBAL diagnostics through the same
+  channel (`AdapterScanDiagnostics` — the SL lane's
+  `isUnique`-requires-empty blast radius is the DOCUMENTED,
+  CHARTERED semantics: one diagnostic downgrades the whole scan,
+  AGENTS "state this blast radius"); routerFacts distinguishes the
+  failed scan (a present-empty marker) from the clean scan. Cells:
+  an erroring router config emits NO fact AND a visible diagnostic;
+  a clean no-router scan emits neither.
+
+**FIXTURE/PIN FIXES (the six MINORs):**
+
+- **CR-m1 (QuartzMatrix:426):** the tail-lookalike fixture gains the
+  canonical `import org.quartz.JobBuilder;` (so the simple-receiver
+  boundary check actually runs) and the πJobBuilder Unicode case
+  (PLAN-267 §5 axis 10 named it; the fixture omitted it).
+- **CR-m2 (QuartzMatrix:282):** scope-boundary controls — a
+  method-parameter namesake cell, a field namesake cell, and an
+  out-of-scope control beside each whole-body decline (the lambda
+  cell pins the known superset decline to #277 explicitly).
+- **CR-m3 (SLMatrix:115):** adapter-level assertions added beside
+  the resolver-level ones (the F8 analyze-level rule — the six cells
+  keep their unit pins, and the lane gains analyze-level pins
+  including the matched pair: DEFINITE with callSiteBound for a
+  default-loader call, POSSIBLE for the same provider with an
+  explicit loader — the provider-lane ladder exercised end-to-end).
+- **CR-m4 (RouterMatrix:205):** the classpath-origin fixture uses
+  `handler::handle` on the LibHandler field (a VALID bound
+  reference — `LibHandler::handle` was an unbound ref the
+  HandlerFunction arity cannot satisfy, so the cell passed on a
+  compile error, not the provenance rule); the config must compile
+  clean before the decline is asserted.
+- **CR-m5 (RouterMatrix:195):** each decline cell asserts absence
+  of THE HANDLER IT REFERENCES (Missing / LibHandler), not only
+  DemoHandler — an incorrect LibHandler fact must fail the cell.
+- **CR-m6 (FrameworkMainMethodScanning:586 — the anonymous-body
+  regression):** the shared `sameFileTopLevelNamesake` helper must
+  EXCLUDE anonymous-body-contained declarations (the
+  namesakeEnclosingOwner anonymousTypes precedent — the k162 CR
+  repro was THIS defect class, previously fixed for the member
+  guard and re-introduced by the new shared guard at the
+  Quarkus.run site). FIX: the helper skips declarations inside
+  anonymous ranges; k162's assertion is STRENGTHENED (a sanctioned
+  existing-test edit — this fold) to pin the `quarkus-main-runner`
+  modelRule, not just the fact count. The quartz arm's axis-6 cell
+  stays declining (a genuine top-level conflict).
+
+**Protocol:** TDD — the pin cells land red-first where the behavior
+changes (CR-M2/M4 admit-shapes, CR-M3's two-fact shape,
+CR-M5's diagnostic), the fixes land GREEN, gates after every item;
+the plan-review loop then the implementation-review loop to >90%
+or escalate; push; INLINE REPLIES to each CodeRabbit comment with
+the actions (NO comment resolution without the owner's
+authorization).
