@@ -14,5 +14,12 @@
     "className" : "demo.AccountController",
     "methodName" : "create",
     "relationship" : "public_entry_point"
+  }, {
+    "kind" : "constructor",
+    "className" : "org.yaml.snakeyaml.Yaml",
+    "methodName" : "<init>",
+    "descriptor" : "()V",
+    "language" : "java",
+    "relationship" : "public_entry_point"
   } ]
 }

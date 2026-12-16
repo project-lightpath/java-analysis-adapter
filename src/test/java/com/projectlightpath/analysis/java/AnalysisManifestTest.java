@@ -200,6 +200,155 @@ class AnalysisManifestTest {
     assertTrue(first.contains("results"), first);
   }
 
+  /** M9: a constructor symbol with an explicit java language loads (issue #295). */
+  @Test
+  void constructorKindIsAcceptedForJava() throws IOException {
+    AnalysisManifest manifest = AnalysisManifest.load(write("""
+        {
+          "symbols": [
+            { "kind": "constructor", "className": "org.yaml.snakeyaml.Yaml",
+              "methodName": "<init>", "descriptor": "()V",
+              "language": "java", "relationship": "public_entry_point" }
+          ]
+        }
+        """));
+
+    assertEquals(1, manifest.symbols().size());
+    assertEquals("constructor", manifest.symbols().get(0).kind());
+    AttestationSymbol triple = manifest.symbols().get(0).toAttestationSymbol();
+    assertEquals("org.yaml.snakeyaml.Yaml#<init>", triple.displayName());
+    assertEquals("()V", triple.descriptor());
+  }
+
+  /** M10: the constructor kind also loads under the defaulted language (no language field). */
+  @Test
+  void constructorKindIsAcceptedWithDefaultedLanguage() throws IOException {
+    AnalysisManifest manifest = AnalysisManifest.load(write("""
+        {
+          "symbols": [
+            { "kind": "constructor", "className": "org.yaml.snakeyaml.Yaml",
+              "methodName": "<init>", "descriptor": "()V",
+              "relationship": "public_entry_point" }
+          ]
+        }
+        """));
+
+    assertEquals("constructor", manifest.symbols().get(0).kind());
+  }
+
+  /**
+   * M11: a kind outside the effective language profile is rejected with an
+   * error naming the profile, its vocabulary, and the offending value.
+   */
+  @Test
+  void foreignKindIsRejectedNamingTheProfileAndVocabulary() {
+    IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+        () -> AnalysisManifest.load(write("""
+            {
+              "symbols": [
+                { "kind": "function", "className": "demo.A", "methodName": "m",
+                  "language": "java", "relationship": "directly_affected_public_api" }
+              ]
+            }
+            """)));
+    assertTrue(error.getMessage().contains("java"), error.getMessage());
+    assertTrue(error.getMessage().contains("method"), error.getMessage());
+    assertTrue(error.getMessage().contains("constructor"), error.getMessage());
+    assertTrue(error.getMessage().contains("function"), error.getMessage());
+  }
+
+  /** M12: a class-level kind stays rejected under the same profile-scoped error. */
+  @Test
+  void classKindStaysRejectedUnderTheProfileVocabulary() {
+    IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+        () -> AnalysisManifest.load(write("""
+            {
+              "symbols": [
+                { "kind": "class", "className": "demo.A", "methodName": "m",
+                  "language": "java", "relationship": "directly_affected_public_api" }
+              ]
+            }
+            """)));
+    assertTrue(error.getMessage().contains("java"), error.getMessage());
+    assertTrue(error.getMessage().contains("method"), error.getMessage());
+    assertTrue(error.getMessage().contains("constructor"), error.getMessage());
+    assertTrue(error.getMessage().contains("class"), error.getMessage());
+  }
+
+  /**
+   * M13: with an invalid language AND a foreign kind, the LANGUAGE check
+   * fires first — the error text is the language guard's distinctive
+   * message, not the kind vocabulary's. Doubly-invalid input is what pins
+   * the ordering: a single-invalid input would reject under either order.
+   */
+  @Test
+  void languageCheckFiresBeforeTheKindVocabulary() {
+    IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+        () -> AnalysisManifest.load(write("""
+            {
+              "symbols": [
+                { "kind": "function", "className": "demo.A", "methodName": "m",
+                  "language": "python", "relationship": "directly_affected_public_api" }
+              ]
+            }
+            """)));
+    assertTrue(
+        error.getMessage().contains("attestation symbol language must be 'java'"),
+        error.getMessage());
+  }
+
+  /** M14: a null kind is a validation error, never an NPE from the vocabulary lookup. */
+  @Test
+  void nullKindIsAValidationErrorNotAnNpe() {
+    IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+        () -> AnalysisManifest.load(write("""
+            {
+              "symbols": [
+                { "kind": null, "className": "demo.A", "methodName": "m",
+                  "relationship": "directly_affected_public_api" }
+              ]
+            }
+            """)));
+    assertTrue(error.getMessage().contains("kind"), error.getMessage());
+  }
+
+  /**
+   * M15: a python-only kind is rejected under the DEFAULTED language too —
+   * the vocabulary is profile-scoped, not global (acceptance bullet 4).
+   */
+  @Test
+  void foreignKindIsRejectedUnderTheDefaultedLanguage() {
+    IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+        () -> AnalysisManifest.load(write("""
+            {
+              "symbols": [
+                { "kind": "function", "className": "demo.A", "methodName": "m",
+                  "relationship": "directly_affected_public_api" }
+              ]
+            }
+            """)));
+    assertTrue(error.getMessage().contains("java"), error.getMessage());
+    assertTrue(error.getMessage().contains("function"), error.getMessage());
+  }
+
+  /** M16: boundary kind values — empty and case variants — are vocabulary misses. */
+  @Test
+  void boundaryKindValuesAreRejected() {
+    for (String kind : new String[] {"", "Method", "CONSTRUCTOR"}) {
+      IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+          () -> AnalysisManifest.load(write("""
+              {
+                "symbols": [
+                  { "kind": "%s", "className": "demo.A", "methodName": "m",
+                    "language": "java",
+                    "relationship": "directly_affected_public_api" }
+                ]
+              }
+              """.formatted(kind))));
+      assertTrue(error.getMessage().contains("kind"), error.getMessage());
+    }
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------

@@ -89,7 +89,7 @@ class AttestationReverseChainSootupTest {
   void exampleManifestIsIngestedAndTriggersTheAnalysis() throws IOException {
     AnalysisManifest manifest = AnalysisManifest.load(
         resource("attestation/example-analysis-manifest.json"));
-    assertEquals(2, manifest.symbols().size());
+    assertEquals(3, manifest.symbols().size());
 
     String actual = AttestationReverseChainJsonWriter.toJson(
         AnalysisManifestAnalysis.analyze(chainFacts(), manifest));
