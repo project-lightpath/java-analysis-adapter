@@ -20792,6 +20792,148 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K235 (#280 R17, 4948234522 on 4935586428 — the bot's member-level
+   * escalation: the two ADMIT-direction residuals R16 receipted as
+   * bounded-by-contrivedness are REQUIRED closed). Arm (a) pins the
+   * PHANTOM residual: a call statement (`return init(null);` on its
+   * own line — the one-line shape mints nothing, the `call` match
+   * consumes the `{` boundary; probed) mints a phantom METHOD match
+   * at the CALL line, so R16's COUNT PARITY passes (index 1 ==
+   * extractor 1) and the missed override false-attests — the
+   * member-level (name, line) match must instead abstain (the
+   * phantom is at the call line, never the indexed member's line).
+   * Arm (b) pins the POSITIVE-COUNT parse residual as the composite:
+   * the missed override's OWN body mints a same-line phantom (the
+   * receipted round-1 finding-3 residual — the {name, line} match
+   * passes on the error-free tree) PLUS an out-of-family parse error
+   * elsewhere in the child file (the override STAYS indexed —
+   * probed; javac keeps post-error members on the K234e shape), so
+   * only the UNCONDITIONAL error check abstains. The phantom's
+   * declared-map arity is 0 (single-token call arguments are dropped
+   * by the parameters() separator rule), so the leg-3 sibling cap
+   * cannot fire and the guard is load-bearing in both arms. The
+   * wiring is pinned: Helper235's FILE EXISTS in both roots (a
+   * mixed-helper wiring records only in-family codes — probed S9 —
+   * and arm (b) would be un-green-able).
+   */
+  @Test
+  void k235PhantomMaskingAndPositiveCountParseAbstain() throws IOException {
+    // (a) the PHANTOM arm: the child's override is extractor-MISSED
+    // (the K234a miss family) AND a call statement in a separate
+    // multi-line method mints a phantom `init` at the CALL line —
+    // R16's count parity passes on the phantom (1 == 1) and the
+    // absence fabricated CERTAIN; the member-level match must
+    // abstain (no extracted `init` at the indexed member's line).
+    Path phantomRoot = quarkusRoot("quarkus-k235a/src/main/java");
+    write(phantomRoot, "demo/Helper235.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper235 { }
+        """);
+    write(phantomRoot, "demo/Ann235.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.TYPE_USE)
+        @interface Ann235 { }
+        """);
+    write(phantomRoot, "demo/Base235.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base235 {
+          @Inject public <T> String init(Helper235 h) { return null; }
+        }
+        """);
+    write(phantomRoot, "demo/Child235.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child235 extends Base235 {
+          @Override public <T> @Ann235 String init(Helper235 h) { return null; }
+          public String call() {
+            return init(null);
+          }
+        }
+        """);
+    SemanticCallFacts facts235 = analyzeVerifiedRows(phantomRoot, List.of(
+        new AnalysisContext.BindingCandidateMetadata(
+            "demo.Helper235", "demo.Helper235", List.of("demo.Helper235"), List.of(),
+            "class", Boolean.TRUE, false, false)));
+    SemanticCallFacts.Fact phantomFact = injectionsFor(facts235).stream()
+        .filter(item -> item.caller().contains("demo.Base235#init"))
+        .findFirst().orElseThrow(() -> new AssertionError(
+            "the witnessed inherited fact emits; facts: " + injectionsFor(facts235)));
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, phantomFact.certainty(),
+        "(a) a PHANTOM same-name match must not hide a missed "
+            + "override at equal counts — the call statement mints an "
+            + "extractor `init` at the CALL line, count parity passes "
+            + "(1 == 1), but no extracted declaration sits at the "
+            + "INDEXED member's line, so the retention abstains at "
+            + "POSSIBLE with the witness cap (the bot's Line-1504 "
+            + "residual); fact: " + phantomFact);
+    assertTrue(
+        phantomFact.limitation() != null
+            && phantomFact.limitation().contains("inherited member override identity is unproven"),
+        "(a) the witness cap's OWN reason reaches the limitation; "
+            + "limitation: " + phantomFact.limitation());
+    // (b) the POSITIVE-COUNT parse arm: the missed override's own
+    // body mints a same-line phantom (the member match passes), and
+    // the out-of-family parse error (`int broken = ( ;` in a
+    // separate member) leaves the base name's index count POSITIVE
+    // — only the UNCONDITIONAL member-preserving check abstains.
+    Path parseRoot = quarkusRoot("quarkus-k235b/src/main/java");
+    write(parseRoot, "demo/Helper235.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper235 { }
+        """);
+    write(parseRoot, "demo/Ann235.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.TYPE_USE)
+        @interface Ann235 { }
+        """);
+    write(parseRoot, "demo/Base235.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base235 {
+          @Inject public <T> String init(Helper235 h) { return null; }
+        }
+        """);
+    write(parseRoot, "demo/Child235.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child235 extends Base235 {
+          int broken = ( ;
+          @Override public <T> @Ann235 String init(Helper235 h) { return init(h); }
+        }
+        """);
+    SemanticCallFacts parse235 = analyzeVerifiedRows(parseRoot, List.of(
+        new AnalysisContext.BindingCandidateMetadata(
+            "demo.Helper235", "demo.Helper235", List.of("demo.Helper235"), List.of(),
+            "class", Boolean.TRUE, false, false)));
+    SemanticCallFacts.Fact parseFact = injectionsFor(parse235).stream()
+        .filter(item -> item.caller().contains("demo.Base235#init"))
+        .findFirst().orElseThrow(() -> new AssertionError(
+            "the witnessed inherited fact emits; facts: " + injectionsFor(parse235)));
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, parseFact.certainty(),
+        "(b) a parse error must abstain the attestation at POSITIVE "
+            + "counts too — the child records out-of-family codes "
+            + "(illegal.start.of.expr), so the member-preserving "
+            + "check abstains the WHOLE attestation regardless of "
+            + "the base name's positive index count (the bot's "
+            + "zero-count-only residual); fact: " + parseFact);
+  }
+
+  /**
    * K230 (#280 R15 T3, 4935586401 — the SHORT-CIRCUIT EQUIVALENCE
    * probe, born-green on BOTH sides of the reorder). The walk's
    * identity window was walked empty on the tree (empty occurrences →
