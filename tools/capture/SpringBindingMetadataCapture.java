@@ -68,6 +68,10 @@ public final class SpringBindingMetadataCapture {
       "org.springframework.data.repository.Repository";
   private static final String AUTOWIRED_ANNOTATION =
       "org.springframework.beans.factory.annotation.Autowired";
+  /** CodeRabbit round-17: Spring resolves a @Value suggestion BEFORE bean
+   *  candidates — a @Value injection point is never a bean binding. */
+  private static final String VALUE_ANNOTATION =
+      "org.springframework.beans.factory.annotation.Value";
   private static final String FACTORY_BEAN_INTERFACE =
       "org.springframework.beans.factory.FactoryBean";
   private static final String SMART_FACTORY_BEAN_INTERFACE =
@@ -205,6 +209,20 @@ public final class SpringBindingMetadataCapture {
     }
   }
 
+  /**
+   * True when the bean definition carries an instance supplier
+   * (CodeRabbit round-17) — a reflective getSupplier() returning non-null.
+   * The mini models the flag; absent methods read as no supplier.
+   */
+  private static boolean hasInstanceSupplier(Object factory, Object definition) {
+    try {
+      Object supplier = definition.getClass().getMethod("getSupplier").invoke(definition);
+      return supplier != null;
+    } catch (Throwable noSupplierSurface) {
+      return false;
+    }
+  }
+
   /** Closes the context when it exposes a close method (a missing close
    *  method is tolerated — the mini test context has none); a close
    *  FAILURE fails the capture (CodeRabbit round-13). */
@@ -324,6 +342,23 @@ public final class SpringBindingMetadataCapture {
         }
       } else {
         productType = identityType;
+        // CodeRabbit round-17: a SUPPLIER-registered instance that is a
+        // FactoryBean (definition names a non-FactoryBean class, no factory
+        // method) routes to the product checks in the candidate pass too.
+        Class<?> supplierFactoryInterface = tryLoad(FACTORY_BEAN_INTERFACE);
+        if (supplierFactoryInterface != null
+            && !isFactoryShaped(definition, factory)) {
+          Object registeredInstance = invoke(factory, "getSingleton", name);
+          if (registeredInstance != null
+              && supplierFactoryInterface.isInstance(registeredInstance)) {
+            String row = factoryProductRow(factory, name, definition, type,
+                productType, repositoryMarker, packages, inboundEdges);
+            if (row != null) {
+              candidatesJson.add(row);
+            }
+            continue;
+          }
+        }
       }
       if (isGeneratedName(productType.getName())) {
         // Generated identities (CGLIB enhancers, JDK proxies) have no
@@ -359,7 +394,13 @@ public final class SpringBindingMetadataCapture {
       // members are scanned once, for the config bean itself.
       Class<?> ownerType = factoryMethod != null ? type
           : resolveSourceType(type, definition, packages);
-      collectBindings(factory, name, ownerType, bindingsJson, factoryMethod != null);
+      // CodeRabbit round-17: a supplier-created bean's constructor was
+      // invoked by the SUPPLIER, never Spring-autowired — the constructor
+      // points abstain exactly like factory-product constructors; fields
+      // and methods keep scanning (Spring still injects those).
+      boolean supplierCreated = hasInstanceSupplier(factory, definition);
+      collectBindings(factory, name, ownerType, bindingsJson,
+          factoryMethod != null || supplierCreated);
     }
     // CodeRabbit round-13: two bean definitions of the SAME class produce
     // identical (site, target) observations — identical row strings — that
@@ -709,6 +750,7 @@ public final class SpringBindingMetadataCapture {
         qualifierAnnotations.add(qualifier);
       }
     }
+    Class<?> valueAnnotation = tryLoad(VALUE_ANNOTATION);
     String owner = normalize(ownerType.getName());
     String[] dependencies = (String[]) invoke(factory, "getDependenciesForBean", ownerName);
     Set<String> dependencySet = new LinkedHashSet<>(Arrays.asList(dependencies));
@@ -775,7 +817,9 @@ public final class SpringBindingMetadataCapture {
           Annotation[][] parameterAnnotations = chosen.getParameterAnnotations();
           for (int i = 0; i < parameters.length; i++) {
             if (hasQualifier(chosen.getAnnotations(), qualifierAnnotations)
-                || hasQualifier(parameterAnnotations[i], qualifierAnnotations)) {
+                || hasQualifier(parameterAnnotations[i], qualifierAnnotations)
+                || hasValue(chosen.getAnnotations(), valueAnnotation)
+                || hasValue(parameterAnnotations[i], valueAnnotation)) {
               continue;
             }
             Object[] point = {"<init>", parameters[i], Integer.valueOf(i),
@@ -795,7 +839,8 @@ public final class SpringBindingMetadataCapture {
       }
       if (field.isAnnotationPresent((Class<? extends java.lang.annotation.Annotation>)
           (Class<?>) autowired)) {
-        if (hasQualifier(field.getAnnotations(), qualifierAnnotations)) {
+        if (hasQualifier(field.getAnnotations(), qualifierAnnotations)
+            || hasValue(field.getAnnotations(), valueAnnotation)) {
           continue;
         }
         Object[] point = {field.getName(), field.getType(), null,
@@ -813,7 +858,9 @@ public final class SpringBindingMetadataCapture {
       if (method.isAnnotationPresent((Class<? extends java.lang.annotation.Annotation>)
           (Class<?>) autowired)) {
         if (hasQualifier(method.getAnnotations(), qualifierAnnotations)
-            || hasQualifier(method.getParameterAnnotations()[0], qualifierAnnotations)) {
+            || hasQualifier(method.getParameterAnnotations()[0], qualifierAnnotations)
+            || hasValue(method.getAnnotations(), valueAnnotation)
+            || hasValue(method.getParameterAnnotations()[0], valueAnnotation)) {
           continue;
         }
         Object[] point = {method.getName(), method.getParameterTypes()[0], null,
@@ -889,6 +936,19 @@ public final class SpringBindingMetadataCapture {
                 (Class<? extends java.lang.annotation.Annotation>) (Class<?>) qualifier)) {
           return true;
         }
+      }
+    }
+    return false;
+  }
+
+  /** True when the point carries a @Value suggestion (never a bean binding). */
+  private static boolean hasValue(Annotation[] annotations, Class<?> valueAnnotation) {
+    if (annotations == null || valueAnnotation == null) {
+      return false;
+    }
+    for (Annotation annotation : annotations) {
+      if (valueAnnotation.isInstance(annotation)) {
+        return true;
       }
     }
     return false;
@@ -1543,6 +1603,16 @@ public final class SpringBindingMetadataCapture {
     // configuration class, so isFactoryShaped alone misses it).
     boolean beanFactoryProducer = false;
     String boundFactoryMethod = text(invoke(definition, "getFactoryMethodName"));
+    if (!isFactoryShaped(definition, factory) && boundFactoryMethod == null) {
+      // CodeRabbit round-17: a supplier-registered FactoryBean instance with
+      // no factory-method name is the same factory shape.
+      Class<?> fbi = tryLoad(FACTORY_BEAN_INTERFACE);
+      if (fbi != null) {
+        Object registeredInstance = invoke(factory, "getSingleton", bound);
+        beanFactoryProducer = registeredInstance != null
+            && fbi.isInstance(registeredInstance);
+      }
+    }
     if (!isFactoryShaped(definition, factory) && boundFactoryMethod != null) {
       Class<?> factoryBeanInterface = tryLoad(FACTORY_BEAN_INTERFACE);
       Type returnType = factoryMethodGenericReturnType(factory, definition);
@@ -1618,7 +1688,10 @@ public final class SpringBindingMetadataCapture {
     if ("Provider".equals(simpleName) || "ObjectProvider".equals(simpleName)) {
       return false;
     }
-    if ("Optional".equals(simpleName)) {
+    // Class identity, not simple name (CodeRabbit round-17): an
+    // application's own demo.Optional type stays eligible; only
+    // java.util.Optional — which Spring unwraps — abstains.
+    if (type == java.util.Optional.class) {
       return false;
     }
     if (Collection.class.isAssignableFrom(type) || Map.class.isAssignableFrom(type)) {

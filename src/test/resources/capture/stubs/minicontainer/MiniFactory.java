@@ -133,6 +133,39 @@ public final class MiniFactory {
   }
 
   /**
+   * A SUPPLIER-created bean (CodeRabbit round-17): the definition reports an
+   * instance supplier; the harness must not attribute the constructor the
+   * supplier invoked to Spring.
+   */
+  public void addSupplierBean(String name, Class<?> type, String[] dependencies) {
+    types.put(name, type);
+    definitions.put(name, new MiniBeanDefinition(
+        type == null ? null : type.getName(), null, null, true, false, true,
+        false, true));
+    this.dependencies.put(name, dependencies);
+    instantiatedSingletons.add(name);
+    singletonInstances.put(name, new Object());
+  }
+
+  /**
+   * A SUPPLIER-registered FactoryBean instance (CodeRabbit round-17): the
+   * definition names a NON-FactoryBean class and has no factory method, but
+   * the registered singleton implements FactoryBean — both passes must
+   * classify it as a factory product.
+   */
+  public void addSupplierFactoryBean(String name, Class<?> productType,
+      Class<?> declaredClass, Class<?> instanceClass) throws Exception {
+    types.put(name, productType);
+    definitions.put(name, new MiniBeanDefinition(
+        declaredClass.getName(), null, null, true, false, true, false, true));
+    dependencies.put(name, new String[0]);
+    instantiatedSingletons.add(name);
+    java.lang.reflect.Constructor<?> ctor = instanceClass.getDeclaredConstructor();
+    ctor.setAccessible(true);
+    singletonInstances.put(name, ctor.newInstance());
+  }
+
+  /**
    * A FactoryBean returned by a factory method (CodeRabbit round-10): the
    * definition carries the configuration class and the factory method
    * name (like any producer), while getType resolves the PRODUCT and

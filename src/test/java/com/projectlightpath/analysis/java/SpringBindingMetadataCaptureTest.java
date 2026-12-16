@@ -3218,6 +3218,133 @@ class SpringBindingMetadataCaptureTest {
             + " bean");
   }
 
+  /** H80: a SUPPLIER-registered FactoryBean instance (definition names a
+   *  non-FactoryBean class, no factory method) is classified by its
+   *  REGISTERED INSTANCE in BOTH passes — a non-singleton product abstains
+   *  the candidate row and any binding (CodeRabbit round-17). */
+  @Test
+  void h80SupplierRegisteredFactoryAbstainsBothPasses() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .supplierFactoryBean("widget", "demo.Widget",
+            "demo.Maker", "demo.DualFactory")
+        .bean("consumer", "demo.WidgetConsumer",
+            new String[] {"widget"})
+        .sources(
+            "package demo;\n"
+                + "public interface Maker {}\n",
+            "package demo;\n"
+                + "public class Widget {}\n",
+            "package demo;\n"
+                + "public class DualFactory implements Maker,\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return Widget.class; }\n"
+                + "  public boolean isSingleton() { return false; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WidgetConsumer {\n"
+                + "  @Autowired(required = false) Widget widget;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "widget").isEmpty(),
+        "a supplier-registered non-singleton factory product abstains its"
+            + " candidate row");
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "and its binding abstains too");
+  }
+
+  /** H81: a supplier-created bean's constructor was invoked by the SUPPLIER —
+   *  its arguments are not Spring's; the recorded edges prove only startup
+   *  dependencies (CodeRabbit round-17). Fields and methods keep scanning. */
+  @Test
+  void h81SupplierCreatedConstructorAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .supplierBean("service", "demo.SuppliedService",
+            new String[] {"repo", "other"})
+        .bean("repo", "demo.Repo", new String[0])
+        .bean("other", "demo.Other", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class Other {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class SuppliedService {\n"
+                + "  public SuppliedService(Repo repo) {}\n"
+                + "  @Autowired Other other;\n"
+                + "}\n")
+        .appPackages("demo"));
+    // The constructor point abstains (the supplier chose its arguments);
+    // the @Autowired FIELD is still Spring's and emits.
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    assertEquals("other", onlyBinding(envelope).path("injectionMember").asText());
+  }
+
+  /** H82: @Value injection points are never bean bindings — Spring resolves
+   *  the suggested value before searching candidates (CodeRabbit round-17).
+   *  Applies to fields, methods, and parameters; ordinary unqualified
+   *  injections stay eligible. */
+  @Test
+  void h82ValueAnnotatedPointsAbstain() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.ValueService",
+            new String[] {"repo", "other"})
+        .bean("repo", "demo.Repo", new String[0])
+        .bean("other", "demo.Other", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class Other {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "import org.springframework.beans.factory.annotation.Value;\n"
+                + "public class ValueService {\n"
+                + "  @Value(\"#{null}\") Repo valuedField;\n"
+                + "  @Autowired\n"
+                + "  void setValued(@Value(\"#{null}\") Repo repo) {}\n"
+                + "  @Autowired(required = false)\n"
+                + "  public ValueService(@Value(\"#{null}\") Repo repo, Other other) {}\n"
+                + "  public ValueService() {}\n"
+                + "  @Autowired Other other;\n"
+                + "}\n")
+        .appPackages("demo"));
+    // Only the unqualified field survives; the valued field, the valued
+    // setter param, and the valued constructor param (whose whole ctor also
+    // abstains beside a no-arg) emit nothing.
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    assertEquals("other", onlyBinding(envelope).path("injectionMember").asText());
+  }
+
+  /** H83: the Optional abstention matches java.util.Optional by CLASS
+   *  identity — an application'"'"'s own demo.Optional type stays eligible
+   *  (CodeRabbit round-17). */
+  @Test
+  void h83ApplicationOptionalTypeStaysEligible() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.OptionalHolder",
+            new String[] {"optionalBean"})
+        .bean("optionalBean", "demo.Optional", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public class Optional {\n"
+                + "  private final Repo repo;\n"
+                + "  public Optional(Repo repo) { this.repo = repo; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OptionalHolder {\n"
+                + "  @Autowired(required = false) Optional optionalBean;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("optionalBean", onlyBinding(envelope).path("candidateId").asText(),
+        "the application's own Optional type is not the wrapper");
+  }
+
   /** H34: an autowire-candidate=false type-match singleton is not
    *  selection evidence — Rule C abstains it. */
   @Test
@@ -3519,6 +3646,22 @@ class SpringBindingMetadataCaptureTest {
       return this;
     }
 
+    /** CodeRabbit round-17: a supplier-created bean. */
+    Fixture supplierBean(String name, String type, String[] dependencies) {
+      Object[] row = {name, type, dependencies, "supplierBean", null, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    /** CodeRabbit round-17: a supplier-registered FactoryBean instance. */
+    Fixture supplierFactoryBean(String name, String productType,
+        String declaredClass, String instanceClass) {
+      Object[] row = {name, productType, new String[0], "supplierFactory",
+          instanceClass, declaredClass, null};
+      beans.add(row);
+      return this;
+    }
+
     /** CodeRabbit round-10: a @Bean method returning a FactoryBean. */
     Fixture factoryBeanProducer(String name, String productType, String factoryMethod,
         String configClass, String factoryInstanceClass, String[] dependencies,
@@ -3702,6 +3845,11 @@ class SpringBindingMetadataCaptureTest {
         Class.class, Class.class, String[].class, boolean.class);
     Method addLazyFactoryBean = factory.getClass().getMethod(
         "addLazyFactoryBean", String.class, Class.class, Class.class);
+    Method addSupplierBean = factory.getClass().getMethod(
+        "addSupplierBean", String.class, Class.class, String[].class);
+    Method addSupplierFactoryBean = factory.getClass().getMethod(
+        "addSupplierFactoryBean", String.class, Class.class, Class.class,
+        Class.class);
     Method addNotInstantiated = factory.getClass().getMethod(
         "addNotInstantiated", String.class, Class.class);
     for (Object[] row : fixture.beans) {
@@ -3728,6 +3876,11 @@ class SpringBindingMetadataCaptureTest {
       } else if ("lazyFactory".equals(mode)) {
         addLazyFactoryBean.invoke(factory, name,
             loader.loadClass((String) row[4]), type);
+      } else if ("supplierBean".equals(mode)) {
+        addSupplierBean.invoke(factory, name, type, deps);
+      } else if ("supplierFactory".equals(mode)) {
+        addSupplierFactoryBean.invoke(factory, name, type,
+            loader.loadClass((String) row[5]), loader.loadClass((String) row[4]));
       } else if ("nonCandidate".equals(mode)) {
         addBeanNonCandidate.invoke(factory, name, type, true, false, deps, false);
       } else if ("lazy".equals(mode)) {
