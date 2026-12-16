@@ -1085,3 +1085,37 @@ owner's authorization).
   skip now governs only the RESOLVER-side emission" is superseded
   by §11.1/§11.2 — the skip is REMOVED entirely; the path-keyed
   merge dedup is the sole dedup mechanism.
+
+### 11.3 The CR2 plan-review round-3 folds
+
+- **The merge skip SCOPED to the router codes (round-3 MAJOR — the
+  unscoped path key over-applied):** the path-keyed skip at the
+  `ProviderFactNormalizer` merge applies ONLY to the router
+  channel's codes (`router_scan_source_error`, `router_scan_failure`)
+  — every OTHER adapter-level diagnostic (the spring-data and
+  source-tree codes) merges UNCONDITIONALLY, preserving today's
+  green behavior for non-router diagnostics that co-occur with a
+  javac error on the same file. §11.1(3)'s "the blast radius becomes
+  live" corollary is corrected with it: the blast radius fires for
+  the codes that DO merge — the router codes are deduped in the
+  SL-edge arm (the SL lane wins on path), so in that arm the
+  isUnique downgrade rides the SL lane's own `javac_source_error`
+  entry (its established behavior); in the NO-SL-edge arm the router
+  codes merge and the AGENTS commit-message rule fires as §11.1(3)
+  states.
+- **The cell-9 edit SANCTIONED (round-3 MINOR — the AGENTS
+  zero-edits rule):** `GeneratedServiceLoaderMatrixTest` cell
+  `9-sl-edge-present-skips-router-duplicate` is REWRITTEN at GREEN
+  (an explicitly sanctioned existing-cell edit): the with-SL arm
+  asserts the MERGE-level single evidence entry (the SL lane's
+  `javac_source_error`, one entry, no router-code duplicate); the
+  no-SL control asserts the router code EMITS. The sub-producer
+  signature change (the graph param) rides the same edit.
+- **The §10.1(c)/§10.2 skip text SUPERSEDED (round-3 residue):**
+  the sub-producer skip those sections document is removed at
+  GREEN; §11.1/§11.2/§11.3 govern (the chronological-fold
+  convention made explicit for the linear reader).
+- **The CR2-3(b) mask chain NAMED (round-3 residue):** the marker
+  scans the `literalMaskedSource` view (comments AND string
+  literals blanked — the `SourceMetadataScannerFileExtracts.of(file)
+  .literalMaskedSource()` chain); a literal `route(` cannot fire.
