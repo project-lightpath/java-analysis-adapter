@@ -177,3 +177,36 @@ strict canonicalAnnotationOccurrences consumer) is the next false-
 DEFINITE closure candidate (FLPATH-5124 family); the stays-strict lanes
 are registry-row candidates; the route GATE arms' wildcard decline is a
 charter decision for the owner.
+
+
+## The CodeRabbit rounds (the coderabbit-review-loop record)
+
+**Round 1 (15 inline findings: 10 Major, 5 Minor)** — all triaged
+still-valid, consolidated into PLAN-264-coderabbit's six fix groups,
+plan-reviewed through two adversarial subagent rounds (the
+JavacTypeParameterClause reuse, the widened health gate, the veto
+scope keying), implemented in GREEN_264_03/04 with 19 red-first cells,
+and closed through implementation-alignment + fresh-eyes + round-2
+verification subagent rounds (the last catching four claim-vs-tree
+drifts — the silent-no-op class — all refolded with per-edit
+assertions). All 15 findings replied inline quoting the pushed hash;
+CodeRabbit resolved 6 threads on its own.
+
+**Round 2 (5 new findings + 7 follow-ups)** — triaged R2-1..R2-10 in
+PLAN-264-coderabbit §ROUND 2; R2-1..R2-9 implemented in GREEN_264_05
+(the whitespace-tolerant no-arg anchor, the collect-across-scopes 2b
+tri-state, the inherited-member consults in both import-kind gates,
+the qualified-spelling fallback restriction, the package-branch
+accessibility, the cached-mask parser overloads, the same-name
+overload cell, the ancestor-readability binary walk); R2-10
+(CR-…954's FES/Arc/repository surface) stands owner-flagged. The
+round-2 closing verification found the mandatory lint gate red (four
+PMD shifts from the new code) plus one dead branch — both folded
+(F1a/F1b: the owner-chain extraction, the fingerprint refreshes, the
+clause-parser baseline entry). All 12 open threads replied inline
+quoting the pushed hash.
+
+**Gates at the final tree**: `make adapter-test` zero failures (2,499
+tests across the three lanes); `make java-lint` PASS (no findings
+outside the reviewed baseline); `make adapter-coverage` PASS (85%
+floor met).
