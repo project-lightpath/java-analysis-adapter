@@ -1511,33 +1511,18 @@ final class InheritedInjectionKeys {
     // no longer mask a miss at equal counts (K235a); a null or
     // non-positive position fails closed (synthetic members — enum
     // values/valueOf, record accessors — cannot be line-matched).
+    // PMD placement note (CognitiveComplexity): the two line-count
+    // builders live in their own helpers below — behavior-identical.
     for (String name : baseNames) {
-      java.util.Map<Long, Long> indexLines = new java.util.HashMap<>();
-      for (JavacSourceSymbolIndex.MemberInfo member : entry.members()) {
-        if (!member.kind().equals("method") || !member.name().equals(name)) {
-          continue;
-        }
-        if (member.position() == null || member.position().startLine() < 1) {
-          return false;
-        }
-        indexLines.merge(member.position().startLine(), 1L, Long::sum);
+      java.util.Map<Long, Long> indexLines = indexMethodLineCounts(entry, name);
+      if (indexLines == null) {
+        return false;
       }
       if (indexLines.isEmpty()) {
         continue;
       }
-      java.util.Map<Integer, Long> extractorLines = new java.util.HashMap<>();
-      for (SourceMetadataScannerState.MethodInfo method
-          : SourceMetadataScanner.methods(file)) {
-        if (!method.name().equals(name)) {
-          continue;
-        }
-        if (!survey.scanner().typeContaining(
-                file, SourceMetadataScanner.declarationStart(file, method.start()))
-            .equals(typeName)) {
-          continue;
-        }
-        extractorLines.merge(method.line(), 1L, Long::sum);
-      }
+      java.util.Map<Integer, Long> extractorLines =
+          extractorLineCounts(survey, file, typeName, name);
       for (java.util.Map.Entry<Long, Long> lineCount : indexLines.entrySet()) {
         if (lineCount.getValue()
             > extractorLines.getOrDefault(lineCount.getKey().intValue(), 0L)) {
@@ -1546,6 +1531,58 @@ final class InheritedInjectionKeys {
       }
     }
     return true;
+  }
+
+  /**
+   * Fix B helper: the index side of the (name, line) multiset — the
+   * startLine counts of the entry's METHOD members so named. Returns
+   * NULL to fail closed (a member with a null or non-positive
+   * position cannot be line-matched — synthetic members: enum
+   * {@code values}/{@code valueOf}, record accessors).
+   */
+  private static java.util.Map<Long, Long> indexMethodLineCounts(
+      JavacSourceSymbolIndex.TypeInfo entry, String name) {
+    java.util.Map<Long, Long> indexLines = new java.util.HashMap<>();
+    for (JavacSourceSymbolIndex.MemberInfo member : entry.members()) {
+      if (!member.kind().equals("method") || !member.name().equals(name)) {
+        continue;
+      }
+      if (member.position() == null || member.position().startLine() < 1) {
+        return null;
+      }
+      indexLines.merge(member.position().startLine(), 1L, Long::sum);
+    }
+    return indexLines;
+  }
+
+  /**
+   * Fix B helper: the extractor side of the (name, line) multiset —
+   * the {@link SourceMetadataScannerState.MethodInfo#line()} counts
+   * of the file's methods so named and OWNED by the child type (the
+   * ownership conjunct: {@code typeContaining(declarationStart(...))}
+   * — two method headers can legally share one line, so a
+   * nested/same-file type's same-name method must not satisfy the
+   * child's match).
+   */
+  private static java.util.Map<Integer, Long> extractorLineCounts(
+      BaseClaimSurvey survey,
+      SourceMetadataScannerState.SourceFile file,
+      String typeName,
+      String name) {
+    java.util.Map<Integer, Long> extractorLines = new java.util.HashMap<>();
+    for (SourceMetadataScannerState.MethodInfo method
+        : SourceMetadataScanner.methods(file)) {
+      if (!method.name().equals(name)) {
+        continue;
+      }
+      if (!survey.scanner().typeContaining(
+              file, SourceMetadataScanner.declarationStart(file, method.start()))
+          .equals(typeName)) {
+        continue;
+      }
+      extractorLines.merge(method.line(), 1L, Long::sum);
+    }
+    return extractorLines;
   }
 
   /**
