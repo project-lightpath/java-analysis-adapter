@@ -54,13 +54,15 @@ self-contained, reflection-only Java source file (public class with
 runtime classpath and runs it with that classpath:
 
 ```
-javac -cp <app-classes:app-runtime-classpath> -d <out> SpringBindingMetadataCapture.java
+javac -cp <app-classes:app-runtime-classpath> -d <out> \
+      tools/capture/SpringBindingMetadataCapture.java
 java  -cp <out>:<app-classes:app-runtime-classpath> SpringBindingMetadataCapture \
       <app-main-class> --output=<bindings.json> --app-packages=com.example
+```
 
 Unknown `--` options abort with usage (fail closed: a typo'd flag must
-not pass silently, impl-review R1-4).
-```
+not pass silently, impl-review R1-4). The source path shown is for a
+command run from the repository root.
 
 The harness boots the application via `org.springframework.boot.SpringApplication#run`
 (reflectively; `spring.main.web-application-type=none` is the ONLY

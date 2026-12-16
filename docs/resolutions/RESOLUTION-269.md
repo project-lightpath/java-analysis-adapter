@@ -696,3 +696,36 @@ coordinator's main merges):
 Gates at `3a8a325e`: adapter-test exit 0 (333 tests, zero failures),
 java-lint exit 0; the H lane is 115/115 (logs
 `/tmp/269-adapter-test-18.log`, `/tmp/269-java-lint-18.log`).
+
+## CodeRabbit re-review round 17 (head 3bf7f8b1, 07:26Z)
+
+Five findings — all fixed in `9e5243da`:
+
+1. **PLAN-258 usage note** (Minor, docs): the usage note moved outside
+   the command block; the javac line names
+   `tools/capture/SpringBindingMetadataCapture.java` for a
+   repository-root invocation.
+2. **Supplier-registered FactoryBean instances** (Major): the
+   classifier checks the REGISTERED singleton instance even when the
+   definition has no factory-method name — both the candidate pass
+   (loop-1's else branch) and the binding pass (emitBinding's
+   boundFactoryMethod == null arm) route to the CR3 product checks;
+   a non-singleton product abstains both rows (H80). Ordinary
+   supplier-created singletons and observable Spring Data repository
+   products stay eligible.
+3. **Supplier-supplied constructor arguments** (Major): a
+   supplier-created bean's constructor abstains (the supplier invoked
+   it — its arguments are not Spring's; the edges prove only startup
+   dependencies); fields and methods keep scanning (H81). The mini
+   models `getSupplier()` on the definition.
+4. **@Value injection points** (Major): a point carrying
+   `@Value` abstains on fields, methods, and parameters — Spring
+   resolves the suggested value BEFORE searching bean candidates
+   (H82); a `Value` stub accompanies the fixture.
+5. **Optional by class identity** (Minor): the abstention matches
+   `java.util.Optional.class`, not the simple name — an application's
+   own `demo.Optional` stays eligible (H83).
+
+Gates at `9e5243da`: adapter-test exit 0 (333 tests, zero failures),
+java-lint exit 0; the H lane is 119/119 (logs
+`/tmp/269-adapter-test-19.log`, `/tmp/269-java-lint-19.log`).
