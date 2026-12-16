@@ -124,13 +124,12 @@ final class WildcardBindingResolution {
     // returns UNPROVABLE immediately; only the ABSTENTION is collected
     // (a definite shadow at a later rung still wins; the flag degrades
     // only the final PROVEN).
-    boolean typeParameterAbstained = false;
     TypeParameterState typeParameter =
         typeParameterState(file, owner, simpleName, method);
     if (typeParameter == TypeParameterState.NAMESAKE) {
       return Verdict.UNPROVABLE;
     }
-    typeParameterAbstained = typeParameter == TypeParameterState.ABSTAIN;
+    boolean typeParameterAbstained = typeParameter == TypeParameterState.ABSTAIN;
     // Rung 2 — the in-file namesakes (the #246-B guard, scope-aware).
     if (inFileNamesake(file, owner, rawBlock, simpleName, headerScoped)) {
       return Verdict.SHADOWED;
@@ -207,13 +206,13 @@ final class WildcardBindingResolution {
     // The kind-aware single-static-import consult (CR-…163 masks
     // comments and literals; CR-…148's kind-unknown abstention).
     for (String prefix : singleStaticImportPrefixes(file, simpleName)) {
-      WildcardBindingUniverse.StaticImportKind kind =
-          WildcardBindingUniverse.singleStaticImportKind(scanner, file, prefix,
+      WildcardBindingSuppliers.StaticImportKind kind =
+          WildcardBindingSuppliers.singleStaticImportKind(scanner, file, prefix,
               simpleName);
-      if (kind == WildcardBindingUniverse.StaticImportKind.TYPE) {
+      if (kind == WildcardBindingSuppliers.StaticImportKind.TYPE) {
         return Verdict.NOT_WILDCARD_BOUND;
       }
-      if (kind == WildcardBindingUniverse.StaticImportKind.UNKNOWN) {
+      if (kind == WildcardBindingSuppliers.StaticImportKind.UNKNOWN) {
         return Verdict.UNPROVABLE;
       }
     }
