@@ -280,15 +280,26 @@ public final class SpringBindingMetadataCapture {
         if (productType == null) {
           continue;
         }
-        // CodeRabbit round-10: a @Bean method that RETURNS a FactoryBean
+        // CodeRabbit round-10/15: a @Bean method that RETURNS a FactoryBean
         // instance makes the bean factory-produced — the product identity
         // comes from getType, the product scope and activeness from the
         // factory instance (the singleton), and the CR3 observability rule
         // applies. The declared return (the FactoryBean class) is never the
-        // candidate identity.
+        // candidate identity. Round-15: the classifier also checks the
+        // REGISTERED INSTANCE — a factory declared through a non-FactoryBean
+        // interface (@Bean Maker widget() returning a DemoFactory implements
+        // Maker, FactoryBean<Widget>) is recognized by its singleton
+        // instance, without creating the product.
         Class<?> factoryBeanInterface = tryLoad(FACTORY_BEAN_INTERFACE);
+        boolean factoryInstanceRecognized = false;
+        if (factoryBeanInterface != null) {
+          Object singletonInstance = invoke(factory, "getSingleton", name);
+          factoryInstanceRecognized = singletonInstance != null
+              && factoryBeanInterface.isInstance(singletonInstance);
+        }
         if (factoryBeanInterface != null
-            && factoryBeanInterface.isAssignableFrom(productType)) {
+            && (factoryInstanceRecognized
+                || factoryBeanInterface.isAssignableFrom(productType))) {
           // rowIdentity = productType here is the DECLARED return type
           // (producerIdentityType already resolved it) — the joinable
           // producer identity (CodeRabbit round-12).
@@ -679,7 +690,20 @@ public final class SpringBindingMetadataCapture {
     // Rule A: a factory-product constructor was invoked by the factory
     // method, never Spring-autowired — abstain the whole constructor.
     if (!factoryProduced) {
-      Constructor<?> chosen = chooseConstructor(ownerType, autowired);
+      // CodeRabbit round-15: Spring treats EVERY @Autowired constructor as
+      // a candidate (whatever its visibility) and picks the most-satisfiable
+      // one — with more than one, the selection is unidentifiable through
+      // the erased surface. Abstain the whole constructor path; fields and
+      // methods keep scanning.
+      int autowiredConstructorCount = 0;
+      for (Constructor<?> candidate : ownerType.getDeclaredConstructors()) {
+        if (candidate.isAnnotationPresent((Class<? extends java.lang.annotation.Annotation>)
+            (Class<?>) autowired)) {
+          autowiredConstructorCount++;
+        }
+      }
+      Constructor<?> chosen = autowiredConstructorCount > 1
+          ? null : chooseConstructor(ownerType, autowired);
       // H42: a non-static inner class with a generic-signature constructor
       // has MORE raw parameters than generic ones (the implicit outer
       // instance is omitted from the generic array) — skip the
@@ -1469,6 +1493,14 @@ public final class SpringBindingMetadataCapture {
         beanFactoryProducer = factoryBeanInterface.isAssignableFrom(raw);
       } else if (factoryBeanInterface != null && returnType instanceof Class) {
         beanFactoryProducer = factoryBeanInterface.isAssignableFrom((Class<?>) returnType);
+      }
+      if (!beanFactoryProducer && factoryBeanInterface != null) {
+        // CodeRabbit round-15: the REGISTERED INSTANCE recognizes a factory
+        // declared through a non-FactoryBean interface, without creating
+        // the product.
+        Object singletonInstance = invoke(factory, "getSingleton", bound);
+        beanFactoryProducer = singletonInstance != null
+            && factoryBeanInterface.isInstance(singletonInstance);
       }
     }
     if (isFactoryShaped(definition, factory) || beanFactoryProducer) {
