@@ -251,6 +251,15 @@ import extractor widened (TextLayer05's `importsCdiProducer`), the
 P11/P11b receipts documented, and the bounded-generics walk guard
 added. Gates re-run green on the closing tree.
 
+**Round 5 (one finding, on the plan doc itself)**: the container
+carve-out required the IMMEDIATELY enclosing container to be applied —
+`@Carrier(@KafkaListeners({@KafkaListener}))` emits nothing
+(`containedByContainer` picks the innermost enclosing container and
+requires `appliedToEnd`; GREEN_264_09, pinned by
+`r4NestedContainerValueDoesNotQualify` beside the applied-container
+guard). All three gates re-run green on the final tree `0f27fe14`;
+all 17 round-4/5 threads replied inline quoting the hash.
+
 **Round-4 residuals (owner-flagged alongside CR-…954 and §1a)**: (1)
 the STRICT scan's value-occurrence admission
 (`canonicalAnnotationOccurrences`, 12 call sites across the
