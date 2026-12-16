@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Target;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -20272,6 +20274,199 @@ final class FrameworkEntrypointFactsTest {
             + explicitInjections);
 
 
+  }
+
+  /**
+   * K234 (#280 R16, the T5 thread's extraction-completeness
+   * requirement — bot reply 4940410800 on 4935586428): an unmatched
+   * child declaration must not count as CERTAIN absence. The
+   * extractor MISSES a child override whose type-parameter clause
+   * is followed by a TYPE-USE annotation on the result type —
+   * `<T> @Ann234 String init(Helper234 h)` (the METHOD pattern's
+   * annotation arms never replay after the generic clause; the
+   * control spelling `@Ann234 <T>` extracts). JLS 8.4.2 makes the
+   * BASE the generic side (`<T> String init`) and a concrete-method
+   * base (an abstract method would force abstract children, which
+   * the bean-shape gate rejects).
+   */
+  @Test
+  void k234ExtractorMissedOverrideAbstainsNotCertain() throws IOException {
+    // (a) the RED arm: the child's override is extractor-MISSED —
+    // pre-guard the absence reads CERTAIN, the fact rides uncapped
+    // to DEFINITE (the bot's exact scenario); post-guard the index
+    // attests INCOMPLETENESS (init: index 1 > extractor 0) and the
+    // retention caps BY-ABSTENTION at POSSIBLE with the witness-cap
+    // limitation naming the unproven override identity.
+    Path root = quarkusRoot("quarkus-k234a/src/main/java");
+    write(root, "demo/Helper234.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper234 { }
+        """);
+    write(root, "demo/Base234.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base234 {
+          @Inject public <T> String init(Helper234 h) { return null; }
+        }
+        """);
+    write(root, "demo/Child234.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child234 extends Base234 {
+          @Override public <T> @Ann234 String init(Helper234 h) { return null; }
+          @Target(ElementType.TYPE_USE) @interface Ann234 { }
+        }
+        """);
+    SemanticCallFacts miss = analyzeVerifiedRows(root, List.of(
+        new AnalysisContext.BindingCandidateMetadata(
+            "demo.Helper234", "demo.Helper234", List.of("demo.Helper234"), List.of(),
+            "class", Boolean.TRUE, false, false)));
+    SemanticCallFacts.Fact missFact = injectionsFor(miss).stream()
+        .filter(item -> item.caller().contains("demo.Base234#init"))
+        .findFirst().orElseThrow(() -> new AssertionError(
+            "the witnessed inherited fact emits; facts: " + injectionsFor(miss)));
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, missFact.certainty(),
+        "(a) an extractor-MISSED child override must NOT read as "
+            + "certain absence — the index attests the child's "
+            + "extraction is INCOMPLETE (its init member has no "
+            + "extractor counterpart), so the retention is "
+            + "BY-ABSTENTION and the witness cap limits the grade to "
+            + "POSSIBLE (pre-guard the absence leg fabricated "
+            + "CERTAIN retention and the exact Helper binding rode "
+            + "uncapped to DEFINITE — 4940410800); fact: " + missFact);
+    assertTrue(
+        missFact.limitation() != null
+            && missFact.limitation().contains("inherited member override identity is unproven"),
+        "(a) the witness cap's OWN reason reaches the limitation "
+            + "(exact metadata selects one candidate; only the "
+            + "unproven override identity lowered the grade); "
+            + "limitation: " + missFact.limitation());
+    // (b) the control: the SAME shape with the annotation BEFORE
+    // the type-parameter clause — the extractor SEES the override,
+    // the point is CLAIMED (leg 2), suppressed: 0 facts.
+    Path controlRoot = quarkusRoot("quarkus-k234b/src/main/java");
+    write(controlRoot, "demo/Helper234.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper234 { }
+        """);
+    write(controlRoot, "demo/Base234.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base234 {
+          @Inject public <T> String init(Helper234 h) { return null; }
+        }
+        """);
+    write(controlRoot, "demo/Child234.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child234 extends Base234 {
+          @Override public @Ann234 <T> String init(Helper234 h) { return null; }
+          @Target(ElementType.TYPE_USE) @interface Ann234 { }
+        }
+        """);
+    SemanticCallFacts control = analyzeVerifiedRows(controlRoot, List.of(
+        new AnalysisContext.BindingCandidateMetadata(
+            "demo.Helper234", "demo.Helper234", List.of("demo.Helper234"), List.of(),
+            "class", Boolean.TRUE, false, false)));
+    assertEquals(0, injectionsFor(control).stream()
+            .filter(item -> item.caller().contains("demo.Base234#init"))
+            .count(),
+        "(b) the extractor-VISIBLE override CLAIMS the base point "
+            + "(leg 2, suppressed — 0 facts): the miss, not the "
+            + "inheritance, is what the guard keys on; facts: "
+            + injectionsFor(control));
+    // (c) the attestation arm: a child with NO init at all and a
+    // COMPLETE extraction — the genuine absence stays CERTAIN
+    // (K184/K185's class of verdict), the guard does not over-cap.
+    Path noneRoot = quarkusRoot("quarkus-k234c/src/main/java");
+    write(noneRoot, "demo/Helper234.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper234 { }
+        """);
+    write(noneRoot, "demo/Base234.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base234 {
+          @Inject public <T> String init(Helper234 h) { return null; }
+        }
+        """);
+    write(noneRoot, "demo/Child234.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child234 extends Base234 { }
+        """);
+    SemanticCallFacts none = analyzeVerifiedRows(noneRoot, List.of(
+        new AnalysisContext.BindingCandidateMetadata(
+            "demo.Helper234", "demo.Helper234", List.of("demo.Helper234"), List.of(),
+            "class", Boolean.TRUE, false, false)));
+    SemanticCallFacts.Fact noneFact = injectionsFor(none).stream()
+        .filter(item -> item.caller().contains("demo.Base234#init"))
+        .findFirst().orElseThrow(() -> new AssertionError(
+            "the genuine absence witnesses; facts: " + injectionsFor(none)));
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, noneFact.certainty(),
+        "(c) the GENUINE absence with an index-attested COMPLETE "
+            + "extraction stays CERTAIN and rides the ladder to "
+            + "DEFINITE (the guard does not over-cap K184/K185's "
+            + "class of verdict); fact: " + noneFact);
+    // (d) the parity-scoping arm: the (c) child additionally
+    // declares an UNRELATED MISS-FAMILY method (`marker`, outside
+    // the base's names) — the name-scoped guard stays green; an
+    // all-names guard would over-cap and red here.
+    Path markerRoot = quarkusRoot("quarkus-k234d/src/main/java");
+    write(markerRoot, "demo/Helper234.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper234 { }
+        """);
+    write(markerRoot, "demo/Base234.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base234 {
+          @Inject public <T> String init(Helper234 h) { return null; }
+        }
+        """);
+    write(markerRoot, "demo/Child234.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child234 extends Base234 {
+          public <T> @Ann234 String marker(Helper234 h) { return null; }
+          @Target(ElementType.TYPE_USE) @interface Ann234 { }
+        }
+        """);
+    SemanticCallFacts marker = analyzeVerifiedRows(markerRoot, List.of(
+        new AnalysisContext.BindingCandidateMetadata(
+            "demo.Helper234", "demo.Helper234", List.of("demo.Helper234"), List.of(),
+            "class", Boolean.TRUE, false, false)));
+    SemanticCallFacts.Fact markerFact = injectionsFor(marker).stream()
+        .filter(item -> item.caller().contains("demo.Base234#init"))
+        .findFirst().orElseThrow(() -> new AssertionError(
+            "the genuine absence witnesses; facts: " + injectionsFor(marker)));
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, markerFact.certainty(),
+        "(d) the parity check is SCOPED to the base's member names — "
+            + "the unrelated MISS-family `marker` (index 1 > extractor "
+            + "0, but marker is not a base name) does not abstain the "
+            + "base's init classification; an all-names guard would "
+            + "over-cap this to POSSIBLE and red here; fact: "
+            + markerFact);
   }
 
   /**
