@@ -66,11 +66,14 @@ activeness, or attribution the observed surface does not prove.
    by Rules A-D except qualifier types registered on a custom
    `QualifierAnnotationAutowireCandidateResolver` with no
    meta-annotation link (undetectable through this surface).
-3. `&`-factory-dereference edges (edge recorded under the plain name
-   while only the factory was created); edge-less non-eager factory
-   products; factory-shaped beans as injection owners: abstained /
-   unprovable; a `factoryBeanObjectCache` surface extension is the
-   named follow-up. Referenced Spring Data repositories stay observable
+3. A caller that registers a PLAIN-NAME dependency without creating the
+   product (round-20 correction: a recorded `&widget` edge does NOT
+   match the plain `widget` name — `registerDependentBean` resolves
+   aliases but does not strip `&`, so the `&`-dereference is NOT in
+   this bucket); edge-less non-eager factory products; factory-shaped
+   beans as injection owners; the late-registration eager-flag case
+   (rounds 20-22): abstained / unprovable; a `factoryBeanObjectCache`
+   surface extension is the named follow-up (#297). Referenced Spring Data repositories stay observable
    (H29b — the demo acceptance carrier).
 4. The `.$Proxy` generated-name pattern over-matches a legal user class
    named `$ProxyN` in an app package (implementation-review INFO):

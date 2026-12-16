@@ -601,6 +601,20 @@ sources compile afterwards (also `--release 8`, unchanged for them).
   FACTORY INSTANCE's `isSingleton()` per CR3, not the definition's) →
   `isAutowireCandidate` (CR6 Rule C) → emit.
 
+## Residual: the late-registration eager-flag case (rounds 20-22)
+
+A NON-LAZY eager `SmartFactoryBean` registered AFTER Spring's
+`preInstantiateSingletons` definition snapshot (a refresh listener) can
+have a factory instance without its product ever being created. The
+eager flag alone does not establish product activity for such beans;
+registration TIME (before vs after the eager pass) is unobservable
+through the ConfigurableListableBeanFactory read surface. The
+eager-flag path is retained for pre-refresh registrations — the
+overwhelmingly common case (H29a/H29b pin it) — and the
+late-registration shape is delegated to #297 (the factoryBeanObjectCache
+surface the delegation refactor would expose enables a
+non-instantiating product observation).
+
 ## Confidence
 
 **93/100 — GO** (round 6). Trajectory: 42 → 58 → 74 → 84 → 90 → 93 over

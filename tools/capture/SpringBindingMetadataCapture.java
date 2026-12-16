@@ -72,6 +72,12 @@ public final class SpringBindingMetadataCapture {
    *  candidates — a @Value injection point is never a bean binding. */
   private static final String VALUE_ANNOTATION =
       "org.springframework.beans.factory.annotation.Value";
+  /** CodeRabbit round-22: Spring DEFERS @Lazy resolution to first use —
+   *  the pre-use dependency list carries only @DependsOn edges, and the
+   *  field holds a proxy; attributing a selected binding from the early
+   *  list fabricates a selection Spring has not made. */
+  private static final String LAZY_ANNOTATION =
+      "org.springframework.context.annotation.Lazy";
   private static final String FACTORY_BEAN_INTERFACE =
       "org.springframework.beans.factory.FactoryBean";
   private static final String SMART_FACTORY_BEAN_INTERFACE =
@@ -134,9 +140,26 @@ public final class SpringBindingMetadataCapture {
     try {
       Class<?> appClass = Class.forName(mainClass);
       Class<?> springApp = Class.forName("org.springframework.boot.SpringApplication");
-      Method run = springApp.getMethod("run", Class.class, String[].class);
-      Object context = run.invoke(null, appClass,
-          new String[] {"--spring.main.web-application-type=none"});
+      // CodeRabbit round-22: programmatic setWebApplicationType(NONE) beats
+      // any property source — an EnvironmentPostProcessor with addFirst
+      // outranks command-line arguments, but not the programmatic override.
+      // Fall back to the run-argument form when the constructor API is
+      // unavailable (the test stub's legacy path).
+      Object context;
+      try {
+        Object app = springApp.getConstructor(Class.class).newInstance(appClass);
+        Class<?> webType = Class.forName(
+            "org.springframework.boot.WebApplicationType");
+        Object none = java.lang.Enum.valueOf(
+            (Class<? extends Enum>) (Class<?>) webType, "NONE");
+        springApp.getMethod("setWebApplicationType", webType).invoke(app, none);
+        context = springApp.getMethod("run", String[].class)
+            .invoke(app, (Object) new String[0]);
+      } catch (Throwable legacyBoot) {
+        Method run = springApp.getMethod("run", Class.class, String[].class);
+        context = run.invoke(null, appClass,
+            new String[] {"--spring.main.web-application-type=none"});
+      }
       if (context == null) {
         System.err.println("capture: context refresh failed (no context returned)");
         return 1;
@@ -237,11 +260,14 @@ public final class SpringBindingMetadataCapture {
         || !methodName.startsWith("set")) {
       return null;
     }
-    char first = methodName.charAt(3);
-    if (!Character.isUpperCase(first)) {
-      return null;
-    }
     String remainder = methodName.substring(3);
+    char first = remainder.charAt(0);
+    if (Character.isLowerCase(first)) {
+      // CodeRabbit round-22: Spring 5.3.31 treats `setrepo` as the setter
+      // for `repo` (AutowiredAnnotationBeanPostProcessor) — the remainder
+      // IS the property name when it starts lowercase.
+      return remainder;
+    }
     if (remainder.length() > 1 && Character.isUpperCase(remainder.charAt(1))) {
       // JavaBeans: "URL" stays "URL".
       return remainder;
@@ -250,33 +276,22 @@ public final class SpringBindingMetadataCapture {
   }
 
   /**
-   * True when the existing registry value is Spring's NullBean sentinel
-   * (CodeRabbit round-20): a null-returning @Bean producer leaves a
-   * NullBean cached — the bean was NOT injected, so it is not an active
-   * instance. Read via a reflective isSingleton(name) on the registry
-   * value when obtainable; absent surfaces read as not-null-bean. The
-   * check never calls getBean.
+   * True when the bean's observable surface is Spring's NullBean sentinel
+   * (CodeRabbit rounds 20-22): a null-returning producer caches a NullBean,
+   * and AbstractBeanFactory.getType returns NULL for it — so an
+   * instantiated singleton (containsSingleton true) whose type lookup
+   * reads null IS the sentinel. The real NullBean class exposes no
+   * isNullBean() method; the type-null signature is the actual surface.
+   * The check never calls getBean.
    */
   private static boolean isNullBean(Object factory, String name) {
     try {
-      Object singleton = factory.getClass()
-          .getMethod("getSingleton", String.class).invoke(factory, name);
-      if (singleton == null) {
+      if (!((Boolean) invoke(factory, "containsSingleton", name))) {
         return false;
       }
-      Method isSingletonMethod = null;
-      for (Method method : singleton.getClass().getMethods()) {
-        if (method.getName().equals("isNullBean")
-            && method.getParameterCount() == 0) {
-          isSingletonMethod = method;
-          break;
-        }
-      }
-      if (isSingletonMethod == null) {
-        return false;
-      }
-      Object result = isSingletonMethod.invoke(singleton);
-      return Boolean.TRUE.equals(result);
+      Class<?> type = (Class<?>) invoke(factory, "getType", name,
+          Boolean.FALSE);
+      return type == null;
     } catch (Throwable noSurface) {
       return false;
     }
@@ -497,11 +512,54 @@ public final class SpringBindingMetadataCapture {
         candidatesJson.add(candidate);
       }
     }
+    // CodeRabbit round-22: PARTIAL observations of a source site must not
+    // publish a class-wide selection. When several definitions share one
+    // source class, every one of them must be observed (present in
+    // activeAppBeans); if any definition of the class is missing from the
+    // scanned set, the whole class abstains — the missing definition might
+    // observe a different target.
+    java.util.Map<String, Integer> activeTypeCounts = new LinkedHashMap<>();
+    for (String activeName : activeAppBeans) {
+      Class<?> activeType =
+          (Class<?>) invoke(factory, "getType", activeName, Boolean.FALSE);
+      if (activeType != null) {
+        String activeKey = activeType.getName();
+        Integer activeCount = activeTypeCounts.get(activeKey);
+        activeTypeCounts.put(activeKey, activeCount == null
+            ? Integer.valueOf(1) : Integer.valueOf(activeCount + 1));
+      }
+    }
+    java.util.Map<String, Integer> definedTypeCounts = new LinkedHashMap<>();
+    for (String definedName : names) {
+      Object definedDef = invoke(factory, "getBeanDefinition", definedName);
+      if (definedDef == null
+          || !((Boolean) invoke(definedDef, "isSingleton"))) {
+        continue;
+      }
+      Class<?> definedType =
+          (Class<?>) invoke(factory, "getType", definedName, Boolean.FALSE);
+      if (definedType == null) {
+        continue;
+      }
+      String definedKey = definedType.getName();
+      Integer definedCount = definedTypeCounts.get(definedKey);
+      definedTypeCounts.put(definedKey, definedCount == null
+          ? Integer.valueOf(1) : Integer.valueOf(definedCount + 1));
+    }
     for (String name : activeAppBeans) {
       Class<?> type = (Class<?>) invoke(factory, "getType", name, Boolean.FALSE);
       if (type == null) {
         // The non-initializing lookup could not read the type without
         // initializing the bean — abstain (CodeRabbit round-3 finding 1).
+        continue;
+      }
+      Integer activeCount = activeTypeCounts.get(type.getName());
+      Integer definedCount = definedTypeCounts.get(type.getName());
+      if (definedCount != null && activeCount != null
+          && definedCount.intValue() > activeCount.intValue()) {
+        // Some singleton definition of this class was not scanned (failed
+        // the gate, was lazy, or was excluded): a partial observation —
+        // the whole class abstains.
         continue;
       }
       Object definition = invoke(factory, "getBeanDefinition", name);
@@ -872,6 +930,7 @@ public final class SpringBindingMetadataCapture {
       }
     }
     Class<?> valueAnnotation = tryLoad(VALUE_ANNOTATION);
+    Class<?> lazyAnnotation = tryLoad(LAZY_ANNOTATION);
     String owner = normalize(ownerType.getName());
     String[] dependencies = (String[]) invoke(factory, "getDependenciesForBean", ownerName);
     Set<String> dependencySet = new LinkedHashSet<>(Arrays.asList(dependencies));
@@ -950,7 +1009,9 @@ public final class SpringBindingMetadataCapture {
             if (hasQualifier(chosen.getAnnotations(), qualifierAnnotations)
                 || hasQualifier(parameterAnnotations[i], qualifierAnnotations)
                 || hasValue(chosen.getAnnotations(), valueAnnotation)
-                || hasValue(parameterAnnotations[i], valueAnnotation)) {
+                || hasValue(parameterAnnotations[i], valueAnnotation)
+                || hasLazy(chosen.getAnnotations(), lazyAnnotation)
+                || hasLazy(parameterAnnotations[i], lazyAnnotation)) {
               continue;
             }
             Object[] point = {"<init>", parameters[i], Integer.valueOf(i),
@@ -971,7 +1032,8 @@ public final class SpringBindingMetadataCapture {
       if (field.isAnnotationPresent((Class<? extends java.lang.annotation.Annotation>)
           (Class<?>) autowired)) {
         if (hasQualifier(field.getAnnotations(), qualifierAnnotations)
-            || hasValue(field.getAnnotations(), valueAnnotation)) {
+            || hasValue(field.getAnnotations(), valueAnnotation)
+            || hasLazy(field.getAnnotations(), lazyAnnotation)) {
           continue;
         }
         Object[] point = {field.getName(), field.getType(), null,
@@ -991,7 +1053,9 @@ public final class SpringBindingMetadataCapture {
         if (hasQualifier(method.getAnnotations(), qualifierAnnotations)
             || hasQualifier(method.getParameterAnnotations()[0], qualifierAnnotations)
             || hasValue(method.getAnnotations(), valueAnnotation)
-            || hasValue(method.getParameterAnnotations()[0], valueAnnotation)) {
+            || hasValue(method.getParameterAnnotations()[0], valueAnnotation)
+            || hasLazy(method.getAnnotations(), lazyAnnotation)
+            || hasLazy(method.getParameterAnnotations()[0], lazyAnnotation)) {
           continue;
         }
         // CodeRabbit round-18/19: an EXPLICIT property value overrides
@@ -1077,6 +1141,19 @@ public final class SpringBindingMetadataCapture {
                 (Class<? extends java.lang.annotation.Annotation>) (Class<?>) qualifier)) {
           return true;
         }
+      }
+    }
+    return false;
+  }
+
+  /** True when the point carries @Lazy (resolution deferred to first use). */
+  private static boolean hasLazy(Annotation[] annotations, Class<?> lazyAnnotation) {
+    if (annotations == null || lazyAnnotation == null) {
+      return false;
+    }
+    for (Annotation annotation : annotations) {
+      if (lazyAnnotation.isInstance(annotation)) {
+        return true;
       }
     }
     return false;
@@ -1896,6 +1973,13 @@ public final class SpringBindingMetadataCapture {
       List<Class<?>> result) {
     Set<String> seen = new LinkedHashSet<>();
     List<Class<?>> frontier = new ArrayList<>(Arrays.asList(type.getInterfaces()));
+    Class<?> superclass = type.getSuperclass();
+    while (superclass != null && superclass != Object.class) {
+      // CodeRabbit round-22: interfaces inherited from a SUPERCLASS are
+      // part of the bean's contract too.
+      frontier.addAll(Arrays.asList(superclass.getInterfaces()));
+      superclass = superclass.getSuperclass();
+    }
     while (!frontier.isEmpty()) {
       Class<?> iface = frontier.remove(frontier.size() - 1);
       if (!seen.add(iface.getName())) {

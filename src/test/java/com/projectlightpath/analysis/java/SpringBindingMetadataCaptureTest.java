@@ -3541,9 +3541,12 @@ class SpringBindingMetadataCaptureTest {
                 + "  @Autowired(required = false) Repo repo;\n"
                 + "}\n")
         .appPackages("demo"));
-    JsonNode row = candidateRow(envelope, "repoBean");
-    assertFalse(row.path("active").asBoolean(),
-        "a NullBean sentinel is not an injected instance");
+    // With the REAL surface (round-22): getType returns null for the
+    // sentinel, so the candidate row ABSTAINS entirely (more conservative
+    // than the round-20 inactive row), and no binding is attributed.
+    assertTrue(candidateRows(envelope, "repoBean").isEmpty(),
+        "a NullBean sentinel emits no candidates row — its type lookup"
+            + " reads null");
     assertEquals(0, envelope.path("resolvedBindings").size(),
         "and no binding is attributed to it");
   }
@@ -3576,6 +3579,134 @@ class SpringBindingMetadataCaptureTest {
     assertEquals(0, envelope.path("resolvedBindings").size(),
         "a bare type-variable member abstains — the erased lookup cannot"
             + " see the instance-class binding");
+  }
+
+  /** H91: Spring 5.3.31 treats a LOWERCASE setter name (`setrepo`) as the
+   *  setter for `repo` — an explicit `repo` property value overrides it
+   *  (CodeRabbit round-22 probe). */
+  @Test
+  void h91LowercaseSetterNameExplicitProperty() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .explicitPropertyBean("service", "demo.LowerSetterService",
+            new String[] {"repo", "other"}, "repo")
+        .bean("repo", "demo.Repo", new String[0])
+        .bean("other", "demo.Other", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class Other {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class LowerSetterService {\n"
+                + "  @Autowired void setrepo(Repo repo) {}\n"
+                + "  @Autowired Other other;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size(),
+        "the explicit `repo` value overrides the lowercase setter — only"
+            + " the field binds");
+  }
+
+  /** H92: a @LAZY injection point abstains — Spring defers resolution to
+   *  first use, and the pre-use dependency list carries only @DependsOn
+   *  edges (CodeRabbit round-22 probe: the field holds a proxy). */
+  @Test
+  void h92LazyInjectionPointsAbstain() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.LazyService",
+            new String[] {"repoA", "repoB", "other"})
+        .bean("repoA", "demo.RepoA", new String[0])
+        .bean("repoB", "demo.RepoB", new String[0])
+        .bean("other", "demo.Other", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class RepoA implements Repo {}\n",
+            "package demo;\n"
+                + "public class RepoB implements Repo {}\n",
+            "package demo;\n"
+                + "public class Other {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "import org.springframework.context.annotation.Lazy;\n"
+                + "public class LazyService {\n"
+                + "  @Autowired @Lazy Repo lazyRepo;\n"
+                + "  @Autowired Other other;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    assertEquals("other", onlyBinding(envelope).path("injectionMember").asText(),
+        "the @Lazy field abstains (the pre-use edge is only @DependsOn);"
+            + " the eager field still binds");
+  }
+
+  /** H93: repository interfaces inherited from a SUPERCLASS are collected —
+   *  DemoRepo extends BaseRepo, BaseRepo implements AccountRepo, AccountRepo
+   *  extends the Repository marker: the row is the repository interface
+   *  (CodeRabbit round-22). */
+  @Test
+  void h93SuperclassInheritedRepositoryInterface() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("demoRepo", "demo.DemoRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface AccountRepository extends\n"
+                + "    org.springframework.data.repository.Repository {}\n",
+            "package demo;\n"
+                + "public class BaseRepo implements AccountRepository {}\n",
+            "package demo;\n"
+                + "public class DemoRepo extends BaseRepo {}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "demoRepo");
+    assertEquals("demo.AccountRepository", row.path("candidateType").asText(),
+        "the superclass-inherited repository interface is the contract");
+    assertEquals("repository", row.path("kind").asText());
+  }
+
+  /** H94: a PARTIAL observation of a source site abstains — two singleton
+   *  definitions of one class, one active and one lazy: only the active one
+   *  is scanned, so its rows must not publish a class-wide selection
+   *  (CodeRabbit round-22). */
+  @Test
+  void h94PartialObservationAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("serviceOne", "demo.SharedService", new String[] {"repo"})
+        .secondLazyDefinition("serviceTwo", "demo.SharedService")
+        .bean("repo", "demo.Repo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class SharedService {\n"
+                + "  @Autowired Repo repo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a partial observation (the lazy sibling unscanned) abstains the"
+            + " whole class");
+  }
+
+  /** H94b: the complete-observation control — both definitions active and
+   *  identical: the rows coalesce (H71) and the binding emits. */
+  @Test
+  void h94bCompleteObservationCoalesces() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("serviceOne", "demo.SharedService", new String[] {"repo"})
+        .bean("serviceTwo", "demo.SharedService", new String[] {"repo"})
+        .bean("repo", "demo.Repo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class SharedService {\n"
+                + "  @Autowired Repo repo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size());
   }
 
   /** H34: an autowire-candidate=false type-match singleton is not
@@ -3886,6 +4017,13 @@ class SpringBindingMetadataCaptureTest {
       return this;
     }
 
+    /** CodeRabbit round-22: a second lazy definition of the same class. */
+    Fixture secondLazyDefinition(String name, String type) {
+      Object[] row = {name, type, new String[0], "secondLazy", null, null, null};
+      beans.add(row);
+      return this;
+    }
+
     /** CodeRabbit round-20: a null-returning producer (NullBean sentinel). */
     Fixture nullBean(String name, String type, String[] dependencies) {
       Object[] row = {name, type, dependencies, "nullBean", null, null, null};
@@ -4131,6 +4269,8 @@ class SpringBindingMetadataCaptureTest {
         String.class, String.class);
     Method addNullBean = factory.getClass().getMethod(
         "addNullBean", String.class, Class.class, String[].class);
+    Method addSecondLazyDefinition = factory.getClass().getMethod(
+        "addSecondLazyDefinition", String.class, Class.class);
     Method addSupplierFactoryBean = factory.getClass().getMethod(
         "addSupplierFactoryBean", String.class, Class.class, Class.class,
         Class.class);
@@ -4171,6 +4311,8 @@ class SpringBindingMetadataCaptureTest {
             row[4]);
       } else if ("nullBean".equals(mode)) {
         addNullBean.invoke(factory, name, type, deps);
+      } else if ("secondLazy".equals(mode)) {
+        addSecondLazyDefinition.invoke(factory, name, type);
       } else if ("supplierFactory".equals(mode)) {
         addSupplierFactoryBean.invoke(factory, name, type,
             loader.loadClass((String) row[5]), loader.loadClass((String) row[4]));

@@ -147,25 +147,20 @@ public final class MiniFactory {
     singletonInstances.put(name, new Object());
   }
 
-  /** A NullBean marker (CodeRabbit round-20): Spring's null sentinel. */
-  public static final class NullBean {
-    public boolean isNullBean() {
-      return true;
-    }
-  }
-
   /**
-   * A bean whose producer returned NULL — Spring caches a NullBean
-   * sentinel under the name (CodeRabbit round-20): the bean was not
-   * injected and must not count as an active instance.
+   * A bean whose producer returned NULL (CodeRabbit rounds 20-22): Spring
+   * caches a NullBean sentinel under the name, and getType returns null
+   * for it — the REAL observable surface (the sentinel class exposes no
+   * isNullBean() method). The mini registers: definition present,
+   * containsSingleton true, getType null.
    */
   public void addNullBean(String name, Class<?> type, String[] dependencies) {
-    types.put(name, type);
+    types.put(name, null);
     definitions.put(name, new MiniBeanDefinition(
         type == null ? null : type.getName(), null, null, true, false, true));
     this.dependencies.put(name, dependencies);
     instantiatedSingletons.add(name);
-    singletonInstances.put(name, new NullBean());
+    singletonInstances.put(name, new Object());
   }
 
   /**
@@ -294,6 +289,18 @@ public final class MiniFactory {
     instantiatedSingletons.add(name);
     singletonInstances.put(name,
         factoryInstanceClass.getDeclaredConstructor().newInstance());
+  }
+
+  /**
+   * A second LAZY definition of a class that also has an active singleton
+   * (CodeRabbit round-22): the partial-observation abstention.
+   */
+  public void addSecondLazyDefinition(String name, Class<?> type) {
+    types.put(name, type);
+    definitions.put(name, new MiniBeanDefinition(
+        type == null ? null : type.getName(), null, null, true, false, true,
+        true));
+    dependencies.put(name, new String[0]);
   }
 
   public void addNotInstantiated(String name, Class<?> type) {

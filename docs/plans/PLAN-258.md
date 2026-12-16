@@ -132,10 +132,14 @@ the live `ConfigurableListableBeanFactory`, and writes the
   `selected: true`, `active: true`,
   `selectionReason: "runtime-observed container binding"`. Rows whose
   bound bean is OUTSIDE the app packages (framework-provided beans, e.g.
-  an `ObjectMapper`) are emitted and INERT by construction — no
-  candidates row exists for them, so no source candidate joins their
-  identity, and the injection point keeps its source-only grade
-  (declared manifestation, review R4-5; pinned by H22). The envelope
+  an `ObjectMapper`) are emitted and inert WHEN THE BEAN NAME MATCHES NO
+  SOURCE TYPE FQCN — no candidates row exists for them, so no source
+  candidate joins their identity through the metadata arm, and the
+  injection point keeps its source-only grade (declared manifestation,
+  review R4-5; pinned by H22). The one exception: a bean NAME that
+  equals a source type's FQCN joins through the DIRECT-ID arm
+  (`@Bean(name="com.x.AccountRepository")`) and can grade DEFINITE —
+  the declared residual G8 records this identity-claim case below. The envelope
   carries `schemaVersion: "0.1.0"` for parity with the loader's accepted
   value (a wrong value is rejected wholesale by
   `AnalysisContextLoaderLayer02`; a missing one defaults to `"0.1.0"`
@@ -357,8 +361,12 @@ New `SpringBindingMetadataCaptureTest` (harness emitter, stub-backed):
 - H16b the `beanFactory.getType`-already-resolves-to-interface fallback
   leg of the repository-identity rule (F5 family).
 - H22 injection bound to a framework bean (outside `--app-packages`):
-  binding row emitted but inert — no candidates row, no joinable
-  identity; the injection point keeps its source-only grade (R4-5).
+  binding row emitted and inert WHEN THE BEAN NAME MATCHES NO SOURCE
+  TYPE FQCN — no candidates row, no metadata-arm join; the injection
+  point keeps its source-only grade (R4-5). A bean name equal to a
+  source type's FQCN joins through the direct-ID arm — the G8
+  declared residual, not pinned by this cell (the harness cannot
+  detect the collision; it has no source model).
 
 Adapter grading cells. **Two channels (R3-1, revised R4-3):** the e2e
 scenarios (`spring-binding-metadata/`) pin the DI FACT through the sidecar
@@ -386,7 +394,8 @@ cells; a same-shape twin would pin nothing):
 - G3b binding row `selected:true, active:false` → UNRESOLVED (same arm).
 - G4 binding row for a DIFFERENT candidate (wrong identity) → POSSIBLE
   (R7-2): the row's `candidateId` is JOINABLE TO NOTHING — the H22
-  inert shape, so `matchingBindings`' candidate-join filter drops it
+  inert shape (bean name matching no source FQCN), so
+  `matchingBindings`' candidate-join filter drops it
   and the injection point keeps its source-only grade. A joinable
   same-type candidate would grade DEFINITE for Y
   (`exactBindingSelection`), an off-type joinable one UNRESOLVED
