@@ -139,7 +139,7 @@ final class FrameworkEntrypointScanning {
               "org.springframework.transaction.event.TransactionalEventListener")),
           Map.entry("MessageMapping", new AnnotationMechanism(
               List.of("org.springframework.messaging.handler.annotation.MessageMapping"),
-              CONTROLLER_GATE, List.of())),
+              CONTROLLER_GATE, List.of(), List.of())),
           Map.entry("SqsListener", AnnotationMechanism.of(
               "org.springframework.cloud.aws.messaging.listener.annotation.SqsListener",
               "io.awspring.cloud.messaging.listener.annotation.SqsListener",
@@ -149,13 +149,13 @@ final class FrameworkEntrypointScanning {
                   "org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationMessageMapping",
                   "io.awspring.cloud.messaging.endpoint.annotation.NotificationMessageMapping",
                   "io.awspring.cloud.sns.annotation.endpoint.NotificationMessageMapping"),
-              CONTROLLER_GATE, List.of())),
+              CONTROLLER_GATE, List.of(), List.of())),
           Map.entry("NotificationSubscriptionMapping", new AnnotationMechanism(
               List.of(
                   "org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationSubscriptionMapping",
                   "io.awspring.cloud.messaging.endpoint.annotation.NotificationSubscriptionMapping",
                   "io.awspring.cloud.sns.annotation.endpoint.NotificationSubscriptionMapping"),
-              CONTROLLER_GATE, List.of())),
+              CONTROLLER_GATE, List.of(), List.of())),
           Map.entry("NotificationUnsubscribeConfirmationMapping", new AnnotationMechanism(
               List.of(
                   "org.springframework.cloud.aws.messaging.endpoint.annotation.NotificationUnsubscribeConfirmationMapping",
