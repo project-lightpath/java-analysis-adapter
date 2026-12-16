@@ -196,19 +196,11 @@ final class WildcardBindingSuppliers {
               simpleName, file.packageName())) {
         return Branch.SUPPLIES;
       }
-      // R2-6: a type-import-on-demand also imports INHERITED accessible
-      // member types (JLS 7.5.2) — the prefix's supertype chain is
-      // consulted through the rung-4 machinery; an unenumerable chain
-      // SUPPLIES (the abstention), never a proof.
-      if (declared != null) {
-        WildcardBindingResolution.Verdict inherited =
-            WildcardBindingUniverse.inheritedMemberAdjudication(
-                scanner, typeFile.get(), declared, simpleName, false);
-        if (inherited == WildcardBindingResolution.Verdict.SHADOWED
-            || inherited == WildcardBindingResolution.Verdict.UNPROVABLE) {
-          return Branch.SUPPLIES;
-        }
-      }
+      // R3-1: a NON-STATIC type-import-on-demand (JLS 7.5.2) imports only
+      // the type's DECLARED accessible member types — javac 17 does NOT
+      // bind inherited members through it (the round-3 correction of the
+      // round-2 fold; only the STATIC on-demand form imports inherited
+      // members, and that path keeps its own consult below).
       return Branch.NAMES;
     }
     String prefixClass = prefix.replace('.', '/') + ".class";
@@ -324,6 +316,13 @@ final class WildcardBindingSuppliers {
       }
       String annotations =
           scanner.typeAnnotationBlock(typeFile, member.start());
+      // R3-2: an explicit private member is accessible to NO importer —
+      // rejected before every accessibility arm, including the
+      // same-package fallback (a private member is invisible even within
+      // its own package's other compilation units).
+      if (SourceMetadataScanner.hasModifier(annotations, "private")) {
+        continue;
+      }
       if (SourceMetadataScanner.hasModifier(annotations, "public")
           || SourceMetadataScanner.hasModifier(annotations, "protected")
           || WildcardBindingUniverse.declaringKind(typeFile, member).equals("interface")
@@ -390,8 +389,14 @@ final class WildcardBindingSuppliers {
       String declared,
       String simpleName,
       String importerPackage) {
+    // R3-3: the member's accessibility is checked against the IMPORTER's
+    // package (JLS 7.5.4 — a package-private member of other.Parent is
+    // not importable by a demo importer through
+    // `import static other.Holder.*`, even though it is inherited into
+    // the prefix). Public/protected inherited members stay supported.
     WildcardBindingResolution.Verdict verdict =
-        WildcardBindingUniverse.levelInheritedVerdict(scanner, baseFile, declared, simpleName);
+        WildcardBindingUniverse.levelInheritedVerdict(
+            scanner, baseFile, declared, simpleName, importerPackage);
     return verdict != WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
   }
 

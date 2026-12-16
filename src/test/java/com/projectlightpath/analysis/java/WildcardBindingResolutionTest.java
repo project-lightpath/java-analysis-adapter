@@ -1561,7 +1561,7 @@ final class WildcardBindingResolutionTest {
             + " competing supplier, PROVEN");
   }
 
-  /** R2-6: the TYPE branch's INHERITED member types supply (JLS 7.5.2). */
+  /** R3-1 (correcting the R2-6 cell): a NON-STATIC type-on-demand import does NOT bring inherited members (javac 17) — PROVEN, value kept, no marker. */
   @Test
   void typeBranchInheritedMemberSupplies() throws IOException {
     Path root = root("type-branch-inherited");
@@ -1580,10 +1580,85 @@ final class WildcardBindingResolutionTest {
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "a type-import-on-demand (JLS 7.5.2) imports only DECLARED member"
+            + " types — javac 17 does not bind Holder's inherited Path"
+            + " through it; PROVEN, no marker");
+  }
+
+  /** R3-1 companion: the STATIC on-demand form DOES import inherited members — abstain. */
+  @Test
+  void staticOnDemandInheritedStillSupplies() throws IOException {
+    Path root = root("static-branch-inherited");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder extends Parent {}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
     assertRoutePaths(facts, CALLEE, List.of("/api"));
     assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
-        "Holder's inherited public Path supplies through the type-on-demand"
-            + " import (JLS 7.5.2): a competing supplier, abstain");
+        "the STATIC on-demand form imports Holder's INHERITED public Path"
+            + " (JLS 7.5.4 through 8.2): a competing supplier, abstain");
+  }
+
+  /** R3-2: a PRIVATE member never supplies, even in the same package. */
+  @Test
+  void privateMemberNeverSupplies() throws IOException {
+    Path root = root("private-member");
+    write(root, "demo/Holder.java",
+        "package demo;\npublic class Holder {\n"
+        + "  private @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import demo.Holder.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "a private member is accessible to no importer — even a same-package"
+            + " one; PROVEN, no marker");
+  }
+
+  /** R3-3: a package-private inherited static member is not importable cross-package. */
+  @Test
+  void crossPackageInheritedStaticMemberNotSupplier() throws IOException {
+    Path root = root("crosspkg-inherited-static");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+        + "  @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder extends Parent {}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "other.Parent's package-private Path is not accessible to a demo"
+            + " importer through the static on-demand form (JLS 7.5.4):"
+            + " no competing supplier, PROVEN");
   }
 
   // ------------------------------------------------------------------

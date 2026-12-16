@@ -123,6 +123,23 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       String level,
       String simpleName) {
+    return levelInheritedVerdict(scanner, file, level, simpleName, null);
+  }
+
+  /**
+   * The R3-3 form: {@code accessibilityPackage} overrides the member
+   * accessibility package (the importing compilation unit's package,
+   * JLS 7.5.4 — a package-private member of {@code other.Parent} is not
+   * importable by a {@code demo} importer through
+   * {@code import static other.Holder.*} even though it is inherited
+   * into the prefix); NULL keeps the level's own package.
+   */
+  static WildcardBindingResolution.Verdict levelInheritedVerdict(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String simpleName,
+      String accessibilityPackage) {
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.typeHeader(file, level));
     int extendsIndex =
@@ -140,7 +157,8 @@ final class WildcardBindingUniverse {
     if (names.isEmpty()) {
       return WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
     }
-    return firstNameVerdict(scanner, file, names, implementsClause, simpleName);
+    return firstNameVerdict(scanner, file, names, implementsClause, simpleName,
+        accessibilityPackage);
   }
 
   private static int clauseEnd(String header, int extendsIndex) {
@@ -154,7 +172,8 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       List<String> names,
       boolean implementsClause,
-      String simpleName) {
+      String simpleName,
+      String accessibilityPackage) {
     Optional<SourceMetadataScannerState.SourceFile> superFile =
         fullUniverseTypeFile(scanner, file, names.get(0));
     if (superFile.isEmpty()) {
@@ -166,7 +185,9 @@ final class WildcardBindingUniverse {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
     if (inheritedMemberHit(scanner, superFile.get(), superTypeName,
-            simpleName, file.packageName())) {
+            simpleName,
+            accessibilityPackage != null ? accessibilityPackage
+                : file.packageName())) {
       return WildcardBindingResolution.Verdict.SHADOWED;
     }
     if (names.size() > 1 || implementsClause) {
