@@ -1240,17 +1240,17 @@ final class WildcardBindingResolutionTest {
             + " — never a kind-blind NOT_WILDCARD_BOUND decline");
   }
 
-  /** GROUP B / round-1 minor-4: a prefix naming BOTH a source type and a source package abstains. */
+  /** GROUP B / round-1 minor-4: a prefix naming BOTH a source type and a source package (neither supplying) abstains. */
   @Test
   void bothNamespacePrefixAbstains() throws IOException {
     Path root = root("both-namespace");
     write(root, "other/Holder.java",
-        "package other;\npublic class Holder {\n"
-        + "  public @interface Path { String value() default \"\"; }\n"
-        + "}\n");
+        "package other;\npublic class Holder { }\n");
+    write(root, "other/Holder/Deep.java",
+        "package other.Holder;\npublic class Deep { }\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
-        + "import other.*;\n"
+        + "import other.Holder.*;\n"
         + "import jakarta.ws.rs.*;\n"
         + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
         + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
@@ -1259,8 +1259,9 @@ final class WildcardBindingResolutionTest {
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
     assertRoutePaths(facts, CALLEE, List.of("/api"));
     assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
-        "package other carries Holder (the package resolves); the prefix names a"
-            + " package AND (through Holder) member types — ambiguous, abstain");
+        "the prefix other.Holder names a TYPE (other/Holder.java, no Path member)"
+            + " AND a PACKAGE (other/Holder/ — both namespaces resolve, neither"
+            + " supplies): ambiguous at the supplier level, abstain");
   }
 
   /** GROUP C / round-2 minor-2: an owner-chain level NOT FOUND in the file is a distinct third state (no abstention, no namesake). */
