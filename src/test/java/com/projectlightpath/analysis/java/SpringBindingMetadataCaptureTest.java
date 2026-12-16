@@ -3034,6 +3034,190 @@ class SpringBindingMetadataCaptureTest {
             + " unidentifiable — abstain");
   }
 
+  /** H76: a PACKAGE-PRIVATE factory implementation is invoked through its
+   *  public FactoryBean interface — the singleton product stays observable
+   *  (CodeRabbit round-16 probe: concrete-class invocation throws
+   *  IllegalAccessException for package-private classes). */
+  @Test
+  void h76PackagePrivateFactoryInvokedThroughInterface() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .factoryBean("accountRepository", "demo.PkgFactory",
+            "demo.AccountRepository", true)
+        .bean("accountService", "demo.AccountService",
+            new String[] {"accountRepository"})
+        .sources(
+            "package demo;\n"
+                + "class PkgFactory implements\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return AccountRepository.class; }\n"
+                + "  public boolean isSingleton() { return true; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public interface AccountRepository {}\n",
+            "package demo;\n"
+                + "public class AccountService {\n"
+                + "  public AccountService(AccountRepository repository) {}\n"
+                + "}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "accountRepository");
+    assertTrue(row.path("active").asBoolean(),
+        "a package-private factory's singleton product is observable through"
+            + " the public interface");
+  }
+
+  /** H77: an INHERITED default @Bean method is found and gated on its
+   *  declared return type — Config implements GatewayApi whose default
+   *  gateway() returns vendor.Gateway; the vendor identity is outside
+   *  --app-packages=demo and the row abstains (CodeRabbit round-16). */
+  @Test
+  void h77InheritedDefaultBeanMethodGatesOnDeclaredReturn() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("gateway", "demo.StripeGateway", "gateway",
+            "demo.Config", new String[0])
+        .sources(
+            "package vendor;\n"
+                + "public interface Gateway {}\n",
+            "package demo;\n"
+                + "public class StripeGateway implements vendor.Gateway {}\n",
+            "package demo;\n"
+                + "import org.springframework.context.annotation.Bean;\n"
+                + "public interface GatewayApi {\n"
+                + "  @Bean\n"
+                + "  default vendor.Gateway gateway() { return new demo.StripeGateway(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Config implements GatewayApi {\n"
+                + "  public Config() {}\n"
+                + "}\n")
+        .appPackages("demo"));
+    // The default method's vendor.Gateway return IS found by the
+    // hierarchical lookup and gated: the vendor identity is outside
+    // --app-packages=demo, so the row abstains exactly as the
+    // directly-declared equivalent would (the finding's scenario).
+    assertTrue(candidateRows(envelope, "gateway").isEmpty(),
+        "an inherited default @Bean method gates on its declared vendor"
+            + " return type — the row must not claim the runtime product"
+            + " identity");
+  }
+
+  /** H78: the upper-bound check seeds the INCOMING substitution —
+   *  UserRepo extends Base<User> with Base<T> implements Repo<ArrayList<T>>
+   *  satisfies Repo<? extends List<User>> (CodeRabbit round-16). */
+  @Test
+  void h78OuterSubstitutionSeedsUpperBound() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.WildcardBoundService",
+            new String[] {"userRepo"})
+        .bean("userRepo", "demo.UserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class Base<T> implements Repo<ArrayList<T>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class UserRepo extends Base<User> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class OrderRepo extends Base<Order> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardBoundService {\n"
+                + "  @Autowired(required = false) Repo<? extends List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("userRepo", onlyBinding(envelope).path("candidateId").asText(),
+        "the outer T→User substitution must reach the upper-bound check");
+  }
+
+  /** H78b: the negative control — Base<Order> does not satisfy
+   *  ? extends List<User>. */
+  @Test
+  void h78bOuterSubstitutionMismatchAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.WildcardBoundService",
+            new String[] {"orderRepo"})
+        .bean("orderRepo", "demo.OrderRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class Base<T> implements Repo<ArrayList<T>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class OrderRepo extends Base<Order> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardBoundService {\n"
+                + "  @Autowired(required = false) Repo<? extends List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size());
+  }
+
+  /** H79: Optional injection points abstain — Spring UNWRAPS Optional<Repo>
+   *  to Repo and injects Optional.empty() when unsatisfied; an Optional
+   *  point is never bound to an Optional-typed bean (CodeRabbit round-16). */
+  @Test
+  void h79OptionalInjectionPointsAbstain() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.OptionalService",
+            new String[] {"optionalRepoBean"})
+        .bean("optionalRepoBean", "java.util.Optional", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "import java.util.Optional;\n"
+                + "public class OptionalBean {\n"
+                + "  public static Optional<Repo> optionalRepoBean()\n"
+                + "      { return Optional.empty(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import java.util.Optional;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OptionalService {\n"
+                + "  @Autowired(required = false) Optional<Repo> repo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "an Optional injection point is never bound to an Optional-typed"
+            + " bean");
+  }
+
   /** H34: an autowire-candidate=false type-match singleton is not
    *  selection evidence — Rule C abstains it. */
   @Test
