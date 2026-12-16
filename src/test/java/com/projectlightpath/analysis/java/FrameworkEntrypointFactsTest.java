@@ -844,9 +844,9 @@ final class FrameworkEntrypointFactsTest {
         import java.util.function.Function;
         public class App {
           @SuppressWarnings("unused")
-          static Object sink(Object... args, Function<Object, Object> last) { return null; }
+          static Object sink(Object[] args, Function<Object, Object> last) { return null; }
           public static void main(String[] args) {
-            sink(%s, (x) -> x);
+            sink(new Object[] {%s}, (x) -> x);
             Quarkus.run(args);
           }
         }
@@ -857,6 +857,67 @@ final class FrameworkEntrypointFactsTest {
     assertEquals("quarkus-main-runner", fact.modelRule(),
         "the long ordinary call with a trailing lambda argument must not"
             + " decline the runner (the shared matching-close fix)");
+  }
+
+  /**
+   * CR2-4 (CodeRabbit round 2) + the impl-review round-2 fold: the
+   * F-BOUNDED type variable — `<T extends Comparable<T>>` — cycles the
+   * naive recursive walk infinitely (an empirically confirmed
+   * StackOverflowError probe); the identity-based visited set breaks
+   * the cycle. The cell pins the cycle at the ROUTER arm (where
+   * signatureUnresolved actually runs) — the handler ADMITS.
+   */
+  @Test
+  void fBoundedTypevarHandlerDoesNotOverflowAndAdmits() throws IOException {
+    Path root = temp.resolve("f-bounded").resolve("src/main/java");
+    RegistrationCallSiteMatrixSupport.routerStubs(root, "servlet");
+    RegistrationCallSiteMatrixSupport.springContextStubs(root);
+    RegistrationCallSiteMatrixSupport.write(root, "demo/DemoHandler.java", """
+        package demo;
+        import org.springframework.web.servlet.function.ServerRequest;
+        public class DemoHandler {
+          public <T extends Comparable<T>> String handle(T request) { return "x"; }
+        }
+        """);
+    RegistrationCallSiteMatrixSupport.write(root, "demo/RouteConfig.java", """
+        package demo;
+        import org.springframework.web.servlet.function.HandlerFunction;
+        import org.springframework.web.servlet.function.RequestPredicates;
+        import org.springframework.web.servlet.function.RouterFunction;
+        import org.springframework.web.servlet.function.RouterFunctions;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        @Configuration
+        public class RouteConfig {
+          private final DemoHandler handler = new DemoHandler();
+          @Bean
+          public RouterFunction<String> routes() {
+            return RouterFunctions.route(RequestPredicates.GET("/x"),
+                (HandlerFunction<String>) handler::handle);
+          }
+        }
+        """);
+    Path contextRoot = temp.resolve("f-bounded");
+    org.junit.jupiter.api.Assertions.assertDoesNotThrow(() ->
+        new JavaAnalysisAdapter().analyze(
+            AnalysisContext.builder()
+                .id("f-bounded")
+                .framework(AnalysisContext.Framework.SPRING_BOOT)
+                .frameworkVersion("2.7.18")
+                .fixtureId("k267-f-bounded")
+                .javaRelease(17)
+                .repositoryRoot(contextRoot)
+                .applicationClasses(contextRoot.resolve("classes"))
+                .selectedProfile("production")
+                .analysisScope(AnalysisContext.Scope.PRODUCTION)
+                .sourceRoot("src/main/java", root,
+                    AnalysisContext.Scope.PRODUCTION, true)
+                .dependencyClasspathRequired(false)
+                .provenance(AnalysisContext.Provenance.forTesting())
+                .build(),
+            AnalysisGraph.empty()),
+        "the F-bounded type variable must not overflow the walk"
+            + " (the identity-based visited set)");
   }
 
   /** M6: two mains in one scan are two distinct bounded candidates. */

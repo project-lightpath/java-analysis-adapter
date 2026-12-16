@@ -701,10 +701,10 @@ final class GeneratedQuartzRegistrarMatrixTest {
           @Configuration
           public class Config {
             @SuppressWarnings("unused")
-            private Object sink(Object... args, Function<Object, Object> last) { return null; }
+            private Object sink(Object[] args, Function<Object, Object> last) { return null; }
             @Bean
             public JobDetail myJobDetail() {
-              sink(%s, (x) -> x);
+              sink(new Object[] {%s}, (x) -> x);
               return JobBuilder.newJob(MyJob.class).build();
             }
           }

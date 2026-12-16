@@ -112,7 +112,8 @@ final class ProviderFactNormalizer {
     }
     Map<Path, String> errors = JavacRegistrationCallSiteResolver.errors(scanner);
     Optional<JavacRegistrationCallSiteResolver.Failure> failure =
-        JavacRegistrationCallSiteResolver.failure(scanner);    if (diagnostic.path().equals("selected-sources")) {
+        JavacRegistrationCallSiteResolver.failure(scanner);
+    if (diagnostic.path().equals("selected-sources")) {
       return failure.isPresent();
     }
     return errors.keySet().stream()

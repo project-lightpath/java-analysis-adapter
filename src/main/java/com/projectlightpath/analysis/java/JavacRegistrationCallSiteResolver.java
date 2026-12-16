@@ -577,38 +577,49 @@ final class JavacRegistrationCallSiteResolver {
         // The types parameter is kept at the seam for future
         // type-binding checks; the current walk is kind-based only
         // (the UnusedPrivateField finding was receipted at extraction).
-        return check(type);
+        // The VISITED set guards the F-bounded type-variable cycle
+        // (impl review round 2: <T extends Comparable<T>> recursed
+        // infinitely — an identity-based set breaks the cycle, the
+        // safe direction).
+        return check(type, new java.util.IdentityHashMap<>());
       }
 
-      private static boolean check(javax.lang.model.type.TypeMirror type) {
+      private static boolean check(
+          javax.lang.model.type.TypeMirror type,
+          java.util.IdentityHashMap<javax.lang.model.type.TypeMirror, Boolean> visited) {
         if (type == null) {
           return false;
         }
         if (type.getKind() == TypeKind.ERROR) {
           return true;
         }
+        if (visited.put(type, Boolean.TRUE) != null) {
+          return false;
+        }
         if (type instanceof javax.lang.model.type.DeclaredType declared) {
-          return declaredArguments(declared);
+          return declaredArguments(declared, visited);
         }
         if (type instanceof javax.lang.model.type.ArrayType array) {
-          return check(array.getComponentType());
+          return check(array.getComponentType(), visited);
         }
         if (type instanceof javax.lang.model.type.WildcardType wildcard) {
-          return check(wildcard.getExtendsBound())
-              || check(wildcard.getSuperBound());
+          return check(wildcard.getExtendsBound(), visited)
+              || check(wildcard.getSuperBound(), visited);
         }
         if (type instanceof javax.lang.model.type.TypeVariable variable) {
-          return check(variable.getUpperBound());
+          return check(variable.getUpperBound(), visited);
         }
         if (type instanceof javax.lang.model.type.IntersectionType intersection) {
-          return intersectionBounds(intersection);
+          return intersectionBounds(intersection, visited);
         }
         return false;
       }
 
-      private static boolean declaredArguments(javax.lang.model.type.DeclaredType declared) {
+      private static boolean declaredArguments(
+          javax.lang.model.type.DeclaredType declared,
+          java.util.IdentityHashMap<javax.lang.model.type.TypeMirror, Boolean> visited) {
         for (javax.lang.model.type.TypeMirror argument : declared.getTypeArguments()) {
-          if (check(argument)) {
+          if (check(argument, visited)) {
             return true;
           }
         }
@@ -616,9 +627,10 @@ final class JavacRegistrationCallSiteResolver {
       }
 
       private static boolean intersectionBounds(
-          javax.lang.model.type.IntersectionType intersection) {
+          javax.lang.model.type.IntersectionType intersection,
+          java.util.IdentityHashMap<javax.lang.model.type.TypeMirror, Boolean> visited) {
         for (javax.lang.model.type.TypeMirror bound : intersection.getBounds()) {
-          if (check(bound)) {
+          if (check(bound, visited)) {
             return true;
           }
         }
