@@ -27,7 +27,11 @@ index member's javac parameter count —
 (the existing helper, InheritedInjectionKeys:1815 — raw extractor
 parameter count == effective arity, or == effective+1 with a leading
 `this` receiver; javac excludes receivers, the extractor counts
-them — K188/K199/K200's pinned class).
+them — K188/K199/K200's pinned class). SUPERSEDED by the
+impl-review round-1 fold (REV 8): the member match's tolerant edge
+moved to the TYPED form (receiverTypedTolerantArity — the
+receiverDropped type conjunct, K236d/M63); the helper above stays
+the LOCATOR's untyped form.
 
 THE DISCRIMINATION (probed R17, re-probe at RED): the phantom's
 captured "parameters" are the CALL ARGUMENTS — `init(h)` /
@@ -256,7 +260,11 @@ attestation value); its failure direction is over-abstention
   site: no current shape discriminates the tolerance" claim is now
   FALSE — the member match adds a second, NON-defensive consumer
   (K236's grade and every receiver-bearing child attestation ride
-  the tolerance); re-worded with both consumers named.
+  the tolerance); re-worded with both consumers named. SUPERSEDED
+  (round-3 finding 5): the round-1 fold moved the member match to
+  the TYPED helper — the final javadoc names ONE consumer (the
+  locator) with the M62-pin migration note; the two-consumers
+  wording above is the GREEN-era intermediate, historical.
 - The member-match javadoc paragraph (:1413-1446): BOTH the
   "MULTISET containment per (name, line)" phrase AND the
   "Extractor extras are harmless (the test only fails on index

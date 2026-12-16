@@ -20962,9 +20962,18 @@ final class FrameworkEntrypointFactsTest {
    * consumes the `{` terminator so no phantom mints (probed,
    * round-1). Arm (c) the receiver pin (K236r, REV-2 finding 2): a
    * receiver-bearing override (raw 2, index 1 — the A+1 arm) plus a
-   * genuine-absence SECOND base member riding leg-4 CERTAIN; M62
-   * (the A+1-arm-only kill) over-abstains the attestation and reds
-   * here. Wiring per the plan: Helper236 present, Ann236 TOP-LEVEL
+   * genuine-absence SECOND base member riding leg-4 CERTAIN; the
+   * A+1-ARM kill M62 (the tolerant pass removed entirely)
+   * over-abstains the attestation and reds here. Arm (d) the
+   * typed-tolerant pin (K236d, the impl-review round-1 finding-4
+   * P4d probe, RED by run pre-fix): a COMPILING error-free shape
+   * whose phantom call arguments mint raw arity A+1 with a
+   * this-named first parameter (init(a = this, c = h) beside a
+   * resolvable two-formal overload) — the untyped arm
+   * false-attested it at DEFINITE; the TYPE-CONJUNCT kill M63
+   * reds this arm (the M62/M63 recipes are disambiguated by run:
+   * arm kill → (c), type-conjunct kill → (d)). Wiring per the
+   * plan: Helper236 present, Ann236 TOP-LEVEL
    * in its own file (a nested annotation would force the
    * correlation to abstain and void the cells).
    */

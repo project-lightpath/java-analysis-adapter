@@ -1458,10 +1458,16 @@ final class InheritedInjectionKeys {
    * call-statement phantom lands on the CALL line, never the
    * indexed member's line — K235a; a parse-errored file abstains
    * unconditionally, positive counts included — K235b) AND for
-   * the R18 same-line body-phantom family: the ARITY conjunct
-   * rejects a phantom whose call arguments mint a different raw
-   * arity ({@code <T> @Ann String init(H h) \{ return init(h); \}}
-   * — single-token arguments drop to arity 0, K236); equal-arity
+   * the R18 same-line body-phantom family: the TYPED ARITY
+   * conjunct rejects a phantom whose call arguments mint a
+   * different raw arity ({@code <T> @Ann String init(H h) \{
+   * return init(h); \}} — single-token arguments drop to arity 0,
+   * K236) or a this-named first fragment ({@code init(a = this,
+   * c = h)} — the split type of an assignment-expression
+   * fragment never renders the child's simple name, K236d; the
+   * round-2 reachability derivation: every legal error-free
+   * expression form yields surviving punctuation in the split
+   * type); equal-arity
    * phantoms are leg-3-capped upstream (probed P1/P3: the
    * garbage-param un-proved text sibling caps before the
    * attestation is consulted); the zero-formal shape mints no
