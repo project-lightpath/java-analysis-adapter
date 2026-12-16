@@ -448,6 +448,13 @@ final class GeneratedServiceLoaderMatrixTest {
               List.of(controlSource.resolve("demo/Api.java"),
                   controlSource.resolve("demo/ProviderImpl.java")),
               controlRoot.resolve("classes"));
+          // The DESCRIPTOR (the impl-review round-1 fold): the scan
+          // discovers META-INF/services under applicationClasses —
+          // without it the provider is never unique and the
+          // empty-diagnostics conjunct is unobservable at this cell.
+          RegistrationCallSiteMatrixSupport.write(
+              controlRoot.resolve("classes"),
+              "META-INF/services/demo.Api", "demo.ProviderImpl\n");
           AnalysisContext context = AnalysisContext.builder()
               .id("definite-prevention")
               .framework(AnalysisContext.Framework.SPRING_BOOT)
@@ -497,7 +504,74 @@ final class GeneratedServiceLoaderMatrixTest {
                     .noneMatch(item -> "router_scan_source_error"
                         .equals(item.attributes().get("diagnosticCode"))),
                 "the router code must NEVER enter the Scan evidence");
+            // (ii) the positive half: the surviving entry IS the SL
+            // lane's javac_source_error (the impl-review round-1 fold).
+            assertTrue(fact.evidence().stream()
+                    .filter(item -> item.kind().equals("service_loader_scan_diagnostic"))
+                    .filter(item -> item.path().endsWith("RouteConfig.java"))
+                    .anyMatch(item -> "javac_source_error"
+                        .equals(item.attributes().get("diagnosticCode"))),
+                "the surviving entry is the SL lane's javac_source_error");
           }
+          // The DEFINITE CONTROL TWIN (the impl-review round-1 fold): the
+          // same scan MINUS the router config — the provider is unique
+          // and the scan is clean, so the certainty MUST be DEFINITE;
+          // the downgrade is attributable to the router diagnostic ALONE.
+          Path cleanRoot = temp.resolve("definite-control");
+          Path cleanSource = cleanRoot.resolve("src/main/java");
+          RegistrationCallSiteMatrixSupport.write(cleanSource, "demo/Bridge.java", """
+              package demo;
+              import java.util.*;
+              class Bridge {
+                void audit() { ServiceLoader.load(demo.Api.class).findFirst().ifPresent(value -> value.record()); }
+              }
+              """);
+          RegistrationCallSiteMatrixSupport.write(cleanSource, "demo/Api.java", """
+              package demo;
+              public interface Api { void record(); }
+              """);
+          RegistrationCallSiteMatrixSupport.write(cleanSource, "demo/ProviderImpl.java", """
+              package demo;
+              public class ProviderImpl implements Api {
+                public void record() { }
+              }
+              """);
+          RegistrationCallSiteMatrixSupport.compile(
+              List.of(cleanSource.resolve("demo/Api.java"),
+                  cleanSource.resolve("demo/ProviderImpl.java")),
+              cleanRoot.resolve("classes"));
+          RegistrationCallSiteMatrixSupport.write(
+              cleanRoot.resolve("classes"),
+              "META-INF/services/demo.Api", "demo.ProviderImpl\n");
+          AnalysisContext cleanContext = AnalysisContext.builder()
+              .id("definite-control")
+              .framework(AnalysisContext.Framework.SPRING_BOOT)
+              .frameworkVersion("2.7.18")
+              .fixtureId("k267-definite-control")
+              .javaRelease(17)
+              .repositoryRoot(cleanRoot)
+              .applicationClasses(cleanRoot.resolve("classes"))
+              .selectedProfile("test")
+              .analysisScope(AnalysisContext.Scope.PRODUCTION)
+              .sourceRoot("src/main/java", cleanSource,
+                  AnalysisContext.Scope.PRODUCTION, true)
+              .dependencyClasspathRequired(false)
+              .provenance(AnalysisContext.Provenance.forTesting())
+              .build();
+          SemanticCallFacts cleanFacts = new JavaAnalysisAdapter()
+              .analyze(cleanContext, new AnalysisGraph(
+                  List.of(new CallEdge(
+                      new MethodSymbol("demo.Bridge", "audit", "()V"),
+                      new MethodSymbol("demo.ProviderImpl", "record", "()V"),
+                      4, "src/main/java/demo/Bridge.java",
+                      SemanticCallFacts.Certainty.DEFINITE, "service_loader")),
+                  List.of(), java.util.Set.of(), "SootUp", "3.0.1", 1, 1));
+          assertTrue(cleanFacts.providerFacts().stream()
+                  .filter(item -> item.relationshipType().equals("service_loader"))
+                  .anyMatch(item -> item.certainty() == SemanticCallFacts.Certainty.DEFINITE),
+              "the CLEAN twin must resolve DEFINITE (the downgrade in the"
+                  + " router arm is attributable to the router diagnostic"
+                  + " alone; facts: " + cleanFacts.providerFacts() + ")");
         }));
   }
 
