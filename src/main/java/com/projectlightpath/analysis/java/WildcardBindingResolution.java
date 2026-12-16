@@ -119,8 +119,18 @@ final class WildcardBindingResolution {
     // shadow at any later rung still wins (the plan's
     // definite-beats-abstention rule); the flag degrades only the
     // final PROVEN.
-    boolean typeParameterAbstained =
-        typeParameterNamesake(file, owner, simpleName, method);
+    // A NAMESAKE is definite (error-typed — javac-probed P1/P2/P5:
+    // the type parameter shadows the member; the site never binds) and
+    // returns UNPROVABLE immediately; only the ABSTENTION is collected
+    // (a definite shadow at a later rung still wins; the flag degrades
+    // only the final PROVEN).
+    boolean typeParameterAbstained = false;
+    TypeParameterState typeParameter =
+        typeParameterState(file, owner, simpleName, method);
+    if (typeParameter == TypeParameterState.NAMESAKE) {
+      return Verdict.UNPROVABLE;
+    }
+    typeParameterAbstained = typeParameter == TypeParameterState.ABSTAIN;
     // Rung 2 — the in-file namesakes (the #246-B guard, scope-aware).
     if (inFileNamesake(file, owner, rawBlock, simpleName, headerScoped)) {
       return Verdict.SHADOWED;
@@ -291,7 +301,7 @@ final class WildcardBindingResolution {
    * parameter-content anchor is unestablishable ⇒ the flag. The
    * OWNER CHAIN's class clauses parse through {@code typeClauseNames}.
    */
-  private static boolean typeParameterNamesake(
+  private static TypeParameterState typeParameterState(
       SourceMetadataScannerState.SourceFile file,
       String owner,
       String simpleName,
@@ -313,14 +323,14 @@ final class WildcardBindingResolution {
       JavacTypeParameterClause clause =
           JavacTypeParameterClause.parse(file, anchored, method.name());
       if (clause.abstain()) {
-        return true;
+        return TypeParameterState.ABSTAIN;
       }
       if (clause.names().contains(simpleName)) {
-        return true;
+        return TypeParameterState.NAMESAKE;
       }
     }
     if (owner == null || owner.isBlank()) {
-      return false;
+      return TypeParameterState.CLEAR;
     }
     String masked = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.stripComments(file.source()));
@@ -329,16 +339,22 @@ final class WildcardBindingResolution {
       String level = cursor == owner.length()
           ? owner : owner.substring(0, cursor);
       java.util.Set<String> names = classTypeParameterNames(file, masked, level);
-      if (names == null || names.contains(simpleName)) {
-        return true;
+      if (names == null) {
+        return TypeParameterState.ABSTAIN;
+      }
+      if (names.contains(simpleName)) {
+        return TypeParameterState.NAMESAKE;
       }
       int dollar = level.lastIndexOf('$');
       if (dollar <= 0) {
-        return false;
+        return TypeParameterState.CLEAR;
       }
       cursor = dollar;
     }
   }
+
+  /** The rung-2b tri-state: a definite namesake, a collected abstention, or clear. */
+  private enum TypeParameterState { NAMESAKE, ABSTAIN, CLEAR }
 
   /**
    * The level's class-clause names via the shared balanced parser, or
