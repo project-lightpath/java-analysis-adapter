@@ -1428,19 +1428,27 @@ final class InheritedInjectionKeys {
    * annotation and single-line-header shape — {@code start()} is the
    * MATCH-BOUNDARY char, the previous member's closing brace, and
    * would false-abstain everything); matching is EXACT-line, never
-   * ±1 (the one probed divergence — a modifier-above-name header
-   * WITHOUT annotations — is abstention-direction; ±1 would widen
-   * the phantom match window). A base-named METHOD member with a
-   * null or non-positive position FAILS CLOSED (enum
-   * {@code values}/{@code valueOf} and record accessors index with
-   * null positions — synthetic members cannot be line-matched).
+   * ±1. Two probed divergences, both ABSTENTION-direction (±1
+   * would widen the phantom match window): a modifier-above-name
+   * header WITHOUT annotations (javac = modifier line, extractor =
+   * name line), and a COMMENT {@code @} — a {@code @} inside a
+   * javadoc/line comment preceding the member (the METHOD match can
+   * span the masked comment; the comment {@code @} becomes the
+   * anchor line) while javac anchors past it (fresh-eyes probed on
+   * javadoc'd headers). A base-named METHOD member with a null or
+   * non-positive position FAILS CLOSED (synthetic members — enum
+   * {@code values}/{@code valueOf}, record accessors — and the
+   * defensive {@code JavacMemberDiagnostics} unknown-position paths
+   * cannot be line-matched).
    * Extractor extras are harmless (the test only fails on index
    * count &gt; extractor count at a line); error-typed members ARE
    * in the inventory with a recorded flag and count (a missed
    * error-typed-named method is still a miss).
    *
    * <p>RECEIPTED RESIDUALS: (i) ABSTENTION-direction (lost DEFINITEs)
-   * — flag-off, build-failed, ambiguous or unmatched name-forms
+   * — flag-off, build-failed, ambiguous or unmatched name-forms, and
+   * the two anchor divergences above (javadoc'd/comment-@-preceded
+   * members abstain rather than attest)
    * degrade the CERTAIN legs to BY-ABSTENTION (the safe direction
    * per AGENTS; no green cell pins a flag-off CERTAIN grade — the
    * plain analyze harness tops out at POSSIBLE with no binding
@@ -1492,7 +1500,11 @@ final class InheritedInjectionKeys {
     // the allowlist direction is fail-safe (an unknown benign code
     // over-abstains, the safe direction). ORDER-NONDETERMINISM: the
     // codes a file records vary with javac's unit-iteration order —
-    // the family, never one observation's codes, is covered.
+    // the family, never one observation's codes, is covered. The
+    // 100-error Log CAP is removed at the compiler options
+    // (JavacSourceSymbolIndex.options: -Xmaxerrs/-Xmaxwarns 10000)
+    // so a sibling unit's error flood cannot leave a member-degraded
+    // file's codes recorded NOWHERE (fresh-eyes finding 2, probed).
     if (index.orElseThrow().errorCodesFor(entry.file()).stream()
         .anyMatch(code -> !MEMBER_PRESERVING_ERROR_CODES.contains(code))) {
       return false;

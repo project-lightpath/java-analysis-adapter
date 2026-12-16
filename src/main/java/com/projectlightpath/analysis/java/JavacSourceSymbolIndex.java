@@ -346,9 +346,19 @@ final class JavacSourceSymbolIndex {
       AnalysisContext context, int release, Path sourcepathDir, Path classesDir) {
     List<Path> classpath = new ArrayList<>(context.dependencyClasspath());
     classpath.add(context.applicationClasses());
+    // #280 R17 fresh-eyes finding 2 (probed): javac's Log caps reported
+    // errors at 100 by default, so a sibling unit's error flood could
+    // leave a member-degraded file's parse errors recorded NOWHERE —
+    // errorCodesFor would return an empty list and the unconditional
+    // member-preserving check would attest exactly the file it exists
+    // to abstain on (AGENTS: silently-skipped input = defect). A large
+    // -Xmaxerrs removes the cap; the receipted tradeoff is diagnostic
+    // memory on pathologically-broken trees, bounded by the file count.
     return List.of(
         "-proc:none",
         "-encoding", "UTF-8",
+        "-Xmaxerrs", "10000",
+        "-Xmaxwarns", "10000",
         "--release", Integer.toString(release),
         "-classpath", String.join(File.pathSeparator,
             classpath.stream().map(Path::toString).toList()),
