@@ -202,15 +202,21 @@ abstract class SourceMetadataScannerTextLayer09 extends SourceMetadataScannerTex
     if (containerNames.isEmpty() || occurrence.start() < 0) {
       return false;
     }
+    // The IMMEDIATELY enclosing container (the greatest start) must itself
+    // be APPLIED (round-5 refinement): a container that is only a VALUE of
+    // another annotation (@Carrier(@KafkaListeners({...}))) does not carry
+    // the contained application to the declaration.
+    AnnotationOccurrence innermost = null;
     for (String containerName : containerNames) {
       for (AnnotationOccurrence container : annotationOccurrences(block, containerName)) {
         if (container.start() < occurrence.start()
-            && occurrence.end() <= container.end()) {
-          return true;
+            && occurrence.end() <= container.end()
+            && (innermost == null || container.start() > innermost.start())) {
+          innermost = container;
         }
       }
     }
-    return false;
+    return innermost != null && appliedToEnd(block, innermost);
   }
 
   /** Returns the outermost generic argument text from one declared type. */

@@ -3558,6 +3558,40 @@ final class FrameworkEntrypointFactsTest {
   // ------------------------------------------------------------------
 
   /**
+   * Round-5 refinement: a container that is only a VALUE of another
+   * annotation does not carry the contained application —
+   * {@code @Carrier(@KafkaListeners({@KafkaListener(…)}))} emits NO
+   * listener fact (the immediately enclosing container must itself be
+   * applied). RED before the containedByContainer refinement.
+   */
+  @Test
+  void r4NestedContainerValueDoesNotQualify() throws IOException {
+    Path root = springRoot("nested-container-value/src/main/java");
+    write(root, "demo/Carrier.java", """
+        package demo;
+        import org.springframework.kafka.annotation.KafkaListener;
+        import org.springframework.kafka.annotation.KafkaListeners;
+        public @interface Carrier { KafkaListeners[] value(); }
+        """);
+    write(root, "demo/NestedValue.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.kafka.annotation.*;
+        @Component
+        public class NestedValue {
+          @Carrier(@KafkaListeners({@KafkaListener(topics = "orders")}))
+          public void onKafka(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.NestedValue#onKafka").isEmpty(),
+        "a container nested inside another annotation's value is not an"
+            + " application either: no listener fact; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
    * R4-1 (listener arm): an annotation VALUE nested inside another
    * annotation's arguments is not an application —
    * {@code @Carrier(@KafkaListener(topics = "orders"))} on a method
