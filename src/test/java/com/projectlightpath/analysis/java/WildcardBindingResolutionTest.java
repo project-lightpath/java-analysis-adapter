@@ -816,7 +816,7 @@ final class WildcardBindingResolutionTest {
         + "@Component\n"
         + "public class Outer extends Base {\n"
         + "  @Component\n"
-        + "  public class Inner {\n"
+        + "  public static class Inner {\n"
         + "    @KafkaListener(topics = \"orders\")\n"
         + "    public void onKafka(String message) { }\n"
         + "  }\n"
