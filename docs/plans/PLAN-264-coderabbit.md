@@ -848,3 +848,51 @@ Fix groups:
   quadratic shape is real but correctness-neutral; a per-analysis memo
   is its own change with its own gates (owner-flagged alongside the
   other escalations).
+
+### Round-7 adversarial plan review (NEEDS-WORK 0.82 → folded)
+
+Fourteen findings (6 Major, 8 Minor), all folded:
+
+| # | Finding | Fold |
+|---|---------|------|
+| 1 | The ROUND 7 section lacked red cells, probes, gates, sequencing | Completed below (the probe list, the RED-cell ledger, the gates) |
+| 2 | The `\b`-boundary defect has a THIRD site: RepositoryLayer.bareQuerySpelling (`@Query$Other`/`@Query.Foo` pass the bare check) | GROUP J sweeps it; the qualified-continuation flip (`@Vetoed.Other` no longer inner-matches — correct, a nested qualified annotation is a different type) is stated blast radius |
+| 3 | GROUP J's normalized form and byte-identity argument unstated | Spec: segments widen to `[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*…)*` with the same `\\s*\\.\\s*\\*` tail; the cached value strips ALL whitespace (`replaceAll("\\s+","")`) — byte-identical for whitespace-free imports, so the #268/#283 pins are safe (they pin the canonical-scan callers, not these extractors); the existing-fixture sweep (no fixture uses whitespace imports — verified by the implementer before push) and the comment-in-import probe (stripComments runs before extraction ✓ — `import other./*c*/Holder.Query;` — probed) |
+| 4 | GROUP L has no named source for the container's canonical names | The AnnotationMechanism registry carries container FQNs beside the simple names (a `containerCanonicalNames` list: `org.springframework.kafka.annotation.KafkaListeners` etc.); OccurrenceQuery widens to carry both; the qualified-spelling check and the container adjudication use them; recursion bounded (verified: adjudicate never re-enters the filter) |
+| 5 | K × L: the container's own applied check hits the depth-zero comma on parameter positions | The applied-position walk becomes a shared helper with TWO accepted terminals (block end OR a depth-zero comma at a declared parameter boundary — the parameter mode); the occurrence filter and containedByContainer both use it; interaction cell added |
+| 6 | R7-12's hiding rule unstated and unprobed — a fact-minting flip | Spec: a declared direct member type on the resolved superclass RESOLVES the name — inherited-into-package ⇒ SHADOWED; otherwise ⇒ PROVEN continuing PAST the deeper-hierarchy abstention (JLS 8.5 hiding is access-independent). Probed (P12, pinned 17.0.21.1): the private-hiding shape binds the canonical. Repository blast radius: PROVEN admits (suppression) where today's UNPROVABLE admits — same lane direction, different backing |
+| 7 | R7-15's fix site and depth-awareness | ONE site: clauseEnd ends at top-level `implements` OR `permits` (topLevelKeywordIndex — depth-aware), shared by both slice sites and every consult that routes through levelInheritedVerdict |
+| 8 | R7-9's three sub-rules and the repository flip | entryGate keeps NOT_WILDCARD_BOUND and TYPE short-circuits; the UNKNOWN abstention becomes a COLLECTED flag (the typeParameterAbstained precedent) degrading only the final PROVEN. Repository blast radius: a rung-3 SHADOWED now declines and MINTS the delegated-implementation fact where today's early UNPROVABLE admitted — the intended definite-beats-abstention discipline |
+| 9 | R7-13/14 sibling manifestations | The member-level brace-depth rule covers method locals AND static-initializer locals (`static { int Scheduled = 0; }`); the full declarator modifier list is read annotation-aware (the GROUP D backward-window precedent) so `static public String Path` and interleaved annotations both read |
+| 10 | R7-16's fix direction and stale prose | Rung-5 tri-state: any entry FOUND ⇒ SHADOWED; no FOUND + any UNREADABLE ⇒ UNPROVABLE; all ABSENT ⇒ continue. The stale binaryEntryEnumerable comment is corrected |
+| 11 | K's mechanics | "Applied to a parameter" = the walk from the occurrence's argument-list end reaches the parameter's own boundary (depth-zero comma or list end) over the declaration vocabulary. Repository side: bareQuerySpelling is reworked to locate occurrences and run the applied check per occurrence (terminal = block end) BEFORE adjudication |
+| 12 | The static extractors' cache decision + a fifth whitespace-blind site | The static pair stays inline (per-call scan, correctness-only); the TextLayer06 pair rides the FileExtracts cache; hasOnDemandImport's exact-scan fallback (TextLayer06:144) joins the GROUP J sweep |
+| 13 | R7-2's disposition accounting | The per-occurrence container adjudication grows the quadratic shape (noted so the follow-up memo design accounts for it) |
+| 14 | The red-cell ledger | Below |
+
+Probes (pinned Temurin 17.0.21.1, scratch, deleted after):
+
+- **P12 (R7-12 hiding)**: `Holder { private @interface Query {} public static String Query = "f"; } extends Parent { public @interface Query {} }` with `import static other.Holder.Query;` + the canonical wildcard — javac binds @Query to the canonical (the field imports; the private member HIDES Parent's for the import).
+- **P13 (comment-in-import)**: `import other./*c*/Holder.Query;` — stripComments precedes extraction; the normalized cache sees the clean name.
+- **P14 (whitespace imports)**: `import other . *;` / `import static other . Holder . Vetoed;` compile clean (JLS 3.5/7.5) — the extractors must see them.
+
+RED-cell ledger (round 7): one cell per finding — the whitespace-import ×
+four-extractor family (a parameterized cell asserting the normalized
+cache), the `@Vetoed$Other`/`@Vetoed.Other` boundary pair, the
+observer-in-both-positions pair + the value-nested-masked negative, the
+repository `@Carrier(@Query)` negative, the user-container negative +
+real-container positive + qualified-container positive, the
+entryGate-UNKNOWN-then-rung-3-SHADOWED repository flip, the
+hiding-private PROVEN + hiding-public SHADOWED pair, the
+`static public` field order, the method-local + static-initializer
+field negatives, the `extends Base implements Flag` slice, the
+unreadable-deep-entry UNPROVABLE + FOUND-wins pair, the
+whitespace-only-parameter `findAll( )` dispatch, the two T hardenings,
+and the K × L parameter-container interaction. Guards: the existing
+round-4 cells stay green (the rung-6 cells pin the boundary and
+staticness semantics the round-7 folds must not flip).
+
+Gates: `make adapter-test` (zero failures), `make java-lint` (PASS),
+`make adapter-coverage` (85% floor) — sequential on helios08; the
+legacy #268/#283 byte-identity pins ride the adapter-test suite; the
+lint baseline refreshes for any WMC shifts (the #244 precedent).
