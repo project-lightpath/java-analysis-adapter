@@ -1320,15 +1320,118 @@ final class InheritedInjectionKeys {
     }
     Map<String, Integer> declared =
         declaredInitializerKeys(scanner, file, typeName, survey.baseNames());
+    // #280 R16 (K234): ONE oracle consult per child — the index-attested
+    // extraction-completeness verdict threading into classifyRetention.
+    boolean extractionAttested =
+        extractionAttestedByIndex(survey, file, typeName);
     Map<String, Boolean> unclaimed = new HashMap<>();
     for (DeclaredMemberKey baseMember : survey.baseMethodKeys()) {
       Boolean certain =
-          classifyRetention(baseMember, declared, survey.baseTypeName(), typeName);
+          classifyRetention(
+              baseMember, declared, survey.baseTypeName(), typeName,
+              extractionAttested);
       if (certain != null) {
         unclaimed.put(baseMember.key(), certain);
       }
     }
     return unclaimed;
+  }
+
+  /**
+   * #280 R16 (4940410800 on 4935586428, K234): whether the javac index
+   * ATTESTS that the extractor found every method the child type
+   * declares — the extraction-completeness oracle for
+   * {@link #classifyRetention}'s CERTAIN legs. The index instance is
+   * {@code JavacSourceSymbolIndex.of(scanner.context)} (the established
+   * in-package pattern; {@code of()} is empty ONLY when the flag is
+   * off — a FAILED build returns a PRESENT index with empty maps, so
+   * build failure abstains through the absent entry / {@code
+   * buildFailed()}, never through of()'s emptiness).
+   *
+   * <p>ENTRY SELECTION is BY FILE (the {@code typesIn(file.path())}
+   * join — the JavacProxyTargetTypeShapes:63 precedent): {@code
+   * type(typeName)}'s canonical+binary union is filtered to entries
+   * whose file is the child's; ZERO matches (unindexed, build-failed,
+   * or a name-form miss — LOCAL-class children render
+   * {@code demo.Outer$1Local}-proof mismatches, and the java25 lane's
+   * implicit classes fail the same way) or AMBIGUOUS matches abstain.
+   *
+   * <p>PARITY is scoped to {@code survey.baseNames()} (the claim and
+   * sibling-cap arms both key on name, so a missed method named
+   * outside the base's names affects no base member's classification
+   * — an all-names comparison would over-cap every child with an
+   * unrelated method, K234d's discriminator): for each base name, the
+   * index's METHOD members so named must be at most as many as the
+   * extractor's methods owned by the child type and so named.
+   * Extractor extras are harmless (the test only fails on index-count
+   * &gt; extractor-count); error-typed members ARE in the inventory
+   * with a recorded flag and count (a missed error-typed-named method
+   * is still a miss).
+   *
+   * <p>RECEIPTED RESIDUALS: (i) ABSTENTION-direction (lost DEFINITEs)
+   * — flag-off, build-failed, ambiguous or unmatched name-forms
+   * degrade the CERTAIN legs to BY-ABSTENTION (decline-safe per
+   * AGENTS; no green cell pins a flag-off CERTAIN grade — the plain
+   * analyze harness tops out at POSSIBLE with no binding rows);
+   * (ii) PARITY-PRECISION bound — the extractor can mint PHANTOM
+   * methods (a {@code return init(h);} call statement matches the
+   * METHOD pattern; the control-flow keyword filter omits
+   * {@code return}), so a phantom can mask a real miss at equal
+   * counts — contrived, decline-direction-safe here, member-level
+   * (name+arity+position) comparison is follow-up scope.
+   */
+  private static boolean extractionAttestedByIndex(
+      BaseClaimSurvey survey,
+      SourceMetadataScannerState.SourceFile file,
+      String typeName) {
+    if (!JavacSourceSymbolIndex.enabled()) {
+      return false;
+    }
+    java.util.Optional<JavacSourceSymbolIndex> index =
+        JavacSourceSymbolIndex.of(survey.scanner().context);
+    if (index.isEmpty() || index.orElseThrow().buildFailed()) {
+      return false;
+    }
+    JavacSourceSymbolIndex.IndexDiagnostic present = null;
+    // per-file entry selection: the typesIn join, ambiguity abstains
+    java.util.List<JavacSourceSymbolIndex.TypeInfo> byFile =
+        index.orElseThrow().typesIn(file.path());
+    java.util.List<JavacSourceSymbolIndex.TypeInfo> matching =
+        byFile.stream()
+            .filter(entry -> typeName.equals(entry.canonicalName())
+                || typeName.equals(entry.binaryName()))
+            .toList();
+    if (matching.size() != 1) {
+      return false;
+    }
+    JavacSourceSymbolIndex.TypeInfo entry = matching.get(0);
+    Set<String> baseNames = survey.baseNames();
+    if (baseNames == null) {
+      // the fail-open malformed-key escape (baseKeyNames's own rule):
+      // no name filter exists, so no parity check is possible
+      return false;
+    }
+    for (String name : baseNames) {
+      long indexCount = entry.members().stream()
+          .filter(member -> member.kind().equals("method")
+              && member.name().equals(name))
+          .count();
+      if (indexCount == 0) {
+        continue;
+      }
+      long extractorCount =
+          SourceMetadataScanner.methods(file).stream()
+              .filter(method -> method.name().equals(name)
+                  && survey.scanner().typeContaining(
+                          file, SourceMetadataScanner.declarationStart(
+                              file, method.start()))
+                      .equals(typeName))
+              .count();
+      if (indexCount > extractorCount) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /**
@@ -1378,7 +1481,8 @@ final class InheritedInjectionKeys {
       DeclaredMemberKey baseMember,
       Map<String, Integer> declared,
       String baseTypeName,
-      String childTypeName) {
+      String childTypeName,
+      boolean extractionAttested) {
     String baseKey = baseMember.key();
     if ("private".equals(tokenOfKey(baseKey))) {
       return true;
@@ -1404,7 +1508,20 @@ final class InheritedInjectionKeys {
         return false;
       }
     }
-    return true;
+    // #280 R16 (4940410800 on 4935586428 — the extraction-completeness
+    // guard, K234): the CERTAIN rides (legs 3 AND 4 — the proven
+    // rules-declines and the ABSENCE) may claim CERTAIN only when the
+    // javac index ATTESTS the child's extraction completeness. An
+    // extractor-MISSED override (probed: `<T> @Ann String m()` — a
+    // TYPE_USE annotation after the type-parameter clause never
+    // matches the METHOD pattern) otherwise reads as certain absence
+    // and fabricates CERTAIN retention (K234a: the exact Helper
+    // binding rode uncapped to DEFINITE — the bot's scenario). No
+    // oracle — flag off, build failed, name-form miss, ambiguity —
+    // abstains (BY-ABSTENTION): without an oracle, absence is not
+    // provable. Leg 1 (private) returns above — it is independent of
+    // the child's declarations.
+    return extractionAttested;
   }
 
   /**

@@ -20287,7 +20287,10 @@ final class FrameworkEntrypointFactsTest {
    * control spelling `@Ann234 <T>` extracts). JLS 8.4.2 makes the
    * BASE the generic side (`<T> String init`) and a concrete-method
    * base (an abstract method would force abstract children, which
-   * the bean-shape gate rejects).
+   * the bean-shape gate rejects). The @Ann234 annotation is a
+   * TOP-LEVEL type in its OWN file — a nested declaration would
+   * make the child file multi-type and force its correlation to
+   * abstain (text key), so the K234b control could never claim.
    */
   @Test
   void k234ExtractorMissedOverrideAbstainsNotCertain() throws IOException {
@@ -20313,23 +20316,29 @@ final class FrameworkEntrypointFactsTest {
           @Inject public <T> String init(Helper234 h) { return null; }
         }
         """);
+    write(root, "demo/Ann234.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.TYPE_USE)
+        @interface Ann234 { }
+        """);
     write(root, "demo/Child234.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
         public class Child234 extends Base234 {
           @Override public <T> @Ann234 String init(Helper234 h) { return null; }
-          @Target(ElementType.TYPE_USE) @interface Ann234 { }
         }
         """);
-    SemanticCallFacts miss = analyzeVerifiedRows(root, List.of(
+    SemanticCallFacts facts234 = analyzeVerifiedRows(root, List.of(
         new AnalysisContext.BindingCandidateMetadata(
             "demo.Helper234", "demo.Helper234", List.of("demo.Helper234"), List.of(),
             "class", Boolean.TRUE, false, false)));
-    SemanticCallFacts.Fact missFact = injectionsFor(miss).stream()
+    SemanticCallFacts.Fact missFact = injectionsFor(facts234).stream()
         .filter(item -> item.caller().contains("demo.Base234#init"))
         .findFirst().orElseThrow(() -> new AssertionError(
-            "the witnessed inherited fact emits; facts: " + injectionsFor(miss)));
+            "the witnessed inherited fact emits; facts: " + injectionsFor(facts234)));
     assertEquals(SemanticCallFacts.Certainty.POSSIBLE, missFact.certainty(),
         "(a) an extractor-MISSED child override must NOT read as "
             + "certain absence — the index attests the child's "
@@ -20365,26 +20374,32 @@ final class FrameworkEntrypointFactsTest {
           @Inject public <T> String init(Helper234 h) { return null; }
         }
         """);
+    write(controlRoot, "demo/Ann234.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.TYPE_USE)
+        @interface Ann234 { }
+        """);
     write(controlRoot, "demo/Child234.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
         public class Child234 extends Base234 {
           @Override public @Ann234 <T> String init(Helper234 h) { return null; }
-          @Target(ElementType.TYPE_USE) @interface Ann234 { }
         }
         """);
-    SemanticCallFacts control = analyzeVerifiedRows(controlRoot, List.of(
+    SemanticCallFacts control234 = analyzeVerifiedRows(controlRoot, List.of(
         new AnalysisContext.BindingCandidateMetadata(
             "demo.Helper234", "demo.Helper234", List.of("demo.Helper234"), List.of(),
             "class", Boolean.TRUE, false, false)));
-    assertEquals(0, injectionsFor(control).stream()
+    assertEquals(0, injectionsFor(control234).stream()
             .filter(item -> item.caller().contains("demo.Base234#init"))
             .count(),
         "(b) the extractor-VISIBLE override CLAIMS the base point "
             + "(leg 2, suppressed — 0 facts): the miss, not the "
             + "inheritance, is what the guard keys on; facts: "
-            + injectionsFor(control));
+            + injectionsFor(control234));
     // (c) the attestation arm: a child with NO init at all and a
     // COMPLETE extraction — the genuine absence stays CERTAIN
     // (K184/K185's class of verdict), the guard does not over-cap.
@@ -20408,16 +20423,17 @@ final class FrameworkEntrypointFactsTest {
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
-        public class Child234 extends Base234 { }
+        public class Child234 extends Base234 {
+        }
         """);
-    SemanticCallFacts none = analyzeVerifiedRows(noneRoot, List.of(
+    SemanticCallFacts none234 = analyzeVerifiedRows(noneRoot, List.of(
         new AnalysisContext.BindingCandidateMetadata(
             "demo.Helper234", "demo.Helper234", List.of("demo.Helper234"), List.of(),
             "class", Boolean.TRUE, false, false)));
-    SemanticCallFacts.Fact noneFact = injectionsFor(none).stream()
+    SemanticCallFacts.Fact noneFact = injectionsFor(none234).stream()
         .filter(item -> item.caller().contains("demo.Base234#init"))
         .findFirst().orElseThrow(() -> new AssertionError(
-            "the genuine absence witnesses; facts: " + injectionsFor(none)));
+            "the genuine absence witnesses; facts: " + injectionsFor(none234)));
     assertEquals(SemanticCallFacts.Certainty.DEFINITE, noneFact.certainty(),
         "(c) the GENUINE absence with an index-attested COMPLETE "
             + "extraction stays CERTAIN and rides the ladder to "
@@ -20443,23 +20459,29 @@ final class FrameworkEntrypointFactsTest {
           @Inject public <T> String init(Helper234 h) { return null; }
         }
         """);
+    write(markerRoot, "demo/Ann234.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.TYPE_USE)
+        @interface Ann234 { }
+        """);
     write(markerRoot, "demo/Child234.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
         public class Child234 extends Base234 {
           public <T> @Ann234 String marker(Helper234 h) { return null; }
-          @Target(ElementType.TYPE_USE) @interface Ann234 { }
         }
         """);
-    SemanticCallFacts marker = analyzeVerifiedRows(markerRoot, List.of(
+    SemanticCallFacts marker234 = analyzeVerifiedRows(markerRoot, List.of(
         new AnalysisContext.BindingCandidateMetadata(
             "demo.Helper234", "demo.Helper234", List.of("demo.Helper234"), List.of(),
             "class", Boolean.TRUE, false, false)));
-    SemanticCallFacts.Fact markerFact = injectionsFor(marker).stream()
+    SemanticCallFacts.Fact markerFact = injectionsFor(marker234).stream()
         .filter(item -> item.caller().contains("demo.Base234#init"))
         .findFirst().orElseThrow(() -> new AssertionError(
-            "the genuine absence witnesses; facts: " + injectionsFor(marker)));
+            "the genuine absence witnesses; facts: " + injectionsFor(marker234)));
     assertEquals(SemanticCallFacts.Certainty.DEFINITE, markerFact.certainty(),
         "(d) the parity check is SCOPED to the base's member names — "
             + "the unrelated MISS-family `marker` (index 1 > extractor "
