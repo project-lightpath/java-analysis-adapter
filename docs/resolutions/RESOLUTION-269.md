@@ -918,3 +918,42 @@ Ten findings (classified under the disposition policy) — all fixed in
 Gates at `14cf0263`: adapter-test exit 0 (333 tests, zero failures),
 java-lint exit 0; the H lane is 131/131 (logs
 `/tmp/269-adapter-test-23.log`, `/tmp/269-java-lint-23.log`).
+
+## CodeRabbit re-review round 23 (head a6faf4aa, 21:30Z)
+
+Nine findings (classified under the disposition policy) — all fixed in
+`503264b7` (rebased onto the coordinator's main merge `f499ecaf`):
+
+1. **H39 matching nested-generic control** (class-3, implemented — the
+   cell pins delegated behavior): the positive control added.
+2. **H89 defined null-returning producer** (class-4, test): the fixture
+   models a producer whose factory method declares Repo; the mini
+   registers the real surface.
+3. **H90 type-variable field on the registered class** (class-4, test):
+   `T repo` declared on `UserService` directly — `getDeclaredFields`
+   sees it.
+4. **H92 one matching dependency** (class-4, test): a single Repo edge
+   so the intersection is a singleton and only the `@Lazy` check
+   abstains it.
+5. **H94 proxied partial observation** (class-4, test): strengthened
+   with a proxied active definition.
+6. **SpringApplication varargs constructor** (class-4, stub): Boot
+   2.7's real signature `Class<?>...` — the harness requests
+   `Class[].class`; the stub matches.
+7. **Merged-definition factory owners** (class-1): the loop-2
+   factory-method lookup reads the MERGED definition — a child
+   inheriting a factory method from its parent abstains the
+   constructor (H95); the mini models the inherited method in
+   `getMergedBeanDefinition`.
+8. **Bridge methods excluded** (class-1): the setter loop skips
+   `isBridge()` and `isSynthetic()` — the compiler-generated bridge
+   with the erased parameter no longer emits a phantom duplicate
+   (H96).
+9. **ObjectFactory abstains** (class-1): `isBindableShape` excludes
+   `ObjectFactory` alongside Provider/ObjectProvider — Spring supplies
+   its own deferred resolver (H97); an `ObjectFactory` stub
+   accompanies the fixture.
+
+Gates at `503264b7`/`f499ecaf`: adapter-test exit 0 (335 tests, zero
+failures), java-lint exit 0; the H lane is 134/134 (logs
+`/tmp/269-adapter-test-24.log`, `/tmp/269-java-lint-24.log`).
