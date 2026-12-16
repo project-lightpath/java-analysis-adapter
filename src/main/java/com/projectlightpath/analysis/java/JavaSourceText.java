@@ -46,56 +46,96 @@ final class JavaSourceText {
    */
   static String normalizeLiteralAware(String source) {
     StringBuilder out = new StringBuilder(source.length());
-    boolean stringLiteral = false;
-    boolean textBlock = false;
-    boolean characterLiteral = false;
-    boolean escaped = false;
-    boolean pendingSpace = false;
-    for (int index = 0; index < source.length(); index++) {
+    new WhitespaceNormalizer(source, out).run();
+    return out.toString();
+  }
+
+  /**
+   * The CR5-2 normalizer's scan state (the LiteralMasker mode set):
+   * string, char, escaped quotes, and text blocks, plus the
+   * outside-literal whitespace collapse.
+   */
+  private static final class WhitespaceNormalizer {
+    private final String source;
+    private final StringBuilder out;
+    private boolean stringLiteral;
+    private boolean textBlock;
+    private boolean characterLiteral;
+    private boolean escaped;
+    private boolean pendingSpace;
+
+    WhitespaceNormalizer(String source, StringBuilder out) {
+      this.source = source;
+      this.out = out;
+    }
+
+    void run() {
+      for (int index = 0; index < source.length(); index++) {
+        char current = source.charAt(index);
+        if (textBlock) {
+          index += consumeTextBlock(index);
+        } else if (startsTextBlock(index)) {
+          index += startTextBlock();
+        } else if (inLiteral()) {
+          consumeLiteral(current);
+        } else {
+          consumeOutsideLiteral(current);
+        }
+      }
+    }
+
+    private int consumeTextBlock(int index) {
+      flushSpace();
       char current = source.charAt(index);
-      if (textBlock) {
-        pendingSpace = flushSpace(out, pendingSpace);
-        if (source.startsWith("\"\"\"", index) && !escaped) {
-          out.append("\"\"\"");
-          textBlock = false;
-          index += 2;
-        } else {
-          out.append(current);
-          escaped = current == '\\' && !escaped;
-          if (current != '\\') {
-            escaped = false;
-          }
-        }
-        continue;
-      }
-      if (!stringLiteral && !characterLiteral && source.startsWith("\"\"\"", index)) {
-        pendingSpace = flushSpace(out, pendingSpace);
+      if (source.startsWith("\"\"\"", index) && !escaped) {
         out.append("\"\"\"");
-        textBlock = true;
-        escaped = false;
-        index += 2;
-        continue;
+        textBlock = false;
+        return 2;
       }
-      if (stringLiteral || characterLiteral) {
-        pendingSpace = flushSpace(out, pendingSpace);
-        out.append(current);
-        if (!escaped
-            && (stringLiteral && current == '"'
-                || characterLiteral && current == '\'')) {
-          stringLiteral = false;
-          characterLiteral = false;
-        } else if (current == '\\' && !escaped) {
-          escaped = true;
-        } else {
-          escaped = false;
-        }
-        continue;
+      out.append(current);
+      escaped = current == '\\' && !escaped;
+      return 0;
+    }
+
+    private int startTextBlock() {
+      flushSpace();
+      out.append("\"\"\"");
+      textBlock = true;
+      escaped = false;
+      return 2;
+    }
+
+    private boolean startsTextBlock(int index) {
+      return !stringLiteral && !characterLiteral && source.startsWith("\"\"\"", index);
+    }
+
+    private boolean inLiteral() {
+      return stringLiteral || characterLiteral;
+    }
+
+    private void consumeLiteral(char current) {
+      flushSpace();
+      out.append(current);
+      if (literalEnds(current)) {
+        stringLiteral = false;
+        characterLiteral = false;
+      } else {
+        escaped = current == '\\' && !escaped;
       }
+    }
+
+    private boolean literalEnds(char current) {
+      return !escaped
+          && (stringLiteral && current == '"'
+              || characterLiteral && current == '\'');
+    }
+
+    private void consumeOutsideLiteral(char current) {
       if (Character.isWhitespace(current)) {
         pendingSpace = true;
-        continue;
+        return;
       }
-      pendingSpace = flushSpace(out, pendingSpace);
+      flushSpace();
       out.append(current);
       if (current == '"') {
         stringLiteral = true;
@@ -105,14 +145,13 @@ final class JavaSourceText {
         escaped = false;
       }
     }
-    return out.toString();
-  }
 
-  private static boolean flushSpace(StringBuilder out, boolean pendingSpace) {
-    if (pendingSpace) {
-      out.append(' ');
+    private void flushSpace() {
+      if (pendingSpace) {
+        out.append(' ');
+        pendingSpace = false;
+      }
     }
-    return false;
   }
 
   /** Finds the matching delimiter while ignoring quoted strings. */

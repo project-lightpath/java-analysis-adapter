@@ -305,29 +305,34 @@ final class RegistrationCallSiteTextualScanning {
   private static boolean bareLambdaNamesake(String body, String simpleName) {
     int arrow = body.indexOf("->");
     while (arrow >= 0) {
-      int paramEnd = arrow - 1;
-      while (paramEnd >= 0 && Character.isWhitespace(body.charAt(paramEnd))) {
-        paramEnd--;
-      }
-      if (paramEnd >= 0) {
-        char last = body.charAt(paramEnd);
-        if (last == ')') {
-          // The parenthesized lambda form — the paren loop's job.
-        } else if (Character.isJavaIdentifierPart(last)) {
-          int start = paramEnd;
-          while (start > 0
-              && Character.isJavaIdentifierPart(body.charAt(start - 1))) {
-            start--;
-          }
-          if (body.substring(start, paramEnd + 1).equals(simpleName)
-              && !isSwitchLabel(body, start)) {
-            return true;
-          }
-        }
+      if (bareArrowCandidateMatches(body, arrow, simpleName)) {
+        return true;
       }
       arrow = body.indexOf("->", arrow + 2);
     }
     return false;
+  }
+
+  /**
+   * CR5-3: one arrow's bare candidate — the token immediately before it
+   * (paren forms are the paren loop's job and are declined there).
+   */
+  private static boolean bareArrowCandidateMatches(
+      String body, int arrow, String simpleName) {
+    int paramEnd = arrow - 1;
+    while (paramEnd >= 0 && Character.isWhitespace(body.charAt(paramEnd))) {
+      paramEnd--;
+    }
+    if (paramEnd < 0 || body.charAt(paramEnd) == ')'
+        || !Character.isJavaIdentifierPart(body.charAt(paramEnd))) {
+      return false;
+    }
+    int start = paramEnd;
+    while (start > 0 && Character.isJavaIdentifierPart(body.charAt(start - 1))) {
+      start--;
+    }
+    return body.substring(start, paramEnd + 1).equals(simpleName)
+        && !isSwitchLabel(body, start);
   }
 
   /**
