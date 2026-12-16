@@ -291,12 +291,27 @@ UNREADABLE feeds the health gate).
   no DEFINITE delegate).
 **(c) Probes:** duplicate qualified declarations across two declared
 roots (illegal Java — the parser accepts; assert the abstain);
-unreadable directory (chmod 000 in a scratch probe — assert
-UNPROVABLE and the attribute); missing TEST-scope root (assert the
-health attribute appears on affected facts — both the rung-8
-PROVEN-blocked shape AND the rung-3 uniqueness-degraded shape — while
-the scan's DEFINITE facts elsewhere are untouched).
+unreadable binary input (a CORRUPT JAR as a declared classpath entry —
+deterministic, unlike chmod on a root-run host; assert UNPROVABLE and
+the reason); missing TEST-scope root (assert the health attribute
+appears on affected facts — both the rung-8 PROVEN-blocked shape AND
+the rung-3 uniqueness-degraded shape — while the scan's DEFINITE facts
+elsewhere are untouched).
 **Test cells:** one per shape above.
+
+**The CR-…954 narrowing amendment (implementation-review round 1,
+MAJOR-1):** the fact-level propagation is implemented on the ROUTE
+lane — the one lane with a native per-fact evidence channel (the
+marker evidence's diagnostics carry `missing_declared_root:` /
+`unparsed_declared_file:` / `unreadable_binary_input:` reasons,
+pinned by the markerEvidenceCarriesHealthReasons cell). The FES, Arc,
+and repository lanes consume the ladder inside boolean-returning
+gates with no reachable fact-attribute seam — threading the reasons
+through them is the same cross-cutting redesign as the scan-global
+diagnostic (both owner-flagged escalations, standing). The
+conservative verdict is unchanged in every lane (the AGENTS floor);
+what is deferred is only the per-fact REASON visibility on those
+three lanes.
 
 ### GROUP E — the performance fold (CR-4938266942 MINOR)
 
