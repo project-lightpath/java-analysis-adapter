@@ -1,4 +1,4 @@
-# PLAN-243-CR3-R18 — the call-site discrimination conjunct (bot 4950762814 on 4935586428)
+# PLAN-243-CR3-R18 — the call-site discrimination conjunct (bot 4950954454 on 4935586428; the superseded earlier escalation 4950762814)
 
 Branch `issue-243-heavy-lifts-v2` (head `07a8d609`, pushed, gates green).
 The bot's third escalation on the extraction-completeness thread,
@@ -144,7 +144,8 @@ RECEIPTED RESIDUAL — RE-DERIVED ROUND 3 BY RUN (the probes P1-P3,
 - Controls re-run green: K234 a-e, K235 a-b, K184/K185/K188/K188b/
   K199/K200/K213/K226 (the full neighborhood — the arity conjunct
   must not over-abstain any existing attestation; K188b/K199/K200
-  are the receiver-bearing discriminators).
+  are the receiver-bearing CONTROL cells — none discriminates the
+  A+1 arm, the REV-2 finding-2 receipt).
 - Mutations (re-derived round 3 by run): M61 (remove the arity
   conjunct — revert to the R17 multiset) → K236 reds (its only
   expected kill); M62 (the A+1-arm-only kill) → K236r reds ONLY;
@@ -165,7 +166,7 @@ RECEIPTED RESIDUAL — RE-DERIVED ROUND 3 BY RUN (the probes P1-P3,
   abstains the same phantom either way), so K236's GREEN run
   exercises exactly the M59 path; an EVIDENCE-time one-shot M59
   run over K236/K235b + the neighborhood (expecting ZERO reds)
-  receiptes the equivalence by run, not inspection alone. The R17 exact-partition receipt (M59
+  receipts the equivalence by run, not inspection alone. The R17 exact-partition receipt (M59
   kills K235b) is SUPERSEDED at GREEN with a pointer here; Fix
   A's unconditional placement is RECEIPTED as defensive with a
   decline-direction-only difference post-R18 (its live pin
@@ -207,8 +208,10 @@ RECEIPTED RESIDUAL — RE-DERIVED ROUND 3 BY RUN (the probes P1-P3,
 (c) Varargs: `init(String... a)` — index parameterTypes size 1
   (erased array), extractor raw arity 1 (PROBE the captured
   parameters text).
-(d) javac legality of the K236 fixtures on the pinned JDKs (the
-  self-call overload resolution inside the missed override).
+(d) RESOLVED (round-1, by run on BOTH pinned JDKs 17 AND 25;
+  receipted in the K236/K236b cell entries): javac legality of
+  the K236 fixtures (the self-call overload resolution inside
+  the missed override).
 
 ## Blast radius
 
@@ -278,13 +281,19 @@ The arity machinery (receiverTolerantArity) is REUSED, not copied
 ## Gates/loop
 
 Plan-review loop > 90 BEFORE implementation; RED (K236 red by run),
-GREEN, mutation M61 (+ M57-M60 re-verified), full gates; impl review
-+ fresh-eyes; push; receipt on the bot's 4950762814 reply;
-@coderabbitai full review; never resolve the thread ourselves.
+GREEN, mutations M61 + M62 (+ M57/M58/M60 re-verified), full gates;
+the ONE-SHOT M59 run at EVIDENCE over K236/K235b + the neighborhood
+(zero reds expected — the composition receipt, by run not
+inspection); impl review + fresh-eyes; push; the receipt on the
+bot's 4950954454 reply (the open demand thread; 4950762814 is the
+superseded earlier escalation); @coderabbitai full review; never
+resolve the thread ourselves.
 
 ## Revision log
 
-- REV 1 (2026-12-16): consolidated from the bot's 4950762814 reply,
+- REV 1 (2026-12-16; the demand thread later re-escalated as
+  4950954454 — the REV-6 disambiguation): consolidated from the
+  bot's 4950762814 reply,
   the R17 fresh-eyes probe receipts (the phantom arity-0 rule), and
   the receiverTolerantArity read (:1815-1829, its three-site
   precedent javadoc).
@@ -374,3 +383,21 @@ GREEN, mutation M61 (+ M57-M60 re-verified), full gates; impl review
   7. (MINOR) The residual paragraph gains the windowed-check
      structural guarantee (the phantom key is always TEXT — the
      init(Foo .class) spelling is closed by the same mechanism).
+- REV 6 (2026-12-16): adversarial plan-review round 5 folded (5
+  doc-level findings, conf 91; all seven REV-5 folds verified
+  landed, the design substance verified exact against the code):
+  1. (MODERATE) The demand-comment ID made consistent — the body
+     now cites 4950954454 (the open demand thread) at the title
+     and the receipt step; 4950762814 annotated as the superseded
+     earlier escalation; the REV-1 log entry annotated.
+  2. (MODERATE) The Gates/loop mutation checklist corrected —
+     M62 added (the receiver-arm's only mutation pin), M59
+     removed from the mutation list (receipted kill-less) and
+     the EVIDENCE-time one-shot M59 run added to the operational
+     sequence (zero reds expected).
+  3. (MINOR) The TDD-cells "receiver-bearing discriminators"
+     wording corrected — K188b/K199/K200 are CONTROL cells
+     (none discriminates the A+1 arm).
+  4. (MINOR) Probes (d) marked RESOLVED with a pointer (the
+     round-1 by-run receipt on both JDKs).
+  5. (MINOR) The fold-6 "receiptes" typo fixed.
