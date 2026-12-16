@@ -146,6 +146,12 @@ public final class SpringBindingMetadataCapture {
       // Fall back to the run-argument form when the constructor API is
       // unavailable (the test stub's legacy path).
       Object context;
+      // CodeRabbit round-24: a FAILURE from the application itself (a
+      // runner throwing, a startup exception) must NOT be retried — the
+      // legacy fallback would boot a SECOND context, re-running runners
+      // and potentially succeeding where the first boot failed. Only
+      // API-shape failures (NoSuchMethodException from an old Boot)
+      // take the fallback; application failures fail the capture.
       try {
         Object app = springApp.getConstructor(Class[].class)
             .newInstance(new Object[] {new Class<?>[] {appClass}});
@@ -156,10 +162,19 @@ public final class SpringBindingMetadataCapture {
         springApp.getMethod("setWebApplicationType", webType).invoke(app, none);
         context = springApp.getMethod("run", String[].class)
             .invoke(app, (Object) new String[0]);
-      } catch (Throwable legacyBoot) {
-        Method run = springApp.getMethod("run", Class.class, String[].class);
-        context = run.invoke(null, appClass,
-            new String[] {"--spring.main.web-application-type=none"});
+      } catch (Throwable bootFailure) {
+        Throwable cause = bootFailure.getCause() != null
+            ? bootFailure.getCause() : bootFailure;
+        if (cause instanceof NoSuchMethodException
+            || cause instanceof ClassNotFoundException) {
+          // The API surface is missing (an old Boot or the test stub):
+          // the run-argument form is the LEGACY path.
+          Method run = springApp.getMethod("run", Class.class, String[].class);
+          context = run.invoke(null, appClass,
+              new String[] {"--spring.main.web-application-type=none"});
+        } else {
+          throw bootFailure;
+        }
       }
       if (context == null) {
         System.err.println("capture: context refresh failed (no context returned)");
@@ -524,7 +539,19 @@ public final class SpringBindingMetadataCapture {
       Class<?> activeType =
           (Class<?>) invoke(factory, "getType", activeName, Boolean.FALSE);
       if (activeType != null) {
-        String activeKey = activeType.getName();
+        // CodeRabbit round-24: count by the SOURCE-resolved identity (the
+        // definition class), not the runtime proxy class — a proxied bean
+        // and its lazy sibling share the source class.
+        Object activeDef = invoke(factory, "getBeanDefinition", activeName);
+        Class<?> sourceType = activeType;
+        if (activeDef != null) {
+          try {
+            sourceType = resolveSourceType(activeType, activeDef, packages);
+          } catch (Throwable sourceUnresolved) {
+            sourceType = activeType;
+          }
+        }
+        String activeKey = sourceType.getName();
         Integer activeCount = activeTypeCounts.get(activeKey);
         activeTypeCounts.put(activeKey, activeCount == null
             ? Integer.valueOf(1) : Integer.valueOf(activeCount + 1));
@@ -542,7 +569,13 @@ public final class SpringBindingMetadataCapture {
       if (definedType == null) {
         continue;
       }
-      String definedKey = definedType.getName();
+      Class<?> definedSourceType = definedType;
+      try {
+        definedSourceType = resolveSourceType(definedType, definedDef, packages);
+      } catch (Throwable definedSourceUnresolved) {
+        definedSourceType = definedType;
+      }
+      String definedKey = definedSourceType.getName();
       Integer definedCount = definedTypeCounts.get(definedKey);
       definedTypeCounts.put(definedKey, definedCount == null
           ? Integer.valueOf(1) : Integer.valueOf(definedCount + 1));
@@ -1157,13 +1190,33 @@ public final class SpringBindingMetadataCapture {
     return false;
   }
 
-  /** True when the point carries @Lazy (resolution deferred to first use). */
+  /** True when the point carries @Lazy — directly or through a composed
+   *  annotation (CodeRabbit round-24) — with cycle protection. */
   private static boolean hasLazy(Annotation[] annotations, Class<?> lazyAnnotation) {
     if (annotations == null || lazyAnnotation == null) {
       return false;
     }
     for (Annotation annotation : annotations) {
-      if (lazyAnnotation.isInstance(annotation)) {
+      if (lazyAnnotation.isInstance(annotation)
+          || carriesMetaAnnotation(annotation.annotationType(), lazyAnnotation,
+              new LinkedHashSet<String>())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Walks the meta-annotation graph with cycle protection (round-24). */
+  private static boolean carriesMetaAnnotation(Class<? extends Annotation> type,
+      Class<?> target, Set<String> visited) {
+    if (type == null || !visited.add(type.getName())) {
+      return false;
+    }
+    for (Annotation meta : type.getAnnotations()) {
+      if (target.isInstance(meta)) {
+        return true;
+      }
+      if (carriesMetaAnnotation(meta.annotationType(), target, visited)) {
         return true;
       }
     }
@@ -1679,8 +1732,13 @@ public final class SpringBindingMetadataCapture {
           if (lowerArguments.length != otherArguments.length) {
             return true;
           }
+          // CodeRabbit round-24: the candidate argument must ACCEPT the
+          // whole lower bound — the comparison direction is the OUTER
+          // ? super's (the other accepts the lower), not the inner
+          // upper-bound's. Test whether OTHER satisfies LOWER.
           for (int i = 0; i < lowerArguments.length; i++) {
-            if (!argumentCompatible(lowerArguments[i], otherArguments[i], substitution)) {
+            if (!lowerArgumentAccepts(lowerArguments[i], otherArguments[i],
+                substitution)) {
               return false;
             }
           }
@@ -1726,6 +1784,56 @@ public final class SpringBindingMetadataCapture {
       }
     }
     return true;
+  }
+
+  /**
+   * The ? super bound's argument accepts the candidate's argument
+   * (CodeRabbit round-24): for the outer ? super List<Integer>, the
+   * candidate List<Integer> does NOT satisfy ? super List<? extends Number>
+   * when the inner ? extends Number's upper bound (Number) does not
+   * accept Integer via the LOWER-BOUND direction. Verify the candidate's
+   * argument is a supertype-instantiation of the bound's argument.
+   */
+  private static boolean lowerArgumentAccepts(Type boundArgument,
+      Type candidateArgument, Map<TypeVariable<?>, Type> substitution) {
+    Type resolvedCandidate = resolveThrough(candidateArgument, substitution);
+    if (isUnresolved(boundArgument) || isUnresolved(resolvedCandidate)) {
+      return false;
+    }
+    if (boundArgument instanceof WildcardType) {
+      // A wildcard in the bound's argument position under ? super: the
+      // candidate must satisfy the wildcard's direction relative to the
+      // outer lower bound. Conservative: only accept when the candidate
+      // equals the bound's argument or satisfies both wildcard bounds in
+      // the ? super direction (the candidate must be a SUPERTYPE of the
+      // lower bound's inner type).
+      if (resolvedCandidate instanceof WildcardType) {
+        WildcardType boundWildcard = (WildcardType) boundArgument;
+        WildcardType candidateWildcard = (WildcardType) resolvedCandidate;
+        // ? super List<? extends Number> accepts ? super List<Integer>:
+        // the candidate's lower bound must accept the bound's lower bound.
+        for (Type boundLower : boundWildcard.getLowerBounds()) {
+          if (boundLower instanceof Class && resolvedCandidate instanceof WildcardType) {
+            for (Type candidateLower : candidateWildcard.getLowerBounds()) {
+              if (candidateLower instanceof Class
+                  && !((Class<?>) candidateLower)
+                      .isAssignableFrom((Class<?>) boundLower)) {
+                return false;
+              }
+            }
+          }
+        }
+        return true;
+      }
+      return false;
+    }
+    if (boundArgument instanceof Class && resolvedCandidate instanceof Class) {
+      // The candidate must be a SUPERtype of the bound's argument
+      // (List<Integer> does not accept List<? extends Number>).
+      return ((Class<?>) resolvedCandidate)
+          .isAssignableFrom((Class<?>) boundArgument);
+    }
+    return boundArgument.equals(resolvedCandidate);
   }
 
   /**
@@ -1948,16 +2056,24 @@ public final class SpringBindingMetadataCapture {
     if (type.isArray()) {
       return false;
     }
-    String simpleName = type.getSimpleName();
-    if ("Provider".equals(simpleName) || "ObjectProvider".equals(simpleName)) {
+    // CodeRabbit round-24: provider wrappers are identified by their
+    // Spring/JSR-330 FQCN, not by simple name — an application's own
+    // demo.Provider or demo.ObjectProvider bean stays eligible.
+    String name = type.getName();
+    if ("javax.inject.Provider".equals(name)
+        || "org.springframework.beans.factory.ObjectProvider".equals(name)) {
       return false;
     }
     // CodeRabbit round-23: Spring supplies its OWN deferred resolver for
     // ObjectFactory injection points — the injected object is the
     // resolver, never the bean the erased lookup matches.
-    if ("ObjectFactory".equals(simpleName)) {
+    if ("org.springframework.beans.factory.ObjectFactory".equals(name)) {
       return false;
     }
+    // CodeRabbit round-24: ObjectFactory by simple name is NOT excluded —
+    // only the Spring FQCN is (an application's own ObjectFactory stays
+    // eligible); java.util.Optional remains excluded by class identity
+    // (round-17, compared against java.util.Optional.class).
     // Class identity, not simple name (CodeRabbit round-17): an
     // application's own demo.Optional type stays eligible; only
     // java.util.Optional — which Spring unwraps — abstains.

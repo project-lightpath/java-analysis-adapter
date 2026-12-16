@@ -226,21 +226,23 @@ class SpringBindingMetadataCaptureTest {
 
   @Test
   void h7ProviderParameterAbstains() throws Exception {
-    // R3-2: the fixture registers a type-matching instantiated singleton
-    // AND the dependency edge, so ONLY isBindableShape's provider rule
-    // prevents the binding row.
+    // R3-2 (round-24 rework): the provider exclusion matches the JSR-330
+    // FQCN javax.inject.Provider, not a simple name — the fixture uses the
+    // real interface, and a type-matching singleton plus the edge stand so
+    // ONLY isBindableShape's provider rule prevents the binding row.
     JsonNode envelope = capture(new Fixture()
         .bean("providerService", "demo.ProviderService",
             new String[] {"providerImpl"})
         .bean("providerImpl", "demo.ProviderImpl", new String[0])
         .sources(
             "package demo;\n"
-                + "public interface Provider {}\n",
-            "package demo;\n"
-                + "public class ProviderImpl implements Provider {}\n",
+                + "public class ProviderImpl\n"
+                + "    implements javax.inject.Provider {\n"
+                + "  public Object get() { return null; }\n"
+                + "}\n",
             "package demo;\n"
                 + "public class ProviderService {\n"
-                + "  public ProviderService(Provider provider) {}\n"
+                + "  public ProviderService(javax.inject.Provider provider) {}\n"
                 + "}\n")
         .appPackages("demo"));
     assertEquals(0, envelope.path("resolvedBindings").size());
