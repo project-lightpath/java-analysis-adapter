@@ -1,6 +1,6 @@
 # PLAN_264_12 — The CodeRabbit round: 15 findings consolidated (the coderabbit-review-loop plan)
 
-PR #286, CodeRabbit's inline review (15 comments: 8 Major, 7 Minor).
+PR #286, CodeRabbit's inline review (15 comments: 10 Major, 5 Minor (the round-2 tally correction)).
 For EVERY finding: (a) the bot's requirement restated VERBATIM as the
 spec of record (the bolded ask), (b) the sibling sweep, (c) the
 empirical probes, (d) the stale-prose audit. Triage verdicts are
@@ -222,6 +222,11 @@ co-annotation (header ⇒ no method arm), ArcVeto (header ⇒ none),
 repository, route arms — all pass the MethodInfo (or null) after
 GROUP E's restructure.
 
+**The third adapter state (round-2 minor-2):** an owner-chain level
+whose `TypeInfo` is not found in the file (today: blank header ⇒
+`false`, no abstention) is DISTINCT from the null (abstain) and empty
+(no namesake) sentinels — pinned by its own cell so the three states
+are never conflated.
 **(c) Probes:** the four CR-…125 error shapes each pin a red-first
 cell against the OLD regex (generic return on a non-generic method,
 overload pairs in one window, `<Path extends Comparable<String>>`,
@@ -251,8 +256,10 @@ names. Rejected-shape behavior asserted by cells, never inspection.
   be visible.")
 
 **(b) Sibling sweep:** `resolveQualified`'s duplicate-abstain covers
-its two callers (the inherited resolution, the static-on-demand base
-resolution). The binary-health unreadable-directory check covers
+its THREE consumer paths (round-2 minor-3): the inherited resolution,
+the static-on-demand base resolution, and
+`resolveSamePackageUnique`'s qualified re-lookup — the fix placed
+inside `resolveQualified` covers all three. The binary-health unreadable-directory check covers
 `declaredUniverseHealthy`'s applicationClasses guard AND every
 `binaryEntryDeclares`/`dependencyContains` directory branch
 (the shared helper — a tri-state result: FOUND / ABSENT / UNREADABLE;
