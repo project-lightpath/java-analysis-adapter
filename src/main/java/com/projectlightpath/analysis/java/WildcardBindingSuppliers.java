@@ -257,7 +257,7 @@ final class WildcardBindingSuppliers {
         }
       }
     }
-    return namesPackage ? Branch.NAMES : Branch.ABSTENT;
+    return namesPackage ? Branch.NAMES : Branch.ABSENT;
   }
 
   /**

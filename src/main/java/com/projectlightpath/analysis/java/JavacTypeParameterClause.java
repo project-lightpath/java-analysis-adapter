@@ -135,6 +135,7 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
       Set<String> names = clauseNames(header.substring(clauseStart + 1, end));
       return names == null ? unparsed() : new JavacTypeParameterClause(false, names);
     }
+    return unparsed();
   }
 
   /**
