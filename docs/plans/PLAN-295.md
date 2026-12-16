@@ -43,15 +43,16 @@ Concrete case: CVE-2022-1471, `org.yaml.snakeyaml.Yaml#<init>()V`.
   does not warrant a new abstraction; the map IS the profile registry. A
   future second language (python, VPE consumer) may promote the map to a
   type — recorded as residual R2.
-- **D4 — `kind: null` or empty is null/blank-checked BEFORE the vocabulary
-  `contains`, mirroring the relationship guard** at `AnalysisManifest.java:82-88`
-  ("an immutable Set.of throws NPE on contains(null), bypassing this
-  validation"). A naive `KINDS_BY_LANGUAGE.get(lang).contains(null)` NPEs —
-  the rejection must be a validation error, not an NPE (review round 1,
-  finding 2). Same class audit: every `Set.of`/`Map.of` lookup in this
-  validation (`RELATIONSHIPS.contains`, the new vocabulary `contains`) is
-  null-guarded first; `KINDS_BY_LANGUAGE.get(effectiveLanguage)` cannot miss
-  because D2 validates the language before the lookup.
+- **D4 — `kind: null` or empty is null-checked BEFORE the vocabulary
+  `contains`** so the rejection carries the validation message rather
+  than being a silent vocabulary miss (under the ordered `List` of D5a,
+  `contains(null)` would simply return false; under the original `Set`
+  design it would have thrown NPE — the guard mirrors the relationship
+  null-check at `AnalysisManifest.java:82-88`, which retains its Set.of
+  NPE hazard). Same class audit: every collection lookup in this
+  validation (`RELATIONSHIPS.contains`, the vocabulary `contains`) is
+  null-guarded first; `KINDS_BY_LANGUAGE.get(effectiveLanguage)` cannot
+  miss because D2 validates the language before the lookup.
 - **D5a — new kind error message template** (review round 2, finding 4;
   ordering pinned in round 3, finding 4), satisfying M11/M12's assertions
   and M4's `contains("kind")`:
