@@ -248,10 +248,11 @@ final class GeneratedRouterDslMatrixTest {
             """.formatted(pkg));
         // The lib compile needs the variant's ServerRequest stub on its
         // classpath: compile the stub alongside the handler.
+        Path originClasses = temp.resolve(variant + "-classpath-origin-classes");
         RegistrationCallSiteMatrixSupport.compile(
             List.of(root.resolve(pkg.replace('.', '/')).resolve("ServerRequest.java"),
                 libRoot.resolve("demo/LibHandler.java")),
-            temp.resolve("classes"));
+            originClasses);
         // CR2-1: the config compile-clean precheck — the fixture's
         // RouteConfig compiles against the stub tree + the compiled
         // LibHandler on the classpath (a compile failure here fails the
@@ -265,7 +266,7 @@ final class GeneratedRouterDslMatrixTest {
                 root.resolve("org/springframework/context/annotation/Configuration.java"),
                 root.resolve("demo/RouteConfig.java")),
             temp.resolve(variant + "-classpath-origin-configcheck"),
-            temp.resolve("classes"));
+            originClasses);
         SemanticCallFacts facts = routerFacts(temp, root, true);
         // CR-m5: assert the LIB handler's absence — an incorrect
         // demo.LibHandler#handle fact must fail this cell.
@@ -445,7 +446,7 @@ final class GeneratedRouterDslMatrixTest {
             public class RouteConfig {
               private final DemoHandler handler = new DemoHandler();
               @Bean
-              public RouterFunction<String> routes() {
+              public RouterFunction<Comparable<String>> routes() {
                 return RouterFunctions.route(RequestPredicates.GET("/x"), handler::handle);
               }
             }
@@ -456,6 +457,18 @@ final class GeneratedRouterDslMatrixTest {
                 .noneMatch(item -> item.relationshipType().equals("framework_entrypoint")
                     && item.modelRule().equals("spring-router-function")),
             "no router-handler fact may mint (facts: " + facts.frameworkFacts() + ")");
+        // The TYPEVAR-arm pin (the impl-review round-4 fold): the
+        // RouteConfig compiles CLEAN (RouterFunction<Comparable<String>>
+        // binds the bare reference), so the ONLY path to no-fact is the
+        // walk's TYPEVAR arm declining — and the handler-file diagnostic
+        // (reachable ONLY through handlerErrorDeclines) proves the arm
+        // ran. Deleting the arm lets the site mint and BOTH assertions
+        // fail.
+        assertTrue(facts.diagnostics().stream()
+                .anyMatch(item -> item.code().equals("router_scan_source_error")
+                    && item.path().endsWith("DemoHandler.java")),
+            "the handler file's error must be visible (the TYPEVAR arm"
+                + " declined it — diagnostics: " + facts.diagnostics() + ")");
       }));
       tests.add(cell(row, "12-erroring-config-emits-diagnostic", () -> {
         // CR-M5 (CodeRabbit round 1): a javac error in the router CONFIG

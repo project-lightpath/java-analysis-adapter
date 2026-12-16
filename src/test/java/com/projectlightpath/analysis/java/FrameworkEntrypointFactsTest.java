@@ -880,7 +880,7 @@ final class FrameworkEntrypointFactsTest {
         import org.springframework.web.servlet.function.ServerRequest;
         public class DemoHandler {
           public <T extends Comparable<T>> Comparable<T> handle(ServerRequest request) {
-            return "x";
+            return null;
           }
         }
         """);
