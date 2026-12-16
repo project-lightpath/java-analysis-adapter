@@ -794,3 +794,25 @@ carry this reference on the delegation-scope threads.
 Gates at `f9d35eb1`: adapter-test exit 0 (333 tests, zero failures),
 java-lint exit 0; the H lane is 122/122 (logs
 `/tmp/269-adapter-test-20.log`, `/tmp/269-java-lint-20.log`).
+
+## CodeRabbit re-review round 19 (head b7d67542, 12:34Z)
+
+Two follow-ups (the getInstanceSupplier thread resolved with thanks):
+
+1. **Inherited property values** (Major, reopened): both
+   definition-surface checks — `hasConfiguredConstructorArguments` and
+   `hasExplicitPropertyValue` — read the MERGED definition: a
+   reflective `getMergedBeanDefinition(name)` on the factory
+   (ConfigurableBeanFactory's surface) falling back to the raw
+   definition, so a PARENT's property value survives the merge into
+   the effective definition Spring uses. **H87** pins the parent-child
+   shape (the overridden setter abstains although the child definition
+   carries no value); the mini models the merge. Interim status: same
+   as round-18 — the delegation refactor is tracked in #297.
+2. **H79 fixture** (Minor): corrected to `staticProducer` so the
+   declared `Optional<Repo>` factory method actually resolves (their
+   review noted the `.producer` registration could not).
+
+Gates at `d29f45f1`: adapter-test exit 0 (333 tests, zero failures),
+java-lint exit 0; the H lane is 123/123 (logs
+`/tmp/269-adapter-test-21.log`, `/tmp/269-java-lint-21.log`).
