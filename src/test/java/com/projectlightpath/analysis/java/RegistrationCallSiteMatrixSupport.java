@@ -223,7 +223,26 @@ final class RegistrationCallSiteMatrixSupport {
         metadataObserved ? List.of("spring-router-function-registrations") : List.of());
   }
 
+  /**
+   * Router facts for one fixture root with an OVERRIDDEN applicationClasses
+   * (the classpath-origin cell: the scan's javac classpath carries the
+   * compiled LibHandler so the handler resolves to a CLASS-FILE element —
+   * the provenance rule's premise; the round-5 review fold).
+   */
+  static SemanticCallFacts routerFacts(
+      Path temp, Path sourceRoot, boolean metadataObserved, Path applicationClasses) {
+    return analyze(
+        temp, sourceRoot,
+        metadataObserved ? List.of("spring-router-function-registrations") : List.of(),
+        applicationClasses);
+  }
+
   private static SemanticCallFacts analyze(Path temp, Path sourceRoot, List<String> metadataIds) {
+    return analyze(temp, sourceRoot, metadataIds, temp.resolve("classes"));
+  }
+
+  private static SemanticCallFacts analyze(
+      Path temp, Path sourceRoot, List<String> metadataIds, Path applicationClasses) {
     List<AnalysisContext.FrameworkMetadata> metadata = metadataIds.stream()
         .map(id -> new AnalysisContext.FrameworkMetadata(
             id, "source_annotations", AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
@@ -235,7 +254,7 @@ final class RegistrationCallSiteMatrixSupport {
         .fixtureId("k267-generated-matrix")
         .javaRelease(17)
         .repositoryRoot(temp)
-        .applicationClasses(temp.resolve("classes"))
+        .applicationClasses(applicationClasses)
         .selectedProfile("production")
         .analysisScope(AnalysisContext.Scope.PRODUCTION)
         .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)

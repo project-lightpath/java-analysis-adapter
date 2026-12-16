@@ -267,8 +267,14 @@ final class GeneratedRouterDslMatrixTest {
                 root.resolve("demo/RouteConfig.java")),
             temp.resolve(variant + "-classpath-origin-configcheck"),
             originClasses);
-        SemanticCallFacts facts = routerFacts(temp, root, true);
-        // CR-m5: assert the LIB handler's absence — an incorrect
+        SemanticCallFacts facts = routerFacts(temp, root, true, originClasses);
+        // CR-m5 + the round-5 fold: the scan's javac classpath now CARRIES
+        // the compiled LibHandler (applicationClasses = originClasses), so
+        // the handler resolves to a CLASS-FILE element and the decline
+        // fires at the PROVENANCE rule — not at unresolved-symbol (the
+        // pre-round-5 shape) and not at the error-drop (the precheck
+        // proves the config compiles clean against the same classes).
+        // Assert the LIB handler's absence — an incorrect
         // demo.LibHandler#handle fact must fail this cell.
         assertTrue(RegistrationCallSiteMatrixSupport
                 .entrypoints(facts, "demo.LibHandler#handle").isEmpty(),
