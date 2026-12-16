@@ -1189,3 +1189,81 @@ authorization).
 - **The RED `make java-lint` gate clause:** §12's cells land under
   the §8 gate discipline (java-lint at RED; the full adapter-test
   at GREEN).
+
+## 12.2 The CodeRabbit round-4 fold (PR #282, review 6364567186 /
+discussion_r4939640967 — the SL matrix's adapter-level gap)
+
+CodeRabbit's finding, triaged VALID: PLAN-267 §5 (the round-2 F8
+ruling) requires the generated cells to pin behavior AT THE ANALYZE
+LEVEL (end-to-end through the adapter pipeline), but
+GeneratedServiceLoaderMatrixTest cells 1–6 call
+`JavacRegistrationCallSiteResolver.sites(scanner)` directly and
+cells 7–8 call `ServiceLoaderDescriptorScanner.resolve` with a
+hand-built scan — resolution-level pinning only. The requested
+fold: adapter-level assertions for those cases AND the matched
+loader pair, including the `callSiteBound` evidence attribute.
+
+- **The observable:** an adapter run over a graph carrying a
+  `service_loader` edge resolves the edge through
+  `ProviderFactNormalizer.callFact` → `resolve`, and the resulting
+  provider fact carries a `service_loader_resolution` evidence whose
+  attributes expose exactly the resolver-level distinctions:
+  `callSiteBound` (true iff a sole load site binds on the edge's
+  statement — line-gated), `classLoaderSelection`
+  (`default_context` vs `explicit`), `descriptorStatus`
+  (`not_observed` without a descriptor), plus
+  `service_loader_scan_diagnostic` evidence for scan-global
+  diagnostics and the certainty ladder (`isUnique`).
+- **The fold: SEVEN NEW adapter-level twin cells appended to the SL
+  matrix (ZERO edits to cells 1–10 — the resolver-level cells stay;
+  they pin the resolution contract, the twins pin the pipeline):**
+  - `11-canonical-site-admit-adapter-level` — cell 7's one-liner
+    chain shape (`ServiceLoader.load(Object.class)` …
+    `value.record()` at line 4, edge line 4): the fact carries
+    `callSiteBound=true`, `classLoaderSelection=default_context`,
+    `descriptorStatus=not_observed`, certainty POSSIBLE (no
+    descriptor → `isUnique` false).
+  - `12-owner-fqn-lookalike-decline-adapter-level` — the
+    `a.Tools.ServiceLoader` lookalike fixture: `callSiteBound=false`
+    (no site binds — the owner-FQN decline rides the pipeline).
+  - `13-module-layer-overload-skip-adapter-level` — the two-arg
+    `ModuleLayer.boot()` overload: `callSiteBound=false`.
+  - `14-explicit-classloader-overload-adapter-level` — the two-arg
+    classloader overload with the chain:
+    `callSiteBound=true`, `classLoaderSelection=explicit`,
+    certainty POSSIBLE (the `explicitClassLoader` conjunct is the
+    sole blocker — the resolver-level cell 8's pin at the pipeline).
+  - `15-error-typed-literal-decline-adapter-level` —
+    `Missing.class` literal: `callSiteBound=false`, and the fact
+    evidence carries the `javac_source_error` scan diagnostic for
+    the Bridge file (the withSourceDiagnostics channel at the
+    pipeline).
+  - `16-per-file-error-fail-closed-adapter-level` — the Broken.java
+    fixture plus a CLEAN Bridge site: the Bridge edge binds
+    (`callSiteBound=true`) but the scan-global `javac_source_error`
+    for Broken.java keeps the certainty POSSIBLE and rides the fact
+    evidence (the AGENTS blast-radius rule, end-to-end).
+  - `17-provider-pair-adapter-level` — the matched pair at the
+    pipeline: the cell-10 clean-twin fixture (compiled
+    Api/ProviderImpl + `META-INF/services/demo.Api` under
+    applicationClasses) run in BOTH arms — the default-loader arm
+    resolves DEFINITE (`callSiteBound=true`,
+    `classLoaderSelection=default_context`), the explicit-loader
+    arm (the two-arg load) stays POSSIBLE
+    (`callSiteBound=true`, `classLoaderSelection=explicit`) — the
+    two-arm differential isolates the `explicitClassLoader` conjunct
+    at the analyze level, and both arms assert `callSiteBound`
+    (CodeRabbit's explicit ask).
+- **RED discipline:** all seven pin CURRENT pipeline behavior, so
+  they are expected to pass at RED (migration-identity pinning per
+  §5); any RED failure is a seam gap folded before GREEN and
+  receipted in the commit message.
+- **Context shape:** the twins follow cell 10's proven
+  SPRING_BOOT builder (no spring stubs needed — the clean twin
+  already runs stubless); the fixture sources reuse the
+  `RegistrationCallSiteMatrixSupport.write`/`compile` helpers and
+  the scanner() text-block sources of cells 1–8 verbatim where the
+  twin mirrors them.
+- **Protocol:** the same fold discipline — plan review, implement,
+  impl review, gates, push, INLINE REPLIES (no resolution without
+  authorization).
