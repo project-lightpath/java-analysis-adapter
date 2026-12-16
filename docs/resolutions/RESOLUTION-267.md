@@ -118,3 +118,54 @@ byte-identical; RouterFunction BEAN implementations stay #266's
 - The RED commit carried the plan's REFACTOR-repoint amendment
   (GeneratedServiceLoaderMatrixTest) — a benign, unannounced doc
   edit inside a tests-only commit.
+
+## The CodeRabbit review-loop rounds (PLAN-267 §10–§13, the
+post-resolution-record folds)
+
+The record above describes the pre-review tree; the merged PR went
+through five adversarial CodeRabbit rounds after it, each under the
+fold discipline (plan → adversarial plan review to 0.93 → RED/GREEN
+→ adversarial implementation review → gates → inline replies →
+CodeRabbit's own resolution):
+
+- **Round 1–2 folds** (§10/§11): the shared namesake/lambda guards
+  (matchingClose paren-depth, the CR2-3(a) path-keyed router-codes
+  merge dedup), the CR-M4 unresolved-signature decline with the
+  CR-M5 handler-file diagnostic channel, the recursive
+  UnresolvedSignature walk (DECLARED arguments, arrays, wildcards,
+  TYPEVAR bounds, intersections), the CR2-4 F-bounded visited set,
+  and the classpath-origin provenance precheck.
+- **Round 3 folds** (§12): the route-that-fails-to-bind end-to-end
+  cell, the DEFINITE-prevention control with its clean twin (the
+  scan-global blast-radius made observable), and the in-method
+  out-of-scope variable controls.
+- **Round 4 folds** (§12.2): EIGHT adapter-level twin cells appended
+  to GeneratedServiceLoaderMatrixTest (11–18) — the SL row's
+  distinctions pinned end-to-end through JavaAnalysisAdapter.analyze
+  (callSiteBound, classLoaderSelection, descriptorStatus, the
+  scan-diagnostic channel, the matched loader pair's
+  DEFINITE/POSSIBLE differential, and the isUnique callSiteBound
+  conjunct's previously unpinned DEFINITE-blocker cell).
+- **Round 5 folds** (§13): the UnresolvedSignature
+  getEnclosingType() walk (a handler returning Outer<Missing>.Inner
+  minted a false fact — Inner's mirror is DECLARED with zero
+  arguments, Missing rode the enclosing type), the literal-aware
+  spelling normalizer (JavaSourceText.normalizeLiteralAware —
+  whitespace collapses only outside string/char/text-block
+  literals), and the lambdaParameterNamesake bare-identifier +
+  switch-label extension (the backward-run exclusion with the
+  STOP-SET rule, shared by the Quartz and Quarkus arms), plus three
+  pins-nothing fixture repairs. One finding was dispositioned a
+  probed NON-DEFECT (the Quartz cell-5 wildcard premise).
+- **Final gate receipts on the merged head (e14250c7)**:
+  `make adapter-test` zero failures — 2204 (default) + 334 (sootup);
+  `make java-lint` PASS; CI on the PR: all 6 checks SUCCESS
+  (adapter-coverage included). Every CodeRabbit thread across the
+  five rounds was resolved by CodeRabbit itself; the last one (the
+  anonymous-body namesake) was additionally validated by an
+  independent mutation probe (the k162 runner assertion is the sole
+  detector — the count assertion passes with the bug present).
+- Residuals carried forward: the Quartz arm has no dedicated
+  anon-contained namesake cell (it rides the shared helper the
+  mutation proved); the follow-up issues #275/#276/#277/#281 remain
+  open by design.
