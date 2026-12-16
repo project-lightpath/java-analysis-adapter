@@ -706,3 +706,18 @@ New probe receipt:
 
 Confidence after round-4 folds: 0.92 (round-5 verification of these
 folds pending).
+
+### Round-5 adversarial plan review (NEEDS-WORK 0.80 → folded)
+
+Five findings (2 Major, 3 Minor) — all plan-text and cell-spec fixes,
+no re-probing needed (P1-P10 cover the semantics):
+
+| # | Finding | Fold |
+|---|---------|------|
+| 1 | The RED-cell ledger points back at round-2/3 fold texts that still carry PRE-split verdicts for the inaccessible-member cells ("FIELD_OR_ERROR, the ladder continues" ×3) — a red cell written from those texts pins the false-PROVEN path | LEDGER SUPERSESSION note: under the final semantics (round-4 fold 1), the P7-shape cell, the private-member cell, and the cross-package-protected cell all expect UNKNOWN ⇒ entryGate abstains ⇒ UNPROVABLE with the marker kept — the three earlier per-fold cell texts are superseded |
+| 2 | Fold 1's "continue/error respectively" pairing is inverted (the pins say TYPE→NOT_WILDCARD_BOUND decline, FIELD→continue) | Corrected: TYPE ⇒ NOT_WILDCARD_BOUND (the site binds the member — P2c/P2d); FIELD ⇒ the ladder continues (the canonical is free — CR-…148's probed clean-field discipline) |
+| 3 | The walk's declarator-tail vocabulary still misses `.` (the repo's OWN fixture return shape `java.util.List<Account>` fail-closes — the invisible-skip defect class), and the depth>0 consumption is unspecified (bounds, `? extends`/`? super`, type-use annotations in brackets) | The tail vocabulary is enumerated once: identifier chars + `.` + `[` `]` + `<` `>` `,` `?` + `extends`/`super` at angle-or-paren depth > 0 (with balanced-annotation skipping at any depth); cells: the qualified-return shape and the bounded-generics shape |
+| 4 | Round-3 fold 3's blanket local-class abstention and round-4 fold 4's chain-flip carve-out have no stated precedence and no composed cell | PRECEDENCE: the enclosing-inherited SHADOWED proof wins when established (javac-correct — the shadow is definite, the local abstention degrades only the final PROVEN, the ladder's own definite-beats-abstention rule); pairwise cell: local class in a generic method whose enclosing level proves an inherited namesake ⇒ SHADOWED |
+| 5 | Fold 1's nonexistent-member continue cites a "pinned" cell that does not exist (no pinned cell exercises a nonexistent member of a resolvable prefix) | Reworded to cite the CR-…148 DISCIPLINE (not a pin); a labeled GUARD CELL pins the nonexistent-member continue (no competitor can exist — the import contributes nothing; sound but unprobed, guarded) |
+
+Confidence after round-5 folds: 0.90 — round-6 verification pending.
