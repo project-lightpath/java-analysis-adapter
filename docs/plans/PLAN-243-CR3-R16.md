@@ -135,7 +135,11 @@ verified on the pinned 17.0.21.1 AND 25 JDKs BEFORE the RED commit
   `@ApplicationScoped class Child234 extends Base234 {
   @Override public <T> @Ann234 String init(Helper234 h)
   { return null; } }`
-  (the @Ann234 TYPE_USE annotation declared in the fixture file). The
+  (REV 4 round-3 finding 3 names the site: `@Target(ElementType
+  .TYPE_USE) @interface Ann234 { }` declared as a package-private
+  NESTED member of Child234 — probed: both nested and top-level
+  placements compile and are index-neutral to the child's
+  name-filtered selection). The
   extractor misses the child's override → declaredInitializerKeys
   lacks the key → the retention falls to the CERTAIN legs → pre-guard
   the fact rides uncapped (with a binding row, DEFINITE — the bot's
@@ -144,20 +148,29 @@ verified on the pinned 17.0.21.1 AND 25 JDKs BEFORE the RED commit
   capped POSSIBLE + the witness-cap limitation. Assert BOTH the grade
   and the limitation string. Harness: analyzeVerifiedRows (one ACTIVE
   Helper234 row) in the default lane (index on), FactsTest.
-- K234b (control): the same shape with the child's override spelled
-  `@Ann234 <T> String init(...)` (annotation BEFORE the clause — the
-  extractor sees it) → the point is CLAIMED (leg 2) → suppressed, 0
-  facts — proving the miss (not the inheritance) is what the guard
-  keys on.
+- K234b (control; REV 4 round-3 finding 2 spells the accessor): the
+  same shape with the child's override spelled
+  `@Override public @Ann234 <T> String init(Helper234 h)`
+  (annotation BEFORE the clause — the extractor sees it; the public
+  accessor matches the base; probed legal and extracting) → the
+  point is CLAIMED (leg 2) → suppressed, 0 facts — proving the miss
+  (not the inheritance) is what the guard keys on.
 - K234c (attestation arm, REV 2 re-derived): the same GENERIC base +
   a child that declares NO init at all (a plain unrelated method) →
   the absence is genuine, the child's extraction is complete (parity
   passes) → the CERTAIN ride is PRESERVED (K184/K185's class of
   verdict) — the guard does not over-cap.
-- K234d (parity boundary, REV 2 round-1 finding 2): K234c's shape
-  with the child additionally declaring an UNRELATED method
-  (`toString()` override) → parity is name-scoped → still CERTAIN
-  (an all-names guard would over-cap — this cell pins the scoping).
+- K234d (parity boundary, REV 2 round-1 finding 2; REV 4 round-3
+  finding 1 re-spells the discriminating arm): K234c's shape with
+  the child additionally declaring an UNRELATED method spelled in
+  the extractor-MISS family with a name OUTSIDE baseNames —
+  `public <T> @Ann234 String marker(Helper234 h) { return null; }`
+  (no @Inject; marker ∉ baseNames). The index lists `marker` (1)
+  > the extractor's count (0) → an all-names guard abstains and
+  K234d REDS (over-cap) while the name-scoped guard stays green —
+  the cell now DISCRIMINATES the scoping (a plain `toString()`
+  extract-and-index 1==1 under both guards and pins nothing).
+  M58 also reds it (never-CERTAIN).
 - Mutation M57: revert the guard (the CERTAIN legs unconditional) →
   K234a reds (the DEFINITE returns); M58: guard always-false (never
   CERTAIN) → K234c + K234d + K184 + K185 red (over-cap caught by
@@ -273,3 +286,17 @@ thread ourselves.
   5. (MINOR) `of(scanner.context)` named as the index source; the
      empty-vs-failed semantics stated (a failed build returns a
      PRESENT index; abstention flows through the absent entry).
+- REV 4 (2026-12-16): adversarial plan-review round 3 folded (3
+  actionable, confidence 90):
+  1. (MAJOR) K234d re-spelled to DISCRIMINATE the name-scoping — a
+     plain `toString()` extracts-and-indexes 1==1 under both the
+     name-scoped and the wrong all-names guard; the unrelated method
+     is now a MISS-family `marker` (index 1 > extractor 0 → the
+     all-names guard over-caps and reds, the name-scoped guard stays
+     green).
+  2. (MINOR) K234b's control accessor spelled verbatim
+     (`@Override public @Ann234 <T> String init(...)`) — a literal
+     package-private reading is the weaker-access error class.
+  3. (MINOR) The @Ann234 declaration site named (package-private
+     nested member of Child234; both placements probed legal and
+     index-neutral).
