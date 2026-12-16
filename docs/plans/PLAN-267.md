@@ -1367,9 +1367,12 @@ bullets (round 1: 1 MAJOR + 5 MINOR; round 2: 1 MAJOR + 4 MINOR).
   RED cells (the Router matrix): `GET("/a  b")` asserting the
   verbatim double-space spelling; the ESCAPE probe
   (`GET("/a\"b  c")`) and the TEXT-BLOCK probe (a `"""…a  b…"""`
-  route literal) asserting their interiors stay verbatim — these
-  two pass at RED today (regression pins for the GREEN rewrite)
-  unless the naive rewrite breaks them.
+  route literal) asserting their interiors stay verbatim — the
+  impl-review round-1 fold corrects the earlier claim: under the
+  pre-fold `replaceAll` these two collapse exactly like the plain
+  probe AND cell 13 aborts at the plain-literal assertion first, so
+  they never execute independently at RED; their regression-pin role
+  is exercised only at GREEN (all three probes green at HEAD).
 - **CR5-3 MINOR (bare single-parameter lambda namesakes):**
   `lambdaParameterNamesake` starts only at `(` — the
   `Quarkus -> Quarkus.run(args)` form (and
@@ -1489,7 +1492,10 @@ bullets (round 1: 1 MAJOR + 5 MINOR; round 2: 1 MAJOR + 4 MINOR).
   today's helper, so they are GREEN-regression pins, not seam
   gaps). PASSING at RED (identity pins / regression pins,
   never to be mis-triaged as green-at-RED anomalies):
-  CR5-1b (the positive control), CR5-2's escape/text-block probes,
+  CR5-1b (the positive control), CR5-2's escape/text-block probes
+  (unexercised at RED — the CR5-2 bullet's correction: cell 13
+  aborts at the plain-literal assertion first, and the pre-fold
+  collapse would fail them too; their pin role is at GREEN),
   CR5-4's unparenthesized `case X ->` and `case A, X ->` cells
   (today's helper never sees them — they pin that the GREEN
   bare-identifier recognition does NOT regress them), CR5-4's
