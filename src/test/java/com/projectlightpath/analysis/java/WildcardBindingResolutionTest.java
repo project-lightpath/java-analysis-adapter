@@ -1436,8 +1436,10 @@ final class WildcardBindingResolutionTest {
   @Test
   void missingJarIsNotASearchedSupplier() throws IOException {
     Path root = root("missing-jar-unsearched");
-    Path classes = temp.resolve("missing-jar-unsearched/classes");
-    Files.createDirectories(classes);
+    // NO available binary input at all: the applicationClasses path is
+    // absent (declared-absent, §1a) and the one dependency entry is a
+    // nonexistent JAR — an all-missing list behaves as the empty classpath.
+    Path classes = temp.resolve("missing-jar-unsearched/nonexistent-classes");
     write(root, "demo/Usage.java",
         "package demo;\n"
         + "import com.thirdparty.*;\n"
@@ -2155,13 +2157,15 @@ final class WildcardBindingResolutionTest {
         "package meta;\npublic @interface findAll { }\n");
     SemanticCallFacts facts = analyzeSpring(sourceRoot, null, null, null,
         List.of("spring-data-repository-contract"));
-    assertTrue(delegationFactsFor(facts, "demo.AccountRepository#findAll").isEmpty(),
+    assertEquals("org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        delegationCallee(facts, "demo.AccountRepository#findAll"),
         "the anchor must skip @meta.findAll(): the <Query> type-parameter"
             + " namesake is error-typed, rung 2b returns UNPROVABLE, and the"
             + " repository lane's abstention is the ADMISSION — the occurrence"
-            + " is query-annotated, NO delegation fact is minted (today the"
-            + " anchor misbinds, the clause parses none, and the same-package"
-            + " Query shadow declines the occurrence, minting the fact)");
+            + " is query-annotated and the delegation REROUTES to the"
+            + " string-query machinery (today the anchor misbinds, the clause"
+            + " parses none, and the same-package Query shadow declines the"
+            + " occurrence, minting the SimpleJpaRepository fact)");
   }
 
   // ------------------------------------------------------------------

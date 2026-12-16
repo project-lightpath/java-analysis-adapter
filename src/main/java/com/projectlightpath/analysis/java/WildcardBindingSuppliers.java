@@ -70,8 +70,14 @@ final class WildcardBindingSuppliers {
     if (declaredMemberOfName(scanner, prefixFile.get(), declared, simpleName)) {
       // A declared member type of the name exists but is neither
       // importable (inaccessible — P7/P10) nor static-eligible
-      // (P2c-4): import-line-error territory, the ABSTENTION.
-      return StaticImportKind.UNKNOWN;
+      // (P2c-4): import-line-error territory — UNLESS an accessible
+      // static FIELD of the name imports cleanly (the batch-1
+      // refinement: the abstain applies only when the member is the
+      // import's ONLY name candidate), in which case the field binds
+      // and the ladder continues.
+      return accessibleStaticFieldOnPrefix(
+          scanner, prefixFile.get(), declared, simpleName, importerPackage)
+              ? StaticImportKind.FIELD_OR_ERROR : StaticImportKind.UNKNOWN;
     }
     return StaticImportKind.FIELD_OR_ERROR;
   }
@@ -178,7 +184,14 @@ final class WildcardBindingSuppliers {
       }
     }
     if (anyMember) {
-      return StaticImportKind.UNKNOWN;
+      // The inherited member type fails the import/static discipline —
+      // an accessible static FIELD of the name on the PREFIX itself
+      // still imports cleanly (the P7 cell shape) and the ladder
+      // continues; with no such field this is import-line-error
+      // territory, the ABSTENTION.
+      return accessibleStaticFieldOnPrefix(
+          scanner, prefixFile, declared, simpleName, importerPackage)
+              ? StaticImportKind.FIELD_OR_ERROR : StaticImportKind.UNKNOWN;
     }
     String superHeader = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.typeHeader(resolved.file(), resolved.declaredName()));
@@ -231,6 +244,55 @@ final class WildcardBindingSuppliers {
       return true;
     }
     return WildcardBindingUniverse.declaringKind(file, member).equals("interface");
+  }
+
+  /**
+   * True when the prefix declares a DIRECT static field of the name
+   * that is importable by the importer (public or same-package; the
+   * P2/P7 receipts: the field imports cleanly and never shadows a
+   * type). The scan is position-checked through the scanner's own
+   * enclosing-type consult — a nested class's field never leaks — and
+   * confined to `static` statements ending at a semicolon.
+   */
+  private static boolean accessibleStaticFieldOnPrefix(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile typeFile,
+      String declared,
+      String simpleName,
+      String importerPackage) {
+    String masked =
+        SourceMetadataScannerFileExtracts.of(typeFile).literalMaskedSource();
+    java.util.regex.Matcher statements = java.util.regex.Pattern
+        .compile("\\bstatic\\b").matcher(masked);
+    while (statements.find()) {
+      int staticAt = statements.start();
+      int statementEnd = masked.indexOf(';', staticAt);
+      if (statementEnd < 0) {
+        continue;
+      }
+      java.util.regex.Matcher fieldName = java.util.regex.Pattern
+          .compile("\\b" + java.util.regex.Pattern.quote(simpleName) + "\\b")
+          .matcher(masked.substring(staticAt, statementEnd));
+      if (!fieldName.find()) {
+        continue;
+      }
+      int nameAt = staticAt + fieldName.start();
+      if (!scanner.typeContaining(typeFile, nameAt).equals(declared)) {
+        continue;
+      }
+      String before = masked.substring(
+          Math.max(masked.lastIndexOf(';', staticAt) + 1,
+              Math.max(masked.lastIndexOf('{', staticAt) + 1,
+                  masked.lastIndexOf('}', staticAt) + 1)),
+          staticAt);
+      if (before.contains("private")) {
+        continue;
+      }
+      if (before.contains("public") || typeFile.packageName().equals(importerPackage)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // Rung 6 — the competing on-demand suppliers.
