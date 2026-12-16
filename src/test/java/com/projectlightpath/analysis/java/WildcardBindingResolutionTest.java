@@ -900,7 +900,7 @@ final class WildcardBindingResolutionTest {
             + " binds, the veto fires; facts: " + facts.frameworkFacts());
   }
 
-  /** GROUP B / CR-…163: a comment-poisoned static import must not shadow (the query stays admitted). RED. */
+  /** GROUP B / CR-…163 (regression guard — green on the old tree; the RESOLVABLE-prefix shape above is the red masking cell): a comment-poisoned static import must not shadow (the query stays admitted). */
   @Test
   void commentPoisonedStaticImportIgnored() throws IOException {
     Path root = springRoot("comment-import/src/main/java");
@@ -921,7 +921,7 @@ final class WildcardBindingResolutionTest {
         "a commented-out import is not an import: the wildcard stays admitted");
   }
 
-  /** GROUP B / CR-…148: a single-static-FIELD import never shadows the type (the query stays admitted). RED. */
+  /** GROUP B / CR-…148 (regression guard; the binary-only kind-unknown shape above is the red cell): a single-static-FIELD import never shadows the type (the query stays admitted). */
   @Test
   void staticFieldImportDoesNotShadowType() throws IOException {
     Path root = springRoot("field-import/src/main/java");
@@ -1372,6 +1372,76 @@ final class WildcardBindingResolutionTest {
         "a declared-but-unreadable binary input fails the health gate: the"
             + " proven verdict degrades to UNPROVABLE (never a PROVEN over an"
             + " unenumerable shadow consult)");
+  }
+
+
+  /** GROUP C / fresh-eyes MAJOR-1: a no-arg method WITHOUT a clause is PROVEN (the route carries the value, no marker). RED (the '(' anchor abstained every no-arg site). */
+  @Test
+  void noArgMethodWithoutClauseIsProven() throws IOException {
+    Path root = root("noarg-proven");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h()"
+        + " { return null; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "a no-argument method with no clause: the \"()\" anchor establishes"
+            + " the declarator, PROVEN, no marker");
+  }
+
+  /** GROUP B / fresh-eyes MAJOR-2: an interface-enclosed member at nesting DEPTH 2 is implicitly public (the deepest encloser governs). */
+  @Test
+  void depthTwoInterfaceEncloserImplicitPublic() throws IOException {
+    Path root = springRoot("depth2-interface/src/main/java");
+    write(root, "demo/Account.java", "package demo; public class Account {}\n");
+    write(root, "other/Super.java",
+        "package other;\npublic class Super {\n"
+        + "  public interface Holder {\n"
+        + "    @interface Query { String value(); }\n"
+        + "  }\n"
+        + "}\n");
+    write(root, "demo/AccountRepository.java",
+        "package demo;\n"
+        + "import org.springframework.data.jpa.repository.*;\n"
+        + "public interface AccountRepository extends other.Super.Holder,\n"
+        + "    org.springframework.data.jpa.repository.JpaRepository<Account, Long> {\n"
+        + "  @Query(\"select a from Account a\")\n"
+        + "  java.util.List<Account> findAll();\n"
+        + "}\n");
+    SemanticCallFacts facts = analyzeSpring(root, null, null, null,
+        List.of("spring-bean-annotations", "spring-data-repository-contract"));
+    assertEquals("org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        delegationCallee(facts, "demo.AccountRepository#findAll"),
+        "Holder (the DIRECT encloser, an interface) makes the member implicitly"
+            + " public: the inherited namesake shadows (the fresh-eyes MAJOR-2"
+            + " fix — the outermost-encloser read saw Super, a class)");
+  }
+
+  /** GROUP B / fresh-eyes MINOR-5: a RESOLVABLE commented-out import must not poison the set (the true RED masking shape). */
+  @Test
+  void resolvableCommentedImportIgnored() throws IOException {
+    Path root = root("resolvable-comment");
+    write(root, "other/Hidden.java",
+        "package other;\npublic class Hidden {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "// import static other.Hidden.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "a commented-out import (whose prefix RESOLVES and declares the member"
+            + " type) is not an import: PROVEN, no marker");
   }
 
   // ------------------------------------------------------------------
