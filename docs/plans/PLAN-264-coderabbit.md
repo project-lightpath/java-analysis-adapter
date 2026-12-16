@@ -836,8 +836,10 @@ Fix groups:
   the empty-parameter early return; whitespace-only parameter text
   dispatches to the no-argument anchor.
 - **GROUP N (R7-9/12/13/14/15)** — the kind gate's resolution
-  discipline: the entry-gate UNKNOWN is COLLECTED (a definite later
-  shadow wins); a declared direct member type HIDES the inherited
+  discipline: the entry-gate UNKNOWN is COLLECTED and POISONS every
+  definite exit (nothing ever mints over an UNKNOWN site — see the
+  round-2 fold below; R7-9 is thereby REFACTOR-class); a declared
+  direct member type HIDES the inherited
   consult; the field check requires the member-level brace depth and
   the full declarator modifier list; the extends slice ends at
   top-level implements/permits.
@@ -867,7 +869,7 @@ Fourteen findings (6 Major, 8 Minor), all folded:
 | 10 | R7-16's fix direction and stale prose | Rung-5 tri-state: any entry FOUND ⇒ SHADOWED; no FOUND + any UNREADABLE ⇒ UNPROVABLE; all ABSENT ⇒ continue. The stale binaryEntryEnumerable comment is corrected |
 | 11 | K's mechanics | "Applied to a parameter" = the walk from the occurrence's argument-list end reaches the parameter's own boundary (depth-zero comma or list end) over the declaration vocabulary. Repository side: bareQuerySpelling is reworked to locate occurrences and run the applied check per occurrence (terminal = block end) BEFORE adjudication |
 | 12 | The static extractors' cache decision + a fifth whitespace-blind site | The static pair stays inline (per-call scan, correctness-only); the TextLayer06 pair rides the FileExtracts cache; hasOnDemandImport's exact-scan fallback (TextLayer06:144) joins the GROUP J sweep |
-| 13 | R7-2's disposition accounting | The per-occurrence container adjudication grows the quadratic shape (noted so the follow-up memo design accounts for it) |
+| 13 | R7-2's disposition accounting | The per-occurrence container adjudication AND the collected entry-gate UNKNOWN's always-run rungs 2-5 (where today's gate early-returns) both grow the quadratic shape (noted so the follow-up memo design accounts for them) |
 | 14 | The red-cell ledger | Below |
 
 Probes (pinned Temurin 17.0.21.1, scratch, deleted after):
@@ -876,7 +878,8 @@ Probes (pinned Temurin 17.0.21.1, scratch, deleted after):
 - **P13 (comment-in-import)**: `import other./*c*/Holder.Query;` — stripComments precedes extraction; the normalized cache sees the clean name.
 - **P14 (whitespace imports)**: `import other . *;` / `import static other . Holder . Vetoed;` compile clean (JLS 3.5/7.5) — the extractors must see them.
 
-RED-cell ledger (round 7): one cell per finding — the whitespace-import ×
+RED-cell ledger (round 7): one red cell per behavior-changing finding
+(REFACTOR-class items — R7-5/6/9 — carry none); the whitespace-import ×
 four-extractor family (a parameterized cell asserting the normalized
 cache), the `@Vetoed$Other`/`@Vetoed.Other` boundary pair, the
 observer-in-both-positions pair + the value-nested-masked negative, the
@@ -903,7 +906,7 @@ Four findings (2 Major, 2 Minor), all folded:
 
 | # | Finding | Fold |
 |---|---------|------|
-| 1 | The shared parameter-terminal walk had NO anchor — value-nested occurrences inside parameter lists (`@A({@B, @C}) int x`, `@A(p = @B) int x`) would be wrongly admitted by forward-only walking | The PARAMETER-APPLIED rule (round-3 amended): an occurrence is parameter-applied iff (a) the ANCHOR — BOTH the paren depth AND the angle-bracket depth at its start, computed over the parameter-list block from the list's beginning, are ZERO (a value-nested occurrence sits inside its annotation's argument parens, depth ≥ 1; a TYPE-ARGUMENT annotation sits inside angle brackets, angle depth ≥ 1 — `Function<@Observes String, Integer> f` must NOT qualify; equivalently the walk's angle state is SEEDED from the block-start angle depth) — AND (b) the forward walk (the existing vocabulary, the angle state seeded as above) reaches the parameter's boundary: a depth-zero comma or the block end. The declaration mode keeps its fail-closed semantics untouched. Cells: the two parameter-context value-nested negatives, the type-argument negative (`Function<@Observes String, Integer> f`), the after-generic positive (`@Observes List<String> l, String other`), the both-positions observer pair, and the declaration-mode multi-declarator pin (`@Foo int a, b;` stays declined) |
+| 1 | The shared parameter-terminal walk had NO anchor — value-nested occurrences inside parameter lists (`@A({@B, @C}) int x`, `@A(p = @B) int x`) would be wrongly admitted by forward-only walking | The PARAMETER-APPLIED rule (round-3 amended): an occurrence is parameter-applied iff (a) the ANCHOR — BOTH the paren depth AND the angle-bracket depth at its start, computed over the parameter-list block from the list's beginning, are ZERO (a value-nested occurrence sits inside its annotation's argument parens, depth ≥ 1; a TYPE-ARGUMENT annotation sits inside angle brackets, angle depth ≥ 1 — `Function<@Observes String, Integer> f` must NOT qualify; equivalently the walk's angle state is SEEDED from the block-start angle depth) — AND (b) the forward walk (the existing vocabulary, the angle state seeded as above) reaches the parameter's boundary: a depth-zero comma or the block end. BOTH depths are computed over the SAME comment-stripped, literal-masked string the scan builds (a literal `<`/`>`/`,` inside an earlier parameter's annotation argument is blanked by the mask and cannot shift them — pinned by the literal-mask cell) The declaration mode keeps its fail-closed semantics untouched. Cells: the two parameter-context value-nested negatives, the type-argument negative (`Function<@Observes String, Integer> f`), the after-generic positive (`@Observes List<String> l, String other`), the literal-mask cell (`@SuppressWarnings("<") List<String> x, @Observes String y` — the masked literal cannot shift the depths), the both-positions observer pair, and the declaration-mode multi-declarator pin (`@Foo int a, b;` stays declined) |
 | 2 | Fold 8's collected entry-gate UNKNOWN let a rung-3 SHADOWED mint DEFINITE — defeating CR-…148's documented protection; the error-state binding is unverifiable (P15a: the import errors at the line; `-XDshould-stop.ifError=FLOW` yields nothing, P10's receipt) | The entry-gate UNKNOWN is COLLECTED (the rungs run) and the flag POISONS EVERY definite exit (round-3 enumerated): SHADOWED at rungs 2, 3, 4, AND 5, and the final PROVEN — all return UNPROVABLE when the flag is set. The route lane is byte-identical for every entry-gate-UNKNOWN shape (both verdicts render untrusted+marker); the repository lane never sees a definite verdict over a possibly-error-typed site. R7-9 is thereby behavior-NEUTRAL in both lanes (relabeled REFACTOR-class, no red cell); the collected reason rides the fact-level abstention channels, not the scan-global diagnostics (the health-gate-only universeHealthReasons is untouched). Two single-static imports of the same simple name are illegal Java (JLS 7.5.3/7.5.4), so the collected-prefix-loop corner cannot fire in legal source |
 | 3 | The `$`-package cache/fallback consistency: the GROUP J cache pattern now captures `$` packages the CACHEABLE routing still sends to the fallback | The two paths must agree: the cache pattern captures `$`/Unicode segments and the raw fallback keeps its pinned behavior; the existing `ScannerExtractionCacheTest` `a$b` pin (test:431) joins the guard list |
 | 4 | R7-5/6 are behavior-neutral with no red cell while the ledger claims one-per-finding | Labeled REFACTOR-class in the ledger (no red cell, per the repo's TDD rules; the empty-parameter early return keeps the masked-overload behavior and the laziness move is behavior-identical — PREMISE stated: the ladder is side-effect-free, its evidence is fact-level only, and the scan-global diagnostics are computed once from the shared walk, so deferring the call cannot change any observable) |
